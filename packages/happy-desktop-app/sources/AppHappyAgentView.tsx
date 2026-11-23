@@ -729,8 +729,15 @@ export interface AppHappyAgentEntry {
      */
     readonly taskRepositories?: TaskRepositories;
     /**
-     * Task acts the host refused — a join, leave, move, archive, or rename —
-     * by task. The reason is stated under the Tasks heading. Absent reads as none.
+     * Every archived task on this Happy Agent, oldest first. They have no rows;
+     * the Tasks heading lists the ones the reader may bring back. Absent reads
+     * as none.
+     */
+    readonly tasksArchived?: readonly HappyAgentTask[];
+    /**
+     * Task acts the host refused — a join, leave, move, archive, unarchive, or
+     * rename — by task. The reason is stated under the Tasks heading. Absent
+     * reads as none.
      */
     readonly taskFailures?: ReadonlyMap<
         string,
@@ -1727,6 +1734,10 @@ const ROW_MENU_HIDE = "hide";
 /** The Bots heading's menu of hidden bots: one row per bot, and one for all of them. */
 const BOTS_MENU_SHOW_PREFIX = "show:";
 const BOTS_MENU_SHOW_ALL = "show-all";
+/** The Tasks heading's menu of archived tasks: one row per task, which brings it back. */
+const TASKS_MENU_UNARCHIVE_PREFIX = "unarchive:";
+/** The Tasks heading's menu row that says no archived task may come back; it does nothing. */
+const TASKS_MENU_NONE = "none";
 /** Puts the bot, task, or session a row or tab stands for on the clipboard, as its share link. */
 const MENU_AGENT_LINK_COPY = "agent-link-copy";
 
@@ -2823,6 +2834,51 @@ function hiddenBotsAction(
 }
 
 /**
+ * The Tasks heading's way back to archived tasks: a control beside the +, there
+ * whenever the heading is, opening a menu that names each task the reader may
+ * bring back, newest first, or says there is none. Its glyph is the one the
+ * project tab strip's chats menu wears, so both archive menus look alike.
+ * Choosing a task unarchives it for everyone, which only the host can do, so
+ * while the machine is away the control stays but is disabled.
+ */
+function archivedTasksAction(
+    happyAgent: AppHappyAgentEntry,
+    offline: boolean,
+): Pick<SidebarSection, "secondaryAction"> {
+    // The host says who may: a task's owner and the team's owner in a team,
+    // the one person on a standalone machine.
+    const archived = (happyAgent.tasksArchived ?? []).filter((task) => task.canArchive);
+    return {
+        secondaryAction: {
+            disabled: offline,
+            icon: "history",
+            label: "Archived tasks",
+            reveal: "hover",
+            menuItems: [
+                { kind: "label", label: "Archived tasks" },
+                ...(archived.length === 0
+                    ? [
+                          {
+                              kind: "item",
+                              id: TASKS_MENU_NONE,
+                              label: "No archived tasks",
+                              disabled: true,
+                          } satisfies MenuItem,
+                      ]
+                    : [...archived].reverse().map(
+                          (task): MenuItem => ({
+                              kind: "item",
+                              id: `${TASKS_MENU_UNARCHIVE_PREFIX}${task.id}`,
+                              label: `Unarchive ${task.name}`,
+                              icon: "history",
+                          }),
+                      )),
+            ],
+        },
+    };
+}
+
+/**
  * The sidebar rows a voice target can be: a subtask's own row, which is named
  * by its conversation, then the row of the group it lives in — a bot's or
  * task's workspace, a project, or a worktree. A session has no row of its own,
@@ -3161,7 +3217,8 @@ function happyAgentPinsSection(
  * task they make, join or write in at the top. Each is
  * a bot's row with its owner's face, and its delegated subtasks nest under it
  * exactly as a bot's do. The heading stays even when the list is empty,
- * offering the first thread from there.
+ * offering the first thread from there, and it lists the archived tasks the
+ * reader may bring back.
  */
 function happyAgentTasksSection(
     happyAgent: AppHappyAgentEntry,
@@ -3207,6 +3264,7 @@ function happyAgentTasksSection(
             : materialized
               ? { emptyAction: { disabled: offline, icon: "search" as const, label: "Browse" } }
               : {}),
+        ...(materialized ? archivedTasksAction(happyAgent, offline) : {}),
     };
 }
 
@@ -3422,6 +3480,8 @@ function rowDestination(
  * a task's leave, move, archive, unarchive, or rename, a subtask's archive or
  * move, or a bot's archive. A refused row is back where the host keeps it, so
  * only the reason is left to say, and only while the row is still listed. A
+ * refused unarchive leaves its task archived, listed in the Tasks heading's
+ * menu rather than as a row, so it is said while the task is listed there. A
  * refused join names a task that is not listed here at all, and is said in the
  * browse dialog that asked for it instead.
  */
@@ -3441,7 +3501,7 @@ function sidebarMutationFailure(
                 message: `Could not change your pinned tasks. ${happyAgent.taskPinFailure.message}`,
                 dismiss: () => workspace?.taskPinFailureDismiss(),
             };
-        for (const task of happyAgent.tasks ?? []) {
+        for (const task of [...(happyAgent.tasks ?? []), ...(happyAgent.tasksArchived ?? [])]) {
             const failure = happyAgent.taskFailures?.get(task.id);
             if (failure && failure.action !== "join")
                 return {
@@ -4045,6 +4105,32 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         void session.workspace
             .taskJoin(taskId)
             .then(() => taskJoinedThen(session.workspace, taskId, open))
+            .catch(() => undefined);
+    };
+    /**
+     * Brings an archived task back from its Tasks heading and opens it once
+     * the host lists it again. A reader who is not in it joins it first, the
+     * way opening one from the feed does.
+     */
+    const taskUnarchiveOpen = (happyAgent: AppHappyAgentEntry, taskId: HappyAgentTaskId): void => {
+        const workspace = happyAgent.session?.workspace;
+        if (!workspace || happyAgent.status !== "connected") return;
+        const open = (task: HappyAgentTask) =>
+            props.onChatSelect(happyAgent.id, task.workspaceId, task.conversation.id);
+        void workspace
+            .taskUnarchive(taskId)
+            .then(() =>
+                taskUnarchivedThen(workspace, taskId, (task) => {
+                    if (task.membership !== undefined) {
+                        open(task);
+                        return;
+                    }
+                    void workspace
+                        .taskJoin(taskId)
+                        .then(() => taskJoinedThen(workspace, taskId, open))
+                        .catch(() => undefined);
+                }),
+            )
             .catch(() => undefined);
     };
     /**
@@ -4884,9 +4970,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         : workspace.projectArchive(owner.project.id)
                 ).catch(() => undefined);
             }}
-            // The Bots heading's menu of hidden bots puts one, or all, back.
+            // The Bots heading's menu of hidden bots puts one, or all, back,
+            // and the Tasks heading's menu of archived tasks brings one back.
             onSectionMenuSelect={(sectionId, _source, actionId) => {
                 const section = happyAgentSectionParse(sectionId);
+                if (section?.kind === "tasks") {
+                    const happyAgent = happyAgentOf(section.happyAgentId);
+                    if (happyAgent && actionId.startsWith(TASKS_MENU_UNARCHIVE_PREFIX))
+                        taskUnarchiveOpen(
+                            happyAgent,
+                            actionId.slice(TASKS_MENU_UNARCHIVE_PREFIX.length) as HappyAgentTaskId,
+                        );
+                    return;
+                }
                 if (section?.kind !== "bots") return;
                 const happyAgent = happyAgentOf(section.happyAgentId);
                 if (!happyAgent) return;
@@ -7336,6 +7432,48 @@ function taskJoinedThen(
     const unsubscribe = workspace.subscribe(() => {
         if (settled()) unsubscribe();
     });
+}
+
+/**
+ * How long a task brought back from the Tasks heading waits to be opened. A
+ * slower answer still brings it back, but no longer moves the reader to it:
+ * by then they have gone on to something else.
+ */
+const TASK_UNARCHIVE_OPEN_WAIT_MS = 30_000;
+
+/**
+ * Hands the task to `open` once the host lists it active again, and never if
+ * the host refuses. Unarchiving answers as soon as it is asked, so the task is
+ * back only once the host has answered.
+ */
+function taskUnarchivedThen(
+    workspace: HappyAgentWorkspaceStore,
+    taskId: HappyAgentTaskId,
+    open: (task: HappyAgentTask) => void,
+): void {
+    let done = false;
+    const settled = (): boolean => {
+        if (done) return true;
+        const list = workspace.get().list;
+        const refused = list.taskFailures.get(taskId)?.action === "unarchive";
+        const task = refused ? undefined : list.taskDirectory.find((entry) => entry.id === taskId);
+        done =
+            refused ||
+            task !== undefined ||
+            !list.tasksArchived.some((entry) => entry.id === taskId);
+        // Settled before it opens: opening, or joining first, moves the list,
+        // which calls back in here.
+        if (task !== undefined) open(task);
+        return done;
+    };
+    if (settled()) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = workspace.subscribe(() => {
+        if (!settled()) return;
+        unsubscribe();
+        clearTimeout(timer);
+    });
+    timer = setTimeout(unsubscribe, TASK_UNARCHIVE_OPEN_WAIT_MS);
 }
 
 /** What a reference Surface's page says about what it points at. */
