@@ -682,3 +682,53 @@ it("offers no security flag on a server without security pages", async () => {
     handbook.securityUpdate(DEPLOYS, true);
     expect(handbook.get().edits.size).toBe(0);
 });
+
+it("treats a page flagged only in its draft as a security page to apply and remove", async () => {
+    const { cluster, handbook } = setup();
+    cluster.itemAdd({ id: DEPLOYS, title: "Secrets", text: "Ask first." });
+    cluster.applyNow(DEPLOYS);
+    cluster.granted = ["handbook.edit", "handbook.apply", "policy.edit"];
+    await cluster.request("PATCH", `v0/handbook/${DEPLOYS}`, { security: true, mutationId: "m1" });
+    cluster.itemAdd({ id: STYLE, title: "Code style", text: "Tabs." });
+    cluster.granted = ["handbook.edit", "handbook.apply"];
+    handbook.subscribe(() => undefined);
+    await settled(handbook, () => handbook.get().items.length === 2);
+    expect(handbook.get().items[0]).toMatchObject({ security: true, applied: { security: false } });
+
+    // Not an owner: the draft's flag alone keeps the page an owner's to apply and remove.
+    handbook.reviewOpen([DEPLOYS, STYLE]);
+    expect(handbook.get().review?.items.map((entry) => entry.itemId)).toEqual([STYLE]);
+    expect(handbook.get().review?.withheld).toEqual([DEPLOYS]);
+    handbook.reviewClose();
+    expect(await handbook.itemRemove(DEPLOYS)).toBe(false);
+    expect(handbook.get().failure?.message).toBe("Only an owner can remove a security document.");
+    handbook.failureDismiss();
+    // The server refuses the same apply, in the same words.
+    await expect(
+        cluster.request("POST", "v0/handbook/apply", {
+            mutationId: "m2",
+            items: [{ id: DEPLOYS, baseSeq: 1 }],
+        }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    // An owner whose rights the server took away since the list was read.
+    cluster.granted = ["handbook.edit", "handbook.apply", "policy.edit"];
+    // Making a page reads the list, and what the reader may do, again.
+    await handbook.itemCreate("Note", null);
+    await settled(handbook, () => handbook.get().access.security);
+    handbook.reviewOpen([DEPLOYS]);
+    expect(handbook.get().review?.items.map((entry) => entry.itemId)).toEqual([DEPLOYS]);
+    expect(handbook.get().review?.withheld).toEqual([]);
+    await settled(handbook, () => handbook.get().review?.items[0]?.comparison.type === "ready");
+    cluster.granted = ["handbook.edit", "handbook.apply"];
+    handbook.reviewSubmit();
+    await settled(handbook, () => handbook.get().review?.error !== undefined);
+    expect(handbook.get().review?.error?.message).toBe(
+        "Only an owner can apply a security document.",
+    );
+
+    // With the right back, it applies, and the reviewer follows it.
+    cluster.granted = ["handbook.edit", "handbook.apply", "policy.edit"];
+    handbook.reviewSubmit();
+    await settled(handbook, () => handbook.get().items[0]?.applied?.security === true);
+});

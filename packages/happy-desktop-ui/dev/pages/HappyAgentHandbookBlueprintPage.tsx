@@ -519,6 +519,26 @@ const REVIEW_RELEASE: HappyAgentHandbookReviewEntry = {
     changedSinceOpened: false,
 };
 
+/** Secrets, its draft just made a security document, as an owner reviews it. */
+const REVIEW_SECRETS: HappyAgentHandbookReviewEntry = {
+    id: "hb_secrets",
+    title: "Secrets",
+    revision: 1,
+    security: true,
+    contributors: [STEVE],
+    metadata: {
+        kind: "ready",
+        changes: [{ label: "Security document", from: "Off", to: "On" }],
+    },
+    comparison: {
+        kind: "ready",
+        before: "Credentials live in the vault.\n",
+        after: "Credentials live in the vault.\n\nNo agent reads `secrets/` without asking first.\n",
+    },
+    editing: [],
+    changedSinceOpened: false,
+};
+
 const REVIEW = {
     entries: [REVIEW_DEPLOYS, REVIEW_RELEASE],
     note: "Staging first",
@@ -1104,7 +1124,7 @@ export function HappyAgentHandbookBlueprintPage() {
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Applying a page that becomes a security document: its badge, and “Security document Off → On” among the metadata it publishes. Apply all left out another security document the reader can't apply, and says so."
+                detail="An owner applies a page that becomes a security document: its badge, and “Security document Off → On” among the metadata it publishes, beside an ordinary page."
                 label="Apply review, security document"
                 number="04b"
                 screen="04b-apply-review-security-1280x792"
@@ -1112,29 +1132,22 @@ export function HappyAgentHandbookBlueprintPage() {
             >
                 <HappyAgentHandbookReviewSheet
                     {...REVIEW}
-                    entries={[
-                        {
-                            id: "hb_secrets",
-                            title: "Secrets",
-                            revision: 1,
-                            security: true,
-                            contributors: [STEVE],
-                            metadata: {
-                                kind: "ready",
-                                changes: [{ label: "Security document", from: "Off", to: "On" }],
-                            },
-                            comparison: {
-                                kind: "ready",
-                                before: "Credentials live in the vault.\n",
-                                after: "Credentials live in the vault.\n\nNo agent reads `secrets/` without asking first.\n",
-                            },
-                            editing: [],
-                            changedSinceOpened: false,
-                        },
-                        REVIEW_RELEASE,
-                    ]}
+                    entries={[REVIEW_SECRETS, REVIEW_RELEASE]}
                     note=""
-                    withheld={["Security policy"]}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Apply all for an admin without policy.edit: a page whose draft or applied revision is a security document is an owner's to apply, so Secrets, flagged only in its draft, and Security policy are both left out, and the sheet says so."
+                label="Apply all, not an owner"
+                number="04c"
+                screen="04c-apply-all-not-owner-1280x792"
+                window={WINDOW}
+            >
+                <HappyAgentHandbookReviewSheet
+                    {...REVIEW}
+                    entries={[REVIEW_RELEASE]}
+                    note=""
+                    withheld={["Secrets", "Security policy"]}
                 />
             </FullScreenSpecimen>
             <SecurityPage />
