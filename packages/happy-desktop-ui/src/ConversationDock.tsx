@@ -335,7 +335,7 @@ export function ConversationDock(props: ConversationDockProps) {
                 {props.composerAboveControl}
                 {props.notice === undefined || props.notice.length === 0 ? null : (
                     <div
-                        className="happy-conversation__notice"
+                        className="happy-conversation__dock-notice"
                         data-happy-desktop-ui="conversation-dock-notice"
                         role="status"
                     >

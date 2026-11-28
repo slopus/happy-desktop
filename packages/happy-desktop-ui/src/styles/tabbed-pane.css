@@ -88,9 +88,19 @@
     initial-value: 0px;
 }
 
+/* How far down the body's veil (below) fades what passes under it. Something
+   that must stay readable and never scrolls, as a conversation's notice row,
+   starts below it rather than under its fade. */
+@property --happy-main-veil-top {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
+}
+
 .happy-tabbed-pane[data-bar-overlay][data-bar-hidden] {
     --happy-main-inset-top: 0px;
     --happy-main-cover-top: var(--happy-tabbed-pane-bar-height);
+    --happy-main-veil-top: calc(var(--happy-tabbed-pane-bar-height) + 32px);
 }
 
 .happy-tabbed-pane[data-bar-overlay] > .happy-tabbed-pane__bar {
@@ -155,7 +165,7 @@
     /* Clear of the 1px hairline a body beside the sidebar draws at its left. */
     left: 1px;
     display: block;
-    height: calc(var(--happy-tabbed-pane-bar-height) + 32px);
+    height: var(--happy-main-veil-top);
     background: linear-gradient(
         to bottom,
         var(--surface),

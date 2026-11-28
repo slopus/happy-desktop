@@ -149,13 +149,19 @@
  * The notice row: a fixed strip between the header and the transcript, taking
  * only the height its contents ask for and never scrolling. What it says is a
  * fact about the place the conversation is happening in, so it has to stay
- * readable however far the transcript beneath it has been scrolled.
+ * readable however far the transcript beneath it has been scrolled. Under a
+ * hidden pane bar it starts below the veil's fade, clear of the controls
+ * standing there, and the transcript under it owes those controls nothing.
  */
 .happy-conversation__notice {
     display: flex;
     flex: 0 0 auto;
     flex-direction: column;
-    padding: 12px 16px 0;
+    padding: max(12px, var(--happy-main-veil-top, 0px)) 16px 0;
+}
+
+.happy-conversation__notice ~ * {
+    --happy-main-cover-top: 0px;
 }
 
 /*
@@ -280,7 +286,7 @@
  * the card's 1px border plus the input's 19px side inset, so these lines start
  * on the column the draft's own text starts on.
  */
-.happy-conversation__notice {
+.happy-conversation__dock-notice {
     display: flex;
     flex-direction: column;
     padding: 0 20px;
@@ -288,7 +294,7 @@
     font-synthesis: none;
 }
 
-.happy-conversation__notice > .happy-system-notice__text {
+.happy-conversation__dock-notice > .happy-system-notice__text {
     font-size: 14px;
     font-weight: 500;
     overflow-wrap: anywhere;
