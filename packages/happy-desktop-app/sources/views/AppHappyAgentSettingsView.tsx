@@ -194,10 +194,12 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // The tools a machine offers agents and the team installed; listed only
     // where the machine serves plugins.
     { group: "Agents", icon: "plugin", id: "plugins", label: "Plugins", tone: "orange" },
+    // The team's zones decide which plugins and tools agents get, so they sit
+    // beside Plugins; offered only on Happy Cloud. Red because every other
+    // colour in the group is taken.
+    { group: "Agents", icon: "shield", id: "permissions", label: "Permissions", tone: "red" },
     // Who is on a Happy Cloud server; offered only there.
     { group: "Team", icon: "users", id: "members", label: "Members", tone: "orange" },
-    // The team's zones and who may join each; offered only on Happy Cloud.
-    { group: "Team", icon: "shield", id: "permissions", label: "Permissions", tone: "purple" },
     // The team's code on a Happy Cloud server; offered only there.
     { group: "Team", icon: "repository", id: "repositories", label: "Repositories", tone: "gray" },
     // The team's credit and card; listed only where the server takes payments
