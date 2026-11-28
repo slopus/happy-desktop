@@ -699,6 +699,38 @@ const SURFACES: readonly MockSurface[] = [
     },
 ];
 
+/**
+ * The same reader's Surfaces where documents, todo lists, and calendars are
+ * artifacts: what is left is a chat, a vault, a system monitor, and what they
+ * pinned with "Add to sidebar" — a bot and an artifact.
+ */
+const SURFACES_COLLABORATIVE: readonly MockSurface[] = [
+    { id: "weekend", joined: true, view: MESSAGES_SURFACE },
+    {
+        id: "studio",
+        joined: true,
+        view: { name: "Studio files", type: { kind: "vault" }, members: MEMBERS.slice(0, 2) },
+    },
+    {
+        id: "build-machine",
+        joined: true,
+        view: { name: "Build machine", type: { kind: "system_monitor" }, members: [] },
+    },
+    reference("ref-chief", "Chief of Staff", "bot", {
+        face: { initials: "CS" },
+        opens: "chief",
+        view: { phase: "available", kind: "bot", name: "Chief of Staff", action: "open" },
+    }),
+    reference("ref-spec", "Launch spec", "artifact", {
+        face: surfaceSidebarMark({ kind: "artifact" }),
+        opens: "artifacts",
+        view: { phase: "available", kind: "artifact", name: "Launch spec", action: "open" },
+    }),
+    // Not artifacts' kinds, and never listed here even when joined.
+    { id: "groceries", joined: true, view: GROCERIES, count: openCount(ACTIVE) },
+    { id: "house", joined: true, view: HOUSE },
+];
+
 /** A Surface's row, as the app lists it. */
 function surfaceItem(surface: MockSurface, fixed: boolean): SidebarItem {
     return {
@@ -813,7 +845,9 @@ function MockWindow(props: {
      */
     readonly collaborative?: boolean;
 }) {
-    const [surfaces, setSurfaces] = useState(SURFACES);
+    const [surfaces, setSurfaces] = useState(
+        props.collaborative ? SURFACES_COLLABORATIVE : SURFACES,
+    );
     const [chatOpen, setChatOpen] = useState(props.initialChat ?? false);
     const chat = { open: chatOpen, onToggle: () => setChatOpen(!chatOpen) };
     const [selected, setSelected] = useState(props.initialSelected ?? "groceries");
@@ -1136,7 +1170,7 @@ export function HappyAgentSurfacesBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="Where documents, todo lists, and calendars are artifacts: the first group is Activity and Artifacts, with no New row under it, and lists only the Surfaces that are not artifacts. + beside the collapse control makes a chat; bots, tasks, and projects keep their own +."
+                detail="Where documents, todo lists, and calendars are artifacts: the first group is Activity and Artifacts, with no New row under it, then only a chat, a vault, and a system monitor, and what the reader pinned with Add to sidebar (Chief of Staff, a bot; Launch spec, an artifact). The joined todo list and document are not listed. + beside the collapse control makes a chat; bots, tasks, and projects keep their own +."
                 label="Window, documents and lists as artifacts"
                 number="00b"
                 screen="00b-window-artifacts-1100x760"
