@@ -432,8 +432,11 @@ import { HappyAgentFeedSurface } from "./views/HappyAgentFeedSurface";
 import { HappyAgentViewersSlot } from "./views/HappyAgentViewersSlot";
 import { botFace, ownerInitials, taskFace } from "./agentFaces";
 import {
+    subtaskChangeStats,
     subtaskRepositoryStack,
+    taskChangeStats,
     taskRepositoryStack,
+    type TaskChangeStats,
     type TaskRepositories,
 } from "./taskRepositories";
 import { sidebarReadAheadRows } from "./sidebarReadAhead";
@@ -1345,7 +1348,8 @@ export function botCreatingSidebarItem(
  * (`taskFace`).
  *
  * On Happy Cloud a task that works in repositories keeps its owner's face in
- * front and piles their photos behind it (`RepositoryStack`).
+ * front and piles their photos behind it (`RepositoryStack`), and counts the
+ * lines changed in all of them together.
  *
  * The trailing control leaves the task. Leaving is the reader's own act on
  * their own list and loses nothing — the task carries on for everyone else and
@@ -1356,6 +1360,7 @@ function taskSidebarItem(
     task: HappyAgentTask,
     titleShimmerEnabled: boolean,
     repositories: readonly RepositoryStackEntry[],
+    changeStats: TaskChangeStats | undefined,
 ): SidebarItem {
     return {
         id: task.workspaceId,
@@ -1364,6 +1369,7 @@ function taskSidebarItem(
         labelShimmer: titleShimmerEnabled,
         ...taskFace(task),
         ...(repositories.length > 0 ? { repositories } : {}),
+        ...(changeStats ? { changeStats } : {}),
         action: {
             icon: "close" as const,
             label: `Leave ${task.name}`,
@@ -1394,6 +1400,9 @@ function botSubtaskSidebarItems(
         // own and so no delta to report.
         const worktree = project?.worktrees.find((entry) => entry.id === task.workspaceId);
         const scoped = subtaskRepositoryStack(repositories, taskListed, task);
+        // A task in the cloud has no worktree here: it counts the lines its
+        // own checkouts changed.
+        const cloudChanges = worktree ? undefined : subtaskChangeStats(taskListed, task);
         return [
             {
                 id: task.conversation.id,
@@ -1426,7 +1435,9 @@ function botSubtaskSidebarItems(
                               deleted: worktree?.deletedLines ?? 0,
                           },
                       }
-                    : {}),
+                    : cloudChanges
+                      ? { changeStats: cloudChanges }
+                      : {}),
             },
             ...botSubtaskSidebarItems(
                 task.subtasks,
@@ -2956,6 +2967,7 @@ function happyAgentTasksSection(
                     task,
                     titleShimmerEnabled,
                     taskRepositoryStack(happyAgent.taskRepositories, task),
+                    taskChangeStats(happyAgent.taskRepositories, task),
                 ),
                 ...botSubtaskSidebarItems(
                     task.subtasks,

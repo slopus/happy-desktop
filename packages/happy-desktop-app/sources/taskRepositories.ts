@@ -34,6 +34,53 @@ function repositoryStackEntries(
     });
 }
 
+/** Lines added and deleted, as a row counts them. */
+export interface TaskChangeStats {
+    readonly added: number;
+    readonly deleted: number;
+}
+
+/**
+ * What checkouts changed, summed across every repository: each checkout is a
+ * folder of its own, so none is counted twice. Undefined while nothing has
+ * changed, or Git has not looked yet.
+ */
+function changeStatsSum(
+    repositories: readonly HappyAgentTaskRepository[],
+    agentId?: string,
+): TaskChangeStats | undefined {
+    let added = 0;
+    let deleted = 0;
+    for (const repository of repositories)
+        for (const checkout of repository.checkouts) {
+            if (checkout.status === "failed" || checkout.changes === null) continue;
+            if (agentId !== undefined && checkout.agentId !== agentId) continue;
+            added += checkout.changes.insertions;
+            deleted += checkout.changes.deletions;
+        }
+    return added > 0 || deleted > 0 ? { added, deleted } : undefined;
+}
+
+/** What a task changed across all its repositories, its subtasks' checkouts among them. */
+export function taskChangeStats(
+    repositories: TaskRepositories | undefined,
+    task: HappyAgentTask,
+): TaskChangeStats | undefined {
+    const listed = repositories?.tasks.get(task.id);
+    return listed === undefined ? undefined : changeStatsSum(listed);
+}
+
+/** What a subtask changed in the checkouts it holds itself, as its joined task lists them. */
+export function subtaskChangeStats(
+    /** The repositories of the joined task this subtask is under, if it is under one. */
+    taskListed: readonly HappyAgentTaskRepository[] | undefined,
+    subtask: HappyAgentBotSubtask,
+): TaskChangeStats | undefined {
+    return taskListed === undefined
+        ? undefined
+        : changeStatsSum(taskListed, subtask.conversation.id);
+}
+
 /** The repositories a task's row wears; empty for a task working in none. */
 export function taskRepositoryStack(
     repositories: TaskRepositories | undefined,
