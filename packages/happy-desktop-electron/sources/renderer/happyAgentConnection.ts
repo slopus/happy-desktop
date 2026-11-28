@@ -220,6 +220,7 @@ export interface HappyAgentSession {
     readonly securityPolicy: HappyAgentSecurityPolicyStore;
     readonly secrets: () => HappyAgentSecretsStore;
     readonly clusterSecrets: () => HappyAgentClusterSecretsStore | undefined;
+    readonly memoryGraph: () => import("happy-desktop-state").HappyAgentMemoryStore | undefined;
     /** This Happy Agent's published artifacts, materialized as their surfaces open. */
     readonly artifacts: HappyAgentArtifacts;
     /** The reader's feed on this Happy Agent, materialized as its surfaces open. */
@@ -820,6 +821,7 @@ export function happyAgentConnectionOpen(input: {
                     securityPolicy: client.securityPolicy(),
                     secrets: () => client.secrets(),
                     clusterSecrets: () => client.clusterSecrets(),
+                    memoryGraph: () => client.memoryGraph(),
                     artifacts: client.artifacts(),
                     feed: client.feed(),
                     surfaces: client.surfaces(),

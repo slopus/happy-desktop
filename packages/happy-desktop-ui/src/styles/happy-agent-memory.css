@@ -1,0 +1,696 @@
+/*
+ * Settings › Memory on Happy Cloud: the memory graph canvas, its legend and
+ * zoom controls, and the entity panel beside it. The canvas is two-dimensional,
+ * so the page takes the whole lane instead of reading down the content column.
+ */
+
+.happy-agent-memory {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    container: happy-agent-memory / inline-size;
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+    background: var(--groupped-background);
+}
+
+.happy-agent-memory__main {
+    position: relative;
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* Loading, empty and unserved states sit in the middle of the lane. */
+.happy-agent-memory__blank {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 0%;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+/* A notice floats over the canvas's lower edge, so one appearing or leaving
+   never moves the graph under it. Without a canvas it is the page's content. */
+.happy-agent-memory__notice {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 480px;
+    padding: 16px;
+}
+
+.happy-agent-memory__main > .happy-agent-memory__notice {
+    position: absolute;
+    z-index: 3;
+    bottom: 0;
+    left: 0;
+    pointer-events: none;
+}
+
+/* ---- The canvas ---- */
+
+.happy-memory-graph {
+    position: relative;
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.happy-memory-graph[data-panning] {
+    cursor: grabbing;
+}
+
+/* The transformed layer. Nodes are placed by a translate each frame: a force
+   layout puts every node at its own point, which no flex flow can express. */
+.happy-memory-graph__world {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
+}
+
+.happy-memory-graph__edges {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.happy-memory-graph__edge line {
+    stroke: color-mix(in srgb, var(--text-secondary) 46%, transparent);
+    stroke-width: 1px;
+    transition: stroke 120ms ease;
+}
+
+/* A label rides just above its edge, along it. It is plain filled text: a
+   stroked halo would be redrawn as outlines on every frame its edge moves. */
+.happy-memory-graph__edge text {
+    fill: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 9.5px;
+    transition: opacity 120ms ease;
+}
+
+.happy-memory-graph[data-zoom="far"] .happy-memory-graph__edge text {
+    opacity: 0;
+}
+
+/* Where an entity came from is true of every agent-made entity, so it is the
+   quietest thing on the canvas: a faint dashed line, named only when its node
+   is the one being looked at. */
+.happy-memory-graph__edge[data-quiet] line {
+    stroke: color-mix(in srgb, var(--text-secondary) 20%, transparent);
+    stroke-dasharray: 2 4;
+}
+
+.happy-memory-graph__edge[data-quiet] text {
+    opacity: 0;
+}
+
+.happy-memory-graph[data-selecting] .happy-memory-graph__edge:not([data-near]) {
+    opacity: 0.35;
+}
+
+.happy-memory-graph__edge[data-near] line {
+    stroke: var(--text-link);
+}
+
+.happy-memory-graph__edge[data-near] text {
+    fill: var(--text);
+    opacity: 1;
+}
+
+/* An edge shorter than its label names its predicate in the panel only, also
+   when it belongs to the selected node. */
+.happy-memory-graph__edge[data-short] text,
+.happy-memory-graph__edge[data-short][data-near] text {
+    opacity: 0;
+}
+
+.happy-memory-graph__node {
+    box-sizing: border-box;
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    /* The tile sits 4px inside the box's left edge as it does its top, border included. */
+    padding: 0 10px 0 3px;
+    border: 1px solid var(--divider);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 12.5px;
+    line-height: 16px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        opacity 160ms ease,
+        border-color 120ms ease,
+        box-shadow 120ms ease;
+}
+
+.happy-memory-graph__node:hover {
+    border-color: color-mix(in srgb, var(--text-secondary) 55%, var(--divider));
+}
+
+.happy-memory-graph__node:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: 2px;
+}
+
+.happy-memory-graph__node[data-selected] {
+    z-index: 2;
+    border-color: var(--text-link);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-link) 32%, transparent);
+}
+
+.happy-memory-graph__node[data-dragging] {
+    z-index: 3;
+    box-shadow: 0 6px 18px var(--shadow-color);
+    cursor: grabbing;
+}
+
+/* A disabled entity stays where it was, dimmed and outlined in dashes. */
+.happy-memory-graph__node[data-dimmed] {
+    border-style: dashed;
+    opacity: 0.48;
+}
+
+.happy-memory-graph[data-selecting] .happy-memory-graph__node:not([data-near]) {
+    opacity: 0.4;
+}
+
+.happy-memory-graph[data-selecting] .happy-memory-graph__node[data-dimmed]:not([data-near]) {
+    opacity: 0.24;
+}
+
+/* Unbounded user content: a long name ends in an ellipsis here and is whole
+   in the panel. */
+.happy-memory-graph__node-label {
+    overflow: hidden;
+    max-width: 168px;
+    text-overflow: ellipsis;
+}
+
+.happy-memory-graph__node-count {
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 10px;
+    font-variant-numeric: lining-nums tabular-nums;
+    line-height: 16px;
+}
+
+/* The mark of a node the person placed: a dot on its corner, which leaves the
+   flow so pinning never changes the node's box. */
+.happy-memory-graph__node-pin {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 7px;
+    height: 7px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--text-link);
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+.happy-memory-graph__node[data-pinned] .happy-memory-graph__node-pin {
+    opacity: 1;
+}
+
+/* ---- Controls over the canvas corners ---- */
+
+.happy-memory-graph__zoom {
+    position: absolute;
+    z-index: 3;
+    right: 16px;
+    bottom: 16px;
+    display: flex;
+    padding: 2px;
+    border: 1px solid var(--divider);
+    border-radius: 9px;
+    background: var(--surface);
+    cursor: default;
+}
+
+.happy-memory-graph__zoom-button {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.happy-memory-graph__zoom-button:hover {
+    background: var(--happy-hover-fill);
+    color: var(--text);
+}
+
+.happy-memory-graph__overlay {
+    position: absolute;
+    z-index: 3;
+    top: 12px;
+    right: 12px;
+    left: 12px;
+    display: flex;
+    align-items: flex-start;
+    pointer-events: none;
+}
+
+.happy-agent-memory__legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border: 1px solid var(--divider);
+    border-radius: 14px;
+    background: var(--surface);
+    cursor: default;
+    pointer-events: auto;
+}
+
+.happy-agent-memory__legend-item {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    padding: 0 10px 0 4px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 12.5px;
+    line-height: 16px;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-agent-memory__legend-item:hover {
+    background: var(--happy-hover-fill);
+}
+
+/* Switched off: the row keeps its box and its words, and only fades. */
+.happy-agent-memory__legend-item[aria-pressed="false"] {
+    color: var(--text-secondary);
+}
+
+.happy-agent-memory__legend-item[aria-pressed="false"] .happy-icon-tile,
+.happy-agent-memory__legend-item[aria-pressed="false"] .happy-agent-memory__legend-swatch {
+    opacity: 0.3;
+}
+
+.happy-agent-memory__legend-item[aria-pressed="false"] .happy-agent-memory__legend-label {
+    text-decoration: line-through;
+}
+
+.happy-agent-memory__legend-label {
+    flex: none;
+}
+
+.happy-agent-memory__legend-count {
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 10.8px;
+    font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* The two toggles that are not a kind show what they switch, in the lane the
+   kind tiles stand in. */
+.happy-agent-memory__legend-swatch {
+    box-sizing: border-box;
+    flex: none;
+    width: 20px;
+    height: 20px;
+}
+
+.happy-agent-memory__legend-swatch[data-swatch="disabled"] {
+    border: 1px dashed var(--text-secondary);
+    border-radius: 5px;
+    opacity: 0.6;
+}
+
+.happy-agent-memory__legend-swatch[data-swatch="origin"] {
+    height: 0;
+    border-top: 1px dashed var(--text-secondary);
+    opacity: 0.6;
+}
+
+/* ---- The entity panel ---- */
+
+.happy-agent-memory-panel {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 340px;
+    min-height: 0;
+    border-left: 1px solid var(--divider);
+    background: var(--surface);
+}
+
+/* In a lane too narrow to keep a usable canvas beside it, the panel covers the
+   lane instead. The canvas keeps its size underneath, so closing the panel
+   shows the graph exactly where it was. */
+@container happy-agent-memory (width < 680px) {
+    .happy-agent-memory-panel {
+        position: absolute;
+        z-index: 4;
+        inset: 0;
+        width: auto;
+        border-left: 0;
+    }
+}
+
+.happy-agent-memory-panel__header {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+}
+
+.happy-agent-memory-panel__heading {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-agent-memory-panel__name {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+}
+
+.happy-agent-memory-panel__kind {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-memory-panel__close {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--happy-radius-sm);
+    background: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.happy-agent-memory-panel__close:hover {
+    background: var(--happy-hover-fill);
+    color: var(--text);
+}
+
+.happy-agent-memory-panel__body {
+    flex: 1 1 0%;
+    min-height: 0;
+    width: 100%;
+}
+
+.happy-agent-memory-panel__viewport {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.happy-agent-memory-panel__content {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 0 16px 24px;
+}
+
+.happy-agent-memory-panel__types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.happy-agent-memory-panel__definition {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.happy-agent-memory-panel__description {
+    margin: 0;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-agent-memory-panel__type {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-pill);
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-memory-panel__type[data-disabled] {
+    border-style: dashed;
+    color: var(--text);
+}
+
+.happy-agent-memory-panel__ui {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-agent-memory-panel__pending {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-memory-panel__note,
+.happy-agent-memory-panel__id {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-memory-panel__id {
+    font-family: var(--happy-font-mono);
+    font-size: 10.8px;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+.happy-agent-memory-panel__section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.happy-agent-memory-panel__section-title {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0;
+    color: var(--groupped-section-title);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.happy-agent-memory-panel__section-count {
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 10.8px;
+    font-weight: 400;
+}
+
+/* An unfilled frame of rows split by hairlines; no card inside the panel. */
+.happy-agent-memory-panel__rows {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+}
+
+.happy-agent-memory-panel__row {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-agent-memory-panel__row:last-child {
+    border-bottom: 0;
+}
+
+.happy-agent-memory-panel__row[data-retracted] .happy-agent-memory-panel__statement {
+    opacity: 0.5;
+}
+
+.happy-agent-memory-panel__row[data-retracted] .happy-agent-memory-panel__value {
+    text-decoration: line-through;
+}
+
+.happy-agent-memory-panel__statement {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+}
+
+.happy-agent-memory-panel__predicate {
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 10.8px;
+    line-height: 14px;
+    overflow-wrap: anywhere;
+}
+
+.happy-agent-memory-panel__value {
+    color: var(--text);
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+.happy-agent-memory-panel__value[data-missing] {
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+}
+
+.happy-agent-memory-panel__json {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 8px;
+    border-radius: 4px;
+    background: var(--surface-high);
+    color: var(--text);
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    line-height: 16px;
+    /* Wrapped rather than scrolled sideways: the panel has one scrollport. */
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+.happy-agent-memory-panel__entity {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    height: 28px;
+    padding: 0 10px 0 6px;
+    border: 1px solid var(--divider);
+    border-radius: 9px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 12.5px;
+    line-height: 16px;
+    cursor: pointer;
+}
+
+.happy-agent-memory-panel__entity:hover {
+    border-color: var(--text-link);
+}
+
+.happy-agent-memory-panel__entity[data-dimmed] {
+    border-style: dashed;
+    opacity: 0.6;
+}
+
+.happy-agent-memory-panel__entity-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-memory-panel__provenance {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 16px;
+}
+
+.happy-agent-memory-panel__evidence {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-style: italic;
+    text-align: start;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+.happy-agent-memory-panel__link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-link);
+    font: inherit;
+    cursor: pointer;
+}
+
+.happy-agent-memory-panel__link:hover {
+    text-decoration: underline;
+}

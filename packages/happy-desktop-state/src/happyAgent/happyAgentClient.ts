@@ -103,6 +103,10 @@ import {
     type HappyAgentClusterSecretsStore,
 } from "./happyAgentClusterSecretsStore.js";
 import {
+    happyAgentMemoryStoreCreate,
+    type HappyAgentMemoryStore,
+} from "./happyAgentMemoryStore.js";
+import {
     happyAgentGlobalSkillsStoreCreate,
     type HappyAgentGlobalSkillsStore,
 } from "./happyAgentGlobalSkillsStore.js";
@@ -440,6 +444,8 @@ export interface HappyAgentWorkspaceClient {
     secrets(): HappyAgentSecretsStore;
     /** Settings › Secrets on Happy Cloud: the typed secret catalog; undefined anywhere else. */
     clusterSecrets(): HappyAgentClusterSecretsStore | undefined;
+    /** Settings › Memory on Happy Cloud: the team's memory graph; undefined anywhere else. */
+    memoryGraph(): HappyAgentMemoryStore | undefined;
     /**
      * Enabled, ready global skills, which a composer offers before any agent
      * exists to answer for its own catalog. Materialized on first access.
@@ -956,6 +962,7 @@ export function happyAgentWorkspaceClientCreate(
     let securityPolicyStore: HappyAgentSecurityPolicyStore | undefined;
     let secretsStore: HappyAgentSecretsStore | undefined;
     let clusterSecretsStore: HappyAgentClusterSecretsStore | undefined;
+    let memoryGraphStore: HappyAgentMemoryStore | undefined;
     let globalSkillsStore: HappyAgentGlobalSkillsStore | undefined;
     let artifacts: HappyAgentArtifacts | undefined;
     let feed: HappyAgentFeed | undefined;
@@ -1698,6 +1705,16 @@ export function happyAgentWorkspaceClientCreate(
             });
             return clusterSecretsStore;
         },
+        memoryGraph() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            memoryGraphStore ??= happyAgentMemoryStoreCreate({
+                request,
+                sync: deps.connection.sync,
+            });
+            return memoryGraphStore;
+        },
         globalSkills() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             globalSkillsStore ??= happyAgentGlobalSkillsStoreCreate({
@@ -1903,6 +1920,8 @@ export function happyAgentWorkspaceClientCreate(
             secretsStore = undefined;
             clusterSecretsStore?.[Symbol.dispose]();
             clusterSecretsStore = undefined;
+            memoryGraphStore?.[Symbol.dispose]();
+            memoryGraphStore = undefined;
             globalSkillsStore?.[Symbol.dispose]();
             globalSkillsStore = undefined;
             artifacts?.[Symbol.dispose]();

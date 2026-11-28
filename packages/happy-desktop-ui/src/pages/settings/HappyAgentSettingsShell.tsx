@@ -27,6 +27,12 @@ export type HappyAgentSettingsShellProps = {
     children: ReactNode;
     /** The open category's own subtitle, shown under its title. */
     description?: string;
+    /**
+     * `fill` gives the category the whole lane under the header, unscrolled,
+     * for a page that is two-dimensional rather than read down the content
+     * column, such as a canvas. Absent reads down the column.
+     */
+    body?: "column" | "fill";
     onCategorySelect: (id: string) => void;
     /** Leaves settings and returns to the workspace. */
     onClose: () => void;
@@ -111,13 +117,22 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
                     ) : null}
                 </Box>
             </PanelHeader>
-            <ScrollArea
-                className="happy-agent-settings__body"
-                data-happy-desktop-ui="happy-agent-settings-body"
-                viewportClassName="happy-agent-settings__body-viewport"
-            >
-                <Box className="happy-agent-settings__content">{props.children}</Box>
-            </ScrollArea>
+            {props.body === "fill" ? (
+                <Box
+                    className="happy-agent-settings__body happy-agent-settings__body--fill"
+                    data-happy-desktop-ui="happy-agent-settings-body"
+                >
+                    {props.children}
+                </Box>
+            ) : (
+                <ScrollArea
+                    className="happy-agent-settings__body"
+                    data-happy-desktop-ui="happy-agent-settings-body"
+                    viewportClassName="happy-agent-settings__body-viewport"
+                >
+                    <Box className="happy-agent-settings__content">{props.children}</Box>
+                </ScrollArea>
+            )}
         </AppShell>
     );
 }

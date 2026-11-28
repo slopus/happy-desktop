@@ -93,6 +93,12 @@
     background: var(--groupped-background);
 }
 
+/* A page that takes the whole lane: its one child fills the body, unscrolled. */
+.happy-agent-settings__body--fill {
+    display: flex;
+    min-width: 0;
+}
+
 .happy-agent-settings__body-viewport {
     display: flex;
     flex-direction: column;

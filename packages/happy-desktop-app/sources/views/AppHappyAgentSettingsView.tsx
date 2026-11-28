@@ -87,6 +87,7 @@ import {
     type HappyAgentCredentialImportSnapshot,
     happyAgentSecretsStoreNoop,
     happyAgentClusterSecretsStoreNoop,
+    happyAgentMemoryStoreNoop,
     happyAgentVoiceSettingsStoreNoop,
     happyAgentWindowStoreNoop,
     happyAgentAttentionConnection,
@@ -155,6 +156,7 @@ import { AppComputeSettings } from "./AppComputeSettings";
 import { AppPermissionsSettings, appPermissionsHeading } from "./AppPermissionsSettings";
 import { AppRepositoriesSettings } from "./AppRepositoriesSettings";
 import { AppClusterSecretSettings } from "./AppClusterSecretSettings";
+import { AppMemorySettings } from "./AppMemorySettings";
 import { HappyAgentPluginsSurface } from "./HappyAgentPluginsSurface";
 import { openExternalLink } from "../externalLink";
 import { happyAgentSettingsCategoryAvailable } from "../happyAgentSettingsCategoryAvailable";
@@ -202,6 +204,8 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     { group: "Team", icon: "users", id: "members", label: "Members", tone: "orange" },
     // The team's code on a Happy Cloud server; offered only there.
     { group: "Team", icon: "repository", id: "repositories", label: "Repositories", tone: "gray" },
+    // What the team's agents know, as a graph; offered only on Happy Cloud.
+    { group: "Team", icon: "spark", id: "memory", label: "Memory", tone: "teal" },
     // The team's credit and card; listed only where the server takes payments
     // and the reader may manage them.
     { group: "Team", icon: "zap", id: "payments", label: "Payments", tone: "green" },
@@ -475,6 +479,7 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     repositories: "The code your team works on",
     compute: "The computers agents run on",
     permissions: "The team's zones and who may join each",
+    memory: "What this team's agents know, and how it connects",
     administration: "How this server is set up for everyone on it",
     danger: "Deleting this server for everyone",
     payments: "Credit, the card on file and what agents spend",
@@ -694,12 +699,15 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     // Plugins is listed only where the machine serves them.
     const pluginsStore = host?.session?.plugins?.();
     const adminAbsent = !membersStore || (!members.loading && !owner);
+    // Memory is a Happy Cloud server's; a server without its routes says so on the page.
+    const memoryStore = host?.session?.memoryGraph?.();
     const section =
         happyAgentSettingsCategoryAvailable(props.section, happyCloud) &&
         !(ADMIN_CATEGORIES.has(props.section) && adminAbsent) &&
         !(props.section === "administration" && onboardingAbsent) &&
         !(props.section === "payments" && paymentsAbsent) &&
         !(props.section === "plugins" && pluginsStore === undefined) &&
+        !(props.section === "memory" && memoryStore === undefined) &&
         !(props.section === "instructions" && happyCloud && instructions.access === "unserved")
             ? props.section
             : HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY;
@@ -718,6 +726,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             (category.id !== "compute" || computeStore !== undefined) &&
             (category.id !== "plugins" || pluginsStore !== undefined) &&
             (category.id !== "permissions" || zonesStore !== undefined) &&
+            (category.id !== "memory" || memoryStore !== undefined) &&
             (!ADMIN_CATEGORIES.has(category.id) || owner) &&
             (category.id !== "administration" ||
                 (onboardingSettingsStore !== undefined && onboardingSettings.available)) &&
@@ -822,6 +831,10 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         clusterSecretsStore.get,
         clusterSecretsStore.get,
     );
+    // The graph is read, and followed live, only while Memory is on screen.
+    const memoryShown =
+        (section === "memory" ? memoryStore : undefined) ?? happyAgentMemoryStoreNoop;
+    const memory = useSyncExternalStore(memoryShown.subscribe, memoryShown.get, memoryShown.get);
     // The Providers category is the only thing that reads this, and subscribing
     // is what starts the work: the daemon's configuration is read, and re-read
     // every few seconds, only while that category is the one on screen.
@@ -1058,6 +1071,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const content = (
         <HappyAgentSettingsShell
             activeCategoryId={section}
+            // The memory graph is a canvas, which takes the lane rather than the column.
+            {...(section === "memory" ? { body: "fill" as const } : {})}
             categories={categories}
             description={
                 subpageHeading
@@ -1865,6 +1880,13 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         Members belong to a Happy Cloud server. Open one to see who is on it.
                     </Banner>
                 )
+            ) : section === "memory" ? (
+                <AppMemorySettings
+                    linkOpen={props.externalLinkOpen ?? openExternalLink}
+                    snapshot={memory}
+                    store={memoryShown}
+                    {...(unavailable === undefined ? {} : { unavailable })}
+                />
             ) : section === "secrets" && happyCloud ? (
                 <AppClusterSecretSettings
                     clock={sessionClock}

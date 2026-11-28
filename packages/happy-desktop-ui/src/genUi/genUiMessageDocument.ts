@@ -27,6 +27,15 @@ export function genUiMessageDocumentParse(value: unknown): GenUiRenderDocument {
     }
 }
 
+/** The same contract, for a document that arrives as its JSON text. */
+export function genUiMessageDocumentParseText(source: string): GenUiRenderDocument {
+    try {
+        return messageDocument(genUiRenderParseText(source));
+    } catch {
+        return fallback();
+    }
+}
+
 function fallback(text?: string): GenUiRenderDocument {
     return { fallback: text || "This UI could not be displayed.", viewers: new Map() };
 }
