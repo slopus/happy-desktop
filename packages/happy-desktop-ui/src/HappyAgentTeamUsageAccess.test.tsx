@@ -25,7 +25,7 @@ const member: HappyAgentUserProfileView = {
     recentTasks: [],
 };
 
-it("says the role doesn't include team usage instead of reading accounts", async () => {
+it("says their teams don't include the server's usage instead of reading accounts", async () => {
     const view = createRenderer();
     view.render(
         () => (
@@ -37,7 +37,7 @@ it("says the role doesn't include team usage instead of reading accounts", async
     );
     await view.ready();
     const text = document.body.textContent ?? "";
-    expect(text).toContain("Your role doesn't include team usage");
+    expect(text).toContain("Your teams don't include the server's usage");
     expect(text).not.toContain("claude");
     expect(text).not.toContain("Loading usage");
 });

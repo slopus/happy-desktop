@@ -271,7 +271,7 @@ export function happyAgentClusterSecretOwnerText(secret: HappyAgentClusterSecret
         const owner = secret.reach.agents.find((agent) => agent.via === "owner");
         return owner ? agentName(owner) : "An agent";
     }
-    return secret.owner === "me" ? "Only you" : "Team";
+    return secret.owner === "me" ? "Only you" : "Server";
 }
 
 export function agentName(agent: HappyAgentClusterSecretAgent): string {

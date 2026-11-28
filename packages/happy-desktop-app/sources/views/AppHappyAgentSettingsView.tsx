@@ -1522,8 +1522,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                   id: "agents",
                                   label: "AGENTS.md",
                                   description:
-                                      "Given to every agent on this team, on top of the project's own AGENTS.md.",
-                                  title: "Team instructions live in the Handbook",
+                                      "Given to every agent on this server, on top of the project's own AGENTS.md.",
+                                  title: "Server instructions live in the Handbook",
                                   message:
                                       "Edit them together there, and apply a revision when it is ready for agents.",
                                   action: "Open Handbook",
@@ -1532,7 +1532,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             : {
                                   bytes: instructions.bytes,
                                   description: happyCloud
-                                      ? `Given to every agent on this team, on top of the project's own AGENTS.md. ${OWNERS_ONLY}`
+                                      ? `Given to every agent on this server, on top of the project's own AGENTS.md. ${OWNERS_ONLY}`
                                       : "Given to every agent this machine starts, on top of the project's own AGENTS.md.",
                                   dirty: instructions.dirty,
                                   error: documentError(instructionsStore, instructions),
@@ -1545,11 +1545,11 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                       if (happyAgentOnline()) instructionsStore?.save();
                                   },
                                   onValueChange: (value) => instructionsStore?.draftUpdate(value),
-                                  path: happyCloud ? "Team AGENTS.md" : INSTRUCTIONS_PATH,
+                                  path: happyCloud ? "Server AGENTS.md" : INSTRUCTIONS_PATH,
                                   placeholder: instructionsReadOnly
-                                      ? "No team instructions yet."
+                                      ? "No server instructions yet."
                                       : happyCloud
-                                        ? "Anything every agent on this team should know…"
+                                        ? "Anything every agent on this server should know…"
                                         : "Anything every agent on this machine should know…",
                                   readOnly: instructionsReadOnly,
                                   saveError: instructions.saveError?.message,
@@ -1565,7 +1565,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         {
                             bytes: securityPolicy.bytes,
                             description: happyCloud
-                                ? `Applied when this team's agents are reviewed for whether an action is allowed. ${OWNERS_ONLY}`
+                                ? `Applied when this server's agents are reviewed for whether an action is allowed. ${OWNERS_ONLY}`
                                 : "Applied when this machine reviews whether an agent action is allowed.",
                             dirty: securityPolicy.dirty,
                             error: documentError(securityPolicyStore, securityPolicy),
@@ -1578,9 +1578,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 if (happyAgentOnline()) securityPolicyStore?.save();
                             },
                             onValueChange: (value) => securityPolicyStore?.draftUpdate(value),
-                            path: happyCloud ? "Team SECURITY.md" : SECURITY_POLICY_PATH,
+                            path: happyCloud ? "Server SECURITY.md" : SECURITY_POLICY_PATH,
                             placeholder: securityPolicyReadOnly
-                                ? "No team security policy yet."
+                                ? "No server security policy yet."
                                 : "Rules for deciding which agent actions are allowed…",
                             readOnly: securityPolicyReadOnly,
                             saveError: securityPolicy.saveError?.message,
@@ -1733,7 +1733,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             (membersStore && !members.loading && !owner)
                                 ? {
                                       signInLocked:
-                                          "Only the team owner can change how accounts sign in.",
+                                          "Only an owner of the server can change how accounts sign in.",
                                   }
                                 : {})}
                             onSignIn={(providerId) => {
@@ -2844,7 +2844,9 @@ function providerDetailProps(
                           : {}),
                   })),
               }
-            : { credentialsHidden: "Only those who manage the team's providers see its tokens." }),
+            : {
+                  credentialsHidden: "Only those who manage the server's providers see its tokens.",
+              }),
         editable,
         ...(detail.action ? { action: detail.action } : {}),
         ...(detail.phase === "busy" ? { busy: true } : {}),

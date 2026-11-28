@@ -162,7 +162,7 @@ const ACCESSES: Readonly<
     shared: {
         label: "Shared",
         description:
-            "For the whole team. Any member's agents can work on it, each in its own workspace.",
+            "For the whole server. Any member's agents can work on it, each in its own workspace.",
     },
     private: {
         label: "Private",
@@ -387,7 +387,7 @@ export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps)
             <HappyAgentSettingsSection
                 description={
                     props.add === "any"
-                        ? "Agents choose a computer and join it. A shared computer is for the whole team, a private one only for its owner's agents."
+                        ? "Agents choose a computer and join it. A shared computer is for the whole server, a private one only for its owner's agents."
                         : props.add === "private"
                           ? "Agents choose a computer and join it. You can add a private computer of your own."
                           : "Agents choose a computer and join it. Your role can see them but not add one."
@@ -777,7 +777,7 @@ function HappyAgentComputeInstall(props: { readonly install: HappyAgentComputeIn
             : `taking up to ${String(install.concurrency)} ${install.concurrency === 1 ? "agent" : "agents"} at once`;
     const joins =
         install.access === "shared"
-            ? `joins the computer for the whole team, ${taking}`
+            ? `joins the computer for the whole server, ${taking}`
             : `joins the computer as yours, ${taking}`;
     // Without a published installer, the supervisor is set up by hand with the address and token.
     const what =

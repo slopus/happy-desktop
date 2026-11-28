@@ -131,8 +131,8 @@ export function HappyAgentRepositoriesSettings(props: HappyAgentRepositoriesSett
         <HappyAgentSettingsSection
             description={
                 props.manage
-                    ? "The code your team works on. An agent working on one checks it out in its own sandbox."
-                    : "The code your team works on. Your role can see them but not change them."
+                    ? "The code this server's agents work on. An agent working on one checks it out in its own sandbox."
+                    : "The code this server's agents work on. You can see them but not change them."
             }
             title="Repositories"
         >
@@ -242,8 +242,8 @@ function HappyAgentRepositoryCredentialPicker(props: {
                 hint={
                     props.ssh
                         ? empty
-                            ? "An SSH address needs a team SSH git credential, and none in Settings › Secrets covers this URL."
-                            : "An SSH address needs a team SSH git credential from Settings › Secrets."
+                            ? "An SSH address needs a server SSH git credential, and none in Settings › Secrets covers this URL."
+                            : "An SSH address needs a server SSH git credential from Settings › Secrets."
                         : empty
                           ? "No git credential in Settings › Secrets covers this URL. Public repositories work without one."
                           : "Public repositories work without one. Pin a git credential from Settings › Secrets to reach a private one."
@@ -436,7 +436,7 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
         props.credentialId === HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE
             ? "No credential"
             : (props.credentials.find((credential) => credential.id === props.credentialId)
-                  ?.label ?? "A team git credential");
+                  ?.label ?? "A server git credential");
     return (
         <ModalOverlay onDismiss={props.onClose}>
             <Modal

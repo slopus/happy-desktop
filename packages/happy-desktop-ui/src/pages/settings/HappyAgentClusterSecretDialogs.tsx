@@ -44,7 +44,7 @@ import {
     type HappyAgentClusterSecretRow,
 } from "./HappyAgentClusterSecretSettings";
 
-const OWNER_TEXT: Record<HappyAgentClusterSecretOwner, string> = { team: "Team", me: "Only me" };
+const OWNER_TEXT: Record<HappyAgentClusterSecretOwner, string> = { team: "Server", me: "Only me" };
 const OWNER_HINT: Record<HappyAgentClusterSecretOwner, string> = {
     team: "Everyone in the cluster can see it. Agents get it only through a grant.",
     me: "Yours alone. Only runs you start can use it, and nobody else sees it.",

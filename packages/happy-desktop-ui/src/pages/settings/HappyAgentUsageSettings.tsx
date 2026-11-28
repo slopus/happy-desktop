@@ -105,9 +105,9 @@ export function HappyAgentUsageSettings(props: HappyAgentUsageSettingsProps) {
     if (props.forbidden)
         return (
             <EmptyState
-                description="Ask a team owner or admin if you need to see what the team has spent."
+                description="Ask an owner to put you in a team that gives usage.view_server if you need to see what the server has spent."
                 icon="lock"
-                title="Your role doesn't include team usage"
+                title="Your teams don't include the server's usage"
             />
         );
     return (

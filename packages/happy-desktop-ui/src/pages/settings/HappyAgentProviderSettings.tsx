@@ -673,7 +673,7 @@ function providerHint(provider: HappyAgentProviderRow): string | undefined {
     if (provider.custom && !happyAgentCustomProviderProtocolOffered(provider.custom.protocol))
         return `Happy Cloud doesn’t serve ${HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS[provider.custom.protocol]} yet, so this account offers no models.`;
     if (provider.keys?.addable && provider.keys.source === null)
-        return "Add a team API key to use its models.";
+        return "Add a server API key to use its models.";
     if (provider.keys) return undefined;
     // An account that can sign in here says how under its name instead.
     if (provider.status === "not_authenticated" && provider.signIn?.methods.length)
@@ -702,7 +702,7 @@ function keyMeta(key: HappyAgentProviderKeyRow): string {
             : "Hit a limit; tried again soon.";
     if (key.state === "invalid") return "The service refused this key. Add a new one.";
     if (key.state === "disabled") return "Not used until it is switched on.";
-    return "Used for this team's turns.";
+    return "Used for this server's turns.";
 }
 
 /**
@@ -800,7 +800,7 @@ function HappyAgentProviderKeyList(props: {
                             label="Name"
                             onSubmit={submit}
                             onValueChange={(label) => setDraft({ ...draft, label })}
-                            placeholder="Team key"
+                            placeholder="Server key"
                             size="small"
                             value={draft.label}
                         />
@@ -875,7 +875,7 @@ const KEY_DRAFT_EMPTY: KeyDraft = { label: "", apiKey: "", busy: false };
 function keyInput(draft: KeyDraft): HappyAgentProviderKeyInput | string {
     const apiKey = draft.apiKey.trim();
     if (!apiKey) return "Paste the API key.";
-    return { label: draft.label.trim() || "Team key", apiKey };
+    return { label: draft.label.trim() || "Server key", apiKey };
 }
 
 function providerMeta(provider: HappyAgentProviderRow): string {

@@ -7,8 +7,8 @@ import { HappyAgentOnboardingSettings, type HappyAgentOnboardingStepRow } from "
 /** What each step the server names is called here; a step this build does not know shows its ID. */
 const STEPS: Readonly<Record<string, { readonly label: string; readonly description: string }>> = {
     avatar: { label: "Photo", description: "Each person adds a profile picture." },
-    inference: { label: "AI", description: "The team connects an AI account of its own." },
-    plugins: { label: "Plugins", description: "The team connects the tools agents work in." },
+    inference: { label: "AI", description: "The server connects an AI account of its own." },
+    plugins: { label: "Plugins", description: "The server connects the tools agents work in." },
     computer: {
         label: "Computer",
         description:
@@ -16,8 +16,8 @@ const STEPS: Readonly<Record<string, { readonly label: string; readonly descript
     },
     teammates: { label: "Team", description: "Someone invites a teammate." },
     mobileApp: { label: "Phone", description: "Each person signs in to the mobile app." },
-    paymentMethod: { label: "Payment method", description: "The team adds a card." },
-    payment: { label: "Payment", description: "The team adds credit before starting." },
+    paymentMethod: { label: "Payment method", description: "The server adds a card." },
+    payment: { label: "Payment", description: "The server adds credit before starting." },
 };
 
 /** Settings › Administration on Happy Cloud, composed from its store. */

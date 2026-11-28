@@ -189,7 +189,7 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                     description={
                         props.method
                             ? "Top-ups are charged to it."
-                            : "A card or Link on file lets the team add credit in one step."
+                            : "A card or Link on file lets the server add credit in one step."
                     }
                     label={props.method ?? "Nothing on file yet"}
                 />

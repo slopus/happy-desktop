@@ -502,7 +502,7 @@ function useProviderAddForm(
                             autoComplete="off"
                             disabled={busy}
                             fullWidth
-                            hint="Every team Bedrock key routes to this region. Leave it empty to keep the current one."
+                            hint="Every server Bedrock key routes to this region. Leave it empty to keep the current one."
                             label="Region"
                             onSubmit={keySubmit}
                             onValueChange={(region) => update({ region })}
@@ -760,7 +760,7 @@ export function HappyAgentProviderAddDialog(props: HappyAgentProviderAddDialogPr
                                 ]}
                                 {...(props.teamOnly
                                     ? {
-                                          hint: "Amazon Bedrock keys run only in the team’s Bedrock provider.",
+                                          hint: "Amazon Bedrock keys run only in the server’s Bedrock provider.",
                                       }
                                     : {})}
                                 value={

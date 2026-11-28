@@ -52,12 +52,12 @@ export interface HappyAgentAiProvidersProps {
 }
 
 const EMPTY_TITLES: Record<HappyAgentAiProvidersScope, string> = {
-    team: "No team providers yet",
+    team: "No server providers yet",
     private: "No personal providers yet",
 };
 
 const EMPTY_DESCRIPTIONS: Record<HappyAgentAiProvidersScope, string> = {
-    team: "Add an API key or a subscription for everyone on the team to run on.",
+    team: "Add an API key or a subscription for everyone on the server to run on.",
     private: "Add your own API key or subscription to run on your own account.",
 };
 
