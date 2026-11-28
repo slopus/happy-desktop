@@ -3066,9 +3066,6 @@ function surfaceRowId(surfaceId: string): string {
     return `${SURFACE_ROW_PREFIX}${surfaceId}`;
 }
 
-/** The New row's entry for a bot, beside the Surface kinds the heading's + offers. */
-const SIDEBAR_CREATE_BOT = "bot";
-
 /** What the sidebar heading's + offers to make, in the order it lists them. */
 const SURFACE_CREATE_OFFERS: readonly {
     readonly kind: HappyAgentSurfaceCreateKind;
@@ -4682,49 +4679,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const offer = SURFACE_CREATE_OFFERS.find((entry) => entry.kind === id);
         if (offer !== undefined) surfaceCatalogStore.createOpen(offer.kind);
     };
-    // New closes the first group, under Artifacts, Activity and the Surfaces,
-    // above Bots: everything else this Happy Agent can make, by the flows the
-    // headings already offer. It stays through an outage with every entry
-    // unavailable, so it never comes and goes.
-    const sidebarCreateSurfaces =
-        sidebarTaskCreateHappyAgent && surfaceCatalog.availability === "available"
-            ? surfaceCreateMenu(surfaceSupport)
-            : [];
-    const sidebarCreateItems: MenuItem[] = sidebarTaskCreateHappyAgent
-        ? [
-              ...sidebarCreateSurfaces,
-              ...(props.onBotCreateOpen && happyAgentBotCreateOffered(sidebarTaskCreateHappyAgent)
-                  ? [
-                        ...(sidebarCreateSurfaces.length > 0
-                            ? [{ kind: "separator" as const }]
-                            : []),
-                        {
-                            kind: "item" as const,
-                            id: SIDEBAR_CREATE_BOT,
-                            icon: "agents" as const,
-                            label: "New bot",
-                        },
-                    ]
-                  : []),
-          ].map((item) =>
-              item.kind === "item" && sidebarTaskCreateHappyAgent.status !== "connected"
-                  ? { ...item, disabled: true }
-                  : item,
-          )
-        : [];
-    const sidebarCreateRow =
-        sidebarTaskCreateHappyAgent && sidebarCreateItems.length > 0
-            ? {
-                  afterSectionId: happyAgentSurfacesSectionId(sidebarTaskCreateHappyAgent.id),
-                  label: "New",
-                  items: sidebarCreateItems,
-                  onSelect: (id: string) => {
-                      if (id === SIDEBAR_CREATE_BOT)
-                          props.onBotCreateOpen?.(sidebarTaskCreateHappyAgent.id);
-                      else surfaceCreateSelect(id);
-                  },
-              }
-            : undefined;
     // A tab's "Reveal in sidebar": its chat is selected, so its row is the one
     // marked active, the sidebar opens if it was put away, whatever is folded
     // over the row opens, and the row is scrolled to even when it was already
@@ -4795,7 +4749,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       onHeaderMenuSelect: surfaceCreateSelect,
                   }
                 : {})}
-            {...(sidebarCreateRow ? { createRow: sidebarCreateRow } : {})}
             numberShortcuts
             numberShortcutTargets={projectShortcutTargets(
                 directory,
