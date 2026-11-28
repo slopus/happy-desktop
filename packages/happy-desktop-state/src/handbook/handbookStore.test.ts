@@ -247,6 +247,8 @@ it("lists folders, and makes, renames and refuses them in their dialog", async (
     handbook.subscribe(() => undefined);
     await settled(handbook, () => handbook.get().status === "ready");
     expect(handbook.get().folders.map((folder) => [folder.name, folder.parentId])).toEqual([
+        // Every member's first list read makes their private root.
+        ["Private", null],
         ["Sales", null],
         ["Enablement", "hf_sales"],
     ]);
@@ -442,4 +444,73 @@ it("reads an older server's items, which name no agents, as having none", async 
             applied: null,
         })?.item,
     ).toMatchObject({ createdBy: null, createdByAgentId: "a_ops", pendingAgentIds: ["a_ops"] });
+});
+
+it("lets a plain member do everything in their private tree, and nothing crosses it", async () => {
+    const { cluster, handbook } = setup();
+    cluster.granted = [];
+    const root = cluster.privateRoot();
+    cluster.folderAdd({ id: "hf_notes", name: "Notes", parentId: root });
+    cluster.folderAdd({ id: "hf_team", name: "Team" });
+    cluster.itemAdd({ id: DEPLOYS, title: "Deploys", folderId: "hf_team", text: "Team." });
+    handbook.subscribe(() => undefined);
+    await settled(handbook, () => handbook.get().status === "ready");
+    const notes = handbook.get().folders.find((folder) => folder.id === "hf_notes");
+    expect(notes).toMatchObject({ private: true, ownerUserId: "u_viewer" });
+    expect(handbook.get().items[0]).toMatchObject({ private: false, ownerUserId: null });
+    expect(handbook.get().access).toEqual({ edit: false, apply: false });
+
+    // No team permission is needed inside the private tree.
+    const mine = await handbook.itemCreate("Journal", "hf_notes" as never);
+    expect(handbook.get().items.find((item) => item.id === mine)?.private).toBe(true);
+    cluster.draftWrite(mine, "Mine.");
+    handbook.titleUpdate(mine, "My journal");
+    await settled(handbook, () =>
+        handbook.get().items.some((item) => item.id === mine && item.title === "My journal"),
+    );
+    handbook.reviewOpen([mine, DEPLOYS]);
+    // One apply holds one tree, and the team page is not the reader's to apply.
+    expect(handbook.get().review?.items.map((entry) => entry.itemId)).toEqual([mine]);
+    await settled(handbook, () => handbook.get().review?.items[0]?.comparison.type === "ready");
+    handbook.reviewSubmit();
+    await settled(handbook, () => handbook.get().review === undefined);
+    await settled(
+        handbook,
+        () => handbook.get().items.find((item) => item.id === mine)?.applied?.revision === 1,
+    );
+
+    // The team tree still refuses a plain member.
+    await expect(handbook.itemCreate("Nope", "hf_team" as never)).rejects.toThrow();
+    handbook.failureDismiss();
+
+    // Moving across is refused here, before the server is asked.
+    handbook.moveOpen({ kind: "item", itemId: mine });
+    const asked = cluster.calls.length;
+    handbook.moveSubmit(null);
+    expect(handbook.get().move?.error?.code).toBe("crosses_privacy");
+    expect(cluster.calls.length).toBe(asked);
+    handbook.moveSubmit(root as never);
+    await settled(handbook, () => handbook.get().move === undefined);
+    expect(cluster.folderOf(mine)).toBe(root);
+
+    // And by the server, when the list was behind.
+    cluster.refuseNext("PATCH", `v0/handbook/${mine}`, 409, {
+        error: { code: "crosses_privacy", message: "No." },
+    });
+    handbook.moveOpen({ kind: "item", itemId: mine });
+    handbook.moveSubmit("hf_notes" as never);
+    await settled(handbook, () => handbook.get().move?.error !== undefined);
+    expect(handbook.get().move?.error?.message).toContain("Private pages stay private");
+    handbook.moveClose();
+
+    // The private root itself stays where and what it is.
+    handbook.folderEditOpen(root as never);
+    expect(handbook.get().folderEdit).toBeUndefined();
+    handbook.moveOpen({ kind: "folder", folderId: root as never });
+    expect(handbook.get().move).toBeUndefined();
+    handbook.folderDelete(root as never);
+    expect(handbook.get().failure?.code).toBe("private_root");
+    await expect(
+        cluster.request("DELETE", `v0/handbook/folders/${root}?mutationId=m1`, undefined),
+    ).rejects.toMatchObject({ status: 409 });
 });

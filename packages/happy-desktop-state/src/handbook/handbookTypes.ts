@@ -40,6 +40,10 @@ export interface HappyAgentHandbookFolder {
     readonly createdBy: string | null;
     /** The agent that made it for `createdBy`; `null` when a person did, or on an older server. */
     readonly createdByAgentId: string | null;
+    /** It is in the reader's private tree, which only they and their agents see. */
+    readonly private: boolean;
+    /** Whose private tree it is in; `null` in the team's. */
+    readonly ownerUserId: string | null;
     readonly createdAt: number;
     readonly updatedAt: number;
 }
@@ -70,6 +74,10 @@ export interface HappyAgentHandbookItem {
     readonly createdBy: string | null;
     /** The agent that made it; `null` when a person did, or on an older server. */
     readonly createdByAgentId: string | null;
+    /** It is in the reader's private tree, which only they and their agents see. */
+    readonly private: boolean;
+    /** Whose private tree it is in; `null` in the team's. */
+    readonly ownerUserId: string | null;
     readonly createdAt: number;
     readonly updatedAt: number;
     readonly lastEditorUserId: string | null;
@@ -130,12 +138,34 @@ export interface HappyAgentHandbookSession {
     readonly appliedRevision: number | null;
 }
 
-/** What the reader may do with the handbook; everyone may read it. */
+/**
+ * What the reader may do with the team's handbook; everyone may read it. In
+ * their own private tree they may do everything, whatever their role.
+ */
 export interface HappyAgentHandbookAccess {
     /** Create items and edit drafts and metadata (`handbook.edit`). */
     readonly edit: boolean;
     /** Apply and remove items (`handbook.apply`). */
     readonly apply: boolean;
+}
+
+/**
+ * What the reader may do with one folder or item, or in the root (`null`):
+ * everything in their private tree, which is the only private tree they are
+ * shown, and what `access` grants in the team's.
+ */
+export function happyAgentHandbookAccessOf(
+    access: HappyAgentHandbookAccess,
+    entry: { readonly private: boolean } | null | undefined,
+): HappyAgentHandbookAccess {
+    return entry?.private === true ? HANDBOOK_ACCESS_ALL : access;
+}
+
+const HANDBOOK_ACCESS_ALL: HappyAgentHandbookAccess = { edit: true, apply: true };
+
+/** The reader's private root: it can't be renamed, moved, deleted or given another icon. */
+export function happyAgentHandbookPrivateRoot(folder: HappyAgentHandbookFolder): boolean {
+    return folder.private && folder.parentId === null;
 }
 
 /** Metadata the reader typed that the server has not confirmed yet. */

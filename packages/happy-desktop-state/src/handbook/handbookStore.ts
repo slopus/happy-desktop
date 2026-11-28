@@ -35,6 +35,8 @@ import {
     type HappyAgentHandbookReviewItem,
     type HappyAgentHandbookSnapshot,
     type HappyAgentHandbookStore,
+    happyAgentHandbookAccessOf,
+    happyAgentHandbookPrivateRoot,
 } from "./handbookTypes.js";
 
 const HANDBOOK_EVENTS = [
@@ -105,6 +107,10 @@ function folderRefusal(error: unknown, name?: string): UserError {
                 "not_empty",
                 error,
             );
+        case "crosses_privacy":
+            return CROSSES_PRIVACY(error);
+        case "private_root":
+            return PRIVATE_ROOT(error);
     }
     switch (handbookStatus(error)) {
         case 400:
@@ -121,6 +127,16 @@ function folderRefusal(error: unknown, name?: string): UserError {
     return happyAgentUserError(error);
 }
 
+const CROSSES_PRIVACY = (error?: unknown): UserError =>
+    new UserError(
+        "Private pages stay private: nothing moves between your private folder and the team handbook.",
+        "crosses_privacy",
+        error,
+    );
+
+const PRIVATE_ROOT = (error?: unknown): UserError =>
+    new UserError("Your private folder can't be renamed, moved or deleted.", "private_root", error);
+
 /** What an apply refusal means, in words the review can show. */
 function applyRefusal(error: unknown, titleOf: (itemId: string) => string): UserError {
     const body =
@@ -136,6 +152,12 @@ function applyRefusal(error: unknown, titleOf: (itemId: string) => string): User
             );
         case "removed":
             return new UserError(`${title} was removed, so it can't be applied.`, "removed", error);
+        case "crosses_privacy":
+            return new UserError(
+                "Private pages are applied on their own, apart from the team handbook. Close this and apply them separately.",
+                "crosses_privacy",
+                error,
+            );
         case "handbook_budget": {
             const bytes = typeof body?.bytes === "number" ? body.bytes : undefined;
             const limit = typeof body?.limit === "number" ? body.limit : 262_144;
@@ -210,6 +232,10 @@ export function happyAgentHandbookStoreCreate(
 
     const itemOf = (itemId: string): HappyAgentHandbookItem | undefined =>
         store.getState().items.find((item) => item.id === itemId);
+
+    /** What the reader may do with one item: everything when it is private, and theirs. */
+    const itemAccess = (item: HappyAgentHandbookItem | undefined) =>
+        happyAgentHandbookAccessOf(store.getState().access, item);
 
     const itemReplace = (item: HappyAgentHandbookItem): void => {
         const current = store.getState().items;
@@ -444,7 +470,8 @@ export function happyAgentHandbookStoreCreate(
         delay: number,
     ): void => {
         const state = store.getState();
-        if (disposed || !state.access.edit || !itemOf(itemId)) return;
+        const item = itemOf(itemId);
+        if (disposed || !item || !itemAccess(item).edit) return;
         const edit = state.edits.get(itemId);
         const { error: _cleared, ...rest } = edit ?? { saving: false };
         editSet(itemId, { ...rest, ...change });
@@ -634,6 +661,23 @@ export function happyAgentHandbookStoreCreate(
     const folderOf = (folderId: string): HappyAgentHandbookFolder | undefined =>
         store.getState().folders.find((folder) => folder.id === folderId);
 
+    /** What the reader may do inside a folder, or in the root (`null`), which is the team's. */
+    const folderAccess = (folderId: HappyAgentHandbookFolderId | null) =>
+        happyAgentHandbookAccessOf(
+            store.getState().access,
+            folderId === null ? null : folderOf(folderId),
+        );
+
+    /** Whether moving into a folder, or the root (`null`), lands in the private tree. */
+    const folderAccessPrivate = (folderId: HappyAgentHandbookFolderId | null): boolean =>
+        folderId !== null && folderOf(folderId)?.private === true;
+
+    /** Whether a folder or item is in the reader's private tree. */
+    const targetPrivate = (target: HappyAgentHandbookMove["target"]): boolean | undefined =>
+        target.kind === "item"
+            ? itemOf(target.itemId)?.private
+            : folderOf(target.folderId)?.private;
+
     /** How deep a folder sits: a top-level folder is 1. */
     const folderDepth = (folderId: HappyAgentHandbookFolderId): number => {
         let depth = 0;
@@ -677,7 +721,7 @@ export function happyAgentHandbookStoreCreate(
         },
         async itemCreate(title, folderId) {
             if (disposed) throw new UserError("The handbook is closed.");
-            if (!store.getState().access.edit)
+            if (!folderAccess(folderId).edit)
                 return Promise.reject(
                     failureSet(new UserError("You can't add to the handbook.", "forbidden")),
                 );
@@ -714,7 +758,7 @@ export function happyAgentHandbookStoreCreate(
         },
         itemDiscard(itemId) {
             if (disposed) return;
-            if (!store.getState().access.edit) {
+            if (!itemAccess(itemOf(itemId)).edit) {
                 failureSet(new UserError("You can't change the handbook.", "forbidden"));
                 return;
             }
@@ -730,7 +774,7 @@ export function happyAgentHandbookStoreCreate(
         },
         async itemRemove(itemId) {
             if (disposed) return false;
-            if (!store.getState().access.apply) {
+            if (!itemAccess(itemOf(itemId)).apply) {
                 failureSet(
                     new UserError(
                         "Only people who can apply the handbook can remove a page.",
@@ -767,7 +811,7 @@ export function happyAgentHandbookStoreCreate(
         },
         folderCreateOpen(parentId) {
             const state = store.getState();
-            if (disposed || !state.access.edit || state.folderEdit?.saving) return;
+            if (disposed || !folderAccess(parentId).edit || state.folderEdit?.saving) return;
             if (parentId !== null && folderDepth(parentId) >= HAPPY_AGENT_HANDBOOK_FOLDER_DEPTH_MAX)
                 return;
             folderMutationId = undefined;
@@ -782,7 +826,14 @@ export function happyAgentHandbookStoreCreate(
         folderEditOpen(folderId) {
             const state = store.getState();
             const folder = folderOf(folderId);
-            if (disposed || !state.access.edit || !folder || state.folderEdit?.saving) return;
+            if (
+                disposed ||
+                !folder ||
+                happyAgentHandbookPrivateRoot(folder) ||
+                !folderAccess(folderId).edit ||
+                state.folderEdit?.saving
+            )
+                return;
             folderMutationId = undefined;
             folderEditSet({
                 target: { kind: "edit", folderId },
@@ -874,7 +925,12 @@ export function happyAgentHandbookStoreCreate(
         },
         folderDelete(folderId) {
             if (disposed) return;
-            if (!store.getState().access.edit) {
+            const folder = folderOf(folderId);
+            if (folder && happyAgentHandbookPrivateRoot(folder)) {
+                failureSet(PRIVATE_ROOT());
+                return;
+            }
+            if (!folderAccess(folderId).edit) {
                 failureSet(new UserError("You can't change the handbook.", "forbidden"));
                 return;
             }
@@ -907,7 +963,14 @@ export function happyAgentHandbookStoreCreate(
         },
         moveOpen(target) {
             const state = store.getState();
-            if (disposed || !state.access.edit || state.move?.moving !== undefined) return;
+            if (disposed || state.move?.moving !== undefined) return;
+            if (target.kind === "item") {
+                if (!itemAccess(itemOf(target.itemId)).edit) return;
+            } else {
+                const folder = folderOf(target.folderId);
+                if (!folder || happyAgentHandbookPrivateRoot(folder)) return;
+                if (!happyAgentHandbookAccessOf(state.access, folder).edit) return;
+            }
             moveMutationId = undefined;
             moveSet({ target });
         },
@@ -915,6 +978,11 @@ export function happyAgentHandbookStoreCreate(
             const move = store.getState().move;
             if (disposed || !move || move.moving !== undefined) return;
             const target = move.target;
+            // Pages and folders never cross between the private tree and the team's.
+            if (targetPrivate(target) !== folderAccessPrivate(folderId)) {
+                moveSet({ target, error: CROSSES_PRIVACY() });
+                return;
+            }
             moveMutationId ??= idCreate();
             const mutationId = moveMutationId;
             moveSet({ target, moving: folderId });
@@ -955,10 +1023,15 @@ export function happyAgentHandbookStoreCreate(
         },
         reviewOpen(itemIds) {
             const state = store.getState();
-            if (disposed || !state.access.apply || state.review?.applying) return;
-            const items = itemIds.flatMap((itemId): HappyAgentHandbookReviewItem[] => {
+            if (disposed || state.review?.applying) return;
+            const applicable = itemIds.flatMap((itemId) => {
                 const item = itemOf(itemId);
-                if (!item) return [];
+                return item && itemAccess(item).apply ? [item] : [];
+            });
+            // One apply holds one tree; items of the other tree than the first stay out.
+            const realm = applicable[0]?.private;
+            const items = applicable.flatMap((item): HappyAgentHandbookReviewItem[] => {
+                if (item.private !== realm) return [];
                 return [
                     {
                         itemId: item.id,
@@ -995,7 +1068,8 @@ export function happyAgentHandbookStoreCreate(
         },
         reviewSubmit() {
             const review = store.getState().review;
-            if (disposed || !review || review.applying || !store.getState().access.apply) return;
+            if (disposed || !review || review.applying) return;
+            if (!review.items.every((entry) => itemAccess(itemOf(entry.itemId)).apply)) return;
             // Until each draft's place is read, there is no change to apply as of.
             if (review.items.some((entry) => entry.comparison.type === "loading")) return;
             const generation = reviewGeneration;

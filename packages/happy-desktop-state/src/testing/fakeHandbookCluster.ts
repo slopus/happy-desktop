@@ -50,6 +50,8 @@ interface FakeFolder {
     order: string;
     readonly createdBy: string;
     readonly createdByAgentId: string | null;
+    /** Set on a private root only; what it holds is private to the same member. */
+    readonly ownerUserId: string | null;
     readonly createdAt: number;
     updatedAt: number;
 }
@@ -94,6 +96,8 @@ export interface FakeHandbookCluster {
         readonly parentId?: string;
         readonly icon?: string;
     }): void;
+    /** The reader's private root, made as their first list read would. */
+    privateRoot(): string;
     /** Where an item lives now; `null` for the root. */
     folderOf(itemId: string): string | null;
     /** A folder as the cluster holds it, or undefined once deleted. */
@@ -131,6 +135,43 @@ export function fakeHandbookClusterCreate(
     let order = 0;
 
     const textOf = (doc: Y.Doc): string => doc.getText("markdown").toString();
+
+    const privateRootId = `hf_private_${viewerId}`;
+    const privateRoot = (): string => {
+        if (!folders.has(privateRootId))
+            folders.set(privateRootId, {
+                id: privateRootId,
+                parentId: null,
+                name: "Private",
+                icon: "lock",
+                order: "a0000",
+                createdBy: viewerId,
+                createdByAgentId: null,
+                ownerUserId: viewerId,
+                createdAt: clock,
+                updatedAt: clock,
+            });
+        return privateRootId;
+    };
+
+    /** Whose private tree a folder, or the root (`null`), is in; `null` for the team's. */
+    const ownerIn = (folderId: string | null): string | null => {
+        let top: FakeFolder | undefined;
+        for (let id = folderId; id !== null; id = folders.get(id)?.parentId ?? null)
+            top = folders.get(id);
+        return top?.ownerUserId ?? null;
+    };
+
+    /** Writes in the team's tree need the permission; in the reader's own private tree, nothing. */
+    const allowed = (owner: string | null, permission: string): void => {
+        if (owner === null && !fake.granted.includes(permission)) refuse(403, "forbidden", "No.");
+    };
+
+    const wireFolder = (folder: FakeFolder) => {
+        const { ownerUserId: _root, ...rest } = folder;
+        const owner = ownerIn(folder.id);
+        return { ...rest, private: owner !== null, ownerUserId: owner };
+    };
 
     const write = (
         item: FakeItem,
@@ -195,6 +236,8 @@ export function fakeHandbookClusterCreate(
             folderId: item.folderId,
             createdBy: item.createdBy,
             createdByAgentId: item.createdByAgentId,
+            private: ownerIn(item.folderId) !== null,
+            ownerUserId: ownerIn(item.folderId),
             createdAt: item.createdAt,
             updatedAt: item.updatedAt,
             lastEditorUserId: item.entries.at(-1)?.userId ?? null,
@@ -295,6 +338,7 @@ export function fakeHandbookClusterCreate(
             order: `a${String((order += 1)).padStart(4, "0")}`,
             createdBy: viewerId,
             createdByAgentId: null,
+            ownerUserId: null,
             createdAt: clock,
             updatedAt: clock,
         });
@@ -329,10 +373,10 @@ export function fakeHandbookClusterCreate(
         body: Record<string, unknown>,
         remember: (answer: unknown) => unknown,
     ): unknown => {
-        if (!fake.granted.includes("handbook.edit")) refuse(403, "forbidden", "No.");
         if (id === undefined) {
             if (method !== "POST") return refuse(404, "not_found", "Not found.");
             const parentId = typeof body.parentId === "string" ? body.parentId : null;
+            allowed(ownerIn(parentId), "handbook.edit");
             const name = String(body.name ?? "").trim();
             if (name.length === 0 || name.length > 100 || name.includes("/"))
                 refuse(400, "bad_request", "Bad name.");
@@ -348,10 +392,12 @@ export function fakeHandbookClusterCreate(
                 ...(parentId === null ? {} : { parentId }),
                 ...(typeof body.icon === "string" ? { icon: body.icon } : {}),
             });
-            return remember({ folder: { ...folders.get(folderId)! } });
+            return remember({ folder: wireFolder(folders.get(folderId)!) });
         }
         const folder = folders.get(decodeURIComponent(id));
         if (!folder) return refuse(404, "not_found", "No such folder.");
+        allowed(ownerIn(folder.id), "handbook.edit");
+        if (folder.ownerUserId !== null) refuse(409, "private_root", "The private root stays.");
         if (method === "DELETE") {
             const holds =
                 [...folders.values()].some((entry) => entry.parentId === folder.id) ||
@@ -366,6 +412,8 @@ export function fakeHandbookClusterCreate(
         if (parentId !== folder.parentId) {
             if (parentId !== null && !folders.has(parentId))
                 refuse(404, "not_found", "No such folder.");
+            if (ownerIn(parentId) !== ownerIn(folder.id))
+                refuse(409, "crosses_privacy", "Private pages stay private.");
             for (let at = parentId; at !== null; at = folders.get(at)?.parentId ?? null)
                 if (at === folder.id) refuse(400, "bad_request", "Into itself.");
             if (depthOf(parentId) + heightOf(folder.id) > FOLDER_DEPTH_MAX)
@@ -378,7 +426,7 @@ export function fakeHandbookClusterCreate(
         folder.parentId = parentId;
         if (body.icon !== undefined) folder.icon = body.icon as string | null;
         folder.updatedAt = clock;
-        return remember({ folder: { ...folder } });
+        return remember({ folder: wireFolder(folder) });
     };
 
     const sessionsOf = (item: FakeItem) => {
@@ -436,6 +484,7 @@ export function fakeHandbookClusterCreate(
     };
 
     const writable = (item: FakeItem): void => {
+        allowed(ownerIn(item.folderId), "handbook.edit");
         if (item.removedAt !== null) refuse(409, "removed", "This item was removed.");
     };
 
@@ -452,14 +501,19 @@ export function fakeHandbookClusterCreate(
         if (parts[1] === "permissions") return { permissions: [], granted: fake.granted };
         if (parts[1] !== "handbook") return refuse(404, "not_found", "Not found.");
         if (parts.length === 2) {
-            if (method === "GET")
+            if (method === "GET") {
+                privateRoot();
                 return {
-                    folders: [...folders.values()].map((folder) => ({ ...folder })),
+                    folders: [...folders.values()].map(wireFolder),
                     items: [...items.values()].map(wireItem),
                     // As the cluster does: the journal position the list was read at.
                     cursor: "c0",
                 };
-            if (!fake.granted.includes("handbook.edit")) refuse(403, "forbidden", "No.");
+            }
+            allowed(
+                ownerIn(typeof body.folderId === "string" ? body.folderId : null),
+                "handbook.edit",
+            );
             const id = typeof body.id === "string" ? body.id : `hb_${String(items.size + 1)}`;
             if (typeof body.folderId === "string" && !folders.has(body.folderId))
                 refuse(404, "not_found", "No such folder.");
@@ -473,11 +527,13 @@ export function fakeHandbookClusterCreate(
         }
         if (parts[2] === "folders") return folderRoute(method, parts[3], body, remember);
         if (parts[2] === "apply") {
-            if (!fake.granted.includes("handbook.apply")) refuse(403, "forbidden", "No.");
             const requested = (body.items as { id: string; baseSeq: number }[]).map((entry) => ({
                 item: itemFor(entry.id),
                 baseSeq: entry.baseSeq,
             }));
+            const owners = new Set(requested.map(({ item }) => ownerIn(item.folderId)));
+            if (owners.size > 1) refuse(409, "crosses_privacy", "One tree per apply.");
+            allowed([...owners][0] ?? null, "handbook.apply");
             for (const { item, baseSeq } of requested) {
                 if (item.removedAt !== null)
                     refuse(409, "removed", "Removed.", { itemId: item.id });
@@ -520,6 +576,7 @@ export function fakeHandbookClusterCreate(
                     ["folderId", "order", "mutationId"].includes(key),
                 );
                 if (!moveOnly) writable(item);
+                else allowed(ownerIn(item.folderId), "handbook.edit");
                 if (typeof body.title === "string") item.title = body.title;
                 if (typeof body.description === "string") item.description = body.description;
                 if (typeof body.alwaysInContext === "boolean")
@@ -528,6 +585,8 @@ export function fakeHandbookClusterCreate(
                     const folderId = body.folderId as string | null;
                     if (folderId !== null && !folders.has(folderId))
                         refuse(404, "not_found", "No such folder.");
+                    if (ownerIn(folderId) !== ownerIn(item.folderId))
+                        refuse(409, "crosses_privacy", "Private pages stay private.");
                     item.folderId = folderId;
                 }
                 item.updatedAt = clock;
@@ -633,6 +692,7 @@ export function fakeHandbookClusterCreate(
             }
             case "remove": {
                 writable(item);
+                allowed(ownerIn(item.folderId), "handbook.apply");
                 item.removedAt = clock;
                 return remember({ changeset: { id: `cs_${String((changesets += 1))}` } });
             }
@@ -664,6 +724,7 @@ export function fakeHandbookClusterCreate(
         },
         itemAdd,
         folderAdd,
+        privateRoot,
         folderOf(itemId) {
             return itemFor(itemId).folderId;
         },

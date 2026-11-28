@@ -130,6 +130,8 @@ export function handbookFolderRead(value: unknown): HappyAgentHandbookFolder | u
         createdBy: folder.createdBy as string | null,
         createdByAgentId:
             typeof folder.createdByAgentId === "string" ? folder.createdByAgentId : null,
+        private: folder.private === true,
+        ownerUserId: typeof folder.ownerUserId === "string" ? folder.ownerUserId : null,
         createdAt,
         updatedAt,
     };
@@ -172,6 +174,8 @@ export function handbookItemRead(
             createdBy: item.createdBy as string | null,
             createdByAgentId:
                 typeof item.createdByAgentId === "string" ? item.createdByAgentId : null,
+            private: item.private === true,
+            ownerUserId: typeof item.ownerUserId === "string" ? item.ownerUserId : null,
             createdAt,
             updatedAt,
             lastEditorUserId:
