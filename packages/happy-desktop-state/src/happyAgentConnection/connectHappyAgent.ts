@@ -2929,6 +2929,20 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         publishGroups();
     };
 
+    const taskMembershipOf = (taskId: string): TaskMembership | undefined =>
+        groupsStore.getState().taskMemberships.find((entry) => entry.taskId === taskId);
+
+    /**
+     * Whether the agent is a team task's. Its finished turn chimes only for the members the
+     * host marks, through their own membership; a standalone daemon marks no membership, so
+     * its tasks keep chiming when their turn finishes.
+     */
+    const teamTaskAgent = (agentId: string): boolean => {
+        const task = groupsStore.getState().tasks.find((entry) => entry.agent.id === agentId);
+        if (task === undefined) return false;
+        return task.ownerUserId !== null || (taskMembershipOf(task.id)?.userId ?? null) !== null;
+    };
+
     const taskMembershipRemove = (taskId: string): void => {
         const creation = taskCreations.get(taskId);
         if (creation !== undefined) creation.membershipObserved = true;
@@ -3100,11 +3114,33 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             }
             case "task.joined":
             case "task.reordered":
-            case "task.membership.updated":
                 taskMembershipAdopt(event.payload.membership);
                 if (taskOf(event.payload.membership.taskId) === undefined)
                     taskRefetch(event.payload.membership.taskId);
                 return;
+            case "task.membership.updated": {
+                const { membership } = event.payload;
+                const previous = taskMembershipOf(membership.taskId);
+                taskMembershipAdopt(membership);
+                const task = taskOf(membership.taskId);
+                if (task === undefined) {
+                    taskRefetch(membership.taskId);
+                    return;
+                }
+                // A team member's task chimes when their own mark appears: the host marks
+                // only the members involved in it, and no longer the agent everyone shares.
+                if (
+                    membership.userId !== null &&
+                    previous?.unread == null &&
+                    membership.unread != null &&
+                    task.agent.parentAgentId === null
+                )
+                    options.onTopLevelSessionFinished?.(
+                        task.agent.id,
+                        () => !closed && taskMembershipOf(membership.taskId)?.unread != null,
+                    );
+                return;
+            }
             case "task.left":
                 taskMembershipRemove(event.payload.membership.taskId);
                 return;
@@ -4542,7 +4578,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                             if (
                                 run.kind !== "standalone" &&
                                 agentOf(agentId)?.parentAgentId === null &&
-                                (current === undefined || current === run.id)
+                                (current === undefined || current === run.id) &&
+                                !teamTaskAgent(agentId)
                             ) {
                                 // Its start may predate this connection's bootstrap.
                                 currentRuns.set(agentId, run.id);

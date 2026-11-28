@@ -1224,7 +1224,7 @@ export function projectTasks(
                         drafts.get(task.agent.id),
                         modes.get(task.agent.id),
                     ),
-                    membership?.unread ?? null,
+                    membership,
                 ),
                 subtasks: agentSubtasksProject(
                     task.agent,
@@ -1253,13 +1253,28 @@ const taskSessionCache = new WeakMap<
     { readonly unread: NonNullable<TaskMembership["unread"]>; readonly session: GroupSession }
 >();
 
+const taskSessionReadCache = new WeakMap<GroupSession, GroupSession>();
+
 /**
  * A task's chat as its reader sees it: what is unread is their own membership's
  * mark when it has one, since the agent's mark is shared by everyone in the
- * task. The same pair always gives back the same session.
+ * task. A team member's membership is the whole answer: the host marks each
+ * member involved in the task on their own, so the agent's shared mark is
+ * nobody's. The same pair always gives back the same session.
  */
-function taskSessionUnread(session: GroupSession, unread: TaskMembership["unread"]): GroupSession {
-    if (unread == null) return session;
+function taskSessionUnread(
+    session: GroupSession,
+    membership: TaskMembership | undefined,
+): GroupSession {
+    const unread = membership?.unread;
+    if (unread == null) {
+        if (membership?.userId == null || session.unread === undefined) return session;
+        const cached = taskSessionReadCache.get(session);
+        if (cached !== undefined) return cached;
+        const { unread: _shared, ...read } = session;
+        taskSessionReadCache.set(session, read);
+        return read;
+    }
     const cached = taskSessionCache.get(session);
     if (cached?.unread === unread) return cached.session;
     const value: GroupSession = {

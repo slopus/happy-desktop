@@ -1126,7 +1126,11 @@ export interface ConnectHappyAgentOptions {
     onCompatibilityChange?: (compatibility: ServerCompatibility) => void;
     /** Receives bounded, display-ready diagnostics without exposing credentials. */
     onDebugEntry?: (entry: HappyAgentDebugLogInput) => void;
-    /** Live completion only. `stillCurrent` expires on the next run or reconciliation. */
+    /**
+     * Live completion only. `stillCurrent` expires on the next run or reconciliation. A team
+     * task's turn is the reader's only when the host marks their own membership unread, so it
+     * is told then instead, and `stillCurrent` expires once they read it.
+     */
     onTopLevelSessionFinished?: (sessionId: string, stillCurrent: () => boolean) => void;
     /**
      * Whether bootstrap and the event stream wait for the member's profile.

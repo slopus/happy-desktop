@@ -33,6 +33,7 @@ afterEach(() => {
 
 function harnessOpen(daemon: FakeHappyAgentDaemon) {
     const rejections: MutationRejectedDelta[] = [];
+    const finished: { readonly sessionId: string; readonly stillCurrent: () => boolean }[] = [];
     const connection = connectHappyAgent({
         endpoint: "http://happy-agent.test/",
         token: "token",
@@ -40,6 +41,8 @@ function harnessOpen(daemon: FakeHappyAgentDaemon) {
         wait: () => new Promise((resolve) => setTimeout(resolve, 0)),
         now: () => 1_000,
         onMutationRejected: (rejection) => rejections.push(rejection),
+        onTopLevelSessionFinished: (sessionId, stillCurrent) =>
+            finished.push({ sessionId, stillCurrent }),
     });
     openConnections.push(connection);
     const watch: { tasks: readonly TaskGroup[] } = { tasks: [] };
@@ -49,7 +52,7 @@ function harnessOpen(daemon: FakeHappyAgentDaemon) {
         },
         onError: () => undefined,
     });
-    return { connection, rejections, watch };
+    return { connection, finished, rejections, watch };
 }
 
 const taskIn = (tasks: readonly TaskGroup[], id: string) => tasks.find((task) => task.id === id);
@@ -1184,4 +1187,86 @@ it("holds a pre-bootstrap draft save past the 300ms debounce window while loadin
     });
 
     connection.close();
+});
+
+it("chimes a standalone task when its turn finishes", async () => {
+    const daemon = fakeHappyAgentDaemonCreate();
+    const task = daemon.taskSeed({ id: "task_mine", ownerUserId: null, joinedKey: "5" });
+    const { finished, watch } = harnessOpen(daemon);
+    await vi.waitFor(() => expect(taskIn(watch.tasks, "task_mine")).toBeDefined());
+    await vi.waitFor(() => expect(daemon.streamLiveCount()).toBe(1));
+
+    daemon.eventEmit("run.finished", {
+        agentId: task.agent.id,
+        run: fakeRun({ id: "run_mine", endedAt: 2 }),
+    });
+    await vi.waitFor(() => expect(finished).toHaveLength(1));
+    expect(finished[0]!.sessionId).toBe(task.agent.id);
+    expect(finished[0]!.stillCurrent()).toBe(true);
+});
+
+it("chimes a team task once, when the host marks the reader's own membership", async () => {
+    const daemon = fakeHappyAgentDaemonCreate();
+    daemon.profileSet({ userId: "usr_me", name: "Me" });
+    const task = daemon.taskSeed({ id: "task_team", ownerUserId: "usr_ann", joinedKey: "5" });
+    const membership = daemon.taskMembershipGet("task_team")!;
+    const { finished, watch } = harnessOpen(daemon);
+    await vi.waitFor(() => expect(taskIn(watch.tasks, "task_team")).toBeDefined());
+    await vi.waitFor(() => expect(daemon.streamLiveCount()).toBe(1));
+
+    // The shared agent's finished turn is not the reader's: nothing chimes for it.
+    daemon.eventEmit("run.finished", {
+        agentId: task.agent.id,
+        run: fakeRun({ id: "run_team", endedAt: 2 }),
+    });
+    // Their own mark, sent after it in the same transaction, is what chimes.
+    daemon.eventEmit("task.membership.updated", {
+        membership: { ...membership, unread: { reason: "new_messages", since: 2 } },
+    });
+    await vi.waitFor(() =>
+        expect(taskIn(watch.tasks, "task_team")?.session.unread).toMatchObject({ since: 2 }),
+    );
+    expect(finished.map((entry) => entry.sessionId)).toEqual([task.agent.id]);
+    expect(finished[0]!.stillCurrent()).toBe(true);
+
+    // Already unread, a later mark updates the count but does not chime again.
+    daemon.eventEmit("task.membership.updated", {
+        membership: { ...membership, unread: { reason: "new_messages", since: 2, count: 2 } },
+    });
+    await vi.waitFor(() =>
+        expect(taskIn(watch.tasks, "task_team")?.session.unread).toMatchObject({ count: 2 }),
+    );
+    expect(finished).toHaveLength(1);
+
+    // Read before it played, the chime is no longer wanted.
+    daemon.eventEmit("task.membership.updated", { membership: { ...membership, unread: null } });
+    await vi.waitFor(() =>
+        expect(taskIn(watch.tasks, "task_team")?.session.unread).toBeUndefined(),
+    );
+    expect(finished[0]!.stillCurrent()).toBe(false);
+});
+
+it("shows a team task read while the reader's membership is, whatever the shared agent says", async () => {
+    const daemon = fakeHappyAgentDaemonCreate();
+    daemon.profileSet({ userId: "usr_me", name: "Me" });
+    const team = daemon.taskSeed({ id: "task_team", ownerUserId: "usr_ann", joinedKey: "5" });
+    const stale = { reason: "turn_finished", since: 3 };
+    daemon.taskReplace({ ...team, agent: { ...team.agent, unread: stale } });
+    const { watch } = harnessOpen(daemon);
+    await vi.waitFor(() => expect(taskIn(watch.tasks, "task_team")).toBeDefined());
+
+    expect(taskIn(watch.tasks, "task_team")?.session.unread).toBeUndefined();
+});
+
+it("still shows a standalone task's agent mark as unread", async () => {
+    const daemon = fakeHappyAgentDaemonCreate();
+    const mine = daemon.taskSeed({ id: "task_mine", ownerUserId: null, joinedKey: "5" });
+    daemon.taskReplace({
+        ...mine,
+        agent: { ...mine.agent, unread: { reason: "turn_finished", since: 3 } },
+    });
+    const { watch } = harnessOpen(daemon);
+    await vi.waitFor(() =>
+        expect(taskIn(watch.tasks, "task_mine")?.session.unread).toMatchObject({ since: 3 }),
+    );
 });
