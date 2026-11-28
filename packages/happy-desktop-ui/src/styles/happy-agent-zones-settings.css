@@ -1,5 +1,5 @@
 /*
- * Settings › Permissions: the team's zones. A zone's colour is one of the
+ * Settings › Permissions: the server's zones. A zone's colour is one of the
  * fixed palette's tile hues, painted by the rules at the end of this file on
  * whatever draws it: its mark, its colour label's dot and its picker swatch.
  */
@@ -93,7 +93,7 @@
     white-space: nowrap;
 }
 
-/* Default or Critical: a word in a quiet pill, in sentence case; Critical in red ink. */
+/* Restricted or No internet: a word in a quiet pill, in sentence case; Restricted in red ink. */
 .happy-agent-zones__tag {
     flex: none;
     padding: 0 6px;
@@ -105,7 +105,7 @@
     line-height: 16px;
 }
 
-.happy-agent-zones__tag[data-critical] {
+.happy-agent-zones__tag[data-tone="restricted"] {
     border-color: var(--happy-tile-red);
     color: var(--happy-tile-red);
 }
@@ -496,6 +496,19 @@
 
 .happy-agent-zones__count[data-none] {
     color: var(--text-secondary);
+}
+
+/* Above a listing's tools: why the list is short, or that it gives every tool. */
+.happy-agent-zones__tools-note {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--divider);
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-zones__tools-note[data-tone="danger"] {
+    color: var(--text-destructive);
 }
 
 /* What the cluster printed or found, kept as it wrote it. */

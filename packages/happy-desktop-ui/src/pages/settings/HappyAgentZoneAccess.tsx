@@ -15,8 +15,10 @@ import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 export interface HappyAgentZoneToolRow {
     readonly name: string;
     readonly description: string;
-    /** Runs only in a critical zone. */
-    readonly critical: boolean;
+    /** Whether agents in this zone get it; while a switch is on its way, as asked. */
+    readonly enabled: boolean;
+    /** A switch of it the server hasn't answered yet. */
+    readonly changing?: boolean;
     /** Policies this zone has on this one tool. */
     readonly policyCount: number;
 }
@@ -30,6 +32,15 @@ export interface HappyAgentZonePluginRow {
     readonly imageUrl?: string;
     /** Whether the installation still needs setting up before its tools work. */
     readonly needsSetup?: boolean;
+    /** Turned off for the whole server, so this listing gives nothing until it is on again. */
+    readonly serverOff?: boolean;
+    /**
+     * A listing from before tool lists, which gives every tool, later ones
+     * too, until its first tool is switched.
+     */
+    readonly allTools?: boolean;
+    /** Why the plugin couldn't list its tools; the ones known to be on are shown. */
+    readonly toolsError?: string;
     /** Policies this zone has on the whole installation. */
     readonly policyCount: number;
     readonly tools: readonly HappyAgentZoneToolRow[];
@@ -44,13 +55,17 @@ function policiesText(count: number): string {
 }
 
 function pluginMeta(plugin: HappyAgentZonePluginRow, policies: boolean): string {
-    const critical = plugin.tools.filter((tool) => tool.critical).length;
+    const on = plugin.tools.filter((tool) => tool.enabled).length;
     return [
+        ...(plugin.serverOff ? ["Off on this server"] : []),
         ...(plugin.needsSetup ? ["Needs setup"] : []),
-        plugin.tools.length === 0
-            ? "No tools listed"
-            : countText(plugin.tools.length, "tool", "tools"),
-        ...(critical > 0 ? [`${String(critical)} critical`] : []),
+        plugin.allTools
+            ? "Every tool, later ones too"
+            : plugin.tools.length === 0
+              ? "No tools listed"
+              : on === 0
+                ? "No tools on"
+                : `${String(on)} of ${countText(plugin.tools.length, "tool", "tools")} on`,
         ...(policies && plugin.policyCount > 0
             ? [`${countText(plugin.policyCount, "policy", "policies")} on every tool`]
             : []),
@@ -69,19 +84,21 @@ export interface HappyAgentZonePluginsSectionProps {
     onAdd: () => void;
     onRemove: (installationId: string) => void;
     onToggle: (installationId: string) => void;
+    /** Gives the zone's agents one tool, or takes it away. */
+    onToolChange: (installationId: string, tool: string, enabled: boolean) => void;
 }
 
 /**
- * The plugin installations a zone lists: only their tools reach agents in
- * it, and a critical tool only in a critical zone. Each expands to its tools,
- * with each one's critical badge and, on a server with policies, how many
- * policies it has here.
+ * The plugin installations a zone lists: agents in it get only the tools
+ * turned on here, and nothing of an installation turned off on the server.
+ * Each expands to its tools, each with its switch and, on a server with
+ * policies, how many policies it has here.
  */
 export function HappyAgentZonePluginsSection(props: HappyAgentZonePluginsSectionProps) {
     return (
         <>
             <HappyAgentSettingsSection
-                description="Agents in this zone get the tools of the installations listed here, and a critical tool only if the zone is critical."
+                description="Agents in this zone get only the tools turned on here, whatever the server's defaults. A plugin added here gives no tools until you turn them on."
                 title="Plugins"
             >
                 {props.plugins.length === 0 ? (
@@ -165,6 +182,16 @@ export function HappyAgentZonePluginsSection(props: HappyAgentZonePluginsSection
                                         className="happy-agent-zones__tools"
                                         data-happy-desktop-ui="zone-plugin-tools"
                                     >
+                                        {plugin.toolsError || plugin.allTools ? (
+                                            <span
+                                                className="happy-agent-zones__tools-note"
+                                                data-tone={plugin.toolsError ? "danger" : undefined}
+                                            >
+                                                {plugin.toolsError
+                                                    ? `The plugin couldn't list its tools: ${plugin.toolsError} Only the tools known to be on are shown.`
+                                                    : "This listing is from before tool lists, so it gives every tool, later ones too. Switching one tool turns it into a list of the tools on now."}
+                                            </span>
+                                        ) : null}
                                         {plugin.tools.map((tool) => (
                                             <Box
                                                 className="happy-agent-zones__tool"
@@ -175,14 +202,6 @@ export function HappyAgentZonePluginsSection(props: HappyAgentZonePluginsSection
                                                         <span className="happy-agent-zones__tool-name">
                                                             {tool.name}
                                                         </span>
-                                                        {tool.critical ? (
-                                                            <span
-                                                                className="happy-agent-zones__tag"
-                                                                data-critical=""
-                                                            >
-                                                                Critical
-                                                            </span>
-                                                        ) : null}
                                                     </span>
                                                     {tool.description ? (
                                                         <span className="happy-agent-zones__meta">
@@ -200,6 +219,28 @@ export function HappyAgentZonePluginsSection(props: HappyAgentZonePluginsSection
                                                         {policiesText(tool.policyCount)}
                                                     </span>
                                                 ) : null}
+                                                {props.manage ? (
+                                                    <Switch
+                                                        aria-label={`${tool.name} in this zone`}
+                                                        checked={tool.enabled}
+                                                        disabled={tool.changing === true}
+                                                        onChange={(enabled) =>
+                                                            props.onToolChange(
+                                                                plugin.id,
+                                                                tool.name,
+                                                                enabled,
+                                                            )
+                                                        }
+                                                        size="small"
+                                                    />
+                                                ) : (
+                                                    <span
+                                                        className="happy-agent-zones__count"
+                                                        data-none={tool.enabled ? undefined : ""}
+                                                    >
+                                                        {tool.enabled ? "On" : "Off"}
+                                                    </span>
+                                                )}
                                             </Box>
                                         ))}
                                     </Box>

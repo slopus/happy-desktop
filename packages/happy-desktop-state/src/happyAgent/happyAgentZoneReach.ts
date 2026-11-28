@@ -6,8 +6,8 @@ export interface HappyAgentZoneTool {
     /** The tool's own name, without the installation's prefix. */
     readonly name: string;
     readonly description: string;
-    /** Whether it runs only in a critical zone. */
-    readonly critical: boolean;
+    /** Whether agents in this zone get it. */
+    readonly enabled: boolean;
     /** How many policies this zone has on this one tool. */
     readonly policyCount: number;
 }
@@ -17,25 +17,34 @@ export interface HappyAgentZonePluginImage {
     readonly url: string;
 }
 
-/** A plugin installation of the team, as a zone lists it or may add it. */
+/** A plugin installation of the server, as a zone lists it or may add it. */
 export interface HappyAgentZoneInstallation {
     readonly id: string;
     /** The plugin's ID, such as `stripe`. */
     readonly pluginId: string;
     /** The plugin's name, or its ID where the server didn't name it. */
     readonly name: string;
-    /** What the team called this installation, where it has more than one. */
+    /** What the server called this installation, where it has more than one. */
     readonly label: string | null;
     readonly image: HappyAgentZonePluginImage | null;
     /** Whether it is set up; one that is `not_configured` gives agents nothing yet. */
     readonly active: boolean;
+    /** The server-wide switch: a disabled installation gives no agent anything, in any zone. */
+    readonly enabled: boolean;
 }
 
 /** An installation a zone lists, with its tools. */
 export interface HappyAgentZonePlugin extends HappyAgentZoneInstallation {
     /** How many policies this zone has on the whole installation. */
     readonly policyCount: number;
+    /**
+     * A listing from before tool lists, which gives every tool, later ones
+     * too, until its first tool is switched.
+     */
+    readonly allTools: boolean;
     readonly tools: readonly HappyAgentZoneTool[];
+    /** Why the plugin couldn't list its tools; the page shows the ones it knows are on. */
+    readonly toolsError: string | null;
 }
 
 /** What a policy belongs to: a whole installation in the zone, or one of its tools. */
@@ -73,7 +82,7 @@ export type HappyAgentZoneReach =
            * server has no policies yet, and the page says nothing about them.
            */
           readonly policies: readonly HappyAgentZonePolicy[] | null;
-          /** Every installation of the team, for adding one to the zone. */
+          /** Every installation of the server, for adding one to the zone. */
           readonly installations: readonly HappyAgentZoneInstallation[];
       };
 
@@ -186,6 +195,7 @@ export function happyAgentZoneInstallationRead(
         name: textOrNull(entry.pluginName) ?? pluginId,
         label: textOrNull(entry.label),
         active: entry.status === "active",
+        enabled: entry.enabled !== false,
         image:
             digest === null
                 ? null
@@ -209,6 +219,8 @@ export function happyAgentZonePluginRead(
     return {
         ...installation,
         policyCount: countOf(entry.policyCount),
+        allTools: entry.allTools === true,
+        toolsError: textOrNull(entry.toolsError),
         tools: listOf(entry.tools).flatMap((item) => {
             const tool = recordOf(item);
             const name = textOrNull(tool?.name);
@@ -217,7 +229,7 @@ export function happyAgentZonePluginRead(
                 {
                     name,
                     description: typeof tool.description === "string" ? tool.description : "",
-                    critical: tool.critical === true,
+                    enabled: tool.enabled === true,
                     policyCount: countOf(tool.policyCount),
                 },
             ];
@@ -283,7 +295,7 @@ export function happyAgentZonePolicySample(
     const tool = target.kind === "tool" ? target.tool : (plugin?.tools[0]?.name ?? "");
     return JSON.stringify(
         {
-            user: { id: "u_1", roles: ["member"], permissions: [] },
+            user: { id: "u_1", teams: ["members"], permissions: [] },
             agent: { id: "a_1", kind: "task", mode: "auto" },
             action: "call",
             request: { tool, arguments: {} },

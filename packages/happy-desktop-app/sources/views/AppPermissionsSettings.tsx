@@ -6,9 +6,11 @@ import {
     type HappyAgentZoneInstallation,
     type HappyAgentZonePerson,
     type HappyAgentZonePlugin,
+    type HappyAgentZonePrincipal,
     type HappyAgentZonePolicyTarget,
     type HappyAgentZonesSnapshot,
     type HappyAgentZonesStore,
+    type HappyAgentZoneTeam,
 } from "happy-desktop-state";
 import {
     HappyAgentPermissionsSettings,
@@ -21,25 +23,27 @@ import {
     HappyAgentZonePolicyPage,
     type HappyAgentZoneBotRow,
     type HappyAgentZoneCandidateRow,
+    type HappyAgentZoneMemberRow,
     type HappyAgentZonePersonRow,
     type HappyAgentZoneRow,
+    type HappyAgentZoneTeamRow,
 } from "happy-desktop-ui";
 
 /**
  * Settings › Permissions on Happy Cloud, composed from its zones store: the
  * list, or the page of the zone opened from it, with the zone's details
- * modal, the modals that add members and bots, and the delete confirmation
- * over either. The settings window's header leads back to the list while a
+ * modal, the modals that add people, teams, bots and plugins, and the delete
+ * confirmation over either. The settings window's header leads back to the list while a
  * page is open; see `appPermissionsHeading`.
  */
 export function AppPermissionsSettings(props: {
     readonly snapshot: HappyAgentZonesSnapshot;
     readonly store: HappyAgentZonesStore;
-    /** The team's bots, as the app lists them, which a critical zone may let in. */
+    /** The server's bots, as the app lists them, which a restricted zone may let in. */
     readonly bots: readonly HappyAgentBot[];
 }) {
     const { snapshot, store } = props;
-    const teamBots = props.bots.map(botRow);
+    const serverBots = props.bots.map(botRow);
     const open = snapshot.open;
     const details = snapshot.details;
     const deletion = snapshot.deletion;
@@ -47,30 +51,38 @@ export function AppPermissionsSettings(props: {
     const described = details?.zoneId === undefined ? undefined : zoneOf(snapshot, details.zoneId);
     const deleting = deletion ? zoneOf(snapshot, deletion.zoneId) : undefined;
     const people = [...snapshot.people.values()]
-        .map(personRow)
+        .map((person) => personRow(snapshot, person))
         .sort((left, right) => left.name.localeCompare(right.name));
-    const blocked = deleting ? deleteBlockedText(snapshot, deleting) : undefined;
-    const criticalLocked =
-        described?.critical === true &&
-        details?.draft.critical === true &&
-        onlyCritical(snapshot, described);
-    const deleteBlocked = described ? deleteBlockedText(snapshot, described) : undefined;
+    const blocked = deleting ? deleteBlockedText(deleting) : undefined;
+    const deleteBlocked = described ? deleteBlockedText(described) : undefined;
     const pick = open?.pick;
     const reach = open?.reach.kind === "ready" ? open.reach : undefined;
-    const listed: readonly string[] = !opened
+    const candidates: readonly HappyAgentZoneCandidateRow[] = !opened
         ? []
         : pick?.kind === "bots"
-          ? opened.bots
+          ? serverBots
+                .filter((bot) => !opened.bots.includes(bot.id))
+                .map((bot) => ({ kind: "bot", ...bot }))
           : pick?.kind === "plugins"
-            ? (reach?.plugins.map((plugin) => plugin.id) ?? [])
-            : (opened.members ?? []);
-    const candidates: readonly HappyAgentZoneCandidateRow[] = (
-        pick?.kind === "bots"
-            ? teamBots
-            : pick?.kind === "plugins"
-              ? (reach?.installations.map(installationRow) ?? [])
-              : people
-    ).filter((candidate) => !listed.includes(candidate.id));
+            ? (reach?.installations ?? [])
+                  .filter(
+                      (installation) =>
+                          !reach?.plugins.some((plugin) => plugin.id === installation.id),
+                  )
+                  .map(installationRow)
+            : [
+                  ...snapshot.teams
+                      .filter((team) => !listedIn(opened, "team", team.id))
+                      .map(
+                          (team): HappyAgentZoneCandidateRow => ({
+                              kind: "team",
+                              ...teamRow(team),
+                          }),
+                      ),
+                  ...people
+                      .filter((person) => !listedIn(opened, "user", person.id))
+                      .map((person): HappyAgentZoneCandidateRow => ({ kind: "user", ...person })),
+              ];
     const policy = open?.policy;
     const plugins = reach?.plugins ?? [];
     return (
@@ -146,17 +158,17 @@ export function AppPermissionsSettings(props: {
                     onBotRemove={(botId) => store.zoneBotRemove(botId)}
                     onBotsAdd={() => store.zoneBotsPickOpen()}
                     onDetailsOpen={() => store.zoneDetailsOpen()}
-                    onMemberRemove={(userId) => store.zoneMemberRemove(userId)}
+                    onMemberRemove={(member) => store.zoneMemberRemove(member)}
                     onMembersAdd={() => store.zoneMembersPickOpen()}
-                    zone={zoneRow(snapshot, teamBots, opened)}
+                    zone={zoneRow(snapshot, serverBots, opened)}
                 >
                     {/* A server from before phase 2 lists no installations, and gets neither. */}
                     {reach ? (
                         <>
                             <HappyAgentZonePluginsSection
-                                {...(open?.removing === undefined
-                                    ? {}
-                                    : { removing: open.removing })}
+                                {...(open?.removing?.kind === "installation"
+                                    ? { removing: open.removing.id }
+                                    : {})}
                                 expanded={open?.expanded ?? []}
                                 manage={snapshot.manage}
                                 policies={reach.policies !== null}
@@ -167,14 +179,35 @@ export function AppPermissionsSettings(props: {
                                 onToggle={(installationId) =>
                                     store.zonePluginToggle(installationId)
                                 }
+                                onToolChange={(installationId, tool, enabled) =>
+                                    store.zoneToolEnabledUpdate(installationId, tool, enabled)
+                                }
                                 plugins={reach.plugins.map((plugin) => ({
                                     id: plugin.id,
                                     name: plugin.name,
                                     ...(plugin.label === null ? {} : { label: plugin.label }),
                                     ...(plugin.image ? { imageUrl: plugin.image.url } : {}),
                                     needsSetup: !plugin.active,
+                                    serverOff: !plugin.enabled,
+                                    allTools: plugin.allTools,
+                                    ...(plugin.toolsError === null
+                                        ? {}
+                                        : { toolsError: plugin.toolsError }),
                                     policyCount: plugin.policyCount,
-                                    tools: plugin.tools,
+                                    tools: plugin.tools.map((tool) => {
+                                        const change = open?.toolChanges.find(
+                                            (entry) =>
+                                                entry.installationId === plugin.id &&
+                                                entry.tool === tool.name,
+                                        );
+                                        return {
+                                            name: tool.name,
+                                            description: tool.description,
+                                            enabled: change ? change.enabled : tool.enabled,
+                                            changing: change !== undefined,
+                                            policyCount: tool.policyCount,
+                                        };
+                                    }),
                                 }))}
                             />
                             {/* A server without policies yet gets nothing about them. */}
@@ -202,7 +235,7 @@ export function AppPermissionsSettings(props: {
                     manage={snapshot.manage}
                     onZoneCreate={() => store.zoneCreateOpen()}
                     onZoneOpen={(zoneId) => store.zoneOpen(zoneId)}
-                    zones={snapshot.zones.map((zone) => zoneRow(snapshot, teamBots, zone))}
+                    zones={snapshot.zones.map((zone) => zoneRow(snapshot, serverBots, zone))}
                 />
             )}
             {details ? (
@@ -211,14 +244,10 @@ export function AppPermissionsSettings(props: {
                     {...(described
                         ? {
                               zone: {
-                                  isDefault: described.isDefault,
                                   ...(described.image ? { imageUrl: described.image.url } : {}),
-                                  ...(criticalLocked
-                                      ? {
-                                            criticalLocked:
-                                                "This is your team's only critical zone, and a team always keeps one. Make another zone critical first.",
-                                        }
-                                      : {}),
+                                  listsAnyone:
+                                      (described.members ?? []).length > 0 ||
+                                      described.bots.length > 0,
                                   ...(deleteBlocked === undefined ? {} : { deleteBlocked }),
                               },
                           }
@@ -229,14 +258,15 @@ export function AppPermissionsSettings(props: {
                     manage={snapshot.manage}
                     onClose={() => store.zoneDetailsClose()}
                     onColorChange={(color) => store.zoneColorUpdate(color)}
-                    onCriticalChange={(critical) => store.zoneCriticalUpdate(critical)}
+                    onComputeChange={(compute) => store.zoneComputeUpdate(compute)}
                     onDelete={() => store.zoneDeleteOpen()}
                     onDescriptionChange={(value) => store.zoneDescriptionUpdate(value)}
-                    onEveryoneChange={(everyone) => store.zoneEveryoneUpdate(everyone)}
                     onImagePick={(file) => store.zoneImageUpload(file)}
                     onImageRemove={() => store.zoneImageRemove()}
                     onNameChange={(value) => store.zoneNameUpdate(value)}
+                    onInternetChange={(internet) => store.zoneInternetUpdate(internet)}
                     onOwnerChange={(userId) => store.zoneOwnerUpdate(userId)}
+                    onRestrictedChange={(restricted) => store.zoneRestrictedUpdate(restricted)}
                     onSave={() => store.zoneDetailsSave()}
                     people={people}
                     saving={details.saving}
@@ -250,7 +280,14 @@ export function AppPermissionsSettings(props: {
                     onAdd={() => store.zonePickAdd()}
                     onClose={() => store.zonePickClose()}
                     onQueryChange={(value) => store.zonePickQueryUpdate(value)}
-                    onToggle={(id) => store.zonePickToggle(id)}
+                    onToggle={(entry) => {
+                        // The modal names only what it was offered, each by its kind.
+                        if (entry.kind === "user" || entry.kind === "team")
+                            store.zonePickToggle({ kind: entry.kind, id: entry.id });
+                        else if (entry.kind === "bot")
+                            store.zonePickToggle({ kind: "bot", id: entry.id });
+                        else store.zonePickToggle({ kind: "installation", id: entry.id });
+                    }}
                     query={pick.query}
                     saving={pick.saving}
                     selected={pick.selected}
@@ -295,7 +332,7 @@ export function appPermissionsHeading(
         };
     return {
         title: "Permissions",
-        description: "A zone, and who may join it",
+        description: "A zone: who may join, and what its agents reach",
         onBack: () => store.zoneClose(),
     };
 }
@@ -304,30 +341,56 @@ function zoneOf(snapshot: HappyAgentZonesSnapshot, zoneId: string): HappyAgentZo
     return snapshot.zones.find((zone) => zone.id === zoneId);
 }
 
-/** Whether the cluster would refuse to leave the team without a critical zone. */
-function onlyCritical(snapshot: HappyAgentZonesSnapshot, zone: HappyAgentZone): boolean {
-    return !snapshot.zones.some((other) => other.id !== zone.id && other.critical);
-}
-
 /** Why the cluster will refuse the deletion, as far as the list can tell. */
-function deleteBlockedText(
-    snapshot: HappyAgentZonesSnapshot,
-    zone: HappyAgentZone,
-): string | undefined {
+function deleteBlockedText(zone: HappyAgentZone): string | undefined {
     if (zone.agentCount > 0)
-        return `${String(zone.agentCount)} ${zone.agentCount === 1 ? "agent is" : "agents are"} in it, and agents never leave a zone. Only an empty zone can be deleted.`;
-    if (zone.critical && onlyCritical(snapshot, zone))
-        return "It's your team's only critical zone, and a team always keeps one.";
+        return `${String(zone.agentCount)} ${zone.agentCount === 1 ? "agent is" : "agents are"} in it, archived ones included, and agents never leave a zone. Only an empty zone can be deleted.`;
     return undefined;
 }
 
-function personRow(person: HappyAgentZonePerson): HappyAgentZonePersonRow {
+/** Whether a restricted zone lists a person or a team. */
+function listedIn(zone: HappyAgentZone, kind: "user" | "team", id: string): boolean {
+    return (zone.members ?? []).some((member) => member.kind === kind && member.id === id);
+}
+
+/** "Owner · Design": what someone is on the server, besides a member. */
+function personDetail(snapshot: HappyAgentZonesSnapshot, person: HappyAgentZonePerson): string {
+    return [
+        ...(person.owner ? ["Owner"] : []),
+        ...person.teams.map((id) => snapshot.teams.find((team) => team.id === id)?.name ?? id),
+    ].join(" · ");
+}
+
+function personRow(
+    snapshot: HappyAgentZonesSnapshot,
+    person: HappyAgentZonePerson,
+): HappyAgentZonePersonRow {
+    const detail = personDetail(snapshot, person);
     return {
         id: person.userId,
         name: person.name ?? "A member without a name",
         ...(person.photo ? { imageUrl: person.photo.url } : {}),
-        ...(person.role === null ? {} : { role: person.role }),
+        ...(detail === "" ? {} : { detail }),
     };
+}
+
+function teamRow(team: HappyAgentZoneTeam): HappyAgentZoneTeamRow {
+    return {
+        id: team.id,
+        name: team.name,
+        color: team.color,
+        ...(team.image ? { imageUrl: team.image.url } : {}),
+        detail:
+            team.id === "members"
+                ? "Everyone on the server"
+                : team.id === "owners"
+                  ? `The server's owners · ${peopleText(team.memberCount)}`
+                  : `Team · ${peopleText(team.memberCount)}`,
+    };
+}
+
+function peopleText(count: number): string {
+    return `${String(count)} ${count === 1 ? "person" : "people"}`;
 }
 
 /** "Stripe · create_refund", or "Stripe · every tool" for a policy on the whole installation. */
@@ -346,6 +409,7 @@ function pluginName(installation: HappyAgentZoneInstallation): string {
 
 function installationRow(installation: HappyAgentZoneInstallation): HappyAgentZoneCandidateRow {
     return {
+        kind: "installation",
         id: installation.id,
         name: pluginName(installation),
         ...(installation.image ? { imageUrl: installation.image.url } : {}),
@@ -356,41 +420,48 @@ function botRow(bot: HappyAgentBot): HappyAgentZoneBotRow {
     return { id: bot.id, name: bot.name, ...(bot.avatar ? { imageUrl: bot.avatar.url } : {}) };
 }
 
-/** Someone the zone names who is no longer on the team. */
+/** Someone the zone names who is no longer on the server. */
 function formerRow(userId: string): HappyAgentZonePersonRow {
     return { id: userId, name: "A former member" };
 }
 
 function zoneRow(
     snapshot: HappyAgentZonesSnapshot,
-    teamBots: readonly HappyAgentZoneBotRow[],
+    serverBots: readonly HappyAgentZoneBotRow[],
     zone: HappyAgentZone,
 ): HappyAgentZoneRow {
     const named = (userId: string): HappyAgentZonePersonRow => {
         const person = snapshot.people.get(userId);
-        return person ? personRow(person) : formerRow(userId);
+        return person ? personRow(snapshot, person) : formerRow(userId);
+    };
+    const member = (principal: HappyAgentZonePrincipal): HappyAgentZoneMemberRow => {
+        if (principal.kind === "user") return { kind: "user", ...named(principal.id) };
+        const team = snapshot.teams.find((entry) => entry.id === principal.id);
+        return team
+            ? { kind: "team", ...teamRow(team) }
+            : { kind: "team", id: principal.id, name: "A deleted team", color: "gray" };
     };
     return {
         id: zone.id,
         name: zone.name,
         description: zone.description,
-        isDefault: zone.isDefault,
-        critical: zone.critical,
+        restricted: zone.restricted,
         color: zone.color,
         ...(zone.image ? { imageUrl: zone.image.url } : {}),
-        // The default zone is open to every member by definition.
-        members: zone.isDefault || zone.members === null ? "everyone" : zone.members.map(named),
-        ...(zone.critical
+        members: zone.restricted ? (zone.members ?? []).map(member) : "everyone",
+        ...(zone.restricted
             ? {
                   bots: zone.bots.map(
                       (botId) =>
-                          teamBots.find((bot) => bot.id === botId) ?? {
+                          serverBots.find((bot) => bot.id === botId) ?? {
                               id: botId,
                               name: "A deleted bot",
                           },
                   ),
               }
             : {}),
+        internet: zone.settings.internet,
+        compute: zone.settings.compute,
         ...(zone.owner === null ? {} : { owner: named(zone.owner) }),
         agentCount: zone.agentCount,
     };

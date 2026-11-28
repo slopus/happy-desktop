@@ -1333,8 +1333,11 @@ export {
     type HappyAgentComputeSystemName,
 } from "./pages/settings/HappyAgentComputeSettings";
 export {
+    HAPPY_AGENT_ZONE_COLOR_LABEL,
+    HAPPY_AGENT_ZONE_DESCRIPTION_LIMIT,
     HAPPY_AGENT_ZONE_PALETTE,
     HappyAgentPermissionsSettings,
+    HappyAgentTeamMark,
     HappyAgentZoneDeleteDialog,
     HappyAgentZoneDetailsDialog,
     HappyAgentZonePage,
@@ -1343,14 +1346,19 @@ export {
     type HappyAgentPermissionsSettingsProps,
     type HappyAgentZoneCandidateRow,
     type HappyAgentZoneColorName,
+    type HappyAgentZoneComputeView,
     type HappyAgentZoneDeleteDialogProps,
     type HappyAgentZoneDetailsDialogProps,
     type HappyAgentZoneBotRow,
+    type HappyAgentZoneEntryRef,
+    type HappyAgentZoneInternetView,
+    type HappyAgentZoneMemberRow,
     type HappyAgentZonePageProps,
     type HappyAgentZonePickDialogProps,
     type HappyAgentZoneDraftView,
     type HappyAgentZonePersonRow,
     type HappyAgentZoneRow,
+    type HappyAgentZoneTeamRow,
 } from "./pages/settings/HappyAgentPermissionsSettings";
 export {
     HappyAgentZonePluginsSection,

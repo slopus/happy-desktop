@@ -11,14 +11,17 @@ import {
     HappyAgentZonePolicyPage,
     type HappyAgentSettingsCategory,
     type HappyAgentZoneBotRow,
+    type HappyAgentZoneCandidateRow,
     type HappyAgentZoneDeleteDialogProps,
     type HappyAgentZoneDetailsDialogProps,
     type HappyAgentZoneDraftView,
+    type HappyAgentZoneMemberRow,
     type HappyAgentZonePageProps,
     type HappyAgentZonePersonRow,
     type HappyAgentZonePluginRow,
     type HappyAgentZonePolicyPageProps,
     type HappyAgentZoneRow,
+    type HappyAgentZoneTeamRow,
 } from "../../src";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 
@@ -33,9 +36,17 @@ const categories: readonly HappyAgentSettingsCategory[] = [
     { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
     { group: "Agents", icon: "terminal", id: "compute", label: "Compute", tone: "blue" },
     { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
+    { group: "Agents", icon: "plugin", id: "plugins", label: "Plugins", tone: "orange" },
     { group: "Agents", icon: "shield", id: "permissions", label: "Permissions", tone: "red" },
-    { group: "Team", icon: "users", id: "members", label: "Members", tone: "orange" },
-    { group: "Team", icon: "repository", id: "repositories", label: "Repositories", tone: "gray" },
+    { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
+    { group: "Server", icon: "users", id: "teams", label: "Teams", tone: "purple" },
+    {
+        group: "Server",
+        icon: "repository",
+        id: "repositories",
+        label: "Repositories",
+        tone: "gray",
+    },
 ];
 
 const noop = () => undefined;
@@ -45,83 +56,96 @@ const PAYMENTS_IMAGE = new URL("../assets/zone-payments.webp", import.meta.url).
 const STEVE_PHOTO = new URL("../assets/user-profile-photo.webp", import.meta.url).href;
 
 const people: readonly HappyAgentZonePersonRow[] = [
-    { id: "u-ana", name: "Ana Lima", role: "Member" },
-    { id: "u-kirill", name: "Kirill", role: "Admin" },
-    { id: "u-mia", name: "Mia Chen", role: "Member" },
-    { id: "u-priya", name: "Priya Shah", role: "Finance" },
-    { id: "u-steve", name: "Steve Korshakov", imageUrl: STEVE_PHOTO, role: "Owner" },
-    { id: "u-tom", name: "Tom Becker", role: "Member" },
+    { id: "u-ana", name: "Ana Lima", detail: "Research" },
+    { id: "u-kirill", name: "Kirill", detail: "Admins · Finance" },
+    { id: "u-mia", name: "Mia Chen", detail: "Research" },
+    { id: "u-priya", name: "Priya Shah", detail: "Finance" },
+    { id: "u-steve", name: "Steve Korshakov", imageUrl: STEVE_PHOTO, detail: "Owner" },
+    { id: "u-tom", name: "Tom Becker" },
 ];
 
-/** The team's bots, which a critical zone may list. */
-const teamBots: readonly HappyAgentZoneBotRow[] = [
+/** The server's teams, `owners` and `members` first, which a restricted zone may list. */
+const teams: readonly HappyAgentZoneTeamRow[] = [
+    { id: "owners", name: "Owners", color: "amber", detail: "The server's owners · 1 person" },
+    { id: "members", name: "Members", color: "gray", detail: "Everyone on the server" },
+    { id: "admins", name: "Admins", color: "blue", detail: "Team · 1 person" },
+    { id: "finance", name: "Finance", color: "green", detail: "Team · 2 people" },
+    { id: "research", name: "Research", color: "purple", detail: "Team · 2 people" },
+];
+
+/** The server's bots, which a restricted zone may list. */
+const serverBots: readonly HappyAgentZoneBotRow[] = [
     { id: "b-ledger", name: "Ledger reconciler" },
     { id: "b-release", name: "Release manager" },
     { id: "b-support", name: "Support triage" },
 ];
 
-const person = (id: string): HappyAgentZonePersonRow => people.find((entry) => entry.id === id)!;
+const person = (id: string): HappyAgentZoneMemberRow => ({
+    kind: "user",
+    ...people.find((entry) => entry.id === id)!,
+});
+const team = (id: string): HappyAgentZoneMemberRow => ({
+    kind: "team",
+    ...teams.find((entry) => entry.id === id)!,
+});
+const owner = (id: string): HappyAgentZonePersonRow => people.find((entry) => entry.id === id)!;
 
 /**
- * The default zone and the seeded Critical zone, neither with an owner; a
- * zone limited to two members, with an owner; one anyone may join, with no
- * owner; and a critical zone someone made, with its own picture, an owner and
- * its members and one bot. The list comes default first, critical last.
+ * An open zone anyone may join; a research zone restricted to a team and
+ * one person, with an owner; a zone off the internet and with no computers;
+ * and Payments, restricted to the finance team, the owners and one bot, on
+ * its own computers, with its own picture.
  */
 const zones: readonly HappyAgentZoneRow[] = [
     {
-        id: "z-default",
-        name: "Default",
-        description: "",
-        isDefault: true,
-        critical: false,
-        color: "blue",
+        id: "z-sandbox",
+        name: "Sandbox",
+        description: "Throwaway work for trying tools out.",
+        restricted: false,
+        color: "teal",
         members: "everyone",
-        agentCount: 42,
+        internet: "on",
+        compute: "any",
+        agentCount: 0,
     },
     {
         id: "z-research",
         name: "Research",
         description: "Experiments and prototypes. Nothing here touches production data.",
-        isDefault: false,
-        critical: false,
+        restricted: true,
         color: "amber",
-        members: [person("u-ana"), person("u-mia")],
-        owner: person("u-ana"),
+        members: [team("research"), person("u-tom")],
+        bots: [],
+        internet: "on",
+        compute: "any",
+        owner: owner("u-ana"),
         agentCount: 3,
     },
     {
-        id: "z-sandbox",
-        name: "Sandbox",
-        description: "Throwaway work for trying tools out.",
-        isDefault: false,
-        critical: false,
-        color: "teal",
+        id: "z-reading",
+        name: "Reading room",
+        description:
+            "Agents read the handbook and customer notes here and write summaries. Nothing leaves it.",
+        restricted: false,
+        color: "indigo",
         members: "everyone",
-        agentCount: 0,
-    },
-    {
-        id: "z-critical",
-        name: "Critical",
-        description: "",
-        isDefault: false,
-        critical: true,
-        color: "red",
-        members: [],
-        bots: [],
-        agentCount: 2,
+        internet: "off",
+        compute: "none",
+        agentCount: 12,
     },
     {
         id: "z-payments",
         name: "Payments",
-        description: "Stripe, refunds and the ledger. Agents here can move money.",
-        isDefault: false,
-        critical: true,
+        description:
+            "Stripe, refunds and the ledger. Agents here can move money. Card numbers, customer bank details and payout schedules never leave this zone.",
+        restricted: true,
         color: "purple",
         imageUrl: PAYMENTS_IMAGE,
-        members: [person("u-steve"), person("u-kirill")],
-        bots: [teamBots[0]!],
-        owner: person("u-steve"),
+        members: [team("finance"), team("owners"), person("u-kirill")],
+        bots: [serverBots[0]!],
+        internet: "off",
+        compute: "listed",
+        owner: owner("u-steve"),
         agentCount: 0,
     },
 ];
@@ -136,19 +160,20 @@ const zonePlugins: readonly HappyAgentZonePluginRow[] = [
             {
                 name: "create_refund",
                 description: "Refunds a charge, in full or in part.",
-                critical: true,
+                enabled: true,
                 policyCount: 1,
             },
             {
                 name: "create_payment_link",
                 description: "Makes a link a customer pays through.",
-                critical: true,
+                enabled: false,
+                changing: true,
                 policyCount: 0,
             },
             {
                 name: "list_charges",
                 description: "Lists recent charges, newest first.",
-                critical: false,
+                enabled: true,
                 policyCount: 0,
             },
         ],
@@ -158,18 +183,33 @@ const zonePlugins: readonly HappyAgentZonePluginRow[] = [
         name: "Ledger",
         label: "Finance",
         needsSetup: true,
+        allTools: true,
         policyCount: 1,
         tools: [
             {
                 name: "reconcile",
                 description: "Matches payouts to ledger entries.",
-                critical: false,
+                enabled: true,
                 policyCount: 0,
             },
             {
                 name: "export_report",
                 description: "Exports a month's ledger as CSV.",
-                critical: false,
+                enabled: true,
+                policyCount: 0,
+            },
+        ],
+    },
+    {
+        id: "i-linear",
+        name: "Linear",
+        serverOff: true,
+        policyCount: 0,
+        tools: [
+            {
+                name: "create_issue",
+                description: "Files an issue in a team's backlog.",
+                enabled: false,
                 policyCount: 0,
             },
         ],
@@ -178,11 +218,11 @@ const zonePlugins: readonly HappyAgentZonePluginRow[] = [
     { id: "i-happy", name: "Happy", policyCount: 0, tools: [] },
 ];
 
-/** The team's installations the zone doesn't list yet. */
-const otherInstallations = [
-    { id: "i-github", name: "GitHub" },
-    { id: "i-linear", name: "Linear" },
-    { id: "i-slack", name: "Slack" },
+/** The server's installations the zone doesn't list yet. */
+const otherInstallations: readonly HappyAgentZoneCandidateRow[] = [
+    { kind: "installation", id: "i-github", name: "GitHub" },
+    { kind: "installation", id: "i-notion", name: "Notion" },
+    { kind: "installation", id: "i-slack", name: "Slack" },
 ];
 
 /** Every plugin and tool a policy of the Payments zone may be on. */
@@ -209,7 +249,7 @@ const WEEKENDS_CODE_TYPO = WEEKENDS_CODE.replace("request.tool ==", "request.tol
 
 const WEEKENDS_SAMPLE = JSON.stringify(
     {
-        user: { id: "u-steve", roles: ["owner"], permissions: [] },
+        user: { id: "u-steve", teams: ["members", "owners"], permissions: [] },
         agent: { id: "a_1", kind: "task", mode: "auto" },
         action: "call",
         request: { tool: "create_refund", arguments: { charge: "ch_3PqL2", amount: 4200 } },
@@ -257,7 +297,7 @@ function Screen(props: {
                     activeCategoryId="permissions"
                     categories={categories}
                     description={
-                        props.heading?.description ?? "The team's zones and who may join each"
+                        props.heading?.description ?? "The server's zones and who may join each"
                     }
                     onCategorySelect={noop}
                     onClose={noop}
@@ -271,14 +311,14 @@ function Screen(props: {
     ));
 }
 
-function List(props: { manage: boolean }) {
+function List(props: { manage: boolean; empty?: boolean }) {
     return (
         <HappyAgentPermissionsSettings
             loading={false}
             manage={props.manage}
             onZoneCreate={noop}
             onZoneOpen={noop}
-            zones={zones}
+            zones={props.empty ? [] : zones}
         />
     );
 }
@@ -286,7 +326,10 @@ function List(props: { manage: boolean }) {
 const zoneOf = (id: string): HappyAgentZoneRow => zones.find((zone) => zone.id === id)!;
 
 /** The settings header over a zone's page, with the way back to the list. */
-const ZONE_HEADING: Heading = { title: "Permissions", description: "A zone, and who may join it" };
+const ZONE_HEADING: Heading = {
+    title: "Permissions",
+    description: "A zone: who may join, and what its agents reach",
+};
 
 /** A zone's page, as someone who may manage it sees it. */
 function Page(props: Partial<HappyAgentZonePageProps> & { readonly zoneId: string }) {
@@ -322,6 +365,7 @@ function ReachPage(props: {
                 onAdd={noop}
                 onRemove={noop}
                 onToggle={noop}
+                onToolChange={noop}
                 plugins={zonePlugins}
             />
             {policies ? (
@@ -394,9 +438,10 @@ function draftOf(zone: HappyAgentZoneRow): HappyAgentZoneDraftView {
     return {
         name: zone.name,
         description: zone.description,
-        critical: zone.critical,
         color: zone.color,
-        everyone: zone.members === "everyone",
+        restricted: zone.restricted,
+        internet: zone.internet,
+        compute: zone.compute,
         owner: zone.owner?.id ?? null,
     };
 }
@@ -418,10 +463,11 @@ function Details(
                     : {
                           name: "",
                           description: "",
-                          critical: false,
                           color: "blue",
-                          everyone: true,
-                          owner: null,
+                          restricted: false,
+                          internet: "on",
+                          compute: "any",
+                          owner: "u-steve",
                       }
             }
             edited={false}
@@ -429,25 +475,26 @@ function Details(
             manage
             onClose={noop}
             onColorChange={noop}
-            onCriticalChange={noop}
+            onComputeChange={noop}
             onDelete={noop}
             onDescriptionChange={noop}
-            onEveryoneChange={noop}
             onImagePick={noop}
             onImageRemove={noop}
+            onInternetChange={noop}
             onNameChange={noop}
             onOwnerChange={noop}
+            onRestrictedChange={noop}
             onSave={noop}
             people={people}
             saving={false}
             {...(zone
                 ? {
                       zone: {
-                          isDefault: zone.isDefault,
                           ...(zone.imageUrl ? { imageUrl: zone.imageUrl } : {}),
+                          listsAnyone: zone.members !== "everyone" && zone.members.length > 0,
                           ...(zone.agentCount > 0
                               ? {
-                                    deleteBlocked: `${String(zone.agentCount)} agents are in it, and agents never leave a zone. Only an empty zone can be deleted.`,
+                                    deleteBlocked: `${String(zone.agentCount)} agents are in it, archived ones included, and agents never leave a zone. Only an empty zone can be deleted.`,
                                 }
                               : {}),
                       },
@@ -470,19 +517,26 @@ function Delete(props: Partial<HappyAgentZoneDeleteDialogProps>) {
     );
 }
 
-/** Everyone a zone doesn't list yet, as its add modal offers them. */
-function unlisted(zoneId: string): readonly HappyAgentZonePersonRow[] {
+/** The teams, then the people, a zone doesn't list yet, as its add modal offers them. */
+function unlisted(zoneId: string): readonly HappyAgentZoneCandidateRow[] {
     const members = zoneOf(zoneId).members;
-    return people.filter(
-        (entry) => members === "everyone" || !members.some((member) => member.id === entry.id),
-    );
+    const listed = (kind: "user" | "team", id: string): boolean =>
+        members !== "everyone" && members.some((entry) => entry.kind === kind && entry.id === id);
+    return [
+        ...teams
+            .filter((entry) => !listed("team", entry.id))
+            .map((entry): HappyAgentZoneCandidateRow => ({ kind: "team", ...entry })),
+        ...people
+            .filter((entry) => !listed("user", entry.id))
+            .map((entry): HappyAgentZoneCandidateRow => ({ kind: "user", ...entry })),
+    ];
 }
 
 export function HappyCloudPermissionsFlowPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Settings › Permissions on a Happy Cloud server: the team's zones, the default one first and the critical ones last, with each zone's picture or colour, owner, who may join and how many agents are in it. A row opens the zone's page, built for reviewing who may reach it: a header with the zone's details, then its members and, on a critical zone, its bots, each added in its own modal and removed in place. The details modal holds the rest of the zone's settings and Delete. A member without zones.manage reads the same pages."
+            summary="Settings › Permissions on a Happy Cloud server: the server's zones, oldest first, each with its picture or colour, owner, who may join, the computers its agents use and how many agents are in it. An agent in no zone runs on the server's defaults. A row opens the zone's page, built for reviewing who may reach it: a header with the zone's details, then on a restricted zone the people, teams and bots it lets in, each added in its own modal and removed in place, then the internet and computers its agents reach, its plugins with a switch per tool, and its policies. The details modal holds the rest of the zone's settings and Delete. A member without zones.manage reads the same pages."
             title="Happy Cloud permissions flow"
         >
             <Screen detail="zones, for someone who may manage them" number="01" screen="01-list">
@@ -491,32 +545,35 @@ export function HappyCloudPermissionsFlowPage() {
             <Screen detail="zones, read-only for a member" number="02" screen="02-read-only">
                 <List manage={false} />
             </Screen>
-            <Screen detail="a new zone" number="03" screen="03-create">
+            <Screen detail="no zones yet: the server's defaults" number="03" screen="03-empty">
+                <List empty manage />
+            </Screen>
+            <Screen detail="a new zone" number="04" screen="04-create">
                 <List manage />
                 <Details create />
             </Screen>
             <Screen
-                detail="a critical zone with a picture, an owner, its members and a bot"
+                detail="a restricted zone: teams, a person and a bot, off the internet, on its own computers"
                 heading={ZONE_HEADING}
-                number="04"
-                screen="04-critical"
+                number="05"
+                screen="05-restricted"
             >
                 <Page zoneId="z-payments" />
             </Screen>
             <Screen
-                detail="a critical zone's details"
+                detail="a restricted zone's details"
                 heading={ZONE_HEADING}
-                number="05"
-                screen="05-critical-details"
+                number="06"
+                screen="06-restricted-details"
             >
                 <Page zoneId="z-payments" />
                 <Details />
             </Screen>
             <Screen
-                detail="adding members, two of them picked"
+                detail="adding people and teams, a team and a person picked"
                 heading={ZONE_HEADING}
-                number="06"
-                screen="06-add-members"
+                number="07"
+                screen="07-add-members"
             >
                 <Page zoneId="z-payments" />
                 <HappyAgentZonePickDialog
@@ -528,18 +585,23 @@ export function HappyCloudPermissionsFlowPage() {
                     onToggle={noop}
                     query=""
                     saving={false}
-                    selected={["u-priya", "u-tom"]}
+                    selected={[
+                        { kind: "team", id: "admins" },
+                        { kind: "user", id: "u-priya" },
+                    ]}
                 />
             </Screen>
             <Screen
-                detail="adding bots to a critical zone"
+                detail="adding bots to a restricted zone"
                 heading={ZONE_HEADING}
-                number="07"
-                screen="07-add-bots"
+                number="08"
+                screen="08-add-bots"
             >
                 <Page zoneId="z-payments" />
                 <HappyAgentZonePickDialog
-                    candidates={teamBots.slice(1)}
+                    candidates={serverBots
+                        .slice(1)
+                        .map((bot): HappyAgentZoneCandidateRow => ({ kind: "bot", ...bot }))}
                     kind="bots"
                     onAdd={noop}
                     onClose={noop}
@@ -547,86 +609,92 @@ export function HappyCloudPermissionsFlowPage() {
                     onToggle={noop}
                     query=""
                     saving={false}
-                    selected={["b-release"]}
+                    selected={[{ kind: "bot", id: "b-release" }]}
                 />
             </Screen>
             <Screen
-                detail="a critical zone, read-only for a member"
+                detail="a restricted zone, read-only for a member"
                 heading={ZONE_HEADING}
-                number="08"
-                screen="08-critical-read-only"
+                number="09"
+                screen="09-restricted-read-only"
             >
                 <Page manage={false} zoneId="z-payments" />
             </Screen>
             <Screen
-                detail="a critical zone's details, read-only for a member"
+                detail="a restricted zone's details, read-only for a member"
                 heading={ZONE_HEADING}
-                number="09"
-                screen="09-details-read-only"
+                number="10"
+                screen="10-details-read-only"
             >
                 <Page manage={false} zoneId="z-payments" />
                 <Details manage={false} />
             </Screen>
             <Screen
-                detail="the default zone: open to every member"
-                heading={ZONE_HEADING}
-                number="10"
-                screen="10-default"
-            >
-                <Page zoneId="z-default" />
-            </Screen>
-            <Screen
-                detail="the default zone's details: no owner, Critical or Delete"
+                detail="an open zone: everyone on the server may join"
                 heading={ZONE_HEADING}
                 number="11"
-                screen="11-default-details"
+                screen="11-open"
             >
-                <Page zoneId="z-default" />
-                <Details zoneId="z-default" />
+                <Page zoneId="z-sandbox" />
             </Screen>
             <Screen
-                detail="a zone limited to its members, with agents in it"
+                detail="an open zone with no internet and no computers"
                 heading={ZONE_HEADING}
                 number="12"
-                screen="12-members"
+                screen="12-offline"
+            >
+                <Page zoneId="z-reading" />
+            </Screen>
+            <Screen
+                detail="a zone restricted to a team and a person, with agents in it"
+                heading={ZONE_HEADING}
+                number="13"
+                screen="13-research"
             >
                 <Page zoneId="z-research" />
             </Screen>
             <Screen
-                detail="the seeded Critical zone, nobody and no bot listed"
-                heading={ZONE_HEADING}
-                number="13"
-                screen="13-critical-empty"
-            >
-                <Page zoneId="z-critical" />
-            </Screen>
-            <Screen
-                detail="turning off the last critical zone, which the cluster refused"
+                detail="opening a restricted zone, which clears its lists"
                 heading={ZONE_HEADING}
                 number="14"
-                screen="14-save-refused"
+                screen="14-opening"
             >
-                <Page zoneId="z-critical" />
+                <Page zoneId="z-research" />
                 <Details
-                    draft={{ ...draftOf(zoneOf("z-critical")), critical: false }}
+                    draft={{ ...draftOf(zoneOf("z-research")), restricted: false }}
                     edited
-                    error="A team keeps at least one critical zone."
-                    zoneId="z-critical"
+                    zoneId="z-research"
                 />
             </Screen>
             <Screen
-                detail="a zone's plugins, one expanded to its tools, and its policies"
+                detail="a description over 2000 characters"
                 heading={ZONE_HEADING}
-                number="17"
-                screen="17-plugins"
+                number="15"
+                screen="15-description-too-long"
             >
-                <ReachPage expanded={["i-stripe"]} manage />
+                <Page zoneId="z-sandbox" />
+                <Details
+                    draft={{
+                        ...draftOf(zoneOf("z-sandbox")),
+                        description: "Throwaway work for trying tools out. ".repeat(60),
+                    }}
+                    edited
+                    zoneId="z-sandbox"
+                />
+            </Screen>
+            <Screen
+                detail="a zone's plugins: tools switched on one by one, a legacy all-tools listing, one off on the server, and policies"
+                heading={ZONE_HEADING}
+                number="16"
+                screen="16-plugins"
+            >
+                <ReachPage expanded={["i-stripe", "i-ledger"]} manage />
             </Screen>
             <Screen
                 detail="adding a plugin installation to the zone"
                 heading={ZONE_HEADING}
-                number="18"
-                screen="18-add-plugins"
+                number="17"
+                screen="17-add-plugins"
             >
                 <ReachPage expanded={[]} manage />
                 <HappyAgentZonePickDialog
@@ -638,22 +706,22 @@ export function HappyCloudPermissionsFlowPage() {
                     onToggle={noop}
                     query=""
                     saving={false}
-                    selected={["i-linear"]}
+                    selected={[{ kind: "installation", id: "i-notion" }]}
                 />
             </Screen>
             <Screen
                 detail="the zone's plugins and policies, read-only for a member"
                 heading={ZONE_HEADING}
-                number="19"
-                screen="19-plugins-read-only"
+                number="18"
+                screen="18-plugins-read-only"
             >
                 <ReachPage expanded={["i-stripe"]} manage={false} />
             </Screen>
             <Screen
                 detail="a server with zones' plugins but no policies yet: nothing about policies"
                 heading={ZONE_HEADING}
-                number="26"
-                screen="26-plugins-without-policies"
+                number="19"
+                screen="19-plugins-without-policies"
             >
                 <ReachPage expanded={["i-stripe"]} manage policies={false} />
             </Screen>
@@ -745,20 +813,23 @@ export function HappyCloudPermissionsFlowPage() {
             <Screen
                 detail="deleting an empty zone"
                 heading={ZONE_HEADING}
-                number="15"
-                screen="15-delete"
+                number="26"
+                screen="26-delete"
             >
                 <Page zoneId="z-sandbox" />
                 <Delete />
             </Screen>
             <Screen
-                detail="a deletion the cluster refused"
+                detail="a zone with agents in it can't be deleted"
                 heading={ZONE_HEADING}
-                number="16"
-                screen="16-delete-refused"
+                number="27"
+                screen="27-delete-blocked"
             >
-                <Page zoneId="z-payments" />
-                <Delete error="A team keeps at least one critical zone." name="Payments" />
+                <Page zoneId="z-research" />
+                <Delete
+                    blocked="3 agents are in it, archived ones included, and agents never leave a zone. Only an empty zone can be deleted."
+                    name="Research"
+                />
             </Screen>
         </ComponentPage>
     );

@@ -51,7 +51,7 @@ export const HAPPY_AGENT_ZONE_COLORS: readonly HappyAgentZoneColor[] = [
 
 /** The longest name and description the cluster takes. */
 export const HAPPY_AGENT_ZONE_NAME_MAX = 64;
-export const HAPPY_AGENT_ZONE_DESCRIPTION_MAX = 500;
+export const HAPPY_AGENT_ZONE_DESCRIPTION_MAX = 2000;
 /** The longest policy description and code the cluster takes (docs/policies.md §1). */
 export const HAPPY_AGENT_ZONE_POLICY_DESCRIPTION_MAX = 500;
 export const HAPPY_AGENT_ZONE_POLICY_CODE_MAX = 16 * 1024;
@@ -61,36 +61,54 @@ export interface HappyAgentZoneImage {
     readonly url: string;
 }
 
-/** One of the team's zones, a boundary agents join once and never leave. */
+/** Someone a restricted zone lets in: a person by user ID, or everyone in a team. */
+export interface HappyAgentZonePrincipal {
+    readonly kind: "user" | "team";
+    readonly id: string;
+}
+
+/**
+ * Whether the zone's agents reach the internet. Off leaves out web tools and
+ * gives commands no network, even in Full access; the zone's plugins and git
+ * still work.
+ */
+export type HappyAgentZoneInternet = "on" | "off";
+
+/**
+ * Which computers the zone's agents may use: those listing no zone or this
+ * one, only those listing this one, or none.
+ */
+export type HappyAgentZoneCompute = "any" | "listed" | "none";
+
+export interface HappyAgentZoneSettings {
+    readonly internet: HappyAgentZoneInternet;
+    readonly compute: HappyAgentZoneCompute;
+}
+
+const ZONE_INTERNET: readonly HappyAgentZoneInternet[] = ["on", "off"];
+const ZONE_COMPUTE: readonly HappyAgentZoneCompute[] = ["any", "listed", "none"];
+
+/**
+ * One of the server's zones. An agent in no zone runs on the server's
+ * defaults; a zone replaces them for the agents that join it, once.
+ */
 export interface HappyAgentZone {
     readonly id: string;
     readonly name: string;
+    /** What the zone is for; the permission reviewer reads it when an agent asks to join. */
     readonly description: string;
-    /**
-     * The team's one default zone, which every member may join. It is never
-     * critical, has no owner, and can't be deleted.
-     */
-    readonly isDefault: boolean;
-    /**
-     * Whether critical plugin tools run in it. A critical zone always lists
-     * its members, and a team always keeps at least one.
-     */
-    readonly critical: boolean;
+    /** Only the listed people, teams and bots may join; anyone may join an open zone. */
+    readonly restricted: boolean;
     readonly color: HappyAgentZoneColor;
     readonly image: HappyAgentZoneImage | null;
-    /**
-     * Who may join, by user ID; owners and admins may join any zone. `null`
-     * is every member, which a critical zone never is.
-     */
-    readonly members: readonly string[] | null;
-    /**
-     * The bots whose agents may join, by bot ID; always empty on a zone that
-     * isn't critical. Owners and admins don't get a bot in that isn't listed.
-     */
+    /** Who may join a restricted zone, possibly nobody; `null` on an open zone. */
+    readonly members: readonly HappyAgentZonePrincipal[] | null;
+    /** The bots whose agents may join a restricted zone, by bot ID; empty on an open zone. */
     readonly bots: readonly string[];
-    /** The member shown as its author; `null` for the seeded zones. It grants nothing. */
+    readonly settings: HappyAgentZoneSettings;
+    /** The member shown as its author; it grants nothing. */
     readonly owner: string | null;
-    /** How many agents are in it. A zone with any can't be deleted. */
+    /** How many agents are in it, archived ones included. Only an empty zone can be deleted. */
     readonly agentCount: number;
     /** What a change sends back as `If-Match`. */
     readonly version: string;
@@ -98,24 +116,36 @@ export interface HappyAgentZone {
     readonly updatedAt: number;
 }
 
-/** A member of the team, as zones name them. */
+/** A person on the server, as zones name them. */
 export interface HappyAgentZonePerson {
     readonly userId: string;
     /** `null` until they save a name. */
     readonly name: string | null;
-    /** Their role's name, such as "Admin"; `null` when the server didn't name it. */
-    readonly role: string | null;
+    /** Whether they are an owner of the server. */
+    readonly owner: boolean;
+    /** The custom teams they are directly in, by ID. */
+    readonly teams: readonly string[];
     readonly photo: { readonly url: string; readonly thumbhash: string } | null;
+}
+
+/** A team on the server, as a restricted zone may list it. */
+export interface HappyAgentZoneTeam {
+    readonly id: string;
+    readonly name: string;
+    readonly color: HappyAgentZoneColor;
+    readonly image: HappyAgentZoneImage | null;
+    /** Everyone in it, through the teams inside it too. */
+    readonly memberCount: number;
 }
 
 /** A zone's settings as its details modal holds them. */
 export interface HappyAgentZoneDraft {
     readonly name: string;
     readonly description: string;
-    readonly critical: boolean;
     readonly color: HappyAgentZoneColor;
-    /** Every member may join, or only the listed ones; a critical zone always lists them. */
-    readonly everyone: boolean;
+    readonly restricted: boolean;
+    readonly internet: HappyAgentZoneInternet;
+    readonly compute: HappyAgentZoneCompute;
     readonly owner: string | null;
 }
 
@@ -126,8 +156,6 @@ export interface HappyAgentZoneDraft {
 export interface HappyAgentZoneDetails {
     /** The zone it describes; absent while a new one is being made. */
     readonly zoneId?: string;
-    /** The default zone, of which only the name, description, colour and picture can change. */
-    readonly isDefault: boolean;
     readonly draft: HappyAgentZoneDraft;
     /** Whether the reader changed a setting since the modal opened. */
     readonly edited: boolean;
@@ -138,31 +166,46 @@ export interface HappyAgentZoneDetails {
     readonly error?: UserError;
 }
 
-/** Choosing members, bots or plugin installations to add to the open zone, in its own modal. */
+/** One thing the add modal may pick: a person, a team, a bot or a plugin installation. */
+export type HappyAgentZonePickEntry =
+    | HappyAgentZonePrincipal
+    | { readonly kind: "bot"; readonly id: string }
+    | { readonly kind: "installation"; readonly id: string };
+
+/** Choosing people and teams, bots or plugin installations to add to the open zone, in its own modal. */
 export interface HappyAgentZonePick {
     readonly kind: "members" | "bots" | "plugins";
     /** What the list is narrowed to, as typed. */
     readonly query: string;
-    /** User or bot IDs, in the order they were picked. */
-    readonly selected: readonly string[];
+    /** What was picked, in the order it was picked. */
+    readonly selected: readonly HappyAgentZonePickEntry[];
     readonly saving: boolean;
     /** Why the last add did not go through. */
     readonly error?: UserError;
 }
 
+/** A tool switch on its way to the cluster, shown as asked until it answers. */
+export interface HappyAgentZoneToolChange {
+    readonly installationId: string;
+    readonly tool: string;
+    readonly enabled: boolean;
+}
+
 /** One zone's page in Settings › Permissions, opened from its row. */
 export interface HappyAgentZoneOpen {
     readonly zoneId: string;
-    /** The member, bot or installation whose removal is on its way to the cluster. */
-    readonly removing?: string;
+    /** The person, team, bot or installation whose removal is on its way to the cluster. */
+    readonly removing?: HappyAgentZonePickEntry;
     readonly pick?: HappyAgentZonePick;
     /** The installations the zone lists and the policies on them, once read. */
     readonly reach: HappyAgentZoneReach;
     /** The installations whose tools are shown, by ID. */
     readonly expanded: readonly string[];
+    /** Tool switches the cluster hasn't answered yet. */
+    readonly toolChanges: readonly HappyAgentZoneToolChange[];
     /** A policy's own sub-page, in place of the zone's page. */
     readonly policy?: HappyAgentZonePolicyPage;
-    /** Why the last removal did not go through. */
+    /** Why the last removal or tool switch did not go through. */
     readonly error?: UserError;
 }
 
@@ -178,12 +221,14 @@ export interface HappyAgentZoneDeletion {
 export interface HappyAgentZonesSnapshot {
     /** True until the first answer, so "no zones" is never claimed early. */
     readonly loading: boolean;
-    /** The default zone first, then the other zones, then the critical ones, each oldest first. */
+    /** Oldest first. */
     readonly zones: readonly HappyAgentZone[];
     /** Whether the reader holds `zones.manage`; everyone else reads the list. */
     readonly manage: boolean;
-    /** The team's members by user ID, which zones' members and owners are named from. */
+    /** The server's people by user ID, which zones' members and owners are named from. */
     readonly people: ReadonlyMap<string, HappyAgentZonePerson>;
+    /** The server's teams, `owners` and `members` first, which a restricted zone may list. */
+    readonly teams: readonly HappyAgentZoneTeam[];
     /** The zone page on screen in place of the list. */
     readonly open?: HappyAgentZoneOpen;
     /** The details modal, over the page or, for a new zone, over the list. */
@@ -194,11 +239,12 @@ export interface HappyAgentZonesSnapshot {
 }
 
 /**
- * Settings › Permissions on Happy Cloud: the team's zones and who may join
- * each. The list follows `zone.*` and `agent.zone` events while it is on
- * screen and is read again on each; nothing is polled. A zone's page changes
- * its members and bots one step at a time, each saved as it is made; the rest
- * of its settings are changed together in its details modal.
+ * Settings › Permissions on Happy Cloud: the server's zones and who may join
+ * each. The list follows `zone.*`, `agent.zone` and `team.*` events while it
+ * is on screen and is read again on each; nothing is polled. A zone's page
+ * changes who may join and its plugins' tools one step at a time, each saved
+ * as it is made; the rest of its settings are changed together in its
+ * details modal.
  */
 export interface HappyAgentZonesStore {
     get(): HappyAgentZonesSnapshot;
@@ -215,33 +261,35 @@ export interface HappyAgentZonesStore {
     zoneDetailsClose(): void;
     zoneNameUpdate(value: string): void;
     zoneDescriptionUpdate(value: string): void;
-    /** A critical zone always lists its members, so turning it on also lists them. */
-    zoneCriticalUpdate(critical: boolean): void;
     zoneColorUpdate(color: HappyAgentZoneColor): void;
     zoneOwnerUpdate(userId: string | null): void;
-    /** Every member, or only the listed ones; a critical zone can't let everyone in. */
-    zoneEveryoneUpdate(everyone: boolean): void;
+    /** Only the listed people, teams and bots, or every member. Opening a zone empties its lists. */
+    zoneRestrictedUpdate(restricted: boolean): void;
+    zoneInternetUpdate(internet: HappyAgentZoneInternet): void;
+    zoneComputeUpdate(compute: HappyAgentZoneCompute): void;
     zoneDetailsSave(): void;
     /** Sends a picture for the zone in the modal as it is; the cluster refuses what it can't read. */
     zoneImageUpload(image: Blob): void;
     zoneImageRemove(): void;
-    /** Opens the modal to add members to the open zone; only where it lists them. */
+    /** Opens the modal to add people and teams to the open zone; only a restricted one lists them. */
     zoneMembersPickOpen(): void;
-    /** Opens the modal to add bots to the open zone; only a critical zone lists them. */
+    /** Opens the modal to add bots to the open zone; only a restricted one lists them. */
     zoneBotsPickOpen(): void;
     zonePickQueryUpdate(value: string): void;
-    /** Picks a member or bot, or drops one already picked. */
-    zonePickToggle(id: string): void;
-    /** Adds everyone picked, in one change. */
+    /** Picks a person, team, bot or installation, or drops one already picked. */
+    zonePickToggle(entry: HappyAgentZonePickEntry): void;
+    /** Adds everything picked, in one change. */
     zonePickAdd(): void;
     zonePickClose(): void;
-    zoneMemberRemove(userId: string): void;
+    zoneMemberRemove(member: HappyAgentZonePrincipal): void;
     zoneBotRemove(botId: string): void;
     /** Opens the modal to add plugin installations to the open zone. */
     zonePluginsPickOpen(): void;
     zonePluginRemove(installationId: string): void;
     /** Shows or hides an installation's tools. */
     zonePluginToggle(installationId: string): void;
+    /** Gives the zone's agents one tool of a listed installation, or takes it away. */
+    zoneToolEnabledUpdate(installationId: string, tool: string, enabled: boolean): void;
     /** Opens a new policy's sub-page, on `target` or the zone's first installation. */
     zonePolicyCreateOpen(target?: HappyAgentZonePolicyTarget): void;
     zonePolicyOpen(policyId: string): void;
@@ -281,12 +329,26 @@ function stringList(value: unknown): readonly string[] {
     return listOf(value).filter((entry): entry is string => typeof entry === "string");
 }
 
+/** A `members` entry; a bare string is a user ID, as the cluster still takes it. */
+function principalRead(value: unknown): HappyAgentZonePrincipal | undefined {
+    if (typeof value === "string") return { kind: "user", id: value };
+    const entry = recordOf(value);
+    if (typeof entry?.id !== "string") return undefined;
+    if (entry.kind === "user" || entry.kind === "team") return { kind: entry.kind, id: entry.id };
+    return undefined;
+}
+
+function entrySame(left: HappyAgentZonePickEntry, right: HappyAgentZonePickEntry): boolean {
+    return left.kind === right.kind && left.id === right.id;
+}
+
 const DRAFT_EMPTY: HappyAgentZoneDraft = {
     name: "",
     description: "",
-    critical: false,
     color: "blue",
-    everyone: true,
+    restricted: false,
+    internet: "on",
+    compute: "any",
     owner: null,
 };
 
@@ -294,20 +356,23 @@ function zoneDraft(zone: HappyAgentZone): HappyAgentZoneDraft {
     return {
         name: zone.name,
         description: zone.description,
-        critical: zone.critical,
         color: zone.color,
-        everyone: zone.isDefault || zone.members === null,
+        restricted: zone.restricted,
+        internet: zone.settings.internet,
+        compute: zone.settings.compute,
         owner: zone.owner,
     };
 }
 
 const PEOPLE_NONE: ReadonlyMap<string, HappyAgentZonePerson> = new Map();
+const TEAMS_NONE: readonly HappyAgentZoneTeam[] = [];
+const TOOL_CHANGES_NONE: readonly HappyAgentZoneToolChange[] = [];
 
 export function happyAgentZonesStoreCreate(deps: {
     readonly request: HappyCloudRequest;
-    /** Where the server serves zone and member pictures from. */
+    /** Where the server serves zone, team and member pictures from. */
     readonly endpoint: string;
-    /** Where `zone.*` and `agent.zone` arrive, each a hint to read the list again. */
+    /** Where `zone.*`, `agent.zone` and `team.*` arrive, each a hint to read the list again. */
     readonly sync?: HappyAgentSync;
     /** The reader's own user ID, who owns a zone they make unless they pick otherwise. */
     readonly selfUserId?: () => Promise<string | null>;
@@ -317,6 +382,7 @@ export function happyAgentZonesStoreCreate(deps: {
         zones: [],
         manage: false,
         people: PEOPLE_NONE,
+        teams: TEAMS_NONE,
     }));
     const listeners = new Set<() => void>();
     let disposed = false;
@@ -326,36 +392,48 @@ export function happyAgentZonesStoreCreate(deps: {
     let selfUserId: string | null = null;
     const zonePath = (id: string): string => `v0/zones/${encodeURIComponent(id)}`;
 
+    const imageRead = (value: unknown): HappyAgentZoneImage | null => {
+        const image = recordOf(value);
+        return typeof image?.url === "string" && typeof image.digest === "string"
+            ? { url: happyAgentImageUrl(deps.endpoint, image.url, image.digest) }
+            : null;
+    };
+
     /**
      * Nothing for an entry this client can't read whole: a colour outside
-     * the palette, or a zone that doesn't say whether it is the default or
-     * critical, would be drawn as something it isn't.
+     * the palette, or a zone that doesn't say whether it is restricted or
+     * what it lets its agents reach, would be drawn as something it isn't.
      */
     const zoneRead = (value: unknown): HappyAgentZone | undefined => {
         const entry = recordOf(value);
         const color = HAPPY_AGENT_ZONE_COLORS.find((candidate) => candidate === entry?.color);
+        const settings = recordOf(entry?.settings);
+        const internet = ZONE_INTERNET.find((candidate) => candidate === settings?.internet);
+        const compute = ZONE_COMPUTE.find((candidate) => candidate === settings?.compute);
         if (
             !entry ||
             typeof entry.id !== "string" ||
-            typeof entry.isDefault !== "boolean" ||
-            typeof entry.critical !== "boolean" ||
-            !color
+            typeof entry.restricted !== "boolean" ||
+            !color ||
+            !internet ||
+            !compute
         )
             return undefined;
-        const image = recordOf(entry.image);
         return {
             id: entry.id,
             name: typeof entry.name === "string" ? entry.name : entry.id,
             description: typeof entry.description === "string" ? entry.description : "",
-            isDefault: entry.isDefault,
-            critical: entry.critical,
+            restricted: entry.restricted,
             color,
-            image:
-                typeof image?.url === "string" && typeof image.digest === "string"
-                    ? { url: happyAgentImageUrl(deps.endpoint, image.url, image.digest) }
-                    : null,
-            members: entry.members === null ? null : stringList(entry.members),
+            image: imageRead(entry.image),
+            members: Array.isArray(entry.members)
+                ? entry.members.flatMap((member) => {
+                      const principal = principalRead(member);
+                      return principal ? [principal] : [];
+                  })
+                : null,
             bots: stringList(entry.bots),
+            settings: { internet, compute },
             owner: typeof entry.owner === "string" ? entry.owner : null,
             agentCount: typeof entry.agentCount === "number" ? entry.agentCount : 0,
             version: typeof entry.version === "string" ? entry.version : "",
@@ -364,23 +442,31 @@ export function happyAgentZonesStoreCreate(deps: {
         };
     };
 
-    const zoneRank = (zone: HappyAgentZone): number => (zone.isDefault ? 0 : zone.critical ? 2 : 1);
     const zoneOrder = (left: HappyAgentZone, right: HappyAgentZone): number =>
-        zoneRank(left) - zoneRank(right) ||
-        left.createdAt - right.createdAt ||
-        left.name.localeCompare(right.name);
+        left.createdAt - right.createdAt || left.name.localeCompare(right.name);
 
-    /** The members by user ID, each with their role's name and photo, as zone pages draw them. */
+    /** The server's teams in the cluster's order: `owners`, `members`, then by name. */
+    const teamsRead = (answer: unknown): readonly HappyAgentZoneTeam[] =>
+        listOf(recordOf(answer)?.teams).flatMap((value) => {
+            const team = recordOf(value);
+            if (typeof team?.id !== "string") return [];
+            return [
+                {
+                    id: team.id,
+                    name: typeof team.name === "string" ? team.name : team.id,
+                    color:
+                        HAPPY_AGENT_ZONE_COLORS.find((candidate) => candidate === team.color) ??
+                        "gray",
+                    image: imageRead(team.image),
+                    memberCount: typeof team.memberCount === "number" ? team.memberCount : 0,
+                },
+            ];
+        });
+
+    /** The people by user ID, each with their teams and photo, as zone pages draw them. */
     const peopleRead = async (
         members: unknown,
-        roles: unknown,
     ): Promise<ReadonlyMap<string, HappyAgentZonePerson>> => {
-        const roleNames = new Map<string, string>();
-        for (const value of listOf(recordOf(roles)?.roles)) {
-            const role = recordOf(value);
-            if (typeof role?.id === "string" && typeof role.name === "string")
-                roleNames.set(role.id, role.name);
-        }
         const people = new Map<string, HappyAgentZonePerson>();
         for (const value of listOf(recordOf(members)?.members)) {
             const member = recordOf(value);
@@ -388,7 +474,8 @@ export function happyAgentZonesStoreCreate(deps: {
             people.set(member.userId, {
                 userId: member.userId,
                 name: typeof member.name === "string" ? member.name : null,
-                role: typeof member.role === "string" ? (roleNames.get(member.role) ?? null) : null,
+                owner: member.owner === true,
+                teams: stringList(member.teams),
                 photo: null,
             });
         }
@@ -437,12 +524,12 @@ export function happyAgentZonesStoreCreate(deps: {
         );
 
     const read = async (): Promise<void> => {
-        const [list, permissions, members, roles, self] = await Promise.all([
+        const [list, permissions, members, teams, self] = await Promise.all([
             deps.request("GET", "v0/zones"),
             deps.request("GET", "v0/permissions"),
             deps.request("GET", "v0/members"),
-            // Roles only name members in the add list; a member is listed without one.
-            deps.request("GET", "v0/roles").catch(() => undefined),
+            // Teams only name the ones a zone lists and offer more; a zone is drawn without them.
+            deps.request("GET", "v0/teams").catch(() => undefined),
             (deps.selfUserId?.() ?? Promise.resolve(null)).catch(() => null),
         ]);
         selfUserId = self;
@@ -452,11 +539,12 @@ export function happyAgentZonesStoreCreate(deps: {
                 return zone ? [zone] : [];
             })
             .sort(zoneOrder);
-        const people = await peopleRead(members, roles);
+        const people = await peopleRead(members);
         if (disposed) return;
         const granted = recordOf(permissions)?.granted;
         const current = store.getState();
         const { error: _cleared, ...rest } = current;
+        const teamList = referencesPreserve(current.teams, teamsRead(teams));
         store.setState(
             {
                 ...rest,
@@ -464,6 +552,7 @@ export function happyAgentZonesStoreCreate(deps: {
                 manage: Array.isArray(granted) && granted.includes("zones.manage"),
                 zones: referencesPreserve(current.zones, zones),
                 people: peopleSame(current.people, people) ? current.people : people,
+                teams: teamList.length === 0 ? TEAMS_NONE : teamList,
             },
             true,
         );
@@ -492,7 +581,7 @@ export function happyAgentZonesStoreCreate(deps: {
         if (!details || details.zoneId === undefined || details.edited || details.saving) return;
         const draft = zoneDraft(zone);
         if (JSON.stringify(draft) === JSON.stringify(details.draft)) return;
-        store.setState({ details: { ...details, isDefault: zone.isDefault, draft } }, false);
+        store.setState({ details: { ...details, draft } }, false);
     };
 
     function load(): void {
@@ -541,6 +630,10 @@ export function happyAgentZonesStoreCreate(deps: {
                     "zone.plugins",
                     "agent.zone",
                     "plugins.changed",
+                    "team.created",
+                    "team.updated",
+                    "team.removed",
+                    "member.updated",
                 ],
             })) {
                 const greeting = !greeted;
@@ -641,15 +734,23 @@ export function happyAgentZonesStoreCreate(deps: {
         );
     };
 
-    /** Takes one member or bot off the page's zone, saved at once. */
-    const listRemove = (field: "members" | "bots", id: string): void => {
+    /** Takes one person, team or bot off the page's zone, saved at once. */
+    const listRemove = (entry: HappyAgentZonePickEntry): void => {
         const zone = openZone();
         const open = store.getState().open;
-        const listed = field === "members" ? zone?.members : zone?.bots;
-        if (!zone || !open || open.removing !== undefined || !listed?.includes(id)) return;
+        if (!zone || !open || open.removing !== undefined || !zone.restricted) return;
+        const body =
+            entry.kind === "bot"
+                ? zone.bots.includes(entry.id)
+                    ? { bots: zone.bots.filter((id) => id !== entry.id) }
+                    : undefined
+                : zone.members?.some((member) => entrySame(member, entry))
+                  ? { members: zone.members.filter((member) => !entrySame(member, entry)) }
+                  : undefined;
+        if (!body) return;
         const { error: _cleared, ...rest } = open;
-        store.setState({ open: { ...rest, removing: id } }, false);
-        void zonePatch(zone, { [field]: listed.filter((entry) => entry !== id) }).then(
+        store.setState({ open: { ...rest, removing: entry } }, false);
+        void zonePatch(zone, body).then(
             (answer) => {
                 if (disposed) return;
                 zoneAnswered(answer);
@@ -676,10 +777,9 @@ export function happyAgentZonesStoreCreate(deps: {
         const zone = openZone();
         const open = store.getState().open;
         if (!zone || !open || open.pick?.saving) return;
-        // Only a zone that lists its members takes more, only a critical one takes bots,
-        // and installations only once the cluster says which the zone lists.
-        if (kind === "members" && (zone.isDefault || zone.members === null)) return;
-        if (kind === "bots" && !zone.critical) return;
+        // Only a restricted zone lists people, teams and bots, and installations
+        // only once the cluster says which the zone lists.
+        if ((kind === "members" || kind === "bots") && !zone.restricted) return;
         if (kind === "plugins" && open.reach.kind !== "ready") return;
         store.setState(
             { open: { ...open, pick: { kind, query: "", selected: [], saving: false } } },
@@ -692,9 +792,14 @@ export function happyAgentZonesStoreCreate(deps: {
      * installation of the team for adding one, and the policies on whatever
      * has any. A server without the route, or a zone without `plugins`,
      * leaves the page without both sections. A change to the zone's plugins
-     * is `answered` with the same body as the read, which is not asked again.
+     * is `answered` with the same body as the read, which is not asked again;
+     * the tool switches it `settles` stop showing as asked in the same update.
      */
-    const reachRead = (zoneId: string, answered?: unknown): void => {
+    const reachRead = (
+        zoneId: string,
+        answered?: unknown,
+        settles: readonly HappyAgentZoneToolChange[] = TOOL_CHANGES_NONE,
+    ): void => {
         void (async (): Promise<HappyAgentZoneReach> => {
             const detail =
                 answered ??
@@ -767,6 +872,7 @@ export function happyAgentZonesStoreCreate(deps: {
                     {
                         open: {
                             ...rest,
+                            toolChanges: toolChangesSettle(open.toolChanges, settles),
                             reach: reachKeep(open.reach, reach),
                             ...(policy && (kept || policy.saving || policy.deleting)
                                 ? { policy }
@@ -779,8 +885,19 @@ export function happyAgentZonesStoreCreate(deps: {
             () => {
                 // A refused read keeps what the page shows; the first one shows nothing.
                 const open = store.getState().open;
-                if (disposed || open?.zoneId !== zoneId || open.reach.kind !== "reading") return;
-                store.setState({ open: { ...open, reach: { kind: "unavailable" } } }, false);
+                if (disposed || open?.zoneId !== zoneId) return;
+                store.setState(
+                    {
+                        open: {
+                            ...open,
+                            toolChanges: toolChangesSettle(open.toolChanges, settles),
+                            ...(open.reach.kind === "reading"
+                                ? { reach: { kind: "unavailable" } }
+                                : {}),
+                        },
+                    },
+                    false,
+                );
             },
         );
     };
@@ -789,10 +906,23 @@ export function happyAgentZonesStoreCreate(deps: {
      * Takes the zone and its plugins a change to them answered with, the same
      * body as `GET v0/zones/{id}`, or reads them again where it has neither.
      */
-    const pluginsAnswered = (zoneId: string, answer: unknown): void => {
+    const pluginsAnswered = (
+        zoneId: string,
+        answer: unknown,
+        settles?: readonly HappyAgentZoneToolChange[],
+    ): void => {
         const answered = recordOf(answer);
         zoneAnswered(answered);
-        reachRead(zoneId, Array.isArray(answered?.plugins) ? answered : undefined);
+        reachRead(zoneId, Array.isArray(answered?.plugins) ? answered : undefined, settles);
+    };
+
+    const toolChangesSettle = (
+        changes: readonly HappyAgentZoneToolChange[],
+        settles: readonly HappyAgentZoneToolChange[],
+    ): readonly HappyAgentZoneToolChange[] => {
+        if (settles.length === 0) return changes;
+        const left = changes.filter((change) => !settles.includes(change));
+        return left.length === 0 ? TOOL_CHANGES_NONE : left;
     };
 
     /** The new reach, keeping each unchanged entry's reference. */
@@ -888,13 +1018,23 @@ export function happyAgentZonesStoreCreate(deps: {
         },
         zoneOpen(zoneId) {
             if (disposed || !zoneOf(zoneId)) return;
-            store.setState({ open: { zoneId, reach: { kind: "reading" }, expanded: [] } }, false);
+            store.setState(
+                {
+                    open: {
+                        zoneId,
+                        reach: { kind: "reading" },
+                        expanded: [],
+                        toolChanges: TOOL_CHANGES_NONE,
+                    },
+                },
+                false,
+            );
             reachRead(zoneId);
         },
         zoneClose() {
             const { open, details, ...rest } = store.getState();
             if (disposed || !open || open.removing !== undefined || open.pick?.saving) return;
-            if (open.policy?.saving || open.policy?.deleting) return;
+            if (open.policy?.saving || open.policy?.deleting || open.toolChanges.length > 0) return;
             if (details?.saving || details?.imageSaving) return;
             store.setState(rest, true);
         },
@@ -906,7 +1046,6 @@ export function happyAgentZonesStoreCreate(deps: {
                 {
                     details: {
                         zoneId: zone.id,
-                        isDefault: zone.isDefault,
                         draft: zoneDraft(zone),
                         edited: false,
                         saving: false,
@@ -922,7 +1061,6 @@ export function happyAgentZonesStoreCreate(deps: {
             store.setState(
                 {
                     details: {
-                        isDefault: false,
                         // Whoever makes a zone owns it, unless they pick someone else or nobody.
                         draft: { ...DRAFT_EMPTY, owner: selfUserId },
                         edited: false,
@@ -944,21 +1082,20 @@ export function happyAgentZonesStoreCreate(deps: {
         zoneDescriptionUpdate(value) {
             draftUpdate({ description: value });
         },
-        zoneCriticalUpdate(critical) {
-            if (store.getState().details?.isDefault !== false) return;
-            draftUpdate({ critical, ...(critical ? { everyone: false } : {}) });
-        },
         zoneColorUpdate(color) {
             draftUpdate({ color });
         },
         zoneOwnerUpdate(userId) {
-            if (store.getState().details?.isDefault !== false) return;
             draftUpdate({ owner: userId });
         },
-        zoneEveryoneUpdate(everyone) {
-            const details = store.getState().details;
-            if (!details || details.isDefault || (everyone && details.draft.critical)) return;
-            draftUpdate({ everyone });
+        zoneRestrictedUpdate(restricted) {
+            draftUpdate({ restricted });
+        },
+        zoneInternetUpdate(internet) {
+            draftUpdate({ internet });
+        },
+        zoneComputeUpdate(compute) {
+            draftUpdate({ compute });
         },
         zoneDetailsSave() {
             const { details, manage } = store.getState();
@@ -981,10 +1118,12 @@ export function happyAgentZonesStoreCreate(deps: {
             if (details.zoneId !== undefined && !zone)
                 return refuse("This zone was deleted in the meantime.");
             store.setState({ details: { ...rest, saving: true } }, false);
-            const members = draft.everyone ? null : (zone?.members ?? []);
-            const fixed = details.isDefault;
+            const settings: HappyAgentZoneSettings = {
+                internet: draft.internet,
+                compute: draft.compute,
+            };
             // A new zone is sent whole. A change sends only what differs from the zone as
-            // read, never its bots: those are listed on the page, and turning Critical off
+            // read, never its lists: those are changed on the page, and a zone that opens
             // empties them on the cluster.
             const body: Record<string, unknown> = zone
                 ? {
@@ -993,20 +1132,21 @@ export function happyAgentZonesStoreCreate(deps: {
                           ? {}
                           : { description: draft.description.trim() }),
                       ...(draft.color === zone.color ? {} : { color: draft.color }),
-                      ...(fixed || draft.critical === zone.critical
+                      ...(draft.restricted === zone.restricted
                           ? {}
-                          : { critical: draft.critical }),
-                      ...(fixed || (members === null) === (zone.members === null)
+                          : { restricted: draft.restricted }),
+                      ...(draft.internet === zone.settings.internet &&
+                      draft.compute === zone.settings.compute
                           ? {}
-                          : { members }),
-                      ...(fixed || draft.owner === zone.owner ? {} : { owner: draft.owner }),
+                          : { settings }),
+                      ...(draft.owner === zone.owner ? {} : { owner: draft.owner }),
                   }
                 : {
                       name,
                       description: draft.description.trim(),
                       color: draft.color,
-                      critical: draft.critical,
-                      members,
+                      restricted: draft.restricted,
+                      settings,
                       owner: draft.owner,
                   };
             if (zone && Object.keys(body).length === 0) {
@@ -1028,6 +1168,7 @@ export function happyAgentZonesStoreCreate(deps: {
                                       zoneId: answered.id,
                                       reach: { kind: "reading" },
                                       expanded: [],
+                                      toolChanges: TOOL_CHANGES_NONE,
                                   },
                               }
                             : after,
@@ -1057,13 +1198,21 @@ export function happyAgentZonesStoreCreate(deps: {
         zonePickQueryUpdate(value) {
             pickUpdate({ query: value });
         },
-        zonePickToggle(id) {
+        zonePickToggle(entry) {
             const pick = store.getState().open?.pick;
             if (!pick || pick.saving) return;
+            // Each modal picks only its own kind of entry.
+            const fits =
+                pick.kind === "members"
+                    ? entry.kind === "user" || entry.kind === "team"
+                    : pick.kind === "bots"
+                      ? entry.kind === "bot"
+                      : entry.kind === "installation";
+            if (!fits) return;
             pickUpdate({
-                selected: pick.selected.includes(id)
-                    ? pick.selected.filter((entry) => entry !== id)
-                    : [...pick.selected, id],
+                selected: pick.selected.some((picked) => entrySame(picked, entry))
+                    ? pick.selected.filter((picked) => !entrySame(picked, entry))
+                    : [...pick.selected, entry],
             });
         },
         zonePickAdd() {
@@ -1077,11 +1226,11 @@ export function happyAgentZonesStoreCreate(deps: {
                 // One at a time, so the last answer lists every installation added.
                 void pick.selected
                     .reduce<Promise<unknown>>(
-                        (before, id) =>
+                        (before, entry) =>
                             before.then(() =>
                                 deps.request(
                                     "PUT",
-                                    `${zonePath(zone.id)}/plugins/${encodeURIComponent(id)}`,
+                                    `${zonePath(zone.id)}/plugins/${encodeURIComponent(entry.id)}`,
                                 ),
                             ),
                         Promise.resolve(undefined),
@@ -1104,10 +1253,32 @@ export function happyAgentZonesStoreCreate(deps: {
                     );
                 return;
             }
-            const listed = pick.kind === "members" ? (zone.members ?? []) : zone.bots;
-            const added = pick.selected.filter((id) => !listed.includes(id));
+            const members = zone.members ?? [];
+            const body =
+                pick.kind === "members"
+                    ? {
+                          members: [
+                              ...members,
+                              ...pick.selected.flatMap((entry) =>
+                                  (entry.kind === "user" || entry.kind === "team") &&
+                                  !members.some((member) => entrySame(member, entry))
+                                      ? [{ kind: entry.kind, id: entry.id }]
+                                      : [],
+                              ),
+                          ],
+                      }
+                    : {
+                          bots: [
+                              ...zone.bots,
+                              ...pick.selected.flatMap((entry) =>
+                                  entry.kind === "bot" && !zone.bots.includes(entry.id)
+                                      ? [entry.id]
+                                      : [],
+                              ),
+                          ],
+                      };
             store.setState({ open: { ...open, pick: { ...rest, saving: true } } }, false);
-            void zonePatch(zone, { [pick.kind]: [...listed, ...added] }).then(
+            void zonePatch(zone, body).then(
                 (answer) => {
                     if (disposed) return;
                     zoneAnswered(answer);
@@ -1131,11 +1302,11 @@ export function happyAgentZonesStoreCreate(deps: {
             const { pick: _closed, ...rest } = open;
             store.setState({ open: rest }, false);
         },
-        zoneMemberRemove(userId) {
-            listRemove("members", userId);
+        zoneMemberRemove(member) {
+            listRemove(member);
         },
         zoneBotRemove(botId) {
-            listRemove("bots", botId);
+            listRemove({ kind: "bot", id: botId });
         },
         zonePluginsPickOpen() {
             pickOpen("plugins");
@@ -1147,7 +1318,10 @@ export function happyAgentZonesStoreCreate(deps: {
                 return;
             if (!open.reach.plugins.some((plugin) => plugin.id === installationId)) return;
             const { error: _cleared, ...rest } = open;
-            store.setState({ open: { ...rest, removing: installationId } }, false);
+            store.setState(
+                { open: { ...rest, removing: { kind: "installation", id: installationId } } },
+                false,
+            );
             void deps
                 .request(
                     "DELETE",
@@ -1190,6 +1364,55 @@ export function happyAgentZonesStoreCreate(deps: {
                 },
                 false,
             );
+        },
+        zoneToolEnabledUpdate(installationId, tool, enabled) {
+            const zone = openZone();
+            const open = store.getState().open;
+            if (!zone || !open || open.reach.kind !== "ready") return;
+            const plugin = open.reach.plugins.find((entry) => entry.id === installationId);
+            if (!plugin?.tools.some((entry) => entry.name === tool)) return;
+            if (
+                open.toolChanges.some(
+                    (change) => change.installationId === installationId && change.tool === tool,
+                )
+            )
+                return;
+            const change: HappyAgentZoneToolChange = { installationId, tool, enabled };
+            const { error: _cleared, ...rest } = open;
+            store.setState(
+                { open: { ...rest, toolChanges: [...open.toolChanges, change] } },
+                false,
+            );
+            void deps
+                .request(
+                    "PUT",
+                    `${zonePath(zone.id)}/plugins/${encodeURIComponent(installationId)}/tools/${encodeURIComponent(tool)}`,
+                    { enabled },
+                )
+                .then(
+                    (answer) => {
+                        if (disposed) return;
+                        pluginsAnswered(zone.id, answer, [change]);
+                    },
+                    (error: unknown) => {
+                        if (disposed) return;
+                        const current = store.getState().open;
+                        if (current?.zoneId === zone.id)
+                            store.setState(
+                                {
+                                    open: {
+                                        ...current,
+                                        toolChanges: toolChangesSettle(current.toolChanges, [
+                                            change,
+                                        ]),
+                                        error: changeRefusal(error),
+                                    },
+                                },
+                                false,
+                            );
+                        reachRead(zone.id);
+                    },
+                );
         },
         zonePolicyCreateOpen(target) {
             const { open, manage } = store.getState();
@@ -1407,7 +1630,6 @@ export function happyAgentZonesStoreCreate(deps: {
                 disposed ||
                 !current.manage ||
                 !zone ||
-                zone.isDefault ||
                 details?.saving ||
                 details?.imageSaving ||
                 current.deletion?.deleting
@@ -1471,6 +1693,7 @@ const INERT_SNAPSHOT: HappyAgentZonesSnapshot = {
     zones: [],
     manage: false,
     people: PEOPLE_NONE,
+    teams: TEAMS_NONE,
 };
 
 /** For a connection without zones: nothing to read, nothing ever loads. */
@@ -1484,10 +1707,11 @@ export const happyAgentZonesStoreNoop: HappyAgentZonesStore = {
     zoneDetailsClose: () => undefined,
     zoneNameUpdate: () => undefined,
     zoneDescriptionUpdate: () => undefined,
-    zoneCriticalUpdate: () => undefined,
     zoneColorUpdate: () => undefined,
     zoneOwnerUpdate: () => undefined,
-    zoneEveryoneUpdate: () => undefined,
+    zoneRestrictedUpdate: () => undefined,
+    zoneInternetUpdate: () => undefined,
+    zoneComputeUpdate: () => undefined,
     zoneDetailsSave: () => undefined,
     zoneImageUpload: () => undefined,
     zoneImageRemove: () => undefined,
@@ -1502,6 +1726,7 @@ export const happyAgentZonesStoreNoop: HappyAgentZonesStore = {
     zonePluginsPickOpen: () => undefined,
     zonePluginRemove: () => undefined,
     zonePluginToggle: () => undefined,
+    zoneToolEnabledUpdate: () => undefined,
     zonePolicyCreateOpen: () => undefined,
     zonePolicyOpen: () => undefined,
     zonePolicyClose: () => undefined,

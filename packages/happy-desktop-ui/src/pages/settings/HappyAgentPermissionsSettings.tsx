@@ -14,7 +14,7 @@ import { TextField } from "../../TextField";
 import { SearchField } from "../../TitleBar";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
-/** The fixed palette a zone's colour is picked from. */
+/** The fixed palette a zone's or team's colour is picked from. */
 export type HappyAgentZoneColorName =
     | "gray"
     | "red"
@@ -41,7 +41,7 @@ export const HAPPY_AGENT_ZONE_PALETTE: readonly HappyAgentZoneColorName[] = [
     "pink",
 ];
 
-const COLOR_LABEL: Readonly<Record<HappyAgentZoneColorName, string>> = {
+export const HAPPY_AGENT_ZONE_COLOR_LABEL: Readonly<Record<HappyAgentZoneColorName, string>> = {
     gray: "Gray",
     red: "Red",
     orange: "Orange",
@@ -54,17 +54,41 @@ const COLOR_LABEL: Readonly<Record<HappyAgentZoneColorName, string>> = {
     pink: "Pink",
 };
 
-/** A team member, as a zone names them. */
+/** The longest description a zone takes. */
+export const HAPPY_AGENT_ZONE_DESCRIPTION_LIMIT = 2000;
+
+/** Whether a zone's agents reach the internet. */
+export type HappyAgentZoneInternetView = "on" | "off";
+
+/** Which computers a zone's agents may use. */
+export type HappyAgentZoneComputeView = "any" | "listed" | "none";
+
+/** A person on the server, as a zone names them. */
 export interface HappyAgentZonePersonRow {
     readonly id: string;
     /** Already worded where they saved no name. */
     readonly name: string;
     readonly imageUrl?: string;
-    /** Their role, such as "Admin", where the server named it. */
-    readonly role?: string;
+    /** What they are on the server, such as "Owner · Design", where it says anything. */
+    readonly detail?: string;
 }
 
-/** A team bot, as a critical zone lists it. */
+/** A team, as a restricted zone lists it or may add it. */
+export interface HappyAgentZoneTeamRow {
+    readonly id: string;
+    readonly name: string;
+    readonly color: HappyAgentZoneColorName;
+    readonly imageUrl?: string;
+    /** How many people are in it, already worded. */
+    readonly detail?: string;
+}
+
+/** Someone a restricted zone lets in: a person, or everyone in a team. */
+export type HappyAgentZoneMemberRow =
+    | ({ readonly kind: "user" } & HappyAgentZonePersonRow)
+    | ({ readonly kind: "team" } & HappyAgentZoneTeamRow);
+
+/** A server bot, as a restricted zone lists it. */
 export interface HappyAgentZoneBotRow {
     readonly id: string;
     readonly name: string;
@@ -76,28 +100,28 @@ export interface HappyAgentZoneRow {
     readonly id: string;
     readonly name: string;
     readonly description: string;
-    /** The team's one default zone, open to every member. */
-    readonly isDefault: boolean;
-    readonly critical: boolean;
+    /** Only the people, teams and bots it lists may join. */
+    readonly restricted: boolean;
     readonly color: HappyAgentZoneColorName;
     readonly imageUrl?: string;
-    /** Who may join besides owners and admins: every member, or the ones listed. */
-    readonly members: "everyone" | readonly HappyAgentZonePersonRow[];
-    /** The bots whose agents may join a critical zone; absent on any other. */
+    /** Who may join: every member of an open zone, or the people and teams listed. */
+    readonly members: "everyone" | readonly HappyAgentZoneMemberRow[];
+    /** The bots whose agents may join a restricted zone; absent on an open one. */
     readonly bots?: readonly HappyAgentZoneBotRow[];
-    /** Its author, shown only; absent for the seeded zones. */
+    readonly internet: HappyAgentZoneInternetView;
+    readonly compute: HappyAgentZoneComputeView;
+    /** Its author, shown only. */
     readonly owner?: HappyAgentZonePersonRow;
     readonly agentCount: number;
 }
 
 /**
- * A zone's picture, or a tile in its colour where it has none, with a home
- * for the default zone, a shield for a critical one and a globe for the rest.
- * The colour is the zone's, never its state.
+ * A zone's picture, or a tile in its colour where it has none, with a lock
+ * for a restricted zone and a globe for an open one. The colour is the
+ * zone's, never its state.
  */
 export function HappyAgentZoneMark(props: {
-    readonly isDefault: boolean;
-    readonly critical: boolean;
+    readonly restricted: boolean;
     readonly color: HappyAgentZoneColorName;
     readonly imageUrl?: string;
     readonly size?: "medium" | "large";
@@ -119,9 +143,37 @@ export function HappyAgentZoneMark(props: {
                 />
             ) : (
                 <Icon
-                    name={props.isDefault ? "home" : props.critical ? "shield" : "globe"}
+                    name={props.restricted ? "lock" : "globe"}
                     size={props.size === "large" ? 24 : 18}
                 />
+            )}
+        </span>
+    );
+}
+
+/** A team's picture, or a tile in its colour under a group of people where it has none. */
+export function HappyAgentTeamMark(props: {
+    readonly color: HappyAgentZoneColorName;
+    readonly imageUrl?: string;
+    readonly size?: "medium" | "large";
+}) {
+    return (
+        <span
+            aria-hidden="true"
+            className="happy-agent-zones__mark"
+            data-color={props.color}
+            data-happy-desktop-ui="team-mark"
+            data-size={props.size ?? "medium"}
+        >
+            {props.imageUrl ? (
+                <img
+                    alt=""
+                    className="happy-agent-zones__mark-image"
+                    draggable={false}
+                    src={props.imageUrl}
+                />
+            ) : (
+                <Icon name="users" size={props.size === "large" ? 24 : 18} />
             )}
         </span>
     );
@@ -138,9 +190,38 @@ function botsText(count: number): string {
 
 function membersText(members: HappyAgentZoneRow["members"]): string {
     if (members === "everyone") return "Every member";
-    if (members.length === 0) return "Only owners and admins";
+    if (members.length === 0) return "Nobody listed";
     return members.map((member) => member.name).join(", ");
 }
+
+const INTERNET_TEXT: Readonly<Record<HappyAgentZoneInternetView, string>> = {
+    on: "Internet on",
+    off: "No internet",
+};
+
+const COMPUTE_TEXT: Readonly<Record<HappyAgentZoneComputeView, string>> = {
+    any: "Any computer",
+    listed: "Only its computers",
+    none: "No computers",
+};
+
+/** What each setting means for the zone's agents, in one line. */
+const INTERNET_NOTE: Readonly<Record<HappyAgentZoneInternetView, string>> = {
+    on: "Agents here search and fetch the web, and commands reach approved hosts.",
+    off: "No web tools and no network for commands, even in Full access. The zone's plugins and git still work.",
+};
+
+const COMPUTE_NOTE: Readonly<Record<HappyAgentZoneComputeView, string>> = {
+    any: "The computers that list no zone, and those that list this one.",
+    listed: "Only the computers that list this zone.",
+    none: "No computer: no shell, computer or MCP server tools.",
+};
+
+const COMPUTE_LABEL: Readonly<Record<HappyAgentZoneComputeView, string>> = {
+    any: "Any computer",
+    listed: "Only its computers",
+    none: "None",
+};
 
 function HappyAgentZoneOwner(props: {
     readonly owner: HappyAgentZonePersonRow;
@@ -162,16 +243,20 @@ function HappyAgentZoneOwner(props: {
     );
 }
 
-/** The default zone's badge, or a critical zone's. */
+/** A restricted zone's badge, and one for a zone kept off the internet. */
 function HappyAgentZoneTags(props: { readonly zone: HappyAgentZoneRow }) {
-    if (props.zone.isDefault) return <span className="happy-agent-zones__tag">Default</span>;
-    if (props.zone.critical)
-        return (
-            <span className="happy-agent-zones__tag" data-critical="">
-                Critical
-            </span>
-        );
-    return null;
+    return (
+        <>
+            {props.zone.restricted ? (
+                <span className="happy-agent-zones__tag" data-tone="restricted">
+                    Restricted
+                </span>
+            ) : null}
+            {props.zone.internet === "off" ? (
+                <span className="happy-agent-zones__tag">No internet</span>
+            ) : null}
+        </>
+    );
 }
 
 /** A zone's row, which opens its page. */
@@ -189,8 +274,7 @@ function HappyAgentZoneItem(props: {
         >
             <HappyAgentZoneMark
                 color={zone.color}
-                critical={zone.critical}
-                isDefault={zone.isDefault}
+                restricted={zone.restricted}
                 {...(zone.imageUrl ? { imageUrl: zone.imageUrl } : {})}
             />
             <span className="happy-agent-zones__text">
@@ -199,7 +283,7 @@ function HappyAgentZoneItem(props: {
                     <HappyAgentZoneTags zone={zone} />
                     <span className="happy-agent-zones__color" data-color={zone.color}>
                         <span className="happy-agent-zones__swatch-dot" />
-                        {COLOR_LABEL[zone.color]}
+                        {HAPPY_AGENT_ZONE_COLOR_LABEL[zone.color]}
                     </span>
                 </span>
                 {zone.description ? (
@@ -209,6 +293,7 @@ function HappyAgentZoneItem(props: {
                     {[
                         membersText(zone.members),
                         ...(zone.bots ? [botsText(zone.bots.length)] : []),
+                        ...(zone.compute === "any" ? [] : [COMPUTE_TEXT[zone.compute]]),
                         agentsText(zone.agentCount),
                     ].join(" · ")}
                 </span>
@@ -226,7 +311,7 @@ export interface HappyAgentPermissionsSettingsProps {
     readonly error?: string;
     /** Whether the reader may create, change and delete zones. */
     readonly manage: boolean;
-    /** The default zone first, then the other zones, then the critical ones. */
+    /** Oldest first. */
     readonly zones: readonly HappyAgentZoneRow[];
     onZoneCreate: () => void;
     /** Opens a zone's page, for anyone; it is read-only without `zones.manage`. */
@@ -234,10 +319,9 @@ export interface HappyAgentPermissionsSettingsProps {
 }
 
 /**
- * Settings › Permissions on a Happy Cloud server: the team's zones, the
- * default one first and the critical ones last, with who may join each and
- * how many agents are in it. Someone without
- * `zones.manage` reads the same list with nothing to change.
+ * Settings › Permissions on a Happy Cloud server: the server's zones, with
+ * who may join each, what its agents reach and how many are in it. Someone
+ * without `zones.manage` reads the same list with nothing to change.
  */
 export function HappyAgentPermissionsSettings(props: HappyAgentPermissionsSettingsProps) {
     if (props.error)
@@ -257,18 +341,28 @@ export function HappyAgentPermissionsSettings(props: HappyAgentPermissionsSettin
         <>
             {props.manage ? null : (
                 <Banner tone="info">
-                    Only owners, admins and roles allowed to manage zones can change them.
+                    Only people whose teams may manage zones can change them.
                 </Banner>
             )}
             <HappyAgentSettingsSection
-                description="An agent joins one zone, once. Until it does, it can't use computers, repositories or plugin tools. Critical plugin tools run only in a critical zone. Owners and admins may join any zone."
+                description="An agent in no zone gets the server's defaults: the plugins enabled on the server with their default tools, the internet, and the computers that list no zone. A zone replaces them for the agents that join it, once. The permission reviewer judges every join, and every subtask or message across zones."
                 title="Zones"
             >
-                <Box className="happy-agent-zones__list" data-happy-desktop-ui="zones">
-                    {props.zones.map((zone) => (
-                        <HappyAgentZoneItem key={zone.id} onOpen={props.onZoneOpen} zone={zone} />
-                    ))}
-                </Box>
+                {props.zones.length === 0 ? (
+                    <Box className="happy-agent-zones__none">
+                        No zones, so every agent runs on the server&apos;s defaults.
+                    </Box>
+                ) : (
+                    <Box className="happy-agent-zones__list" data-happy-desktop-ui="zones">
+                        {props.zones.map((zone) => (
+                            <HappyAgentZoneItem
+                                key={zone.id}
+                                onOpen={props.onZoneOpen}
+                                zone={zone}
+                            />
+                        ))}
+                    </Box>
+                )}
             </HappyAgentSettingsSection>
             {props.manage ? (
                 <Box className="happy-agent-zones__actions">
@@ -286,60 +380,78 @@ export function HappyAgentPermissionsSettings(props: HappyAgentPermissionsSettin
     );
 }
 
+/** A person, team, bot or plugin installation on a zone's page, as its actions name it. */
+export interface HappyAgentZoneEntryRef {
+    readonly kind: "user" | "team" | "bot" | "installation";
+    readonly id: string;
+}
+
+function refSame(left: HappyAgentZoneEntryRef | undefined, right: HappyAgentZoneEntryRef): boolean {
+    return left !== undefined && left.kind === right.kind && left.id === right.id;
+}
+
 export interface HappyAgentZonePageProps {
     readonly zone: HappyAgentZoneRow;
     /** Whether the reader may change the zone; without it every part is read-only. */
     readonly manage: boolean;
-    /** The member or bot whose removal is on its way. */
-    readonly removing?: string;
-    /** Why the last removal did not go through. */
+    /** The person, team or bot whose removal is on its way. */
+    readonly removing?: HappyAgentZoneEntryRef;
+    /** Why the last change on the page did not go through. */
     readonly error?: string;
     /** Opens the details modal, which holds the rest of the zone's settings. */
     onDetailsOpen: () => void;
     onMembersAdd: () => void;
-    onMemberRemove: (userId: string) => void;
+    onMemberRemove: (member: { readonly kind: "user" | "team"; readonly id: string }) => void;
     onBotsAdd: () => void;
     onBotRemove: (botId: string) => void;
-    /** Further sections of the zone, after who may join it. */
+    /** Further sections of the zone, after what its agents reach. */
     children?: ReactNode;
 }
 
-/** "Critical · Listed members · 2 agents": what the header says under the zone's name. */
+/** "Restricted · Internet on · Any computer · 2 agents": what the header says under the zone's name. */
 function zoneSummary(zone: HappyAgentZoneRow): string {
     return [
-        zone.isDefault ? "Default" : zone.critical ? "Critical" : "Not critical",
-        zone.members === "everyone" ? "Every member" : "Listed members",
+        zone.restricted ? "Restricted" : "Open",
+        INTERNET_TEXT[zone.internet],
+        COMPUTE_TEXT[zone.compute],
         agentsText(zone.agentCount),
     ].join(" · ");
 }
 
-/** A listed member or bot on the zone's page, with Remove for someone who may change it. */
+/** A listed person, team or bot on the zone's page, with Remove for someone who may change it. */
 function HappyAgentZoneEntry(props: {
-    readonly entry: HappyAgentZoneBotRow & { readonly role?: string };
-    readonly type: "human" | "agent";
+    readonly entry: HappyAgentZoneMemberRow | ({ readonly kind: "bot" } & HappyAgentZoneBotRow);
     readonly manage: boolean;
-    readonly removing?: string;
-    onRemove: (id: string) => void;
+    readonly removing?: HappyAgentZoneEntryRef;
+    onRemove: () => void;
 }) {
     const entry = props.entry;
+    const detail = entry.kind === "bot" ? undefined : entry.detail;
     return (
         <Box className="happy-agent-zones__entry" data-happy-desktop-ui="zone-entry">
-            <Avatar
-                initials={entry.name.slice(0, 1).toUpperCase()}
-                placeholderSeed={entry.id}
-                size="sm"
-                type={props.type}
-                {...(entry.imageUrl ? { imageUrl: entry.imageUrl } : {})}
-            />
+            {entry.kind === "team" ? (
+                <HappyAgentTeamMark
+                    color={entry.color}
+                    {...(entry.imageUrl ? { imageUrl: entry.imageUrl } : {})}
+                />
+            ) : (
+                <Avatar
+                    initials={entry.name.slice(0, 1).toUpperCase()}
+                    placeholderSeed={entry.id}
+                    size="sm"
+                    type={entry.kind === "bot" ? "agent" : "human"}
+                    {...(entry.imageUrl ? { imageUrl: entry.imageUrl } : {})}
+                />
+            )}
             <span className="happy-agent-zones__text">
                 <span className="happy-agent-zones__name">{entry.name}</span>
-                {entry.role ? <span className="happy-agent-zones__meta">{entry.role}</span> : null}
+                {detail ? <span className="happy-agent-zones__meta">{detail}</span> : null}
             </span>
             {props.manage ? (
                 <Button
-                    disabled={props.removing !== undefined && props.removing !== entry.id}
-                    loading={props.removing === entry.id}
-                    onClick={() => props.onRemove(entry.id)}
+                    disabled={props.removing !== undefined && !refSame(props.removing, entry)}
+                    loading={refSame(props.removing, entry)}
+                    onClick={props.onRemove}
                     size="small"
                     variant="ghost"
                 >
@@ -350,12 +462,32 @@ function HappyAgentZoneEntry(props: {
     );
 }
 
+/** One of a zone's settings on its page: what it is, and what that means for its agents. */
+function HappyAgentZoneSetting(props: {
+    readonly label: string;
+    readonly value: string;
+    readonly note: string;
+}) {
+    return (
+        <Box className="happy-agent-zones__entry" data-happy-desktop-ui="zone-setting">
+            <span className="happy-agent-zones__text">
+                <span className="happy-agent-zones__name">{props.label}</span>
+                <span className="happy-agent-zones__meta" data-wrap="">
+                    {props.note}
+                </span>
+            </span>
+            <span className="happy-agent-zones__value">{props.value}</span>
+        </Box>
+    );
+}
+
 /**
  * One zone's page in Settings › Permissions, opened from its row, built for
- * reviewing who may reach it. The header names the zone and opens its
- * details modal; the body lists its members and, on a critical zone, its
- * bots, each added in its own modal and removed in place. Further sections
- * follow as `children`. Someone without `zones.manage` reads the same page.
+ * reviewing who may reach it and what its agents reach. The header names the
+ * zone and opens its details modal; the body lists, on a restricted zone,
+ * the people, teams and bots it lets in, each added in its own modal and
+ * removed in place, then its internet and computers. Further sections follow
+ * as `children`. Someone without `zones.manage` reads the same page.
  */
 export function HappyAgentZonePage(props: HappyAgentZonePageProps) {
     const zone = props.zone;
@@ -365,8 +497,7 @@ export function HappyAgentZonePage(props: HappyAgentZonePageProps) {
             <Box className="happy-agent-zones__header" data-happy-desktop-ui="zone-header">
                 <HappyAgentZoneMark
                     color={zone.color}
-                    critical={zone.critical}
-                    isDefault={zone.isDefault}
+                    restricted={zone.restricted}
                     size="large"
                     {...(zone.imageUrl ? { imageUrl: zone.imageUrl } : {})}
                 />
@@ -398,29 +529,33 @@ export function HappyAgentZonePage(props: HappyAgentZonePageProps) {
                 </Banner>
             ) : null}
             <HappyAgentSettingsSection
-                description="Who may join, besides owners and admins, who may join any zone."
-                title="Members"
+                {...(members === "everyone"
+                    ? {}
+                    : {
+                          description:
+                              "Only the people listed here, and the people in the teams listed here, may put an agent in it.",
+                      })}
+                title="Who may join"
             >
                 {members === "everyone" ? (
                     <Box className="happy-agent-zones__none">
-                        {zone.isDefault
-                            ? "The default zone is open to every member."
-                            : props.manage
-                              ? "Every member may join. To list members instead, edit its details."
-                              : "Every member may join."}
+                        {props.manage
+                            ? "Everyone on the server may join. To list people and teams instead, restrict it in its details."
+                            : "Everyone on the server may join."}
                     </Box>
                 ) : members.length === 0 ? (
                     <Box className="happy-agent-zones__none">
-                        Nobody is listed, so only owners and admins may join.
+                        Nobody is listed, so no one may join yet.
                     </Box>
                 ) : (
                     members.map((member) => (
                         <HappyAgentZoneEntry
                             entry={member}
-                            key={member.id}
+                            key={`${member.kind}:${member.id}`}
                             manage={props.manage}
-                            onRemove={props.onMemberRemove}
-                            type="human"
+                            onRemove={() =>
+                                props.onMemberRemove({ kind: member.kind, id: member.id })
+                            }
                             {...(props.removing === undefined ? {} : { removing: props.removing })}
                         />
                     ))
@@ -434,14 +569,14 @@ export function HappyAgentZonePage(props: HappyAgentZonePageProps) {
                         size="small"
                         variant="secondary"
                     >
-                        Add members
+                        Add people or teams
                     </Button>
                 </Box>
             ) : null}
-            {zone.critical ? (
+            {zone.restricted ? (
                 <>
                     <HappyAgentSettingsSection
-                        description="A bot's agents may join only when the bot is listed here, whoever they work for."
+                        description="A bot's agents may join only when the bot is listed here, and the person they work for may join too."
                         title="Bots"
                     >
                         {(zone.bots ?? []).length === 0 ? (
@@ -451,11 +586,10 @@ export function HappyAgentZonePage(props: HappyAgentZonePageProps) {
                         ) : (
                             (zone.bots ?? []).map((bot) => (
                                 <HappyAgentZoneEntry
-                                    entry={bot}
+                                    entry={{ kind: "bot", ...bot }}
                                     key={bot.id}
                                     manage={props.manage}
-                                    onRemove={props.onBotRemove}
-                                    type="agent"
+                                    onRemove={() => props.onBotRemove(bot.id)}
                                     {...(props.removing === undefined
                                         ? {}
                                         : { removing: props.removing })}
@@ -477,6 +611,21 @@ export function HappyAgentZonePage(props: HappyAgentZonePageProps) {
                     ) : null}
                 </>
             ) : null}
+            <HappyAgentSettingsSection
+                description="These replace the server's defaults for the agents in this zone."
+                title="What its agents reach"
+            >
+                <HappyAgentZoneSetting
+                    label="Internet"
+                    note={INTERNET_NOTE[zone.internet]}
+                    value={zone.internet === "on" ? "On" : "Off"}
+                />
+                <HappyAgentZoneSetting
+                    label="Computers"
+                    note={COMPUTE_NOTE[zone.compute]}
+                    value={COMPUTE_LABEL[zone.compute]}
+                />
+            </HappyAgentSettingsSection>
             {props.children}
         </>
     );
@@ -486,10 +635,11 @@ export function HappyAgentZonePage(props: HappyAgentZonePageProps) {
 export interface HappyAgentZoneDraftView {
     readonly name: string;
     readonly description: string;
-    readonly critical: boolean;
     readonly color: HappyAgentZoneColorName;
-    /** Every member may join, or only the listed ones; a critical zone always lists them. */
-    readonly everyone: boolean;
+    /** Only the listed people, teams and bots may join, or every member. */
+    readonly restricted: boolean;
+    readonly internet: HappyAgentZoneInternetView;
+    readonly compute: HappyAgentZoneComputeView;
     readonly owner: string | null;
 }
 
@@ -497,22 +647,17 @@ export interface HappyAgentZoneDetailsDialogProps {
     /** The zone the modal describes; absent while a new one is made. */
     readonly zone?: {
         readonly imageUrl?: string;
-        /**
-         * The default zone: its critical flag, owner and members are fixed,
-         * and it can't be deleted.
-         */
-        readonly isDefault: boolean;
-        /** Why it can't stop being critical, such as being the team's only critical zone. */
-        readonly criticalLocked?: string;
         /** Why the cluster will refuse to delete it, as far as the list can tell. */
         readonly deleteBlocked?: string;
+        /** Whether it lists anyone, which opening it forgets. */
+        readonly listsAnyone?: boolean;
     };
     /** Whether the reader may change the zone; without it every setting is read-only. */
     readonly manage: boolean;
     readonly draft: HappyAgentZoneDraftView;
     /** Whether a setting changed since the modal opened. */
     readonly edited: boolean;
-    /** The team's members, for its owner. */
+    /** The server's people, for its owner. */
     readonly people: readonly HappyAgentZonePersonRow[];
     readonly saving: boolean;
     readonly imageSaving: boolean;
@@ -520,14 +665,15 @@ export interface HappyAgentZoneDetailsDialogProps {
     readonly error?: string;
     onNameChange: (value: string) => void;
     onDescriptionChange: (value: string) => void;
-    onCriticalChange: (critical: boolean) => void;
     onColorChange: (color: HappyAgentZoneColorName) => void;
     onOwnerChange: (userId: string | null) => void;
-    onEveryoneChange: (everyone: boolean) => void;
+    onRestrictedChange: (restricted: boolean) => void;
+    onInternetChange: (internet: HappyAgentZoneInternetView) => void;
+    onComputeChange: (compute: HappyAgentZoneComputeView) => void;
     onImagePick: (file: File) => void;
     onImageRemove: () => void;
     onSave: () => void;
-    /** Asks to delete it; only for an existing zone other than the default one. */
+    /** Asks to delete it; only for an existing zone. */
     onDelete: () => void;
     onClose: () => void;
 }
@@ -576,22 +722,22 @@ function HappyAgentZoneField(props: {
     );
 }
 
+const COMPUTE_CHOICES: readonly HappyAgentZoneComputeView[] = ["any", "listed", "none"];
+
 /**
  * Every setting of one zone, or of a new zone, in one modal opened from its
- * page's header: picture, name, description, colour, owner, whether it is
- * critical and whether every member may join, and Delete. It keeps the
- * cluster's rules: the default zone is open to everyone, never critical and
- * has no owner; a critical zone always lists its members; and a team keeps a
- * critical zone. Someone without `zones.manage` reads the same settings.
+ * page's header: picture, name, description, colour, owner, who may join,
+ * the internet and computers its agents reach, and Delete. Someone without
+ * `zones.manage` reads the same settings.
  */
 export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogProps) {
     const imageInput = useRef<HTMLInputElement>(null);
     const draft = props.draft;
     const readOnly = !props.manage;
     const disabled = props.saving;
-    const isDefault = props.zone?.isDefault === true;
     const owner = props.people.find((person) => person.id === draft.owner);
     const busy = props.saving || props.imageSaving;
+    const tooLong = draft.description.length > HAPPY_AGENT_ZONE_DESCRIPTION_LIMIT;
     const close = (): void => {
         if (!busy) props.onClose();
     };
@@ -609,6 +755,7 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
                             <Button
                                 disabled={
                                     props.imageSaving ||
+                                    tooLong ||
                                     draft.name.trim() === "" ||
                                     (props.zone !== undefined && !props.edited)
                                 }
@@ -643,8 +790,7 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
                         <Box className="happy-agent-zones__picture">
                             <HappyAgentZoneMark
                                 color={draft.color}
-                                critical={draft.critical}
-                                isDefault={isDefault}
+                                restricted={draft.restricted}
                                 size="large"
                                 {...(props.zone?.imageUrl ? { imageUrl: props.zone.imageUrl } : {})}
                             />
@@ -690,7 +836,10 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
                     </HappyAgentZoneField>
                     {readOnly ? (
                         <>
-                            <HappyAgentZoneField label="Description">
+                            <HappyAgentZoneField
+                                hint="The permission reviewer reads it when an agent asks to join."
+                                label="Description"
+                            >
                                 <span className="happy-agent-zones__value" data-wrap="">
                                     {draft.description || "No description"}
                                 </span>
@@ -698,7 +847,7 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
                             <HappyAgentZoneField label="Colour">
                                 <span className="happy-agent-zones__color" data-color={draft.color}>
                                     <span className="happy-agent-zones__swatch-dot" />
-                                    {COLOR_LABEL[draft.color]}
+                                    {HAPPY_AGENT_ZONE_COLOR_LABEL[draft.color]}
                                 </span>
                             </HappyAgentZoneField>
                         </>
@@ -716,11 +865,18 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
                             <TextField
                                 disabled={disabled}
                                 fullWidth
+                                {...(tooLong
+                                    ? {
+                                          error: `${String(draft.description.length)} of ${String(HAPPY_AGENT_ZONE_DESCRIPTION_LIMIT)} characters. Shorten it to save.`,
+                                      }
+                                    : {
+                                          hint: "The permission reviewer reads it when an agent asks to join, so say what the zone is for and what must not leave it. Up to 2000 characters.",
+                                      })}
                                 label="Description"
                                 multiline
                                 onValueChange={props.onDescriptionChange}
-                                placeholder="What agents in this zone work on"
-                                rows={3}
+                                placeholder="What agents in this zone work on, and what stays in it"
+                                rows={4}
                                 value={draft.description}
                             />
                             <HappyAgentZoneField label="Colour">
@@ -732,14 +888,14 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
                                     {HAPPY_AGENT_ZONE_PALETTE.map((color) => (
                                         <button
                                             aria-checked={draft.color === color}
-                                            aria-label={COLOR_LABEL[color]}
+                                            aria-label={HAPPY_AGENT_ZONE_COLOR_LABEL[color]}
                                             className="happy-agent-zones__swatch"
                                             data-color={color}
                                             disabled={disabled}
                                             key={color}
                                             onClick={() => props.onColorChange(color)}
                                             role="radio"
-                                            title={COLOR_LABEL[color]}
+                                            title={HAPPY_AGENT_ZONE_COLOR_LABEL[color]}
                                             type="button"
                                         >
                                             <span className="happy-agent-zones__swatch-dot" />
@@ -749,102 +905,112 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
                             </HappyAgentZoneField>
                         </>
                     )}
-                    {isDefault ? (
-                        <HappyAgentZoneField label="Who may join">
-                            <span className="happy-agent-zones__value" data-wrap="">
-                                Every member. The default zone is open to the whole team, is never
-                                critical and has no owner.
+                    <HappyAgentZoneField
+                        label="Owner"
+                        hint="Shown as the zone's author. It grants nothing."
+                    >
+                        {readOnly ? (
+                            owner ? (
+                                <HappyAgentZoneOwner nameOnly owner={owner} />
+                            ) : (
+                                <span className="happy-agent-zones__value">No owner</span>
+                            )
+                        ) : (
+                            <Select
+                                aria-label="Owner"
+                                disabled={disabled}
+                                onValueChange={(id) =>
+                                    props.onOwnerChange(id === NO_OWNER ? null : id)
+                                }
+                                options={[
+                                    { value: NO_OWNER, label: "No owner" },
+                                    ...props.people.map((person) => ({
+                                        value: person.id,
+                                        label: person.name,
+                                    })),
+                                ]}
+                                value={draft.owner ?? NO_OWNER}
+                                width={280}
+                            />
+                        )}
+                    </HappyAgentZoneField>
+                    <HappyAgentZoneField label="Who may join">
+                        {readOnly ? (
+                            <span className="happy-agent-zones__value">
+                                {draft.restricted ? "Restricted" : "Everyone on the server"}
                             </span>
-                        </HappyAgentZoneField>
-                    ) : (
-                        <>
-                            <HappyAgentZoneField
-                                label="Owner"
-                                hint="Shown as the zone's author. It grants nothing."
+                        ) : (
+                            <Box
+                                aria-label="Who may join"
+                                className="happy-agent-zones__options"
+                                role="radiogroup"
                             >
-                                {readOnly ? (
-                                    owner ? (
-                                        <HappyAgentZoneOwner nameOnly owner={owner} />
-                                    ) : (
-                                        <span className="happy-agent-zones__value">No owner</span>
-                                    )
-                                ) : (
-                                    <Select
-                                        aria-label="Owner"
-                                        disabled={disabled}
-                                        onValueChange={(id) =>
-                                            props.onOwnerChange(id === NO_OWNER ? null : id)
-                                        }
-                                        options={[
-                                            { value: NO_OWNER, label: "No owner" },
-                                            ...props.people.map((person) => ({
-                                                value: person.id,
-                                                label: person.name,
-                                            })),
-                                        ]}
-                                        value={draft.owner ?? NO_OWNER}
-                                        width={280}
-                                    />
-                                )}
-                            </HappyAgentZoneField>
-                            <Box className="happy-agent-zones__toggle">
-                                <span className="happy-agent-zones__text">
-                                    <span className="happy-agent-zones__field-label">Critical</span>
-                                    <span className="happy-agent-zones__note">
-                                        {props.zone?.criticalLocked ??
-                                            "Critical plugin tools run only in a critical zone, and only the members and bots it lists may join."}
-                                    </span>
-                                </span>
-                                {readOnly ? (
-                                    <span className="happy-agent-zones__value">
-                                        {draft.critical ? "Critical" : "Not critical"}
-                                    </span>
-                                ) : (
-                                    <Switch
-                                        aria-label="Critical"
-                                        checked={draft.critical}
-                                        disabled={
-                                            disabled || props.zone?.criticalLocked !== undefined
-                                        }
-                                        onChange={props.onCriticalChange}
-                                    />
-                                )}
+                                <HappyAgentZoneOption
+                                    checked={!draft.restricted}
+                                    description={
+                                        draft.restricted && props.zone?.listsAnyone
+                                            ? "Everyone on the server. Its lists of people, teams and bots are cleared."
+                                            : "Everyone on the server."
+                                    }
+                                    disabled={disabled}
+                                    label="Open"
+                                    onSelect={() => props.onRestrictedChange(false)}
+                                />
+                                <HappyAgentZoneOption
+                                    checked={draft.restricted}
+                                    description="Only the people and teams listed on its page, and on bots' agents only the bots listed there."
+                                    disabled={disabled}
+                                    label="Restricted"
+                                    onSelect={() => props.onRestrictedChange(true)}
+                                />
                             </Box>
-                            <HappyAgentZoneField label="Who may join">
-                                {readOnly ? (
-                                    <span className="happy-agent-zones__value">
-                                        {draft.everyone ? "Every member" : "Listed members"}
-                                    </span>
-                                ) : (
-                                    <Box
-                                        aria-label="Who may join"
-                                        className="happy-agent-zones__options"
-                                        role="radiogroup"
-                                    >
-                                        <HappyAgentZoneOption
-                                            checked={draft.everyone}
-                                            description={
-                                                draft.critical
-                                                    ? "A critical zone always lists who may join."
-                                                    : "Every member of the team."
-                                            }
-                                            disabled={disabled || draft.critical}
-                                            label="Every member"
-                                            onSelect={() => props.onEveryoneChange(true)}
-                                        />
-                                        <HappyAgentZoneOption
-                                            checked={!draft.everyone}
-                                            description="Only the members listed on its page. Owners and admins may join any zone."
-                                            disabled={disabled}
-                                            label="Listed members"
-                                            onSelect={() => props.onEveryoneChange(false)}
-                                        />
-                                    </Box>
-                                )}
-                            </HappyAgentZoneField>
-                        </>
-                    )}
-                    {readOnly || !props.zone || isDefault ? null : (
+                        )}
+                    </HappyAgentZoneField>
+                    <Box className="happy-agent-zones__toggle">
+                        <span className="happy-agent-zones__text">
+                            <span className="happy-agent-zones__field-label">Internet</span>
+                            <span className="happy-agent-zones__note">
+                                {INTERNET_NOTE[draft.internet]}
+                            </span>
+                        </span>
+                        {readOnly ? (
+                            <span className="happy-agent-zones__value">
+                                {draft.internet === "on" ? "On" : "Off"}
+                            </span>
+                        ) : (
+                            <Switch
+                                aria-label="Internet"
+                                checked={draft.internet === "on"}
+                                disabled={disabled}
+                                onChange={(on) => props.onInternetChange(on ? "on" : "off")}
+                            />
+                        )}
+                    </Box>
+                    <HappyAgentZoneField label="Computers">
+                        {readOnly ? (
+                            <span className="happy-agent-zones__value" data-wrap="">
+                                {`${COMPUTE_LABEL[draft.compute]}. ${COMPUTE_NOTE[draft.compute]}`}
+                            </span>
+                        ) : (
+                            <Box
+                                aria-label="Computers"
+                                className="happy-agent-zones__options"
+                                role="radiogroup"
+                            >
+                                {COMPUTE_CHOICES.map((compute) => (
+                                    <HappyAgentZoneOption
+                                        checked={draft.compute === compute}
+                                        description={COMPUTE_NOTE[compute]}
+                                        disabled={disabled}
+                                        key={compute}
+                                        label={COMPUTE_LABEL[compute]}
+                                        onSelect={() => props.onComputeChange(compute)}
+                                    />
+                                ))}
+                            </Box>
+                        )}
+                    </HappyAgentZoneField>
+                    {readOnly || !props.zone ? null : (
                         <Box className="happy-agent-zones__danger">
                             <span className="happy-agent-zones__text">
                                 <span className="happy-agent-zones__field-label">
@@ -852,7 +1018,7 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
                                 </span>
                                 <span className="happy-agent-zones__note">
                                     {props.zone.deleteBlocked ??
-                                        "Only an empty zone can be deleted, and a team always keeps a critical zone."}
+                                        "Only a zone no agent has joined can be deleted."}
                                 </span>
                             </span>
                             <Button
@@ -871,27 +1037,28 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
     );
 }
 
-/** Someone a zone may list: a member with their role, or a bot. */
-export interface HappyAgentZoneCandidateRow {
-    readonly id: string;
+/** Something a zone may list: a person, a team, a bot or a plugin installation. */
+export interface HappyAgentZoneCandidateRow extends HappyAgentZoneEntryRef {
     readonly name: string;
     readonly imageUrl?: string;
-    /** A member's role, such as "Admin". */
-    readonly role?: string;
+    /** A team's colour, drawn where it has no picture. */
+    readonly color?: HappyAgentZoneColorName;
+    /** What they are, such as "Owner · Design" or "7 people". */
+    readonly detail?: string;
 }
 
 export interface HappyAgentZonePickDialogProps {
     readonly kind: "members" | "bots" | "plugins";
-    /** Who may be added: everyone not listed yet. */
+    /** What may be added: everything not listed yet. */
     readonly candidates: readonly HappyAgentZoneCandidateRow[];
     readonly query: string;
-    /** The IDs picked so far. */
-    readonly selected: readonly string[];
+    /** What was picked so far. */
+    readonly selected: readonly HappyAgentZoneEntryRef[];
     readonly saving: boolean;
     /** Why the last add did not go through. */
     readonly error?: string;
     onQueryChange: (value: string) => void;
-    onToggle: (id: string) => void;
+    onToggle: (entry: HappyAgentZoneEntryRef) => void;
     onAdd: () => void;
     onClose: () => void;
 }
@@ -899,23 +1066,24 @@ export interface HappyAgentZonePickDialogProps {
 /** What each add modal is called, searches and says once everything is listed. */
 const PICK_TEXT = {
     members: {
-        title: "Add members",
-        search: "Search members",
-        none: "Every member is listed already.",
+        title: "Add people or teams",
+        search: "Search people and teams",
+        none: "Everyone and every team is listed already.",
+        help: "Listing a team lets in everyone in it, as its people change.",
     },
     bots: { title: "Add bots", search: "Search bots", none: "Every bot is listed already." },
     plugins: {
         title: "Add plugins",
         search: "Search plugins",
         none: "Every plugin installation is listed already.",
-        help: "An installation added after zones exist is in no zone until someone adds it to one.",
+        help: "A plugin added here gives this zone's agents no tools until you turn them on.",
     },
 } as const;
 
 /**
- * Adds several members, on a critical zone several bots, or several plugin
- * installations to a zone at once: a searchable list of those it doesn't list yet, each picked with a
- * checkbox, and Add for all of them.
+ * Adds several people and teams, on a restricted zone several bots, or
+ * several plugin installations to a zone at once: a searchable list of those
+ * it doesn't list yet, each picked with a checkbox, and Add for all of them.
  */
 export function HappyAgentZonePickDialog(props: HappyAgentZonePickDialogProps) {
     const query = props.query.trim().toLowerCase();
@@ -923,9 +1091,8 @@ export function HappyAgentZonePickDialog(props: HappyAgentZonePickDialogProps) {
         (candidate) =>
             query === "" ||
             candidate.name.toLowerCase().includes(query) ||
-            candidate.role?.toLowerCase().includes(query) === true,
+            candidate.detail?.toLowerCase().includes(query) === true,
     );
-    const members = props.kind === "members";
     const text = PICK_TEXT[props.kind];
     const close = (): void => {
         if (!props.saving) props.onClose();
@@ -976,44 +1143,63 @@ export function HappyAgentZonePickDialog(props: HappyAgentZonePickDialogProps) {
                     ) : (
                         <Box className="happy-agent-zones__picks">
                             {shown.map((candidate) => {
-                                const picked = props.selected.includes(candidate.id);
+                                const picked = props.selected.some((entry) =>
+                                    refSame(entry, candidate),
+                                );
+                                const toggle = (): void =>
+                                    props.onToggle({ kind: candidate.kind, id: candidate.id });
                                 return (
                                     <Box
                                         className="happy-agent-zones__pick"
                                         data-happy-desktop-ui="zone-pick-row"
                                         data-picked={picked ? "" : undefined}
-                                        key={candidate.id}
+                                        key={`${candidate.kind}:${candidate.id}`}
                                     >
                                         <Checkbox
                                             aria-label={candidate.name}
                                             checked={picked}
                                             disabled={props.saving}
-                                            onChange={() => props.onToggle(candidate.id)}
+                                            onChange={toggle}
                                         />
                                         {/* The whole row picks; the checkbox keeps the keyboard. */}
                                         <button
                                             className="happy-agent-zones__pick-label"
                                             disabled={props.saving}
-                                            onClick={() => props.onToggle(candidate.id)}
+                                            onClick={toggle}
                                             tabIndex={-1}
                                             type="button"
                                         >
-                                            <Avatar
-                                                initials={candidate.name.slice(0, 1).toUpperCase()}
-                                                placeholderSeed={candidate.id}
-                                                size="sm"
-                                                type={members ? "human" : "agent"}
-                                                {...(candidate.imageUrl
-                                                    ? { imageUrl: candidate.imageUrl }
-                                                    : {})}
-                                            />
+                                            {candidate.kind === "team" ? (
+                                                <HappyAgentTeamMark
+                                                    color={candidate.color ?? "gray"}
+                                                    {...(candidate.imageUrl
+                                                        ? { imageUrl: candidate.imageUrl }
+                                                        : {})}
+                                                />
+                                            ) : (
+                                                <Avatar
+                                                    initials={candidate.name
+                                                        .slice(0, 1)
+                                                        .toUpperCase()}
+                                                    placeholderSeed={candidate.id}
+                                                    size="sm"
+                                                    type={
+                                                        candidate.kind === "user"
+                                                            ? "human"
+                                                            : "agent"
+                                                    }
+                                                    {...(candidate.imageUrl
+                                                        ? { imageUrl: candidate.imageUrl }
+                                                        : {})}
+                                                />
+                                            )}
                                             <span className="happy-agent-zones__text">
                                                 <span className="happy-agent-zones__name">
                                                     {candidate.name}
                                                 </span>
-                                                {candidate.role ? (
+                                                {candidate.detail ? (
                                                     <span className="happy-agent-zones__meta">
-                                                        {candidate.role}
+                                                        {candidate.detail}
                                                     </span>
                                                 ) : null}
                                             </span>
@@ -1032,8 +1218,8 @@ export function HappyAgentZonePickDialog(props: HappyAgentZonePickDialogProps) {
 export interface HappyAgentZoneDeleteDialogProps {
     readonly name: string;
     /**
-     * Why the cluster will refuse, as far as this list can tell: agents in it,
-     * or the team's only critical zone. The delete button is held back.
+     * Why the cluster will refuse, as far as this list can tell: agents in
+     * it. The delete button is held back.
      */
     readonly blocked?: string;
     readonly deleting: boolean;
@@ -1043,10 +1229,7 @@ export interface HappyAgentZoneDeleteDialogProps {
     onClose: () => void;
 }
 
-/**
- * Confirms deleting a zone, which only an empty zone may be, other than the
- * default one and the team's last critical zone.
- */
+/** Confirms deleting a zone, which only a zone no agent has joined may be. */
 export function HappyAgentZoneDeleteDialog(props: HappyAgentZoneDeleteDialogProps) {
     const close = props.deleting ? undefined : props.onClose;
     return (
@@ -1085,8 +1268,8 @@ export function HappyAgentZoneDeleteDialog(props: HappyAgentZoneDeleteDialogProp
                     ) : null}
                     {props.blocked === undefined && props.error === undefined ? (
                         <p className="happy-agent-zones__note">
-                            Only an empty zone can be deleted, and a team always keeps at least one
-                            critical zone.
+                            No agent has joined it, so nothing loses its zone. Its plugin listings
+                            go with it, and computers stop listing it.
                         </p>
                     ) : null}
                 </Box>
