@@ -164,14 +164,14 @@ export function HappyAgentPaymentsSettingsPage() {
                                         tone: "gray",
                                     },
                                     {
-                                        group: "Team",
+                                        group: "Server",
                                         icon: "users",
                                         id: "members",
                                         label: "Members",
                                         tone: "orange",
                                     },
                                     {
-                                        group: "Team",
+                                        group: "Server",
                                         icon: "zap",
                                         id: "payments",
                                         label: "Payments",

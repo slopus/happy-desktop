@@ -22,9 +22,15 @@ const categories: readonly HappyAgentSettingsCategory[] = [
     { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
     { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
     { group: "Agents", icon: "shield", id: "permissions", label: "Permissions", tone: "red" },
-    { group: "Team", icon: "users", id: "members", label: "Members", tone: "orange" },
-    { group: "Team", icon: "repository", id: "repositories", label: "Repositories", tone: "gray" },
-    { group: "Team", icon: "spark", id: "memory", label: "Memory", tone: "teal" },
+    { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
+    {
+        group: "Server",
+        icon: "repository",
+        id: "repositories",
+        label: "Repositories",
+        tone: "gray",
+    },
+    { group: "Server", icon: "spark", id: "memory", label: "Memory", tone: "teal" },
 ];
 
 const noop = () => undefined;

@@ -24,7 +24,7 @@ const categories: readonly HappyAgentSettingsCategory[] = [
     { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
     { group: "Agents", icon: "terminal", id: "compute", label: "Compute", tone: "blue" },
     { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
-    { group: "Team", icon: "users", id: "members", label: "Members", tone: "orange" },
+    { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
 ];
 
 const resolved = () => Promise.resolve();

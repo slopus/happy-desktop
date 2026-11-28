@@ -81,6 +81,7 @@ import {
     type HappyAgentCloudProvidersStore,
     HAPPY_AGENT_INVITE_RESEND_COOLDOWN_MS,
     happyAgentMembersStoreNoop,
+    happyCloudTeamsStoreNoop,
     happyCloudTeamGives,
     happyCloudTeamsHolds,
     type HappyAgentInvite,
@@ -159,6 +160,7 @@ import { AppOnboardingSettings } from "./AppOnboardingSettings";
 import { AppPaymentsSettings } from "./AppPaymentsSettings";
 import { AppComputeSettings } from "./AppComputeSettings";
 import { AppPermissionsSettings, appPermissionsHeading } from "./AppPermissionsSettings";
+import { AppTeamsSettings, appTeamsHeading } from "./AppTeamsSettings";
 import { AppRepositoriesSettings } from "./AppRepositoriesSettings";
 import { AppClusterSecretSettings } from "./AppClusterSecretSettings";
 import { AppMemorySettings } from "./AppMemorySettings";
@@ -198,25 +200,33 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // way round: which of them exist, then what each has spent.
     { group: "Agents", icon: "zap", id: "usage", label: "Usage", tone: "teal" },
     { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
-    // The tools a machine offers agents and the team installed; listed only
+    // The tools a machine offers agents and the server installed; listed only
     // where the machine serves plugins.
     { group: "Agents", icon: "plugin", id: "plugins", label: "Plugins", tone: "orange" },
-    // The team's zones decide which plugins and tools agents get, so they sit
+    // The server's zones decide which plugins and tools agents get, so they sit
     // beside Plugins; offered only on Happy Cloud. Red because every other
     // colour in the group is taken.
     { group: "Agents", icon: "shield", id: "permissions", label: "Permissions", tone: "red" },
     // Who is on a Happy Cloud server; offered only there.
-    { group: "Team", icon: "users", id: "members", label: "Members", tone: "orange" },
-    // The team's code on a Happy Cloud server; offered only there.
-    { group: "Team", icon: "repository", id: "repositories", label: "Repositories", tone: "gray" },
-    // What the team's agents know, as a graph; offered only on Happy Cloud.
-    { group: "Team", icon: "spark", id: "memory", label: "Memory", tone: "teal" },
-    // The team's credit and card; listed only where the server takes payments
+    { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
+    // The server's teams and what each holds, beside who is on it; Happy Cloud only.
+    { group: "Server", icon: "users", id: "teams", label: "Teams", tone: "purple" },
+    // The server's code on a Happy Cloud server; offered only there.
+    {
+        group: "Server",
+        icon: "repository",
+        id: "repositories",
+        label: "Repositories",
+        tone: "gray",
+    },
+    // What the server's agents know, as a graph; offered only on Happy Cloud.
+    { group: "Server", icon: "spark", id: "memory", label: "Memory", tone: "teal" },
+    // The server's credit and card; listed only where the server takes payments
     // and the reader may manage them.
-    { group: "Team", icon: "zap", id: "payments", label: "Payments", tone: "green" },
+    { group: "Server", icon: "zap", id: "payments", label: "Payments", tone: "green" },
     // A Happy Cloud server's own setup, listed only to its owners. Administration
     // is what each person is asked for when they first join, listed only where
-    // the server reports onboarding gates the team may set.
+    // the server reports onboarding gates its owners may set.
     { group: "Admin", icon: "shield", id: "administration", label: "Administration", tone: "blue" },
     { group: "Admin", icon: "alert", id: "danger", label: "Danger", tone: "red" },
     // How each project's changes are split into tiers in the Changes listing.
@@ -479,12 +489,13 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     secrets: "Environment variables for agents",
     plugins: "Tools agents use, and the services they connect to",
     providers: "The models agents run on, and the accounts behind them",
-    members: "Who is on this server and what they may do",
+    members: "Who is on this server, and their teams",
+    teams: "Who holds which permissions on this server",
     usage: "What each provider account has spent",
-    repositories: "The code your team works on",
+    repositories: "The code this server's agents work on",
     compute: "The computers agents run on",
-    permissions: "The team's zones and who may join each",
-    memory: "What this team's agents know, and how it connects",
+    permissions: "The server's zones and who may join each",
+    memory: "What this server's agents know, and how it connects",
     administration: "How this server is set up for everyone on it",
     danger: "Deleting this server for everyone",
     payments: "Credit, the card on file and what agents spend",
@@ -712,6 +723,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         !(props.section === "administration" && onboardingAbsent) &&
         !(props.section === "payments" && paymentsAbsent) &&
         !(props.section === "plugins" && pluginsStore === undefined) &&
+        !(props.section === "teams" && host?.session?.cloudTeams?.() === undefined) &&
         !(props.section === "memory" && memoryStore === undefined) &&
         !(props.section === "instructions" && happyCloud && instructions.access === "unserved")
             ? props.section
@@ -720,6 +732,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const repositoriesStore = host?.session?.repositories?.();
     const computeStore = host?.session?.compute?.();
     const zonesStore = host?.session?.zones?.();
+    const teamsStore = host?.session?.cloudTeams?.();
     // A category the host cannot serve is left out of the list rather than
     // shown and refused.
     const categories = HAPPY_AGENT_SETTINGS_CATEGORIES.filter(
@@ -731,6 +744,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             (category.id !== "compute" || computeStore !== undefined) &&
             (category.id !== "plugins" || pluginsStore !== undefined) &&
             (category.id !== "permissions" || zonesStore !== undefined) &&
+            (category.id !== "teams" || teamsStore !== undefined) &&
             (category.id !== "memory" || memoryStore !== undefined) &&
             (!ADMIN_CATEGORIES.has(category.id) || owner) &&
             (category.id !== "administration" ||
@@ -905,6 +919,14 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (zonesShown ?? happyAgentZonesStoreNoop).get,
         (zonesShown ?? happyAgentZonesStoreNoop).get,
     );
+    // Teams are read, and followed through their events, only while Teams
+    // is on screen.
+    const teamsShown = section === "teams" ? teamsStore : undefined;
+    const teams = useSyncExternalStore(
+        (teamsShown ?? happyCloudTeamsStoreNoop).subscribe,
+        (teamsShown ?? happyCloudTeamsStoreNoop).get,
+        (teamsShown ?? happyCloudTeamsStoreNoop).get,
+    );
     // AI providers exist only on Happy Cloud; the list is followed while
     // Providers is on screen.
     const cloudProvidersStore =
@@ -1067,12 +1089,14 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         : undefined;
     // A zone's page is a page inside Permissions, its header leading back to the list.
     const zoneHeading = zonesShown ? appPermissionsHeading(zones, zonesShown) : undefined;
+    // A team's page is a page inside Teams, its header leading back to the list.
+    const teamHeading = teamsShown ? appTeamsHeading(teams, teamsShown) : undefined;
     // A plugin's page is a page inside Plugins, its header leading back to the list.
     const pluginOpen =
         pluginsShown !== undefined && props.pluginId !== undefined ? props.pluginId : undefined;
     const pluginHeading =
         pluginOpen === undefined ? undefined : pluginHeadingOf(plugins, pluginOpen);
-    const subpageHeading = mobileLinkHeading ?? zoneHeading ?? pluginHeading;
+    const subpageHeading = mobileLinkHeading ?? zoneHeading ?? teamHeading ?? pluginHeading;
     const content = (
         <HappyAgentSettingsShell
             activeCategoryId={section}
@@ -1085,7 +1109,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     : section === "secrets" && happyCloud
                       ? "Keys and credentials agents use without seeing them"
                       : section === "instructions" && happyCloud
-                        ? "Agent guidance and permission review for this team"
+                        ? "Agent guidance and permission review for this server"
                         : CATEGORY_DESCRIPTIONS[section]
             }
             onCategorySelect={props.onCategorySelect}
@@ -1094,9 +1118,11 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 ? { onBack: mobileLink.setup.close }
                 : zoneHeading
                   ? { onBack: zoneHeading.onBack }
-                  : pluginHeading
-                    ? { onBack: () => props.onCategorySelect("plugins") }
-                    : {})}
+                  : teamHeading
+                    ? { onBack: teamHeading.onBack }
+                    : pluginHeading
+                      ? { onBack: () => props.onCategorySelect("plugins") }
+                      : {})}
             title={
                 subpageHeading?.title ??
                 categories.find((category) => category.id === section)?.label ??
@@ -1821,6 +1847,21 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         bots={host?.bots ?? []}
                         snapshot={zones}
                         store={zonesShown}
+                    />
+                ) : null
+            ) : section === "teams" ? (
+                teamsShown ? (
+                    <AppTeamsSettings
+                        {...(host?.happyCloud &&
+                        host.session?.userProfile &&
+                        props.onUserProfileOpen
+                            ? {
+                                  onProfileOpen: (userId: string) =>
+                                      props.onUserProfileOpen?.(host.id, userId),
+                              }
+                            : {})}
+                        snapshot={teams}
+                        store={teamsShown}
                     />
                 ) : null
             ) : section === "danger" ? (

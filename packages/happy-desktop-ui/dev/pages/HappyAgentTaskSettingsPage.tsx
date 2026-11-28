@@ -97,7 +97,7 @@ export function HappyAgentTaskSettingsPage() {
                         categories={[
                             { icon: "settings", id: "general", label: "General", tone: "gray" },
                             {
-                                group: "Team",
+                                group: "Server",
                                 icon: "check-circle",
                                 id: "tasks",
                                 label: "Tasks",
