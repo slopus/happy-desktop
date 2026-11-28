@@ -17,7 +17,7 @@ const profile: HappyAgentUserProfileView = {
     },
     placeholderSeed: "user-maya",
     jobTitle: "Product designer",
-    teamRole: "Owner",
+    serverRole: "Owner",
     tasks: { total: 48, active: 5 },
     activeDays: 22,
     lastActive: "12m",
@@ -33,7 +33,7 @@ const profile: HappyAgentUserProfileView = {
 const newcomer: HappyAgentUserProfileView = {
     name: "Theo Lindqvist",
     placeholderSeed: "user-theo",
-    teamRole: "Member",
+    serverRole: "Member",
     tasks: { total: 0, active: 0 },
     activeDays: 0,
     lastActive: "Never",
@@ -46,7 +46,7 @@ export function HappyAgentUserProfileBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="One person on a Happy Cloud server: their face, name, job title and team role centred at the top, their usage as tiles, and the tasks they last worked in, each of which opens the task."
+            summary="One person on a Happy Cloud server: their face, name, job title and whether they are an owner centred at the top, their usage as tiles, and the tasks they last worked in, each of which opens the task."
             title="HappyAgentUserProfilePage"
         >
             <FullScreenSpecimen

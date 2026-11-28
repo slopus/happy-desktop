@@ -8,7 +8,7 @@ import { HappyAgentUsageSettings } from "./pages/settings/HappyAgentUsageSetting
 import { createRenderer } from "./testing";
 
 /*
- * A role without `usage.view_team` sees neither the team's usage nor another
+ * Someone without `usage.view_server` sees neither the server's usage nor another
  * member's tokens: Settings › Usage says so in place of the accounts, and a
  * profile keeps its task and activity tiles but has no token tiles.
  */

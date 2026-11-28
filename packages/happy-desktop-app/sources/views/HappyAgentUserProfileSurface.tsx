@@ -26,7 +26,7 @@ function profileView(profile: HappyAgentUserProfile, now: number): HappyAgentUse
             : {}),
         placeholderSeed: profile.id,
         ...(profile.jobTitle === null ? {} : { jobTitle: profile.jobTitle }),
-        ...(profile.teamRole === null ? {} : { teamRole: profile.teamRole.name }),
+        ...(profile.owner === null ? {} : { serverRole: profile.owner ? "Owner" : "Member" }),
         tasks: profile.tasks,
         activeDays: profile.activeDays,
         lastActive:

@@ -173,6 +173,7 @@ import {
     type FeatureAvailabilityWriter,
 } from "../features/featureAvailabilityStore.js";
 import { happyAgentZonesStoreCreate, type HappyAgentZonesStore } from "./happyAgentZonesStore.js";
+import { happyCloudTeamsStoreCreate, type HappyCloudTeamsStore } from "./happyCloudTeamsStore.js";
 import { happyAgentHandbookStoreCreate } from "../handbook/handbookStore.js";
 import type { HappyAgentHandbookStore } from "../handbook/handbookTypes.js";
 import { pipelinesStoreCreate, type PipelinesStore } from "../pipelines/pipelinesStore.js";
@@ -358,8 +359,10 @@ export interface HappyAgentWorkspaceClient {
     genUiActions(): HappyAgentGenUiActions | undefined;
     /** Settings › Compute on Happy Cloud: its machines and join requests; undefined anywhere else. */
     compute(): HappyAgentComputeStore | undefined;
-    /** Settings › Permissions on Happy Cloud: the team's zones; undefined anywhere else. */
+    /** Settings › Permissions on Happy Cloud: the server's zones; undefined anywhere else. */
     zones(): HappyAgentZonesStore | undefined;
+    /** Settings › Teams on Happy Cloud: the server's teams of people; undefined anywhere else. */
+    cloudTeams(): HappyCloudTeamsStore | undefined;
     /**
      * Which features are available to the person, by the feature plugins their
      * account has installed, on Happy Cloud; undefined anywhere else, where
@@ -394,7 +397,7 @@ export interface HappyAgentWorkspaceClient {
     /** Settings › Usage's year of daily token totals; undefined where it cannot be read. */
     dailyUsage(): HappyAgentDailyUsageStore | undefined;
     /**
-     * Settings › Members: who is on a Happy Cloud server, their roles and
+     * Settings › Members: who is on a Happy Cloud server, their teams and
      * invites. Undefined anywhere but a Happy Cloud server.
      */
     members(): HappyAgentMembersStore | undefined;
@@ -930,6 +933,7 @@ export function happyAgentWorkspaceClientCreate(
     const pipelineRequestOf = (request: HappyCloudRequest): HappyCloudRequest =>
         (pipelineRequest ??= featureAvailabilityOf(request).writer.requestWatch(request));
     let zonesStore: HappyAgentZonesStore | undefined;
+    let cloudTeamsStore: HappyCloudTeamsStore | undefined;
     let handbookStore: HappyAgentHandbookStore | undefined;
     let pipelinesStore: PipelinesStore | undefined;
     const pipelineStores = new Map<string, PipelineStore>();
@@ -1481,6 +1485,17 @@ export function happyAgentWorkspaceClientCreate(
             });
             return zonesStore;
         },
+        cloudTeams() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            cloudTeamsStore ??= happyCloudTeamsStoreCreate({
+                request,
+                endpoint: deps.client.endpoint,
+                sync: deps.connection.sync,
+            });
+            return cloudTeamsStore;
+        },
         handbook() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -1582,6 +1597,7 @@ export function happyAgentWorkspaceClientCreate(
             membersStore ??= happyAgentMembersStoreCreate({
                 serverName: cloud.serverName,
                 request: cloud.request,
+                endpoint: deps.client.endpoint,
                 selfUserId: async () => (await deps.client.getProfile()).profile.userId ?? null,
                 serverForget: cloud.serverForget,
             });
@@ -1882,6 +1898,8 @@ export function happyAgentWorkspaceClientCreate(
             pipelineRequest = undefined;
             zonesStore?.[Symbol.dispose]();
             zonesStore = undefined;
+            cloudTeamsStore?.[Symbol.dispose]();
+            cloudTeamsStore = undefined;
             handbookStore?.[Symbol.dispose]();
             handbookStore = undefined;
             pipelinesStore?.[Symbol.dispose]();

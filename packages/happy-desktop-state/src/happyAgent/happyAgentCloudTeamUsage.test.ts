@@ -6,13 +6,16 @@ import {
     type HappyAgentProviderUsageSource,
 } from "./happyAgentProviderUsageStore.js";
 
-/* Happy Cloud's team usage needs `usage.view_team`. A role without it is told
+/* Happy Cloud's server-wide usage needs `usage.view_server`. Someone without it is told
  * so and its usage is never read; a server that predates the permission, or a
  * permission read that fails, reads the usage as before. */
 
 const REGISTRY = [
     { id: "providers.manage", description: "" },
-    { id: "usage.view_team", description: "See the team's usage and spend, and each member's." },
+    {
+        id: "usage.view_server",
+        description: "See the server's usage and spend, and each member's.",
+    },
 ];
 
 const permissions = (answer: unknown): HappyCloudRequest => vi.fn(async () => answer);
@@ -20,7 +23,7 @@ const permissions = (answer: unknown): HappyCloudRequest => vi.fn(async () => an
 it("allows team usage only where the server lists the permission and grants it", async () => {
     expect(
         await happyAgentCloudTeamUsageAllowed(
-            permissions({ permissions: REGISTRY, granted: ["usage.view_team"] }),
+            permissions({ permissions: REGISTRY, granted: ["usage.view_server"] }),
         ),
     ).toBe(true);
     expect(

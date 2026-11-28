@@ -861,6 +861,16 @@
     white-space: nowrap;
 }
 
+/* Someone's teams are the server's own names: one line, cut short beside the name. */
+.happy-agent-members__row > .happy-agent-members__role {
+    flex: 0 1 auto;
+    max-width: 40%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .happy-agent-members__refused {
     display: -webkit-box;
     overflow: hidden;

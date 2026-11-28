@@ -25,8 +25,8 @@ export interface HappyAgentUserProfileView {
     /** Picks the placeholder a person without a photo wears, as everywhere else: their user ID. */
     readonly placeholderSeed: string;
     readonly jobTitle?: string;
-    /** Their role on the team, named. */
-    readonly teamRole?: string;
+    /** What they are on the server, such as "Owner". */
+    readonly serverRole?: string;
     readonly tasks: { readonly total: number; readonly active: number };
     /** UTC days in the last 30 they used anything. */
     readonly activeDays: number;
@@ -135,9 +135,9 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                                     )}
                                 </span>
                                 <h2 className="happy-agent-user-profile__name">{profile.name}</h2>
-                                {profile.jobTitle || profile.teamRole ? (
+                                {profile.jobTitle || profile.serverRole ? (
                                     <span className="happy-agent-user-profile__role">
-                                        {[profile.jobTitle, profile.teamRole]
+                                        {[profile.jobTitle, profile.serverRole]
                                             .filter((part) => part)
                                             .join(" · ")}
                                     </span>

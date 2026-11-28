@@ -1,10 +1,10 @@
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 
-/** The permission that lets a member see the team's usage and spend, and each member's. */
-const TEAM_USAGE = "usage.view_team";
+/** The permission that lets a member see the server's usage and spend, and each member's. */
+const TEAM_USAGE = "usage.view_server";
 
 /**
- * Whether the reader may see Happy Cloud's team usage. A server that doesn't
+ * Whether the reader may see Happy Cloud's server-wide usage. A server that doesn't
  * list the permission predates it and shows usage to everyone.
  */
 export async function happyAgentCloudTeamUsageAllowed(

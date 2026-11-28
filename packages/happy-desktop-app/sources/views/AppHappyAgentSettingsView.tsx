@@ -81,8 +81,12 @@ import {
     type HappyAgentCloudProvidersStore,
     HAPPY_AGENT_INVITE_RESEND_COOLDOWN_MS,
     happyAgentMembersStoreNoop,
+    happyCloudTeamGives,
+    happyCloudTeamsHolds,
     type HappyAgentInvite,
+    type HappyAgentInviteGrant,
     type HappyAgentInviteNotice,
+    type HappyAgentMember,
     type HappyAgentMembersSnapshot,
     type HappyAgentCredentialImportSnapshot,
     happyAgentSecretsStoreNoop,
@@ -127,6 +131,7 @@ import {
     type IconTileProps,
     HappyAgentDangerSettings,
     HappyAgentMembersSettings,
+    type HappyAgentTeamChoiceRow,
     type HappyAgentInviteNoticeView,
     type HappyAgentInviteRow,
     Banner,
@@ -695,7 +700,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (membersStore ?? happyAgentMembersStoreNoop).get,
         (membersStore ?? happyAgentMembersStoreNoop).get,
     );
-    const owner = members.roleId === "owner";
+    const owner = members.owner;
     // Plugins is listed only where the machine serves them.
     const pluginsStore = host?.session?.plugins?.();
     const adminAbsent = !membersStore || (!members.loading && !owner);
@@ -1843,7 +1848,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             id: member.id,
                             ...(member.userId === null ? {} : { userId: member.userId }),
                             name: member.name ?? "Someone who hasn't signed in yet",
-                            roleId: member.roleId,
+                            teams: member.teams,
+                            owner: member.owner,
+                            ...ownerLockedOf(members, member),
                             joined: `Joined ${new Date(member.joinedAt).toLocaleDateString([], {
                                 month: "short",
                                 day: "numeric",
@@ -1854,8 +1861,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         }))}
                         onInviteNoticeDismiss={() => membersShown.inviteNoticeDismiss()}
                         onInviteEmailChange={(value) => membersShown.inviteEmailUpdate(value)}
-                        onInviteEmailCreate={(roleId) => membersShown.inviteEmailCreate(roleId)}
-                        onInviteLinkCreate={(roleId) => membersShown.inviteLinkCreate(roleId)}
+                        onInviteEmailCreate={(grant) => membersShown.inviteEmailCreate(grant)}
+                        onInviteLinkCreate={(grant) => membersShown.inviteLinkCreate(grant)}
                         onInviteResend={(inviteId) => membersShown.inviteResend(inviteId)}
                         onInviteRevoke={(inviteId) => membersShown.inviteRevoke(inviteId)}
                         onLeave={() => membersShown.serverLeave()}
@@ -1868,12 +1875,23 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                               }
                             : {})}
                         onRemove={(memberId) => membersShown.memberRemove(memberId)}
-                        onRoleChange={(memberId, roleId) =>
-                            membersShown.memberRoleUpdate(memberId, roleId)
-                        }
-                        owner={members.roleId === "owner"}
-                        roles={members.roles}
+                        onTeamsChange={(memberId, teams, owner) => {
+                            const member = members.members.find((entry) => entry.id === memberId);
+                            if (!member) return;
+                            if (
+                                teams.length !== member.teams.length ||
+                                teams.some((id) => !member.teams.includes(id))
+                            ) {
+                                membersShown.memberTeamsUpdate(memberId, teams);
+                            }
+                            if (owner !== member.owner) {
+                                membersShown.memberOwnerUpdate(memberId, owner);
+                            }
+                        }}
+                        manageTeams={members.manageTeams}
+                        owner={members.owner}
                         serverName={members.serverName}
+                        teams={memberTeamChoices(members)}
                     />
                 ) : (
                     <Banner tone="neutral" title="No members here">
@@ -3016,9 +3034,48 @@ function providerTypeName(provider: HappyAgentProviderEntry): { typeName?: strin
     return typeName === undefined ? {} : { typeName };
 }
 
-/** A role's name, or its ID when the team's roles don't list it. */
-function roleNameOf(members: HappyAgentMembersSnapshot, roleId: string): string {
-    return members.roles.find((role) => role.id === roleId)?.name ?? roleId;
+/** "Owner · Design, Finance", or "Member" for an invite into no team of the server's own. */
+function grantText(members: HappyAgentMembersSnapshot, grant: HappyAgentInviteGrant): string {
+    const names = grant.teams.map((id) => members.teams.find((team) => team.id === id)?.name ?? id);
+    return [
+        ...(grant.owner ? ["Owner"] : []),
+        ...(names.length > 0 ? [names.join(", ")] : grant.owner ? [] : ["Member"]),
+    ].join(" · ");
+}
+
+/**
+ * The server's own teams people are put in, each locked where the reader
+ * doesn't hold everything it gives (docs/teams.md 3.5).
+ */
+function memberTeamChoices(members: HappyAgentMembersSnapshot): HappyAgentTeamChoiceRow[] {
+    return members.teams
+        .filter((team) => team.kind === "custom")
+        .map((team) => {
+            const holds = happyCloudTeamsHolds(
+                members,
+                happyCloudTeamGives(members.teams, [], team.id),
+            );
+            return {
+                id: team.id,
+                name: team.name,
+                color: team.color,
+                ...(team.image ? { imageUrl: team.image.url } : {}),
+                ...(team.description ? { detail: team.description } : {}),
+                ...(holds ? {} : { locked: "It gives what you don't hold." }),
+            };
+        });
+}
+
+/** Why the reader can't change someone's owner flag, if they can't. */
+function ownerLockedOf(
+    members: HappyAgentMembersSnapshot,
+    member: HappyAgentMember,
+): { ownerLocked?: string } {
+    if (!members.owner) return { ownerLocked: "Only an owner gives or takes the owner flag." };
+    const owners = members.members.filter((entry) => entry.owner).length;
+    return member.owner && owners <= 1
+        ? { ownerLocked: "The server needs another owner first." }
+        : {};
 }
 
 /** "Expires in 3 days", "Expires in 5 hours" or "Expires soon". */
@@ -3115,7 +3172,7 @@ function inviteRow(
         ...(invite.email === null ? {} : { email: invite.email }),
         status: invite.status,
         ...(invite.delivery === null ? {} : { delivery: invite.delivery }),
-        detail: [roleNameOf(members, invite.roleId), ...progress]
+        detail: [grantText(members, invite.grant), ...progress]
             .filter((part) => part !== undefined)
             .join(" · "),
         resendWaiting: waiting,
@@ -3128,7 +3185,7 @@ function inviteNoticeView(
     created: HappyAgentInviteNotice,
 ): HappyAgentInviteNoticeView {
     if (created.type === "refused") return { type: "refused", message: created.error.message };
-    const detail = `${roleNameOf(members, created.roleId)} · ${expiresText(created.expiresAt)}`;
+    const detail = `${grantText(members, created.grant)} · ${expiresText(created.expiresAt)}`;
     return created.type === "link"
         ? { type: "link", link: created.link, detail }
         : {

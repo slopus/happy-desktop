@@ -2,6 +2,11 @@ import { createStore } from "zustand/vanilla";
 import { UserError } from "../types.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import {
+    happyCloudTeamRead,
+    happyCloudTeamRefusal,
+    type HappyCloudTeam,
+} from "./happyCloudTeamsStore.js";
 
 /** One person on a Happy Cloud server. */
 export interface HappyAgentMember {
@@ -10,22 +15,26 @@ export interface HappyAgentMember {
     /** Their user, which their profile is addressed by; `null` until they sign in. */
     readonly userId: string | null;
     readonly name: string | null;
-    /** A role ID from `roles`. */
-    readonly roleId: string;
+    /** The custom teams they are directly in; everyone is in `members` too. */
+    readonly teams: readonly string[];
+    /** Whether they are an owner, and in `owners`. */
+    readonly owner: boolean;
     /** When they joined, in milliseconds since the epoch. */
     readonly joinedAt: number;
     /** Whether this is the person reading. */
     readonly self: boolean;
-    /** A role change or removal this window asked for and the server hasn't answered. */
+    /** A change or removal this window asked for and the server hasn't answered. */
     readonly saving: boolean;
-    /** Why the last role change or removal was refused; cleared by the next attempt. */
+    /** Why the last change or removal was refused; cleared by the next attempt. */
     readonly refusal?: UserError;
 }
 
-/** A role the team may give, built in or its own. */
-export interface HappyAgentRole {
-    readonly id: string;
-    readonly name: string;
+/** What an invite gives whoever joins with it: custom teams, and the owner flag. */
+export interface HappyAgentInviteGrant {
+    /** Custom team IDs; none puts them in `members` alone. */
+    readonly teams: readonly string[];
+    /** An owner invitation, which only an owner makes. */
+    readonly owner: boolean;
 }
 
 /** Where an invite stands; only a pending one can still be used, resent or revoked. */
@@ -40,7 +49,7 @@ export type HappyAgentInviteDelivery = "sending" | "sent" | "failed";
  */
 export interface HappyAgentInvite {
     readonly id: string;
-    readonly roleId: string;
+    readonly grant: HappyAgentInviteGrant;
     /** A link anyone holding it can use, or an email bound to one address. */
     readonly type: "link" | "email";
     /** The address an email invite went to; `null` for a link. */
@@ -76,7 +85,7 @@ export type HappyAgentInviteNotice =
           readonly type: "link";
           readonly id: string;
           readonly link: string;
-          readonly roleId: string;
+          readonly grant: HappyAgentInviteGrant;
           readonly expiresAt: number;
       }
     | {
@@ -85,7 +94,7 @@ export type HappyAgentInviteNotice =
           readonly email: string;
           /** Its email failing still made the invite, which can be resent. */
           readonly delivery: "sent" | "failed";
-          readonly roleId: string;
+          readonly grant: HappyAgentInviteGrant;
           readonly expiresAt: number;
           /** A resend this window asked for and the server hasn't answered. */
           readonly saving: boolean;
@@ -101,16 +110,21 @@ export interface HappyAgentMembersSnapshot {
     /** True until the first answer, so "no members" is never claimed early. */
     readonly loading: boolean;
     readonly members: readonly HappyAgentMember[];
-    readonly roles: readonly HappyAgentRole[];
+    /** The server's teams, `owners` and `members` first, which people are put in. */
+    readonly teams: readonly HappyCloudTeam[];
     /**
      * Every invite, pending and done, newest first; empty for someone who
      * may not manage members.
      */
     readonly invites: readonly HappyAgentInvite[];
-    /** The reader's own role ID. */
-    readonly roleId?: string;
-    /** Whether the reader may invite, remove and change roles. */
+    /** Whether the reader is an owner, who alone gives the owner flag. */
+    readonly owner: boolean;
+    /** What the reader holds, which bounds the teams they may give (docs/teams.md 3.5). */
+    readonly granted: readonly string[];
+    /** Whether the reader may invite and remove people. */
     readonly manage: boolean;
+    /** Whether the reader may put people in teams and take them out. */
+    readonly manageTeams: boolean;
     /** The address typed for the next email invite. */
     readonly inviteEmail: string;
     /** Which kind of invite is being made. */
@@ -121,21 +135,24 @@ export interface HappyAgentMembersSnapshot {
 }
 
 /**
- * Settings › Members on a Happy Cloud server: who is on it, their roles,
- * invites, and leaving or deleting the server. Members have no realtime
- * channel this client reads yet, so the list is re-read every few seconds
- * while Settings is open on the server and not at all otherwise.
+ * Settings › Members on a Happy Cloud server: who is on it, their teams and
+ * owner flag, invites, and leaving or deleting the server. Members have no
+ * realtime channel this client reads yet, so the list is re-read every few
+ * seconds while Settings is open on the server and not at all otherwise.
  */
 export interface HappyAgentMembersStore {
     get(): HappyAgentMembersSnapshot;
     subscribe(listener: () => void): () => void;
-    memberRoleUpdate(memberId: string, roleId: string): void;
+    /** Sets the custom teams someone is directly in, all at once. */
+    memberTeamsUpdate(memberId: string, teams: readonly string[]): void;
+    /** Gives or takes someone's owner flag; only an owner may, never from the last one. */
+    memberOwnerUpdate(memberId: string, owner: boolean): void;
     memberRemove(memberId: string): void;
     inviteEmailUpdate(value: string): void;
-    /** Emails an invite with `roleId` to the address typed in. */
-    inviteEmailCreate(roleId: string): void;
-    /** Makes a link anyone holding it can join with as `roleId`. */
-    inviteLinkCreate(roleId: string): void;
+    /** Emails an invite giving `grant` to the address typed in. */
+    inviteEmailCreate(grant: HappyAgentInviteGrant): void;
+    /** Makes a link anyone holding it can join with, given `grant`. */
+    inviteLinkCreate(grant: HappyAgentInviteGrant): void;
     /** Forgets what the invite area says: a link, a delivery or a refusal. */
     inviteNoticeDismiss(): void;
     /** Sends a pending email invite's email again. */
@@ -152,6 +169,8 @@ export interface HappyAgentMembersStoreDeps {
     readonly serverName: string;
     /** The server's own routes, over the connection's transport. */
     readonly request: HappyCloudRequest;
+    /** Where the server serves team pictures from. */
+    readonly endpoint: string;
     /** The reader's user ID on this server, which picks them out of the list. */
     readonly selfUserId: () => Promise<string | null>;
     /** Drops the server from this window once the reader no longer belongs to it. */
@@ -166,13 +185,16 @@ interface MembersRead {
         readonly id: string;
         readonly userId: string | null;
         readonly name: string | null;
-        readonly roleId: string;
+        readonly teams: readonly string[];
+        readonly owner: boolean;
         readonly joinedAt: number;
     }[];
-    readonly roles: readonly HappyAgentRole[];
+    readonly teams: readonly HappyCloudTeam[];
     readonly invites: readonly Omit<HappyAgentInvite, "saving">[];
-    readonly roleId: string;
+    readonly owner: boolean;
+    readonly granted: readonly string[];
     readonly manage: boolean;
+    readonly manageTeams: boolean;
     readonly selfUserId: string | null;
 }
 
@@ -202,6 +224,17 @@ function stringOrNullOf(value: unknown): string | null {
     return typeof value === "string" ? value : null;
 }
 
+function stringsOf(value: unknown): readonly string[] {
+    return Array.isArray(value)
+        ? value.filter((entry): entry is string => typeof entry === "string")
+        : [];
+}
+
+/** What an invite or a person's answer says they are given. */
+function grantOf(entry: Record<string, unknown>): HappyAgentInviteGrant {
+    return { teams: stringsOf(entry.teams), owner: entry.owner === true };
+}
+
 const INVITE_STATUSES: readonly HappyAgentInviteStatus[] = [
     "pending",
     "accepted",
@@ -226,7 +259,7 @@ function inviteOf(invite: Record<string, unknown>): Omit<HappyAgentInvite, "savi
     return [
         {
             id: String(invite.id),
-            roleId: String(invite.role ?? "member"),
+            grant: grantOf(invite),
             type,
             email: type === "email" ? stringOrNullOf(invite.email) : null,
             status,
@@ -279,9 +312,12 @@ export function happyAgentMembersStoreCreate(
         serverName: deps.serverName,
         loading: true,
         members: [],
-        roles: [],
+        teams: [],
         invites: NO_INVITES,
+        owner: false,
+        granted: [],
         manage: false,
+        manageTeams: false,
         inviteEmail: "",
     }));
     const listeners = new Set<() => void>();
@@ -306,7 +342,8 @@ export function happyAgentMembersStoreCreate(
                     id: member.id,
                     userId: member.userId,
                     name: member.name,
-                    roleId: member.roleId,
+                    teams: member.teams,
+                    owner: member.owner,
                     joinedAt: member.joinedAt,
                     self: read.selfUserId !== null && member.userId === read.selfUserId,
                     saving: saving.has(member.id),
@@ -326,10 +363,12 @@ export function happyAgentMembersStoreCreate(
                 ...rest,
                 loading: false,
                 members,
-                roles: referencesPreserve(current.roles, read.roles),
+                teams: referencesPreserve(current.teams, read.teams),
                 invites: invites.length === 0 ? NO_INVITES : invites,
-                roleId: read.roleId,
+                owner: read.owner,
+                granted: referencesPreserve(current.granted, read.granted),
                 manage: read.manage,
+                manageTeams: read.manageTeams,
                 ...(inviteNotice === undefined
                     ? {}
                     : {
@@ -349,30 +388,34 @@ export function happyAgentMembersStoreCreate(
             selfUserId = undefined;
             return null;
         });
-        const [permissions, members, roles, self] = await Promise.all([
+        const [permissions, members, teams, self] = await Promise.all([
             deps.request("GET", "v0/permissions"),
             deps.request("GET", "v0/members"),
-            deps.request("GET", "v0/roles"),
+            deps.request("GET", "v0/teams"),
             selfUserId,
         ]);
-        const granted = recordOf(permissions)?.granted;
-        const manage = Array.isArray(granted) && granted.includes("members.manage");
+        const answer = recordOf(permissions);
+        const owner = answer?.owner === true;
+        const granted = stringsOf(answer?.granted);
+        const manage = owner || granted.includes("members.manage");
         const invites = manage ? await deps.request("GET", "v0/invites") : undefined;
         return {
-            roleId: String(recordOf(permissions)?.role ?? ""),
+            owner,
+            granted,
             manage,
+            manageTeams: owner || granted.includes("teams.manage"),
             selfUserId: self,
             members: listOf(members, "members").map((member) => ({
                 id: String(member.accountId),
                 userId: typeof member.userId === "string" ? member.userId : null,
                 name: typeof member.name === "string" ? member.name : null,
-                roleId: String(member.role),
+                ...grantOf(member),
                 joinedAt: timeOf(member.joinedAt),
             })),
-            roles: listOf(roles, "roles").map((role) => ({
-                id: String(role.id),
-                name: typeof role.name === "string" ? role.name : String(role.id),
-            })),
+            teams: listOf(teams, "teams").flatMap((value) => {
+                const team = happyCloudTeamRead(deps.endpoint, value);
+                return team ? [team] : [];
+            }),
             invites: listOf(invites, "invites")
                 .flatMap(inviteOf)
                 .sort((left, right) => right.createdAt - left.createdAt),
@@ -434,7 +477,7 @@ export function happyAgentMembersStoreCreate(
         id: string,
         send: () => Promise<unknown>,
         refused: (error: unknown) => void = (error) => {
-            refusals.set(id, happyAgentUserError(error));
+            refusals.set(id, happyCloudTeamRefusal(error));
             publish();
         },
     ): void => {
@@ -460,13 +503,14 @@ export function happyAgentMembersStoreCreate(
         );
     };
 
-    const inviteCreate = (roleId: string, email: string | undefined): void => {
+    const inviteCreate = (grant: HappyAgentInviteGrant, email: string | undefined): void => {
         if (disposed || store.getState().inviteCreating !== undefined) return;
         const { inviteNotice: _previous, ...rest } = store.getState();
         store.setState({ ...rest, inviteCreating: email === undefined ? "link" : "email" }, true);
         void deps
             .request("POST", "v0/invites", {
-                role: roleId,
+                teams: grant.teams,
+                owner: grant.owner,
                 ...(email === undefined ? {} : { email }),
                 mutationId: crypto.randomUUID(),
             })
@@ -478,7 +522,7 @@ export function happyAgentMembersStoreCreate(
                         if (typeof invite?.id !== "string") return undefined;
                         const common = {
                             id: invite.id,
-                            roleId: String(invite.role ?? roleId),
+                            grant: grantOf(invite),
                             expiresAt: timeOf(invite.expiresAt),
                         };
                         if (email !== undefined)
@@ -523,7 +567,7 @@ export function happyAgentMembersStoreCreate(
                             inviteNotice: {
                                 type: "refused",
                                 error: inviteUserError(
-                                    error,
+                                    happyCloudTeamRefusal(error),
                                     "Too many invites were made just now. Try again in a minute.",
                                 ),
                             },
@@ -550,10 +594,18 @@ export function happyAgentMembersStoreCreate(
                 if (listeners.size === 0) timerCancel();
             };
         },
-        memberRoleUpdate(memberId, roleId) {
+        memberTeamsUpdate(memberId, teams) {
+            change(memberId, () =>
+                deps.request("PUT", `v0/members/${encodeURIComponent(memberId)}/teams`, {
+                    teams,
+                    mutationId: crypto.randomUUID(),
+                }),
+            );
+        },
+        memberOwnerUpdate(memberId, owner) {
             change(memberId, () =>
                 deps.request("PATCH", `v0/members/${encodeURIComponent(memberId)}`, {
-                    role: roleId,
+                    owner,
                     mutationId: crypto.randomUUID(),
                 }),
             );
@@ -567,12 +619,12 @@ export function happyAgentMembersStoreCreate(
             if (disposed) return;
             store.setState({ inviteEmail: value }, false);
         },
-        inviteEmailCreate(roleId) {
+        inviteEmailCreate(grant) {
             const email = store.getState().inviteEmail.trim();
-            if (email !== "") inviteCreate(roleId, email);
+            if (email !== "") inviteCreate(grant, email);
         },
-        inviteLinkCreate(roleId) {
-            inviteCreate(roleId, undefined);
+        inviteLinkCreate(grant) {
+            inviteCreate(grant, undefined);
         },
         inviteNoticeDismiss() {
             const { inviteNotice: _dropped, ...rest } = store.getState();
@@ -644,9 +696,12 @@ const INERT_SNAPSHOT: HappyAgentMembersSnapshot = {
     serverName: "",
     loading: false,
     members: [],
-    roles: [],
+    teams: [],
     invites: NO_INVITES,
+    owner: false,
+    granted: [],
     manage: false,
+    manageTeams: false,
     inviteEmail: "",
 };
 
@@ -654,7 +709,8 @@ const INERT_SNAPSHOT: HappyAgentMembersSnapshot = {
 export const happyAgentMembersStoreNoop: HappyAgentMembersStore = {
     get: () => INERT_SNAPSHOT,
     subscribe: () => () => undefined,
-    memberRoleUpdate: () => undefined,
+    memberTeamsUpdate: () => undefined,
+    memberOwnerUpdate: () => undefined,
     memberRemove: () => undefined,
     inviteEmailUpdate: () => undefined,
     inviteEmailCreate: () => undefined,

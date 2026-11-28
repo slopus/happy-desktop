@@ -1279,12 +1279,36 @@ export {
 } from "./pages/settings/HappyAgentDangerSettings";
 export {
     HappyAgentMembersSettings,
+    type HappyAgentInviteGrantView,
     type HappyAgentInviteNoticeView,
     type HappyAgentInviteRow,
     type HappyAgentInviteStatus,
     type HappyAgentMemberRow,
     type HappyAgentMembersSettingsProps,
 } from "./pages/settings/HappyAgentMembersSettings";
+export {
+    HAPPY_AGENT_TEAM_DESCRIPTION_LIMIT,
+    HappyAgentTeamDeleteDialog,
+    HappyAgentTeamDetailsDialog,
+    HappyAgentTeamPage,
+    HappyAgentTeamPickDialog,
+    HappyAgentTeamsChoiceDialog,
+    HappyAgentTeamsSettings,
+    type HappyAgentTeamCandidateRow,
+    type HappyAgentTeamChoiceRow,
+    type HappyAgentTeamDeleteDialogProps,
+    type HappyAgentTeamDetailsDialogProps,
+    type HappyAgentTeamDraftView,
+    type HappyAgentTeamKindView,
+    type HappyAgentTeamNestedRow,
+    type HappyAgentTeamPageProps,
+    type HappyAgentTeamPermissionRow,
+    type HappyAgentTeamPersonRow,
+    type HappyAgentTeamPickDialogProps,
+    type HappyAgentTeamRow,
+    type HappyAgentTeamsChoiceDialogProps,
+    type HappyAgentTeamsSettingsProps,
+} from "./pages/settings/HappyAgentTeamsSettings";
 export {
     HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE,
     HappyAgentRepositoriesSettings,

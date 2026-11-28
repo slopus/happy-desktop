@@ -29,8 +29,8 @@ export interface HappyAgentUserProfile {
     readonly avatar: { readonly url: string; readonly thumbhash: string } | null;
     /** The job title they gave themselves. */
     readonly jobTitle: string | null;
-    /** Their role on the team, named; `null` once they have left it. */
-    readonly teamRole: { readonly id: string; readonly name: string } | null;
+    /** Whether they are one of the server's owners; `null` once they have left it. */
+    readonly owner: boolean | null;
     readonly tasks: { readonly total: number; readonly active: number };
     /** When they last did anything, in milliseconds since the epoch. */
     readonly lastActivityAt: number | null;
@@ -38,7 +38,7 @@ export interface HappyAgentUserProfile {
     readonly activeDays: number;
     /**
      * Tokens per window, summed over every provider and model; `null` when the
-     * reader's role may not see another member's usage.
+     * reader's teams may not see another member's usage.
      */
     readonly tokens: Readonly<Record<HappyAgentUserProfileUsageWindow, number>> | null;
     readonly recentTasks: readonly HappyAgentUserProfileTask[];
@@ -74,12 +74,6 @@ export interface HappyAgentUserProfileStoreDeps {
 const PROFILE_POLL_INTERVAL_MS = 5_000;
 const RECENT_TASKS_LIMIT = 10;
 const WINDOWS: readonly HappyAgentUserProfileUsageWindow[] = ["hour", "day", "week", "month"];
-const BUILT_IN_ROLES: Readonly<Record<string, string>> = {
-    owner: "Owner",
-    admin: "Admin",
-    member: "Member",
-};
-
 function recordOf(value: unknown): Record<string, unknown> | undefined {
     return typeof value === "object" && value !== null
         ? (value as Record<string, unknown>)
@@ -127,35 +121,11 @@ export function happyAgentUserProfileStoreCreate(
     const store = createStore<HappyAgentUserProfileSnapshot>()(() => ({ loading: true }));
     const listeners = new Set<() => void>();
     const path = `v0/users/${encodeURIComponent(deps.userId)}/profile?limit=${RECENT_TASKS_LIMIT}`;
-    /** Custom role names, read once: a role ID is all the profile carries. */
-    let roles: Promise<ReadonlyMap<string, string>> | undefined;
     let disposed = false;
     let reading = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    const rolesRead = (): Promise<ReadonlyMap<string, string>> =>
-        (roles ??= deps.request("GET", "v0/roles").then(
-            (answer) => {
-                const list = recordOf(answer)?.roles;
-                return new Map(
-                    (Array.isArray(list) ? list : []).flatMap((role) => {
-                        const entry = recordOf(role);
-                        return typeof entry?.id === "string" && typeof entry.name === "string"
-                            ? [[entry.id, entry.name] as const]
-                            : [];
-                    }),
-                );
-            },
-            () => {
-                roles = undefined;
-                return new Map();
-            },
-        ));
-
-    const project = (
-        answer: unknown,
-        roleNames: ReadonlyMap<string, string>,
-    ): HappyAgentUserProfile => {
+    const project = (answer: unknown): HappyAgentUserProfile => {
         const body = recordOf(answer);
         const user = recordOf(body?.user);
         const stats = recordOf(body?.stats);
@@ -163,6 +133,7 @@ export function happyAgentUserProfileStoreCreate(
         const usage = recordOf(stats?.usage);
         const photo = recordOf(user?.photo);
         const thumbhash = typeof photo?.thumbhash === "string" ? photo.thumbhash : undefined;
+        // `owner` or `member` on the server, and nothing for someone who has left it.
         const teamRole = stringOf(user?.teamRole);
         const recent = Array.isArray(body?.recentTasks) ? body.recentTasks : [];
         const previous = store.getState().profile?.recentTasks ?? [];
@@ -181,17 +152,11 @@ export function happyAgentUserProfileStoreCreate(
                           thumbhash,
                       },
             jobTitle: stringOf(user?.role),
-            teamRole:
-                teamRole === null
-                    ? null
-                    : {
-                          id: teamRole,
-                          name: BUILT_IN_ROLES[teamRole] ?? roleNames.get(teamRole) ?? teamRole,
-                      },
+            owner: teamRole === null ? null : teamRole === "owner",
             tasks: { total: numberOf(tasks?.total), active: numberOf(tasks?.active) },
             lastActivityAt: typeof stats?.lastActivityAt === "number" ? stats.lastActivityAt : null,
             activeDays: numberOf(stats?.activeDays),
-            // Without `usage.view_team` the server answers another member's usage as null.
+            // Without `usage.view_server` the server answers another member's usage as null.
             tokens:
                 stats?.usage === null
                     ? null
@@ -227,12 +192,12 @@ export function happyAgentUserProfileStoreCreate(
         if (disposed || listeners.size === 0 || reading) return;
         timerCancel();
         reading = true;
-        void Promise.all([deps.request("GET", path), rolesRead()]).then(
-            ([answer, roleNames]) => {
+        void deps.request("GET", path).then(
+            (answer) => {
                 reading = false;
                 if (disposed) return;
                 const current = store.getState();
-                const profile = project(answer, roleNames);
+                const profile = project(answer);
                 // An unchanged read keeps the snapshot, so the page does not redraw.
                 if (current.loading || current.error || !deepEqual(current.profile, profile))
                     store.setState({ loading: false, profile }, true);

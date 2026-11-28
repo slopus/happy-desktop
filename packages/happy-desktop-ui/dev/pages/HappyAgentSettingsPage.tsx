@@ -14,6 +14,7 @@ import {
     HappyAgentMembersSettings,
     type HappyAgentInviteNoticeView,
     type HappyAgentInviteRow,
+    type HappyAgentTeamChoiceRow,
     type HappyAgentCredentialImportRow,
     HappyAgentProfilerSettings,
     HappyAgentProfileSettings,
@@ -628,10 +629,11 @@ const credentialImportRows: readonly HappyAgentCredentialImportRow[] = [
 /** Every members state at one size, so their invite areas can be laid over each other. */
 const MEMBERS_WINDOW = { width: 1100, height: 980 } as const;
 
-const membersRoles = [
-    { id: "owner", name: "Owner" },
-    { id: "admin", name: "Admin" },
-    { id: "member", name: "Member" },
+/** The server's own teams, Finance locked as an owner-only grant would be for someone else. */
+const membersTeams: readonly HappyAgentTeamChoiceRow[] = [
+    { id: "t-admins", name: "Admins", color: "orange", detail: "Run the server day to day" },
+    { id: "t-design", name: "Design", color: "pink" },
+    { id: "t-finance", name: "Finance", color: "green", detail: "Payments and invoices" },
 ];
 
 const membersInvites: readonly HappyAgentInviteRow[] = [
@@ -640,7 +642,7 @@ const membersInvites: readonly HappyAgentInviteRow[] = [
         email: "grace@example.com",
         status: "pending",
         delivery: "sent",
-        detail: "Admin · Sent just now · Resend in a minute · Expires in 7 days",
+        detail: "Admins · Sent just now · Resend in a minute · Expires in 7 days",
         resendWaiting: true,
         saving: false,
     },
@@ -665,7 +667,7 @@ const membersInvites: readonly HappyAgentInviteRow[] = [
     {
         id: "i4",
         status: "pending",
-        detail: "Viewer · Used 1 of 5 · Joined: Alan Turing · Expires in 3 days",
+        detail: "Design · Used 1 of 5 · Joined: Alan Turing · Expires in 3 days",
         resendWaiting: false,
         saving: false,
     },
@@ -697,7 +699,7 @@ const membersInvites: readonly HappyAgentInviteRow[] = [
     {
         id: "i8",
         status: "exhausted",
-        detail: "Viewer · Used 2 of 2 · Joined: Grace Hopper, Alan Turing",
+        detail: "Design · Used 2 of 2 · Joined: Grace Hopper, Alan Turing",
         resendWaiting: false,
         saving: false,
     },
@@ -713,7 +715,7 @@ function MembersSpecimen(props: {
     inviteNotice?: HappyAgentInviteNoticeView;
     inviteCreating?: "link" | "email";
     inviteEmail?: string;
-    /** Why Grace Hopper's role change was refused. */
+    /** Why the change to Grace Hopper's teams was refused. */
     refusal?: string;
     window?: { readonly width: number; readonly height: number };
 }) {
@@ -748,7 +750,7 @@ function MembersSpecimen(props: {
                 categories={[
                     ...categories,
                     {
-                        group: "Team",
+                        group: "Server",
                         icon: "users",
                         id: "members",
                         label: "Members",
@@ -772,7 +774,9 @@ function MembersSpecimen(props: {
                         {
                             id: "a1",
                             name: "Ada Lovelace",
-                            roleId: "owner",
+                            teams: [],
+                            owner: true,
+                            ownerLocked: "The server needs another owner first.",
                             joined: "Joined Nov 7",
                             self: true,
                             saving: false,
@@ -780,7 +784,8 @@ function MembersSpecimen(props: {
                         {
                             id: "a2",
                             name: "Grace Hopper",
-                            roleId: "admin",
+                            teams: ["t-admins", "t-design"],
+                            owner: false,
                             joined: "Joined Nov 7",
                             self: false,
                             saving: false,
@@ -789,7 +794,8 @@ function MembersSpecimen(props: {
                         {
                             id: "a3",
                             name: "Alan Turing",
-                            roleId: "member",
+                            teams: [],
+                            owner: false,
                             joined: "Joined Nov 8",
                             self: false,
                             saving: true,
@@ -819,10 +825,11 @@ function MembersSpecimen(props: {
                     }
                     onLeave={() => Promise.resolve()}
                     onRemove={noop}
-                    onRoleChange={noop}
+                    onTeamsChange={noop}
+                    manageTeams
                     owner
-                    roles={membersRoles}
                     serverName="acme"
+                    teams={membersTeams}
                 />
             </HappyAgentSettingsShell>
         </FullScreenSpecimen>
@@ -1684,7 +1691,7 @@ export function HappyAgentSettingsBlueprintPage() {
                 </HappyAgentSettingsShell>
             </FullScreenSpecimen>
             <MembersSpecimen
-                detail="Happy Cloud members, seen by an owner: roles to change, the invite area's hint, pending email and link invites, past invites folded, and leaving the server"
+                detail="Happy Cloud members, seen by an owner: each person's teams and owner flag to change, the invite area's hint, pending email and link invites, past invites folded, and leaving the server"
                 label="Happy Agent settings — members"
                 number="03e"
                 screen="members"
@@ -1788,10 +1795,10 @@ export function HappyAgentSettingsBlueprintPage() {
                 window={MEMBERS_WINDOW}
             />
             <MembersSpecimen
-                detail="A refused role change, said on that member's row in place of when they joined, so nothing moves"
-                label="Happy Agent settings — members, role change refused"
+                detail="A refused change to someone's teams, said on that member's row in place of when they joined, so nothing moves"
+                label="Happy Agent settings — members, teams change refused"
                 number="03e8a"
-                refusal="Only an owner may make another owner."
+                refusal="You may only give or take what you hold yourself, so Finance is out of reach."
                 screen="members-member-refused"
                 window={MEMBERS_WINDOW}
             />
