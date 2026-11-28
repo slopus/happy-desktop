@@ -20,7 +20,7 @@ import {
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 /*
- * Settings › Teams shares its parts with Settings › Permissions: the same
+ * Settings › Teams shares its parts with Settings › Zones: the same
  * rows, headers, entries, forms and colour swatches (happy-agent-zones-settings.css).
  */
 

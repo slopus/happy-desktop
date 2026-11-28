@@ -851,7 +851,7 @@ export interface AppHappyAgentSession {
     readonly payments?: () => import("happy-desktop-state").HappyAgentPaymentsStore | undefined;
     /** Settings › Compute, on a Happy Cloud server; absent or undefined elsewhere. */
     readonly compute?: () => import("happy-desktop-state").HappyAgentComputeStore | undefined;
-    /** Settings › Permissions, on a Happy Cloud server; absent or undefined elsewhere. */
+    /** Settings › Zones, on a Happy Cloud server; absent or undefined elsewhere. */
     readonly zones?: () => import("happy-desktop-state").HappyAgentZonesStore | undefined;
     /** Settings › Teams, on a Happy Cloud server; absent or undefined elsewhere. */
     readonly cloudTeams?: () => import("happy-desktop-state").HappyCloudTeamsStore | undefined;

@@ -3,9 +3,9 @@ import {
     HappyAgentMemorySettings,
     HappyAgentSettingsShell,
     type HappyAgentMemorySettingsSelection,
-    type HappyAgentSettingsCategory,
 } from "../../src";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
+import { HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES } from "./happyAgentSettingsFixtures";
 import {
     HAPPY_AGENT_MEMORY_TIMELINE,
     happyAgentMemoryFixtureAt,
@@ -16,22 +16,7 @@ import {
 /** The component plan this page documents. */
 export const componentNumber = "P-062";
 
-const categories: readonly HappyAgentSettingsCategory[] = [
-    { icon: "settings", id: "general", label: "General", tone: "gray" },
-    { icon: "users", id: "account", label: "Account", tone: "blue" },
-    { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
-    { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
-    { group: "Agents", icon: "shield", id: "permissions", label: "Permissions", tone: "red" },
-    { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
-    {
-        group: "Server",
-        icon: "repository",
-        id: "repositories",
-        label: "Repositories",
-        tone: "gray",
-    },
-    { group: "Server", icon: "spark", id: "memory", label: "Memory", tone: "teal" },
-];
+const categories = HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES;
 
 const noop = () => undefined;
 

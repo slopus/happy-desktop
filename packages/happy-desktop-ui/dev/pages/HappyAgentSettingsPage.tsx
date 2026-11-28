@@ -748,7 +748,7 @@ function MembersSpecimen(props: {
             <HappyAgentSettingsShell
                 activeCategoryId="members"
                 categories={[
-                    ...categories,
+                    ...categories.filter((category) => category.group === undefined),
                     {
                         group: "Server",
                         icon: "users",
@@ -756,6 +756,7 @@ function MembersSpecimen(props: {
                         label: "Members",
                         tone: "orange",
                     },
+                    ...categories.filter((category) => category.group !== undefined),
                 ]}
                 description="Who is on this server and what they may do"
                 onCategorySelect={noop}

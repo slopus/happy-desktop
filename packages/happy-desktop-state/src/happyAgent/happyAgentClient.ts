@@ -359,7 +359,7 @@ export interface HappyAgentWorkspaceClient {
     genUiActions(): HappyAgentGenUiActions | undefined;
     /** Settings › Compute on Happy Cloud: its machines and join requests; undefined anywhere else. */
     compute(): HappyAgentComputeStore | undefined;
-    /** Settings › Permissions on Happy Cloud: the server's zones; undefined anywhere else. */
+    /** Settings › Zones on Happy Cloud: the server's zones; undefined anywhere else. */
     zones(): HappyAgentZonesStore | undefined;
     /** Settings › Teams on Happy Cloud: the server's teams of people; undefined anywhere else. */
     cloudTeams(): HappyCloudTeamsStore | undefined;

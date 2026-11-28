@@ -319,7 +319,7 @@ export interface HappyAgentPermissionsSettingsProps {
 }
 
 /**
- * Settings › Permissions on a Happy Cloud server: the server's zones, with
+ * Settings › Zones on a Happy Cloud server: the server's zones, with
  * who may join each, what its agents reach and how many are in it. Someone
  * without `zones.manage` reads the same list with nothing to change.
  */
@@ -482,7 +482,7 @@ function HappyAgentZoneSetting(props: {
 }
 
 /**
- * One zone's page in Settings › Permissions, opened from its row, built for
+ * One zone's page in Settings › Zones, opened from its row, built for
  * reviewing who may reach it and what its agents reach. The header names the
  * zone and opens its details modal; the body lists, on a restricted zone,
  * the people, teams and bots it lets in, each added in its own modal and

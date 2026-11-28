@@ -171,7 +171,7 @@ export function HappyAgentPaymentsSettingsPage() {
                                         tone: "orange",
                                     },
                                     {
-                                        group: "Server",
+                                        group: "Admin",
                                         icon: "zap",
                                         id: "payments",
                                         label: "Payments",

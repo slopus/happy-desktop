@@ -11,21 +11,14 @@ import {
     type HappyAgentClusterSecretOwner,
     type HappyAgentClusterSecretRow,
     type HappyAgentSecretRow,
-    type HappyAgentSettingsCategory,
 } from "../../src";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
+import { HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES } from "./happyAgentSettingsFixtures";
 
 /** The component plan this page documents. */
 export const componentNumber = "P-044";
 
-const categories: readonly HappyAgentSettingsCategory[] = [
-    { icon: "settings", id: "general", label: "General", tone: "gray" },
-    { icon: "users", id: "account", label: "Account", tone: "blue" },
-    { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
-    { group: "Agents", icon: "terminal", id: "compute", label: "Compute", tone: "blue" },
-    { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
-    { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
-];
+const categories = HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES;
 
 const resolved = () => Promise.resolve();
 const noop = () => undefined;

@@ -9,7 +9,6 @@ import {
     HappyAgentTeamsChoiceDialog,
     HappyAgentTeamsSettings,
     type HappyAgentMemberRow,
-    type HappyAgentSettingsCategory,
     type HappyAgentTeamCandidateRow,
     type HappyAgentTeamChoiceRow,
     type HappyAgentTeamDetailsDialogProps,
@@ -19,29 +18,13 @@ import {
     type HappyAgentTeamRow,
 } from "../../src";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
+import { HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES } from "./happyAgentSettingsFixtures";
 
 /** The component plan this page documents. */
 export const componentNumber = "P-063";
 
 /** The settings categories a Happy Cloud server lists. */
-const categories: readonly HappyAgentSettingsCategory[] = [
-    { icon: "settings", id: "general", label: "General", tone: "gray" },
-    { icon: "users", id: "account", label: "Account", tone: "blue" },
-    { icon: "bell", id: "sharing", label: "Notifications", tone: "red" },
-    { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
-    { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
-    { group: "Agents", icon: "plugin", id: "plugins", label: "Plugins", tone: "orange" },
-    { group: "Agents", icon: "shield", id: "permissions", label: "Permissions", tone: "red" },
-    { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
-    { group: "Server", icon: "users", id: "teams", label: "Teams", tone: "purple" },
-    {
-        group: "Server",
-        icon: "repository",
-        id: "repositories",
-        label: "Repositories",
-        tone: "gray",
-    },
-];
+const categories = HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES;
 
 const noop = () => undefined;
 

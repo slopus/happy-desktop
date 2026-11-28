@@ -23,29 +23,15 @@ import {
     type HappyAgentRepositoryPlugin,
     type HappyAgentRepositoryRow,
     type HappyAgentActivityRepository,
-    type HappyAgentSettingsCategory,
 } from "../../src";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
+import { HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES } from "./happyAgentSettingsFixtures";
 
 /** The component plan this page documents. */
 export const componentNumber = "P-040";
 
 /** The settings categories a Happy Cloud server lists. */
-const categories: readonly HappyAgentSettingsCategory[] = [
-    { icon: "settings", id: "general", label: "General", tone: "gray" },
-    { icon: "users", id: "account", label: "Account", tone: "blue" },
-    { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
-    { group: "Agents", icon: "zap", id: "usage", label: "Usage", tone: "teal" },
-    { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
-    { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
-    {
-        group: "Server",
-        icon: "repository",
-        id: "repositories",
-        label: "Repositories",
-        tone: "gray",
-    },
-];
+const categories = HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES;
 
 const noop = () => undefined;
 const resolved = () => Promise.resolve();

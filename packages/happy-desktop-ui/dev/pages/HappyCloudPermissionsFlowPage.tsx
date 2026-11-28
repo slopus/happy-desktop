@@ -9,7 +9,6 @@ import {
     HappyAgentZonePluginsSection,
     HappyAgentZonePoliciesSection,
     HappyAgentZonePolicyPage,
-    type HappyAgentSettingsCategory,
     type HappyAgentZoneBotRow,
     type HappyAgentZoneCandidateRow,
     type HappyAgentZoneDeleteDialogProps,
@@ -24,30 +23,13 @@ import {
     type HappyAgentZoneTeamRow,
 } from "../../src";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
+import { HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES } from "./happyAgentSettingsFixtures";
 
 /** The component plan this page documents. */
 export const componentNumber = "P-049";
 
 /** The settings categories a Happy Cloud server lists. */
-const categories: readonly HappyAgentSettingsCategory[] = [
-    { icon: "settings", id: "general", label: "General", tone: "gray" },
-    { icon: "users", id: "account", label: "Account", tone: "blue" },
-    { icon: "bell", id: "sharing", label: "Notifications", tone: "red" },
-    { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
-    { group: "Agents", icon: "terminal", id: "compute", label: "Compute", tone: "blue" },
-    { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
-    { group: "Agents", icon: "plugin", id: "plugins", label: "Plugins", tone: "orange" },
-    { group: "Agents", icon: "shield", id: "permissions", label: "Permissions", tone: "red" },
-    { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
-    { group: "Server", icon: "users", id: "teams", label: "Teams", tone: "purple" },
-    {
-        group: "Server",
-        icon: "repository",
-        id: "repositories",
-        label: "Repositories",
-        tone: "gray",
-    },
-];
+const categories = HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES;
 
 const noop = () => undefined;
 
@@ -274,7 +256,7 @@ interface Heading {
     readonly description: string;
 }
 
-/** One screen of the settings window on Permissions, at both review window sizes. */
+/** One screen of the settings window on Zones, at both review window sizes. */
 function Screen(props: {
     number: string;
     screen: string;
@@ -286,7 +268,7 @@ function Screen(props: {
         <FullScreenSpecimen
             detail={props.detail}
             key={window.width}
-            label={`Settings — Permissions, ${String(window.width)} × ${String(window.height)}`}
+            label={`Settings — Zones, ${String(window.width)} × ${String(window.height)}`}
             number={props.number}
             screen={`${props.screen}-${String(window.width)}x${String(window.height)}`}
             window={window}
@@ -301,7 +283,7 @@ function Screen(props: {
                     }
                     onCategorySelect={noop}
                     onClose={noop}
-                    title={props.heading?.title ?? "Permissions"}
+                    title={props.heading?.title ?? "Zones"}
                     {...(props.heading ? { onBack: noop } : {})}
                 >
                     {props.children}
@@ -327,7 +309,7 @@ const zoneOf = (id: string): HappyAgentZoneRow => zones.find((zone) => zone.id =
 
 /** The settings header over a zone's page, with the way back to the list. */
 const ZONE_HEADING: Heading = {
-    title: "Permissions",
+    title: "Zones",
     description: "A zone: who may join, and what its agents reach",
 };
 
@@ -536,7 +518,7 @@ export function HappyCloudPermissionsFlowPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Settings › Permissions on a Happy Cloud server: the server's zones, oldest first, each with its picture or colour, owner, who may join, the computers its agents use and how many agents are in it. An agent in no zone runs on the server's defaults. A row opens the zone's page, built for reviewing who may reach it: a header with the zone's details, then on a restricted zone the people, teams and bots it lets in, each added in its own modal and removed in place, then the internet and computers its agents reach, its plugins with a switch per tool, and its policies. The details modal holds the rest of the zone's settings and Delete. A member without zones.manage reads the same pages."
+            summary="Settings › Zones on a Happy Cloud server: the server's zones, oldest first, each with its picture or colour, owner, who may join, the computers its agents use and how many agents are in it. An agent in no zone runs on the server's defaults. A row opens the zone's page, built for reviewing who may reach it: a header with the zone's details, then on a restricted zone the people, teams and bots it lets in, each added in its own modal and removed in place, then the internet and computers its agents reach, its plugins with a switch per tool, and its policies. The details modal holds the rest of the zone's settings and Delete. A member without zones.manage reads the same pages."
             title="Happy Cloud permissions flow"
         >
             <Screen detail="zones, for someone who may manage them" number="01" screen="01-list">

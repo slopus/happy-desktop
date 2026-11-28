@@ -30,7 +30,7 @@ import {
 } from "happy-desktop-ui";
 
 /**
- * Settings › Permissions on Happy Cloud, composed from its zones store: the
+ * Settings › Zones on Happy Cloud, composed from its zones store: the
  * list, or the page of the zone opened from it, with the zone's details
  * modal, the modals that add people, teams, bots and plugins, and the delete
  * confirmation over either. The settings window's header leads back to the list while a
@@ -331,7 +331,7 @@ export function appPermissionsHeading(
             onBack: () => store.zonePolicyClose(),
         };
     return {
-        title: "Permissions",
+        title: "Zones",
         description: "A zone: who may join, and what its agents reach",
         onBack: () => store.zoneClose(),
     };

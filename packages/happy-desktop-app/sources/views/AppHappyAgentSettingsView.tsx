@@ -191,43 +191,45 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     { icon: "bell", id: "sharing", label: "Notifications", tone: "red" },
     { icon: "mobile", id: "mobile-access", label: "Mobile access", tone: "green" },
     { icon: "call", id: "voice", label: "Voice", tone: "orange" },
-    // What agents on this machine are told, run on, and may use.
+    // Who is on a Happy Cloud server and the teams they are in, above what
+    // its agents do; offered only there.
+    { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
+    { group: "Server", icon: "users", id: "teams", label: "Teams", tone: "green" },
+    // What agents on this machine are told, know, run on, and may use.
     { group: "Agents", icon: "doc", id: "instructions", label: "Instructions", tone: "purple" },
+    // What the server's agents know, as a graph; offered only on Happy Cloud.
+    // Teal like Usage, the one colour Agents repeats, as far from it as fits.
+    { group: "Agents", icon: "spark", id: "memory", label: "Memory", tone: "teal" },
     { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
     // The computers agents run on, beside the models they run; Happy Cloud only.
     { group: "Agents", icon: "terminal", id: "compute", label: "Compute", tone: "blue" },
-    // Usage follows Inference because it is the same accounts read the other
-    // way round: which of them exist, then what each has spent.
+    // The code agents work on, beside the computers they work on; Happy Cloud only.
+    {
+        group: "Agents",
+        icon: "repository",
+        id: "repositories",
+        label: "Repositories",
+        tone: "gray",
+    },
+    // Usage follows Inference's accounts read the other way round: which of
+    // them exist, then what each has spent.
     { group: "Agents", icon: "zap", id: "usage", label: "Usage", tone: "teal" },
     { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
     // The tools a machine offers agents and the server installed; listed only
     // where the machine serves plugins.
     { group: "Agents", icon: "plugin", id: "plugins", label: "Plugins", tone: "orange" },
     // The server's zones decide which plugins and tools agents get, so they sit
-    // beside Plugins; offered only on Happy Cloud. Red because every other
-    // colour in the group is taken.
-    { group: "Agents", icon: "shield", id: "permissions", label: "Permissions", tone: "red" },
-    // Who is on a Happy Cloud server; offered only there.
-    { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
-    // The server's teams and what each holds, beside who is on it; Happy Cloud only.
-    { group: "Server", icon: "users", id: "teams", label: "Teams", tone: "purple" },
-    // The server's code on a Happy Cloud server; offered only there.
-    {
-        group: "Server",
-        icon: "repository",
-        id: "repositories",
-        label: "Repositories",
-        tone: "gray",
-    },
-    // What the server's agents know, as a graph; offered only on Happy Cloud.
-    { group: "Server", icon: "spark", id: "memory", label: "Memory", tone: "teal" },
-    // The server's credit and card; listed only where the server takes payments
-    // and the reader may manage them.
-    { group: "Server", icon: "zap", id: "payments", label: "Payments", tone: "green" },
-    // A Happy Cloud server's own setup, listed only to its owners. Administration
-    // is what each person is asked for when they first join, listed only where
-    // the server reports onboarding gates its owners may set.
+    // beside Plugins; offered only on Happy Cloud. Its address stays
+    // `permissions`, so links to it keep working.
+    { group: "Agents", icon: "shield", id: "permissions", label: "Zones", tone: "red" },
+    // A Happy Cloud server's own setup. Administration and Danger are listed
+    // only to its owners; Administration is what each person is asked for when
+    // they first join, listed only where the server reports onboarding gates
+    // its owners may set. Payments, the server's credit and card, keeps its own
+    // gate: listed where the server takes payments and the reader may manage
+    // them, owner or not.
     { group: "Admin", icon: "shield", id: "administration", label: "Administration", tone: "blue" },
+    { group: "Admin", icon: "zap", id: "payments", label: "Payments", tone: "green" },
     { group: "Admin", icon: "alert", id: "danger", label: "Danger", tone: "red" },
     // How each project's changes are split into tiers in the Changes listing.
     { group: "Advanced", icon: "file-diff", id: "file-tiers", label: "File tiers", tone: "orange" },
@@ -912,7 +914,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (computeShown ?? happyAgentComputeStoreNoop).get,
     );
     // Zones are read, and followed through their events, only while
-    // Permissions is on screen.
+    // Zones is on screen.
     const zonesShown = section === "permissions" ? zonesStore : undefined;
     const zones = useSyncExternalStore(
         (zonesShown ?? happyAgentZonesStoreNoop).subscribe,
@@ -1087,7 +1089,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const mobileLinkHeading = mobileLink
         ? happyAgentMobileLinkHeading(mobileLink.step, mobileLink.pairingOptions)
         : undefined;
-    // A zone's page is a page inside Permissions, its header leading back to the list.
+    // A zone's page is a page inside Zones, its header leading back to the list.
     const zoneHeading = zonesShown ? appPermissionsHeading(zones, zonesShown) : undefined;
     // A team's page is a page inside Teams, its header leading back to the list.
     const teamHeading = teamsShown ? appTeamsHeading(teams, teamsShown) : undefined;

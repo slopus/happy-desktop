@@ -191,7 +191,7 @@ export interface HappyAgentZoneToolChange {
     readonly enabled: boolean;
 }
 
-/** One zone's page in Settings › Permissions, opened from its row. */
+/** One zone's page in Settings › Zones, opened from its row. */
 export interface HappyAgentZoneOpen {
     readonly zoneId: string;
     /** The person, team, bot or installation whose removal is on its way to the cluster. */
@@ -239,7 +239,7 @@ export interface HappyAgentZonesSnapshot {
 }
 
 /**
- * Settings › Permissions on Happy Cloud: the server's zones and who may join
+ * Settings › Zones on Happy Cloud: the server's zones and who may join
  * each. The list follows `zone.*`, `agent.zone` and `team.*` events while it
  * is on screen and is read again on each; nothing is polled. A zone's page
  * changes who may join and its plugins' tools one step at a time, each saved
