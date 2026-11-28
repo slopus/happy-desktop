@@ -13,7 +13,9 @@ import type {
     HappyAgentHandbookMetadataChange,
     HappyAgentHandbookReviewItem,
     HappyAgentHandbookStore,
+    HappyAgentSessionListSnapshot,
     HappyAgentTeamRoster,
+    HappyAgentWorkspaceStore,
     Loadable,
 } from "happy-desktop-state";
 import {
@@ -36,6 +38,8 @@ import {
     type HappyAgentHandbookReviewEntry,
     type HappyAgentHandbookReviewSheetProps,
 } from "happy-desktop-ui";
+import { botFace, taskFace } from "../agentFaces";
+import { messageReferenceEntities } from "../messageReferences";
 
 /** Stands in for the draft and history stores while no item asks for one, so hooks stay unconditional. */
 const DRAFT_NONE_SNAPSHOT: HappyAgentHandbookDraftSnapshot = {
@@ -89,6 +93,34 @@ function personOf(
     };
 }
 
+/**
+ * An agent by the name and face the window knows it by: its bot's, its
+ * task's, or its conversation's title on the placeholder its ID picks, as
+ * the feed draws an agent. One this window does not list is "An agent".
+ */
+function agentOf(
+    list: HappyAgentSessionListSnapshot | undefined,
+    agentId: string,
+): HappyAgentHandbookPerson {
+    const bot = list?.bots.find((entry) => entry.conversation.id === agentId);
+    if (bot) return { id: agentId, kind: "agent", name: bot.name, ...botFace(bot) };
+    const task = list?.tasks.find((entry) => entry.conversation.id === agentId);
+    if (task) {
+        const face = taskFace(task);
+        return {
+            id: agentId,
+            kind: "agent",
+            name: task.name,
+            ...(face.imageUrl === undefined ? {} : { imageUrl: face.imageUrl }),
+            ...(face.placeholderSeed === undefined
+                ? {}
+                : { placeholderSeed: face.placeholderSeed }),
+        };
+    }
+    const title = messageReferenceEntities(list).agents.get(agentId)?.label;
+    return { id: agentId, kind: "agent", name: title ?? "An agent", placeholderSeed: agentId };
+}
+
 function comparisonView(
     comparison: Loadable<HappyAgentHandbookComparison> | undefined,
 ): HappyAgentHandbookComparisonView {
@@ -115,6 +147,8 @@ export function HappyAgentHandbookSurface(props: {
     readonly clock: HappyAgentClockStore;
     /** Names whose edits these are; without it they are "A person". */
     readonly team?: HappyAgentTeamRoster;
+    /** Names and pictures the agents that write in drafts, as the sidebar lists them. */
+    readonly workspace: HappyAgentWorkspaceStore;
     /** The reader as everyone else in a draft sees their caret. */
     readonly user: DocumentEditorUser;
     onItemOpen(itemId?: string): void;
@@ -123,7 +157,18 @@ export function HappyAgentHandbookSurface(props: {
     const snapshot = useSyncExternalStore(handbook.subscribe, handbook.get, handbook.get);
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
     const team = props.team;
+    const workspace = useSyncExternalStore(
+        props.workspace.subscribe,
+        props.workspace.get,
+        props.workspace.get,
+    );
+    const list = workspace.list;
     const people = (userIds: readonly string[]) => userIds.map((userId) => personOf(team, userId));
+    /** People and the agents that wrote for them, agents after the people. */
+    const editors = (userIds: readonly string[], agentIds: readonly string[]) => [
+        ...people(userIds),
+        ...agentIds.map((agentId) => agentOf(list, agentId)),
+    ];
     const selected: HappyAgentHandbookItem | undefined =
         props.itemId === undefined
             ? undefined
@@ -142,7 +187,7 @@ export function HappyAgentHandbookSurface(props: {
         alwaysInContext: snapshot.edits.get(item.id)?.alwaysInContext ?? item.alwaysInContext,
         pending: item.pending,
         revision: item.applied?.revision ?? null,
-        pendingPeople: people(item.pendingUserIds),
+        pendingPeople: editors(item.pendingUserIds, item.pendingAgentIds),
     }));
     const tree = handbookTreeOf(folders, items);
     const draftStore = selected ? handbook.draft(selected.id) : DRAFT_NONE;
@@ -181,7 +226,17 @@ export function HappyAgentHandbookSurface(props: {
             alwaysInContext: edit?.alwaysInContext ?? selected.alwaysInContext,
             revision: selected.applied?.revision ?? null,
             pending: selected.pending,
-            pendingPeople: people(selected.pendingUserIds),
+            pendingPeople: editors(selected.pendingUserIds, selected.pendingAgentIds),
+            ...(selected.createdByAgentId !== null
+                ? {
+                      creator: agentOf(list, selected.createdByAgentId),
+                      ...(selected.createdBy === null
+                          ? {}
+                          : { creatorFor: personOf(team, selected.createdBy) }),
+                  }
+                : selected.createdBy === null
+                  ? {}
+                  : { creator: personOf(team, selected.createdBy) }),
             editedLabel: `edited ${localAgoTime(selected.updatedAt, now)}`,
             ...(edit?.error === undefined ? {} : { metadataError: edit.error.message }),
             canEdit,
@@ -217,25 +272,19 @@ export function HappyAgentHandbookSurface(props: {
                     appliedBy: personOf(team, revision.appliedBy),
                     when: localAgoTime(revision.appliedAt, now),
                     ...(revision.note === null ? {} : { note: revision.note }),
-                    contributors: people(revision.contributors),
+                    contributors: editors(revision.contributors, revision.contributorAgentIds),
                     current: revision.revision === appliedRevision,
                 };
             }
             const session = entry.session;
             const actor = session.actor;
             const person = actor.userId === null ? undefined : personOf(team, actor.userId);
+            // An agent's session is the agent's, written for its person: "Joy edited for Kirill".
             const author: HappyAgentHandbookPerson =
                 actor.agentId === null
                     ? (person ?? { id: entry.key, name: "Someone" })
-                    : {
-                          id: actor.agentId,
-                          name:
-                              person === undefined
-                                  ? "An agent"
-                                  : person.name === "You"
-                                    ? "Your agent"
-                                    : `${person.name}'s agent`,
-                      };
+                    : agentOf(list, actor.agentId);
+            const forPerson = actor.agentId === null ? undefined : person;
             const start = localDayTime(session.startedAt, now);
             const sameMinute =
                 localClockTime(session.startedAt) === localClockTime(session.endedAt);
@@ -243,6 +292,7 @@ export function HappyAgentHandbookSurface(props: {
                 kind: "session",
                 key: entry.key,
                 author,
+                ...(forPerson === undefined ? {} : { forPerson }),
                 when: sameMinute ? start : `${start}–${localClockTime(session.endedAt)}`,
                 changes: session.changes,
             };
@@ -275,7 +325,7 @@ export function HappyAgentHandbookSurface(props: {
             id: item.itemId,
             title: item.title,
             revision: item.applied?.revision ?? null,
-            contributors: people(item.contributorIds),
+            contributors: editors(item.contributorIds, item.contributorAgentIds),
             metadata:
                 item.metadata.type === "ready"
                     ? {
@@ -406,6 +456,8 @@ export function HappyAgentHandbookSurface(props: {
             }
             onItemSelect={props.onItemOpen}
             onSearchChange={handbook.searchUpdate}
+            agentDraftsOnly={snapshot.agentDraftsOnly}
+            onAgentDraftsOnlyChange={handbook.agentDraftsOnlyUpdate}
             {...(review ? { review } : {})}
             search={snapshot.search}
             {...(selected ? { selectedId: selected.id } : {})}

@@ -1,11 +1,18 @@
 import { Avatar } from "../../Avatar";
 import { initialsOf } from "../surfaces/surfacePresentation";
 
-/** Someone the handbook credits: an editor, a reviewer, whoever applied a revision. */
+/**
+ * Someone the handbook credits: an editor, a reviewer, whoever applied a
+ * revision, or an agent that wrote in a draft for its person.
+ */
 export interface HappyAgentHandbookPerson {
     readonly id: string;
     readonly name: string;
+    /** An agent wears the agent face the rest of the app gives it; a person by default. */
+    readonly kind?: "person" | "agent";
     readonly imageUrl?: string;
+    /** The placeholder face its ID picks, for one with no picture, as every other place draws it. */
+    readonly placeholderSeed?: string;
 }
 
 /** Two versions of an item's text to compare, as their Markdown, once both are read. */
@@ -44,7 +51,11 @@ export function HandbookFaces(props: {
                     initials={initialsOf(person.name)}
                     key={person.id}
                     size="xs"
+                    type={person.kind === "agent" ? "agent" : "human"}
                     {...(person.imageUrl === undefined ? {} : { imageUrl: person.imageUrl })}
+                    {...(person.placeholderSeed === undefined
+                        ? {}
+                        : { placeholderSeed: person.placeholderSeed })}
                 />
             ))}
             {rest > 0 ? (
@@ -54,6 +65,15 @@ export function HandbookFaces(props: {
             ) : null}
         </span>
     );
+}
+
+/** "Joy for Kirill": an agent's edits, by the agent and the person it wrote for. */
+export function handbookActorName(
+    author: HappyAgentHandbookPerson,
+    forPerson: HappyAgentHandbookPerson | undefined,
+): string {
+    if (forPerson === undefined) return author.name;
+    return `${author.name} for ${forPerson.name === "You" ? "you" : forPerson.name}`;
 }
 
 /** "Kirill", "Kirill and Steve", "Kirill, Steve and Ana". */

@@ -34,6 +34,20 @@ const noop = () => undefined;
 const STEVE: HappyAgentHandbookPerson = { id: "u_steve", name: "Steve Korshakov" };
 const KIRILL: HappyAgentHandbookPerson = { id: "u_kirill", name: "Kirill" };
 const ANA: HappyAgentHandbookPerson = { id: "u_ana", name: "Ana Lima" };
+/** Kirill's Joy, as the sidebar draws an agent with no picture: the placeholder its ID picks. */
+const JOY: HappyAgentHandbookPerson = {
+    id: "a_joy_kirill",
+    name: "Joy",
+    kind: "agent",
+    placeholderSeed: "a_joy_kirill",
+};
+/** An on-call bot, writing for nobody. */
+const PAGER: HappyAgentHandbookPerson = {
+    id: "a_pager",
+    name: "Pager bot",
+    kind: "agent",
+    placeholderSeed: "a_pager",
+};
 
 const STEVE_WRITING: DocumentEditorUser = { name: "Steve", tone: "ocean" };
 const KIRILL_WRITING: DocumentEditorUser = { name: "Kirill", tone: "ember" };
@@ -74,7 +88,21 @@ const SPECIAL: Readonly<
         description: "How and when we ship each service",
         pending: true,
         revision: 5,
-        pendingPeople: [KIRILL, STEVE],
+        pendingPeople: [KIRILL, STEVE, JOY],
+    },
+    "Incident comms": {
+        id: "hb_incident",
+        description: "Who says what, where, while an incident is open",
+        pending: true,
+        revision: null,
+        pendingPeople: [KIRILL, JOY],
+    },
+    "Renewal playbook": {
+        id: "hb_renewal",
+        description: "Ninety days out: health check, champion, then the quote",
+        pending: true,
+        revision: 3,
+        pendingPeople: [PAGER],
     },
     "Code style": { id: "hb_style", alwaysInContext: true, revision: 3 },
     "On-call": { id: "hb_oncall", revision: 2 },
@@ -127,7 +155,7 @@ const SHELVES: readonly Shelf[] = [
         [
             ["Architecture", ["Service map", "Data ownership"]],
             ["Delivery", ["Code review", "Code style"]],
-            ["Reliability", ["Deploys", "On-call"]],
+            ["Reliability", ["Deploys", "On-call", "Incident comms"]],
             ["Security", ["Secrets"]],
         ],
     ],
@@ -269,11 +297,14 @@ const PAGE: HappyAgentHandbookPageProps = {
 /** The home, with its search typed into for real. */
 function Home(props: Partial<HappyAgentHandbookPageProps>) {
     const [search, setSearch] = useState(props.search ?? "");
+    const [agentDrafts, setAgentDrafts] = useState(props.agentDraftsOnly ?? false);
     return (
         <HappyAgentHandbookPage
             {...PAGE}
             selectedId={undefined}
             {...props}
+            agentDraftsOnly={agentDrafts}
+            onAgentDraftsOnlyChange={setAgentDrafts}
             onSearchChange={setSearch}
             search={search}
         />
@@ -291,7 +322,7 @@ function editorFor(
         alwaysInContext: false,
         revision: 5,
         pending: true,
-        pendingPeople: [KIRILL, STEVE],
+        pendingPeople: [KIRILL, STEVE, JOY],
         editedLabel: "edited 2 min ago",
         canEdit: true,
         canApply: true,
@@ -312,6 +343,14 @@ function editorFor(
 }
 
 const HISTORY_ROWS: readonly HappyAgentHandbookHistoryRow[] = [
+    {
+        kind: "session",
+        key: "s:49-49",
+        author: JOY,
+        forPerson: KIRILL,
+        when: "Today 18:52",
+        changes: 1,
+    },
     {
         kind: "session",
         key: "s:46-48",
@@ -373,7 +412,7 @@ const REVIEW_DEPLOYS: HappyAgentHandbookReviewEntry = {
     id: "hb_deploys",
     title: "Deploys",
     revision: 5,
-    contributors: [KIRILL, STEVE],
+    contributors: [KIRILL, STEVE, JOY],
     metadata: {
         kind: "ready",
         changes: [
@@ -548,6 +587,69 @@ function SettingsLink() {
     );
 }
 
+/** A page Joy made for Kirill, never applied, with Joy's session in its history. */
+function AgentPage() {
+    const window = useDocumentAlone(
+        "## During an incident\n\nPost updates in #incidents every 30 minutes, even when nothing changed.\n",
+        STEVE_WRITING,
+    );
+    return (
+        <FullScreenSpecimen
+            detail="A page Joy made for Kirill: it says so beside its state, its unapplied edits are Kirill's and Joy's, and its history keeps Joy's session apart from Kirill's typing, as “Joy edited for Kirill”."
+            label="Made by an agent"
+            number="15"
+            screen="15-agent-page-1280x792"
+            window={WINDOW}
+        >
+            <HappyAgentHandbookPage
+                {...PAGE}
+                editor={editorFor(window, {
+                    itemId: "hb_incident",
+                    title: "Incident comms",
+                    description: "Who says what, where, while an incident is open",
+                    revision: null,
+                    pendingPeople: [KIRILL, JOY],
+                    creator: JOY,
+                    creatorFor: KIRILL,
+                    historyOpen: true,
+                    editedLabel: "edited just now",
+                })}
+                history={{
+                    ...HISTORY,
+                    rows: [
+                        {
+                            kind: "session",
+                            key: "s:3-3",
+                            author: KIRILL,
+                            when: "Today 19:04",
+                            changes: 1,
+                        },
+                        {
+                            kind: "session",
+                            key: "s:1-2",
+                            author: JOY,
+                            forPerson: KIRILL,
+                            when: "Today 18:58–19:01",
+                            changes: 2,
+                        },
+                    ],
+                    expanded: new Map([
+                        [
+                            "s:1-2",
+                            {
+                                kind: "ready",
+                                before: "",
+                                after: "## During an incident\n\nPost updates in #incidents every 30 minutes.\n",
+                            } as const,
+                        ],
+                    ]),
+                    more: false,
+                }}
+            />
+        </FullScreenSpecimen>
+    );
+}
+
 function HomeSpecimens() {
     return (
         <>
@@ -628,6 +730,16 @@ function HomeSpecimens() {
                     topLevel
                 />
             </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Agent drafts lists every page an agent has unapplied edits in, so a reviewer finds what agents proposed: Joy's for Kirill beside people's, and a bot's working for nobody. Each shows whose edits wait."
+                label="Agent drafts"
+                number="14"
+                screen="14-agent-drafts-1280x792"
+                window={WINDOW}
+            >
+                <Home agentDraftsOnly />
+            </FullScreenSpecimen>
+            <AgentPage />
             <FullScreenSpecimen
                 detail="A refused write says why on the page until it is dismissed: here, deleting a folder that still holds pages."
                 label="Refused"

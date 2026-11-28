@@ -1,15 +1,17 @@
 import { useState } from "react";
+import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
 import type { MenuItem } from "../../Menu";
 import { MenuButton } from "../../MenuButton";
 import { TextField } from "../../TextField";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
-import { handbookNames } from "./handbookPresentation";
+import { HandbookFaces, handbookNames } from "./handbookPresentation";
 import {
     HANDBOOK_FOLDER_DEPTH_MAX,
     handbookDepth,
     handbookFolderIcon,
+    handbookAgentDraft,
     handbookSearch,
     type HandbookTree,
     type HappyAgentHandbookFolderView,
@@ -39,6 +41,9 @@ export interface HappyAgentHandbookHomeProps extends HappyAgentHandbookHomeActio
     readonly tree: HandbookTree;
     readonly search: string;
     readonly onSearchChange: (value: string) => void;
+    /** Only pages agents have unapplied edits in are listed. */
+    readonly agentDraftsOnly: boolean;
+    readonly onAgentDraftsOnlyChange: (value: boolean) => void;
     /** Folders shown open when the home first draws; the reader opens and closes the rest. */
     readonly defaultExpandedIds?: readonly string[];
 }
@@ -62,22 +67,36 @@ export function HappyAgentHandbookHome(props: HappyAgentHandbookHomeProps) {
         });
     const categories = props.tree.children.get(null) ?? [];
     const unfiled = props.tree.items.get(null) ?? [];
-    const searching = props.search.trim().length > 0;
+    const searching = props.search.trim().length > 0 || props.agentDraftsOnly;
+    const agentDrafts = [...props.tree.items.values()].flat().filter(handbookAgentDraft).length;
     const empty = categories.length === 0 && unfiled.length === 0;
     return (
         <div className="happy-handbook-home" data-happy-desktop-ui="handbook-home">
             {empty ? null : (
-                <TextField
-                    aria-label="Search the handbook"
-                    className="happy-handbook-home__search"
-                    data-testid="happy-handbook-search"
-                    fullWidth
-                    leadingIcon="search"
-                    onValueChange={props.onSearchChange}
-                    placeholder="Search the handbook…"
-                    type="search"
-                    value={props.search}
-                />
+                <div className="happy-handbook-home__search-row">
+                    <TextField
+                        aria-label="Search the handbook"
+                        className="happy-handbook-home__search"
+                        data-testid="happy-handbook-search"
+                        fullWidth
+                        leadingIcon="search"
+                        onValueChange={props.onSearchChange}
+                        placeholder="Search the handbook…"
+                        type="search"
+                        value={props.search}
+                    />
+                    {agentDrafts > 0 || props.agentDraftsOnly ? (
+                        <Button
+                            aria-pressed={props.agentDraftsOnly}
+                            data-testid="happy-handbook-agent-drafts"
+                            icon="spark"
+                            onClick={() => props.onAgentDraftsOnlyChange(!props.agentDraftsOnly)}
+                            variant={props.agentDraftsOnly ? "primary" : "secondary"}
+                        >
+                            {`Agent drafts (${String(agentDrafts)})`}
+                        </Button>
+                    ) : null}
+                </div>
             )}
             {empty ? (
                 <EmptyState
@@ -400,6 +419,7 @@ function ItemRow(props: {
                             size={12}
                         />
                     ) : null}
+                    {item.pending ? <HandbookFaces people={item.pendingPeople} /> : null}
                     {item.pending ? (
                         <span
                             aria-label={
@@ -418,14 +438,25 @@ function ItemRow(props: {
 }
 
 function SearchResults(props: HappyAgentHandbookHomeProps) {
-    const results = handbookSearch(props.tree, props.search);
+    const results = handbookSearch(props.tree, props.search, props.agentDraftsOnly);
+    const query = props.search.trim();
     if (results.length === 0)
         return (
             <EmptyState
-                description="Search looks at titles, descriptions and folder names."
-                icon="search"
+                description={
+                    props.agentDraftsOnly
+                        ? "Agents' unapplied edits show here until someone applies or discards them."
+                        : "Search looks at titles, descriptions and folder names."
+                }
+                icon={props.agentDraftsOnly ? "spark" : "search"}
                 size="panel"
-                title={`Nothing matches “${props.search.trim()}”`}
+                title={
+                    query.length === 0
+                        ? "No agent drafts waiting"
+                        : props.agentDraftsOnly
+                          ? `No agent drafts match “${query}”`
+                          : `Nothing matches “${query}”`
+                }
             />
         );
     return (
@@ -465,6 +496,11 @@ function SearchResults(props: HappyAgentHandbookHomeProps) {
                                 </span>
                             )}
                         </span>
+                        {item.pending ? (
+                            <span className="happy-handbook-result__people">
+                                <HandbookFaces people={item.pendingPeople} />
+                            </span>
+                        ) : null}
                     </button>
                 </li>
             ))}

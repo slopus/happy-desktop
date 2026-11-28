@@ -975,6 +975,7 @@ export {
 } from "./pages/handbook/HappyAgentHandbookHistoryPanel";
 export {
     HandbookFaces,
+    handbookActorName,
     handbookNames,
     type HappyAgentHandbookComparisonView,
     type HappyAgentHandbookPerson,

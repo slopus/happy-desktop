@@ -148,17 +148,29 @@ export interface HandbookSearchResult {
     readonly path: readonly string[];
 }
 
+/** A page has unapplied edits an agent made, which a reviewer looks for. */
+export function handbookAgentDraft(item: HappyAgentHandbookListRow): boolean {
+    return item.pending && item.pendingPeople.some((person) => person.kind === "agent");
+}
+
 /**
  * Items whose title, description or folder path holds every word typed,
- * ignoring case. What the items say is not searched here.
+ * ignoring case; with `agentDrafts`, only those agents have unapplied edits
+ * in, and every one of them when nothing is typed. What the items say is not
+ * searched here.
  */
-export function handbookSearch(tree: HandbookTree, query: string): HandbookSearchResult[] {
+export function handbookSearch(
+    tree: HandbookTree,
+    query: string,
+    agentDrafts = false,
+): HandbookSearchResult[] {
     const words = query.toLocaleLowerCase().split(/\s+/u).filter(Boolean);
-    if (words.length === 0) return [];
+    if (words.length === 0 && !agentDrafts) return [];
     const results: HandbookSearchResult[] = [];
     for (const [folderId, items] of tree.items) {
         const path = handbookPath(tree, folderId);
         for (const item of items) {
+            if (agentDrafts && !handbookAgentDraft(item)) continue;
             const text = [item.title, item.description, ...path].join("\n").toLocaleLowerCase();
             if (words.every((word) => text.includes(word))) results.push({ item, path });
         }

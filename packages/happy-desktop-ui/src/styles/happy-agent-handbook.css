@@ -69,6 +69,23 @@
     padding: 16px var(--happy-content-gutter) 32px;
 }
 
+.happy-handbook-home__search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.happy-handbook-home__search-row > .happy-handbook-home__search {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.happy-handbook-result__people {
+    display: flex;
+    flex: none;
+    align-self: center;
+}
+
 .happy-handbook-home__grid {
     display: grid;
     /* At most three across: a column is never narrower than a third of the grid. */
@@ -286,6 +303,12 @@
 .happy-handbook-tree__row:hover .happy-handbook-tree__count,
 .happy-handbook-tree__row:focus-within .happy-handbook-tree__count {
     visibility: hidden;
+}
+
+.happy-handbook-editor__creator {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
 }
 
 .happy-handbook-tree__star {
@@ -668,6 +691,7 @@
 .happy-handbook-editor__meta {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     min-height: 20px;
 }
@@ -811,6 +835,10 @@
 }
 
 .happy-handbook-history__headline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
     font-size: 13px;
     font-weight: 600;
     line-height: 18px;

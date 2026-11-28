@@ -5618,6 +5618,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     onItemOpen={(itemId) => props.onHandbookOpen?.(active.id, itemId)}
                     {...(session.team ? { team: session.team() } : {})}
                     user={documentUserOf(surfaceCatalog)}
+                    workspace={session.workspace}
                 />
             );
         }

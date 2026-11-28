@@ -14,6 +14,7 @@ import { ScrollArea } from "../../Scrollbar";
 import { Switch } from "../../Switch";
 import {
     HandbookFaces,
+    handbookActorName,
     handbookNames,
     type HappyAgentHandbookPerson,
 } from "./handbookPresentation";
@@ -70,6 +71,9 @@ export interface HappyAgentHandbookEditorProps {
     readonly onApply: () => void;
     readonly onDiscard: () => void;
     readonly onRemove: () => void;
+    /** Who made the page: a person, or an agent for the person in `creatorFor`. */
+    readonly creator?: HappyAgentHandbookPerson;
+    readonly creatorFor?: HappyAgentHandbookPerson;
     /** Where the page is filed, from its category down; empty at the root. */
     readonly breadcrumb?: readonly string[];
     /** Back to the handbook's home, from the breadcrumb's first step. */
@@ -257,6 +261,14 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                                 {stateText(props)}
                             </span>
                             {props.pending ? <HandbookFaces people={props.pendingPeople} /> : null}
+                            {props.creator === undefined ? null : (
+                                <span
+                                    className="happy-handbook-editor__creator"
+                                    data-testid="happy-handbook-creator"
+                                >
+                                    Created by {handbookActorName(props.creator, props.creatorFor)}
+                                </span>
+                            )}
                         </div>
                         <Switch
                             checked={props.alwaysInContext}

@@ -35,6 +35,8 @@ export type HappyAgentHandbookHistoryRow =
           readonly key: string;
           /** The person who wrote, or how an agent or conversion is named. */
           readonly author: HappyAgentHandbookPerson;
+          /** The person an agent author wrote for, as "Joy edited for Kirill". */
+          readonly forPerson?: HappyAgentHandbookPerson;
           /** Its span, as "18:20–18:35". */
           readonly when: string;
           readonly changes: number;
@@ -188,7 +190,18 @@ function HistoryRow(props: {
                         <span className="happy-handbook-history__headline">
                             {row.kind === "revision"
                                 ? `Revision ${String(row.revision)}${row.current ? " · agents follow this" : ""}`
-                                : `${row.author.name} edited`}
+                                : row.forPerson === undefined
+                                  ? `${row.author.name} edited`
+                                  : `${row.author.name} edited for ${row.forPerson.name === "You" ? "you" : row.forPerson.name}`}
+                            {row.kind === "session" ? (
+                                <HandbookFaces
+                                    people={
+                                        row.forPerson === undefined
+                                            ? [row.author]
+                                            : [row.author, row.forPerson]
+                                    }
+                                />
+                            ) : null}
                         </span>
                         <span className="happy-handbook-history__detail">
                             {row.kind === "revision"

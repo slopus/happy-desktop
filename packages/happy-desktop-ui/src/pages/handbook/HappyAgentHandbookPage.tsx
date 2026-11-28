@@ -50,6 +50,9 @@ export interface HappyAgentHandbookPageProps {
     /** What the home's search box holds. */
     readonly search: string;
     readonly onSearchChange: (value: string) => void;
+    /** The home lists only pages agents have unapplied edits in. */
+    readonly agentDraftsOnly?: boolean;
+    readonly onAgentDraftsOnlyChange?: (value: boolean) => void;
     /** Folders the home shows open when it first draws. */
     readonly defaultExpandedIds?: readonly string[];
     readonly onItemSelect: (itemId: string) => void;
@@ -206,6 +209,10 @@ export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
                                 onItemCreate={props.onItemCreate}
                                 onItemSelect={props.onItemSelect}
                                 onSearchChange={props.onSearchChange}
+                                agentDraftsOnly={props.agentDraftsOnly ?? false}
+                                onAgentDraftsOnlyChange={
+                                    props.onAgentDraftsOnlyChange ?? (() => undefined)
+                                }
                                 search={props.search}
                                 tree={tree}
                             />
