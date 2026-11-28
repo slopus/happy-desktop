@@ -7,12 +7,11 @@
  * picture's, not the 4px grid's; the two cards and everything in them are on
  * the grid.
  *
- * The room is pinned to the window's bottom-right corner because that is
- * where the picture is cut off: the right couple's arm ends at the picture's
- * edge and both couples' legs at its bottom, behind the cards. The sky, the
- * wall line and the wall's card continue past the room's left and top edges,
- * so a window of another shape shows more sky rather than an edge of the
- * room.
+ * The room is pinned to the window's bottom-right corner: both couples' legs
+ * end below the window's bottom edge, behind the cards, and the party's card
+ * ends at its right edge. The sky, the wall line and the wall's card continue
+ * past the room's left and top edges, so a window of another shape shows more
+ * sky rather than an edge of the room.
  */
 
 .happy-welcome-party,
@@ -58,6 +57,11 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
+}
+
+/* The crowd stands in front of him. */
+.happy-welcome-party__crowd {
+    z-index: 5;
 }
 
 .happy-welcome-party__figure {
@@ -109,7 +113,7 @@
     position: absolute;
     z-index: 4;
     top: 21.2px;
-    left: 341.6px;
+    left: 111.6px;
     width: 168px;
     height: 534px;
     cursor: grab;
@@ -202,7 +206,7 @@
 
 .happy-welcome-party__say[data-line="thought"] {
     top: 64px;
-    left: -181.6px;
+    left: 196px;
     opacity: 1;
 }
 
@@ -224,7 +228,7 @@
 /* The hint sits still. Left alone for two seconds it bounces twice, once. */
 .happy-welcome-party__say[data-line="hint"] {
     top: 154px;
-    left: -181.6px;
+    left: 196px;
     animation: happy-welcome-party-nudge 520ms ease-in-out 2s 2;
     font-size: 17px;
     line-height: 22px;
@@ -254,9 +258,8 @@
 }
 
 /*
- * A card is 298px tall and shows its top 172px until it is raised: its name
- * and the headline of its selling point. It slides in front of the party's
- * legs; the party does not move for it.
+ * A card is 298px tall and shows its top 96px, its name, until it is raised.
+ * It slides in front of the party's legs; the party does not move for it.
  */
 .happy-welcome-party__card {
     position: absolute;
@@ -264,7 +267,7 @@
     bottom: 0;
     height: 298px;
     color: var(--onboarding-foreground);
-    transform: translateY(126px);
+    transform: translateY(202px);
     transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -325,7 +328,7 @@
 
 .happy-welcome-party__card-head {
     position: absolute;
-    top: 34px;
+    top: 24px;
     right: 32px;
     left: 32px;
     display: flex;
@@ -395,11 +398,12 @@
     top: 104px;
     right: 32px;
     left: 32px;
-    height: 126px;
+    height: 140px;
+    opacity: 0;
+    transition: opacity 300ms ease 150ms;
 }
 
-/* The lines under the headline and the dots wait for the card to come up. */
-.happy-welcome-party__card[data-raised] .happy-welcome-party__slide-copy,
+.happy-welcome-party__card[data-raised] .happy-welcome-party__slides,
 .happy-welcome-party__card[data-raised] .happy-welcome-party__dots {
     opacity: 1;
 }
@@ -429,7 +433,7 @@
     font-weight: 700;
     letter-spacing: -0.03em;
     line-height: 44px;
-    white-space: nowrap;
+    text-wrap: balance;
 }
 
 .happy-welcome-party__slide-copy {
@@ -439,8 +443,6 @@
     font-size: 18px;
     font-weight: 400;
     line-height: 28px;
-    opacity: 0;
-    transition: opacity 300ms ease 150ms;
 }
 
 .happy-welcome-party__card[data-side="local"] .happy-welcome-party__slide-copy {
@@ -523,7 +525,7 @@
     .happy-welcome-party__walker,
     .happy-welcome-party__body,
     .happy-welcome-party__card,
-    .happy-welcome-party__slide-copy,
+    .happy-welcome-party__slides,
     .happy-welcome-party__slide,
     .happy-welcome-party__dots,
     .happy-welcome-party__dot-mark {

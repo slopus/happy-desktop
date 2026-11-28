@@ -41,19 +41,19 @@ const cloud: WelcomePartySide = {
     onAction: noop,
     slides: [
         {
-            copy: ["Shared tasks, live documents"],
-            id: "together",
-            title: "Build together",
-        },
-        {
-            copy: ["Some maintain, all benefit", "Configure for your team's needs"],
+            copy: ["Set things up once, and the whole team works the same way."],
             id: "processes",
             title: "Your team's processes in one place",
         },
         {
-            copy: ["All keys in one place", "Secure yet not annoying"],
-            id: "secrets",
-            title: "Share secrets securely",
+            copy: ["Align, work on tasks, edit documents."],
+            id: "together",
+            title: "Work with your team and its AI agents together",
+        },
+        {
+            copy: ["Decide what every agent can see and do, and keep each one isolated."],
+            id: "permissions",
+            title: "Programmable permissions",
         },
     ],
     subtitle: "Your team and its agents, in one workspace",
@@ -92,7 +92,7 @@ export function WelcomePartyPage() {
             title="Welcome party"
         >
             <Specimen
-                detail="the room at its own size · he is by the wall, 40% of the room, with the wall's 298px card up · the party's card shows its top 172px, down to its headline · the hint under his thought bounces twice after two seconds and never again once he has been picked up"
+                detail="the room at its own size · he is by the wall, 40% of the room, with the wall's 298px card up · the party's card shows its top 96px, its name · the hint under his thought bounces twice after two seconds and never again once he has been picked up"
                 label="By the wall"
                 number="01"
                 stage="surface"
@@ -103,7 +103,7 @@ export function WelcomePartyPage() {
             </Specimen>
 
             <Specimen
-                detail="put down at the party, wholly on its side of the divider · he smiles, his thought is gone, and the party's card is up with its selling points turning every six seconds"
+                detail="put down at the party, wholly on its side of the divider and just behind the nearest dancer · he smiles, his thought is gone, and the party's card is up with its selling points turning every six seconds"
                 label="At the party"
                 number="02"
                 stage="surface"

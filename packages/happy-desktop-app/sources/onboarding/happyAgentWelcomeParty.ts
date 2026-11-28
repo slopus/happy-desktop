@@ -35,19 +35,19 @@ export const happyAgentWelcomePartyCloud: WelcomePartyWords = {
     actionLabel: "Connect to Happy Cloud",
     slides: [
         {
-            copy: ["Shared tasks, live documents"],
-            id: "together",
-            title: "Build together",
-        },
-        {
-            copy: ["Some maintain, all benefit", "Configure for your team's needs"],
+            copy: ["Set things up once, and the whole team works the same way."],
             id: "processes",
             title: "Your team's processes in one place",
         },
         {
-            copy: ["All keys in one place", "Secure yet not annoying"],
-            id: "secrets",
-            title: "Share secrets securely",
+            copy: ["Align, work on tasks, edit documents."],
+            id: "together",
+            title: "Work with your team and its AI agents together",
+        },
+        {
+            copy: ["Decide what every agent can see and do, and keep each one isolated."],
+            id: "permissions",
+            title: "Programmable permissions",
         },
     ],
     subtitle: "Your team and its agents, in one workspace",
