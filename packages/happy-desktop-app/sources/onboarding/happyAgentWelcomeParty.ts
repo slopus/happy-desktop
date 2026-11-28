@@ -62,6 +62,8 @@ export const happyAgentWelcomePartyCloud: WelcomePartyWords = {
 };
 
 export const happyAgentWelcomePartyStory: WelcomePartyStory = {
+    greeting: "hi y'all",
     hint: "drag me over →",
     thought: ["they don't know", "i shipped 5 features", "today"],
+    welcome: ["welcome to", "the party!"],
 };

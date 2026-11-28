@@ -68,8 +68,10 @@ const cloud: WelcomePartySide = {
 };
 
 const story: WelcomePartyStory = {
+    greeting: "hi y'all",
     hint: "drag me over →",
     thought: ["they don't know", "i shipped 5 features", "today"],
+    welcome: ["welcome to", "the party!"],
 };
 
 function WindowFrame(props: { children: ReactNode; height: number; width: number }) {
@@ -109,7 +111,7 @@ export function WelcomePartyPage() {
             </Specimen>
 
             <Specimen
-                detail="put down at the party, wholly on its side of the divider and just behind the nearest dancer · he smiles, his thought is gone, and the party's card is up with its selling points turning every six seconds"
+                detail="put down at the party, wholly on its side of the divider and just behind the nearest dancer · he smiles, his thought is gone, he has said hello and been welcomed, and the party's card is up with its selling points turning every six seconds"
                 label="At the party"
                 number="02"
                 stage="surface"

@@ -44,6 +44,10 @@ export interface WelcomePartyStory {
     readonly thought: readonly string[];
     /** The nudge under that thought, and what the figure itself is called. */
     readonly hint: string;
+    /** What he says on the way over, before he is put down. */
+    readonly greeting: string;
+    /** What the party answers once he is put down, a line per entry. */
+    readonly welcome: readonly string[];
 }
 
 export interface WelcomePartyProps {
@@ -80,6 +84,8 @@ const WALKER_WIDTH = 168;
 const ADVANCE_MS = 6000;
 /** A little past halfway he can see them, and smiles. */
 const SMILE_AT = 0.55;
+/** Close enough to say hello, still in the air. */
+const GREETING_AT = 0.8;
 /** One slow rock from side to side for about every 200px he is carried. */
 const STRIDE = 32;
 
@@ -122,6 +128,7 @@ function roomFit(element: HTMLDivElement) {
  * button. Pointing at the other half raises that card instead, which is only a
  * look: joining the party means carrying him there. He rocks a little while
  * carried and starts smiling on the way, and his thought goes with the frown.
+ * He says hello before he is put down, and the party answers once he is.
  * The party itself never moves; the cards slide up in front of its legs the
  * way the picture's edge crops them.
  *
@@ -219,6 +226,7 @@ export function WelcomeParty(props: WelcomePartyProps) {
             data-appearance="dark"
             data-backdrop="sky"
             data-dragging={drag ? "" : undefined}
+            data-greeting={progress > GREETING_AT ? "" : undefined}
             data-happy-desktop-ui="welcome-party"
             data-place={place}
             data-raised={raised}
@@ -322,6 +330,9 @@ export function WelcomeParty(props: WelcomePartyProps) {
                     <p aria-hidden="true" className="happy-welcome-party__say" data-line="hint">
                         {props.story.hint}
                     </p>
+                    <p className="happy-welcome-party__say" data-line="greeting">
+                        {props.story.greeting}
+                    </p>
                 </div>
 
                 {/*
@@ -338,6 +349,10 @@ export function WelcomeParty(props: WelcomePartyProps) {
                     <Figure flip left={585} name="couple2" top={465} />
                     <Figure left={903.6} name="couple1" top={128} />
                 </div>
+
+                <p className="happy-welcome-party__say" data-line="welcome">
+                    <Lines lines={props.story.welcome} />
+                </p>
 
                 <div aria-hidden="true" className="happy-welcome-party__divider" />
 

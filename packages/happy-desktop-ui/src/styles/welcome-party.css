@@ -244,6 +244,29 @@
     opacity: 0;
 }
 
+/* He says hello while still in the air. */
+.happy-welcome-party__say[data-line="greeting"] {
+    top: 40px;
+    left: 190px;
+    font-size: 26px;
+}
+
+.happy-welcome-party[data-greeting] .happy-welcome-party__say[data-line="greeting"] {
+    opacity: 1;
+}
+
+/* The party answers once he is put down, from the gap beside him, over the nearest dancer's head. */
+.happy-welcome-party__say[data-line="welcome"] {
+    z-index: 5;
+    top: 392px;
+    left: 776px;
+}
+
+.happy-welcome-party[data-place="cloud"] .happy-welcome-party__say[data-line="welcome"] {
+    opacity: 1;
+    transition: opacity 420ms ease 1200ms;
+}
+
 /* ---- The two halves ---------------------------------------------------- */
 
 /* Runs on above the room, with the sky. */
