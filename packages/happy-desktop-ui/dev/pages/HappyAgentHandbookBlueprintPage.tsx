@@ -49,6 +49,16 @@ const PAGER: HappyAgentHandbookPerson = {
     placeholderSeed: "a_pager",
 };
 
+/** Steve, as the app names the reader. */
+const YOU: HappyAgentHandbookPerson = { ...STEVE, name: "You" };
+
+/** Steve's own Joy, who writes in his private handbook for him. */
+const JOY_STEVE: HappyAgentHandbookPerson = {
+    ...JOY,
+    id: "a_joy_steve",
+    placeholderSeed: "a_joy_steve",
+};
+
 const STEVE_WRITING: DocumentEditorUser = { name: "Steve", tone: "ocean" };
 const KIRILL_WRITING: DocumentEditorUser = { name: "Kirill", tone: "ember" };
 
@@ -228,6 +238,9 @@ const SHELVES: readonly Shelf[] = [
 
 const slug = (value: string): string => value.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "-");
 
+const PRIVATE = "hf_private";
+const PRIVATE_NOTES = "hf_private-notes";
+
 /** The fixture's folders and pages, with Deploys, Code style and Release notes in their places. */
 const LIBRARY = ((): {
     folders: HappyAgentHandbookFolderView[];
@@ -258,6 +271,46 @@ const LIBRARY = ((): {
         folders.push({ id, parentId: null, name, icon });
         for (const child of children) file(child, id, `${name}-${child[0]}`);
     }
+    // The reader's private folder: only they and their agents see it.
+    folders.push(
+        { id: PRIVATE, parentId: null, name: "Private", icon: "lock", private: true },
+        { id: PRIVATE_NOTES, parentId: PRIVATE, name: "Notes", icon: null, private: true },
+    );
+    items.push(
+        {
+            id: "hb_private_checklist",
+            title: "My review checklist",
+            description: "What I check before I approve a pull request",
+            folderId: PRIVATE_NOTES,
+            alwaysInContext: false,
+            pending: true,
+            revision: 2,
+            pendingPeople: [STEVE, JOY_STEVE],
+            private: true,
+        },
+        {
+            id: "hb_private_priorities",
+            title: "Weekly priorities",
+            description: "",
+            folderId: PRIVATE_NOTES,
+            alwaysInContext: false,
+            pending: false,
+            revision: 3,
+            pendingPeople: [],
+            private: true,
+        },
+        {
+            id: "hb_private_prefs",
+            title: "How I like to work",
+            description: "Short answers, links over pastes, no meetings before ten",
+            folderId: PRIVATE,
+            alwaysInContext: true,
+            pending: false,
+            revision: 1,
+            pendingPeople: [],
+            private: true,
+        },
+    );
     items.push({
         id: "hb_instructions",
         title: "Instructions",
@@ -650,11 +703,101 @@ function AgentPage() {
     );
 }
 
+const CHECKLIST = `## Before I approve
+
+- The description says why, not only what.
+- Every new endpoint has a test that calls it.
+- Nothing logs a token, even at debug level.
+`;
+
+/** Steve's private checklist, as Steve or as a member who can't edit the team's handbook. */
+function PrivatePage(props: { readonly plain?: boolean }) {
+    const window = useDocumentAlone(CHECKLIST, STEVE_WRITING);
+    const plain = props.plain === true;
+    return (
+        <FullScreenSpecimen
+            detail={
+                plain
+                    ? "A plain member, without handbook.edit or handbook.apply, in their own private folder: everything works here, edit, Move, Apply and Remove, while the team's pages still read only and the header offers no New page, New folder or Apply all."
+                    : "A private page: the lock leads its breadcrumb and “Private” heads its state. Its history keeps Steve's typing apart from what his own Joy wrote for him; only Steve applies it, with Apply private."
+            }
+            label={plain ? "Private, as a plain member" : "Private page"}
+            number={plain ? "17" : "16"}
+            screen={plain ? "17-private-plain-member-1280x792" : "16-private-page-1280x792"}
+            window={WINDOW}
+        >
+            <HappyAgentHandbookPage
+                {...PAGE}
+                {...(plain ? { canEdit: false, canApply: false } : {})}
+                selectedId="hb_private_checklist"
+                editor={editorFor(window, {
+                    itemId: "hb_private_checklist",
+                    title: "My review checklist",
+                    description: "What I check before I approve a pull request",
+                    revision: 2,
+                    pendingPeople: [STEVE, JOY_STEVE],
+                    private: true,
+                    breadcrumb: ["Private", "Notes"],
+                    historyOpen: !plain,
+                    editedLabel: "edited 4 min ago",
+                })}
+                {...(plain
+                    ? {}
+                    : {
+                          history: {
+                              ...HISTORY,
+                              rows: [
+                                  {
+                                      kind: "session",
+                                      key: "s:9-9",
+                                      author: JOY_STEVE,
+                                      forPerson: YOU,
+                                      when: "Today 18:56",
+                                      changes: 1,
+                                  },
+                                  {
+                                      kind: "session",
+                                      key: "s:6-8",
+                                      author: STEVE,
+                                      when: "Today 18:31–18:40",
+                                      changes: 3,
+                                  },
+                                  {
+                                      kind: "revision",
+                                      key: "r:2",
+                                      revision: 2,
+                                      appliedBy: STEVE,
+                                      when: "Nov 24, 09:12",
+                                      contributors: [STEVE],
+                                      current: true,
+                                  },
+                              ],
+                              expanded: new Map([
+                                  [
+                                      "s:9-9",
+                                      {
+                                          kind: "ready",
+                                          before: CHECKLIST.replace(
+                                              "\n- Nothing logs a token, even at debug level.",
+                                              "",
+                                          ),
+                                          after: CHECKLIST,
+                                      } as const,
+                                  ],
+                              ]),
+                              more: false,
+                          },
+                      })}
+            />
+        </FullScreenSpecimen>
+    );
+}
+
 function HomeSpecimens() {
     return (
         <>
             <FullScreenSpecimen
-                detail="Nine categories as tiles, three across: each with its icon, name and page count, then a small tree of its folders with their counts. Customer Success is open in place to its own folders; Instructions, filed nowhere, closes the grid in an unnamed tile. Hover a folder for its menu."
+                detail="The reader's Private folder leads, with its lock and who reads it, then nine categories as tiles, three across: each with its icon, name and page count, then a small tree of its folders with their counts. Customer Success is open in place to its own folders; Instructions, filed nowhere, closes the grid in an unnamed tile. Hover a folder for its menu."
                 label="Home"
                 number="09"
                 screen="09-home-1280x792"
@@ -740,6 +883,37 @@ function HomeSpecimens() {
                 <Home agentDraftsOnly />
             </FullScreenSpecimen>
             <AgentPage />
+            <PrivatePage />
+            <PrivatePage plain />
+            <FullScreenSpecimen
+                detail="Search covers the team's pages and the reader's private ones together; a private result wears the lock."
+                label="Search, private and team"
+                number="10b"
+                screen="10b-search-private-1280x792"
+                window={WINDOW}
+            >
+                <Home search="review" />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Move to… for a private page: its own private folders are offered, and every team folder, and the top level, are marked “Private pages stay private”."
+                label="Move a private page"
+                number="18"
+                screen="18-move-private-1280x792"
+                window={WINDOW}
+            >
+                <HappyAgentHandbookMovePicker
+                    current={PRIVATE_NOTES}
+                    onClose={noop}
+                    onMove={noop}
+                    target={{
+                        kind: "item",
+                        id: "hb_private_checklist",
+                        title: "My review checklist",
+                        private: true,
+                    }}
+                    tree={TREE}
+                />
+            </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A refused write says why on the page until it is dismissed: here, deleting a folder that still holds pages."
                 label="Refused"

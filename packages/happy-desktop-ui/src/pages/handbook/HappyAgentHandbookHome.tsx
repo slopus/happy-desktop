@@ -9,9 +9,10 @@ import { Ionicon } from "../../vectorIcons/VectorIcon";
 import { HandbookFaces, handbookNames } from "./handbookPresentation";
 import {
     HANDBOOK_FOLDER_DEPTH_MAX,
+    handbookCategoryIcon,
     handbookDepth,
-    handbookFolderIcon,
     handbookAgentDraft,
+    handbookPrivateRoot,
     handbookSearch,
     type HandbookTree,
     type HappyAgentHandbookFolderView,
@@ -28,6 +29,7 @@ const FOLDER_MOVE = "move";
 const FOLDER_DELETE = "delete";
 
 export interface HappyAgentHandbookHomeActions {
+    /** May organize the team's folders; in the private tree the reader always may. */
     readonly canEdit: boolean;
     readonly onItemSelect: (itemId: string) => void;
     readonly onItemCreate: (folderId: string | null) => void;
@@ -152,10 +154,15 @@ export function HappyAgentHandbookHome(props: HappyAgentHandbookHomeProps) {
     );
 }
 
+/** The reader may organize this folder: theirs when private, otherwise with `canEdit`. */
+function organizable(actions: HappyAgentHandbookHomeActions, folder: HappyAgentHandbookFolderView) {
+    return folder.private === true || actions.canEdit;
+}
+
 function folderMenu(tree: HandbookTree, folder: HappyAgentHandbookFolderView): readonly MenuItem[] {
     const deepest = handbookDepth(tree, folder.id) >= HANDBOOK_FOLDER_DEPTH_MAX;
     const empty = (tree.counts.get(folder.id) ?? 0) === 0 && !tree.children.get(folder.id)?.length;
-    return [
+    const made: MenuItem[] = [
         { kind: "item", id: PAGE_HERE, label: "New page", icon: "plus" },
         ...(deepest
             ? []
@@ -167,6 +174,11 @@ function folderMenu(tree: HandbookTree, folder: HappyAgentHandbookFolderView): r
                       icon: "folder" as const,
                   },
               ]),
+    ];
+    // The private folder itself stays where and what it is.
+    if (handbookPrivateRoot(folder)) return made;
+    return [
+        ...made,
         { kind: "separator" },
         {
             kind: "item",
@@ -230,21 +242,30 @@ function Tile(props: {
     const rows = subfolders.length + items.length;
     const shown = all ? rows : Math.min(rows, TILE_ROWS);
     const count = folder === null ? items.length : (props.tree.counts.get(folder.id) ?? 0);
+    const privateRoot = folder !== null && handbookPrivateRoot(folder);
     return (
         <section
             aria-label={folder?.name ?? "Pages in no folder"}
             className="happy-handbook-tile"
             data-happy-desktop-ui="handbook-tile"
+            data-private={privateRoot ? "true" : undefined}
             data-testid="happy-handbook-tile"
         >
             {folder === null ? null : (
                 <header className="happy-handbook-tile__header">
                     <Ionicon
                         className="happy-handbook-tile__icon"
-                        name={handbookFolderIcon(folder.icon)}
+                        name={handbookCategoryIcon(folder)}
                         size={16}
                     />
-                    <h2 className="happy-handbook-tile__name">{folder.name}</h2>
+                    <h2 className="happy-handbook-tile__name">
+                        {folder.name}
+                        {privateRoot ? (
+                            <span className="happy-handbook-tile__caption">
+                                Only you and your agents
+                            </span>
+                        ) : null}
+                    </h2>
                     {/* The same slot as its rows' counts, so every count stands in one column. */}
                     <span className="happy-handbook-tree__trailing">
                         <span
@@ -253,7 +274,7 @@ function Tile(props: {
                         >
                             {count}
                         </span>
-                        {props.actions.canEdit ? (
+                        {organizable(props.actions, folder) ? (
                             <FolderMenu actions={props.actions} folder={folder} tree={props.tree} />
                         ) : null}
                     </span>
@@ -343,7 +364,7 @@ function FolderRow(props: {
                     <span className="happy-handbook-tree__count">
                         {props.tree.counts.get(folder.id) ?? 0}
                     </span>
-                    {props.actions.canEdit ? (
+                    {organizable(props.actions, folder) ? (
                         <FolderMenu actions={props.actions} folder={folder} tree={props.tree} />
                     ) : null}
                 </span>
@@ -477,6 +498,14 @@ function SearchResults(props: HappyAgentHandbookHomeProps) {
                         <span className="happy-handbook-result__text">
                             <span className="happy-handbook-result__title">
                                 {item.title.length === 0 ? "Untitled" : item.title}
+                                {item.private === true ? (
+                                    <Icon
+                                        aria-label="Private"
+                                        className="happy-handbook-result__lock"
+                                        name="lock"
+                                        size={12}
+                                    />
+                                ) : null}
                                 {item.pending ? (
                                     <span
                                         aria-label="Unapplied changes"

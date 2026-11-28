@@ -18,6 +18,7 @@ import type {
     HappyAgentWorkspaceStore,
     Loadable,
 } from "happy-desktop-state";
+import { happyAgentHandbookAccessOf } from "happy-desktop-state";
 import {
     HappyAgentHandbookPage,
     handbookPath,
@@ -178,6 +179,7 @@ export function HappyAgentHandbookSurface(props: {
         parentId: folder.parentId,
         name: folder.name,
         icon: folder.icon,
+        private: folder.private,
     }));
     const items = snapshot.items.map((item) => ({
         id: item.id,
@@ -188,6 +190,7 @@ export function HappyAgentHandbookSurface(props: {
         pending: item.pending,
         revision: item.applied?.revision ?? null,
         pendingPeople: editors(item.pendingUserIds, item.pendingAgentIds),
+        private: item.private,
     }));
     const tree = handbookTreeOf(folders, items);
     const draftStore = selected ? handbook.draft(selected.id) : DRAFT_NONE;
@@ -201,6 +204,8 @@ export function HappyAgentHandbookSurface(props: {
     );
     const canEdit = snapshot.access.edit;
     const canApply = snapshot.access.apply;
+    // In the reader's private tree every tool is theirs, whatever their role.
+    const pageAccess = happyAgentHandbookAccessOf(snapshot.access, selected);
 
     const editor = ((): HappyAgentHandbookEditorProps | undefined => {
         if (!selected) return undefined;
@@ -239,8 +244,9 @@ export function HappyAgentHandbookSurface(props: {
                   : { creator: personOf(team, selected.createdBy) }),
             editedLabel: `edited ${localAgoTime(selected.updatedAt, now)}`,
             ...(edit?.error === undefined ? {} : { metadataError: edit.error.message }),
-            canEdit,
-            canApply,
+            canEdit: pageAccess.edit,
+            canApply: pageAccess.apply,
+            private: selected.private,
             content,
             historyOpen: snapshot.historyOpen,
             onTitleChange: (value) => handbook.titleUpdate(itemId, value),
@@ -310,7 +316,7 @@ export function HappyAgentHandbookSurface(props: {
             ...(history.restoreError === undefined
                 ? {}
                 : { restoreError: history.restoreError.message }),
-            canEdit,
+            canEdit: pageAccess.edit,
             onToggle: historyStore.entryToggle,
             onRestore: historyStore.entryRestore,
             onMore: historyStore.sessionsMore,
@@ -400,12 +406,18 @@ export function HappyAgentHandbookSurface(props: {
                       kind: "item" as const,
                       id: item.id,
                       title: snapshot.edits.get(item.id)?.title ?? item.title,
+                      private: item.private,
                   },
                   current: item.folderId,
               }
             : folder
               ? {
-                    target: { kind: "folder" as const, id: folder.id, title: folder.name },
+                    target: {
+                        kind: "folder" as const,
+                        id: folder.id,
+                        title: folder.name,
+                        private: folder.private,
+                    },
                     current: folder.parentId,
                 }
               : undefined;
@@ -433,9 +445,11 @@ export function HappyAgentHandbookSurface(props: {
             {...(historyPanel ? { history: historyPanel } : {})}
             items={items}
             {...(move ? { move } : {})}
-            onApplyAll={() =>
+            onApplyAll={(tree) =>
                 handbook.reviewOpen(
-                    snapshot.items.filter((item) => item.pending).map((item) => item.id),
+                    snapshot.items
+                        .filter((item) => item.pending && item.private === (tree === "private"))
+                        .map((item) => item.id),
                 )
             }
             onFailureDismiss={handbook.failureDismiss}

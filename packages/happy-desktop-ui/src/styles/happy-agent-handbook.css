@@ -133,6 +133,14 @@
     white-space: nowrap;
 }
 
+/* The private folder says who reads it, in the muted voice beside its name. */
+.happy-handbook-tile__caption {
+    margin-inline-start: 8px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+}
+
 /* A category's count wears the header's weight; it hides for the menu as a row's does. */
 .happy-handbook-tile__header .happy-handbook-tile__count {
     opacity: 1;
@@ -303,6 +311,25 @@
 .happy-handbook-tree__row:hover .happy-handbook-tree__count,
 .happy-handbook-tree__row:focus-within .happy-handbook-tree__count {
     visibility: hidden;
+}
+
+.happy-handbook-editor__private {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 20px;
+    padding-inline: 8px;
+    border-radius: 10px;
+    background: var(--surface-high);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+.happy-handbook-result__lock,
+.happy-handbook-breadcrumb__lock {
+    color: var(--text-secondary);
 }
 
 .happy-handbook-editor__creator {

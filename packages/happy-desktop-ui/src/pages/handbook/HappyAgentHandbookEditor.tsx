@@ -74,6 +74,8 @@ export interface HappyAgentHandbookEditorProps {
     /** Who made the page: a person, or an agent for the person in `creatorFor`. */
     readonly creator?: HappyAgentHandbookPerson;
     readonly creatorFor?: HappyAgentHandbookPerson;
+    /** In the reader's private tree: only they and their agents read it. */
+    readonly private?: boolean;
     /** Where the page is filed, from its category down; empty at the root. */
     readonly breadcrumb?: readonly string[];
     /** Back to the handbook's home, from the breadcrumb's first step. */
@@ -178,6 +180,14 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                                                 name="chevron-right"
                                                 size={12}
                                             />
+                                            {/* A private page's first step is the reader's private folder. */}
+                                            {props.private === true && index === 0 ? (
+                                                <Icon
+                                                    className="happy-handbook-breadcrumb__lock"
+                                                    name="lock"
+                                                    size={12}
+                                                />
+                                            ) : null}
                                             {name}
                                         </li>
                                     ))}
@@ -250,6 +260,16 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                             value={props.description}
                         />
                         <div className="happy-handbook-editor__meta">
+                            {props.private === true ? (
+                                <span
+                                    className="happy-handbook-editor__private"
+                                    data-testid="happy-handbook-private"
+                                    title="Only you and your agents read this page"
+                                >
+                                    <Icon name="lock" size={12} />
+                                    Private
+                                </span>
+                            ) : null}
                             <span
                                 className="happy-handbook-editor__state"
                                 data-pending={props.pending ? "true" : "false"}

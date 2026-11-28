@@ -13,6 +13,8 @@ export interface HappyAgentHandbookFolderView {
     readonly name: string;
     /** An Ionicons name from `HANDBOOK_FOLDER_ICONS`; shown only on a category. */
     readonly icon: string | null;
+    /** In the reader's private tree, which only they and their agents see. */
+    readonly private?: boolean;
 }
 
 /** One item as the page lists it. */
@@ -28,6 +30,8 @@ export interface HappyAgentHandbookListRow {
     readonly revision: number | null;
     /** Whose edits are not applied yet. */
     readonly pendingPeople: readonly HappyAgentHandbookPerson[];
+    /** In the reader's private tree, which only they and their agents see. */
+    readonly private?: boolean;
 }
 
 /**
@@ -67,6 +71,16 @@ export function handbookFolderIcon(icon: string | null): IoniconName {
         : "folder-outline";
 }
 
+/** A category's glyph; the reader's private folder always wears the lock. */
+export function handbookCategoryIcon(folder: HappyAgentHandbookFolderView): IoniconName {
+    return folder.private === true ? "lock-closed-outline" : handbookFolderIcon(folder.icon);
+}
+
+/** The reader's private folder, which can't be renamed, moved, deleted or given another icon. */
+export function handbookPrivateRoot(folder: HappyAgentHandbookFolderView): boolean {
+    return folder.private === true && folder.parentId === null;
+}
+
 /** The handbook as a tree: each folder's subfolders and items, and every count, read once. */
 export interface HandbookTree {
     readonly folders: ReadonlyMap<string, HappyAgentHandbookFolderView>;
@@ -84,7 +98,12 @@ export function handbookTreeOf(
 ): HandbookTree {
     const byId = new Map(folders.map((folder) => [folder.id, folder]));
     const children = new Map<string | null, HappyAgentHandbookFolderView[]>();
-    for (const folder of folders) {
+    // The reader's private folder leads the categories.
+    const ordered = [
+        ...folders.filter(handbookPrivateRoot),
+        ...folders.filter((folder) => !handbookPrivateRoot(folder)),
+    ];
+    for (const folder of ordered) {
         // A folder whose parent is gone is shown as a category rather than lost.
         const parent =
             folder.parentId !== null && byId.has(folder.parentId) ? folder.parentId : null;

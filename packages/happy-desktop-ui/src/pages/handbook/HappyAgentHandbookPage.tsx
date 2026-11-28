@@ -65,8 +65,11 @@ export interface HappyAgentHandbookPageProps {
     readonly onFolderEdit: (folderId: string) => void;
     readonly onFolderMove: (folderId: string) => void;
     readonly onFolderDelete: (folderId: string) => void;
-    /** Opens one review of every page with unapplied changes. */
-    readonly onApplyAll: () => void;
+    /**
+     * Opens one review of every page with unapplied changes in one tree: the
+     * team's, or the reader's private one. One apply never holds both.
+     */
+    readonly onApplyAll: (tree: "team" | "private") => void;
     /** The open page. */
     readonly editor?: HappyAgentHandbookEditorProps;
     /** The open page's history, while it is open. */
@@ -94,12 +97,18 @@ export interface HappyAgentHandbookPageProps {
  * People write in the drafts together and nothing reaches agents until
  * someone applies it; Apply all reviews every unapplied page at once.
  * Folders are organization: making, renaming and moving them, and moving
- * pages between them, take effect at once. Without `handbook.edit` it reads
- * only; without `handbook.apply` nothing here can apply or remove.
+ * pages between them, take effect at once. Without `handbook.edit` the team's
+ * pages read only; without `handbook.apply` nothing there can apply or
+ * remove. The reader's private folder, first on the home, is theirs alone:
+ * every tool works in it whatever their role, and nothing moves in or out.
  */
 export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
     const tree = handbookTreeOf(props.folders, props.items);
     const pending = props.items.filter((item) => item.pending).length;
+    const privatePending = props.items.filter(
+        (item) => item.pending && item.private === true,
+    ).length;
+    const teamPending = pending - privatePending;
     const count = props.items.length;
     const open = props.editor;
     const back = (
@@ -134,14 +143,25 @@ export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
                 title="Handbook"
                 trailing={
                     <>
-                        {props.canApply && pending > 0 ? (
+                        {privatePending > 0 ? (
                             <Button
-                                data-testid="happy-handbook-apply-all"
-                                onClick={props.onApplyAll}
+                                data-testid="happy-handbook-apply-private"
+                                icon="lock"
+                                onClick={() => props.onApplyAll("private")}
                                 size="small"
                                 variant="secondary"
                             >
-                                {`Apply all (${String(pending)})`}
+                                {`Apply private (${String(privatePending)})`}
+                            </Button>
+                        ) : null}
+                        {props.canApply && teamPending > 0 ? (
+                            <Button
+                                data-testid="happy-handbook-apply-all"
+                                onClick={() => props.onApplyAll("team")}
+                                size="small"
+                                variant="secondary"
+                            >
+                                {`Apply all (${String(teamPending)})`}
                             </Button>
                         ) : null}
                         {props.canEdit && open === undefined ? (

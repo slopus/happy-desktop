@@ -5,8 +5,8 @@ import { Spinner } from "../../Spinner";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
 import {
     HANDBOOK_FOLDER_DEPTH_MAX,
+    handbookCategoryIcon,
     handbookDepth,
-    handbookFolderIcon,
     handbookHeight,
     handbookWithin,
     type HandbookTree,
@@ -17,8 +17,19 @@ export interface HappyAgentHandbookMovePickerProps {
     readonly tree: HandbookTree;
     /** What moves: a page, which may go anywhere, or a folder, which keeps within four levels. */
     readonly target:
-        | { readonly kind: "item"; readonly id: string; readonly title: string }
-        | { readonly kind: "folder"; readonly id: string; readonly title: string };
+        | {
+              readonly kind: "item";
+              readonly id: string;
+              readonly title: string;
+              /** In the reader's private tree, which it never leaves. */
+              readonly private?: boolean;
+          }
+        | {
+              readonly kind: "folder";
+              readonly id: string;
+              readonly title: string;
+              readonly private?: boolean;
+          };
     /** Where it is now; `null` for the root. */
     readonly current: string | null;
     /** The folder it is moving into while the server answers; `null` for the root. */
@@ -34,13 +45,16 @@ export interface HappyAgentHandbookMovePickerProps {
  * handbook's top level first. Picking one moves the page or folder there at
  * once; moving files a thing, it changes nothing agents are given. A folder
  * cannot go inside itself, nor anywhere it would end up more than four levels
- * deep, so those places are offered but cannot be picked.
+ * deep, so those places are offered but cannot be picked. Nothing crosses
+ * between the reader's private tree and the team's either way.
  */
 export function HappyAgentHandbookMovePicker(props: HappyAgentHandbookMovePickerProps) {
     const { tree, target } = props;
     const height = target.kind === "folder" ? handbookHeight(tree, target.id) : 0;
     const reason = (folderId: string | null): string | undefined => {
         if (folderId === props.current) return "Here now";
+        const privateThere = folderId !== null && tree.folders.get(folderId)?.private === true;
+        if (privateThere !== (target.private === true)) return "Private pages stay private";
         if (target.kind === "item" || folderId === null) return undefined;
         if (handbookWithin(tree, folderId, target.id)) return "Inside it";
         if (handbookDepth(tree, folderId) + height > HANDBOOK_FOLDER_DEPTH_MAX) return "Too deep";
@@ -59,7 +73,7 @@ export function HappyAgentHandbookMovePicker(props: HappyAgentHandbookMovePicker
         folderId: string | null,
         label: string,
         depth: number,
-        glyph: "folder" | "book" | { readonly category: string | null },
+        glyph: "folder" | "book" | { readonly category: HappyAgentHandbookFolderView },
     ) => {
         const why = reason(folderId);
         const moving = props.moving === folderId;
@@ -77,7 +91,7 @@ export function HappyAgentHandbookMovePicker(props: HappyAgentHandbookMovePicker
                     {typeof glyph === "string" ? (
                         <Icon name={glyph} size={14} />
                     ) : (
-                        <Ionicon name={handbookFolderIcon(glyph.category)} size={14} />
+                        <Ionicon name={handbookCategoryIcon(glyph.category)} size={14} />
                     )}
                     <span className="happy-handbook-move__label">{label}</span>
                     {moving ? (
@@ -117,7 +131,7 @@ export function HappyAgentHandbookMovePicker(props: HappyAgentHandbookMovePicker
                             folder.id,
                             folder.name,
                             depth,
-                            depth === 0 ? { category: folder.icon } : "folder",
+                            depth === 0 ? { category: folder } : "folder",
                         ),
                     )}
                 </ul>
