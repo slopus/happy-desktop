@@ -54,18 +54,29 @@ export interface HappyAgentHandbookApplied {
     readonly seq: number;
     readonly appliedBy: string;
     readonly appliedAt: number;
+    /** The Auto reviewer follows this revision now; false on an older server. */
+    readonly security: boolean;
 }
 
+/** The ceiling on the applied text of every security page together, the old security policy's. */
+export const HAPPY_AGENT_HANDBOOK_SECURITY_BYTES_MAX = 32_768;
+
 /**
- * One document of the team's handbook. Its title, description and whether it
- * is always in context are draft state like its text: they reach agents with
- * the next apply.
+ * One document of the team's handbook. Its title, description, whether it is
+ * always in context and whether it is a security page are draft state like
+ * its text: they reach agents, and the Auto reviewer, with the next apply.
  */
 export interface HappyAgentHandbookItem {
     readonly id: HappyAgentHandbookItemId;
     readonly title: string;
     readonly description: string;
     readonly alwaysInContext: boolean;
+    /**
+     * The draft makes it a security page, which the Auto reviewer follows once
+     * applied; `applied.security` says whether it follows it now. Never on a
+     * private item; false on an older server.
+     */
+    readonly security: boolean;
     /** Where it sorts in the list; presentation only. */
     readonly order: string;
     /** The folder it lives in; `null` for the root. Moving it takes effect at once. */
@@ -113,6 +124,8 @@ export interface HappyAgentHandbookRevision {
     readonly title: string;
     readonly description: string;
     readonly alwaysInContext: boolean;
+    /** The Auto reviewer followed it while it was applied; false on an older server. */
+    readonly security: boolean;
     readonly appliedBy: string;
     readonly appliedAt: number;
     /** Whose edits it published, the people agents wrote for included. */
@@ -147,6 +160,11 @@ export interface HappyAgentHandbookAccess {
     readonly edit: boolean;
     /** Apply and remove items (`handbook.apply`). */
     readonly apply: boolean;
+    /**
+     * Make an item a security page or not, and apply or remove one, on top of
+     * `edit` or `apply` (`policy.edit`, owners only).
+     */
+    readonly security: boolean;
 }
 
 /**
@@ -161,7 +179,38 @@ export function happyAgentHandbookAccessOf(
     return entry?.private === true ? HANDBOOK_ACCESS_ALL : access;
 }
 
-const HANDBOOK_ACCESS_ALL: HappyAgentHandbookAccess = { edit: true, apply: true };
+// A private item is never a security page, so nothing in the private tree needs `security`.
+const HANDBOOK_ACCESS_ALL: HappyAgentHandbookAccess = { edit: true, apply: true, security: false };
+
+/**
+ * Whether applying or removing the item needs `security` too: its draft or
+ * the revision agents follow is a security page.
+ */
+export function happyAgentHandbookSecurityHeld(item: HappyAgentHandbookItem): boolean {
+    return item.security || item.applied?.security === true;
+}
+
+/** Whether the reader may apply and remove the item: `apply`, and `security` for a security page. */
+export function happyAgentHandbookApplicable(
+    access: HappyAgentHandbookAccess,
+    item: HappyAgentHandbookItem,
+): boolean {
+    const granted = happyAgentHandbookAccessOf(access, item);
+    return granted.apply && (granted.security || !happyAgentHandbookSecurityHeld(item));
+}
+
+/**
+ * Why the reader can't make the item a security page or stop it being one;
+ * undefined when they can. A private item never is one, and only an owner
+ * changes it.
+ */
+export function happyAgentHandbookSecurityLocked(
+    access: HappyAgentHandbookAccess,
+    item: HappyAgentHandbookItem,
+): "private" | "owner" | undefined {
+    if (item.private) return "private";
+    return access.edit && access.security ? undefined : "owner";
+}
 
 /** The reader's private root: it can't be renamed, moved, deleted or given another icon. */
 export function happyAgentHandbookPrivateRoot(folder: HappyAgentHandbookFolder): boolean {
@@ -173,6 +222,7 @@ export interface HappyAgentHandbookMetadataEdit {
     readonly title?: string;
     readonly description?: string;
     readonly alwaysInContext?: boolean;
+    readonly security?: boolean;
     /** A change is on its way. */
     readonly saving: boolean;
     /** Why the server refused the last one; the typed value stays to be tried again. */
@@ -183,7 +233,8 @@ export interface HappyAgentHandbookMetadataEdit {
 export type HappyAgentHandbookMetadataChange =
     | { readonly field: "title"; readonly from: string; readonly to: string }
     | { readonly field: "description"; readonly from: string; readonly to: string }
-    | { readonly field: "alwaysInContext"; readonly from: boolean; readonly to: boolean };
+    | { readonly field: "alwaysInContext"; readonly from: boolean; readonly to: boolean }
+    | { readonly field: "security"; readonly from: boolean; readonly to: boolean };
 
 /** One item in an apply review, as it stood when the review opened. */
 export interface HappyAgentHandbookReviewItem {
@@ -217,6 +268,11 @@ export interface HappyAgentHandbookReviewItem {
 /** The apply review sheet, while it is open. */
 export interface HappyAgentHandbookReview {
     readonly items: readonly HappyAgentHandbookReviewItem[];
+    /**
+     * Security pages asked for that the reader may apply nothing else stops,
+     * left out because only an owner applies them.
+     */
+    readonly withheld: readonly HappyAgentHandbookItemId[];
     readonly note: string;
     readonly applying: boolean;
     /** Why the apply was refused, or did not reach the server. */
@@ -267,6 +323,12 @@ export interface HappyAgentHandbookSnapshot {
     /** The home lists only pages with agents' unapplied edits, which reviewers look for. */
     readonly agentDraftsOnly: boolean;
     readonly access: HappyAgentHandbookAccess;
+    /**
+     * The server keeps its security policy as security pages: items take
+     * `security`, and the Auto reviewer follows them
+     * (`capabilities.handbookSecurity`). An older server has neither.
+     */
+    readonly securityPages: boolean;
     /** The reader's own user ID, once known. */
     readonly viewerId: string | null;
     /** Metadata typed here and not confirmed yet, by item. */
@@ -297,6 +359,11 @@ export interface HappyAgentHandbookStore {
     titleUpdate(itemId: HappyAgentHandbookItemId, value: string): void;
     descriptionUpdate(itemId: HappyAgentHandbookItemId, value: string): void;
     alwaysInContextUpdate(itemId: HappyAgentHandbookItemId, value: boolean): void;
+    /**
+     * Makes the item a security page, or stops it being one, from the next
+     * apply. Only an owner may, and never on a private item.
+     */
+    securityUpdate(itemId: HappyAgentHandbookItemId, value: boolean): void;
     /**
      * Resets the item's draft to what agents follow, written as a new change.
      * A refusal stands in `failure`.
@@ -379,6 +446,8 @@ export type HappyAgentHandbookHistoryEntry =
           readonly kind: "revision";
           readonly key: string;
           readonly revision: HappyAgentHandbookRevision;
+          /** Whether the revision before it was a security page; `null` for the first read. */
+          readonly securityBefore: boolean | null;
       }
     | {
           readonly kind: "session";

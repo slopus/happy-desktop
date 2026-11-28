@@ -19,6 +19,18 @@ import {
     type HappyAgentHandbookPerson,
 } from "./handbookPresentation";
 
+/**
+ * "Security document": the Auto reviewer follows the page once it is applied.
+ * A private page never is one, and only an owner (`policy.edit`) changes it.
+ */
+export interface HappyAgentHandbookSecurityControl {
+    /** The draft's value, which the next apply publishes. */
+    readonly value: boolean;
+    /** Why the reader can't change it; absent when they can. */
+    readonly locked?: "private" | "owner";
+    readonly onChange: (value: boolean) => void;
+}
+
 /** Whether what was written here has reached the server. */
 export type HappyAgentHandbookDraftSync = "saved" | "saving" | "offline";
 
@@ -60,6 +72,13 @@ export interface HappyAgentHandbookEditorProps {
     readonly canEdit: boolean;
     /** May apply and remove (`handbook.apply`); without it those controls are absent. */
     readonly canApply: boolean;
+    /** On a server whose Auto reviewer follows security pages; absent elsewhere. */
+    readonly security?: HappyAgentHandbookSecurityControl;
+    /**
+     * A security document the reader can't apply or remove, whatever `canApply`
+     * says: only an owner can. Its draft stays theirs to edit.
+     */
+    readonly ownerApplies?: boolean;
     readonly content: HappyAgentHandbookEditorContent;
     readonly historyOpen: boolean;
     /** Puts the caret in the title whenever it changes, as for an item just made. */
@@ -90,6 +109,12 @@ const SYNC_LABELS = {
     offline: "Offline · kept here until the connection is back",
 } as const satisfies Record<HappyAgentHandbookDraftSync, string>;
 
+const SECURITY_DESCRIPTIONS = {
+    open: "The Auto reviewer follows it when it decides whether an agent's action is allowed.",
+    private: "Private pages can't be security documents.",
+    owner: "The Auto reviewer follows it when it decides whether an agent's action is allowed. Only an owner can change this.",
+} as const;
+
 const DISCARD = "discard";
 const MOVE = "move";
 const REMOVE = "remove";
@@ -104,14 +129,17 @@ function stateText(props: HappyAgentHandbookEditorProps): string {
 
 /**
  * HappyAgentHandbookEditor — one handbook item: its title and description,
- * typed in place; whether it is always in agents' context; then its draft,
+ * typed in place; whether it is always in agents' context, and whether the
+ * Auto reviewer follows it as a security document; then its draft,
  * written by everyone at once with each person's caret. There is no Save: the
  * footer says only whether what was written here has reached the server.
  *
  * Nothing here changes what agents follow. The header says whether the draft
  * is applied, and Apply opens the review that publishes it. Without
  * `handbook.edit` every field reads only; without `handbook.apply` Apply and
- * Remove are absent.
+ * Remove are absent. A security document is an owner's to apply or remove;
+ * anyone else who may edit it writes its draft, and the page says an owner
+ * applies it.
  */
 export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
     const content = props.content;
@@ -129,7 +157,7 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                   },
               ]
             : []),
-        ...(props.canApply
+        ...(props.canApply && props.ownerApplies !== true
             ? [
                   {
                       kind: "item" as const,
@@ -219,7 +247,12 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                                 {props.canApply ? (
                                     <Button
                                         data-testid="happy-handbook-apply"
-                                        disabled={!props.pending}
+                                        disabled={!props.pending || props.ownerApplies === true}
+                                        {...(props.ownerApplies === true
+                                            ? {
+                                                  title: "Only an owner can apply a security document",
+                                              }
+                                            : {})}
                                         onClick={props.onApply}
                                         size="small"
                                         variant="primary"
@@ -299,6 +332,24 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                             onChange={props.onAlwaysInContextChange}
                             size="small"
                         />
+                        {props.security === undefined ? null : (
+                            <Switch
+                                checked={props.security.value}
+                                data-testid="happy-handbook-security"
+                                description={SECURITY_DESCRIPTIONS[props.security.locked ?? "open"]}
+                                disabled={!props.canEdit || props.security.locked !== undefined}
+                                label="Security document"
+                                onChange={props.security.onChange}
+                                size="small"
+                            />
+                        )}
+                        {props.canEdit && props.ownerApplies === true ? (
+                            <Banner tone="neutral" icon="shield">
+                                {props.security?.value === false
+                                    ? "The Auto reviewer follows this page until an owner applies it as an ordinary page. You can edit its draft; an owner applies or removes it."
+                                    : "This is a security document. You can edit its draft; an owner applies or removes it."}
+                            </Banner>
+                        ) : null}
                         {props.canEdit ? null : (
                             <Banner tone="neutral" icon="lock">
                                 You can read the handbook. Editing it needs the handbook editing

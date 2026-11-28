@@ -20,13 +20,14 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-function setup() {
+function setup(options: { readonly securityPages?: boolean } = {}) {
     const cluster = fakeHandbookClusterCreate();
     const sync = happyAgentSyncCreate();
     const handbook = happyAgentHandbookStoreCreate({
         request: cluster.request,
         sync: sync.source,
         selfUserId: async () => "u_viewer",
+        securityPages: () => options.securityPages ?? true,
         now: cluster.now,
     });
     opened.push(handbook);
@@ -54,7 +55,7 @@ it("lists the items in order, and what the reader may do", async () => {
         ["Deploys", true, undefined],
         ["Code style", false, 1],
     ]);
-    expect(snapshot.access).toEqual({ edit: true, apply: false });
+    expect(snapshot.access).toEqual({ edit: true, apply: false, security: false });
     expect(snapshot.viewerId).toBe("u_viewer");
 });
 
@@ -458,7 +459,7 @@ it("lets a plain member do everything in their private tree, and nothing crosses
     const notes = handbook.get().folders.find((folder) => folder.id === "hf_notes");
     expect(notes).toMatchObject({ private: true, ownerUserId: "u_viewer" });
     expect(handbook.get().items[0]).toMatchObject({ private: false, ownerUserId: null });
-    expect(handbook.get().access).toEqual({ edit: false, apply: false });
+    expect(handbook.get().access).toEqual({ edit: false, apply: false, security: false });
 
     // No team permission is needed inside the private tree.
     const mine = await handbook.itemCreate("Journal", "hf_notes" as never);
@@ -513,4 +514,171 @@ it("lets a plain member do everything in their private tree, and nothing crosses
     await expect(
         cluster.request("DELETE", `v0/handbook/folders/${root}?mutationId=m1`, undefined),
     ).rejects.toMatchObject({ status: 409 });
+});
+
+it("reads security pages, and an older server's items as none", async () => {
+    const { cluster, handbook } = setup();
+    cluster.granted = ["handbook.edit", "handbook.apply", "policy.edit"];
+    cluster.itemAdd({ id: DEPLOYS, title: "Security policy", text: "No prod.", security: true });
+    cluster.applyNow(DEPLOYS);
+    handbook.subscribe(() => undefined);
+    await settled(handbook, () => handbook.get().status === "ready");
+    expect(handbook.get().access).toEqual({ edit: true, apply: true, security: true });
+    expect(handbook.get().securityPages).toBe(true);
+    expect(handbook.get().items[0]).toMatchObject({
+        security: true,
+        pending: false,
+        applied: { revision: 1, security: true },
+    });
+
+    const { handbookItemRead, handbookRevisionRead } = await import("./handbookRead.js");
+    expect(
+        handbookItemRead({
+            id: "hb_old",
+            title: "Old",
+            alwaysInContext: false,
+            order: "a",
+            createdBy: "u_viewer",
+            createdAt: 1,
+            updatedAt: 1,
+            draftSeq: 1,
+            pending: false,
+            applied: { revision: 1, seq: 1, appliedBy: "u_viewer", appliedAt: 1 },
+        })?.item,
+    ).toMatchObject({ security: false, applied: { security: false } });
+    expect(
+        handbookRevisionRead({
+            revision: 1,
+            seq: 1,
+            title: "Old",
+            alwaysInContext: false,
+            appliedBy: "u_viewer",
+            appliedAt: 1,
+            changesetId: "cs_1",
+        })?.security,
+    ).toBe(false);
+});
+
+it("lets an owner make a page a security document, published by the next apply", async () => {
+    const { cluster, handbook } = setup();
+    cluster.granted = ["handbook.edit", "handbook.apply", "policy.edit"];
+    cluster.itemAdd({ id: DEPLOYS, title: "Deploys", text: "Never touch prod." });
+    cluster.applyNow(DEPLOYS);
+    handbook.subscribe(() => undefined);
+    await settled(handbook, () => handbook.get().status === "ready");
+
+    handbook.securityUpdate(DEPLOYS, true);
+    expect(handbook.get().edits.get(DEPLOYS)?.security).toBe(true);
+    await settled(handbook, () => handbook.get().items[0]?.security === true);
+    await settled(handbook, () => handbook.get().edits.size === 0);
+    const patch = cluster.calls.find((call) => call.method === "PATCH");
+    expect(patch?.body).toMatchObject({ security: true });
+    // The flag is draft metadata: the reviewer does not follow it yet.
+    expect(handbook.get().items[0]).toMatchObject({
+        pending: true,
+        applied: { security: false },
+    });
+
+    handbook.reviewOpen([DEPLOYS]);
+    await settled(handbook, () => handbook.get().review?.items[0]?.metadata.type === "ready");
+    expect(handbook.get().review?.items[0]?.metadata).toEqual({
+        type: "ready",
+        value: [{ field: "security", from: false, to: true }],
+    });
+    await settled(handbook, () => handbook.get().review?.items[0]?.comparison.type === "ready");
+    handbook.reviewSubmit();
+    await settled(handbook, () => handbook.get().items[0]?.applied?.security === true);
+
+    // The history says the flag came on with revision 2.
+    const history = handbook.history(DEPLOYS);
+    history.subscribe(() => undefined);
+    await vi.waitFor(() => {
+        if (history.get().status !== "ready") throw new Error("loading");
+    });
+    const revisions = history
+        .get()
+        .entries.flatMap((entry) =>
+            entry.kind === "revision"
+                ? [[entry.revision.revision, entry.revision.security, entry.securityBefore]]
+                : [],
+        );
+    expect(revisions).toEqual([
+        [2, true, false],
+        [1, false, null],
+    ]);
+});
+
+it("keeps security pages an owner's to flag, apply and remove", async () => {
+    const { cluster, handbook } = setup();
+    cluster.itemAdd({ id: DEPLOYS, title: "Security policy", text: "No prod.", security: true });
+    cluster.applyNow(DEPLOYS);
+    cluster.draftWrite(DEPLOYS, "No prod, ever.");
+    cluster.itemAdd({ id: STYLE, title: "Code style", text: "Tabs." });
+    cluster.granted = ["handbook.edit", "handbook.apply"];
+    handbook.subscribe(() => undefined);
+    await settled(handbook, () => handbook.get().items.length === 2);
+
+    // Not an owner: the flag stays as it is, and nothing is sent.
+    handbook.securityUpdate(STYLE, true);
+    expect(handbook.get().edits.size).toBe(0);
+
+    // Apply all leaves the security page out, and says so.
+    handbook.reviewOpen([DEPLOYS, STYLE]);
+    expect(handbook.get().review?.items.map((entry) => entry.itemId)).toEqual([STYLE]);
+    expect(handbook.get().review?.withheld).toEqual([DEPLOYS]);
+    handbook.reviewClose();
+    handbook.reviewOpen([DEPLOYS]);
+    expect(handbook.get().review).toBeUndefined();
+
+    expect(await handbook.itemRemove(DEPLOYS)).toBe(false);
+    expect(handbook.get().failure?.message).toBe("Only an owner can remove a security document.");
+    expect(cluster.calls.some((call) => call.path.endsWith("/remove"))).toBe(false);
+});
+
+it("never flags a private page, and explains the security budget", async () => {
+    const { cluster, handbook } = setup();
+    cluster.granted = ["handbook.edit", "handbook.apply", "policy.edit"];
+    const root = cluster.privateRoot();
+    cluster.itemAdd({ id: STYLE, title: "Mine", folderId: root, text: "Mine." });
+    cluster.itemAdd({ id: DEPLOYS, title: "Security policy", text: "x".repeat(40_000) });
+    handbook.subscribe(() => undefined);
+    await settled(handbook, () => handbook.get().items.length === 2);
+
+    handbook.securityUpdate(STYLE, true);
+    expect(handbook.get().edits.size).toBe(0);
+    // Refusals the list was too old to foresee, in words the editor shows.
+    cluster.refuseNext("PATCH", `v0/handbook/${DEPLOYS}`, 409, {
+        error: { code: "private_security", message: "No." },
+    });
+    handbook.securityUpdate(DEPLOYS, true);
+    await settled(handbook, () => handbook.get().edits.get(DEPLOYS)?.error !== undefined);
+    expect(handbook.get().edits.get(DEPLOYS)?.error?.code).toBe("private_security");
+    cluster.refuseNext("PATCH", `v0/handbook/${DEPLOYS}`, 403, {
+        error: { code: "forbidden", message: "This needs the policy.edit permission." },
+    });
+    handbook.securityUpdate(DEPLOYS, true);
+    await settled(handbook, () => handbook.get().edits.get(DEPLOYS)?.error?.code === "forbidden");
+    expect(handbook.get().edits.get(DEPLOYS)?.error?.message).toBe(
+        "Only an owner can make a page a security document or stop it being one.",
+    );
+
+    handbook.securityUpdate(DEPLOYS, true);
+    await settled(handbook, () => handbook.get().items[1]?.security === true);
+    handbook.reviewOpen([DEPLOYS]);
+    await settled(handbook, () => handbook.get().review?.items[0]?.comparison.type === "ready");
+    handbook.reviewSubmit();
+    await settled(handbook, () => handbook.get().review?.error !== undefined);
+    expect(handbook.get().review?.error?.code).toBe("security_budget");
+    expect(handbook.get().review?.error?.message).toContain("40 KB than the 32 KB");
+});
+
+it("offers no security flag on a server without security pages", async () => {
+    const { cluster, handbook } = setup({ securityPages: false });
+    cluster.granted = ["handbook.edit", "handbook.apply", "policy.edit"];
+    cluster.itemAdd({ id: DEPLOYS, title: "Deploys" });
+    handbook.subscribe(() => undefined);
+    await settled(handbook, () => handbook.get().items.length === 1);
+    expect(handbook.get().securityPages).toBe(false);
+    handbook.securityUpdate(DEPLOYS, true);
+    expect(handbook.get().edits.size).toBe(0);
 });

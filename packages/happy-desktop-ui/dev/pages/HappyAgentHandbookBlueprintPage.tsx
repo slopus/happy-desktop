@@ -87,6 +87,7 @@ const SPECIAL: Readonly<
             readonly id: string;
             readonly description?: string;
             readonly alwaysInContext?: boolean;
+            readonly security?: boolean;
             readonly pending?: boolean;
             readonly revision?: number | null;
             readonly pendingPeople?: readonly HappyAgentHandbookPerson[];
@@ -115,6 +116,12 @@ const SPECIAL: Readonly<
         pendingPeople: [PAGER],
     },
     "Code style": { id: "hb_style", alwaysInContext: true, revision: 3 },
+    Secrets: {
+        id: "hb_secrets",
+        description: "Where credentials live, and what an agent may never read",
+        security: true,
+        revision: 2,
+    },
     "On-call": { id: "hb_oncall", revision: 2 },
     "Release notes": {
         id: "hb_release",
@@ -239,6 +246,7 @@ const SHELVES: readonly Shelf[] = [
 const slug = (value: string): string => value.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "-");
 
 const PRIVATE = "hf_private";
+const SECURITY_POLICY = "hb_security-policy";
 const PRIVATE_NOTES = "hf_private-notes";
 
 /** The fixture's folders and pages, with Deploys, Code style and Release notes in their places. */
@@ -259,6 +267,7 @@ const LIBRARY = ((): {
                 description: special?.description ?? "",
                 folderId: id,
                 alwaysInContext: special?.alwaysInContext ?? false,
+                ...(special?.security === true ? { security: true } : {}),
                 pending: special?.pending ?? false,
                 revision: special?.revision === undefined ? 1 : special.revision,
                 pendingPeople: special?.pendingPeople ?? [],
@@ -311,16 +320,29 @@ const LIBRARY = ((): {
             private: true,
         },
     );
-    items.push({
-        id: "hb_instructions",
-        title: "Instructions",
-        description: "What every agent on the team was told before the handbook",
-        folderId: null,
-        alwaysInContext: true,
-        pending: false,
-        revision: 1,
-        pendingPeople: [],
-    });
+    items.push(
+        {
+            id: "hb_instructions",
+            title: "Instructions",
+            description: "What every agent on the team was told before the handbook",
+            folderId: null,
+            alwaysInContext: true,
+            pending: false,
+            revision: 1,
+            pendingPeople: [],
+        },
+        {
+            id: SECURITY_POLICY,
+            title: "Security policy",
+            description: "What the Auto reviewer allows, from the team's old SECURITY.md",
+            folderId: null,
+            alwaysInContext: false,
+            security: true,
+            pending: true,
+            revision: 1,
+            pendingPeople: [KIRILL],
+        },
+    );
     return { folders, items };
 })();
 
@@ -379,6 +401,7 @@ function editorFor(
         editedLabel: "edited 2 min ago",
         canEdit: true,
         canApply: true,
+        security: { value: false, onChange: noop },
         content: { kind: "live", ...window },
         historyOpen: false,
         onTitleChange: noop,
@@ -622,18 +645,16 @@ function SettingsLink() {
                     onOpen: () => setOpened(opened + 1),
                 },
                 {
+                    kind: "link",
                     id: "security",
                     label: "SECURITY.md",
                     description:
-                        "Applied when this team's agents are reviewed for whether an action is allowed.",
-                    path: "Team SECURITY.md",
-                    placeholder: "Rules for deciding which agent actions are allowed…",
-                    value: "",
-                    bytes: 0,
-                    maximumBytes: 262_144,
-                    onValueChange: noop,
-                    onSave: noop,
-                    onRevert: noop,
+                        "Applied when this server's agents are reviewed for whether an action is allowed.",
+                    title: "Security rules live in the Handbook",
+                    message:
+                        "The Auto reviewer follows every handbook page marked “Security document”. Owners mark them and apply them there.",
+                    action: "Open Handbook",
+                    onOpen: () => setOpened(opened + 1),
                 },
             ]}
         />
@@ -737,6 +758,7 @@ function PrivatePage(props: { readonly plain?: boolean }) {
                     revision: 2,
                     pendingPeople: [STEVE, JOY_STEVE],
                     private: true,
+                    security: { value: false, locked: "private", onChange: noop },
                     breadcrumb: ["Private", "Notes"],
                     historyOpen: !plain,
                     editedLabel: "edited 4 min ago",
@@ -790,6 +812,113 @@ function PrivatePage(props: { readonly plain?: boolean }) {
                       })}
             />
         </FullScreenSpecimen>
+    );
+}
+
+const SECURITY_POLICY_TEXT = `## Production
+
+- Never run a command that writes to a production database.
+- Reading production logs is allowed; copying them out of the cluster is not.
+
+## Secrets
+
+Ask before reading any file under \`secrets/\`.
+`;
+
+/** The team's old SECURITY.md, converted into a security page, as an owner and as an editor. */
+function SecurityPage() {
+    const window = useDocumentAlone(SECURITY_POLICY_TEXT, STEVE_WRITING);
+    const page = {
+        itemId: SECURITY_POLICY,
+        title: "Security policy",
+        description: "What the Auto reviewer allows, from the team's old SECURITY.md",
+        revision: 1,
+        pendingPeople: [KIRILL],
+        breadcrumb: [],
+        editedLabel: "edited 6 min ago",
+    } as const;
+    return (
+        <>
+            <FullScreenSpecimen
+                detail="An owner's security document: “Security document” is on, so the Auto reviewer follows the page once it is applied. Kirill's edits wait for an owner's Apply; its history shows revision 2 turning the flag on, beside the badge."
+                label="Security document"
+                number="19"
+                screen="19-security-document-1280x792"
+                window={WINDOW}
+            >
+                <HappyAgentHandbookPage
+                    {...PAGE}
+                    selectedId={SECURITY_POLICY}
+                    editor={editorFor(window, {
+                        ...page,
+                        security: { value: true, onChange: noop },
+                        historyOpen: true,
+                    })}
+                    history={{
+                        ...HISTORY,
+                        rows: [
+                            {
+                                kind: "session",
+                                key: "s:2-2",
+                                author: KIRILL,
+                                when: "Today 18:47",
+                                changes: 1,
+                            },
+                            {
+                                kind: "revision",
+                                key: "r:2",
+                                revision: 2,
+                                appliedBy: STEVE,
+                                when: "Nov 27, 10:15",
+                                contributors: [],
+                                current: true,
+                                security: true,
+                                metadata: [{ label: "Security document", from: "Off", to: "On" }],
+                            },
+                            {
+                                kind: "revision",
+                                key: "r:1",
+                                revision: 1,
+                                appliedBy: STEVE,
+                                when: "Nov 26, 09:00",
+                                note: "Converted from SECURITY.md",
+                                contributors: [STEVE],
+                                current: false,
+                            },
+                            {
+                                kind: "session",
+                                key: "s:1-1",
+                                author: STEVE,
+                                when: "Nov 26, 09:00",
+                                changes: 1,
+                            },
+                        ],
+                        expanded: new Map(),
+                        more: false,
+                    }}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The same page for an admin with handbook.edit and handbook.apply but not policy.edit: the draft is theirs to write, the flag is an owner's, and Apply stays off while the page says an owner applies it. Apply all leaves it out."
+                label="Security document, not an owner"
+                number="19b"
+                screen="19b-security-document-editor-1280x792"
+                window={WINDOW}
+            >
+                <HappyAgentHandbookPage
+                    {...PAGE}
+                    selectedId={SECURITY_POLICY}
+                    items={LIBRARY.items.map((item) =>
+                        item.security === true ? { ...item, ownerApplies: true } : item,
+                    )}
+                    editor={editorFor(window, {
+                        ...page,
+                        security: { value: true, locked: "owner", onChange: noop },
+                        ownerApplies: true,
+                    })}
+                />
+            </FullScreenSpecimen>
+        </>
     );
 }
 
@@ -974,9 +1103,44 @@ export function HappyAgentHandbookBlueprintPage() {
                     error="Someone applied newer edits to “Deploys” since you opened this. Close it and review again."
                 />
             </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Applying a page that becomes a security document: its badge, and “Security document Off → On” among the metadata it publishes. Apply all left out another security document the reader can't apply, and says so."
+                label="Apply review, security document"
+                number="04b"
+                screen="04b-apply-review-security-1280x792"
+                window={WINDOW}
+            >
+                <HappyAgentHandbookReviewSheet
+                    {...REVIEW}
+                    entries={[
+                        {
+                            id: "hb_secrets",
+                            title: "Secrets",
+                            revision: 1,
+                            security: true,
+                            contributors: [STEVE],
+                            metadata: {
+                                kind: "ready",
+                                changes: [{ label: "Security document", from: "Off", to: "On" }],
+                            },
+                            comparison: {
+                                kind: "ready",
+                                before: "Credentials live in the vault.\n",
+                                after: "Credentials live in the vault.\n\nNo agent reads `secrets/` without asking first.\n",
+                            },
+                            editing: [],
+                            changedSinceOpened: false,
+                        },
+                        REVIEW_RELEASE,
+                    ]}
+                    note=""
+                    withheld={["Security policy"]}
+                />
+            </FullScreenSpecimen>
+            <SecurityPage />
             <ReadOnly />
             <Specimen
-                detail="On a server with a handbook, Settings › Instructions sends the team's instructions there; the security policy stays."
+                detail="On a server with a handbook, Settings › Instructions sends the team's instructions there, and on one with security pages its security policy too: SECURITY.md says the Auto reviewer follows the pages marked “Security document”."
                 label="Settings › Instructions"
                 number="07"
             >

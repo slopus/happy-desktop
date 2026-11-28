@@ -1,3 +1,4 @@
+import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { Icon } from "../../Icon";
@@ -12,6 +13,7 @@ import {
     type HappyAgentHandbookComparisonView,
     type HappyAgentHandbookPerson,
 } from "./handbookPresentation";
+import type { HappyAgentHandbookMetadataChangeView } from "./HappyAgentHandbookReviewSheet";
 
 /** One row of an item's history, newest first. */
 export type HappyAgentHandbookHistoryRow =
@@ -28,6 +30,10 @@ export type HappyAgentHandbookHistoryRow =
           readonly contributors: readonly HappyAgentHandbookPerson[];
           /** The one agents follow now. */
           readonly current: boolean;
+          /** The Auto reviewer followed it as a security document. */
+          readonly security?: boolean;
+          /** Metadata it published with new values, against the revision before. */
+          readonly metadata?: readonly HappyAgentHandbookMetadataChangeView[];
       }
     /** A run of edits by one author between applies. */
     | {
@@ -193,6 +199,9 @@ function HistoryRow(props: {
                                 : row.forPerson === undefined
                                   ? `${row.author.name} edited`
                                   : `${row.author.name} edited for ${row.forPerson.name === "You" ? "you" : row.forPerson.name}`}
+                            {row.kind === "revision" && row.security === true ? (
+                                <Badge icon="shield" label="Security" variant="info" />
+                            ) : null}
                             {row.kind === "session" ? (
                                 <HandbookFaces
                                     people={
@@ -218,6 +227,20 @@ function HistoryRow(props: {
                     </span>
                 </button>
             </div>
+            {row.kind === "revision" && row.metadata !== undefined && row.metadata.length > 0 ? (
+                <ul className="happy-handbook-history__metadata">
+                    {row.metadata.map((change) => (
+                        <li key={change.label}>
+                            <span className="happy-handbook-history__metadata-label">
+                                {change.label}
+                            </span>
+                            <del>{change.from}</del>
+                            <span aria-hidden>→</span>
+                            <ins>{change.to}</ins>
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
             {row.kind === "revision" && row.note !== undefined ? (
                 <p className="happy-handbook-history__note">“{row.note}”</p>
             ) : null}

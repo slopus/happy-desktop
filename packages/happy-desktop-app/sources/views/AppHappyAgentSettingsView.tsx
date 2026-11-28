@@ -682,14 +682,19 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     // only while this window is open, and only once however often it is.
     // A server with a handbook keeps its team instructions there, so the
     // AGENTS.md tab points at it and nothing reads the old document.
-    const handbookPresent = host?.session?.handbook?.() !== undefined;
+    const handbook = host?.session?.handbook?.();
+    const handbookPresent = handbook !== undefined;
     const instructionsStore = handbookPresent ? undefined : host?.session?.instructions;
     const instructions = useSyncExternalStore(
         instructionsStore?.subscribe ?? noSubscribe,
         instructionsStore?.get ?? instructionsUnavailable,
         instructionsStore?.get ?? instructionsUnavailable,
     );
-    const securityPolicyStore = host?.session?.securityPolicy;
+    // Likewise its security policy, once the server keeps it as the handbook's
+    // security pages. That follows the server's health, which the store reads
+    // as it is made; nothing here needs its list.
+    const securityPagesPresent = handbook?.get().securityPages === true;
+    const securityPolicyStore = securityPagesPresent ? undefined : host?.session?.securityPolicy;
     const securityPolicy = useSyncExternalStore(
         securityPolicyStore?.subscribe ?? noSubscribe,
         securityPolicyStore?.get ?? securityPolicyUnavailable,
@@ -1564,37 +1569,50 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                             saveDisabledReason: unavailable,
                                         }),
                               },
-                        {
-                            bytes: securityPolicy.bytes,
-                            description: happyCloud
-                                ? `Applied when this server's agents are reviewed for whether an action is allowed. ${OWNERS_ONLY}`
-                                : "Applied when this machine reviews whether an agent action is allowed.",
-                            dirty: securityPolicy.dirty,
-                            error: documentError(securityPolicyStore, securityPolicy),
-                            id: "security",
-                            label: "SECURITY.md",
-                            loading: documentLoading(securityPolicyStore, securityPolicy),
-                            maximumBytes: HAPPY_AGENT_SECURITY_POLICY_MAX_BYTES,
-                            onRevert: () => securityPolicyStore?.revert(),
-                            onSave: () => {
-                                if (happyAgentOnline()) securityPolicyStore?.save();
-                            },
-                            onValueChange: (value) => securityPolicyStore?.draftUpdate(value),
-                            path: happyCloud ? "Server SECURITY.md" : SECURITY_POLICY_PATH,
-                            placeholder: securityPolicyReadOnly
-                                ? "No server security policy yet."
-                                : "Rules for deciding which agent actions are allowed…",
-                            readOnly: securityPolicyReadOnly,
-                            saveError: securityPolicy.saveError?.message,
-                            saving: securityPolicy.saving,
-                            value: securityPolicy.draft,
-                            ...(unavailable === undefined
-                                ? {}
-                                : {
-                                      saveDisabled: true,
-                                      saveDisabledReason: unavailable,
-                                  }),
-                        },
+                        securityPagesPresent && host
+                            ? {
+                                  kind: "link",
+                                  id: "security",
+                                  label: "SECURITY.md",
+                                  description:
+                                      "Applied when this server's agents are reviewed for whether an action is allowed.",
+                                  title: "Security rules live in the Handbook",
+                                  message:
+                                      "The Auto reviewer follows every handbook page marked “Security document”. Owners mark them and apply them there.",
+                                  action: "Open Handbook",
+                                  onOpen: () => props.onHandbookOpen?.(host.id),
+                              }
+                            : {
+                                  bytes: securityPolicy.bytes,
+                                  description: happyCloud
+                                      ? `Applied when this server's agents are reviewed for whether an action is allowed. ${OWNERS_ONLY}`
+                                      : "Applied when this machine reviews whether an agent action is allowed.",
+                                  dirty: securityPolicy.dirty,
+                                  error: documentError(securityPolicyStore, securityPolicy),
+                                  id: "security",
+                                  label: "SECURITY.md",
+                                  loading: documentLoading(securityPolicyStore, securityPolicy),
+                                  maximumBytes: HAPPY_AGENT_SECURITY_POLICY_MAX_BYTES,
+                                  onRevert: () => securityPolicyStore?.revert(),
+                                  onSave: () => {
+                                      if (happyAgentOnline()) securityPolicyStore?.save();
+                                  },
+                                  onValueChange: (value) => securityPolicyStore?.draftUpdate(value),
+                                  path: happyCloud ? "Server SECURITY.md" : SECURITY_POLICY_PATH,
+                                  placeholder: securityPolicyReadOnly
+                                      ? "No server security policy yet."
+                                      : "Rules for deciding which agent actions are allowed…",
+                                  readOnly: securityPolicyReadOnly,
+                                  saveError: securityPolicy.saveError?.message,
+                                  saving: securityPolicy.saving,
+                                  value: securityPolicy.draft,
+                                  ...(unavailable === undefined
+                                      ? {}
+                                      : {
+                                            saveDisabled: true,
+                                            saveDisabledReason: unavailable,
+                                        }),
+                              },
                     ]}
                 />
             ) : section === "providers" ? (

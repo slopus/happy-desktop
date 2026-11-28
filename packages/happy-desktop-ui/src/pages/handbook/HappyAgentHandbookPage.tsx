@@ -108,7 +108,10 @@ export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
     const privatePending = props.items.filter(
         (item) => item.pending && item.private === true,
     ).length;
-    const teamPending = pending - privatePending;
+    // Security documents only an owner applies stay out of Apply all.
+    const teamPending = props.items.filter(
+        (item) => item.pending && item.private !== true && item.ownerApplies !== true,
+    ).length;
     const count = props.items.length;
     const open = props.editor;
     const back = (

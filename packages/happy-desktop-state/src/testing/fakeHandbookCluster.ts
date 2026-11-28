@@ -33,6 +33,7 @@ interface FakeRevision {
     readonly title: string;
     readonly description: string;
     readonly alwaysInContext: boolean;
+    readonly security: boolean;
     readonly appliedBy: string;
     readonly appliedAt: number;
     readonly contributors: readonly string[];
@@ -64,6 +65,7 @@ interface FakeItem {
     title: string;
     description: string;
     alwaysInContext: boolean;
+    security: boolean;
     order: string;
     readonly createdBy: string;
     readonly createdByAgentId: string | null;
@@ -84,6 +86,7 @@ export interface FakeHandbookCluster {
         readonly title: string;
         readonly text?: string;
         readonly alwaysInContext?: boolean;
+        readonly security?: boolean;
         readonly by?: string;
         /** The agent that made it for `by`, through a tool. */
         readonly agentId?: string;
@@ -120,6 +123,8 @@ export interface FakeHandbookCluster {
 }
 
 const SESSION_GAP_MS = 5 * 60 * 1_000;
+/** The applied Markdown of every security page together, in UTF-8 bytes. */
+const SECURITY_BYTES_MAX = 32_768;
 
 export function fakeHandbookClusterCreate(
     options: { readonly viewerId?: string } = {},
@@ -166,6 +171,15 @@ export function fakeHandbookClusterCreate(
     const allowed = (owner: string | null, permission: string): void => {
         if (owner === null && !fake.granted.includes(permission)) refuse(403, "forbidden", "No.");
     };
+
+    /** Setting or clearing the flag, and applying or removing a security page, need `policy.edit`. */
+    const securityAllowed = (): void => {
+        if (!fake.granted.includes("policy.edit"))
+            refuse(403, "forbidden", "This needs the policy.edit permission.");
+    };
+
+    const securityHeld = (item: FakeItem): boolean =>
+        item.security || appliedOf(item)?.security === true;
 
     const wireFolder = (folder: FakeFolder) => {
         const { ownerUserId: _root, ...rest } = folder;
@@ -219,7 +233,8 @@ export function fakeHandbookClusterCreate(
             markdownAt(item, item.entries.length) !== applied.markdown ||
             item.title !== applied.title ||
             item.description !== applied.description ||
-            item.alwaysInContext !== applied.alwaysInContext
+            item.alwaysInContext !== applied.alwaysInContext ||
+            item.security !== applied.security
         );
     };
 
@@ -232,6 +247,7 @@ export function fakeHandbookClusterCreate(
             title: item.title,
             description: item.description,
             alwaysInContext: item.alwaysInContext,
+            security: item.security,
             order: item.order,
             folderId: item.folderId,
             createdBy: item.createdBy,
@@ -261,6 +277,7 @@ export function fakeHandbookClusterCreate(
                       seq: applied.seq,
                       appliedBy: applied.appliedBy,
                       appliedAt: applied.appliedAt,
+                      security: applied.security,
                   }
                 : null,
             removedAt: item.removedAt,
@@ -287,6 +304,7 @@ export function fakeHandbookClusterCreate(
             title: item.title,
             description: item.description,
             alwaysInContext: item.alwaysInContext,
+            security: item.security,
             appliedBy: by,
             appliedAt: clock,
             contributors: [
@@ -314,6 +332,7 @@ export function fakeHandbookClusterCreate(
             title: input.title,
             description: "",
             alwaysInContext: input.alwaysInContext ?? false,
+            security: input.security ?? false,
             order: `a${String((order += 1)).padStart(4, "0")}`,
             createdBy: input.by ?? viewerId,
             createdByAgentId: input.agentId ?? null,
@@ -517,7 +536,13 @@ export function fakeHandbookClusterCreate(
             const id = typeof body.id === "string" ? body.id : `hb_${String(items.size + 1)}`;
             if (typeof body.folderId === "string" && !folders.has(body.folderId))
                 refuse(404, "not_found", "No such folder.");
+            if (body.security === true) {
+                if (ownerIn(typeof body.folderId === "string" ? body.folderId : null) !== null)
+                    refuse(409, "private_security", "A private item is never a security page.");
+                securityAllowed();
+            }
             itemAdd({
+                ...(body.security === true ? { security: true } : {}),
                 ...(typeof body.folderId === "string" ? { folderId: body.folderId } : {}),
                 id,
                 title: String(body.title),
@@ -534,6 +559,7 @@ export function fakeHandbookClusterCreate(
             const owners = new Set(requested.map(({ item }) => ownerIn(item.folderId)));
             if (owners.size > 1) refuse(409, "crosses_privacy", "One tree per apply.");
             allowed([...owners][0] ?? null, "handbook.apply");
+            if (requested.some(({ item }) => securityHeld(item))) securityAllowed();
             for (const { item, baseSeq } of requested) {
                 if (item.removedAt !== null)
                     refuse(409, "removed", "Removed.", { itemId: item.id });
@@ -541,6 +567,25 @@ export function fakeHandbookClusterCreate(
                 if (baseSeq < (appliedOf(item)?.seq ?? 0))
                     refuse(409, "stale", "Newer edits were applied.", { itemId: item.id });
             }
+            // What the reviewer would read once this applies: each security page as of the apply.
+            const securityBytes = [...items.values()].reduce((total, item) => {
+                if (item.removedAt !== null) return total;
+                const requestedAt = requested.find((entry) => entry.item === item)?.baseSeq;
+                const security =
+                    requestedAt === undefined ? appliedOf(item)?.security : item.security;
+                const markdown =
+                    requestedAt === undefined
+                        ? appliedOf(item)?.markdown
+                        : markdownAt(item, requestedAt);
+                return security === true
+                    ? total + new TextEncoder().encode(markdown ?? "").length
+                    : total;
+            }, 0);
+            if (securityBytes > SECURITY_BYTES_MAX)
+                refuse(409, "security_budget", "Security pages are too long.", {
+                    bytes: securityBytes,
+                    limit: SECURITY_BYTES_MAX,
+                });
             const changesetId = `cs_${String((changesets += 1))}`;
             const note = typeof body.note === "string" ? body.note : null;
             const applied: { itemId: string; revision: number; removed: boolean }[] = [];
@@ -577,10 +622,19 @@ export function fakeHandbookClusterCreate(
                 );
                 if (!moveOnly) writable(item);
                 else allowed(ownerIn(item.folderId), "handbook.edit");
+                // Setting the flag to what the item has is no change and needs nothing.
+                const securityChange =
+                    typeof body.security === "boolean" && body.security !== item.security
+                        ? body.security
+                        : undefined;
+                if (securityChange === true && ownerIn(item.folderId) !== null)
+                    refuse(409, "private_security", "A private item is never a security page.");
+                if (securityChange !== undefined) securityAllowed();
                 if (typeof body.title === "string") item.title = body.title;
                 if (typeof body.description === "string") item.description = body.description;
                 if (typeof body.alwaysInContext === "boolean")
                     item.alwaysInContext = body.alwaysInContext;
+                if (securityChange !== undefined) item.security = securityChange;
                 if (body.folderId !== undefined) {
                     const folderId = body.folderId as string | null;
                     if (folderId !== null && !folders.has(folderId))
@@ -693,6 +747,7 @@ export function fakeHandbookClusterCreate(
             case "remove": {
                 writable(item);
                 allowed(ownerIn(item.folderId), "handbook.apply");
+                if (securityHeld(item)) securityAllowed();
                 item.removedAt = clock;
                 return remember({ changeset: { id: `cs_${String((changesets += 1))}` } });
             }

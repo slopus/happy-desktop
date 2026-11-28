@@ -338,7 +338,8 @@
     line-height: 16px;
 }
 
-.happy-handbook-tree__star {
+.happy-handbook-tree__star,
+.happy-handbook-tree__security {
     color: var(--text-secondary);
 }
 
@@ -890,6 +891,7 @@
 }
 
 .happy-handbook-history__note,
+.happy-handbook-history__metadata,
 .happy-handbook-history__people,
 .happy-handbook-history__change {
     margin: 0;
@@ -899,6 +901,36 @@
 .happy-handbook-history__note {
     font-size: 13px;
     line-height: 18px;
+}
+
+.happy-handbook-history__metadata {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    list-style: none;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-handbook-history__metadata li {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+}
+
+.happy-handbook-history__metadata-label {
+    flex: none;
+    color: var(--text-secondary);
+}
+
+.happy-handbook-history__metadata del {
+    color: var(--git-status-deleted);
+}
+
+.happy-handbook-history__metadata ins {
+    color: var(--git-status-new);
+    text-decoration: none;
 }
 
 .happy-handbook-history__people {

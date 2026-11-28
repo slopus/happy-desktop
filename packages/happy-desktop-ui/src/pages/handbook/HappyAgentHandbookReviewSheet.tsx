@@ -1,3 +1,4 @@
+import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { MarkdownDiff } from "../../MarkdownDiff";
@@ -25,6 +26,8 @@ export interface HappyAgentHandbookReviewEntry {
     readonly title: string;
     /** The revision agents follow now; `null` for an item never applied. */
     readonly revision: number | null;
+    /** The apply makes it a security document, which the Auto reviewer follows. */
+    readonly security?: boolean;
     /** Whose edits this apply publishes. */
     readonly contributors: readonly HappyAgentHandbookPerson[];
     readonly metadata:
@@ -48,10 +51,24 @@ export interface HappyAgentHandbookReviewSheetProps {
     readonly applying: boolean;
     /** Why the apply was refused, or did not reach the server. */
     readonly error?: string;
+    /** Titles of security documents asked for and left out: only an owner applies them. */
+    readonly withheld?: readonly string[];
     readonly onNoteChange: (value: string) => void;
     readonly onApply: () => void;
     readonly onClose: () => void;
     readonly "data-testid"?: string;
+}
+
+/** "“Security policy” is a security document…", for those Apply all left out. */
+function withheldText(titles: readonly string[]): string {
+    const names = titles.map((title) => `“${title.length === 0 ? "Untitled" : title}”`);
+    const list =
+        names.length <= 1
+            ? (names[0] ?? "")
+            : `${names.slice(0, -1).join(", ")} and ${names.at(-1)!}`;
+    return names.length === 1
+        ? `${list} is a security document, so it is left out: only an owner applies it.`
+        : `${list} are security documents, so they are left out: only an owner applies them.`;
 }
 
 /** "Kirill is still editing", "Kirill and Steve are still editing". */
@@ -109,6 +126,11 @@ export function HappyAgentHandbookReviewSheet(props: HappyAgentHandbookReviewShe
                     Agents follow the applied handbook. Applying gives every agent on the team what
                     you see here, from their next message.
                 </p>
+                {props.withheld === undefined || props.withheld.length === 0 ? null : (
+                    <Banner icon="shield" tone="neutral">
+                        {withheldText(props.withheld)}
+                    </Banner>
+                )}
                 {warnings.map((warning) => (
                     <Banner key={warning.id} tone="warning">
                         {warning.text}
@@ -145,6 +167,9 @@ function ReviewItem(props: { readonly entry: HappyAgentHandbookReviewEntry }) {
         <section className="happy-handbook-review__item" data-testid="happy-handbook-review-item">
             <header className="happy-handbook-review__item-header">
                 <span className="happy-handbook-review__item-title">{entry.title}</span>
+                {entry.security === true ? (
+                    <Badge icon="shield" label="Security document" variant="info" />
+                ) : null}
                 <span className="happy-handbook-review__item-revision">
                     {entry.revision === null
                         ? "New"

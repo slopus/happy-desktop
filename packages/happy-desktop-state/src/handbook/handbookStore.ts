@@ -21,6 +21,7 @@ import {
 } from "./handbookRead.js";
 import {
     HAPPY_AGENT_HANDBOOK_FOLDER_DEPTH_MAX,
+    HAPPY_AGENT_HANDBOOK_SECURITY_BYTES_MAX,
     type HappyAgentHandbookDraftStore,
     type HappyAgentHandbookFolder,
     type HappyAgentHandbookFolderEdit,
@@ -36,7 +37,10 @@ import {
     type HappyAgentHandbookSnapshot,
     type HappyAgentHandbookStore,
     happyAgentHandbookAccessOf,
+    happyAgentHandbookApplicable,
     happyAgentHandbookPrivateRoot,
+    happyAgentHandbookSecurityHeld,
+    happyAgentHandbookSecurityLocked,
 } from "./handbookTypes.js";
 
 const HANDBOOK_EVENTS = [
@@ -67,6 +71,8 @@ export interface HappyAgentHandbookStoreDeps {
     readonly sync: HappyAgentSync;
     /** The reader's own user ID, so their own writing is not "someone still editing". */
     readonly selfUserId?: () => Promise<string | null>;
+    /** Whether the server's health says `capabilities.handbookSecurity`; asked on every read. */
+    readonly securityPages?: () => boolean;
     readonly now?: () => number;
 }
 
@@ -75,6 +81,7 @@ type MetadataFields = {
     title?: string;
     description?: string;
     alwaysInContext?: boolean;
+    security?: boolean;
 };
 
 /** One PATCH being sent, kept whole so a retry repeats it under the same mutation ID. */
@@ -111,6 +118,8 @@ function folderRefusal(error: unknown, name?: string): UserError {
             return CROSSES_PRIVACY(error);
         case "private_root":
             return PRIVATE_ROOT(error);
+        case "private_security":
+            return PRIVATE_SECURITY(error);
     }
     switch (handbookStatus(error)) {
         case 400:
@@ -127,6 +136,28 @@ function folderRefusal(error: unknown, name?: string): UserError {
     return happyAgentUserError(error);
 }
 
+const PRIVATE_SECURITY = (error?: unknown): UserError =>
+    new UserError(
+        "A private page can't be a security document, and a security document can't move into your private folder.",
+        "private_security",
+        error,
+    );
+
+const SECURITY_OWNER = (action: string, error?: unknown): UserError =>
+    new UserError(`Only an owner can ${action} a security document.`, "forbidden", error);
+
+/** What a metadata change's refusal means, in words the editor can show. */
+function metadataRefusal(error: unknown, fields: MetadataFields): UserError {
+    if (handbookRefusalCode(error) === "private_security") return PRIVATE_SECURITY(error);
+    if (handbookStatus(error) === 403 && fields.security !== undefined)
+        return new UserError(
+            "Only an owner can make a page a security document or stop it being one.",
+            "forbidden",
+            error,
+        );
+    return happyAgentUserError(error);
+}
+
 const CROSSES_PRIVACY = (error?: unknown): UserError =>
     new UserError(
         "Private pages stay private: nothing moves between your private folder and the team handbook.",
@@ -137,8 +168,15 @@ const CROSSES_PRIVACY = (error?: unknown): UserError =>
 const PRIVATE_ROOT = (error?: unknown): UserError =>
     new UserError("Your private folder can't be renamed, moved or deleted.", "private_root", error);
 
-/** What an apply refusal means, in words the review can show. */
-function applyRefusal(error: unknown, titleOf: (itemId: string) => string): UserError {
+/**
+ * What an apply refusal means, in words the review can show. With `security`
+ * the review holds a security page, which only an owner applies.
+ */
+function applyRefusal(
+    error: unknown,
+    titleOf: (itemId: string) => string,
+    security: boolean,
+): UserError {
     const body =
         error instanceof UserError ? recordOf((error as { body?: unknown }).body) : undefined;
     const itemId = typeof body?.itemId === "string" ? body.itemId : undefined;
@@ -168,7 +206,21 @@ function applyRefusal(error: unknown, titleOf: (itemId: string) => string): User
                 error,
             );
         }
+        case "security_budget": {
+            const bytes = typeof body?.bytes === "number" ? body.bytes : undefined;
+            const limit =
+                typeof body?.limit === "number"
+                    ? body.limit
+                    : HAPPY_AGENT_HANDBOOK_SECURITY_BYTES_MAX;
+            const kilobytes = (value: number): string => `${String(Math.ceil(value / 1024))} KB`;
+            return new UserError(
+                `Security documents would take ${bytes === undefined ? "more" : kilobytes(bytes)} than the ${kilobytes(limit)} the Auto reviewer reads. Shorten one, or turn “Security document” off for one first.`,
+                "security_budget",
+                error,
+            );
+        }
         default:
+            if (security && handbookStatus(error) === 403) return SECURITY_OWNER("apply", error);
             return happyAgentUserError(error);
     }
 }
@@ -198,7 +250,8 @@ export function happyAgentHandbookStoreCreate(
         items: [],
         search: "",
         agentDraftsOnly: false,
-        access: { edit: false, apply: false },
+        access: { edit: false, apply: false, security: false },
+        securityPages: deps.securityPages?.() ?? false,
         viewerId: null,
         edits: EDITS_NONE,
         historyOpen: false,
@@ -282,14 +335,17 @@ export function happyAgentHandbookStoreCreate(
         if (disposed) return;
         const granted = listOf(recordOf(permissions)?.granted);
         const current = store.getState();
+        const read = {
+            edit: granted.includes("handbook.edit"),
+            apply: granted.includes("handbook.apply"),
+            security: granted.includes("policy.edit"),
+        };
         const access =
-            current.access.edit === granted.includes("handbook.edit") &&
-            current.access.apply === granted.includes("handbook.apply")
+            current.access.edit === read.edit &&
+            current.access.apply === read.apply &&
+            current.access.security === read.security
                 ? current.access
-                : {
-                      edit: granted.includes("handbook.edit"),
-                      apply: granted.includes("handbook.apply"),
-                  };
+                : read;
         const { error: _cleared, ...rest } = current;
         store.setState(
             {
@@ -298,6 +354,7 @@ export function happyAgentHandbookStoreCreate(
                 folders: referencesPreserve(current.folders, folders),
                 items: referencesPreserve(current.items, items),
                 access,
+                securityPages: deps.securityPages?.() ?? false,
                 viewerId,
             },
             true,
@@ -371,6 +428,8 @@ export function happyAgentHandbookStoreCreate(
             fields.description = edit.description;
         if (edit.alwaysInContext !== undefined && edit.alwaysInContext !== item.alwaysInContext)
             fields.alwaysInContext = edit.alwaysInContext;
+        if (edit.security !== undefined && edit.security !== item.security)
+            fields.security = edit.security;
         return fields;
     };
 
@@ -438,6 +497,10 @@ export function happyAgentHandbookStoreCreate(
                             edit.alwaysInContext !== sending.fields.alwaysInContext
                                 ? { alwaysInContext: edit.alwaysInContext }
                                 : {}),
+                            ...(edit.security !== undefined &&
+                            edit.security !== sending.fields.security
+                                ? { security: edit.security }
+                                : {}),
                         };
                         editSet(itemId, rest);
                     }
@@ -445,7 +508,7 @@ export function happyAgentHandbookStoreCreate(
                 } catch (error) {
                     if (disposed) return;
                     if (handbookStatus(error) !== undefined) {
-                        markSaving(false, happyAgentUserError(error));
+                        markSaving(false, metadataRefusal(error, sending.fields));
                         return;
                     }
                     // Never answered: the same change, under the same mutation ID.
@@ -567,6 +630,8 @@ export function happyAgentHandbookStoreCreate(
                         from: revision.alwaysInContext,
                         to: item.alwaysInContext,
                     });
+                if (revision.security !== item.security)
+                    changes.push({ field: "security", from: revision.security, to: item.security });
                 reviewItemUpdate(generation, entry.itemId, (current) => ({
                     ...current,
                     metadata: { type: "ready", value: changes },
@@ -756,6 +821,17 @@ export function happyAgentHandbookStoreCreate(
         alwaysInContextUpdate(itemId, value) {
             metadataUpdate(itemId, { alwaysInContext: value }, 0);
         },
+        securityUpdate(itemId, value) {
+            const item = itemOf(itemId);
+            const state = store.getState();
+            if (
+                !item ||
+                !state.securityPages ||
+                happyAgentHandbookSecurityLocked(state.access, item) !== undefined
+            )
+                return;
+            metadataUpdate(itemId, { security: value }, 0);
+        },
         itemDiscard(itemId) {
             if (disposed) return;
             if (!itemAccess(itemOf(itemId)).edit) {
@@ -774,7 +850,8 @@ export function happyAgentHandbookStoreCreate(
         },
         async itemRemove(itemId) {
             if (disposed) return false;
-            if (!itemAccess(itemOf(itemId)).apply) {
+            const item = itemOf(itemId);
+            if (!itemAccess(item).apply) {
                 failureSet(
                     new UserError(
                         "Only people who can apply the handbook can remove a page.",
@@ -783,13 +860,22 @@ export function happyAgentHandbookStoreCreate(
                 );
                 return false;
             }
+            const security = item !== undefined && happyAgentHandbookSecurityHeld(item);
+            if (item && !happyAgentHandbookApplicable(store.getState().access, item)) {
+                failureSet(SECURITY_OWNER("remove"));
+                return false;
+            }
             failureSet(undefined);
             try {
                 await deps.request("POST", handbookPath(itemId, "/remove"), {
                     mutationId: idCreate(),
                 });
             } catch (error) {
-                failureSet(happyAgentUserError(error));
+                failureSet(
+                    security && handbookStatus(error) === 403
+                        ? SECURITY_OWNER("remove", error)
+                        : happyAgentUserError(error),
+                );
                 return false;
             }
             if (disposed) return true;
@@ -1024,10 +1110,17 @@ export function happyAgentHandbookStoreCreate(
         reviewOpen(itemIds) {
             const state = store.getState();
             if (disposed || state.review?.applying) return;
-            const applicable = itemIds.flatMap((itemId) => {
+            const asked = itemIds.flatMap((itemId) => {
                 const item = itemOf(itemId);
                 return item && itemAccess(item).apply ? [item] : [];
             });
+            // Security pages only an owner applies stay out, and the sheet says so.
+            const applicable = asked.filter((item) =>
+                happyAgentHandbookApplicable(state.access, item),
+            );
+            const withheld = asked
+                .filter((item) => !happyAgentHandbookApplicable(state.access, item))
+                .map((item) => item.id);
             // One apply holds one tree; items of the other tree than the first stay out.
             const realm = applicable[0]?.private;
             const items = applicable.flatMap((item): HappyAgentHandbookReviewItem[] => {
@@ -1054,7 +1147,7 @@ export function happyAgentHandbookStoreCreate(
             reviewGeneration += 1;
             applyMutationId = undefined;
             const generation = reviewGeneration;
-            reviewSet({ items, note: "", applying: false });
+            reviewSet({ items, withheld, note: "", applying: false });
             for (const entry of items) {
                 comparisonRead(generation, entry);
                 metadataRead(generation, entry);
@@ -1069,7 +1162,13 @@ export function happyAgentHandbookStoreCreate(
         reviewSubmit() {
             const review = store.getState().review;
             if (disposed || !review || review.applying) return;
-            if (!review.items.every((entry) => itemAccess(itemOf(entry.itemId)).apply)) return;
+            const access = store.getState().access;
+            const reviewed = review.items.map((entry) => itemOf(entry.itemId));
+            if (!reviewed.every((item) => item && happyAgentHandbookApplicable(access, item)))
+                return;
+            const security = reviewed.some(
+                (item) => item !== undefined && happyAgentHandbookSecurityHeld(item),
+            );
             // Until each draft's place is read, there is no change to apply as of.
             if (review.items.some((entry) => entry.comparison.type === "loading")) return;
             const generation = reviewGeneration;
@@ -1111,6 +1210,7 @@ export function happyAgentHandbookStoreCreate(
                                 (itemId) =>
                                     current.items.find((entry) => entry.itemId === itemId)?.title ??
                                     "this item",
+                                security,
                             ),
                         });
                     },

@@ -966,6 +966,7 @@ export {
     type HappyAgentHandbookDraftSync,
     type HappyAgentHandbookEditorContent,
     type HappyAgentHandbookEditorProps,
+    type HappyAgentHandbookSecurityControl,
 } from "./pages/handbook/HappyAgentHandbookEditor";
 export {
     HappyAgentHandbookReviewSheet,

@@ -32,6 +32,10 @@ export interface HappyAgentHandbookListRow {
     readonly pendingPeople: readonly HappyAgentHandbookPerson[];
     /** In the reader's private tree, which only they and their agents see. */
     readonly private?: boolean;
+    /** The draft makes it a security document, which the Auto reviewer follows once applied. */
+    readonly security?: boolean;
+    /** A security document the reader can't apply: only an owner can, so Apply all leaves it out. */
+    readonly ownerApplies?: boolean;
 }
 
 /**

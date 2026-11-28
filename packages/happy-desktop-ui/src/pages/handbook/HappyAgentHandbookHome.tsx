@@ -432,6 +432,14 @@ function ItemRow(props: {
                     </span>
                 </button>
                 <span className="happy-handbook-tree__trailing">
+                    {item.security === true ? (
+                        <Icon
+                            aria-label="Security document"
+                            className="happy-handbook-tree__security"
+                            name="shield"
+                            size={12}
+                        />
+                    ) : null}
                     {item.alwaysInContext ? (
                         <Icon
                             aria-label="Always in context"
@@ -503,6 +511,14 @@ function SearchResults(props: HappyAgentHandbookHomeProps) {
                                         aria-label="Private"
                                         className="happy-handbook-result__lock"
                                         name="lock"
+                                        size={12}
+                                    />
+                                ) : null}
+                                {item.security === true ? (
+                                    <Icon
+                                        aria-label="Security document"
+                                        className="happy-handbook-tree__security"
+                                        name="shield"
                                         size={12}
                                     />
                                 ) : null}

@@ -61,23 +61,39 @@ function entriesOf(
     const oldest = sessions.at(-1)?.fromSeq;
     const shown =
         more && oldest !== undefined ? revisions.filter((r) => r.seq >= oldest) : revisions;
+    // Revisions are read oldest first, so the one before each is the one read before it.
+    const securityBefore = new Map(
+        revisions.map((revision, index) => [revision, revisions[index - 1]?.security ?? null]),
+    );
     const entries: {
         readonly at: number;
         readonly rank: number;
+        /** A metadata-only apply publishes the same seq as the one before; the later stands above. */
+        readonly revision: number;
         readonly entry: HappyAgentHandbookHistoryEntry;
     }[] = [
         ...shown.map((revision) => ({
             at: revision.seq,
             rank: 1,
-            entry: { kind: "revision" as const, key: revisionKey(revision.revision), revision },
+            revision: revision.revision,
+            entry: {
+                kind: "revision" as const,
+                key: revisionKey(revision.revision),
+                revision,
+                securityBefore: securityBefore.get(revision) ?? null,
+            },
         })),
         ...sessions.map((session) => ({
             at: session.toSeq,
             rank: 0,
+            revision: 0,
             entry: { kind: "session" as const, key: sessionKey(session), session },
         })),
     ];
-    entries.sort((left, right) => right.at - left.at || right.rank - left.rank);
+    entries.sort(
+        (left, right) =>
+            right.at - left.at || right.rank - left.rank || right.revision - left.revision,
+    );
     return entries.map(({ entry }) => entry);
 }
 

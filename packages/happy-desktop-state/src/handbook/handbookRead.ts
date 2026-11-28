@@ -96,7 +96,14 @@ function appliedRead(value: unknown): HappyAgentHandbookApplied | null | undefin
         typeof applied?.appliedBy !== "string"
     )
         return undefined;
-    return { revision, seq, appliedBy: applied.appliedBy, appliedAt };
+    return {
+        revision,
+        seq,
+        appliedBy: applied.appliedBy,
+        appliedAt,
+        // An older server has no security pages.
+        security: applied.security === true,
+    };
 }
 
 export function handbookFolderPath(folderId?: HappyAgentHandbookFolderId): string {
@@ -166,6 +173,7 @@ export function handbookItemRead(
             title: item.title,
             description: typeof item.description === "string" ? item.description : "",
             alwaysInContext: item.alwaysInContext,
+            security: item.security === true,
             order: item.order,
             folderId:
                 typeof item.folderId === "string"
@@ -243,6 +251,7 @@ export function handbookRevisionRead(value: unknown): HappyAgentHandbookRevision
         title: revision.title,
         description: typeof revision.description === "string" ? revision.description : "",
         alwaysInContext: revision.alwaysInContext,
+        security: revision.security === true,
         appliedBy: revision.appliedBy,
         appliedAt,
         contributors: stringsOf(revision.contributors),

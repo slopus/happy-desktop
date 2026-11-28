@@ -18,7 +18,12 @@ import type {
     HappyAgentWorkspaceStore,
     Loadable,
 } from "happy-desktop-state";
-import { happyAgentHandbookAccessOf } from "happy-desktop-state";
+import {
+    happyAgentHandbookAccessOf,
+    happyAgentHandbookApplicable,
+    happyAgentHandbookSecurityHeld,
+    happyAgentHandbookSecurityLocked,
+} from "happy-desktop-state";
 import {
     HappyAgentHandbookPage,
     handbookPath,
@@ -75,6 +80,7 @@ const METADATA_LABELS = {
     title: "Title",
     description: "Description",
     alwaysInContext: "Always in context",
+    security: "Security document",
 } as const satisfies Record<HappyAgentHandbookMetadataChange["field"], string>;
 
 /** A member by the name the team knows them by, the reader as "You". */
@@ -181,6 +187,11 @@ export function HappyAgentHandbookSurface(props: {
         icon: folder.icon,
         private: folder.private,
     }));
+    /** A security document the reader could apply, but for being one: only an owner can. */
+    const ownerApplies = (item: HappyAgentHandbookItem): boolean =>
+        snapshot.securityPages &&
+        happyAgentHandbookSecurityHeld(item) &&
+        !happyAgentHandbookApplicable(snapshot.access, item);
     const items = snapshot.items.map((item) => ({
         id: item.id,
         title: snapshot.edits.get(item.id)?.title ?? item.title,
@@ -191,6 +202,8 @@ export function HappyAgentHandbookSurface(props: {
         revision: item.applied?.revision ?? null,
         pendingPeople: editors(item.pendingUserIds, item.pendingAgentIds),
         private: item.private,
+        security: snapshot.edits.get(item.id)?.security ?? item.security,
+        ownerApplies: ownerApplies(item),
     }));
     const tree = handbookTreeOf(folders, items);
     const draftStore = selected ? handbook.draft(selected.id) : DRAFT_NONE;
@@ -224,6 +237,7 @@ export function HappyAgentHandbookSurface(props: {
             };
         })();
         const itemId = selected.id;
+        const securityLocked = happyAgentHandbookSecurityLocked(snapshot.access, selected);
         return {
             itemId,
             title: edit?.title ?? selected.title,
@@ -246,6 +260,16 @@ export function HappyAgentHandbookSurface(props: {
             ...(edit?.error === undefined ? {} : { metadataError: edit.error.message }),
             canEdit: pageAccess.edit,
             canApply: pageAccess.apply,
+            ...(snapshot.securityPages
+                ? {
+                      security: {
+                          value: edit?.security ?? selected.security,
+                          ...(securityLocked === undefined ? {} : { locked: securityLocked }),
+                          onChange: (value: boolean) => handbook.securityUpdate(itemId, value),
+                      },
+                      ownerApplies: ownerApplies(selected),
+                  }
+                : {}),
             private: selected.private,
             content,
             historyOpen: snapshot.historyOpen,
@@ -280,6 +304,19 @@ export function HappyAgentHandbookSurface(props: {
                     ...(revision.note === null ? {} : { note: revision.note }),
                     contributors: editors(revision.contributors, revision.contributorAgentIds),
                     current: revision.revision === appliedRevision,
+                    security: revision.security,
+                    // The first revision has nothing before it; a new security page is marked by its badge.
+                    ...(entry.securityBefore === null || entry.securityBefore === revision.security
+                        ? {}
+                        : {
+                              metadata: [
+                                  {
+                                      label: METADATA_LABELS.security,
+                                      from: metadataValue(entry.securityBefore),
+                                      to: metadataValue(revision.security),
+                                  },
+                              ],
+                          }),
                 };
             }
             const session = entry.session;
@@ -331,6 +368,7 @@ export function HappyAgentHandbookSurface(props: {
             id: item.itemId,
             title: item.title,
             revision: item.applied?.revision ?? null,
+            security: snapshot.items.find((entry) => entry.id === item.itemId)?.security === true,
             contributors: editors(item.contributorIds, item.contributorAgentIds),
             metadata:
                 item.metadata.type === "ready"
@@ -356,6 +394,12 @@ export function HappyAgentHandbookSurface(props: {
             note: open.note,
             applying: open.applying,
             ...(open.error === undefined ? {} : { error: open.error.message }),
+            withheld: open.withheld.map(
+                (itemId) =>
+                    snapshot.edits.get(itemId)?.title ??
+                    snapshot.items.find((item) => item.id === itemId)?.title ??
+                    "",
+            ),
             onNoteChange: handbook.reviewNoteUpdate,
             onApply: handbook.reviewSubmit,
             onClose: handbook.reviewClose,

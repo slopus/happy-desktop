@@ -4,7 +4,7 @@ import type { HappyAgentHealth } from "./happyAgentSync.js";
  * Capabilities a surface gates on: artifact covers, a feed read for some kinds
  * of subject only, Gen UI secret forms, plugins, payments, pipelines, feature
  * plugins, provider sign-in, the repositories of joined tasks, who else
- * views a target, and the team's handbook.
+ * views a target, the team's handbook, and its security pages.
  */
 export type HappyAgentHealthCapabilityName =
     | "artifactCovers"
@@ -17,7 +17,8 @@ export type HappyAgentHealthCapabilityName =
     | "providerSignIn"
     | "taskRepositories"
     | "viewers"
-    | "handbook";
+    | "handbook"
+    | "handbookSecurity";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */
 export function happyAgentHealthCapability(

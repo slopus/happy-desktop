@@ -1506,6 +1506,8 @@ export function happyAgentWorkspaceClientCreate(
                 request,
                 sync: deps.connection.sync,
                 selfUserId: async () => (await deps.client.getProfile()).profile.userId ?? null,
+                securityPages: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "handbookSecurity"),
             });
             return handbookStore;
         },
