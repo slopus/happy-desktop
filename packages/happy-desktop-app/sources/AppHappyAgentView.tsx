@@ -436,7 +436,6 @@ import {
 } from "./views/HappyAgentToolMediaPreview";
 import { BlueprintView } from "./views/BlueprintView";
 import { HappyAgentPipelinesSurface } from "./views/HappyAgentPipelinesSurface";
-import { HappyAgentHandbookSurface } from "./views/HappyAgentHandbookSurface";
 import { useFeatureAvailable } from "./featureAvailable";
 import { HappyAgentUserProfileSurface } from "./views/HappyAgentUserProfileSurface";
 import { HappyAgentFeedSurface } from "./views/HappyAgentFeedSurface";
@@ -1176,12 +1175,8 @@ export interface AppHappyAgentViewProps {
     onArtifactOpen?(happyAgentId: string, artifactId: string): void;
     /** Addresses one plugin of this window's Happy Agent, in Settings › Plugins. */
     onPluginOpen?(pluginId: string): void;
-    /** Whether the URL addresses the addressed Happy Cloud server's handbook. */
-    handbookOpen?: boolean;
-    /** The handbook item the URL opens, within that handbook. */
-    handbookItemId?: string;
-    /** Addresses one server's handbook, or one item in it. */
-    onHandbookOpen?(happyAgentId: string, itemId?: string): void;
+    /** Addresses Settings › Handbook, or one page in it. */
+    onHandbookOpen?(itemId?: string): void;
     /** Whether the URL addresses the addressed Happy Cloud server's pipelines. */
     pipelinesOpen?: boolean;
     /** The pipeline the URL opens, within those pipelines. */
@@ -3105,7 +3100,7 @@ const PERSON_TONES = ["violet", "ember", "mint", "ocean", "rose", "amber"] as co
  * name, and a tone fixed by who they are, so it is the same in every document
  * and every window.
  */
-function documentUserOf(catalog: HappyAgentSurfaceCatalogSnapshot): DocumentEditorUser {
+export function documentUserOf(catalog: HappyAgentSurfaceCatalogSnapshot): DocumentEditorUser {
     const userId = catalog.viewer?.userId ?? null;
     const person = userId === null ? catalog.profile : catalog.users.get(userId);
     let hash = 0;
@@ -3393,7 +3388,6 @@ function happyAgentTopSection(
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
                 ? [PIPELINES_SIDEBAR_ITEM]
                 : []),
-            ...(happyAgent?.session?.handbook?.() ? [HANDBOOK_SIDEBAR_ITEM] : []),
             // A document or a todo list is found in its section, not as a row.
             ...(catalog.availability === "available"
                 ? catalog.joined
@@ -3796,13 +3790,6 @@ const ARTIFACTS_ITEM = "artifacts";
 const PIPELINES_ITEM = "pipelines";
 
 /**
- * The row that opens a Happy Cloud server's team handbook, under Pipelines.
- * The handbook is team content rather than a setting, so it is a page of its
- * own; the row is there only where the server's health says it has one.
- */
-const HANDBOOK_ITEM = "handbook";
-
-/**
  * The rows that open the addressed Happy Agent's Documents and TODOs, under
  * Artifacts. Each lists every Surface of its type on the machine and opens the
  * ones picked as tabs, so no document or todo list is a row of its own. Like
@@ -3924,15 +3911,6 @@ const PIPELINES_SIDEBAR_ITEM: SidebarItem = {
     id: PIPELINES_ITEM,
     kind: "project",
     label: "Pipelines",
-    reorderable: false,
-};
-
-const HANDBOOK_SIDEBAR_ITEM: SidebarItem = {
-    icon: "book",
-    tint: "orange",
-    id: HANDBOOK_ITEM,
-    kind: "project",
-    label: "Handbook",
     reorderable: false,
 };
 
@@ -4252,7 +4230,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const referenceHandbook: MessageHandbookPages | undefined =
         active && handbookSnapshot
             ? messageReferenceHandbookPages(handbookSnapshot, (itemId) =>
-                  props.onHandbookOpen?.(active.id, itemId),
+                  props.onHandbookOpen?.(itemId),
               )
             : undefined;
     const surfaceSupportStore =
@@ -4762,28 +4740,23 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       ? artifactsItemId
                       : props.pipelinesOpen && pipelinesAvailable
                         ? PIPELINES_ITEM
-                        : props.handbookOpen
-                          ? HANDBOOK_ITEM
-                          : props.feedOpen
-                            ? FEED_ITEM
-                            : surfaceSectionShown !== undefined
-                              ? SURFACE_SECTION_ITEMS[surfaceSectionShown]
-                              : props.surfaceId !== undefined
+                        : props.feedOpen
+                          ? FEED_ITEM
+                          : surfaceSectionShown !== undefined
+                            ? SURFACE_SECTION_ITEMS[surfaceSectionShown]
+                            : props.surfaceId !== undefined
+                              ? happyAgentItemId(props.happyAgentId, surfaceRowId(props.surfaceId))
+                              : props.groupId
                                 ? happyAgentItemId(
                                       props.happyAgentId,
-                                      surfaceRowId(props.surfaceId),
+                                      activeRowId(
+                                          active?.bots ?? [],
+                                          active?.tasks ?? [],
+                                          props.groupId,
+                                          props.chatId,
+                                      ),
                                   )
-                                : props.groupId
-                                  ? happyAgentItemId(
-                                        props.happyAgentId,
-                                        activeRowId(
-                                            active?.bots ?? [],
-                                            active?.tasks ?? [],
-                                            props.groupId,
-                                            props.chatId,
-                                        ),
-                                    )
-                                  : ""
+                                : ""
             }
             // The integrated band holds the toggle and search in this lane, so
             // the product mark stands down.
@@ -5081,10 +5054,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 }
                 if (id === PIPELINES_ITEM) {
                     props.onPipelinesOpen?.(active?.id ?? props.happyAgentId);
-                    return;
-                }
-                if (id === HANDBOOK_ITEM) {
-                    props.onHandbookOpen?.(active?.id ?? props.happyAgentId);
                     return;
                 }
                 if (id === DOCUMENTS_ITEM || id === TODOS_ITEM) {
@@ -5558,36 +5527,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {...(run ? { run } : {})}
                     pipelines={pipelines}
                     {...(session.team ? { team: session.team() } : {})}
-                    workspace={session.workspace}
-                />
-            );
-        }
-
-        // The handbook belongs to the addressed Happy Cloud server's team. A
-        // server without one says so, in case its address was reached some
-        // other way than its sidebar row.
-        if (props.handbookOpen && active?.session) {
-            const session = active.session;
-            const handbook = session.handbook?.();
-            if (!handbook)
-                return (
-                    <EmptyState
-                        description="This server keeps its agents' instructions in Settings › Instructions."
-                        icon="book"
-                        size="panel"
-                        title="No handbook here"
-                    />
-                );
-            return (
-                <HappyAgentHandbookSurface
-                    clock={session.clock}
-                    handbook={handbook}
-                    {...(props.handbookItemId === undefined
-                        ? {}
-                        : { itemId: props.handbookItemId })}
-                    onItemOpen={(itemId) => props.onHandbookOpen?.(active.id, itemId)}
-                    {...(session.team ? { team: session.team() } : {})}
-                    user={documentUserOf(surfaceCatalog)}
                     workspace={session.workspace}
                 />
             );

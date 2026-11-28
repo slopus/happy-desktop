@@ -584,16 +584,31 @@ const pipelineRoute = createRoute({
     path: "/pipelines/$happyAgentId/$pipelineId",
 });
 
-/** A Happy Cloud server's team handbook. */
+/**
+ * Where a Happy Cloud server's handbook used to be addressed. The handbook
+ * lives in Settings now, so an old address lands on the same page there.
+ */
 const handbookRoute = createRoute({
-    getParentRoute: () => workspaceRoute,
+    getParentRoute: () => rootRoute,
     path: "/handbook/$happyAgentId",
+    beforeLoad: () => {
+        throw redirect({
+            params: { section: "handbook" },
+            replace: true,
+            to: "/settings/$section",
+        });
+    },
 });
-
-/** One handbook item open beside the list. */
 const handbookItemRoute = createRoute({
-    getParentRoute: () => workspaceRoute,
+    getParentRoute: () => rootRoute,
     path: "/handbook/$happyAgentId/$itemId",
+    beforeLoad: ({ params }) => {
+        throw redirect({
+            params: { itemId: params.itemId },
+            replace: true,
+            to: "/settings/handbook/$itemId",
+        });
+    },
 });
 
 /** One run of a pipeline, live, on the server that runs it. */
@@ -760,6 +775,13 @@ const settingsPluginRoute = createRoute({
     path: "/settings/plugins/$pluginId",
 });
 
+/** One page of the server's handbook, open inside Settings › Handbook. */
+const settingsHandbookItemRoute = createRoute({
+    component: HappyAgentSettingsRoute,
+    getParentRoute: () => rootRoute,
+    path: "/settings/handbook/$itemId",
+});
+
 const routeTree = rootRoute.addChildren([
     indexRoute,
     chatsRootRoute,
@@ -775,8 +797,6 @@ const routeTree = rootRoute.addChildren([
         pipelinesRoute,
         pipelineRoute,
         pipelineRunRoute,
-        handbookRoute,
-        handbookItemRoute,
         feedRoute,
         userProfileRoute,
         surfaceRoute.addChildren([surfaceChatRoute]),
@@ -792,8 +812,11 @@ const routeTree = rootRoute.addChildren([
     settingsIndexRoute,
     settingsSectionRoute,
     settingsPluginRoute,
+    settingsHandbookItemRoute,
     pluginsRoute,
     pluginRoute,
+    handbookRoute,
+    handbookItemRoute,
 ]);
 
 /**
@@ -837,7 +860,6 @@ function HappyAgentWorkspaceLayout() {
         blueprint: matched.has(blueprintRoute.id),
         botCreate: matched.has(botCreateRoute.id),
         feed: matched.has(feedRoute.id),
-        handbook: matched.has(handbookRoute.id) || matched.has(handbookItemRoute.id),
         inbox: matched.has(inboxRoute.id),
         pipelines:
             matched.has(pipelinesRoute.id) ||
@@ -899,18 +921,7 @@ function HappyAgentWorkspaceLayout() {
             onPluginOpen={(pluginId) =>
                 void navigate({ params: { pluginId }, to: "/settings/plugins/$pluginId" })
             }
-            handbookOpen={shows.handbook}
-            {...(shows.handbook && params.itemId !== undefined
-                ? { handbookItemId: params.itemId }
-                : {})}
-            onHandbookOpen={(happyAgentId, itemId) =>
-                void (itemId === undefined
-                    ? navigate({ params: { happyAgentId }, to: "/handbook/$happyAgentId" })
-                    : navigate({
-                          params: { happyAgentId, itemId },
-                          to: "/handbook/$happyAgentId/$itemId",
-                      }))
-            }
+            onHandbookOpen={(itemId) => void navigate(settingsHandbookTo(itemId))}
             pipelinesOpen={shows.pipelines}
             {...(shows.pipelines && params.pipelineId !== undefined
                 ? { pipelineId: params.pipelineId }
@@ -1126,6 +1137,13 @@ function HappyAgentWorkspaceLayout() {
     );
 }
 
+/** Where Settings › Handbook opens one page, or its home for none. */
+function settingsHandbookTo(itemId: string | undefined) {
+    return itemId === undefined
+        ? ({ params: { section: "handbook" }, to: "/settings/$section" } as const)
+        : ({ params: { itemId }, to: "/settings/handbook/$itemId" } as const);
+}
+
 /**
  * Local route glue. Closing settings returns the reader to where they were
  * before it, however many categories they looked through; a window opened
@@ -1169,16 +1187,17 @@ function HappyAgentSettingsRoute() {
                     to: "/people/$happyAgentId/$userId",
                 })
             }
-            onHandbookOpen={(happyAgentId) =>
-                void navigate({ params: { happyAgentId }, to: "/handbook/$happyAgentId" })
-            }
+            onHandbookItemOpen={(itemId) => void navigate(settingsHandbookTo(itemId))}
             happyAgents={context.happyAgents}
             platform={context.platform}
             {...(params.pluginId === undefined ? {} : { pluginId: params.pluginId })}
+            {...(params.itemId === undefined ? {} : { handbookItemId: params.itemId })}
             section={
                 params.pluginId !== undefined
                     ? "plugins"
-                    : (params.section ?? HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY)
+                    : params.itemId !== undefined
+                      ? "handbook"
+                      : (params.section ?? HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY)
             }
             settings={context.settings}
             {...(context.titleShimmer ? { titleShimmer: context.titleShimmer } : {})}
@@ -1383,10 +1402,7 @@ export function happyAgentRouterHappyLinkOpen(
     const handbookItemId = happyAgentHandbookLinkParse(url);
     if (handbookItemId !== undefined) {
         if (session.handbook?.() === undefined) return;
-        void router.navigate({
-            params: { happyAgentId, itemId: handbookItemId },
-            to: "/handbook/$happyAgentId/$itemId",
-        });
+        void router.navigate(settingsHandbookTo(handbookItemId));
         return;
     }
     // A provider add link is a settings page happy-agent-client doesn't read yet.

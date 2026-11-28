@@ -57,7 +57,10 @@ export type HappyAgentRoute =
     | { readonly kind: "plugin"; readonly happyAgentId: string; readonly pluginId: string }
     /** The pipelines a Happy Cloud server runs. */
     | { readonly kind: "pipelines"; readonly happyAgentId: string }
-    /** A Happy Cloud server's team handbook, with one item open when `itemId` names it. */
+    /**
+     * Where a Happy Cloud server's handbook used to be addressed, with one item
+     * open when `itemId` names it. It lives in Settings › Handbook now.
+     */
     | { readonly kind: "handbook"; readonly happyAgentId: string; readonly itemId?: string }
     /** One pipeline on one server: its graph and history. */
     | { readonly kind: "pipeline"; readonly happyAgentId: string; readonly pipelineId: string }
@@ -68,6 +71,8 @@ export type HappyAgentRoute =
     | { readonly kind: "settingsSection"; readonly section: string }
     /** One plugin of this window's Happy Agent, open inside Settings › Plugins. */
     | { readonly kind: "settingsPlugin"; readonly pluginId: string }
+    /** One page of the server's handbook, open inside Settings › Handbook. */
+    | { readonly kind: "settingsHandbookItem"; readonly itemId: string }
     /**
      * One shared Surface on one machine, such as a todo list — with its shared
      * chat open beside it when `chat` names the conversation the chat is.
@@ -153,6 +158,8 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
             return `/settings/${part(route.section)}`;
         case "settingsPlugin":
             return `/settings/plugins/${part(route.pluginId)}`;
+        case "settingsHandbookItem":
+            return `/settings/handbook/${part(route.itemId)}`;
         case "surface": {
             const chat = route.chat
                 ? `/chat/${part(route.chat.groupId)}/${part(route.chat.chatId)}`
@@ -284,6 +291,8 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
             if (first === undefined) return { kind: "settings" };
             if (first === "plugins" && second !== undefined && segments.length === 3)
                 return { kind: "settingsPlugin", pluginId: second };
+            if (first === "handbook" && second !== undefined && segments.length === 3)
+                return { kind: "settingsHandbookItem", itemId: second };
             return segments.length === 2 ? { kind: "settingsSection", section: first } : undefined;
         case "surfaces":
             if (first === undefined || second === undefined) return undefined;
@@ -440,6 +449,10 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
         case "settingsPlugin": {
             const pluginId = fieldOf(record, "pluginId");
             return pluginId ? { kind: "settingsPlugin", pluginId } : undefined;
+        }
+        case "settingsHandbookItem": {
+            const itemId = fieldOf(record, "itemId");
+            return itemId ? { kind: "settingsHandbookItem", itemId } : undefined;
         }
         case "surface": {
             const happyAgentId = fieldOf(record, "happyAgentId");

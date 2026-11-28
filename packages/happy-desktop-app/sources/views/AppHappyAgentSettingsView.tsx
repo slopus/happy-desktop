@@ -164,6 +164,7 @@ import { AppTeamsSettings, appTeamsHeading } from "./AppTeamsSettings";
 import { AppRepositoriesSettings } from "./AppRepositoriesSettings";
 import { AppClusterSecretSettings } from "./AppClusterSecretSettings";
 import { AppMemorySettings } from "./AppMemorySettings";
+import { AppHandbookSettings } from "./AppHandbookSettings";
 import { HappyAgentPluginsSurface } from "./HappyAgentPluginsSurface";
 import { openExternalLink } from "../externalLink";
 import { happyAgentSettingsCategoryAvailable } from "../happyAgentSettingsCategoryAvailable";
@@ -195,6 +196,9 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // its agents do; offered only there.
     { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
     { group: "Server", icon: "users", id: "teams", label: "Teams", tone: "green" },
+    // The team's shared pages, which also hold its agents' instructions there;
+    // offered only where the server keeps a handbook.
+    { group: "Server", icon: "book", id: "handbook", label: "Handbook", tone: "orange" },
     // What agents on this machine are told, know, run on, and may use.
     { group: "Agents", icon: "doc", id: "instructions", label: "Instructions", tone: "purple" },
     // What the server's agents know, as a graph; offered only on Happy Cloud.
@@ -493,6 +497,7 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     providers: "The models agents run on, and the accounts behind them",
     members: "Who is on this server, and their teams",
     teams: "Who holds which permissions on this server",
+    handbook: "The team's shared pages and its agents' instructions",
     usage: "What each provider account has spent",
     repositories: "The code this server's agents work on",
     compute: "The computers agents run on",
@@ -580,8 +585,10 @@ export interface AppHappyAgentSettingsViewProps {
     onUserProfileOpen?(happyAgentId: string, userId: string): void;
     /** Opens one plugin of this window's Happy Agent, where it is set up and connected. */
     onPluginOpen?(pluginId: string): void;
-    /** Opens a Happy Cloud server's team handbook, which holds its agents' instructions there. */
-    onHandbookOpen?(happyAgentId: string): void;
+    /** Opens one page of Settings › Handbook, or its home for none. */
+    onHandbookItemOpen?(itemId?: string): void;
+    /** The page open inside Handbook, when the address names one. */
+    handbookItemId?: string;
     /** The plugin open inside Plugins, when the address names one. */
     pluginId?: string;
     platform?: "desktop" | "web";
@@ -732,6 +739,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         !(props.section === "plugins" && pluginsStore === undefined) &&
         !(props.section === "teams" && host?.session?.cloudTeams?.() === undefined) &&
         !(props.section === "memory" && memoryStore === undefined) &&
+        !(props.section === "handbook" && !handbookPresent) &&
         !(props.section === "instructions" && happyCloud && instructions.access === "unserved")
             ? props.section
             : HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY;
@@ -753,6 +761,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             (category.id !== "permissions" || zonesStore !== undefined) &&
             (category.id !== "teams" || teamsStore !== undefined) &&
             (category.id !== "memory" || memoryStore !== undefined) &&
+            (category.id !== "handbook" || handbookPresent) &&
             (!ADMIN_CATEGORIES.has(category.id) || owner) &&
             (category.id !== "administration" ||
                 (onboardingSettingsStore !== undefined && onboardingSettings.available)) &&
@@ -1107,8 +1116,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const content = (
         <HappyAgentSettingsShell
             activeCategoryId={section}
-            // The memory graph is a canvas, which takes the lane rather than the column.
-            {...(section === "memory" ? { body: "fill" as const } : {})}
+            // The memory graph is a canvas and the handbook a page tree beside its
+            // editor; each takes the lane rather than the column.
+            {...(section === "memory" || section === "handbook" ? { body: "fill" as const } : {})}
             categories={categories}
             description={
                 subpageHeading
@@ -1534,7 +1544,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                   message:
                                       "Edit them together there, and apply a revision when it is ready for agents.",
                                   action: "Open Handbook",
-                                  onOpen: () => props.onHandbookOpen?.(host.id),
+                                  onOpen: () => props.onCategorySelect("handbook"),
                               }
                             : {
                                   bytes: instructions.bytes,
@@ -1569,7 +1579,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                             saveDisabledReason: unavailable,
                                         }),
                               },
-                        securityPagesPresent && host
+                        securityPagesPresent
                             ? {
                                   kind: "link",
                                   id: "security",
@@ -1580,7 +1590,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                   message:
                                       "The Auto reviewer follows every handbook page marked “Security document”. Owners mark them and apply them there.",
                                   action: "Open Handbook",
-                                  onOpen: () => props.onHandbookOpen?.(host.id),
+                                  onOpen: () => props.onCategorySelect("handbook"),
                               }
                             : {
                                   bytes: securityPolicy.bytes,
@@ -1959,6 +1969,20 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         Members belong to a Happy Cloud server. Open one to see who is on it.
                     </Banner>
                 )
+            ) : section === "handbook" && handbook && host?.session ? (
+                <AppHandbookSettings
+                    clock={host.session.clock}
+                    handbook={handbook}
+                    {...(props.handbookItemId === undefined
+                        ? {}
+                        : { itemId: props.handbookItemId })}
+                    onItemOpen={(itemId) => props.onHandbookItemOpen?.(itemId)}
+                    {...(host.session.surfaces
+                        ? { surfaceCatalog: host.session.surfaces.catalog() }
+                        : {})}
+                    {...(host.session.team ? { team: host.session.team() } : {})}
+                    workspace={host.session.workspace}
+                />
             ) : section === "memory" ? (
                 <AppMemorySettings
                     linkOpen={props.externalLinkOpen ?? openExternalLink}

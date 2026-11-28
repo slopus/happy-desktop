@@ -783,7 +783,8 @@ export function happyAgentHistoryCreate(
                 (route) =>
                     route.kind === "settings" ||
                     route.kind === "settingsSection" ||
-                    route.kind === "settingsPlugin",
+                    route.kind === "settingsPlugin" ||
+                    route.kind === "settingsHandbookItem",
                 HAPPY_AGENT_ROUTE_HOME,
             ),
     });
