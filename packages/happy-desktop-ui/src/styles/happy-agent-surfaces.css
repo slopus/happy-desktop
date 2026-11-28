@@ -470,6 +470,19 @@
     white-space: nowrap;
 }
 
+/* Under an artifact's header the page has no band to say it in, so it sits at
+   the page's top corner, over the margin, and moves nothing as it comes and goes. */
+.happy-agent-document-surface[data-embedded] {
+    position: relative;
+}
+
+.happy-agent-document-surface[data-embedded] > .happy-agent-document-surface__save {
+    position: absolute;
+    top: 8px;
+    right: 16px;
+    z-index: 1;
+}
+
 /* One quiet line on the text's own edges, above the text it is about. */
 .happy-agent-document-surface__notice {
     display: flex;

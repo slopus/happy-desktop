@@ -1,6 +1,7 @@
 import { useContext, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
     happyAgentArtifactBackground,
+    happyAgentArtifactCollaborative,
     happyAgentArtifactMarkdownDiffOffered,
     happyAgentArtifactReferenceResolve,
     happyAgentArtifactTypeLabel,
@@ -23,14 +24,17 @@ import { GenUiArtifact } from "../../genUi/GenUiArtifact";
 import { HtmlPreviewFrame } from "../../HtmlPreviewFrame";
 import type { HtmlPreviewRenderer } from "../../htmlPreview";
 import { ImageViewer } from "../../ImageViewer";
+import { MediaImageTile } from "../../ConversationMedia";
 import { LinkCopyContext } from "../../LinkContextMenu";
 import { MarkdownDiff } from "../../MarkdownDiff";
 import { markdownDiffCompute } from "../../markdownDiffModel";
 import { MarkdownDocument, type MarkdownDocumentReferences } from "../../MarkdownDocument";
+import { MenuButton } from "../../MenuButton";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { ScrollArea } from "../../Scrollbar";
 import { SegmentedControl } from "../../SegmentedControl";
+import { thumbhashDataUrl } from "../../thumbhashDataUrl";
 import { VideoViewer } from "../../VideoViewer";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
 import {
@@ -112,6 +116,24 @@ export interface HappyAgentArtifactViewerProps {
      * nowhere: the viewer has no conversation of its own to send to.
      */
     genUi?: GenUiInlineHost;
+    /**
+     * The live editor of a document, todo list, or calendar, drawn as the
+     * artifact's content under this header. Absent, the viewer says it opens
+     * in its editor.
+     */
+    editor?: ReactNode;
+    /** Who else is looking at the artifact, as a `ViewerStack`. */
+    viewers?: ReactNode;
+    /**
+     * Gives the artifact a picture of its own, or takes it away; how that
+     * stands is the viewer snapshot's `imageChange`. Absent where the Happy
+     * Agent keeps no artifact pictures, in which case none is offered.
+     */
+    image?: {
+        readonly onSet: (picture: File) => void;
+        readonly onRemove: () => void;
+        readonly onFailureDismiss: () => void;
+    };
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -141,6 +163,10 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
     const state = viewer.artifact;
     const artifact = state.type === "ready" ? state.value : undefined;
     const shown = artifact ? (viewer.versionSelected ?? artifact.latestVersion) : 0;
+    // Edited live, together: its versions hold only a placeholder, so there is
+    // no history to read and the editor is the content.
+    const collaborative =
+        artifact?.status === "active" && happyAgentArtifactCollaborative(artifact.type);
     const diffOffered =
         artifact?.status === "active" &&
         happyAgentArtifactMarkdownDiffOffered(artifact.type, shown);
@@ -218,6 +244,24 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                         className="happy-agent-artifact-viewer__header"
                         {...(props.tab ? { compact: true } : {})}
                         {...(back ? { leading: back } : {})}
+                        {...(artifact.image !== null && artifact.status === "active"
+                            ? {
+                                  mark: (
+                                      <MediaImageTile
+                                          alt=""
+                                          className="happy-agent-artifact-header__mark"
+                                          fit="cover"
+                                          height={24}
+                                          placeholderUrl={thumbhashDataUrl(
+                                              artifact.image.thumbhash,
+                                          )}
+                                          still
+                                          url={artifact.image.url}
+                                          width={24}
+                                      />
+                                  ),
+                              }
+                            : {})}
                         subtitle={app ? "App" : happyAgentArtifactTypeLabel(artifact.type)}
                         title={artifact.title || "Untitled"}
                         trailing={
@@ -276,7 +320,8 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                         value={viewer.markdownView}
                                     />
                                 ) : null}
-                                {artifact.status === "active" ? (
+                                {props.viewers}
+                                {artifact.status === "active" && !collaborative ? (
                                     <Button
                                         aria-pressed={historyShown}
                                         icon="history"
@@ -302,6 +347,15 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                         {props.surface.added ? "In sidebar" : "Add to sidebar"}
                                     </Button>
                                 ) : null}
+                                {artifact.status === "active" &&
+                                viewer.imagesKept &&
+                                props.image ? (
+                                    <ArtifactImageMenu
+                                        has={artifact.image !== null}
+                                        image={props.image}
+                                        pending={viewer.imageChange.phase === "pending"}
+                                    />
+                                ) : null}
                                 {artifact.status === "active" ? (
                                     <ArtifactLinkCopy artifactId={artifact.id} />
                                 ) : null}
@@ -320,7 +374,22 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                             </>
                         }
                     />
-                    {viewer.versionSelected !== undefined && artifact.status === "active" ? (
+                    {viewer.imageChange.phase === "failed" && artifact.status === "active" ? (
+                        <div className="happy-agent-artifact-viewer__note">
+                            <Banner
+                                {...(props.image
+                                    ? { onDismiss: props.image.onFailureDismiss }
+                                    : {})}
+                                tone="danger"
+                                title="The picture was not changed"
+                            >
+                                {viewer.imageChange.error.message}
+                            </Banner>
+                        </div>
+                    ) : null}
+                    {viewer.versionSelected !== undefined &&
+                    artifact.status === "active" &&
+                    !collaborative ? (
                         <ArtifactOlder
                             labels={props.labels}
                             onLatestShow={() => props.onVersionSelect(artifact.latestVersion)}
@@ -353,6 +422,8 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     size="panel"
                                     title="This artifact was deleted"
                                 />
+                            ) : collaborative && props.editor !== undefined ? (
+                                props.editor
                             ) : (
                                 <ArtifactContent
                                     artifactId={artifact.id}
@@ -380,7 +451,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                 </div>
                             ) : null}
                         </div>
-                        {artifact.status === "active" && historyShown ? (
+                        {artifact.status === "active" && !collaborative && historyShown ? (
                             <ArtifactHistory
                                 artifact={artifact}
                                 labels={props.labels}
@@ -435,6 +506,73 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
         </div>
     );
 }
+
+/** The pictures the daemon takes. */
+const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp";
+
+/**
+ * Chooses the artifact's own picture, or takes it away. The file is picked
+ * from a hidden field the menu opens; what becomes of it is the owner's.
+ */
+function ArtifactImageMenu(props: {
+    has: boolean;
+    pending: boolean;
+    image: NonNullable<HappyAgentArtifactViewerProps["image"]>;
+}) {
+    const field = useRef<HTMLInputElement | null>(null);
+    return (
+        <>
+            <MenuButton
+                data-testid="happy-agent-artifact-image"
+                disabled={props.pending}
+                icon="image"
+                items={[
+                    {
+                        kind: "item",
+                        id: IMAGE_CHOOSE,
+                        label: props.has ? "Change picture…" : "Choose picture…",
+                        icon: "image",
+                    },
+                    ...(props.has
+                        ? [
+                              {
+                                  kind: "item" as const,
+                                  id: IMAGE_REMOVE,
+                                  label: "Remove picture",
+                                  icon: "trash" as const,
+                              },
+                          ]
+                        : []),
+                ]}
+                label="Picture"
+                onSelect={(id) => {
+                    if (id === IMAGE_CHOOSE) field.current?.click();
+                    if (id === IMAGE_REMOVE) props.image.onRemove();
+                }}
+                align="end"
+                size="small"
+                text="Picture"
+                variant="ghost"
+            />
+            <input
+                accept={IMAGE_ACCEPT}
+                className="happy-agent-artifact-viewer__image-field"
+                onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    // Cleared, so choosing the same file again is a change too.
+                    event.currentTarget.value = "";
+                    if (file) props.image.onSet(file);
+                }}
+                ref={field}
+                tabIndex={-1}
+                type="file"
+            />
+        </>
+    );
+}
+
+const IMAGE_CHOOSE = "artifact-image-choose";
+const IMAGE_REMOVE = "artifact-image-remove";
 
 /** How long the copied check stays before the button offers the link again. */
 const LINK_COPIED_MS = 1_600;

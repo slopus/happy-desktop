@@ -82,6 +82,7 @@ function viewerOf(
         cover: null,
         background: null,
         thumbnail: null,
+        image: null,
         entry,
         fileCount: 1,
         size,
@@ -116,6 +117,8 @@ function viewerOf(
         content,
         markdownView: "document",
         deletion: { phase: "idle" },
+        imageChange: { phase: "idle" },
+        imagesKept: false,
     };
 }
 

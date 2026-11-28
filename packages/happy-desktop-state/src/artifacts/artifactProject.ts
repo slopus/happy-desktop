@@ -15,6 +15,7 @@ import type {
     HappyAgentArtifactCoverMimeType,
     HappyAgentArtifactFile,
     HappyAgentArtifactId,
+    HappyAgentArtifactImage,
     HappyAgentArtifactLinks,
     HappyAgentArtifactPreview,
     HappyAgentArtifactSource,
@@ -22,6 +23,7 @@ import type {
     HappyAgentArtifactType,
     HappyAgentArtifactVersion,
 } from "./artifactTypes.js";
+import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 
 /*
  * The client's schemas close the type, source, and author unions, but the
@@ -109,15 +111,27 @@ export function happyAgentArtifactAuthorProject(author: ArtifactAuthor): HappyAg
 
 /** How a connection's client addresses an artifact's files and their previews. */
 export function happyAgentArtifactLinksCreate(
-    client: Pick<HappyAgentClient, "artifactFileUrl" | "artifactPreviewUrl">,
+    client: Pick<HappyAgentClient, "artifactFileUrl" | "artifactPreviewUrl" | "endpoint">,
     covers: boolean,
 ): HappyAgentArtifactLinks {
     return {
         file: (artifactId, version, path) => client.artifactFileUrl(artifactId, version, path),
         preview: (artifactId, version, path) =>
             client.artifactPreviewUrl(artifactId, version, path),
+        image: (artifactId, thumbhash) =>
+            happyAgentImageUrl(client.endpoint, `/v0/artifacts/${artifactId}/image`, thumbhash),
         covers,
     };
+}
+
+/** The artifact's own picture as the daemon names it, addressed where `links` says. */
+export function happyAgentArtifactImageProject(
+    artifactId: HappyAgentArtifactId,
+    image: { readonly thumbhash: string } | null | undefined,
+    links: HappyAgentArtifactLinks,
+): HappyAgentArtifactImage | null {
+    if (image === undefined || image === null) return null;
+    return { url: links.image(artifactId, image.thumbhash), thumbhash: image.thumbhash };
 }
 
 /**
@@ -131,8 +145,9 @@ export function happyAgentArtifactProject(
     links?: HappyAgentArtifactLinks,
 ): HappyAgentArtifact {
     const cover = links?.covers === true ? happyAgentArtifactCoverProject(artifact, links) : null;
+    const id = artifact.id as HappyAgentArtifactId;
     return {
-        id: artifact.id as HappyAgentArtifactId,
+        id,
         type: happyAgentArtifactTypeProject(artifact.type),
         title: artifact.title,
         status: artifact.status === "deleted" ? "deleted" : "active",
@@ -144,6 +159,8 @@ export function happyAgentArtifactProject(
                 : null,
         thumbnail:
             links === undefined ? null : happyAgentArtifactThumbnailProject(artifact, cover, links),
+        image:
+            links === undefined ? null : happyAgentArtifactImageProject(id, artifact.image, links),
         entry: happyAgentArtifactFileProject(artifact.entry),
         fileCount: artifact.fileCount,
         size: artifact.size,

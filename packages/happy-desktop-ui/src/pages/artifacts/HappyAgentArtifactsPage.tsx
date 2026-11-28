@@ -58,6 +58,12 @@ export interface HappyAgentArtifactsCreate {
     readonly onCreate: (type: HappyAgentCollaborativeArtifactType) => void;
     /** Why nothing can be made right now, such as the Happy Agent being offline. */
     readonly disabledReason?: string;
+    /** The last one the Happy Agent would not make, until the reader dismisses it. */
+    readonly refused?: {
+        readonly title: string;
+        readonly message: string;
+        readonly onDismiss: () => void;
+    };
 }
 
 const ANY = "";
@@ -192,6 +198,15 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                 viewportClassName="happy-agent-artifacts__scroll-viewport"
             >
                 <div className="happy-agent-artifacts__content">
+                    {props.create?.refused ? (
+                        <Banner
+                            onDismiss={props.create.refused.onDismiss}
+                            tone="danger"
+                            title={`“${props.create.refused.title}” was not made`}
+                        >
+                            {props.create.refused.message}
+                        </Banner>
+                    ) : null}
                     {catalog.error ? (
                         <Banner tone="danger" title="Artifacts may be out of date">
                             {catalog.error.message}

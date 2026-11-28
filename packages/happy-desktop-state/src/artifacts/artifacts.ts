@@ -4,8 +4,39 @@ import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
 import type { HappyAgentArtifactSiteOpening } from "../happyAgent/happyAgentHostServices.js";
 import type { HappyAgentSessionId } from "../happyAgent/happyAgentTypes.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
+import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { UserError } from "../types.js";
-import type { HappyAgentArtifactId, HappyAgentArtifactLive } from "./artifactTypes.js";
+import { cuid2Create } from "../utils/cuid2Create.js";
+import {
+    happyAgentArtifactCreationStoreCreate,
+    type HappyAgentArtifactCreationStore,
+} from "./artifactCreationStore.js";
+import {
+    happyAgentCalendarStoreCreate,
+    type HappyAgentCalendarStore,
+} from "../surfaces/surfaceCalendarStore.js";
+import {
+    happyAgentSurfaceDocumentStoreCreate,
+    type HappyAgentSurfaceDocumentStore,
+} from "../surfaces/surfaceDocumentStore.js";
+import {
+    happyAgentTodoListStoreCreate,
+    type HappyAgentTodoListStore,
+} from "../surfaces/surfaceTodoListStore.js";
+import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
+import {
+    happyAgentArtifactCalendarClient,
+    happyAgentArtifactDocumentClient,
+    happyAgentArtifactTodoClient,
+    type HappyAgentArtifactCalendarClient,
+    type HappyAgentArtifactDocumentClient,
+    type HappyAgentArtifactTodoClient,
+} from "./artifactCollaborative.js";
+import type {
+    HappyAgentArtifactId,
+    HappyAgentArtifactLive,
+    HappyAgentCollaborativeArtifactType,
+} from "./artifactTypes.js";
 import {
     happyAgentArtifactCatalogStoreCreate,
     type HappyAgentArtifactCatalogStore,
@@ -65,6 +96,22 @@ export interface HappyAgentArtifacts {
     /** The names of the people artifacts credit. */
     people(): HappyAgentArtifactPeopleStore;
     /**
+     * One todo list artifact's todos. Each list keeps its own store for the
+     * life of the connection, so a change is still sent after the reader has
+     * moved on, and a list opened again shows what it held at once.
+     */
+    todoList(artifactId: HappyAgentArtifactId): HappyAgentTodoListStore;
+    /** One document artifact's live text, kept for the life of the connection like a todo list. */
+    document(artifactId: HappyAgentArtifactId): HappyAgentSurfaceDocumentStore;
+    /** One calendar artifact's events, kept for the life of the connection like a todo list. */
+    calendar(artifactId: HappyAgentArtifactId): HappyAgentCalendarStore;
+    /**
+     * Making a document, todo list, or calendar from the Artifacts page. One
+     * is made by the reader outside any conversation; its id is known at once,
+     * and its content store waits for the Happy Agent to have it.
+     */
+    creation(): HappyAgentArtifactCreationStore;
+    /**
      * Creates an empty Markdown artifact made in `agentId`'s conversation and
      * resolves with its id. Rejects with a displayable `UserError`.
      */
@@ -101,7 +148,12 @@ export interface HappyAgentArtifactsDeps {
         | "deleteArtifact"
         | "createArtifact"
         | "getUsers"
-    >;
+        | "setArtifactImage"
+        | "removeArtifactImage"
+    > &
+        HappyAgentArtifactTodoClient &
+        HappyAgentArtifactDocumentClient &
+        HappyAgentArtifactCalendarClient;
     readonly sync: HappyAgentSync;
     /** Whether this host renders a document of this media type inline. */
     readonly documentInline?: (mimeType: string) => boolean;
@@ -126,6 +178,13 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
     let titles: HappyAgentArtifactTitlesStore | undefined;
     let inline: HappyAgentInlineArtifactsStore | undefined;
     let people: HappyAgentArtifactPeople | undefined;
+    let creation: HappyAgentArtifactCreationStore | undefined;
+    const todoLists = new Map<HappyAgentArtifactId, HappyAgentTodoListStore>();
+    const documents = new Map<HappyAgentArtifactId, HappyAgentSurfaceDocumentStore>();
+    const calendars = new Map<HappyAgentArtifactId, HappyAgentCalendarStore>();
+    /** Artifacts this connection is making, until the daemon answers, for their stores to wait on. */
+    const creating = new Map<HappyAgentArtifactId, Promise<void>>();
+    const artifactIdCreate = cuid2Create(Date.now);
     let disposed = false;
     /*
      * A window can render one last time from a session whose connection has
@@ -150,6 +209,53 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
         );
     const peopleOf = (): HappyAgentArtifactPeople =>
         (people ??= inert(happyAgentArtifactPeopleCreate(deps.client, deps.team)));
+    /**
+     * Makes a document, todo list, or calendar the reader named, under an id
+     * minted here. Its picture goes with it where the Happy Agent keeps
+     * artifact pictures; one that cannot be read leaves it without.
+     */
+    function collaborativeCreate(
+        type: HappyAgentCollaborativeArtifactType,
+        title: string,
+        picture: Blob | undefined,
+    ): { readonly artifactId: HappyAgentArtifactId; readonly created: Promise<void> } {
+        const artifactId = artifactIdCreate() as HappyAgentArtifactId;
+        const mutationId = globalThis.crypto.randomUUID();
+        const pictured =
+            picture !== undefined &&
+            happyAgentHealthCapability(deps.sync.health(), "artifactImages");
+        const created = disposed
+            ? Promise.reject(new UserError("This Happy Agent is no longer connected."))
+            : (pictured
+                  ? base64Of(picture).then(
+                        (data) => ({ data }),
+                        () => undefined,
+                    )
+                  : Promise.resolve(undefined)
+              )
+                  .then((image) =>
+                      deps.client.createArtifact({
+                          type,
+                          title,
+                          id: artifactId,
+                          // One key for every attempt, so a retried create makes one artifact.
+                          mutationId,
+                          ...(image === undefined ? {} : { image }),
+                      }),
+                  )
+                  .then(
+                      () => undefined,
+                      (error: unknown) => {
+                          throw happyAgentUserError(error);
+                      },
+                  );
+        creating.set(artifactId, created);
+        const done = (): void => {
+            creating.delete(artifactId);
+        };
+        created.then(done, done);
+        return { artifactId, created };
+    }
     return {
         catalog() {
             return (catalog ??= inert(
@@ -210,6 +316,60 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
         people() {
             return peopleOf().store;
         },
+        todoList(artifactId) {
+            let store = todoLists.get(artifactId);
+            if (store === undefined) {
+                const created = creating.get(artifactId);
+                store = inert(
+                    happyAgentTodoListStoreCreate({
+                        client: happyAgentArtifactTodoClient(deps.client),
+                        sync: deps.sync,
+                        // The artifact kept the id it had as a Surface, which its events still name.
+                        surfaceId: artifactId as string as HappyAgentSurfaceId,
+                        ...(created === undefined ? {} : { surfaceCreated: created }),
+                    }),
+                );
+                if (!disposed) todoLists.set(artifactId, store);
+            }
+            return store;
+        },
+        document(artifactId) {
+            let store = documents.get(artifactId);
+            if (store === undefined) {
+                const created = creating.get(artifactId);
+                store = inert(
+                    happyAgentSurfaceDocumentStoreCreate({
+                        client: happyAgentArtifactDocumentClient(deps.client),
+                        sync: deps.sync,
+                        surfaceId: artifactId as string as HappyAgentSurfaceId,
+                        ...(created === undefined ? {} : { surfaceCreated: created }),
+                    }),
+                );
+                if (!disposed) documents.set(artifactId, store);
+            }
+            return store;
+        },
+        calendar(artifactId) {
+            let store = calendars.get(artifactId);
+            if (store === undefined) {
+                const created = creating.get(artifactId);
+                store = inert(
+                    happyAgentCalendarStoreCreate({
+                        client: happyAgentArtifactCalendarClient(deps.client),
+                        sync: deps.sync,
+                        surfaceId: artifactId as string as HappyAgentSurfaceId,
+                        ...(created === undefined ? {} : { surfaceCreated: created }),
+                    }),
+                );
+                if (!disposed) calendars.set(artifactId, store);
+            }
+            return store;
+        },
+        creation() {
+            return (creation ??= inert(
+                happyAgentArtifactCreationStoreCreate({ create: collaborativeCreate }),
+            ));
+        },
         async liveRead(artifactId, version) {
             if (disposed) return undefined;
             try {
@@ -255,6 +415,22 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
             titles?.[Symbol.dispose]();
             inline?.[Symbol.dispose]();
             people?.[Symbol.dispose]();
+            creation?.[Symbol.dispose]();
+            for (const store of todoLists.values()) store[Symbol.dispose]();
+            todoLists.clear();
+            for (const store of documents.values()) store[Symbol.dispose]();
+            documents.clear();
+            for (const store of calendars.values()) store[Symbol.dispose]();
+            calendars.clear();
         },
     };
+}
+
+/** A whole picture as base64, the way the daemon takes it. */
+async function base64Of(blob: Blob): Promise<string> {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = "";
+    for (let start = 0; start < bytes.length; start += 0x8000)
+        binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+    return btoa(binary);
 }

@@ -3,6 +3,7 @@ import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-c
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentArtifactSiteOpening } from "../happyAgent/happyAgentHostServices.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
+import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { UserError } from "../types.js";
 import {
     HAPPY_AGENT_ARTIFACT_EVENT_TYPES,
@@ -21,7 +22,11 @@ import {
     type HappyAgentArtifactPageMode,
 } from "./artifactPageMode.js";
 import { happyAgentArtifactAuthors } from "./artifactPeopleStore.js";
-import { happyAgentArtifactProject, happyAgentArtifactVersionProject } from "./artifactProject.js";
+import {
+    happyAgentArtifactLinksCreate,
+    happyAgentArtifactProject,
+    happyAgentArtifactVersionProject,
+} from "./artifactProject.js";
 import {
     HAPPY_AGENT_GEN_UI_RENDER_PATH,
     happyAgentArtifactCollaborative,
@@ -140,6 +145,12 @@ export type HappyAgentArtifactContent =
     /** A type this build does not know: its files are the whole of what can be shown. */
     | { readonly type: "files" };
 
+/** Where setting or clearing the open artifact's picture stands. */
+export type HappyAgentArtifactImageChange =
+    | { readonly phase: "idle" }
+    | { readonly phase: "pending" }
+    | { readonly phase: "failed"; readonly error: UserError };
+
 /** Where deleting the open artifact stands. */
 export type HappyAgentArtifactDeletion =
     | { readonly phase: "idle" }
@@ -180,6 +191,9 @@ export interface HappyAgentArtifactViewerSnapshot {
      */
     readonly markdownView: HappyAgentArtifactMarkdownView;
     readonly deletion: HappyAgentArtifactDeletion;
+    readonly imageChange: HappyAgentArtifactImageChange;
+    /** Whether the Happy Agent keeps artifact pictures, so one can be set or cleared. */
+    readonly imagesKept: boolean;
 }
 
 export interface HappyAgentArtifactViewerStore {
@@ -207,6 +221,15 @@ export interface HappyAgentArtifactViewerStore {
      * artifact when the daemon confirms it.
      */
     deletionConfirm(): void;
+    /**
+     * Gives the open artifact this picture, a PNG, JPEG, or WebP of at most
+     * 8 MiB, against the version on screen. The artifact shows it once the
+     * daemon confirms; a refusal is kept in `imageChange`.
+     */
+    imageSet(picture: Blob): void;
+    /** Takes the open artifact's picture away, against the version on screen. */
+    imageRemove(): void;
+    imageFailureDismiss(): void;
     [Symbol.dispose](): void;
 }
 
@@ -218,7 +241,11 @@ export interface HappyAgentArtifactViewerDeps {
         | "getArtifactVersion"
         | "getArtifactFile"
         | "artifactFileUrl"
+        | "artifactPreviewUrl"
+        | "endpoint"
         | "deleteArtifact"
+        | "setArtifactImage"
+        | "removeArtifactImage"
     >;
     readonly sync: HappyAgentSync;
     /** Whether this host renders a document of this media type inline. */
@@ -242,6 +269,9 @@ export interface HappyAgentArtifactViewerDeps {
 
 const LOADING = { type: "loading" } as const;
 const DELETION_IDLE: HappyAgentArtifactDeletion = { phase: "idle" };
+const IMAGE_CHANGE_IDLE: HappyAgentArtifactImageChange = { phase: "idle" };
+/** The largest picture the daemon takes. */
+const IMAGE_BYTES_LIMIT = 8 * 1024 * 1024;
 
 function snapshotEmpty(
     artifactId?: HappyAgentArtifactId,
@@ -258,6 +288,8 @@ function snapshotEmpty(
         content: LOADING,
         markdownView: "document",
         deletion: DELETION_IDLE,
+        imageChange: IMAGE_CHANGE_IDLE,
+        imagesKept: false,
     };
 }
 
@@ -316,6 +348,8 @@ export function happyAgentArtifactViewerStoreCreate(
      */
     let markdownViewSettled = false;
     let disposed = false;
+    /** How the artifact's picture is addressed; the viewer draws no cover. */
+    const links = happyAgentArtifactLinksCreate(deps.client, false);
 
     const publish = (next: Partial<HappyAgentArtifactViewerSnapshot>): void => {
         snapshot = { ...snapshot, ...next };
@@ -633,7 +667,10 @@ export function happyAgentArtifactViewerStoreCreate(
             const { versionSelected: _selected, ...rest } = snapshot;
             snapshot = rest;
         }
-        publish({ artifact: { type: "ready", value: artifact } });
+        publish({
+            artifact: { type: "ready", value: artifact },
+            imagesKept: happyAgentHealthCapability(deps.sync.health(), "artifactImages"),
+        });
     };
 
     /** Reads the open artifact and its history again; its content only if the version moved. */
@@ -644,7 +681,7 @@ export function happyAgentArtifactViewerStoreCreate(
         void deps.client.getArtifact(artifactId, { signal }).then(
             (response) => {
                 if (signal.aborted) return;
-                artifactAdopt(happyAgentArtifactProject(response.artifact));
+                artifactAdopt(happyAgentArtifactProject(response.artifact, links));
                 if (
                     snapshot.artifact.type === "ready" &&
                     snapshot.artifact.value.status === "active"
@@ -714,7 +751,7 @@ export function happyAgentArtifactViewerStoreCreate(
                     continue;
                 }
                 if (input.kind !== "update" || input.update.kind !== "event") continue;
-                const event = happyAgentArtifactEventProject(input.update.event);
+                const event = happyAgentArtifactEventProject(input.update.event, links);
                 if (event !== undefined) eventApply(event);
             }
         })()
@@ -731,6 +768,55 @@ export function happyAgentArtifactViewerStoreCreate(
         following = undefined;
         if (retry) clearTimeout(retry);
         retry = undefined;
+    };
+
+    /**
+     * Sets or clears the open artifact's picture against the version on
+     * screen, and shows the artifact the daemon answers with. A conflict means
+     * the artifact moved on; it is read again, and choosing again is a new
+     * decision rather than a retry.
+     */
+    const imageChange = (
+        send: (
+            artifact: HappyAgentArtifact,
+            signal: AbortSignal,
+        ) => ReturnType<HappyAgentClient["setArtifactImage"]>,
+    ): void => {
+        if (
+            disposed ||
+            snapshot.artifact.type !== "ready" ||
+            snapshot.artifact.value.status !== "active" ||
+            !snapshot.imagesKept ||
+            snapshot.imageChange.phase === "pending"
+        )
+            return;
+        const artifact = snapshot.artifact.value;
+        const signal = opened.signal;
+        publish({ imageChange: { phase: "pending" } });
+        void send(artifact, signal).then(
+            (response) => {
+                if (signal.aborted) return;
+                artifactAdopt(happyAgentArtifactProject(response.artifact, links));
+                publish({ imageChange: IMAGE_CHANGE_IDLE });
+            },
+            (error: unknown) => {
+                if (signal.aborted) return;
+                const conflict = error instanceof HappyAgentApiError && error.status === 409;
+                publish({
+                    imageChange: {
+                        phase: "failed",
+                        error: conflict
+                            ? new UserError(
+                                  "This artifact changed meanwhile. Choose its picture again.",
+                                  "conflict",
+                                  error,
+                              )
+                            : happyAgentUserError(error),
+                    },
+                });
+                if (conflict) reconcile();
+            },
+        );
     };
 
     const deletionFailure = (error: unknown): UserError => {
@@ -863,7 +949,7 @@ export function happyAgentArtifactViewerStoreCreate(
                     (response) => {
                         if (signal.aborted) return;
                         deletionMutationId = undefined;
-                        artifactAdopt(happyAgentArtifactProject(response.artifact));
+                        artifactAdopt(happyAgentArtifactProject(response.artifact, links));
                         publish({ deletion: DELETION_IDLE });
                         contentLoad();
                     },
@@ -880,6 +966,31 @@ export function happyAgentArtifactViewerStoreCreate(
                         }
                     },
                 );
+        },
+        imageSet(picture) {
+            imageChange(async (artifact, signal) => {
+                if (picture.size > IMAGE_BYTES_LIMIT)
+                    throw new UserError("Choose a picture no larger than 8 MB.");
+                const data = base64Of(await picture.arrayBuffer());
+                return deps.client.setArtifactImage(
+                    artifact.id,
+                    { data, mutationId: globalThis.crypto.randomUUID() },
+                    { ifMatch: artifact.version, signal },
+                );
+            });
+        },
+        imageRemove() {
+            imageChange((artifact, signal) =>
+                deps.client.removeArtifactImage(artifact.id, {
+                    ifMatch: artifact.version,
+                    mutationId: globalThis.crypto.randomUUID(),
+                    signal,
+                }),
+            );
+        },
+        imageFailureDismiss() {
+            if (!disposed && snapshot.imageChange.phase === "failed")
+                publish({ imageChange: IMAGE_CHANGE_IDLE });
         },
         [Symbol.dispose]() {
             if (disposed) return;

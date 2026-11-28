@@ -7,6 +7,8 @@ export interface ArtifactHeaderProps {
     /** An edge-docked control before the title, such as Back. */
     leading?: ReactNode;
     title: string;
+    /** What stands for the surface beside its title, such as an artifact's picture. */
+    mark?: ReactNode;
     /** A short line beside the title: what the surface holds. */
     subtitle?: string;
     /** Controls at the trailing edge. */
@@ -34,6 +36,7 @@ export function ArtifactHeader(props: ArtifactHeaderProps) {
     const content = (
         <>
             {props.leading}
+            {props.mark}
             <div className="happy-agent-artifact-header__heading">
                 <h1 className="happy-agent-artifact-header__title">{props.title}</h1>
                 {props.subtitle ? (

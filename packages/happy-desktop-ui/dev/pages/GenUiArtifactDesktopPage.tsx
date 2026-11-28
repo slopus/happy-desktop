@@ -175,6 +175,7 @@ function genUiViewer(
         cover: null,
         background: null,
         thumbnail: null,
+        image: null,
         entry,
         fileCount: 2 + files.size,
         size: entry.size + render.size,
@@ -214,6 +215,8 @@ function genUiViewer(
         },
         markdownView: "document",
         deletion: { phase: "idle" },
+        imageChange: { phase: "idle" },
+        imagesKept: false,
     };
 }
 

@@ -73,6 +73,7 @@ import type {
     HappyAgentArtifactLive,
     HappyAgentArtifactPlaces,
     HappyAgentArtifacts,
+    HappyAgentArtifactViewerSnapshot,
     HappyAgentCheckout,
     HappyAgentCheckoutsSnapshot,
     HappyAgentCheckoutsStore,
@@ -193,6 +194,9 @@ import {
     happyAgentArtifactAuthorLabel,
     happyAgentArtifactCatalogStoreNoop,
     type HappyAgentArtifactCatalogSnapshot,
+    happyAgentArtifactCollaborative,
+    HAPPY_AGENT_ARTIFACT_TYPES,
+    HAPPY_AGENT_COLLABORATIVE_ARTIFACT_TYPES,
     happyAgentArtifactChatContext,
     happyAgentSearchStoreNone,
     happyAgentSurfaceCatalogStoreNoop,
@@ -5898,99 +5902,108 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
               ...(genUiActions ? genUiSecretHostsCreate(genUiActions) : {}),
           }
         : {};
+    const artifactEditor: ArtifactEditorHost | undefined = active?.session
+        ? {
+              clock: active.session.clock,
+              user: documentUserOf(surfaceCatalog),
+              ...(active.session.viewers ? { viewers: active.session.viewers } : {}),
+          }
+        : undefined;
     return (
         <HappyAgentVersionProvider lastKnownVersion={active?.version}>
             <GenUiMachineContext value={genUiMachine}>
-                <MessageSettingsLinksContext.Provider value={settingsLinks}>
-                    <LinkCopyContext.Provider value={linkCopy}>
-                        {/* Window chrome has one lifetime. Happy Agent workspaces keep their own
+                <ArtifactEditorContext value={artifactEditor}>
+                    <MessageSettingsLinksContext.Provider value={settingsLinks}>
+                        <LinkCopyContext.Provider value={linkCopy}>
+                            {/* Window chrome has one lifetime. Happy Agent workspaces keep their own
                 keyed lifetimes inside its content region, so changing machines
                 resets machine-owned UI without rebuilding this sidebar's DOM,
                 focus, width, collapsed state, or scroll position. */}
-                        <AppShell
-                            sidebarCollapsible
-                            {...(props.sidebarVisibility
-                                ? {
-                                      sidebarCollapsed: sidebarVisibility.hidden,
-                                      onSidebarCollapsedChange:
-                                          sidebarVisibilityStore.sidebarHiddenUpdate,
-                                      sidebarDefaultWidth: sidebarVisibility.width,
-                                      onSidebarWidthChange:
-                                          sidebarVisibilityStore.sidebarWidthUpdate,
-                                  }
-                                : {})}
-                            sidebarShortcut
-                            windowControls={desktop}
-                            windowFullScreen={windowState.fullScreen}
-                            windowTrafficLights={windowState.trafficLights}
-                            connectionRail={windowState.connectionRail}
-                            sidebar={sidebar}
-                            // One band holds the sidebar toggle and the tabs; the
-                            // surface header is gone.
-                            navigationChrome="integrated"
-                            sidebarCollapsedLayout="overlay"
-                            {...(taskCreateTarget !== undefined
-                                ? {
-                                      sidebarCollapsedAction: {
-                                          label: "New task",
-                                          shortcut: APP_SHORTCUTS.taskCreate,
-                                          onClick: () => props.onTaskCreateOpen?.(taskCreateTarget),
-                                      },
-                                  }
-                                : {})}
-                            // The open sidebar's New task row is the one Create on
-                            // screen; the header offers it only while the sidebar hides.
-                            sidebarOwnsCreate={sidebarTaskCreateHappyAgent !== undefined}
-                        >
-                            {/* A view that fails to render takes down only the content
+                            <AppShell
+                                sidebarCollapsible
+                                {...(props.sidebarVisibility
+                                    ? {
+                                          sidebarCollapsed: sidebarVisibility.hidden,
+                                          onSidebarCollapsedChange:
+                                              sidebarVisibilityStore.sidebarHiddenUpdate,
+                                          sidebarDefaultWidth: sidebarVisibility.width,
+                                          onSidebarWidthChange:
+                                              sidebarVisibilityStore.sidebarWidthUpdate,
+                                      }
+                                    : {})}
+                                sidebarShortcut
+                                windowControls={desktop}
+                                windowFullScreen={windowState.fullScreen}
+                                windowTrafficLights={windowState.trafficLights}
+                                connectionRail={windowState.connectionRail}
+                                sidebar={sidebar}
+                                // One band holds the sidebar toggle and the tabs; the
+                                // surface header is gone.
+                                navigationChrome="integrated"
+                                sidebarCollapsedLayout="overlay"
+                                {...(taskCreateTarget !== undefined
+                                    ? {
+                                          sidebarCollapsedAction: {
+                                              label: "New task",
+                                              shortcut: APP_SHORTCUTS.taskCreate,
+                                              onClick: () =>
+                                                  props.onTaskCreateOpen?.(taskCreateTarget),
+                                          },
+                                      }
+                                    : {})}
+                                // The open sidebar's New task row is the one Create on
+                                // screen; the header offers it only while the sidebar hides.
+                                sidebarOwnsCreate={sidebarTaskCreateHappyAgent !== undefined}
+                            >
+                                {/* A view that fails to render takes down only the content
                 pane: the sidebar stays usable, and the reader can render it
                 again or start this server over. A failure anywhere else in
                 the server's window is the router's error page, which fills
                 the window beside the rail. */}
-                            <RenderErrorBoundary
-                                fallback={(error, retry) => (
-                                    <ViewErrorFallback
-                                        data-testid="happy-agent-view-failed"
-                                        error={error}
-                                        onRetry={retry}
-                                        {...(props.happyAgents.happyAgentReset
-                                            ? {
-                                                  onReset: () => {
-                                                      props.happyAgents.happyAgentReset?.(
-                                                          props.happyAgentId,
-                                                      );
-                                                      retry();
-                                                  },
-                                              }
-                                            : {})}
-                                        windowDragRegion={desktop}
-                                    />
-                                )}
-                                resetKey={[
-                                    props.happyAgentId,
-                                    props.groupId,
-                                    props.chatId,
-                                    props.surfaceId,
-                                    props.surfaceSection?.section,
-                                    props.surfaceSection?.listTabId,
-                                    props.artifactId,
-                                    props.pipelineId,
-                                    props.pipelineRunId,
-                                    props.userProfileId,
-                                    props.inboxOpen,
-                                    props.feedOpen,
-                                    props.artifactsOpen,
-                                    props.pipelinesOpen,
-                                    props.botCreateOpen,
-                                    props.taskCreateOpen,
-                                    props.bugReportCreateOpen,
-                                    props.blueprintOpen,
-                                ].join("\u0000")}
-                            >
-                                {routeContent()}
-                            </RenderErrorBoundary>
-                        </AppShell>
-                        {/* Command-K belongs to the window rather than to a workspace: it is
+                                <RenderErrorBoundary
+                                    fallback={(error, retry) => (
+                                        <ViewErrorFallback
+                                            data-testid="happy-agent-view-failed"
+                                            error={error}
+                                            onRetry={retry}
+                                            {...(props.happyAgents.happyAgentReset
+                                                ? {
+                                                      onReset: () => {
+                                                          props.happyAgents.happyAgentReset?.(
+                                                              props.happyAgentId,
+                                                          );
+                                                          retry();
+                                                      },
+                                                  }
+                                                : {})}
+                                            windowDragRegion={desktop}
+                                        />
+                                    )}
+                                    resetKey={[
+                                        props.happyAgentId,
+                                        props.groupId,
+                                        props.chatId,
+                                        props.surfaceId,
+                                        props.surfaceSection?.section,
+                                        props.surfaceSection?.listTabId,
+                                        props.artifactId,
+                                        props.pipelineId,
+                                        props.pipelineRunId,
+                                        props.userProfileId,
+                                        props.inboxOpen,
+                                        props.feedOpen,
+                                        props.artifactsOpen,
+                                        props.pipelinesOpen,
+                                        props.botCreateOpen,
+                                        props.taskCreateOpen,
+                                        props.bugReportCreateOpen,
+                                        props.blueprintOpen,
+                                    ].join("\u0000")}
+                                >
+                                    {routeContent()}
+                                </RenderErrorBoundary>
+                            </AppShell>
+                            {/* Command-K belongs to the window rather than to a workspace: it is
                 offered on every route, including the ones no machine is behind.
                 It only opens. The dispatcher stands down while any dialog is
                 showing, so the palette's own key closes it from inside the card
@@ -5999,92 +6012,93 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 A host that keeps no palette binds nothing: swallowing the chord
                 to do nothing with it is worse than leaving it to whatever else
                 the reader has bound Command-K to. */}
-                        {props.commandPalette ? (
-                            <WindowShortcuts
-                                actions={[
-                                    {
-                                        run: () => commandPaletteStore.paletteOpen(),
-                                        shortcut: APP_SHORTCUTS.paletteOpen,
-                                    },
-                                ]}
-                            />
-                        ) : null}
-                        {/* Cmd-N belongs to the window too: a task is made from wherever
+                            {props.commandPalette ? (
+                                <WindowShortcuts
+                                    actions={[
+                                        {
+                                            run: () => commandPaletteStore.paletteOpen(),
+                                            shortcut: APP_SHORTCUTS.paletteOpen,
+                                        },
+                                    ]}
+                                />
+                            ) : null}
+                            {/* Cmd-N belongs to the window too: a task is made from wherever
                 the reader is, as the New task row under Search makes one. Bound only
                 while the machine on screen can make one, so an older Happy
                 Agent leaves the chord to do nothing at all. */}
-                        {taskCreateTarget !== undefined ? (
-                            <WindowShortcuts
-                                actions={[
-                                    {
-                                        run: () => props.onTaskCreateOpen?.(taskCreateTarget),
-                                        shortcut: APP_SHORTCUTS.taskCreate,
-                                    },
-                                ]}
-                            />
-                        ) : null}
-                        {/* The window's own dialogs, mounted once beside whatever screen is
+                            {taskCreateTarget !== undefined ? (
+                                <WindowShortcuts
+                                    actions={[
+                                        {
+                                            run: () => props.onTaskCreateOpen?.(taskCreateTarget),
+                                            shortcut: APP_SHORTCUTS.taskCreate,
+                                        },
+                                    ]}
+                                />
+                            ) : null}
+                            {/* The window's own dialogs, mounted once beside whatever screen is
                 showing rather than inside one of them. Naming a row belongs to
                 the sidebar, and Create belongs to the window: both are reached
                 from chrome that is on every route, so a cog or a Create that
                 answered on the workspace and did nothing on the inbox would not
                 be a control. Being outside the screen is also what lets a task
                 being written survive the route notifications underneath it. */}
-                        {active?.session?.workspace ? (
-                            <HappyAgentWindowDialogs
-                                projects={active.projects}
-                                happyAgentOnline={activeHappyAgentOnline}
-                                onTaskOpen={(task) => {
-                                    active.session?.workspace.taskBrowseClose();
-                                    props.onChatSelect(
-                                        active.id,
-                                        task.workspaceId,
-                                        task.conversation.id,
-                                    );
-                                }}
-                                workspace={active.session.workspace}
-                                {...(activeAvailability?.refusal === undefined
-                                    ? {}
-                                    : { unavailable: activeAvailability.refusal })}
-                            />
-                        ) : null}
-                        {/* Making a Surface is the sidebar's, so it belongs to the window
+                            {active?.session?.workspace ? (
+                                <HappyAgentWindowDialogs
+                                    projects={active.projects}
+                                    happyAgentOnline={activeHappyAgentOnline}
+                                    onTaskOpen={(task) => {
+                                        active.session?.workspace.taskBrowseClose();
+                                        props.onChatSelect(
+                                            active.id,
+                                            task.workspaceId,
+                                            task.conversation.id,
+                                        );
+                                    }}
+                                    workspace={active.session.workspace}
+                                    {...(activeAvailability?.refusal === undefined
+                                        ? {}
+                                        : { unavailable: activeAvailability.refusal })}
+                                />
+                            ) : null}
+                            {/* Making a Surface is the sidebar's, so it belongs to the window
                 like the dialogs above, on whatever route is showing. */}
-                        {active && surfaceCatalog.create.phase === "open" ? (
-                            <HappyAgentSurfaceCreateDialog
-                                kind={surfaceCatalog.create.kind}
-                                onClose={surfaceCatalogStore.createClose}
-                                onSubmit={(input) => {
-                                    // The list exists the moment it is asked for, so it is
-                                    // opened at once; the Happy Agent hears in the background.
-                                    const surfaceId = surfaceCatalogStore.surfaceCreate(input);
-                                    if (surfaceId === undefined) return;
-                                    props.onSurfaceOpen?.(active.id, surfaceId);
-                                }}
-                            />
-                        ) : null}
-                        {/* The palette is mounted only while it is open and for the moment
+                            {active && surfaceCatalog.create.phase === "open" ? (
+                                <HappyAgentSurfaceCreateDialog
+                                    kind={surfaceCatalog.create.kind}
+                                    onClose={surfaceCatalogStore.createClose}
+                                    onSubmit={(input) => {
+                                        // The list exists the moment it is asked for, so it is
+                                        // opened at once; the Happy Agent hears in the background.
+                                        const surfaceId = surfaceCatalogStore.surfaceCreate(input);
+                                        if (surfaceId === undefined) return;
+                                        props.onSurfaceOpen?.(active.id, surfaceId);
+                                    }}
+                                />
+                            ) : null}
+                            {/* The palette is mounted only while it is open and for the moment
                 it takes to leave, so nothing in the window pays for a surface
                 nobody has asked for, and its own subscriptions — the workspace
                 above all — start and end with it. Like every ModalOverlay, its
                 dim covers the whole window, the connection rail included. */}
-                        <ModalOverlayPresence open={commandPaletteOpen}>
-                            {active?.session?.workspace ? (
-                                <HappyAgentCommandPaletteSurface
-                                    {...paletteSubject}
-                                    workspace={active.session.workspace}
-                                    {...paletteActions}
-                                />
-                            ) : (
-                                <HappyAgentCommandPalette
-                                    {...paletteSubject}
-                                    {...paletteActions}
-                                    facts={PALETTE_WORKSPACE_ABSENT}
-                                />
-                            )}
-                        </ModalOverlayPresence>
-                    </LinkCopyContext.Provider>
-                </MessageSettingsLinksContext.Provider>
+                            <ModalOverlayPresence open={commandPaletteOpen}>
+                                {active?.session?.workspace ? (
+                                    <HappyAgentCommandPaletteSurface
+                                        {...paletteSubject}
+                                        workspace={active.session.workspace}
+                                        {...paletteActions}
+                                    />
+                                ) : (
+                                    <HappyAgentCommandPalette
+                                        {...paletteSubject}
+                                        {...paletteActions}
+                                        facts={PALETTE_WORKSPACE_ABSENT}
+                                    />
+                                )}
+                            </ModalOverlayPresence>
+                        </LinkCopyContext.Provider>
+                    </MessageSettingsLinksContext.Provider>
+                </ArtifactEditorContext>
             </GenUiMachineContext>
         </HappyAgentVersionProvider>
     );
@@ -6972,6 +6986,12 @@ function HappyAgentArtifactCatalogSurface(props: {
 }) {
     const store = props.artifacts.catalog();
     const catalog = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const creationStore = props.artifacts.creation();
+    const creation = useSyncExternalStore(
+        creationStore.subscribe,
+        creationStore.get,
+        creationStore.get,
+    );
     if (catalog.availability === "unsupported")
         return (
             <EmptyState
@@ -6981,17 +7001,60 @@ function HappyAgentArtifactCatalogSurface(props: {
                 title="No artifacts here"
             />
         );
+    // Documents, todo lists, and calendars are artifacts only on a Happy Agent
+    // that says so; an older one keeps them as Surfaces in the sidebar.
+    const refused = creation.refused;
     return (
-        <HappyAgentArtifactsPage
-            catalog={catalog}
-            labels={props.labels}
-            onArtifactOpen={props.onArtifactOpen}
-            onDeletedShownChange={store.deletedShownUpdate}
-            onLoadMore={store.pageNextLoad}
-            onSourceChange={store.filterSourceUpdate}
-            onTypeChange={store.filterTypeUpdate}
-            sources={artifactSourceChoices(props.places)}
-        />
+        <>
+            <HappyAgentArtifactsPage
+                catalog={catalog}
+                {...(catalog.collaborative
+                    ? {
+                          create: {
+                              types: HAPPY_AGENT_COLLABORATIVE_ARTIFACT_TYPES,
+                              onCreate: creationStore.dialogOpen,
+                              ...(refused === null
+                                  ? {}
+                                  : {
+                                        refused: {
+                                            title: refused.title,
+                                            message: refused.error.message,
+                                            onDismiss: creationStore.refusedDismiss,
+                                        },
+                                    }),
+                          },
+                      }
+                    : {
+                          types: HAPPY_AGENT_ARTIFACT_TYPES.filter(
+                              (type) => !happyAgentArtifactCollaborative(type),
+                          ),
+                      })}
+                labels={props.labels}
+                onArtifactOpen={props.onArtifactOpen}
+                onDeletedShownChange={store.deletedShownUpdate}
+                onLoadMore={store.pageNextLoad}
+                onSourceChange={store.filterSourceUpdate}
+                onTypeChange={store.filterTypeUpdate}
+                sources={artifactSourceChoices(props.places)}
+            />
+            {catalog.collaborative && creation.dialog.phase === "open" ? (
+                <HappyAgentSurfaceCreateDialog
+                    kind={
+                        creation.dialog.type === "rich_document" ? "document" : creation.dialog.type
+                    }
+                    onClose={creationStore.dialogClose}
+                    onSubmit={(input) => {
+                        // Opened once the Happy Agent has it, so the viewer
+                        // never reads an artifact that is not there yet.
+                        const made = creationStore.dialogSubmit(input.name, input.image);
+                        made?.created.then(
+                            () => props.onArtifactOpen(made.artifactId),
+                            () => undefined,
+                        );
+                    }}
+                />
+            ) : null}
+        </>
     );
 }
 
@@ -7037,9 +7100,12 @@ function HappyAgentArtifactViewerSurface(props: {
         return { [Symbol.dispose]: () => store.artifactOpen(undefined) };
     });
     const viewer = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const shown = viewer.artifactId === props.artifactId ? viewer : VIEWER_OPENING;
+    const editing = artifactEditorOf(use(ArtifactEditorContext), props.artifacts, shown, true);
     return (
         <HappyAgentArtifactViewer
             genUi={genUiViewerHost}
+            {...editing}
             entities={entities}
             labels={props.labels}
             onBack={props.onClose}
@@ -7050,6 +7116,11 @@ function HappyAgentArtifactViewerSurface(props: {
                 void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
                     () => undefined,
                 );
+            }}
+            image={{
+                onSet: store.imageSet,
+                onRemove: store.imageRemove,
+                onFailureDismiss: store.imageFailureDismiss,
             }}
             onVersionSelect={store.versionSelect}
             onMarkdownViewSelect={store.markdownViewSelect}
@@ -7083,7 +7154,7 @@ function HappyAgentArtifactViewerSurface(props: {
                       },
                   }
                 : {})}
-            viewer={viewer.artifactId === props.artifactId ? viewer : VIEWER_OPENING}
+            viewer={shown}
         />
     );
 }
@@ -7668,8 +7739,10 @@ function HappyAgentDocumentSurface(props: {
     surface: HappyAgentSurfaceView;
     user: DocumentEditorUser;
     chat?: HappyAgentSurfaceChatToggle;
-    width: HappyAgentSurfaceWidthToggle;
+    width?: HappyAgentSurfaceWidthToggle;
     focusOnType: boolean;
+    /** Drawn as an artifact's content, under the viewer's header. */
+    embedded?: boolean;
 }) {
     const store = props.store;
     const document = useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -7705,8 +7778,9 @@ function HappyAgentDocumentSurface(props: {
                 ? { focusKey: document.surfaceId }
                 : {})}
             focusOnType={props.focusOnType}
+            {...(props.embedded ? { embedded: true } : {})}
             surface={props.surface}
-            width={props.width}
+            {...(props.width ? { width: props.width } : {})}
         />
     );
 }
@@ -7771,6 +7845,8 @@ function HappyAgentCalendarSurface(props: {
     surface: HappyAgentSurfaceView;
     clock: HappyAgentClockStore;
     chat?: HappyAgentSurfaceChatToggle;
+    /** Drawn as an artifact's content, under the viewer's header. */
+    embedded?: boolean;
 }) {
     const store = props.store;
     const calendar = useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -7784,6 +7860,7 @@ function HappyAgentCalendarSurface(props: {
             viewers={props.viewers}
             {...(props.chat ? { chat: props.chat } : {})}
             calendar={calendar}
+            {...(props.embedded ? { embedded: true } : {})}
             now={now}
             onAllDayChange={store.editorAllDayUpdate}
             onClose={store.editorClose}
@@ -7920,6 +7997,8 @@ function HappyAgentTodoSurface(props: {
     surface: HappyAgentSurfaceView;
     chat?: HappyAgentSurfaceChatToggle;
     focusOnType: boolean;
+    /** Drawn as an artifact's content, under the viewer's header. */
+    embedded?: boolean;
 }) {
     const store = props.store;
     const list = useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -7927,6 +8006,7 @@ function HappyAgentTodoSurface(props: {
         <HappyAgentTodoSurfacePage
             viewers={props.viewers}
             {...(props.chat ? { chat: props.chat } : {})}
+            {...(props.embedded ? { embedded: true } : {})}
             focusOnType={props.focusOnType}
             list={list}
             onCompletedShownChange={store.completedShownUpdate}
@@ -7968,6 +8048,90 @@ interface GenUiMachineHost {
 }
 const GenUiMachineContext = createContext<GenUiMachineHost>({});
 
+/**
+ * What the live editor of a document, todo list, or calendar artifact needs
+ * from the addressed machine, wherever a viewer shows one: the clock a
+ * calendar reads, who is writing in a document, and who else is looking.
+ * Absent with no machine addressed, and the viewer says it opens in its editor.
+ */
+interface ArtifactEditorHost {
+    readonly clock: HappyAgentClockStore;
+    readonly user: DocumentEditorUser;
+    readonly viewers?: HappyAgentViewers;
+}
+const ArtifactEditorContext = createContext<ArtifactEditorHost | undefined>(undefined);
+
+/**
+ * The live editor a viewer shows as a collaborative artifact's content, and
+ * who else is looking at it, once the artifact is read. Each list, document,
+ * and calendar keeps its store in the connection's artifacts.
+ */
+function artifactEditorOf(
+    host: ArtifactEditorHost | undefined,
+    artifacts: HappyAgentArtifacts,
+    viewer: HappyAgentArtifactViewerSnapshot,
+    focusOnType: boolean,
+): { readonly editor?: ReactNode; readonly viewers?: ReactNode } {
+    const state = viewer.artifact;
+    if (host === undefined || state.type !== "ready") return {};
+    const artifact = state.value;
+    if (artifact.status !== "active" || !happyAgentArtifactCollaborative(artifact.type)) return {};
+    const viewers = (
+        <HappyAgentViewersSlot
+            target={{ type: "artifact", id: artifact.id }}
+            viewers={host.viewers}
+        />
+    );
+    // Only the editor's body is drawn: the viewer's header names the artifact.
+    const surface = (kind: HappyAgentSurfaceView["type"]["kind"]): HappyAgentSurfaceView => ({
+        name: artifact.title || "Untitled",
+        type: { kind } as HappyAgentSurfaceView["type"],
+        members: [],
+    });
+    switch (artifact.type) {
+        case "todo":
+            return {
+                viewers,
+                editor: (
+                    <HappyAgentTodoSurface
+                        embedded
+                        focusOnType={focusOnType}
+                        key={artifact.id}
+                        store={artifacts.todoList(artifact.id)}
+                        surface={surface("todo")}
+                    />
+                ),
+            };
+        case "rich_document":
+            return {
+                viewers,
+                editor: (
+                    <HappyAgentDocumentSurface
+                        embedded
+                        focusOnType={focusOnType}
+                        key={artifact.id}
+                        store={artifacts.document(artifact.id)}
+                        surface={surface("document")}
+                        user={host.user}
+                    />
+                ),
+            };
+        case "calendar":
+            return {
+                viewers,
+                editor: (
+                    <HappyAgentCalendarSurface
+                        clock={host.clock}
+                        embedded
+                        key={artifact.id}
+                        store={artifacts.calendar(artifact.id)}
+                        surface={surface("calendar")}
+                    />
+                ),
+            };
+    }
+}
+
 /** The Gen UI host of an artifact viewer, which has no conversation to send to. */
 function useGenUiViewerHost() {
     return genUiInlineHostCreate({ ...use(GenUiMachineContext), linkOpen: openExternalLink });
@@ -7994,9 +8158,13 @@ function HappyAgentArtifactPanelViewerSurface(props: {
         return { [Symbol.dispose]: () => store.artifactOpen(undefined) };
     });
     const viewer = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const shown = viewer.artifactId === artifactId ? viewer : VIEWER_OPENING;
+    // Beside a chat, typing stays the chat's.
+    const editing = artifactEditorOf(use(ArtifactEditorContext), props.artifacts, shown, false);
     return (
         <HappyAgentArtifactViewer
             genUi={genUiViewerHost}
+            {...editing}
             {...(props.entities ? { entities: props.entities } : {})}
             labels={artifactLabels(props.places, people)}
             onDeletionCancel={store.deletionCancel}
@@ -8006,6 +8174,11 @@ function HappyAgentArtifactPanelViewerSurface(props: {
                 void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
                     () => undefined,
                 );
+            }}
+            image={{
+                onSet: store.imageSet,
+                onRemove: store.imageRemove,
+                onFailureDismiss: store.imageFailureDismiss,
             }}
             onVersionSelect={store.versionSelect}
             onMarkdownViewSelect={store.markdownViewSelect}
@@ -8022,7 +8195,7 @@ function HappyAgentArtifactPanelViewerSurface(props: {
                   }
                 : {})}
             tab
-            viewer={viewer.artifactId === artifactId ? viewer : VIEWER_OPENING}
+            viewer={shown}
         />
     );
 }
@@ -8054,9 +8227,13 @@ function HappyAgentArtifactTabSurface(props: {
         return { [Symbol.dispose]: () => store.artifactOpen(undefined) };
     });
     const viewer = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const shown = viewer.artifactId === artifactId ? viewer : VIEWER_OPENING;
+    // Beside a chat, typing stays the chat's.
+    const editing = artifactEditorOf(use(ArtifactEditorContext), props.artifacts, shown, false);
     return (
         <HappyAgentArtifactViewer
             genUi={genUiViewerHost}
+            {...editing}
             {...(props.entities ? { entities: props.entities } : {})}
             labels={artifactLabels(props.places, people)}
             onDeletionCancel={store.deletionCancel}
@@ -8066,6 +8243,11 @@ function HappyAgentArtifactTabSurface(props: {
                 void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
                     () => undefined,
                 );
+            }}
+            image={{
+                onSet: store.imageSet,
+                onRemove: store.imageRemove,
+                onFailureDismiss: store.imageFailureDismiss,
             }}
             onVersionSelect={store.versionSelect}
             onMarkdownViewSelect={store.markdownViewSelect}
@@ -8082,7 +8264,7 @@ function HappyAgentArtifactTabSurface(props: {
                   }
                 : {})}
             tab
-            viewer={viewer.artifactId === artifactId ? viewer : VIEWER_OPENING}
+            viewer={shown}
         />
     );
 }
@@ -8108,6 +8290,8 @@ const VIEWER_OPENING = {
     content: { type: "loading" },
     markdownView: "document",
     deletion: { phase: "idle" },
+    imageChange: { phase: "idle" },
+    imagesKept: false,
 } as const satisfies import("happy-desktop-state").HappyAgentArtifactViewerSnapshot;
 
 /** The identity of a chat's narrowing, so the list is told only when it changes. */

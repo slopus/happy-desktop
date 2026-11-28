@@ -84,7 +84,7 @@ export interface HappyAgentArtifactTitlesStore {
 export interface HappyAgentArtifactTitlesDeps {
     readonly client: Pick<
         HappyAgentClient,
-        "getArtifact" | "artifactFileUrl" | "artifactPreviewUrl"
+        "getArtifact" | "artifactFileUrl" | "artifactPreviewUrl" | "endpoint"
     >;
     readonly sync: HappyAgentSync;
 }

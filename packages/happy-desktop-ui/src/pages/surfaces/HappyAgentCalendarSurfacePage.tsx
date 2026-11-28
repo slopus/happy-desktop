@@ -57,6 +57,11 @@ export interface HappyAgentCalendarSurfacePageProps extends HappyAgentCalendarEd
     /** The new event's draft dragged elsewhere while its popover is open. */
     onDraftMove: (timing: HappyAgentCalendarTiming) => void;
     onFailureDismiss: () => void;
+    /**
+     * Drawn as an artifact's content, under the artifact viewer's header,
+     * which already names it: the page has no header band of its own.
+     */
+    embedded?: boolean;
     /** The Surface's shared chat, toggled from the header. */
     chat?: HappyAgentSurfaceChatToggle;
     className?: string;
@@ -212,11 +217,13 @@ export function HappyAgentCalendarSurfacePage(props: HappyAgentCalendarSurfacePa
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            <HappyAgentSurfaceHeader
-                viewers={props.viewers}
-                {...(props.chat ? { chat: props.chat } : {})}
-                surface={props.surface}
-            />
+            {props.embedded ? null : (
+                <HappyAgentSurfaceHeader
+                    viewers={props.viewers}
+                    {...(props.chat ? { chat: props.chat } : {})}
+                    surface={props.surface}
+                />
+            )}
             <div className="happy-agent-calendar-surface__toolbar" role="toolbar">
                 <Button
                     data-testid="happy-agent-calendar-today"

@@ -31,6 +31,7 @@ const artifact = (
     cover: null,
     background: null,
     thumbnail: null,
+    image: null,
     entry: { path: "index.md", mimeType: "text/markdown", size: 10, sha256: "a".repeat(64) },
     fileCount: 1,
     size: 10,

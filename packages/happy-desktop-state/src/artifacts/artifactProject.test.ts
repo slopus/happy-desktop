@@ -82,6 +82,7 @@ describe("happyAgentArtifactProject cover", () => {
             `https://daemon/${id}/${String(version)}/files/${path}`,
         preview: (id: string, version: number, path: string) =>
             `https://daemon/${id}/${String(version)}/previews/${path}`,
+        image: (id: string, thumbhash: string) => `https://daemon/${id}/image?v=${thumbhash}`,
         covers: true,
     };
     const wide = {

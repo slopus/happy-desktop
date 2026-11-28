@@ -64,6 +64,12 @@ export interface HappyAgentDocumentSurfacePageProps {
     focusOnType?: boolean;
     /** Puts the caret in the document whenever it changes, as for a document just made. */
     focusKey?: string;
+    /**
+     * Drawn as an artifact's content, under the artifact viewer's header,
+     * which already names it: the page has no header band of its own;
+     * whether it is saved shows at its top corner instead.
+     */
+    embedded?: boolean;
     /** The Surface's shared chat, toggled from the header. */
     chat?: HappyAgentSurfaceChatToggle;
     /** Centred on the reading column, or across the whole pane, switched from the header. */
@@ -180,16 +186,21 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
             className={["happy-agent-document-surface", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="happy-agent-document-surface"
             data-testid={props["data-testid"]}
+            data-embedded={props.embedded ? "" : undefined}
             data-width={props.width?.expanded ? "expanded" : "centered"}
             style={props.style}
         >
-            <HappyAgentSurfaceHeader
-                viewers={props.viewers}
-                actions={actions}
-                {...(props.chat ? { chat: props.chat } : {})}
-                {...(props.width ? { width: props.width } : {})}
-                surface={props.surface}
-            />
+            {props.embedded ? (
+                actions
+            ) : (
+                <HappyAgentSurfaceHeader
+                    viewers={props.viewers}
+                    actions={actions}
+                    {...(props.chat ? { chat: props.chat } : {})}
+                    {...(props.width ? { width: props.width } : {})}
+                    surface={props.surface}
+                />
+            )}
             {body()}
         </div>
     );

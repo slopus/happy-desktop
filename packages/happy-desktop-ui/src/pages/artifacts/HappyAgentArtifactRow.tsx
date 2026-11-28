@@ -46,6 +46,9 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
     const deleted = artifact.status === "deleted";
     const thumbnail = THUMBNAIL[props.density];
     const picture = deleted ? null : artifact.thumbnail;
+    // Without a cover or preview, the artifact's own picture stands whole in
+    // the slot's middle, as a square cover does, before its type's glyph.
+    const own = deleted || picture !== null ? null : artifact.image;
     const square = picture?.kind === "cover" && picture.aspect === "square";
     const placeholderUrl =
         picture === null || picture.thumbhash === null
@@ -90,7 +93,13 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
                 <span
                     aria-hidden="true"
                     className="happy-agent-artifact-row__thumbnail"
-                    data-aspect={picture?.kind === "cover" ? picture.aspect : undefined}
+                    data-aspect={
+                        own !== null
+                            ? "square"
+                            : picture?.kind === "cover"
+                              ? picture.aspect
+                              : undefined
+                    }
                     data-happy-desktop-ui="happy-agent-artifact-row-thumbnail"
                     data-type={artifact.type}
                     style={
@@ -99,7 +108,18 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
                             : undefined
                     }
                 >
-                    {picture === null ? (
+                    {own !== null ? (
+                        <MediaImageTile
+                            alt=""
+                            className="happy-agent-artifact-row__cover"
+                            fit="cover"
+                            height={thumbnail.height}
+                            placeholderUrl={thumbhashDataUrl(own.thumbhash)}
+                            still
+                            url={own.url}
+                            width={thumbnail.height}
+                        />
+                    ) : picture === null ? (
                         <ArtifactTypeGlyph size={thumbnail.glyph} type={artifact.type} />
                     ) : (
                         <MediaImageTile

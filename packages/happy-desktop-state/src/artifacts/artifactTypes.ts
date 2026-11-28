@@ -169,8 +169,16 @@ export type HappyAgentArtifactFileLinkCreate = (
 export interface HappyAgentArtifactLinks {
     readonly file: HappyAgentArtifactFileLinkCreate;
     readonly preview: HappyAgentArtifactFileLinkCreate;
+    /** Where the artifact's own picture is read, named by the picture it is. */
+    readonly image: (artifactId: HappyAgentArtifactId, thumbhash: string) => string;
     /** Whether the daemon has `capabilities.artifactCovers`; without it, covers are not read. */
     readonly covers: boolean;
+}
+
+/** An artifact's own picture: the daemon's bytes, and the ThumbHash drawn until they load. */
+export interface HappyAgentArtifactImage {
+    readonly url: string;
+    readonly thumbhash: string;
 }
 
 /** The two shapes a cover comes in: 16:9, or square. */
@@ -245,6 +253,12 @@ export interface HappyAgentArtifact {
      * until the artifact is read again.
      */
     readonly thumbnail: HappyAgentArtifactThumbnail | null;
+    /**
+     * The artifact's own picture, beside its title, or `null`: none set, a
+     * daemon without `capabilities.artifactImages`, or read where no surface
+     * draws it. It belongs to the artifact, not to a version, and is not its cover.
+     */
+    readonly image: HappyAgentArtifactImage | null;
     /** The latest version's entry: the file a client opens to show it. */
     readonly entry: HappyAgentArtifactFile;
     readonly fileCount: number;

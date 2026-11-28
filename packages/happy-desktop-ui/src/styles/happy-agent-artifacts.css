@@ -72,6 +72,15 @@
     min-width: 0;
 }
 
+/* The artifact's own picture, before its title, as a Surface's stood in its row. */
+.happy-agent-artifact-header__mark {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
 .happy-agent-artifact-header__title {
     flex: 0 1 auto;
     min-width: 0;
@@ -380,6 +389,11 @@
     flex: 0 0 auto;
     padding: 12px var(--happy-content-inline);
     border-bottom: 1px solid var(--divider);
+}
+
+/* The picture field is opened from the Picture menu and never drawn. */
+.happy-agent-artifact-viewer__image-field {
+    display: none;
 }
 
 /* Why a diff the reader asked for is not drawn, above the document shown instead. */

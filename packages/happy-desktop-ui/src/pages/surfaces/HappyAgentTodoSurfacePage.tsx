@@ -68,6 +68,11 @@ export interface HappyAgentTodoSurfacePageProps {
      * other control wants it lands in it. Give it to the one list on screen.
      */
     focusOnType?: boolean;
+    /**
+     * Drawn as an artifact's content, under the artifact viewer's header,
+     * which already names it: the page has no header band of its own.
+     */
+    embedded?: boolean;
     /** The Surface's shared chat, toggled from the header. */
     chat?: HappyAgentSurfaceChatToggle;
     className?: string;
@@ -146,11 +151,13 @@ export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps)
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            <HappyAgentSurfaceHeader
-                viewers={props.viewers}
-                {...(props.chat ? { chat: props.chat } : {})}
-                surface={props.surface}
-            />
+            {props.embedded ? null : (
+                <HappyAgentSurfaceHeader
+                    viewers={props.viewers}
+                    {...(props.chat ? { chat: props.chat } : {})}
+                    surface={props.surface}
+                />
+            )}
             <ScrollArea
                 className="happy-agent-todo-surface__scroll"
                 data-happy-desktop-ui="happy-agent-todo-surface-scroll"

@@ -3,6 +3,7 @@ import {
     happyAgentArtifactAuthorProject,
     happyAgentArtifactCoverSame,
     happyAgentArtifactFileProject,
+    happyAgentArtifactImageProject,
     happyAgentArtifactProject,
     happyAgentArtifactSourceProject,
     happyAgentArtifactThumbnailSame,
@@ -13,6 +14,7 @@ import type {
     HappyAgentArtifactFile,
     HappyAgentArtifactFilter,
     HappyAgentArtifactId,
+    HappyAgentArtifactImage,
     HappyAgentArtifactLinks,
     HappyAgentArtifactSource,
 } from "./artifactTypes.js";
@@ -41,6 +43,8 @@ export type HappyAgentArtifactEvent =
               readonly updatedBy: HappyAgentArtifactAuthor;
               readonly updatedSource: HappyAgentArtifactSource | null;
               readonly updatedAt: number;
+              /** The artifact's picture, when this change set or cleared it and links address it. */
+              readonly image?: HappyAgentArtifactImage | null;
           };
       }
     | {
@@ -85,6 +89,15 @@ export function happyAgentArtifactEventProject(
                     updatedBy: happyAgentArtifactAuthorProject(changes.updatedBy),
                     updatedSource: happyAgentArtifactSourceProject(changes.updatedSource),
                     updatedAt: changes.updatedAt,
+                    ...(changes.image === undefined || links === undefined
+                        ? {}
+                        : {
+                              image: happyAgentArtifactImageProject(
+                                  event.payload.artifactId as HappyAgentArtifactId,
+                                  changes.image,
+                                  links,
+                              ),
+                          }),
                 },
             };
         }
@@ -281,7 +294,8 @@ export function happyAgentArtifactCatalogReplace(
         current.version === artifact.version &&
         happyAgentArtifactCoverSame(current.cover, artifact.cover) &&
         happyAgentArtifactThumbnailSame(current.thumbnail, artifact.thumbnail) &&
-        current.background === artifact.background
+        current.background === artifact.background &&
+        current.image?.url === artifact.image?.url
     )
         return artifacts;
     return [...artifacts.slice(0, index), artifact, ...artifacts.slice(index + 1)];

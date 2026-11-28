@@ -17,6 +17,10 @@ import {
     type HappyAgentArtifactType,
     type HappyAgentArtifactVersion,
     type HappyAgentArtifactViewerSnapshot,
+    type HappyAgentSurfaceActiveTodo,
+    type HappyAgentSurfaceId,
+    type HappyAgentSurfaceTodoId,
+    type HappyAgentTodoListSnapshot,
 } from "happy-desktop-state";
 import { AgentActivityRow } from "../../src/AgentActivityRow";
 import type { ArtifactLivePageContentProps } from "../../src/pages/artifacts/ArtifactLivePage";
@@ -28,6 +32,7 @@ import type {
 import { HappyAgentArtifactsPage } from "../../src/pages/artifacts/HappyAgentArtifactsPage";
 import { HappyAgentArtifactsPanel } from "../../src/pages/artifacts/HappyAgentArtifactsPanel";
 import { HappyAgentArtifactViewer } from "../../src/pages/artifacts/HappyAgentArtifactViewer";
+import { HappyAgentTodoSurfacePage } from "../../src/pages/surfaces/HappyAgentTodoSurfacePage";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 import { ARCADE_HTML, ArcadeStandIn, arcadeEntry, arcadeInline } from "./artifactAppFixture";
 
@@ -148,6 +153,7 @@ function artifact(
         cover: null,
         background: null,
         thumbnail: null,
+        image: null,
         entry: file("index.md", "text/markdown", 2_048),
         fileCount: 1,
         size: 2_048,
@@ -251,7 +257,41 @@ const groceries = artifact("groceries", "todo", "Launch checklist", {
     entry: placeholder,
     size: 812,
     source: { kind: "bot", botId: "bot-1", agentId: "agent-2" },
+    // Its own picture, kept from the days it was a Surface.
+    image: {
+        url: new URL("../assets/artifact-picture-launch.webp", import.meta.url).href,
+        thumbhash: "rnkGHwoaCXhweHmWamx164h0tdr3+XwM",
+    },
 });
+/** The checklist's todos, as its live editor holds them. */
+const checklistTodo = (id: string, text: string, index: number): HappyAgentSurfaceActiveTodo => ({
+    id: id as HappyAgentSurfaceTodoId,
+    surfaceId: groceries.id as string as HappyAgentSurfaceId,
+    text,
+    authorUserId: null,
+    createdAt: 1_760_000_000_000 + index,
+    updatedAt: 1_760_000_000_000 + index,
+    version: `v-${id}`,
+    status: "active",
+    orderKey: String(index + 1),
+    completedAt: null,
+    deletedAt: null,
+});
+const checklist: HappyAgentTodoListSnapshot = {
+    surfaceId: groceries.id as string as HappyAgentSurfaceId,
+    status: "ready",
+    active: [
+        checklistTodo("c1", "# Before the post", 0),
+        checklistTodo("c2", "Record the demo video", 1),
+        checklistTodo("c3", "Write the changelog", 2),
+        checklistTodo("c4", "# Launch day", 3),
+        checklistTodo("c5", "Post to the community", 4),
+    ],
+    completed: [],
+    completedShown: false,
+    authors: new Map(),
+    draft: "",
+};
 const teamCalendar = artifact("team-calendar", "calendar", "Team calendar", {
     entry: placeholder,
     size: 812,
@@ -353,6 +393,8 @@ function viewerOf(
         content,
         markdownView: "document",
         deletion: { phase: "idle" },
+        imageChange: { phase: "idle" },
+        imagesKept: false,
         ...overrides,
     };
 }
@@ -1181,9 +1223,9 @@ export function HappyAgentArtifactsBlueprintPage() {
             <FullScreenSpecimen
                 detail="Where the Happy Agent keeps documents, todo lists, and calendars as artifacts: they are listed with the rest, wearing their type's glyph, and New makes one."
                 label="Catalog · documents, todo lists, calendars"
-                screen="31-collaborative-1100x760"
+                screen="32-collaborative-1100x760"
                 window={{ width: 1100, height: 760 }}
-                number="31"
+                number="32"
             >
                 <HappyAgentArtifactsPage
                     {...pageHandlers}
@@ -1196,6 +1238,41 @@ export function HappyAgentArtifactsBlueprintPage() {
                     create={{ types: ["rich_document", "todo", "calendar"], onCreate: noop }}
                     labels={labels}
                     sources={sources}
+                />
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="A todo list opened from the catalog: its live editor is the artifact's content, under the viewer's header with its picture, which the Picture menu changes or removes. It has no history to read."
+                label="Viewer · todo list"
+                screen="33-todo-list-1100x760"
+                window={{ width: 1100, height: 760 }}
+                number="33"
+            >
+                <HappyAgentArtifactViewer
+                    {...viewerHandlers}
+                    editor={
+                        <HappyAgentTodoSurfacePage
+                            embedded
+                            list={checklist}
+                            onCompletedShownChange={noop}
+                            onDraftChange={noop}
+                            onDraftSubmit={noop}
+                            onTodoCompletedChange={noop}
+                            onTodoDelete={noop}
+                            onTodoEditCancel={noop}
+                            onTodoEditCommit={noop}
+                            onTodoEditStart={noop}
+                            onTodoEditTextChange={noop}
+                            onTodoMove={noop}
+                            surface={{ name: groceries.title, type: { kind: "todo" }, members: [] }}
+                        />
+                    }
+                    image={{ onSet: noop, onRemove: noop, onFailureDismiss: noop }}
+                    labels={labels}
+                    viewer={{
+                        ...viewerOf(groceries, [], { type: "collaborative", kind: "todo" }, []),
+                        imagesKept: true,
+                    }}
                 />
             </FullScreenSpecimen>
         </ComponentPage>
