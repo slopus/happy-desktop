@@ -3079,17 +3079,27 @@ const SURFACE_CREATE_OFFERS: readonly {
  * The + menu: a document only from a Happy Agent that serves collaborative
  * documents, since an older one can show a document but nobody can write it,
  * and a calendar, a system monitor, a chat, or a vault only from one that
- * serves them.
+ * serves them. Where documents, todo lists and calendars are artifacts, they
+ * are made on the Artifacts page instead.
  */
-function surfaceCreateMenu(support: HappyAgentSurfaceSupportSnapshot): MenuItem[] {
+function surfaceCreateMenu(
+    support: HappyAgentSurfaceSupportSnapshot,
+    artifactsCollaborative: boolean,
+): MenuItem[] {
     return SURFACE_CREATE_OFFERS.filter(
         (offer) =>
+            !(artifactsCollaborative && happyAgentSurfaceKindCollaborative(offer.kind)) &&
             (offer.kind !== "document" || support.documents === "supported") &&
             (offer.kind !== "calendar" || support.calendars === "supported") &&
             (offer.kind !== "system_monitor" || support.systemMonitors === "supported") &&
             (offer.kind !== "chat" || support.chats === "supported") &&
             (offer.kind !== "vault" || support.vaults === "supported"),
     ).map((offer) => ({ kind: "item", id: offer.kind, icon: offer.icon, label: offer.label }));
+}
+
+/** Whether a Surface kind is one a newer Happy Agent keeps as an artifact instead. */
+function happyAgentSurfaceKindCollaborative(kind: string): boolean {
+    return kind === "todo" || kind === "document" || kind === "calendar";
 }
 
 /** The tones a person's caret can wear in a shared document. */
@@ -3343,9 +3353,10 @@ function surfaceTargetLink(
 /**
  * The first group in the sidebar, under no heading. Activity leads it,
  * Artifacts under it; both are always there, never move, and nothing is dragged
- * past them. Documents and TODOs follow, just as fixed, and hold every document
- * and todo list, which are no rows of their own; then Pipelines, where the
- * server runs them. A machine's plugins are in Settings, not here. The
+ * past them. Where documents, todo lists and calendars are artifacts, Artifacts
+ * holds them. An older Happy Agent keeps them as Surfaces: Documents and TODOs
+ * follow there, just as fixed, and hold every document and todo list, which
+ * are no rows of their own. Then Pipelines, where the server runs them. A machine's plugins are in Settings, not here. The
  * reader's other Surfaces follow in their own order and are dragged among
  * themselves only. Happy Cloud's shared bots close the group, each
  * opening its one conversation with its subtasks beneath; they are fixed, so
@@ -3365,6 +3376,8 @@ function happyAgentTopSection(
     feedUnread: number,
     pipelinesAvailable: boolean,
     attention: HappyAgentAttentionSnapshot,
+    /** Whether this Happy Agent keeps documents, todo lists and calendars as artifacts. */
+    artifactsCollaborative: boolean,
 ): SidebarSection {
     const offline = happyAgent?.status !== "connected";
     const failure = catalog.failure?.action === "join" ? catalog.failure : undefined;
@@ -3382,7 +3395,7 @@ function happyAgentTopSection(
         items: [
             { ...FEED_SIDEBAR_ITEM, ...(feedUnread > 0 ? { badge: feedUnread } : {}) },
             ARTIFACTS_SIDEBAR_ITEM,
-            ...(catalog.availability === "available"
+            ...(catalog.availability === "available" && !artifactsCollaborative
                 ? [DOCUMENTS_SIDEBAR_ITEM, TODOS_SIDEBAR_ITEM]
                 : []),
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
@@ -3391,7 +3404,14 @@ function happyAgentTopSection(
             // A document or a todo list is found in its section, not as a row.
             ...(catalog.availability === "available"
                 ? catalog.joined
-                      .filter((surface) => happyAgentSurfaceSectionOf(surface.type) === undefined)
+                      .filter(
+                          (surface) =>
+                              happyAgentSurfaceSectionOf(surface.type) === undefined &&
+                              !(
+                                  artifactsCollaborative &&
+                                  happyAgentSurfaceKindCollaborative(surface.type.kind)
+                              ),
+                      )
                       .map((surface) =>
                           surfaceSidebarItem(
                               happyAgentId,
@@ -4202,6 +4222,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         () => artifactCatalog.get().availability === "available",
         () => artifactCatalog.get().availability === "available",
     );
+    // A Happy Agent that keeps documents, todo lists and calendars as artifacts
+    // lists them under Artifacts and makes them there; an older one keeps them
+    // as Surfaces, with rows and a + of their own.
+    const artifactsCollaborative = useSyncExternalStore(
+        artifactCatalog.subscribe,
+        () => artifactCatalog.get().collaborative,
+        () => artifactCatalog.get().collaborative,
+    );
     // The addressed Happy Agent's Surfaces: the sidebar's own list of them and
     // the dialogs that browse and make them read this one catalog, whatever is
     // on screen. One too old to keep Surfaces answers 404 and is offered none.
@@ -4722,7 +4750,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           disabled: active?.status !== "connected",
                           icon: "plus" as const,
                           label: "New…",
-                          menu: surfaceCreateMenu(surfaceSupport),
+                          menu: surfaceCreateMenu(surfaceSupport, artifactsCollaborative),
                       },
                       onHeaderMenuSelect: surfaceCreateSelect,
                   }
@@ -5275,6 +5303,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     feedUnread,
                     pipelinesAvailable,
                     attention,
+                    artifactsCollaborative,
                 ),
                 ...sectionsVoiceFocused(
                     happyAgentSections(
