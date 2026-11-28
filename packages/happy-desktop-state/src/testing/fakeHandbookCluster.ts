@@ -20,6 +20,8 @@ export interface FakeHandbookCall {
 interface FakeEntry {
     readonly seq: number;
     readonly userId: string;
+    /** The agent that wrote it for `userId`, through a tool; `null` for a person's typing. */
+    readonly agentId: string | null;
     readonly createdAt: number;
     readonly update: Uint8Array;
     readonly markdown: string;
@@ -34,6 +36,7 @@ interface FakeRevision {
     readonly appliedBy: string;
     readonly appliedAt: number;
     readonly contributors: readonly string[];
+    readonly contributorAgentIds: readonly string[];
     readonly changesetId: string;
     readonly note: string | null;
     readonly markdown: string;
@@ -46,6 +49,7 @@ interface FakeFolder {
     icon: string | null;
     order: string;
     readonly createdBy: string;
+    readonly createdByAgentId: string | null;
     readonly createdAt: number;
     updatedAt: number;
 }
@@ -60,6 +64,7 @@ interface FakeItem {
     alwaysInContext: boolean;
     order: string;
     readonly createdBy: string;
+    readonly createdByAgentId: string | null;
     readonly createdAt: number;
     updatedAt: number;
     removedAt: number | null;
@@ -78,6 +83,8 @@ export interface FakeHandbookCluster {
         readonly text?: string;
         readonly alwaysInContext?: boolean;
         readonly by?: string;
+        /** The agent that made it for `by`, through a tool. */
+        readonly agentId?: string;
         readonly folderId?: string;
     }): void;
     /** Adds a folder as someone else would. */
@@ -94,7 +101,7 @@ export interface FakeHandbookCluster {
         folderId: string,
     ): { readonly parentId: string | null; readonly name: string } | undefined;
     /** Someone writes in a draft: the whole text becomes `text`, as one change. */
-    draftWrite(itemId: string, text: string, by?: string): number;
+    draftWrite(itemId: string, text: string, by?: string, agentId?: string): number;
     /** Applies an item at its current draft, as someone else would. */
     applyNow(itemId: string, by?: string): void;
     draftText(itemId: string): string;
@@ -125,21 +132,32 @@ export function fakeHandbookClusterCreate(
 
     const textOf = (doc: Y.Doc): string => doc.getText("markdown").toString();
 
-    const write = (item: FakeItem, text: string, by: string): number => {
+    const write = (
+        item: FakeItem,
+        text: string,
+        by: string,
+        agentId: string | null = null,
+    ): number => {
         const before = Y.encodeStateVector(item.doc);
         const yText = item.doc.getText("markdown");
         item.doc.transact(() => {
             yText.delete(0, yText.length);
             yText.insert(0, text);
         });
-        return entryAdd(item, Y.encodeStateAsUpdate(item.doc, before), by);
+        return entryAdd(item, Y.encodeStateAsUpdate(item.doc, before), by, agentId);
     };
 
-    const entryAdd = (item: FakeItem, update: Uint8Array, by: string): number => {
+    const entryAdd = (
+        item: FakeItem,
+        update: Uint8Array,
+        by: string,
+        agentId: string | null = null,
+    ): number => {
         const seq = item.entries.length + 1;
         item.entries.push({
             seq,
             userId: by,
+            agentId,
             createdAt: clock,
             update,
             markdown: textOf(item.doc),
@@ -176,6 +194,7 @@ export function fakeHandbookClusterCreate(
             order: item.order,
             folderId: item.folderId,
             createdBy: item.createdBy,
+            createdByAgentId: item.createdByAgentId,
             createdAt: item.createdAt,
             updatedAt: item.updatedAt,
             lastEditorUserId: item.entries.at(-1)?.userId ?? null,
@@ -183,6 +202,15 @@ export function fakeHandbookClusterCreate(
             pending,
             pendingUserIds: pending
                 ? [...new Set(item.entries.filter((e) => e.seq > after).map((e) => e.userId))]
+                : [],
+            pendingAgentIds: pending
+                ? [
+                      ...new Set(
+                          item.entries.flatMap((e) =>
+                              e.seq > after && e.agentId !== null ? [e.agentId] : [],
+                          ),
+                      ),
+                  ]
                 : [],
             applied: applied
                 ? {
@@ -223,6 +251,13 @@ export function fakeHandbookClusterCreate(
                     item.entries.filter((e) => e.seq > after && e.seq <= seq).map((e) => e.userId),
                 ),
             ],
+            contributorAgentIds: [
+                ...new Set(
+                    item.entries.flatMap((e) =>
+                        e.seq > after && e.seq <= seq && e.agentId !== null ? [e.agentId] : [],
+                    ),
+                ),
+            ],
             changesetId,
             note,
             markdown: markdownAt(item, seq),
@@ -238,6 +273,7 @@ export function fakeHandbookClusterCreate(
             alwaysInContext: input.alwaysInContext ?? false,
             order: `a${String((order += 1)).padStart(4, "0")}`,
             createdBy: input.by ?? viewerId,
+            createdByAgentId: input.agentId ?? null,
             createdAt: clock,
             updatedAt: clock,
             removedAt: null,
@@ -246,7 +282,8 @@ export function fakeHandbookClusterCreate(
             revisions: [],
         };
         items.set(item.id, item);
-        if (input.text !== undefined) write(item, input.text, input.by ?? viewerId);
+        if (input.text !== undefined)
+            write(item, input.text, input.by ?? viewerId, input.agentId ?? null);
     };
 
     const folderAdd: FakeHandbookCluster["folderAdd"] = (input) => {
@@ -257,6 +294,7 @@ export function fakeHandbookClusterCreate(
             icon: input.icon ?? null,
             order: `a${String((order += 1)).padStart(4, "0")}`,
             createdBy: viewerId,
+            createdByAgentId: null,
             createdAt: clock,
             updatedAt: clock,
         });
@@ -348,7 +386,7 @@ export function fakeHandbookClusterCreate(
         const sessions: {
             fromSeq: number;
             toSeq: number;
-            actor: { userId: string; agentId: null };
+            actor: { userId: string; agentId: string | null };
             startedAt: number;
             endedAt: number;
             changes: number;
@@ -359,6 +397,8 @@ export function fakeHandbookClusterCreate(
             if (
                 last &&
                 last.actor.userId === entry.userId &&
+                // An agent's edits never merge with its person's typing.
+                last.actor.agentId === entry.agentId &&
                 entry.createdAt - last.endedAt <= SESSION_GAP_MS &&
                 !cuts.has(last.toSeq)
             ) {
@@ -369,7 +409,7 @@ export function fakeHandbookClusterCreate(
                 sessions.push({
                     fromSeq: entry.seq,
                     toSeq: entry.seq,
-                    actor: { userId: entry.userId, agentId: null },
+                    actor: { userId: entry.userId, agentId: entry.agentId },
                     startedAt: entry.createdAt,
                     endedAt: entry.createdAt,
                     changes: 1,
@@ -631,8 +671,8 @@ export function fakeHandbookClusterCreate(
             const folder = folders.get(folderId);
             return folder ? { parentId: folder.parentId, name: folder.name } : undefined;
         },
-        draftWrite(itemId, text, by = viewerId) {
-            return write(itemFor(itemId), text, by);
+        draftWrite(itemId, text, by = viewerId, agentId) {
+            return write(itemFor(itemId), text, by, agentId ?? null);
         },
         applyNow(itemId, by = viewerId) {
             const item = itemFor(itemId);

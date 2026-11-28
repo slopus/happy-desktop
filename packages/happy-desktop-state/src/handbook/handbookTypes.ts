@@ -36,7 +36,10 @@ export interface HappyAgentHandbookFolder {
     readonly icon: string | null;
     /** Where it sorts among its siblings; presentation only. */
     readonly order: string;
-    readonly createdBy: string;
+    /** The person who made it, or whom the agent that made it works for; `null` for an agent working for nobody. */
+    readonly createdBy: string | null;
+    /** The agent that made it for `createdBy`; `null` when a person did, or on an older server. */
+    readonly createdByAgentId: string | null;
     readonly createdAt: number;
     readonly updatedAt: number;
 }
@@ -63,7 +66,10 @@ export interface HappyAgentHandbookItem {
     readonly order: string;
     /** The folder it lives in; `null` for the root. Moving it takes effect at once. */
     readonly folderId: HappyAgentHandbookFolderId | null;
-    readonly createdBy: string;
+    /** The person who made it, or whom the agent that made it works for; `null` for an agent working for nobody. */
+    readonly createdBy: string | null;
+    /** The agent that made it; `null` when a person did, or on an older server. */
+    readonly createdByAgentId: string | null;
     readonly createdAt: number;
     readonly updatedAt: number;
     readonly lastEditorUserId: string | null;
@@ -71,8 +77,13 @@ export interface HappyAgentHandbookItem {
     readonly draftSeq: number;
     /** The draft or its metadata says something agents have not been given yet. */
     readonly pending: boolean;
-    /** Whose edits are not applied yet. */
+    /**
+     * Whose edits are not applied yet: people, and the people agents wrote
+     * for. An agent's own edits are also in `pendingAgentIds`.
+     */
     readonly pendingUserIds: readonly string[];
+    /** The agents whose edits are not applied yet; empty on an older server. */
+    readonly pendingAgentIds: readonly string[];
     /** What agents follow now; `null` for an item never applied. */
     readonly applied: HappyAgentHandbookApplied | null;
 }
@@ -96,8 +107,10 @@ export interface HappyAgentHandbookRevision {
     readonly alwaysInContext: boolean;
     readonly appliedBy: string;
     readonly appliedAt: number;
-    /** Whose edits it published. */
+    /** Whose edits it published, the people agents wrote for included. */
     readonly contributors: readonly string[];
+    /** The agents whose edits it published; empty on an older server. */
+    readonly contributorAgentIds: readonly string[];
     readonly changesetId: string;
     readonly note: string | null;
 }
@@ -156,6 +169,8 @@ export interface HappyAgentHandbookReviewItem {
     readonly applied: HappyAgentHandbookApplied | null;
     /** Whose edits this apply publishes. */
     readonly contributorIds: readonly string[];
+    /** The agents whose edits this apply publishes. */
+    readonly contributorAgentIds: readonly string[];
     /** The applied text, and the draft as of `baseSeq`. */
     readonly comparison: Loadable<HappyAgentHandbookComparison>;
     /** Metadata the apply publishes with new values; empty for a new item, which has none before. */
@@ -219,6 +234,8 @@ export interface HappyAgentHandbookSnapshot {
     readonly items: readonly HappyAgentHandbookItem[];
     /** What the reader typed in the home's search box; filtering it is the page's. */
     readonly search: string;
+    /** The home lists only pages with agents' unapplied edits, which reviewers look for. */
+    readonly agentDraftsOnly: boolean;
     readonly access: HappyAgentHandbookAccess;
     /** The reader's own user ID, once known. */
     readonly viewerId: string | null;
@@ -262,6 +279,7 @@ export interface HappyAgentHandbookStore {
     itemRemove(itemId: HappyAgentHandbookItemId): Promise<boolean>;
     failureDismiss(): void;
     searchUpdate(value: string): void;
+    agentDraftsOnlyUpdate(value: boolean): void;
     /** Opens the dialog that names a new folder in `parentId` (`null` for a category). */
     folderCreateOpen(parentId: HappyAgentHandbookFolderId | null): void;
     /** Opens the dialog that renames a folder, and picks a category's icon. */

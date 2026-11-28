@@ -175,6 +175,7 @@ export function happyAgentHandbookStoreCreate(
         folders: [],
         items: [],
         search: "",
+        agentDraftsOnly: false,
         access: { edit: false, apply: false },
         viewerId: null,
         edits: EDITS_NONE,
@@ -760,6 +761,10 @@ export function happyAgentHandbookStoreCreate(
             if (!disposed && store.getState().search !== value)
                 store.setState({ search: value }, false);
         },
+        agentDraftsOnlyUpdate(value) {
+            if (!disposed && store.getState().agentDraftsOnly !== value)
+                store.setState({ agentDraftsOnly: value }, false);
+        },
         folderCreateOpen(parentId) {
             const state = store.getState();
             if (disposed || !state.access.edit || state.folderEdit?.saving) return;
@@ -961,6 +966,7 @@ export function happyAgentHandbookStoreCreate(
                         baseSeq: item.draftSeq,
                         applied: item.applied,
                         contributorIds: item.pendingUserIds,
+                        contributorAgentIds: item.pendingAgentIds,
                         comparison: { type: "loading" },
                         metadata:
                             item.applied === null

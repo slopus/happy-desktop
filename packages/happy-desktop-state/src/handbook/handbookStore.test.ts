@@ -357,3 +357,89 @@ it("shows why a page or folder action did not happen", async () => {
     handbook.folderSubmit();
     expect(handbook.get().folderEdit?.error?.message).toBe("A folder name can't contain “/”.");
 });
+
+it("credits an agent's draft edits apart from its person's typing", async () => {
+    const { cluster, handbook } = setup();
+    cluster.itemAdd({
+        id: DEPLOYS,
+        title: "Deploys",
+        text: "Deploy after CI.",
+        by: "u_kirill",
+        agentId: "a_joy",
+    });
+    cluster.applyNow(DEPLOYS);
+    cluster.draftWrite(DEPLOYS, "Deploy to staging first.", "u_kirill");
+    cluster.draftWrite(DEPLOYS, "Deploy to staging first, then smoke test.", "u_kirill", "a_joy");
+    handbook.subscribe(() => undefined);
+    await settled(handbook, () => handbook.get().items[0]?.pending === true);
+    expect(handbook.get().items[0]).toMatchObject({
+        createdBy: "u_kirill",
+        createdByAgentId: "a_joy",
+        pendingUserIds: ["u_kirill"],
+        pendingAgentIds: ["a_joy"],
+    });
+
+    const history = handbook.history(DEPLOYS);
+    opened.push(history);
+    history.subscribe(() => undefined);
+    await vi.waitFor(() => expect(history.get().status).toBe("ready"));
+    const actors = history
+        .get()
+        .entries.flatMap((entry) => (entry.kind === "session" ? [entry.session.actor] : []));
+    // Kirill's typing and Joy's edit for him are two sessions, newest first.
+    expect(actors.slice(0, 2)).toEqual([
+        { userId: "u_kirill", agentId: "a_joy" },
+        { userId: "u_kirill", agentId: null },
+    ]);
+
+    handbook.reviewOpen([DEPLOYS]);
+    await settled(handbook, () => handbook.get().review?.items[0]?.comparison.type === "ready");
+    expect(handbook.get().review!.items[0]!.contributorAgentIds).toEqual(["a_joy"]);
+    handbook.reviewSubmit();
+    await settled(handbook, () => handbook.get().items[0]?.pending === false);
+    const { handbookRevisionRead } = await import("./handbookRead.js");
+    const revision = handbookRevisionRead(
+        await cluster.request("GET", `v0/handbook/${DEPLOYS}/revisions/2`),
+    );
+    expect(revision).toMatchObject({ contributors: ["u_kirill"], contributorAgentIds: ["a_joy"] });
+});
+
+it("reads an older server's items, which name no agents, as having none", async () => {
+    const { handbookItemRead } = await import("./handbookRead.js");
+    const read = handbookItemRead({
+        id: "hb_old",
+        title: "Old",
+        alwaysInContext: false,
+        order: "a",
+        createdBy: "u_viewer",
+        createdAt: 1,
+        updatedAt: 1,
+        draftSeq: 0,
+        pending: false,
+        pendingUserIds: [],
+        applied: null,
+    });
+    expect(read?.item).toMatchObject({
+        createdByAgentId: null,
+        pendingAgentIds: [],
+        folderId: null,
+    });
+    // An agent working for nobody made this one.
+    expect(
+        handbookItemRead({
+            id: "hb_new",
+            title: "New",
+            alwaysInContext: false,
+            order: "b",
+            createdBy: null,
+            createdByAgentId: "a_ops",
+            createdAt: 1,
+            updatedAt: 1,
+            draftSeq: 1,
+            pending: true,
+            pendingUserIds: [],
+            pendingAgentIds: ["a_ops"],
+            applied: null,
+        })?.item,
+    ).toMatchObject({ createdBy: null, createdByAgentId: "a_ops", pendingAgentIds: ["a_ops"] });
+});

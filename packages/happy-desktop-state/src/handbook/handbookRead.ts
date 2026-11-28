@@ -116,7 +116,7 @@ export function handbookFolderRead(value: unknown): HappyAgentHandbookFolder | u
         (folder.parentId !== null && typeof folder.parentId !== "string") ||
         typeof folder.name !== "string" ||
         typeof folder.order !== "string" ||
-        typeof folder.createdBy !== "string" ||
+        (folder.createdBy !== null && typeof folder.createdBy !== "string") ||
         createdAt === undefined ||
         updatedAt === undefined
     )
@@ -127,7 +127,9 @@ export function handbookFolderRead(value: unknown): HappyAgentHandbookFolder | u
         name: folder.name,
         icon: typeof folder.icon === "string" ? folder.icon : null,
         order: folder.order,
-        createdBy: folder.createdBy,
+        createdBy: folder.createdBy as string | null,
+        createdByAgentId:
+            typeof folder.createdByAgentId === "string" ? folder.createdByAgentId : null,
         createdAt,
         updatedAt,
     };
@@ -148,7 +150,7 @@ export function handbookItemRead(
         typeof item.title !== "string" ||
         typeof item.alwaysInContext !== "boolean" ||
         typeof item.order !== "string" ||
-        typeof item.createdBy !== "string" ||
+        (item.createdBy !== null && typeof item.createdBy !== "string") ||
         typeof item.pending !== "boolean" ||
         createdAt === undefined ||
         updatedAt === undefined ||
@@ -167,7 +169,9 @@ export function handbookItemRead(
                 typeof item.folderId === "string"
                     ? (item.folderId as HappyAgentHandbookFolderId)
                     : null,
-            createdBy: item.createdBy,
+            createdBy: item.createdBy as string | null,
+            createdByAgentId:
+                typeof item.createdByAgentId === "string" ? item.createdByAgentId : null,
             createdAt,
             updatedAt,
             lastEditorUserId:
@@ -175,6 +179,7 @@ export function handbookItemRead(
             draftSeq,
             pending: item.pending,
             pendingUserIds: stringsOf(item.pendingUserIds),
+            pendingAgentIds: stringsOf(item.pendingAgentIds),
             applied,
         },
         removed: numberOf(item.removedAt) !== undefined,
@@ -237,6 +242,7 @@ export function handbookRevisionRead(value: unknown): HappyAgentHandbookRevision
         appliedBy: revision.appliedBy,
         appliedAt,
         contributors: stringsOf(revision.contributors),
+        contributorAgentIds: stringsOf(revision.contributorAgentIds),
         changesetId: revision.changesetId,
         note: typeof revision.note === "string" && revision.note.length > 0 ? revision.note : null,
     };
