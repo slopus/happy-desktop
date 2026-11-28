@@ -44,8 +44,6 @@ export interface WelcomePartyStory {
     readonly thought: readonly string[];
     /** The nudge under that thought, and what the figure itself is called. */
     readonly hint: string;
-    /** The caption over the party. */
-    readonly party: string;
 }
 
 export interface WelcomePartyProps {
@@ -72,11 +70,12 @@ const ROOM_HEIGHT = 900;
 /** Where the room is split: the wall's 40% and the party's 60%. */
 const DIVIDER_X = 577;
 /**
- * How far he walks. He ends a step in front of the floor line, so his shoes
- * are behind the party's card like everyone else's.
+ * How far he walks, down the picture's own sloping floor line. He starts
+ * about half as far from the party as the picture has him, and ends wholly on
+ * its side of the divider.
  */
-const WALK_X = 350;
-const WALK_Y = 46;
+const WALK_X = 262;
+const WALK_Y = 21.3;
 const WALKER_WIDTH = 168;
 /** How long one selling point stays up. */
 const ADVANCE_MS = 6000;
@@ -92,12 +91,6 @@ const STRIDE = 32;
 const FLOOR_PIECES = [0, 1, 2, 3, 4, 5] as const;
 /* The wall's straight top 144 pixels, stacked upward: enough sky for the narrowest window. */
 const WALL_RISES = [1, 2, 3, 4] as const;
-/*
- * The same stretch stacked into the room's other wall. The picture cuts the
- * right couple off at its edge, and that edge is inside the window, so they
- * stand half behind this wall instead.
- */
-const FAR_WALL_PIECES = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5] as const;
 
 /**
  * Keeps the room as large as the window allows. A ref callback rather than
@@ -134,9 +127,10 @@ function roomFit(element: HTMLDivElement) {
  * way the picture's edge crops them.
  *
  * The room is a 1440 × 900 composition of the picture's figures, scaled as one
- * piece to the window and pinned to its bottom-right corner. The sky, both
- * wall lines and the wall's card run on past the room's left and top edges, so
- * a window of another shape shows more sky rather than an edge.
+ * piece to the window and pinned to its bottom-right corner, where the picture
+ * is cut off. The sky, the wall line and the wall's card run on past the
+ * room's left and top edges, so a window of another shape shows more sky
+ * rather than an edge.
  *
  * It is always the night sky, whatever appearance the window is on: the
  * figures are white paper cut out of the picture, and they only read on it.
@@ -257,49 +251,41 @@ export function WelcomeParty(props: WelcomePartyProps) {
                         <Figure
                             key={rise}
                             crop={[83, 3, 3, 144]}
-                            left={179.6}
+                            left={129.6}
                             line
                             name="wall"
                             top={17.6 - rise * 172.8}
                         />
                     ))}
-                    <Figure left={179.6} line name="wall" top={16.4} />
+                    <Figure left={129.6} line name="wall" top={16.4} />
                     {/* The picture's wall stops at his elbow; its own lower stretch covers the gap he leaves. */}
                     <Figure
                         className="happy-welcome-party__wall-patch"
                         crop={[86, 250, 7, 110]}
-                        left={183.2}
+                        left={133.2}
                         line
                         name="wall"
                         top={194}
                     />
-                    {FAR_WALL_PIECES.map((piece) => (
-                        <Figure
-                            key={piece}
-                            crop={[83, 3, 3, 144]}
-                            left={1278}
-                            line
-                            name="wall"
-                            top={-150 + piece * 172.8}
-                        />
-                    ))}
                     {FLOOR_PIECES.map((piece) => (
                         <Figure
                             key={piece}
-                            left={347.6 + piece * 221.8}
+                            left={527.6 + piece * 221.8}
                             line
                             name="floor"
                             top={545.6 + piece * 18}
                         />
                     ))}
-                    {/* The left couple is cut off by the picture's edge, so it stands behind the right couple, which hides that edge. */}
-                    <Figure flip left={605} name="couple2" top={495} />
-                    <Figure left={923.6} name="couple1" top={158} />
+                    {/*
+                     * The party stands where the picture has it, against the
+                     * right edge that cuts the right couple off, and 64px
+                     * higher. The left couple is cut off by the picture's
+                     * other edge, so it stands behind the right couple,
+                     * which hides that edge.
+                     */}
+                    <Figure flip left={765} name="couple2" top={451} />
+                    <Figure left={1083.6} name="couple1" top={114} />
                 </div>
-
-                <p className="happy-welcome-party__say" data-line="party">
-                    {props.story.party}
-                </p>
 
                 <div
                     aria-label={props.story.hint}
@@ -318,7 +304,7 @@ export function WelcomeParty(props: WelcomePartyProps) {
                     role="slider"
                     style={
                         {
-                            // Down toward the party, a little steeper than the floor line.
+                            // Down the picture's own floor line, which slopes.
                             "--happy-welcome-party-walk-x": `${(progress * WALK_X).toFixed(2)}px`,
                             "--happy-welcome-party-walk-y": `${(progress * WALK_Y).toFixed(2)}px`,
                             // Long, lazy strides, and only while he is carried.

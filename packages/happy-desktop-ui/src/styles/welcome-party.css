@@ -7,13 +7,12 @@
  * picture's, not the 4px grid's; the two cards and everything in them are on
  * the grid.
  *
- * The room is pinned to the window's bottom-right corner: both couples' legs
- * end at the picture's bottom, behind the cards, and the party's card ends at
- * the window's right edge. The picture also cuts the right couple off at its
- * side, which is why they stand half behind the room's far wall. The sky,
- * both wall lines and the wall's card continue past the room's left and top
- * edges, so a window of another shape shows more sky rather than an edge of
- * the room.
+ * The room is pinned to the window's bottom-right corner because that is
+ * where the picture is cut off: the right couple's arm ends at the picture's
+ * edge and both couples' legs at its bottom, behind the cards. The sky, the
+ * wall line and the wall's card continue past the room's left and top edges,
+ * so a window of another shape shows more sky rather than an edge of the
+ * room.
  */
 
 .happy-welcome-party,
@@ -105,12 +104,12 @@
 
 /* ---- Him --------------------------------------------------------------- */
 
-/* He walks down toward the party. */
+/* He walks down the picture's own floor line, which slopes. */
 .happy-welcome-party__walker {
     position: absolute;
     z-index: 4;
     top: 21.2px;
-    left: 161.6px;
+    left: 341.6px;
     width: 168px;
     height: 534px;
     cursor: grab;
@@ -203,7 +202,7 @@
 
 .happy-welcome-party__say[data-line="thought"] {
     top: 64px;
-    left: 196px;
+    left: -181.6px;
     opacity: 1;
 }
 
@@ -225,7 +224,7 @@
 /* The hint sits still. Left alone for two seconds it bounces twice, once. */
 .happy-welcome-party__say[data-line="hint"] {
     top: 154px;
-    left: 196px;
+    left: -181.6px;
     animation: happy-welcome-party-nudge 520ms ease-in-out 2s 2;
     font-size: 17px;
     line-height: 22px;
@@ -239,18 +238,6 @@
 .happy-welcome-party[data-dragging] .happy-welcome-party__say[data-line="hint"],
 .happy-welcome-party[data-place="cloud"] .happy-welcome-party__say[data-line="hint"] {
     opacity: 0;
-}
-
-/* The caption over the party, centred on it. */
-.happy-welcome-party__say[data-line="party"] {
-    z-index: 2;
-    top: 56px;
-    left: 610px;
-    width: 660px;
-    font-size: 30px;
-    line-height: 36px;
-    opacity: 1;
-    text-align: center;
 }
 
 /* ---- The two halves ---------------------------------------------------- */
@@ -267,8 +254,9 @@
 }
 
 /*
- * A card is 298px tall and shows its top 116px until it is raised. It slides
- * in front of the party's legs; the party does not move for it.
+ * A card is 298px tall and shows its top 172px until it is raised: its name
+ * and the headline of its selling point. It slides in front of the party's
+ * legs; the party does not move for it.
  */
 .happy-welcome-party__card {
     position: absolute;
@@ -276,7 +264,7 @@
     bottom: 0;
     height: 298px;
     color: var(--onboarding-foreground);
-    transform: translateY(182px);
+    transform: translateY(126px);
     transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -408,11 +396,10 @@
     right: 32px;
     left: 32px;
     height: 126px;
-    opacity: 0;
-    transition: opacity 300ms ease 150ms;
 }
 
-.happy-welcome-party__card[data-raised] .happy-welcome-party__slides,
+/* The lines under the headline and the dots wait for the card to come up. */
+.happy-welcome-party__card[data-raised] .happy-welcome-party__slide-copy,
 .happy-welcome-party__card[data-raised] .happy-welcome-party__dots {
     opacity: 1;
 }
@@ -452,6 +439,8 @@
     font-size: 18px;
     font-weight: 400;
     line-height: 28px;
+    opacity: 0;
+    transition: opacity 300ms ease 150ms;
 }
 
 .happy-welcome-party__card[data-side="local"] .happy-welcome-party__slide-copy {
@@ -534,7 +523,7 @@
     .happy-welcome-party__walker,
     .happy-welcome-party__body,
     .happy-welcome-party__card,
-    .happy-welcome-party__slides,
+    .happy-welcome-party__slide-copy,
     .happy-welcome-party__slide,
     .happy-welcome-party__dots,
     .happy-welcome-party__dot-mark {

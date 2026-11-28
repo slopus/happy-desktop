@@ -63,7 +63,6 @@ const cloud: WelcomePartySide = {
 
 const story: WelcomePartyStory = {
     hint: "drag me over →",
-    party: "Your team",
     thought: ["they don't know", "i shipped 5 features", "today"],
 };
 
@@ -93,7 +92,7 @@ export function WelcomePartyPage() {
             title="Welcome party"
         >
             <Specimen
-                detail="the room at its own size · he is by the wall, 40% of the room, with the wall's 298px card up · the party's card shows its top 116px under the party's caption · the hint under his thought bounces twice after two seconds and never again once he has been picked up"
+                detail="the room at its own size · he is by the wall, 40% of the room, with the wall's 298px card up · the party's card shows its top 172px, down to its headline · the hint under his thought bounces twice after two seconds and never again once he has been picked up"
                 label="By the wall"
                 number="01"
                 stage="surface"
@@ -104,7 +103,7 @@ export function WelcomePartyPage() {
             </Specimen>
 
             <Specimen
-                detail="put down at the party · he smiles, his thought is gone, and the party's card is up with its selling points turning every six seconds · his shoes are behind the card like the party's legs"
+                detail="put down at the party, wholly on its side of the divider · he smiles, his thought is gone, and the party's card is up with its selling points turning every six seconds"
                 label="At the party"
                 number="02"
                 stage="surface"

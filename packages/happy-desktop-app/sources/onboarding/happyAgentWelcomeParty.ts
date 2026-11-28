@@ -57,6 +57,5 @@ export const happyAgentWelcomePartyCloud: WelcomePartyWords = {
 
 export const happyAgentWelcomePartyStory: WelcomePartyStory = {
     hint: "drag me over →",
-    party: "Your team",
     thought: ["they don't know", "i shipped 5 features", "today"],
 };
