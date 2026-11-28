@@ -1,5 +1,5 @@
 import { partitionComponentProps } from "./componentProps";
-import { type CSSProperties, type ReactNode } from "react";
+import { type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
@@ -66,6 +66,11 @@ export interface WelcomeScreenProps {
     readonly children?: ReactNode;
     /** A hidden, pointer-only press on the deck's art. */
     readonly onArtPress?: () => void;
+    /**
+     * A hidden, pointer-only fast triple click anywhere on the screen that is
+     * not one of its controls.
+     */
+    readonly onSecretPress?: () => void;
     /** Which appearance this window is on. */
     readonly appearance: HappyAgentAppearanceChoice;
     /** Omit to leave out the corner switcher, on a screen inside the app. */
@@ -137,16 +142,27 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
         "secondaryAction",
         "children",
         "onArtPress",
+        "onSecretPress",
         "appearance",
         "onAppearanceChange",
     ]);
+    const secretPress = (event: MouseEvent<HTMLDivElement>) => {
+        // The browser counts the clicks, so "fast" is whatever this machine calls a triple click.
+        if (event.detail !== 3 || !(event.target instanceof Element)) return;
+        if (event.target.closest("button, a, input")) return;
+        // A triple click on the copy selects its paragraph, which the gesture did not ask for.
+        globalThis.getSelection?.()?.removeAllRanges();
+        local.onSecretPress?.();
+    };
     return (
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a hidden, pointer-only gesture by design
         <div
             className={["happy-welcome-screen", local.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="welcome-screen"
             data-appearance={local.appearance}
             data-backdrop={local.backdrop?.kind}
             data-testid={local["data-testid"]}
+            onClick={local.onSecretPress ? secretPress : undefined}
             style={local.style}
         >
             {/* The window has no native title bar behind this screen, so the

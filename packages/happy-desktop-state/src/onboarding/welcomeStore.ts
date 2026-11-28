@@ -27,9 +27,22 @@ export interface WelcomePersistence {
     write(document: WelcomeDocument): void;
 }
 
+/**
+ * What the welcome is showing beyond its one plain way in. The Happy Cloud
+ * option and the party welcome are both hidden behind the welcome's secret
+ * press: the first press shows the option, the next the party, and one more
+ * puts the plain welcome back.
+ */
+export type WelcomeReveal = "plain" | "cloud" | "party";
+
 export interface WelcomeSnapshot {
     /** False until the person has read the welcome and asked to go on. */
     readonly welcomeAcknowledged: boolean;
+    /**
+     * How far the secret press has taken this window's welcome. It is never
+     * stored: every window opens on the plain welcome.
+     */
+    readonly welcomeReveal: WelcomeReveal;
 }
 
 export interface WelcomeStore {
@@ -37,7 +50,15 @@ export interface WelcomeStore {
     subscribe(listener: () => void): () => void;
     /** Records that the welcome has been read, for good, on this machine. */
     welcomeAcknowledge(): void;
+    /** One secret press on the welcome: plain, then the Cloud option, then the party, then plain again. */
+    welcomeRevealAdvance(): void;
 }
+
+const REVEAL_NEXT: Record<WelcomeReveal, WelcomeReveal> = {
+    plain: "cloud",
+    cloud: "party",
+    party: "plain",
+};
 
 /**
  * A stored record read back as this window's own value.
@@ -53,12 +74,13 @@ function documentParse(value: unknown): WelcomeDocument | undefined {
     return typeof acknowledged === "boolean" ? { welcomeAcknowledged: acknowledged } : undefined;
 }
 
-const UNWELCOMED: WelcomeSnapshot = { welcomeAcknowledged: false };
+const UNWELCOMED: WelcomeSnapshot = { welcomeAcknowledged: false, welcomeReveal: "plain" };
 
 export function welcomeStoreCreate(persistence?: WelcomePersistence): WelcomeStore {
     let snapshot: WelcomeSnapshot = (() => {
         try {
-            return documentParse(persistence?.read()) ?? UNWELCOMED;
+            const document = documentParse(persistence?.read());
+            return document ? { ...document, welcomeReveal: "plain" } : UNWELCOMED;
         } catch {
             // Storage the host refused is a machine with no record, which is the
             // same as one whose owner has never been welcomed.
@@ -77,13 +99,19 @@ export function welcomeStoreCreate(persistence?: WelcomePersistence): WelcomeSto
         },
         welcomeAcknowledge() {
             if (snapshot.welcomeAcknowledged) return;
-            snapshot = { welcomeAcknowledged: true };
+            snapshot = { ...snapshot, welcomeAcknowledged: true };
             try {
-                persistence?.write(snapshot);
+                persistence?.write({ welcomeAcknowledged: true });
             } catch {
                 // A storage-denied renderer still moves this window on, so the
                 // welcome is never a screen a person cannot get past.
             }
+            for (const listener of listeners) listener();
+        },
+        welcomeRevealAdvance() {
+            // The welcome is the only screen that reads this, and it is gone once acknowledged.
+            if (snapshot.welcomeAcknowledged) return;
+            snapshot = { ...snapshot, welcomeReveal: REVEAL_NEXT[snapshot.welcomeReveal] };
             for (const listener of listeners) listener();
         },
     };
@@ -98,4 +126,5 @@ export const welcomeStoreNoop: WelcomeStore = {
     get: () => UNWELCOMED,
     subscribe: () => () => {},
     welcomeAcknowledge: () => {},
+    welcomeRevealAdvance: () => {},
 };

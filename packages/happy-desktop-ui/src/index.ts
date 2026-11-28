@@ -827,6 +827,13 @@ export {
     type WelcomeScreenBackdrop,
     type WelcomeScreenProps,
 } from "./WelcomeScreen";
+export {
+    WelcomeParty,
+    type WelcomePartyProps,
+    type WelcomePartySide,
+    type WelcomePartySlide,
+    type WelcomePartyStory,
+} from "./WelcomeParty";
 export { LiquidMetalMark, type LiquidMetalMarkProps } from "./LiquidMetalMark";
 export {
     WelcomeDeck,

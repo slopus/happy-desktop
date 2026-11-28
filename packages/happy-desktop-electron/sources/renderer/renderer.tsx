@@ -15,6 +15,9 @@ import {
     DesktopStartupScreen,
     useAppMobilePairingOptions,
     happyAgentHistoryCreate,
+    happyAgentWelcomePartyCloud,
+    happyAgentWelcomePartyLocal,
+    happyAgentWelcomePartyStory,
     happyAgentWelcomeSlides,
     happyAgentRouterConversationOpen,
     happyAgentRouterGroupOpen,
@@ -100,6 +103,7 @@ import {
     SetupPage,
     ThemeScope,
     CloudWebSignInScreen,
+    WelcomeParty,
     WelcomeScreen,
     WindowZoomProvider,
     ZoomIndicator,
@@ -809,33 +813,54 @@ function DesktopRenderer(props: DesktopRendererProps) {
     // machine, so it is not held behind the boot cover while the main process
     // works out what this machine still owes. Entering setup acknowledges it and
     // enables the renderer-owned automatic download and launch.
-    if (!welcome.welcomeAcknowledged)
+    if (!welcome.welcomeAcknowledged) {
+        const localBegin = () => {
+            desktopBootSkip();
+            props.onboarding.agentSetupBegin();
+            props.welcome.welcomeAcknowledge();
+        };
+        const cloudConnect = props.cloudConnect;
+        // The welcome's hidden side, for trying onboarding out: a fast triple
+        // click shows the Happy Cloud option, the next one the party welcome,
+        // and one more puts the plain welcome back. Both of the party's exits
+        // are this welcome's own.
+        if (welcome.welcomeReveal === "party" && cloudConnect)
+            return (
+                <WelcomeParty
+                    cloud={{
+                        ...happyAgentWelcomePartyCloud,
+                        onAction: () => cloudConnect.welcomeConnectOpen(),
+                    }}
+                    local={{ ...happyAgentWelcomePartyLocal, onAction: localBegin }}
+                    onSecretPress={props.welcome.welcomeRevealAdvance}
+                    story={happyAgentWelcomePartyStory}
+                />
+            );
         return (
             <WelcomeScreen
                 appearance={appearance.mode}
                 backdrop={{ kind: "sky" }}
-                onAction={() => {
-                    desktopBootSkip();
-                    props.onboarding.agentSetupBegin();
-                    props.welcome.welcomeAcknowledge();
-                }}
+                onAction={localBegin}
                 onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
+                onSecretPress={props.welcome.welcomeRevealAdvance}
                 // Someone who only uses Happy Cloud goes straight there and
                 // this computer is never set up to run a Happy Agent. The start
                 // page stays behind the sheet until a team is connected, so
-                // Back lands on it again.
-                {...(props.cloudConnect
+                // Back lands on it again. The option waits behind the secret
+                // press.
+                {...(cloudConnect && welcome.welcomeReveal !== "plain"
                     ? {
                           secondaryAction: {
                               label: "Connect to Happy Cloud",
                               tag: "Beta",
-                              onAction: () => props.cloudConnect?.welcomeConnectOpen(),
+                              onAction: () => cloudConnect.welcomeConnectOpen(),
                           },
                       }
                     : {})}
                 slides={happyAgentWelcomeSlides}
             />
         );
+    }
     return (
         // Outside every screen below, so one mark spans the whole run-up to a
         // workspace instead of being unmounted and remounted as the window moves

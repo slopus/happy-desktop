@@ -1046,6 +1046,13 @@
     --onboarding-action-label: #14112e;
 }
 
+/* The party picture's own two colours: black ink on white paper, whatever the
+   appearance. They are the picture's, not surfaces of the application. */
+:root {
+    --welcome-party-paper: #ffffff;
+    --welcome-party-ink: #000000;
+}
+
 /* ThemeScope intentionally has no layout box. */
 .happy-theme-scope {
     display: contents;

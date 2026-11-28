@@ -1,0 +1,592 @@
+/*
+ * C-358 WelcomeParty — the welcome as the "they don't know" party picture.
+ *
+ * The room is the picture's own composition on a 1440 × 900 canvas: every
+ * figure is placed in that canvas's pixels, at 1.2× the picture's, and the
+ * whole room is scaled as one piece to the window. Positions here are the
+ * picture's, not the 4px grid's; the two cards and everything in them are on
+ * the grid.
+ *
+ * The room is pinned to the window's bottom-right corner because that is
+ * where the picture is cut off: the right couple's arm ends at the picture's
+ * edge and both couples' legs at its bottom. The sky, the wall line and the
+ * wall's card continue past the room's left and top edges, so a window of
+ * another shape shows more sky rather than an edge of the room.
+ */
+
+.happy-welcome-party,
+.happy-welcome-party * {
+    box-sizing: border-box;
+}
+
+.happy-welcome-party {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--onboarding-grain-back);
+    color: var(--onboarding-foreground);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    user-select: none;
+}
+
+.happy-welcome-party__sky {
+    z-index: 0;
+}
+
+.happy-welcome-party > .happy-window-drag-region {
+    z-index: 3;
+}
+
+.happy-welcome-party__room {
+    position: absolute;
+    z-index: 1;
+    right: 0;
+    bottom: 0;
+    width: 1440px;
+    height: 900px;
+    transform: scale(var(--happy-welcome-party-scale, 1));
+    transform-origin: 100% 100%;
+}
+
+/* ---- The picture ------------------------------------------------------ */
+
+.happy-welcome-party__scenery {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.happy-welcome-party__figure {
+    position: absolute;
+    display: block;
+    overflow: visible;
+}
+
+.happy-welcome-party__figure[data-cropped] {
+    overflow: hidden;
+}
+
+.happy-welcome-party__figure[data-flip] {
+    transform: scaleX(-1);
+}
+
+/* White paper with a thin white edge, so a figure reads as cut out of the picture. */
+.happy-welcome-party__paper {
+    fill: var(--welcome-party-paper);
+    stroke: var(--welcome-party-paper);
+    stroke-linejoin: round;
+    stroke-width: 2.5px;
+}
+
+.happy-welcome-party__ink,
+.happy-welcome-party__ink-soft {
+    fill: var(--welcome-party-ink);
+}
+
+.happy-welcome-party__ink-soft {
+    opacity: 0.42;
+}
+
+/* The wall and the floor belong to the room, so they are drawn in its foreground. */
+.happy-welcome-party__figure[data-line] .happy-welcome-party__ink {
+    fill: var(--onboarding-foreground);
+}
+
+/* Leaned two degrees so the patch meets the wall above and below it without a step. */
+.happy-welcome-party__wall-patch {
+    transform: skewX(2deg);
+    transform-origin: 0 100%;
+}
+
+/* ---- Him --------------------------------------------------------------- */
+
+/* He walks down the picture's own floor line, which slopes. */
+.happy-welcome-party__walker {
+    position: absolute;
+    z-index: 4;
+    top: 21.2px;
+    left: 111.6px;
+    width: 168px;
+    height: 534px;
+    cursor: grab;
+    touch-action: none;
+    transform: translate(
+        var(--happy-welcome-party-walk-x, 0),
+        var(--happy-welcome-party-walk-y, 0)
+    );
+    transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* In the hand he is exactly where the pointer is. */
+.happy-welcome-party[data-dragging] .happy-welcome-party__walker {
+    cursor: grabbing;
+    transition: none;
+}
+
+.happy-welcome-party__walker:focus-visible {
+    outline: 2px solid var(--onboarding-foreground);
+    outline-offset: 4px;
+    border-radius: 8px;
+}
+
+/* While he is carried he rocks a little on his feet. */
+.happy-welcome-party__body {
+    position: absolute;
+    inset: 0;
+    transform: translateY(calc(var(--happy-welcome-party-bob, 0) * 1px))
+        rotate(calc(var(--happy-welcome-party-rock, 0) * 1deg));
+    transform-origin: 50% 100%;
+    transition: transform 220ms ease;
+}
+
+.happy-welcome-party[data-dragging] .happy-welcome-party__body {
+    transition: transform 140ms linear;
+}
+
+@keyframes happy-welcome-party-hop {
+    0%,
+    100% {
+        translate: 0 0;
+    }
+
+    40% {
+        translate: 0 -14px;
+    }
+
+    70% {
+        translate: 0 0;
+    }
+
+    85% {
+        translate: 0 -5px;
+    }
+}
+
+.happy-welcome-party[data-place="cloud"] .happy-welcome-party__body {
+    animation: happy-welcome-party-hop 700ms ease-out 380ms 1;
+}
+
+/* The same face with the mouth turned up; he starts smiling on the way over. */
+.happy-welcome-party__smile {
+    opacity: 0;
+}
+
+.happy-welcome-party[data-smiling] .happy-welcome-party__smile {
+    opacity: 1;
+}
+
+/* ---- What is said ------------------------------------------------------ */
+
+/* The picture's own lettering is plain Arial, typed straight onto it. */
+.happy-welcome-party__say {
+    position: absolute;
+    margin: 0;
+    color: var(--onboarding-foreground);
+    font-family: Arial, "Liberation Sans", Helvetica, sans-serif;
+    font-size: 22px;
+    font-weight: 400;
+    line-height: 26px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms ease;
+    white-space: nowrap;
+}
+
+.happy-welcome-party__say-line {
+    display: block;
+}
+
+.happy-welcome-party__say[data-line="thought"] {
+    top: 64px;
+    left: 196px;
+    opacity: 1;
+}
+
+.happy-welcome-party[data-smiling] .happy-welcome-party__say[data-line="thought"] {
+    opacity: 0;
+}
+
+@keyframes happy-welcome-party-nudge {
+    0%,
+    100% {
+        translate: 0 0;
+    }
+
+    45% {
+        translate: 12px 0;
+    }
+}
+
+/* The hint sits still. Left alone for two seconds it bounces twice, once. */
+.happy-welcome-party__say[data-line="hint"] {
+    top: 154px;
+    left: 196px;
+    animation: happy-welcome-party-nudge 520ms ease-in-out 2s 2;
+    font-size: 17px;
+    line-height: 22px;
+    opacity: 0.72;
+}
+
+.happy-welcome-party[data-touched] .happy-welcome-party__say[data-line="hint"] {
+    animation: none;
+}
+
+.happy-welcome-party[data-dragging] .happy-welcome-party__say[data-line="hint"],
+.happy-welcome-party[data-place="cloud"] .happy-welcome-party__say[data-line="hint"] {
+    opacity: 0;
+}
+
+/* He says hello while still in the air; the rest waits until he is put down. */
+.happy-welcome-party__say[data-line="greeting"] {
+    top: 40px;
+    left: 190px;
+    font-size: 26px;
+}
+
+.happy-welcome-party[data-greeting] .happy-welcome-party__say[data-line="greeting"] {
+    opacity: 1;
+}
+
+.happy-welcome-party__say[data-line="pitch"] {
+    top: 78px;
+    left: 190px;
+}
+
+.happy-welcome-party__say[data-line="done"] {
+    top: 146px;
+    left: 190px;
+}
+
+/* The party answers from between the two of them, one empty line between its two speeches. */
+.happy-welcome-party__say[data-line="welcome"] {
+    z-index: 2;
+    top: 378px;
+    left: 806px;
+}
+
+.happy-welcome-party__say[data-line="reply"] {
+    z-index: 2;
+    top: 430px;
+    left: 806px;
+}
+
+/* The conversation, slowly, one speech at a time. */
+.happy-welcome-party[data-place="cloud"] .happy-welcome-party__say {
+    transition-duration: 420ms;
+}
+
+.happy-welcome-party[data-place="cloud"] .happy-welcome-party__say[data-line="pitch"] {
+    opacity: 1;
+    transition-delay: 1400ms;
+}
+
+.happy-welcome-party[data-place="cloud"] .happy-welcome-party__say[data-line="welcome"] {
+    opacity: 1;
+    transition-delay: 4200ms;
+}
+
+.happy-welcome-party[data-place="cloud"] .happy-welcome-party__say[data-line="reply"] {
+    opacity: 1;
+    transition-delay: 5600ms;
+}
+
+.happy-welcome-party[data-place="cloud"] .happy-welcome-party__say[data-line="done"] {
+    opacity: 1;
+    transition-delay: 9000ms;
+}
+
+/* ---- The two halves ---------------------------------------------------- */
+
+/* Runs on above the room, with the sky. */
+.happy-welcome-party__divider {
+    position: absolute;
+    z-index: 3;
+    top: -2000px;
+    bottom: 0;
+    left: 576px;
+    width: 0;
+    border-left: 2px dashed color-mix(in srgb, var(--onboarding-foreground) 22%, transparent);
+}
+
+/*
+ * A card is 248px tall and shows its top 96px until it is raised. It slides
+ * in front of the party's legs; the party does not move for it.
+ */
+.happy-welcome-party__card {
+    position: absolute;
+    z-index: 6;
+    bottom: 0;
+    height: 248px;
+    color: var(--onboarding-foreground);
+    transform: translateY(152px);
+    transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.happy-welcome-party__card[data-raised] {
+    transform: none;
+}
+
+.happy-welcome-party__card[data-side="local"] {
+    left: 0;
+    width: 576px;
+}
+
+.happy-welcome-party__card[data-side="cloud"] {
+    left: 578px;
+    width: 862px;
+}
+
+/* Each card is a pane of the same sky, lit from its own corner. */
+.happy-welcome-party__card-back {
+    position: absolute;
+    inset: 0;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 18%, transparent);
+}
+
+/* The wall's pane runs on to the window's left edge, lit where the room's own corner is. */
+.happy-welcome-party__card[data-side="local"] .happy-welcome-party__card-back {
+    left: -4000px;
+    border-top-right-radius: 20px;
+    background:
+        radial-gradient(
+            circle 390px at 4000px 100%,
+            color-mix(in srgb, var(--onboarding-grain-2) 70%, transparent),
+            transparent
+        ),
+        radial-gradient(
+            circle 376px at 100% 0%,
+            color-mix(in srgb, var(--onboarding-grain-0) 46%, transparent),
+            transparent
+        ),
+        var(--onboarding-grain-back);
+}
+
+.happy-welcome-party__card[data-side="cloud"] .happy-welcome-party__card-back {
+    border-top-left-radius: 20px;
+    background:
+        radial-gradient(
+            circle 492px at 100% 30%,
+            color-mix(in srgb, var(--onboarding-grain-3) 70%, transparent),
+            transparent
+        ),
+        radial-gradient(
+            circle 538px at 0% 100%,
+            color-mix(in srgb, var(--onboarding-grain-1) 60%, transparent),
+            transparent
+        ),
+        var(--onboarding-grain-back);
+}
+
+.happy-welcome-party__card-head {
+    position: absolute;
+    top: 22px;
+    right: 32px;
+    left: 32px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 48px;
+}
+
+/* The app's own mark: the black H on its white tile. */
+.happy-welcome-party__app-mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 11px;
+    background: var(--welcome-party-paper);
+}
+
+.happy-welcome-party__app-mark > img {
+    display: block;
+    width: 30px;
+    height: 30px;
+}
+
+/* The cloud is drawn in a 64px square and spills 8px out of the 48px row. */
+.happy-welcome-party__cloud-mark {
+    flex: none;
+    margin: -8px -4px;
+}
+
+.happy-welcome-party__card-name {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-welcome-party__card-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 28px;
+    white-space: nowrap;
+}
+
+.happy-welcome-party .happy-welcome-tag > .happy-badge {
+    border-color: color-mix(in srgb, var(--onboarding-foreground) 40%, transparent);
+    color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
+}
+
+.happy-welcome-party__card-subtitle {
+    margin: 0;
+    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+    font-size: 15px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+/* ---- Selling points ---------------------------------------------------- */
+
+/* Every slide is in the same box, so the card never changes height as they turn. */
+.happy-welcome-party__slides {
+    position: absolute;
+    top: 92px;
+    right: 32px;
+    left: 32px;
+    height: 100px;
+    opacity: 0;
+    transition: opacity 300ms ease 150ms;
+}
+
+.happy-welcome-party__card[data-raised] .happy-welcome-party__slides,
+.happy-welcome-party__card[data-raised] .happy-welcome-party__dots {
+    opacity: 1;
+}
+
+.happy-welcome-party__slide {
+    position: absolute;
+    inset: 0;
+    max-width: 640px;
+    opacity: 0;
+    transition:
+        opacity 360ms ease,
+        visibility 0s linear 360ms;
+    visibility: hidden;
+}
+
+.happy-welcome-party__slide[data-active] {
+    opacity: 1;
+    transition:
+        opacity 360ms ease 120ms,
+        visibility 0s;
+    visibility: visible;
+}
+
+.happy-welcome-party__slide-title {
+    margin: 0 0 8px;
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 40px;
+}
+
+.happy-welcome-party__slide-copy {
+    max-width: 560px;
+    margin: 0;
+    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 24px;
+}
+
+.happy-welcome-party__card[data-side="local"] .happy-welcome-party__slide-copy {
+    max-width: 500px;
+}
+
+/* The hit boxes tile, the way the welcome deck's do: 28px boxes around 6px marks. */
+.happy-welcome-party__dots {
+    position: absolute;
+    bottom: 12px;
+    left: 32px;
+    display: flex;
+    opacity: 0;
+    transition: opacity 300ms ease 150ms;
+}
+
+.happy-welcome-party__dot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 28px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.happy-welcome-party__dot:focus-visible {
+    outline: 2px solid var(--onboarding-foreground);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+.happy-welcome-party__dot-mark {
+    display: block;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--onboarding-foreground) 44%, transparent);
+    transition:
+        width 200ms ease,
+        background-color 200ms ease;
+}
+
+.happy-welcome-party__dot:hover .happy-welcome-party__dot-mark {
+    background: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+}
+
+.happy-welcome-party__dot[data-active] .happy-welcome-party__dot-mark {
+    width: 20px;
+    background: var(--onboarding-foreground);
+}
+
+/* ---- The way out ------------------------------------------------------- */
+
+/*
+ * Each button sits at the bottom of its own card, so it is on screen only
+ * while that card is up. Both are the welcome's own primary action over the
+ * sky: neither is dressed up over the other.
+ */
+.happy-welcome-party__action {
+    position: absolute;
+    right: 32px;
+    bottom: 26px;
+    min-width: 176px;
+}
+
+/* The native palette supplies contrasting ink and an inverse action label. */
+.happy-welcome-party[data-backdrop="sky"] .happy-welcome-party__action {
+    background: var(--onboarding-foreground);
+    color: var(--onboarding-action-label);
+}
+
+.happy-welcome-party[data-backdrop="sky"] .happy-welcome-party__action:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-action-label) 8%, var(--onboarding-foreground));
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-welcome-party__walker,
+    .happy-welcome-party__body,
+    .happy-welcome-party__card,
+    .happy-welcome-party__slides,
+    .happy-welcome-party__slide,
+    .happy-welcome-party__dots,
+    .happy-welcome-party__dot-mark {
+        transition: none;
+    }
+
+    .happy-welcome-party[data-place="cloud"] .happy-welcome-party__body,
+    .happy-welcome-party__say[data-line="hint"] {
+        animation: none;
+    }
+}
