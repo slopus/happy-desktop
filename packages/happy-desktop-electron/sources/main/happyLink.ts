@@ -1,4 +1,8 @@
-import { HAPPY_SHARE_LINK_ORIGIN } from "happy-desktop-state";
+import {
+    HAPPY_SHARE_LINK_ORIGIN,
+    happyCloudInviteLinkFormat,
+    happyCloudInviteLinkParse,
+} from "happy-desktop-state";
 
 /** The longest Happy address a page may hand the app, as the shared grammar caps it. */
 const HAPPY_LINK_LENGTH_MAX = 4096;
@@ -69,4 +73,21 @@ export function happyLinkUrl(candidate: string): string | undefined {
     return candidate.length <= HAPPY_LINK_LENGTH_MAX && /^happy(?:-file)?:\/\//iu.test(candidate)
         ? candidate
         : undefined;
+}
+
+/**
+ * A Happy Cloud invite link a page asked the app to follow, in either of its
+ * forms (`https://happybases.com/join#…`, `happy://cloud/join#…`), as the
+ * app's own link for it; nothing for any other address.
+ *
+ * An invitation is shown by the app, on a screen of its own, and its token is
+ * a secret: where the app can show one, the link is never loaded in a page
+ * the app draws, opened in a tab, or handed to a browser. What is handed to
+ * the window is the app's own form, so the web address never travels, and an
+ * invite address without a well-formed token is handed on as the bare
+ * address, which the window calls invalid.
+ */
+export function happyInviteLinkUrl(candidate: string): string | undefined {
+    const invite = happyCloudInviteLinkParse(candidate);
+    return invite === undefined ? undefined : happyCloudInviteLinkFormat(invite);
 }

@@ -166,7 +166,7 @@ import {
     type LocalWebUpdateStore,
 } from "./localWebUpdateStore";
 import { surfaceWindowStateStoreCreate, windowStateStoreCreate } from "./windowStateStore";
-import { DesktopBrowserView } from "./desktopBrowserView";
+import { DesktopBrowserView, type DesktopAppLinkTake } from "./desktopBrowserView";
 import { DesktopHtmlPreviewView } from "./desktopHtmlPreviewView";
 import { desktopPreferencesCreate } from "./desktopPreferences";
 import { desktopHistoryPersistence } from "./desktopHistory";
@@ -179,7 +179,12 @@ import {
     desktopCloudConnectStoreCreate,
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
-import { desktopCloudInviteStoreCreate, desktopExternalLinkRoute } from "./desktopCloudInviteStore";
+import {
+    desktopCloudInviteStoreCreate,
+    desktopCloudServerLeft,
+    desktopExternalLinkRoute,
+    desktopInviteLinkTake,
+} from "./desktopCloudInviteStore";
 import {
     desktopCloudSignInNoticeStoreCreate,
     type DesktopCloudSignInNoticeStore,
@@ -276,10 +281,6 @@ function desktopExternalLinkOpen(bridge: HappyDesktopBridge): (url: string) => v
         });
     };
 }
-
-const desktopBrowserContentRender: BrowserContentRenderer = (props) => (
-    <DesktopBrowserView {...props} />
-);
 
 const desktopHtmlPreviewRender: HtmlPreviewRenderer = (props) => (
     <DesktopHtmlPreviewView
@@ -1518,6 +1519,7 @@ function DesktopCloudInvite(props: {
             onAccountSwitch={props.store.inviteAccountSwitch}
             onClose={props.store.inviteClose}
             onJoin={props.store.inviteJoin}
+            onLeft={props.store.inviteLeft}
             onRetry={props.store.inviteRetry}
             onServerOpen={props.store.inviteServerOpen}
             onSignIn={props.store.inviteSignIn}
@@ -1864,6 +1866,8 @@ if (mediaPreviewBridge) {
                 : {}),
             // Asked for only after the window is up, by when the inbox is.
             happyLinkReceive: (url) => happyLinkInbox.linkReceive(url),
+            // A link opened as a page that is an invitation is never a page.
+            appLinkTake: (url) => appLinkTake(url, "popup"),
             ...(serverHost
                 ? { servers: serverHost.source, serverSessions: serverHost.sessions }
                 : {}),
@@ -1966,6 +1970,8 @@ if (mediaPreviewBridge) {
         const cloudConnectAction = happyAgents.happyAgentCloudConnect;
         const cloudServerInApp = (connectionId: string): boolean =>
             happyAgents.get().happyAgents.some((entry) => entry.remoteId === connectionId);
+        // How long the window may take to hear that a server's sign-in ended.
+        const CLOUD_SERVER_LEFT_WAIT_MS = 5_000;
         const cloudServerOpen = (connectionId: string): void => {
             const entry = happyAgents
                 .get()
@@ -1979,9 +1985,15 @@ if (mediaPreviewBridge) {
             async (
                 connectionId: string,
                 created?: { readonly picture?: HappyAgentAvatarImage },
+                wanted?: () => boolean,
             ): ReturnType<typeof action> => {
-                const connected = await action(connectionId, created);
-                if (connected.ok && !welcome.get().welcomeAcknowledged) {
+                const connected = await action(connectionId, created, wanted);
+                // A server that was not selected leaves the start page as it is.
+                if (
+                    connected.ok &&
+                    connected.selected !== false &&
+                    !welcome.get().welcomeAcknowledged
+                ) {
                     desktopBootSkip();
                     welcome.welcomeAcknowledge();
                 }
@@ -2001,14 +2013,28 @@ if (mediaPreviewBridge) {
                 : undefined;
         // An invitation opened from its link: shown over whatever the window
         // holds, the Cloud's own screens included, and finished here.
+        const cloudInviteConnect = cloudConnectAction
+            ? cloudServerConnect(cloudConnectAction)
+            : undefined;
         const cloudInvite =
-            cloudConnectAction && cloudConnect && desktopBridge.happyCloud
+            cloudInviteConnect && cloudConnect && serverHost && desktopBridge.happyCloud
                 ? desktopCloudInviteStoreCreate({
                       cloud: desktopBridge.happyCloud,
                       bridge: desktopBridge,
                       inApp: cloudServerInApp,
-                      open: cloudServerOpen,
-                      connect: cloudServerConnect(cloudConnectAction),
+                      connect: (connectionId, wanted) =>
+                          cloudInviteConnect(connectionId, undefined, wanted),
+                      left: (connectionId) =>
+                          desktopCloudServerLeft(
+                              {
+                                  signedIn: (id) =>
+                                      serverHost.sessions.get().sessions.get(id)?.state ===
+                                      "signedIn",
+                                  subscribe: serverHost.sessions.subscribe,
+                              },
+                              connectionId,
+                              CLOUD_SERVER_LEFT_WAIT_MS,
+                          ),
                       // The server is open behind it: the Cloud's screen, if
                       // one was up, has nothing left to ask.
                       entered: cloudConnect.connectCancel,
@@ -2214,6 +2240,8 @@ if (mediaPreviewBridge) {
         // goes, so it opens only on that instance, the way a link from outside
         // the app does.
         const happyLinkUnsubscribe = desktopBridge.happyLinkOpenSubscribe?.((url) => {
+            // An invitation is shown by the app itself, whichever page it was pressed in.
+            if (appLinkTake(url, "popup")) return;
             if (parseHappyUrl(url)?.instanceId !== undefined) happyLinkInbox.linkReceive(url);
             else happyAgentRouterHappyLinkOpen(activeRouter(), url);
         });
@@ -2228,6 +2256,16 @@ if (mediaPreviewBridge) {
                 ...(cloudInvite ? { cloudInvite: cloudInvite.inviteOpen } : {}),
                 other: happyLinkInbox.linkReceive,
             });
+        // An invite link met inside the window's own browser never becomes a
+        // page there: it goes to the invitation's screen.
+        const appLinkTake: DesktopAppLinkTake = (candidate, from) =>
+            desktopInviteLinkTake(candidate, from, {
+                ...(cloudInvite ? { invite: cloudInvite.inviteOpen } : {}),
+                other: happyLinkInbox.linkReceive,
+            });
+        const desktopBrowserContentRender: BrowserContentRenderer = (props) => (
+            <DesktopBrowserView {...props} appLinkTake={appLinkTake} />
+        );
         // A share link clicked anywhere in the window opens in the app, and
         // so does an invite link where this shell can show one.
         appDisposers.push(

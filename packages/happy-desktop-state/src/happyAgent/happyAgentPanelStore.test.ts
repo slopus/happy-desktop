@@ -68,6 +68,76 @@ it("projects live browser lifetimes across scopes and saves background navigatio
     expect(closed).toBe(true);
 });
 
+it("never holds a Happy Cloud invitation in a tab, a visited page or what it writes down", () => {
+    const token = "q3T9vYk2mLx8RfA0pWn4cZs7HbE1uJd6GoV5iNy_-Xt";
+    const memory = new Map<HappyAgentGroupId, HappyAgentPanelMemory>();
+    const { store } = panelCreate(memory);
+    // A page that navigated itself onto an invite link, in every spelling a
+    // browser commits it with.
+    store.browserAdd("https://one.example/");
+    const tab = store.get().tabs[0]!;
+    store.browserNetworkBind(tab.id, "network-a" as Parameters<typeof store.browserNetworkBind>[1]);
+    for (const url of [
+        `https://happybases.com/join#${token}`,
+        `https://happybases.com/join?utm_source=mail#${token}`,
+        `HTTPS://HappyBases.com:443/join#${token}`,
+    ]) {
+        store.browserUpdate(tab.id, { url: "https://one.example/" });
+        store.browserUpdate(tab.id, { url, title: "Join Acme" });
+        expect(store.get().tabs[0]).toMatchObject({ url: "https://happybases.com/join" });
+    }
+    // A tab opened on one, and a page's popup onto one.
+    store.browserAdd(`https://happybases.com/join#${token}`);
+    store.browserPopupAdd(
+        `https://happybases.com/join#${token}`,
+        GROUP_A,
+        AGENT,
+        "network-a" as Parameters<typeof store.browserPopupAdd>[3],
+    );
+    expect(store.get().tabs.map((entry) => entry.kind === "browser" && entry.url)).toEqual([
+        "https://happybases.com/join",
+        "https://happybases.com/join",
+        "https://happybases.com/join",
+    ]);
+    // The token is in nothing the panel shows, offers again, or remembers.
+    expect(JSON.stringify(store.get())).not.toContain(token);
+    expect(JSON.stringify([...memory])).not.toContain(token);
+    expect(JSON.stringify(panelCreate(memory).store.get())).not.toContain(token);
+    // A page that is not an invitation keeps its fragment.
+    store.browserUpdate(tab.id, { url: `https://one.example/docs#${token}` });
+    expect(store.get().tabs[0]).toMatchObject({ url: `https://one.example/docs#${token}` });
+
+    // What an earlier version wrote down with a token in it is read back without.
+    const old = new Map<HappyAgentGroupId, HappyAgentPanelMemory>([
+        [
+            GROUP_A,
+            {
+                open: true,
+                browsers: [
+                    {
+                        url: `https://happybases.com/join#${token}`,
+                        label: "Join Acme",
+                        agentId: AGENT,
+                        networkId: "network-a" as Parameters<typeof store.browserNetworkBind>[1],
+                        placement: "panel",
+                    },
+                ],
+                active: { type: "browser", index: 0 },
+                recent: [
+                    { url: `https://happybases.com/join#${token}`, label: "Join Acme" },
+                    { url: "https://one.example/", label: "one.example" },
+                ],
+            },
+        ],
+    ]);
+    const restored = panelCreate(old).store.get();
+    expect(JSON.stringify(restored)).not.toContain(token);
+    expect(restored.browserRecent).toEqual([
+        { url: "https://happybases.com/join", label: "Join Acme" },
+        { url: "https://one.example/", label: "one.example" },
+    ]);
+});
+
 it("turns a new tab into a terminal in its place", () => {
     const { store, terminalsOpened } = panelCreate();
     store.browserAdd("https://example.com/");

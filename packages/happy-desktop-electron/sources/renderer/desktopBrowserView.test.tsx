@@ -2,9 +2,9 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import type { BrowserContentProps } from "happy-desktop-ui";
-import type { DesktopBrowserTunnelFailure } from "../shared/desktopContract";
-import { DesktopBrowserGuest } from "./desktopBrowserView";
+import type { BrowserController } from "happy-desktop-ui";
+import type { DesktopBrowserPopup, DesktopBrowserTunnelFailure } from "../shared/desktopContract";
+import { DesktopBrowserGuest, type DesktopBrowserProps } from "./desktopBrowserView";
 
 const GUEST_ID = 7;
 /** The native guest's own method, on the element jsdom makes for `webview`. */
@@ -22,14 +22,20 @@ afterEach(() => {
  * guest element standing in as jsdom's unknown `webview` element, and boots
  * it as Electron does with its first `dom-ready`.
  */
-async function guestMount(props: Partial<BrowserContentProps>) {
+async function guestMount(props: Partial<DesktopBrowserProps>) {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     let tunnelFailed: ((failure: DesktopBrowserTunnelFailure) => void) | undefined;
+    let popupRequested: ((popup: DesktopBrowserPopup) => void) | undefined;
+    let controller: BrowserController | undefined;
+    const browserNetworkCommand = vi.fn((..._command: unknown[]) => Promise.resolve());
     vi.stubGlobal("happyDesktop", {
         browserNetworkResolve: vi.fn(),
         browserNetworkProfileOpen: vi.fn(() => Promise.resolve("persist:happy-browser-test")),
-        browserNetworkCommand: vi.fn(() => Promise.resolve()),
-        browserNetworkPopupSubscribe: () => () => undefined,
+        browserNetworkCommand,
+        browserNetworkPopupSubscribe: (listener: (popup: DesktopBrowserPopup) => void) => {
+            popupRequested = listener;
+            return () => undefined;
+        },
         browserNetworkMissingSubscribe: () => () => undefined,
         browserStatusSubscribe: () => () => undefined,
         browserTunnelFailureSubscribe: (
@@ -47,7 +53,9 @@ async function guestMount(props: Partial<BrowserContentProps>) {
     await act(async () => {
         root.render(
             <DesktopBrowserGuest
-                browserControllerReady={() => undefined}
+                browserControllerReady={(next) => {
+                    controller = next;
+                }}
                 browserFailed={browserFailed}
                 browserLoadingChanged={() => undefined}
                 browserLocationChanged={() => undefined}
@@ -67,6 +75,17 @@ async function guestMount(props: Partial<BrowserContentProps>) {
     await act(async () => view.dispatchEvent(new Event("dom-ready")));
     return {
         browserFailed,
+        /** The commands the guest sent the shell, as `[action, url]`. */
+        commands: () =>
+            browserNetworkCommand.mock.calls.map((call) => {
+                const command = call[2] as { action: string; url?: string };
+                return [command.action, command.url];
+            }),
+        controller: () => {
+            if (!controller) throw new Error("The guest never handed out its controller.");
+            return controller;
+        },
+        popup: (url: string) => act(() => popupRequested?.({ guestId: GUEST_ID, url })),
         tunnelFail: (failure: Omit<DesktopBrowserTunnelFailure, "guestId">) =>
             act(() => tunnelFailed?.({ guestId: GUEST_ID, ...failure })),
         unmount: () => act(() => root.unmount()),
@@ -104,5 +123,42 @@ it("shows a refused tunnel as a failed page where nothing can close the tab", as
     expect(guest.browserFailed).toHaveBeenCalledWith(
         expect.objectContaining({ message: "This agent has no compute." }),
     );
+    await guest.unmount();
+});
+
+it("gives the window a link of its own instead of loading it, opening it, or searching for it", async () => {
+    const mine = "https://happybases.com/join#q3T9vYk2mLx8RfA0pWn4cZs7HbE1uJd6GoV5iNy_-Xt";
+    const taken: [string, string][] = [];
+    const browserPopupRequested = vi.fn();
+    const guest = await guestMount({
+        browserPopupRequested,
+        appLinkTake(candidate, from) {
+            if (candidate !== mine) return false;
+            taken.push([candidate, from]);
+            return true;
+        },
+    });
+    const controller = guest.controller();
+
+    // The address bar offers what was typed before anything is loaded.
+    expect(controller.browserAddressTake?.(mine)).toBe(true);
+    expect(controller.browserAddressTake?.("https://example.com/")).toBe(false);
+    // A load of it by any other road is not sent to the shell.
+    await act(async () => controller.browserLoad(mine));
+    // Nor is a page's popup onto it given a tab.
+    await guest.popup(mine);
+    expect(taken).toEqual([
+        [mine, "address"],
+        [mine, "load"],
+        [mine, "popup"],
+    ]);
+    expect(guest.commands()).toEqual([]);
+    expect(browserPopupRequested).not.toHaveBeenCalled();
+
+    // Every other address is the browser's, as before.
+    await act(async () => controller.browserLoad("https://example.com/"));
+    await guest.popup("https://example.com/next");
+    expect(guest.commands()).toEqual([["load", "https://example.com/"]]);
+    expect(browserPopupRequested).toHaveBeenCalledWith("https://example.com/next");
     await guest.unmount();
 });

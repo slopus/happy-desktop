@@ -34,6 +34,20 @@ interface BrowserWebViewElement extends FitGuestElement {
     isLoading(): boolean;
 }
 
+/**
+ * How the window takes a link that is the app's own out of its browser: an
+ * address the reader submitted (`address`), a page the browser was about to
+ * load on its own, such as a tab's or a visited page's (`load`), or a page
+ * another page asked to open (`popup`). `true` means the window took it, and
+ * the browser does nothing with it.
+ */
+export type DesktopAppLinkTake = (candidate: string, from: "address" | "load" | "popup") => boolean;
+
+/** What the window's browser is drawn with: the panel's contract, and the window's own links. */
+export type DesktopBrowserProps = BrowserContentProps & {
+    readonly appLinkTake?: DesktopAppLinkTake;
+};
+
 const browserEvents = [
     "crashed",
     "did-fail-load",
@@ -66,7 +80,7 @@ const browserBodyProbe = `(() => {
  * it owns no visual state or styling.
  */
 export class DesktopBrowserGuest extends Component<
-    BrowserContentProps & { displayLease?: number }
+    DesktopBrowserProps & { displayLease?: number }
 > {
     state: { partition?: string } = {};
     private element?: BrowserWebViewElement;
@@ -117,6 +131,11 @@ export class DesktopBrowserGuest extends Component<
             this.command({ action: "forward" });
         },
         browserLoad: (url) => {
+            // A link of the app's own is never a page: the window has it.
+            if (this.props.appLinkTake?.(url, "load")) {
+                this.props.browserLoadingChanged(false);
+                return;
+            }
             this.navigationStart();
             this.status = undefined;
             this.requested = url;
@@ -132,6 +151,7 @@ export class DesktopBrowserGuest extends Component<
             this.command({ action: "stop" });
             this.props.browserLoadingChanged(false);
         },
+        browserAddressTake: (address) => this.props.appLinkTake?.(address, "address") ?? false,
         // Only a live artifact's page is offered developer tools.
         ...(this.props.target?.artifactId !== undefined &&
         window.happyDesktop?.browserNetworkDevToolsOpen
@@ -284,6 +304,8 @@ export class DesktopBrowserGuest extends Component<
         this.popupUnsubscribe = window.happyDesktop?.browserNetworkPopupSubscribe?.((popup) => {
             if (!this.initialized) return;
             if (popup.guestId !== this.element?.getWebContentsId()) return;
+            // The app's own link opens on the app's own screen, not in a tab.
+            if (this.props.appLinkTake?.(popup.url, "popup")) return;
             this.props.browserPopupRequested?.(popup.url);
         });
         this.networkMissingUnsubscribe = window.happyDesktop?.browserNetworkMissingSubscribe?.(
@@ -303,7 +325,7 @@ export class DesktopBrowserGuest extends Component<
         this.proxyApply();
     }
 
-    componentDidUpdate(before: BrowserContentProps & { displayLease?: number }): void {
+    componentDidUpdate(before: DesktopBrowserProps & { displayLease?: number }): void {
         if (browserTargetKey(before.target) !== browserTargetKey(this.props.target))
             this.proxyApply();
         else if (before.displayLease !== this.props.displayLease && this.initialized) {
@@ -551,7 +573,7 @@ export class DesktopBrowserGuest extends Component<
 }
 
 /** A display lease is shorter than a tab: only the owner can close the guest. */
-export class DesktopBrowserView extends Component<BrowserContentProps> {
+export class DesktopBrowserView extends Component<DesktopBrowserProps> {
     private slot: HTMLDivElement | null = null;
     private host?: HTMLElement | null;
     private release?: () => void;
@@ -565,7 +587,7 @@ export class DesktopBrowserView extends Component<BrowserContentProps> {
             this.release = desktopBrowserGuests.attach(slot, this.props, host);
     };
 
-    componentDidUpdate(before: BrowserContentProps): void {
+    componentDidUpdate(before: DesktopBrowserProps): void {
         if (
             before.retention?.owner !== this.props.retention?.owner ||
             before.retention?.id !== this.props.retention?.id

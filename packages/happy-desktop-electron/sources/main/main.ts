@@ -122,6 +122,7 @@ import {
     artifactWebPreferencesEnforce,
     artifactWebviewAdmitted,
 } from "./artifactBrowser";
+import { browserGuestInviteTake } from "./browserGuestInvites";
 import { htmlPreviewGuestAttach, htmlPreviewUrl } from "./htmlPreviewGuest";
 import { happyAgentRendererOrigin } from "./happyAgentRendererProxy";
 import {
@@ -147,7 +148,12 @@ import { clipboardImagesRead } from "./clipboardImages";
 import { cloudAuthCallbackRead } from "./cloudAuthCallback";
 import { credentialImportCreate, credentialImportSend } from "./credentialImport";
 import { computeJoinCreate } from "./computeJoin";
-import { happyExternalLinkUrl, happyShareLinkSystemUrl, happyUniversalLinkUrl } from "./happyLink";
+import {
+    happyExternalLinkUrl,
+    happyInviteLinkUrl,
+    happyShareLinkSystemUrl,
+    happyUniversalLinkUrl,
+} from "./happyLink";
 import { linuxDesktopIntegrationInstall } from "./linuxDesktopIntegration";
 
 if (process.platform !== "darwin" && process.platform !== "linux" && process.platform !== "win32") {
@@ -912,6 +918,16 @@ function happyLinkOpenPublish(window: BrowserWindow, url: string): void {
     window.webContents.send(desktopIpc.happyLinkOpenRequested, url);
 }
 
+/**
+ * A Happy Cloud invite link a page asked to follow, as the link the window
+ * is handed for it, where this app shows invitations; nothing for any other
+ * address, and nothing at all on a build without Happy Cloud, where the web
+ * address is a web page like any other. See `happyInviteLinkUrl`.
+ */
+function inviteLinkOf(candidate: string): string | undefined {
+    return happyCloud ? happyInviteLinkUrl(candidate) : undefined;
+}
+
 async function browserSessionConfigure(browserSession: Electron.Session): Promise<void> {
     // The browser names itself honestly, with Electron's and the app's tokens.
     // Google's sign-in refuses an embedded engine that claims to be Chrome but
@@ -1106,7 +1122,12 @@ function browserGuestAttach(window: BrowserWindow): void {
             artifactGuestAttach(
                 guest,
                 artifactGuests,
-                (url) => void shell.openExternal(url),
+                (url) => {
+                    // An invitation is the app's to show, not the browser's.
+                    const invite = inviteLinkOf(url);
+                    if (invite !== undefined) happyLinkOpenPublish(window, invite);
+                    else void shell.openExternal(url);
+                },
                 (url) => happyLinkOpenPublish(window, url),
             );
             htmlPreviewLifecyclePublish(window, guest);
@@ -1130,12 +1151,18 @@ function browserGuestAttach(window: BrowserWindow): void {
         }
         browser.register(guest);
         guest.setUserAgent(guest.session.getUserAgent());
+        // An invite link a page follows, opens, or is redirected to is never
+        // loaded here: it goes to the window, which shows the invitation.
+        const inviteTake = browserGuestInviteTake(guest, inviteLinkOf, (url) =>
+            happyLinkOpenPublish(window, url),
+        );
         guest.setWindowOpenHandler(({ url }) => {
-            if (browser.popupAllowed(guest, url)) browserPopupPublish(window, url, guest.id);
+            if (!inviteTake(url) && browser.popupAllowed(guest, url))
+                browserPopupPublish(window, url, guest.id);
             return { action: "deny" };
         });
         const navigationGuard = (event: Electron.Event, candidate: string) => {
-            if (!browserWebUrl(candidate, true)) event.preventDefault();
+            if (inviteTake(candidate) || !browserWebUrl(candidate, true)) event.preventDefault();
         };
         guest.on("will-navigate", navigationGuard);
         guest.on("will-redirect", navigationGuard);
@@ -1364,6 +1391,12 @@ function localWindowCreate(bounds?: DesktopWindowBounds) {
     // a sidebar link, an MCP app asking for one. A link's own menu bypasses it
     // by naming its destination outright.
     window.webContents.setWindowOpenHandler(({ url }) => {
+        // An invitation is shown by the app, whatever the reader chose for web links.
+        const invite = inviteLinkOf(url);
+        if (invite !== undefined) {
+            happyLinkOpenPublish(window, invite);
+            return { action: "deny" };
+        }
         const web = browserWebUrl(url);
         if (web !== undefined) {
             if (desktopConfigStore.get().linkOpen === "browser") void shell.openExternal(web);

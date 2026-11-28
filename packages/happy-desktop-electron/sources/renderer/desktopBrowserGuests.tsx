@@ -1,17 +1,13 @@
 import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import {
-    BrowserGuestFrame,
-    type BrowserContentProps,
-    type BrowserGuestOwner,
-} from "happy-desktop-ui";
-import { DesktopBrowserGuest } from "./desktopBrowserView";
+import { BrowserGuestFrame, type BrowserGuestOwner } from "happy-desktop-ui";
+import { DesktopBrowserGuest, type DesktopBrowserProps } from "./desktopBrowserView";
 
 type Entry = {
     root: Root;
     container: HTMLDivElement;
     host: HTMLElement;
-    props: BrowserContentProps;
+    props: DesktopBrowserProps;
     slot?: HTMLDivElement;
     observeDispose?: () => void;
     displayLease: number;
@@ -31,7 +27,7 @@ export class DesktopBrowserGuests {
 
     attach(
         slot: HTMLDivElement,
-        props: BrowserContentProps,
+        props: DesktopBrowserProps,
         host = slot.ownerDocument.body,
     ): () => void {
         const retention = props.retention;
@@ -94,7 +90,7 @@ export class DesktopBrowserGuests {
         };
     }
 
-    update(props: BrowserContentProps): void {
+    update(props: DesktopBrowserProps): void {
         const retention = props.retention;
         const entry = retention && this.owners.get(retention.owner)?.entries.get(retention.id);
         if (!entry) return;
