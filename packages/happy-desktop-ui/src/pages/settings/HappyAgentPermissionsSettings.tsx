@@ -208,12 +208,12 @@ const COMPUTE_TEXT: Readonly<Record<HappyAgentZoneComputeView, string>> = {
 /** What each setting means for the zone's agents, in one line. */
 const INTERNET_NOTE: Readonly<Record<HappyAgentZoneInternetView, string>> = {
     on: "Agents here search and fetch the web, and commands reach approved hosts.",
-    off: "No web tools and no network for commands, even in Full access. The zone's plugins and git still work.",
+    off: "No web tools and no network for commands, even in Full access. The security zone's plugins and git still work.",
 };
 
 const COMPUTE_NOTE: Readonly<Record<HappyAgentZoneComputeView, string>> = {
-    any: "The computers that list no zone, and those that list this one.",
-    listed: "Only the computers that list this zone.",
+    any: "The computers that list no security zone, and those that list this one.",
+    listed: "Only the computers that list this security zone.",
     none: "No computer: no shell, computer or MCP server tools.",
 };
 
@@ -326,7 +326,7 @@ export interface HappyAgentPermissionsSettingsProps {
 export function HappyAgentPermissionsSettings(props: HappyAgentPermissionsSettingsProps) {
     if (props.error)
         return (
-            <Banner tone="danger" title="Zones unavailable">
+            <Banner tone="danger" title="Security Zones unavailable">
                 {props.error}
             </Banner>
         );
@@ -334,23 +334,23 @@ export function HappyAgentPermissionsSettings(props: HappyAgentPermissionsSettin
         return (
             <Box className="happy-agent-settings__pending">
                 <Spinner size={16} />
-                <span>Reading the zones…</span>
+                <span>Reading the security zones…</span>
             </Box>
         );
     return (
         <>
             {props.manage ? null : (
                 <Banner tone="info">
-                    Only people whose teams may manage zones can change them.
+                    Only people whose teams may manage security zones can change them.
                 </Banner>
             )}
             <HappyAgentSettingsSection
-                description="An agent in no zone gets the server's defaults: the plugins enabled on the server with their default tools, the internet, and the computers that list no zone. A zone replaces them for the agents that join it, once. The permission reviewer judges every join, and every subtask or message across zones."
-                title="Zones"
+                description="An agent in no security zone gets the server's defaults: the plugins enabled on the server with their default tools, the internet, and the computers that list no security zone. A security zone replaces them for the agents that join it, once. The permission reviewer judges every join, and every subtask or message across security zones."
+                title="Security Zones"
             >
                 {props.zones.length === 0 ? (
                     <Box className="happy-agent-zones__none">
-                        No zones, so every agent runs on the server&apos;s defaults.
+                        No security zones, so every agent runs on the server&apos;s defaults.
                     </Box>
                 ) : (
                     <Box className="happy-agent-zones__list" data-happy-desktop-ui="zones">
@@ -372,7 +372,7 @@ export function HappyAgentPermissionsSettings(props: HappyAgentPermissionsSettin
                         size="small"
                         variant="secondary"
                     >
-                        Add zone
+                        Add security zone
                     </Button>
                 </Box>
             ) : null}
@@ -612,7 +612,7 @@ export function HappyAgentZonePage(props: HappyAgentZonePageProps) {
                 </>
             ) : null}
             <HappyAgentSettingsSection
-                description="These replace the server's defaults for the agents in this zone."
+                description="These replace the server's defaults for the agents in this security zone."
                 title="What its agents reach"
             >
                 <HappyAgentZoneSetting
@@ -762,14 +762,14 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
                                 loading={props.saving}
                                 onClick={props.onSave}
                             >
-                                {props.zone ? "Save" : "Create zone"}
+                                {props.zone ? "Save" : "Create security zone"}
                             </Button>
                         </>
                     )
                 }
                 onClose={busy ? undefined : close}
                 size="large"
-                title={props.zone ? (readOnly ? draft.name : "Edit details") : "New zone"}
+                title={props.zone ? (readOnly ? draft.name : "Edit details") : "New security zone"}
             >
                 <Box className="happy-agent-zones__form" data-happy-desktop-ui="zone-details">
                     {props.error ? (
@@ -784,7 +784,7 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
                             : {
                                   hint: props.zone
                                       ? "PNG, JPEG, WebP or GIF, up to 8 MB. Without one it shows its colour."
-                                      : "Add a picture once the zone is created. Until then it shows its colour.",
+                                      : "Add a picture once the security zone is created. Until then it shows its colour.",
                               })}
                     >
                         <Box className="happy-agent-zones__picture">
@@ -870,12 +870,12 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
                                           error: `${String(draft.description.length)} of ${String(HAPPY_AGENT_ZONE_DESCRIPTION_LIMIT)} characters. Shorten it to save.`,
                                       }
                                     : {
-                                          hint: "The permission reviewer reads it when an agent asks to join, so say what the zone is for and what must not leave it. Up to 2000 characters.",
+                                          hint: "The permission reviewer reads it when an agent asks to join, so say what the security zone is for and what must not leave it. Up to 2000 characters.",
                                       })}
                                 label="Description"
                                 multiline
                                 onValueChange={props.onDescriptionChange}
-                                placeholder="What agents in this zone work on, and what stays in it"
+                                placeholder="What agents in this security zone work on, and what stays in it"
                                 rows={4}
                                 value={draft.description}
                             />
@@ -907,7 +907,7 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
                     )}
                     <HappyAgentZoneField
                         label="Owner"
-                        hint="Shown as the zone's author. It grants nothing."
+                        hint="Shown as the security zone's author. It grants nothing."
                     >
                         {readOnly ? (
                             owner ? (
@@ -1014,11 +1014,11 @@ export function HappyAgentZoneDetailsDialog(props: HappyAgentZoneDetailsDialogPr
                         <Box className="happy-agent-zones__danger">
                             <span className="happy-agent-zones__text">
                                 <span className="happy-agent-zones__field-label">
-                                    Delete this zone
+                                    Delete this security zone
                                 </span>
                                 <span className="happy-agent-zones__note">
                                     {props.zone.deleteBlocked ??
-                                        "Only a zone no agent has joined can be deleted."}
+                                        "Only a security zone no agent has joined can be deleted."}
                                 </span>
                             </span>
                             <Button
@@ -1076,7 +1076,7 @@ const PICK_TEXT = {
         title: "Add plugins",
         search: "Search plugins",
         none: "Every plugin installation is listed already.",
-        help: "A plugin added here gives this zone's agents no tools until you turn them on.",
+        help: "A plugin added here gives this security zone's agents no tools until you turn them on.",
     },
 } as const;
 
@@ -1246,7 +1246,7 @@ export function HappyAgentZoneDeleteDialog(props: HappyAgentZoneDeleteDialogProp
                             onClick={props.onDelete}
                             variant="danger"
                         >
-                            Delete zone
+                            Delete security zone
                         </Button>
                     </>
                 }
@@ -1262,14 +1262,14 @@ export function HappyAgentZoneDeleteDialog(props: HappyAgentZoneDeleteDialogProp
                             {props.error}
                         </Banner>
                     ) : props.blocked ? (
-                        <Banner tone="warning" title="This zone can't be deleted">
+                        <Banner tone="warning" title="This security zone can't be deleted">
                             {props.blocked}
                         </Banner>
                     ) : null}
                     {props.blocked === undefined && props.error === undefined ? (
                         <p className="happy-agent-zones__note">
-                            No agent has joined it, so nothing loses its zone. Its plugin listings
-                            go with it, and computers stop listing it.
+                            No agent has joined it, so nothing loses its security zone. Its plugin
+                            listings go with it, and computers stop listing it.
                         </p>
                     ) : null}
                 </Box>

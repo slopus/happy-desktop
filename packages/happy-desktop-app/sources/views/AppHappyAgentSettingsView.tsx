@@ -221,7 +221,7 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // The server's zones decide which plugins and tools agents get, so they sit
     // beside Plugins; offered only on Happy Cloud. Its address stays
     // `permissions`, so links to it keep working.
-    { group: "Agents", icon: "shield", id: "permissions", label: "Zones", tone: "red" },
+    { group: "Agents", icon: "shield", id: "permissions", label: "Security Zones", tone: "red" },
     // A Happy Cloud server's own setup. Administration and Danger are listed
     // only to its owners; Administration is what each person is asked for when
     // they first join, listed only where the server reports onboarding gates
@@ -496,7 +496,7 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     usage: "What each provider account has spent",
     repositories: "The code this server's agents work on",
     compute: "The computers agents run on",
-    permissions: "The server's zones and who may join each",
+    permissions: "The server's security zones and who may join each",
     memory: "What this server's agents know, and how it connects",
     administration: "How this server is set up for everyone on it",
     danger: "Deleting this server for everyone",

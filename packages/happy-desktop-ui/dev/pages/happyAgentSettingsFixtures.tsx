@@ -41,7 +41,7 @@ export const HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES: readonly HappyAgentSettingsC
     { group: "Agents", icon: "zap", id: "usage", label: "Usage", tone: "teal" },
     { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
     { group: "Agents", icon: "plugin", id: "plugins", label: "Plugins", tone: "orange" },
-    { group: "Agents", icon: "shield", id: "permissions", label: "Zones", tone: "red" },
+    { group: "Agents", icon: "shield", id: "permissions", label: "Security Zones", tone: "red" },
     { group: "Admin", icon: "shield", id: "administration", label: "Administration", tone: "blue" },
     { group: "Admin", icon: "zap", id: "payments", label: "Payments", tone: "green" },
     { group: "Admin", icon: "alert", id: "danger", label: "Danger", tone: "red" },

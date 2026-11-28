@@ -715,7 +715,7 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                                 </span>
                                 <span className="happy-agent-zones__note">
                                     {props.team.deleteLocked ??
-                                        "Its people lose what it gave them, and it leaves every team, zone, vault and secret that lists it."}
+                                        "Its people lose what it gave them, and it leaves every team, security zone, vault and secret that lists it."}
                                 </span>
                             </span>
                             <Button
@@ -933,8 +933,8 @@ export function HappyAgentTeamDeleteDialog(props: HappyAgentTeamDeleteDialogProp
                         </Banner>
                     ) : (
                         <p className="happy-agent-zones__note">
-                            Its people lose what it gave them. It leaves every team, zone, vault and
-                            secret that lists it.
+                            Its people lose what it gave them. It leaves every team, security zone,
+                            vault and secret that lists it.
                         </p>
                     )}
                 </Box>

@@ -268,7 +268,7 @@ function Screen(props: {
         <FullScreenSpecimen
             detail={props.detail}
             key={window.width}
-            label={`Settings — Zones, ${String(window.width)} × ${String(window.height)}`}
+            label={`Settings — Security Zones, ${String(window.width)} × ${String(window.height)}`}
             number={props.number}
             screen={`${props.screen}-${String(window.width)}x${String(window.height)}`}
             window={window}
@@ -279,11 +279,12 @@ function Screen(props: {
                     activeCategoryId="permissions"
                     categories={categories}
                     description={
-                        props.heading?.description ?? "The server's zones and who may join each"
+                        props.heading?.description ??
+                        "The server's security zones and who may join each"
                     }
                     onCategorySelect={noop}
                     onClose={noop}
-                    title={props.heading?.title ?? "Zones"}
+                    title={props.heading?.title ?? "Security Zones"}
                     {...(props.heading ? { onBack: noop } : {})}
                 >
                     {props.children}
@@ -309,8 +310,8 @@ const zoneOf = (id: string): HappyAgentZoneRow => zones.find((zone) => zone.id =
 
 /** The settings header over a zone's page, with the way back to the list. */
 const ZONE_HEADING: Heading = {
-    title: "Zones",
-    description: "A zone: who may join, and what its agents reach",
+    title: "Security Zones",
+    description: "A security zone: who may join, and what its agents reach",
 };
 
 /** A zone's page, as someone who may manage it sees it. */
@@ -476,7 +477,7 @@ function Details(
                           listsAnyone: zone.members !== "everyone" && zone.members.length > 0,
                           ...(zone.agentCount > 0
                               ? {
-                                    deleteBlocked: `${String(zone.agentCount)} agents are in it, archived ones included, and agents never leave a zone. Only an empty zone can be deleted.`,
+                                    deleteBlocked: `${String(zone.agentCount)} agents are in it, archived ones included, and agents never leave a security zone. Only an empty security zone can be deleted.`,
                                 }
                               : {}),
                       },
@@ -518,24 +519,36 @@ export function HappyCloudPermissionsFlowPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Settings › Zones on a Happy Cloud server: the server's zones, oldest first, each with its picture or colour, owner, who may join, the computers its agents use and how many agents are in it. An agent in no zone runs on the server's defaults. A row opens the zone's page, built for reviewing who may reach it: a header with the zone's details, then on a restricted zone the people, teams and bots it lets in, each added in its own modal and removed in place, then the internet and computers its agents reach, its plugins with a switch per tool, and its policies. The details modal holds the rest of the zone's settings and Delete. A member without zones.manage reads the same pages."
+            summary="Settings › Security Zones on a Happy Cloud server: the server's security zones, oldest first, each with its picture or colour, owner, who may join, the computers its agents use and how many agents are in it. An agent in no security zone runs on the server's defaults. A row opens the security zone's page, built for reviewing who may reach it: a header with the security zone's details, then on a restricted security zone the people, teams and bots it lets in, each added in its own modal and removed in place, then the internet and computers its agents reach, its plugins with a switch per tool, and its policies. The details modal holds the rest of the security zone's settings and Delete. A member without zones.manage reads the same pages."
             title="Happy Cloud permissions flow"
         >
-            <Screen detail="zones, for someone who may manage them" number="01" screen="01-list">
+            <Screen
+                detail="security zones, for someone who may manage them"
+                number="01"
+                screen="01-list"
+            >
                 <List manage />
             </Screen>
-            <Screen detail="zones, read-only for a member" number="02" screen="02-read-only">
+            <Screen
+                detail="security zones, read-only for a member"
+                number="02"
+                screen="02-read-only"
+            >
                 <List manage={false} />
             </Screen>
-            <Screen detail="no zones yet: the server's defaults" number="03" screen="03-empty">
+            <Screen
+                detail="no security zones yet: the server's defaults"
+                number="03"
+                screen="03-empty"
+            >
                 <List empty manage />
             </Screen>
-            <Screen detail="a new zone" number="04" screen="04-create">
+            <Screen detail="a new security zone" number="04" screen="04-create">
                 <List manage />
                 <Details create />
             </Screen>
             <Screen
-                detail="a restricted zone: teams, a person and a bot, off the internet, on its own computers"
+                detail="a restricted security zone: teams, a person and a bot, off the internet, on its own computers"
                 heading={ZONE_HEADING}
                 number="05"
                 screen="05-restricted"
@@ -543,7 +556,7 @@ export function HappyCloudPermissionsFlowPage() {
                 <Page zoneId="z-payments" />
             </Screen>
             <Screen
-                detail="a restricted zone's details"
+                detail="a restricted security zone's details"
                 heading={ZONE_HEADING}
                 number="06"
                 screen="06-restricted-details"
@@ -574,7 +587,7 @@ export function HappyCloudPermissionsFlowPage() {
                 />
             </Screen>
             <Screen
-                detail="adding bots to a restricted zone"
+                detail="adding bots to a restricted security zone"
                 heading={ZONE_HEADING}
                 number="08"
                 screen="08-add-bots"
@@ -595,7 +608,7 @@ export function HappyCloudPermissionsFlowPage() {
                 />
             </Screen>
             <Screen
-                detail="a restricted zone, read-only for a member"
+                detail="a restricted security zone, read-only for a member"
                 heading={ZONE_HEADING}
                 number="09"
                 screen="09-restricted-read-only"
@@ -603,7 +616,7 @@ export function HappyCloudPermissionsFlowPage() {
                 <Page manage={false} zoneId="z-payments" />
             </Screen>
             <Screen
-                detail="a restricted zone's details, read-only for a member"
+                detail="a restricted security zone's details, read-only for a member"
                 heading={ZONE_HEADING}
                 number="10"
                 screen="10-details-read-only"
@@ -612,7 +625,7 @@ export function HappyCloudPermissionsFlowPage() {
                 <Details manage={false} />
             </Screen>
             <Screen
-                detail="an open zone: everyone on the server may join"
+                detail="an open security zone: everyone on the server may join"
                 heading={ZONE_HEADING}
                 number="11"
                 screen="11-open"
@@ -620,7 +633,7 @@ export function HappyCloudPermissionsFlowPage() {
                 <Page zoneId="z-sandbox" />
             </Screen>
             <Screen
-                detail="an open zone with no internet and no computers"
+                detail="an open security zone with no internet and no computers"
                 heading={ZONE_HEADING}
                 number="12"
                 screen="12-offline"
@@ -628,7 +641,7 @@ export function HappyCloudPermissionsFlowPage() {
                 <Page zoneId="z-reading" />
             </Screen>
             <Screen
-                detail="a zone restricted to a team and a person, with agents in it"
+                detail="a security zone restricted to a team and a person, with agents in it"
                 heading={ZONE_HEADING}
                 number="13"
                 screen="13-research"
@@ -636,7 +649,7 @@ export function HappyCloudPermissionsFlowPage() {
                 <Page zoneId="z-research" />
             </Screen>
             <Screen
-                detail="opening a restricted zone, which clears its lists"
+                detail="opening a restricted security zone, which clears its lists"
                 heading={ZONE_HEADING}
                 number="14"
                 screen="14-opening"
@@ -665,7 +678,7 @@ export function HappyCloudPermissionsFlowPage() {
                 />
             </Screen>
             <Screen
-                detail="a zone's plugins: tools switched on one by one, a legacy all-tools listing, one off on the server, and policies"
+                detail="a security zone's plugins: tools switched on one by one, a legacy all-tools listing, one off on the server, and policies"
                 heading={ZONE_HEADING}
                 number="16"
                 screen="16-plugins"
@@ -673,7 +686,7 @@ export function HappyCloudPermissionsFlowPage() {
                 <ReachPage expanded={["i-stripe", "i-ledger"]} manage />
             </Screen>
             <Screen
-                detail="adding a plugin installation to the zone"
+                detail="adding a plugin installation to the security zone"
                 heading={ZONE_HEADING}
                 number="17"
                 screen="17-add-plugins"
@@ -692,7 +705,7 @@ export function HappyCloudPermissionsFlowPage() {
                 />
             </Screen>
             <Screen
-                detail="the zone's plugins and policies, read-only for a member"
+                detail="the security zone's plugins and policies, read-only for a member"
                 heading={ZONE_HEADING}
                 number="18"
                 screen="18-plugins-read-only"
@@ -700,7 +713,7 @@ export function HappyCloudPermissionsFlowPage() {
                 <ReachPage expanded={["i-stripe"]} manage={false} />
             </Screen>
             <Screen
-                detail="a server with zones' plugins but no policies yet: nothing about policies"
+                detail="a server with security zones' plugins but no policies yet: nothing about policies"
                 heading={ZONE_HEADING}
                 number="19"
                 screen="19-plugins-without-policies"
@@ -793,7 +806,7 @@ export function HappyCloudPermissionsFlowPage() {
                 <Policy clockPinned={false} manage={false} />
             </Screen>
             <Screen
-                detail="deleting an empty zone"
+                detail="deleting an empty security zone"
                 heading={ZONE_HEADING}
                 number="26"
                 screen="26-delete"
@@ -802,14 +815,14 @@ export function HappyCloudPermissionsFlowPage() {
                 <Delete />
             </Screen>
             <Screen
-                detail="a zone with agents in it can't be deleted"
+                detail="a security zone with agents in it can't be deleted"
                 heading={ZONE_HEADING}
                 number="27"
                 screen="27-delete-blocked"
             >
                 <Page zoneId="z-research" />
                 <Delete
-                    blocked="3 agents are in it, archived ones included, and agents never leave a zone. Only an empty zone can be deleted."
+                    blocked="3 agents are in it, archived ones included, and agents never leave a security zone. Only an empty security zone can be deleted."
                     name="Research"
                 />
             </Screen>

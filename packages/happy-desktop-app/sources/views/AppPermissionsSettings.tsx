@@ -331,8 +331,8 @@ export function appPermissionsHeading(
             onBack: () => store.zonePolicyClose(),
         };
     return {
-        title: "Zones",
-        description: "A zone: who may join, and what its agents reach",
+        title: "Security Zones",
+        description: "A security zone: who may join, and what its agents reach",
         onBack: () => store.zoneClose(),
     };
 }
@@ -344,7 +344,7 @@ function zoneOf(snapshot: HappyAgentZonesSnapshot, zoneId: string): HappyAgentZo
 /** Why the cluster will refuse the deletion, as far as the list can tell. */
 function deleteBlockedText(zone: HappyAgentZone): string | undefined {
     if (zone.agentCount > 0)
-        return `${String(zone.agentCount)} ${zone.agentCount === 1 ? "agent is" : "agents are"} in it, archived ones included, and agents never leave a zone. Only an empty zone can be deleted.`;
+        return `${String(zone.agentCount)} ${zone.agentCount === 1 ? "agent is" : "agents are"} in it, archived ones included, and agents never leave a security zone. Only an empty security zone can be deleted.`;
     return undefined;
 }
 

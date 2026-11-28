@@ -98,12 +98,12 @@ export function HappyAgentZonePluginsSection(props: HappyAgentZonePluginsSection
     return (
         <>
             <HappyAgentSettingsSection
-                description="Agents in this zone get only the tools turned on here, whatever the server's defaults. A plugin added here gives no tools until you turn them on."
+                description="Agents in this security zone get only the tools turned on here, whatever the server's defaults. A plugin added here gives no tools until you turn them on."
                 title="Plugins"
             >
                 {props.plugins.length === 0 ? (
                     <Box className="happy-agent-zones__none">
-                        {"No plugins: agents in this zone have no plugin tools."}
+                        {"No plugins: agents in this security zone have no plugin tools."}
                     </Box>
                 ) : (
                     props.plugins.map((plugin) => {
@@ -221,7 +221,7 @@ export function HappyAgentZonePluginsSection(props: HappyAgentZonePluginsSection
                                                 ) : null}
                                                 {props.manage ? (
                                                     <Switch
-                                                        aria-label={`${tool.name} in this zone`}
+                                                        aria-label={`${tool.name} in this security zone`}
                                                         checked={tool.enabled}
                                                         disabled={tool.changing === true}
                                                         onChange={(enabled) =>
@@ -287,7 +287,7 @@ export function HappyAgentZonePoliciesSection(props: HappyAgentZonePoliciesSecti
     return (
         <>
             <HappyAgentSettingsSection
-                description="A policy on a plugin covers all of its tools here; one on a tool covers that tool. Every enabled policy must allow a call, after the zone's own checks."
+                description="A policy on a plugin covers all of its tools here; one on a tool covers that tool. Every enabled policy must allow a call, after the security zone's own checks."
                 title="Policies"
             >
                 {props.policies.length === 0 ? (
@@ -433,8 +433,8 @@ export function HappyAgentZonePolicyPage(props: HappyAgentZonePolicyPageProps) {
                     }
                     description={
                         props.targetKind === "plugin"
-                            ? "It covers every tool of this plugin in this zone."
-                            : "It covers this one tool in this zone."
+                            ? "It covers every tool of this plugin in this security zone."
+                            : "It covers this one tool in this security zone."
                     }
                     label="On"
                 />
@@ -551,7 +551,7 @@ export function HappyAgentZonePolicyPage(props: HappyAgentZonePolicyPageProps) {
                         />
                     </Box>
                     <span className="happy-agent-zones__note">
-                        The zone and the plugin are filled in by the cluster.
+                        The security zone and the plugin are filled in by the cluster.
                     </span>
                 </Box>
                 <Box className="happy-agent-zones__toggle">

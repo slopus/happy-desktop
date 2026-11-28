@@ -600,7 +600,7 @@ export function happyAgentZonesStoreCreate(deps: {
                 const refused =
                     error instanceof UserError && error.code === "not_found"
                         ? new UserError(
-                              "This server doesn't have zones yet. They arrive with its next update.",
+                              "This server doesn't have security zones yet. They arrive with its next update.",
                               "not_found",
                               error,
                           )
@@ -1105,18 +1105,18 @@ export function happyAgentZonesStoreCreate(deps: {
             const name = draft.name.trim();
             const refuse = (message: string): void =>
                 store.setState({ details: { ...rest, error: new UserError(message) } }, false);
-            if (name === "") return refuse("Give the zone a name.");
+            if (name === "") return refuse("Give the security zone a name.");
             if (name.length > HAPPY_AGENT_ZONE_NAME_MAX)
                 return refuse(
-                    `A zone's name is at most ${String(HAPPY_AGENT_ZONE_NAME_MAX)} characters.`,
+                    `A security zone's name is at most ${String(HAPPY_AGENT_ZONE_NAME_MAX)} characters.`,
                 );
             if (draft.description.length > HAPPY_AGENT_ZONE_DESCRIPTION_MAX)
                 return refuse(
-                    `A zone's description is at most ${String(HAPPY_AGENT_ZONE_DESCRIPTION_MAX)} characters.`,
+                    `A security zone's description is at most ${String(HAPPY_AGENT_ZONE_DESCRIPTION_MAX)} characters.`,
                 );
             const zone = details.zoneId === undefined ? undefined : zoneOf(details.zoneId);
             if (details.zoneId !== undefined && !zone)
-                return refuse("This zone was deleted in the meantime.");
+                return refuse("This security zone was deleted in the meantime.");
             store.setState({ details: { ...rest, saving: true } }, false);
             const settings: HappyAgentZoneSettings = {
                 internet: draft.internet,
