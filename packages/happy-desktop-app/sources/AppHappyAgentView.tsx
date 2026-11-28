@@ -15,6 +15,7 @@ import {
     LinkCopyContext,
     MessageSettingsLinksContext,
     type MessageSettingsLinks,
+    type MessageHandbookPages,
     type MessageReferences,
 } from "happy-desktop-ui";
 import {
@@ -57,6 +58,7 @@ import {
     artifactTitlesStoreNoop,
     messageReferenceEntities,
     messageReferenceSurfaceNames,
+    messageReferenceHandbookPages,
     messageReferencesCreate,
     type MessageReferenceEntities,
     type MessageReferenceSurfaces,
@@ -4241,6 +4243,20 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
               open: (surfaceId) => props.onSurfaceOpen?.(active.id, surfaceId),
           }
         : undefined;
+    // A handbook page a message links to opens in the handbook. Its list is
+    // what names those links: the server's team pages and the reader's own.
+    const handbookStore = active?.session?.handbook?.();
+    const handbookSnapshot = useSyncExternalStore(
+        handbookStore?.subscribe ?? setupSubscribeNone,
+        () => handbookStore?.get(),
+        () => handbookStore?.get(),
+    );
+    const referenceHandbook: MessageHandbookPages | undefined =
+        active && handbookSnapshot
+            ? messageReferenceHandbookPages(handbookSnapshot, (itemId) =>
+                  props.onHandbookOpen?.(active.id, itemId),
+              )
+            : undefined;
     const surfaceSupportStore =
         active?.session?.surfaces?.support() ?? happyAgentSurfaceSupportStoreNone;
     const surfaceSupport = useSyncExternalStore(
@@ -5700,6 +5716,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                     : {})}
                                 platform={props.platform}
                                 {...(referenceSurfaces ? { referenceSurfaces } : {})}
+                                {...(referenceHandbook ? { referenceHandbook } : {})}
                                 {...(artifactsAvailable && session.artifacts
                                     ? { artifacts: session.artifacts }
                                     : {})}
@@ -5839,6 +5856,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     }
                     {...(active.workspacesUnavailable ? { workspacesUnavailable: true } : {})}
                     {...(referenceSurfaces ? { referenceSurfaces } : {})}
+                    {...(referenceHandbook ? { referenceHandbook } : {})}
                     availability={
                         activeAvailability ??
                         happyAgentAvailabilityProject(active.session.connection.get(), true, {
@@ -7600,6 +7618,8 @@ function HappyAgentSurfaceChat(props: {
     platform?: "desktop" | "web";
     /** The Surfaces the chat's references can name, and where one opens. */
     referenceSurfaces?: MessageReferenceSurfaces;
+    /** The handbook pages links in the transcript can name, and where one opens. */
+    referenceHandbook?: MessageHandbookPages;
     /** Opens a bug report about a message that failed to display, prefilled with what names it. */
     onInvalidMessageReport?: (
         sessionId: string,
@@ -7631,6 +7651,7 @@ function HappyAgentSurfaceChat(props: {
             {...chiefOfStaffNameProps(workspace.list.bots)}
             onReferenceGroupOpen={(groupId, agentId) => props.onChatSelect(groupId, agentId)}
             {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
+            {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
             modelUsageWatch={modelUsageWatch}
             conversation={conversation}
             emptyContent={
@@ -8217,6 +8238,8 @@ interface HappyAgentWorkspaceSurfaceProps {
     instanceId: string | undefined;
     /** The Surfaces the transcript's references can name, and where one opens. */
     referenceSurfaces?: MessageReferenceSurfaces;
+    /** The handbook pages links in the transcript can name, and where one opens. */
+    referenceHandbook?: MessageHandbookPages;
     /** The machine's artifacts, present only once it has said it keeps them. */
     artifacts?: HappyAgentArtifacts;
     /** The repositories a cloud agent checked out; absent anywhere but Happy Cloud. */
@@ -9097,6 +9120,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                   },
               }
             : {}),
+        ...(props.referenceHandbook ? { handbook: props.referenceHandbook } : {}),
         ...(props.artifacts
             ? {
                   onArtifactOpen: (artifactId: HappyAgentArtifactId, version?: number) =>
@@ -9347,6 +9371,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 referenceEntities={messageReferenceEntities(workspace.list)}
                 {...chiefOfStaffNameProps(workspace.list.bots)}
                 {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
+                {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
                 onReferenceGroupOpen={referenceGroupOpen}
                 activitySelected={panel.open && panel.activeViewId === "activity"}
                 conversation={conversation}
@@ -10974,6 +10999,8 @@ function HappyAgentConversationBody(props: {
     onReferenceGroupOpen: (groupId: HappyAgentGroupId, agentId?: string) => void;
     /** The Surfaces the transcript's references can name, and where one opens. */
     referenceSurfaces?: MessageReferenceSurfaces;
+    /** The handbook pages links in the transcript can name, and where one opens. */
+    referenceHandbook?: MessageHandbookPages;
     modelUsageWatch?: ComposerModelUsageWatch;
     conversation: HappyAgentWorkspaceSnapshot["conversation"];
     emptyContent?: ReactNode;
@@ -11041,6 +11068,7 @@ function HappyAgentConversationBody(props: {
                     : { chiefOfStaffName: props.chiefOfStaffName })}
                 onReferenceGroupOpen={props.onReferenceGroupOpen}
                 {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
+                {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
                 modelUsageWatch={props.modelUsageWatch}
                 conversation={conversation.value}
                 emptyContent={props.emptyContent}
@@ -11593,6 +11621,8 @@ function HappyAgentConversationSurface(props: {
     onReferenceGroupOpen: (groupId: HappyAgentGroupId, agentId?: string) => void;
     /** The Surfaces the transcript's references can name, and where one opens. */
     referenceSurfaces?: MessageReferenceSurfaces;
+    /** The handbook pages links in the transcript can name, and where one opens. */
+    referenceHandbook?: MessageHandbookPages;
     modelUsageWatch?: ComposerModelUsageWatch;
     conversation: HappyAgentConversationSnapshot;
     emptyContent?: ReactNode;
@@ -11757,6 +11787,7 @@ function HappyAgentConversationSurface(props: {
                   },
               }
             : {}),
+        ...(props.referenceHandbook ? { handbook: props.referenceHandbook } : {}),
         ...(props.artifacts
             ? {
                   // A reference opens beside the conversation, the way a file

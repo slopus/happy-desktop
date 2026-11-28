@@ -7,7 +7,6 @@ import {
     type ConversationMediaLayout,
     type ConversationRequest,
     type ConversationToolCall,
-    type HappyReference,
 } from "happy-desktop-state";
 import { toolCheckoutFailureLines } from "./toolCheckoutFailures";
 import {
@@ -45,6 +44,8 @@ import {
     messageReferencesPlainText,
     messageReferencesResolve,
     messageReferencesSignature,
+    messageNamedKey,
+    type MessageNamed,
     type MessageReferences,
 } from "./messageReferences";
 import {
@@ -283,11 +284,11 @@ function rowHeightCached(
     cachedEntry.variants[key] = { value };
     return value;
 }
-const NO_REFERENCES: readonly HappyReference[] = [];
+const NO_REFERENCES: readonly MessageNamed[] = [];
 /* The references each entry's laid-out body names. An entry is immutable, so
    its parse lives exactly as long as the entry does. */
-const entryReferences = new WeakMap<ConversationEntry, readonly HappyReference[]>();
-function conversationEntryReferences(entry: ConversationEntry): readonly HappyReference[] {
+const entryReferences = new WeakMap<ConversationEntry, readonly MessageNamed[]>();
+function conversationEntryReferences(entry: ConversationEntry): readonly MessageNamed[] {
     const text =
         entry.kind === "message"
             ? entry.message.text
@@ -318,7 +319,7 @@ export function conversationReferencesSignature(
     let signature = "";
     for (const entry of entries)
         for (const reference of conversationEntryReferences(entry)) {
-            const key = `${reference.kind}/${reference.id}/${String(reference.version)}/${reference.workspaceId ?? ""}`;
+            const key = messageNamedKey(reference);
             if (seen.has(key)) continue;
             seen.add(key);
             signature += `${key}\u0000${messageReferencesSignature([reference], references)}\u0000`;

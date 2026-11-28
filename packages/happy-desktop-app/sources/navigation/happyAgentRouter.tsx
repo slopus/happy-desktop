@@ -20,6 +20,7 @@ import {
     happyAgentBotAttention,
     happyAgentFileLinkParse,
     happyAgentProviderAddPageOf,
+    happyAgentHandbookLinkParse,
     happyAgentSurfaceSectionOf,
     parseHappyUrl,
 } from "happy-desktop-state";
@@ -1376,6 +1377,18 @@ export function happyAgentRouterHappyLinkOpen(
     const target = directory?.happyAgents.find((entry) => entry.id === happyAgentId);
     const session = target?.session;
     if (context === undefined || happyAgentId === undefined || session === undefined) return;
+    // A handbook page link is a kind happy-agent-client doesn't read yet. It
+    // opens on the server it came from, where the page is the reader's to see
+    // or a page that says it isn't here.
+    const handbookItemId = happyAgentHandbookLinkParse(url);
+    if (handbookItemId !== undefined) {
+        if (session.handbook?.() === undefined) return;
+        void router.navigate({
+            params: { happyAgentId, itemId: handbookItemId },
+            to: "/handbook/$happyAgentId/$itemId",
+        });
+        return;
+    }
     // A provider add link is a settings page happy-agent-client doesn't read yet.
     const providerAddPage = happyAgentProviderAddPageOf(url);
     const link =

@@ -13,6 +13,7 @@ import { happyShareLinkParse, isHappyUrl, type HappyReference } from "happy-desk
 import Markdown, { type Components, type ExtraProps, type UrlTransform } from "react-markdown";
 import type { Processor } from "unified";
 import { FileRevealContext, LinkContextMenu } from "./LinkContextMenu";
+import { Icon } from "./Icon";
 import { CopyButton } from "./CopyButton";
 import { filePreviewKind } from "./FilePreview";
 import { type MenuItem } from "./Menu";
@@ -28,6 +29,7 @@ import { messageInlineLayoutKey } from "./conversationInlineLayouts";
 import { MessageMention } from "./MessageMention";
 import {
     messageFileLinkFromHref,
+    messageHandbookPageFromHref,
     messageReferenceFromHref,
     messageReferenceShown,
     messageReferencesResolve,
@@ -339,6 +341,40 @@ const MarkdownLink = ({
                 {children}
             </MessageReferenceLink>
         );
+    // A handbook page the reader may open opens in the handbook. One they may
+    // not was already put as its words when the body was resolved.
+    const handbookPage = messageHandbookPageFromHref(href, references);
+    if (handbookPage !== undefined && references?.handbook !== undefined) {
+        const handbook = references.handbook;
+        return (
+            <a
+                className="happy-message__md-link happy-message__md-handbook"
+                data-happy-desktop-ui="message-md-handbook"
+                data-private={handbookPage.page.private ? "" : undefined}
+                href={href}
+                // `happy://` belongs to Happy: no click may hand it to the browser or the OS.
+                onClick={(event) => {
+                    event.preventDefault();
+                    handbook.open(handbookPage.itemId);
+                }}
+                onAuxClick={(event) => {
+                    event.preventDefault();
+                    if (event.button === 1) handbook.open(handbookPage.itemId);
+                }}
+                onDragStart={(event) => event.preventDefault()}
+            >
+                {handbookPage.page.private ? (
+                    <Icon
+                        aria-label="Private"
+                        className="happy-message__md-handbook-lock"
+                        name="lock"
+                        size={12}
+                    />
+                ) : null}
+                <MarkdownLinkContext.Provider value={true}>{children}</MarkdownLinkContext.Provider>
+            </a>
+        );
+    }
     // A settings page this surface has opens it in the app, as a link or, when
     // its writer titled it "button", as a button that sits on the line like one.
     const settingsPage = messageSettingsPageFromHref(href, references);

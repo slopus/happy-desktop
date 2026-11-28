@@ -357,7 +357,12 @@ export {
     type MessageGenerationStatus,
     type MessageSettingsLinks,
 } from "./MessageMarkdown";
-export { type MessageReferences, type MessageReferenceView } from "./messageReferences";
+export {
+    type MessageHandbookPages,
+    type MessageHandbookPageView,
+    type MessageReferences,
+    type MessageReferenceView,
+} from "./messageReferences";
 export { Lightbox, type LightboxProps } from "./Lightbox";
 export {
     ThemeScope,

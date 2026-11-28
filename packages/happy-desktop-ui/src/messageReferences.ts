@@ -12,6 +12,8 @@ import {
     happyShareLinksRewrite,
     HAPPY_SHARE_LINK_ORIGIN,
     happyAgentProviderAddPageOf,
+    happyAgentHandbookLinkFormat,
+    happyAgentHandbookLinkParse,
     replaceHappyLinks,
     type HappyAgentFileLink,
     type HappyLink,
@@ -55,6 +57,37 @@ export type MessageReferenceView =
           readonly self: boolean;
       };
 
+/** A handbook page a message links to, as the reader may open it. */
+export interface MessageHandbookPageView {
+    readonly title: string;
+    /** In the reader's private tree. */
+    readonly private: boolean;
+}
+
+/**
+ * The handbook pages links in a message name, `happy://handbook/<itemId>`.
+ * happy-agent-client's grammar has no handbook kind yet, so these sit beside
+ * the references it parses; see `happyAgentHandbookLinkParse`.
+ */
+export interface MessageHandbookPages {
+    /**
+     * The page as the reader may open it; `undefined` while the handbook is
+     * still being read, and `null` for one they can't open, whether it was
+     * removed, never existed, or is another member's private page.
+     */
+    page(itemId: string): MessageHandbookPageView | null | undefined;
+    open(itemId: string): void;
+}
+
+/** A handbook page a body names, beside the references the grammar names. */
+export interface MessageHandbookNamed {
+    readonly kind: "handbook";
+    readonly id: string;
+}
+
+/** One thing a body names: a Happy reference, or a handbook page. */
+export type MessageNamed = HappyReference | MessageHandbookNamed;
+
 /**
  * The live side of the references a transcript shows, supplied by the surface
  * that owns the stores behind them. `view` is asked while rendering and while
@@ -69,6 +102,54 @@ export interface MessageReferences {
     readonly instanceId?: string;
     view(reference: HappyReference): MessageReferenceView;
     open(reference: HappyReference): void;
+    /** Handbook pages; absent, a link to one reads as an unavailable page. */
+    readonly handbook?: MessageHandbookPages;
+}
+
+/** What a handbook link reads as until the handbook has been read. */
+const HANDBOOK_READING = "a handbook page";
+const HANDBOOK_UNAVAILABLE = "an unavailable handbook page";
+
+/**
+ * The words a handbook page link reads as: its title, a stand-in while the
+ * handbook is read, or the same placeholder for a page that is gone as for
+ * one the reader may not see, so the link says nothing about which.
+ */
+function handbookWords(itemId: string, references: MessageReferences | undefined): string {
+    const page = references?.handbook?.page(itemId);
+    if (page === undefined)
+        return references?.handbook === undefined ? HANDBOOK_UNAVAILABLE : HANDBOOK_READING;
+    if (page === null) return HANDBOOK_UNAVAILABLE;
+    return page.title.trim() || "Untitled";
+}
+
+/**
+ * A handbook page link as written, under the words it reads as now: a link
+ * when the reader may open the page, its words otherwise. Nothing for any
+ * other link.
+ */
+function handbookLink(
+    match: HappyLinkMatch,
+    references: MessageReferences | undefined,
+): string | undefined {
+    const href = linkHref(match);
+    const itemId =
+        href === undefined || match.image ? undefined : happyAgentHandbookLinkParse(href);
+    if (itemId === undefined) return undefined;
+    const label = labelEscape(handbookWords(itemId, references));
+    return references?.handbook?.page(itemId)
+        ? `[${label}](${happyAgentHandbookLinkFormat(itemId)})`
+        : label;
+}
+
+/** The handbook page a link opens here, with how it reads, or nothing for any other link. */
+export function messageHandbookPageFromHref(
+    href: string | undefined,
+    references: MessageReferences | undefined,
+): { readonly itemId: string; readonly page: MessageHandbookPageView } | undefined {
+    const itemId = href === undefined ? undefined : happyAgentHandbookLinkParse(href);
+    const page = itemId === undefined ? undefined : references?.handbook?.page(itemId);
+    return itemId === undefined || !page ? undefined : { itemId, page };
 }
 
 /** The view a surface with no live stores behind it gives every reference. */
@@ -226,6 +307,8 @@ export function messageLinkWords(
     references: MessageReferences | undefined,
 ): string | undefined {
     if (href === undefined) return undefined;
+    const handbookItemId = happyAgentHandbookLinkParse(href);
+    if (handbookItemId !== undefined) return handbookWords(handbookItemId, references);
     const shared = happyShareLinkParse(href) !== undefined;
     if (!shared && (!isHappyUrl(href) || happyAgentProviderAddPageOf(href) !== undefined))
         return undefined;
@@ -344,7 +427,11 @@ export function messageReferencesResolve(
         (match) => {
             const link = match.link;
             if (link === undefined)
-                return providerAddLink(match) ?? labelEscape(linkWords(link, "", references));
+                return (
+                    providerAddLink(match) ??
+                    handbookLink(match, references) ??
+                    labelEscape(linkWords(link, "", references))
+                );
             // Share links still open their server; their placeholder label was set above.
             // An instance-scoped happy:// link has no external destination to open.
             if (!linkHere(link, references)) {
@@ -463,17 +550,22 @@ export function messagePlainTextSegments(
         wordsAdd(words.slice(cursor));
     };
     for (const segment of parseHappyLinks(text)) {
-        if (segment.type === "text") textAdd(segment.text);
-        else
-            linkAdd(
-                segment.link,
-                segment.link?.type === "reference"
-                    ? linkHref(segment, segment.link.reference)
-                    : undefined,
-                providerAddLink(segment) === undefined
-                    ? linkWords(segment.link, segment.label, references)
-                    : labelPlain(segment.label) || "Settings",
-            );
+        if (segment.type === "text") {
+            textAdd(segment.text);
+            continue;
+        }
+        const handbook = handbookNamed(segment);
+        linkAdd(
+            segment.link,
+            segment.link?.type === "reference"
+                ? linkHref(segment, segment.link.reference)
+                : undefined,
+            providerAddLink(segment) !== undefined
+                ? labelPlain(segment.label) || "Settings"
+                : handbook !== undefined
+                  ? handbookWords(handbook.id, references)
+                  : linkWords(segment.link, segment.label, references),
+        );
     }
     return segments;
 }
@@ -482,13 +574,31 @@ export function messagePlainTextSegments(
  * The references one body names, in order. A body is immutable, so a caller
  * holding the same body can keep this and skip the parse next time.
  */
-export function messageReferencesNamed(text: string): readonly HappyReference[] {
+export function messageReferencesNamed(text: string): readonly MessageNamed[] {
     // Any server's share link is named, as any server's `happy://` link is.
-    return parseHappyLinks(happyShareLinksRewrite(text, () => true)).flatMap((segment) =>
-        segment.type === "link" && segment.link?.type === "reference"
-            ? [segment.link.reference]
-            : [],
+    return parseHappyLinks(happyShareLinksRewrite(text, () => true)).flatMap(
+        (segment): MessageNamed[] => {
+            if (segment.type !== "link") return [];
+            if (segment.link?.type === "reference") return [segment.link.reference];
+            const handbook = handbookNamed(segment);
+            return handbook === undefined ? [] : [handbook];
+        },
     );
+}
+
+/** The handbook page a link the grammar could not read names, if it names one. */
+function handbookNamed(match: HappyLinkMatch): MessageHandbookNamed | undefined {
+    if (match.link !== undefined || match.image) return undefined;
+    const href = linkHref(match);
+    const itemId = href === undefined ? undefined : happyAgentHandbookLinkParse(href);
+    return itemId === undefined ? undefined : { kind: "handbook", id: itemId };
+}
+
+/** One named thing's identity, for a signature that holds each once. */
+export function messageNamedKey(named: MessageNamed): string {
+    return named.kind === "handbook"
+        ? `handbook/${named.id}`
+        : `${named.kind}/${named.id}/${String(named.version)}/${named.workspaceId ?? ""}`;
 }
 
 /**
@@ -497,12 +607,16 @@ export function messageReferencesNamed(text: string): readonly HappyReference[] 
  * Empty when the body names nothing. Busy is left out because it only paints.
  */
 export function messageReferencesSignature(
-    named: readonly HappyReference[],
+    named: readonly MessageNamed[],
     references: MessageReferences | undefined,
 ): string {
     if (named.length === 0) return "";
     return named
         .map((reference) => {
+            if (reference.kind === "handbook") {
+                const page = references?.handbook?.page(reference.id);
+                return `handbook:${page ? (page.private ? "private" : "team") : "text"}:${handbookWords(reference.id, references)}`;
+            }
             const view = referenceView(reference, references);
             return `${view.type}:${view.label}`;
         })

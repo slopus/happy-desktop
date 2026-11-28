@@ -861,6 +861,15 @@
     opacity: 0.8;
 }
 
+/* A private handbook page's link leads with the lock its tile wears. The glyph
+   sits on the line like a letter, so the row keeps the height it measured. */
+.happy-message__md-handbook-lock {
+    margin-inline-end: 2px;
+    color: var(--text-secondary);
+    line-height: 1;
+    vertical-align: -1px;
+}
+
 /* A settings button a message asks for. It stays an inline box on the line,
    padded sideways only, so it never changes the height the row measured. */
 .happy-message__md-settings-button {

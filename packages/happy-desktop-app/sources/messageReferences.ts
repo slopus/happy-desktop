@@ -7,13 +7,20 @@ import {
     type HappyAgentArtifactTitlesSnapshot,
     type HappyAgentArtifactTitlesStore,
     type HappyAgentGroupId,
+    type HappyAgentHandbookItem,
+    type HappyAgentHandbookSnapshot,
     type HappyAgentSessionListSnapshot,
     type HappyAgentSurfaceCatalogSnapshot,
     type HappyAgentSurfaceId,
     type HappyReference,
     type SubagentSummary,
 } from "happy-desktop-state";
-import type { MessageReferences, MessageReferenceView } from "happy-desktop-ui";
+import type {
+    MessageHandbookPages,
+    MessageHandbookPageView,
+    MessageReferences,
+    MessageReferenceView,
+} from "happy-desktop-ui";
 
 const TITLES_EMPTY: HappyAgentArtifactTitlesSnapshot = new Map();
 
@@ -161,6 +168,39 @@ export function messageReferenceSurfaceNames(
     return names;
 }
 
+const handbookPagesCache = new WeakMap<
+    readonly HappyAgentHandbookItem[],
+    ReadonlyMap<string, MessageHandbookPageView>
+>();
+
+/**
+ * The handbook pages a message can link to, read out of the handbook's list:
+ * the team's pages and the reader's own private ones, which is all the server
+ * lists for them. Any other page, removed, unknown or another member's
+ * private one, reads the same: unavailable. Nothing is known while the list
+ * is first read. Cached per list snapshot.
+ */
+export function messageReferenceHandbookPages(
+    snapshot: HappyAgentHandbookSnapshot,
+    open: (itemId: string) => void,
+): MessageHandbookPages {
+    let pages = handbookPagesCache.get(snapshot.items);
+    if (!pages) {
+        pages = new Map(
+            snapshot.items.map((item) => [item.id, { title: item.title, private: item.private }]),
+        );
+        handbookPagesCache.set(snapshot.items, pages);
+    }
+    const ready = snapshot.status === "ready";
+    const known = pages;
+    return {
+        page: (itemId) => (ready ? (known.get(itemId) ?? null) : undefined),
+        open: (itemId) => {
+            if (known.has(itemId)) open(itemId);
+        },
+    };
+}
+
 function inert(reference: HappyReference): MessageReferenceView {
     return { type: "text", label: happyReferencePlaceholder(reference) };
 }
@@ -229,12 +269,15 @@ export function messageReferencesCreate(input: {
     readonly onGroupOpen?: (groupId: HappyAgentGroupId, agentId?: string) => void;
     /** The Surfaces a reference can name; absent, every one stays inert. */
     readonly surfaces?: MessageReferenceSurfaces;
+    /** The handbook pages a link can name; absent, every one reads as unavailable. */
+    readonly handbook?: MessageHandbookPages;
     /** The names of the people a message can mention, and how to read one not known yet. */
     readonly people?: HappyAgentArtifactPeopleStore;
 }): MessageReferences {
     const peopleNames = input.people?.get();
     return {
         ...(input.instanceId === undefined ? {} : { instanceId: input.instanceId }),
+        ...(input.handbook === undefined ? {} : { handbook: input.handbook }),
         view(reference) {
             if (reference.kind === "user") {
                 // A person is named, not opened: a teammate as their tag, in
