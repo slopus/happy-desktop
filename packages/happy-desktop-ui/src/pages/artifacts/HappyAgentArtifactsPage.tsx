@@ -6,7 +6,10 @@ import {
     type HappyAgentArtifactId,
     type HappyAgentArtifactSourceKind,
     type HappyAgentArtifactType,
+    type HappyAgentCollaborativeArtifactType,
 } from "happy-desktop-state";
+import type { IconName } from "../../Icon";
+import { MenuButton } from "../../MenuButton";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
@@ -36,25 +39,50 @@ export interface HappyAgentArtifactsPageProps {
     /** Reads the next page of older artifacts. */
     onLoadMore: () => void;
     onArtifactOpen: (artifactId: HappyAgentArtifactId) => void;
+    /** The types the type filter offers, in its order; every type this build knows by default. */
+    types?: readonly KnownType[];
+    /**
+     * What a person can make here: a document, a todo list, or a calendar.
+     * Absent where this Happy Agent keeps none of them as artifacts.
+     */
+    create?: HappyAgentArtifactsCreate;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
 }
 
+/** The New menu of the Artifacts page. */
+export interface HappyAgentArtifactsCreate {
+    /** The kinds offered, in the order the menu lists them. */
+    readonly types: readonly HappyAgentCollaborativeArtifactType[];
+    readonly onCreate: (type: HappyAgentCollaborativeArtifactType) => void;
+    /** Why nothing can be made right now, such as the Happy Agent being offline. */
+    readonly disabledReason?: string;
+}
+
 const ANY = "";
 
-const TYPE_OPTIONS: SelectOption[] = [
-    { value: ANY, label: "Any type" },
-    ...HAPPY_AGENT_ARTIFACT_TYPES.map((type) => ({
-        value: type,
-        label: happyAgentArtifactTypeLabel(type),
-    })),
-];
+const CREATE_OFFERS: Record<
+    HappyAgentCollaborativeArtifactType,
+    { readonly label: string; readonly icon: IconName }
+> = {
+    rich_document: { label: "New document", icon: "doc" },
+    todo: { label: "New todo list", icon: "tasks" },
+    calendar: { label: "New calendar", icon: "calendar" },
+};
+
+function typeOptions(types: readonly KnownType[]): SelectOption[] {
+    return [
+        { value: ANY, label: "Any type" },
+        ...types.map((type) => ({ value: type, label: happyAgentArtifactTypeLabel(type) })),
+    ];
+}
 
 /**
  * HappyAgentArtifactsPage — every artifact a Happy Agent's agents and people
  * have published, newest first, narrowed by type, by where it was made, and by
- * whether the deleted ones stay listed.
+ * whether the deleted ones stay listed. Documents, todo lists, and calendars
+ * are artifacts too, and its New menu makes one.
  *
  * It renders the catalog it is handed and reports each choice upward; the list
  * changes when the owner's store does, which it does on its own as artifacts
@@ -90,6 +118,34 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                         : `${String(count)}${catalog.hasMore ? "+" : ""} ${count === 1 && !catalog.hasMore ? "artifact" : "artifacts"}`
                 }
                 title="Artifacts"
+                {...(props.create
+                    ? {
+                          trailing: (
+                              <MenuButton
+                                  data-testid="happy-agent-artifacts-create"
+                                  disabled={props.create.disabledReason !== undefined}
+                                  icon="plus"
+                                  items={props.create.types.map((type) => ({
+                                      kind: "item" as const,
+                                      id: type,
+                                      label: CREATE_OFFERS[type].label,
+                                      icon: CREATE_OFFERS[type].icon,
+                                  }))}
+                                  label={props.create.disabledReason ?? "New"}
+                                  onSelect={(id) => {
+                                      const type = props.create?.types.find(
+                                          (entry) => entry === id,
+                                      );
+                                      if (type !== undefined) props.create?.onCreate(type);
+                                  }}
+                                  align="end"
+                                  size="small"
+                                  text="New"
+                                  variant="ghost"
+                              />
+                          ),
+                      }
+                    : {})}
             />
             <div
                 className="happy-agent-artifacts__filters"
@@ -101,7 +157,7 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                     onValueChange={(value) =>
                         props.onTypeChange(value === ANY ? undefined : (value as KnownType))
                     }
-                    options={TYPE_OPTIONS}
+                    options={typeOptions(props.types ?? HAPPY_AGENT_ARTIFACT_TYPES)}
                     size="small"
                     value={catalog.type ?? ANY}
                 />

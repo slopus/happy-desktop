@@ -82,7 +82,13 @@ export function happyAgentArtifactTypeLabel(type: HappyAgentArtifactType): strin
         case "video":
             return "Video";
         case "document":
+            return "File";
+        case "rich_document":
             return "Document";
+        case "todo":
+            return "Todo list";
+        case "calendar":
+            return "Calendar";
         case "gen_ui":
             return "Gen UI";
         case "unknown":

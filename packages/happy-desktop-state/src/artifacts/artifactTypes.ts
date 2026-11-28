@@ -22,7 +22,17 @@ export type HappyAgentArtifactType =
     | "image"
     | "image_series"
     | "video"
+    /** An uploaded file, such as a PDF, shown as itself. */
     | "document"
+    /**
+     * A document people and agents write together, live. Its content is read
+     * and written through the artifact's document routes, never its files.
+     */
+    | "rich_document"
+    /** A todo list, read and changed through the artifact's todo routes. */
+    | "todo"
+    /** A calendar, read and changed through the artifact's calendar routes. */
+    | "calendar"
     /**
      * A Gen UI document. The model writes `index.genui.json`; the daemon
      * compiles it into a render document at `HAPPY_AGENT_GEN_UI_RENDER_PATH`,
@@ -46,8 +56,25 @@ export const HAPPY_AGENT_ARTIFACT_TYPES: readonly Exclude<HappyAgentArtifactType
     "image_series",
     "video",
     "document",
+    "rich_document",
+    "todo",
+    "calendar",
     "gen_ui",
 ];
+
+/** The types whose content is edited live, together, rather than kept as versioned files. */
+export type HappyAgentCollaborativeArtifactType = "rich_document" | "todo" | "calendar";
+
+/** The collaborative types, in the order a person is offered to make them. */
+export const HAPPY_AGENT_COLLABORATIVE_ARTIFACT_TYPES: readonly HappyAgentCollaborativeArtifactType[] =
+    ["rich_document", "todo", "calendar"];
+
+/** Whether an artifact of this type is a collaborative one. */
+export function happyAgentArtifactCollaborative(
+    type: HappyAgentArtifactType,
+): type is HappyAgentCollaborativeArtifactType {
+    return type === "rich_document" || type === "todo" || type === "calendar";
+}
 
 /** Where a `gen_ui` version keeps the render document the daemon compiled, among its files. */
 export const HAPPY_AGENT_GEN_UI_RENDER_PATH = GEN_UI_RENDER_PATH;

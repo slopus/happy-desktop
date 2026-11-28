@@ -699,6 +699,17 @@ function ArtifactContent(props: {
                     </div>
                 </ScrollArea>
             );
+        case "collaborative":
+            // Its owner shows a document, todo list, or calendar in its own
+            // live editor; only an owner without one lands here.
+            return (
+                <div className="happy-agent-artifact-viewer__fallback">
+                    <Banner tone="neutral" title="Opens in its editor">
+                        This {happyAgentArtifactTypeLabel(content.kind).toLowerCase()} is edited
+                        live, together, and has no files to show here.
+                    </Banner>
+                </div>
+            );
         case "files":
             return (
                 <div className="happy-agent-artifact-viewer__fallback">

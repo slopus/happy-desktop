@@ -238,6 +238,27 @@ const future = artifact("future", "unknown", "Spreadsheet from a newer agent", {
     createdBy: { kind: "unknown" },
     updatedBy: { kind: "unknown" },
 });
+/** Documents, todo lists, and calendars are artifacts too: live, with a placeholder for files. */
+const placeholder = file("index.html", "text/html", 812);
+const meetingNotes = artifact("meeting-notes", "rich_document", "Weekly sync notes", {
+    entry: placeholder,
+    size: 812,
+    source: null,
+    createdBy: { kind: "user", userId: "user-1" },
+    updatedBy: { kind: "user", userId: "user-1" },
+});
+const groceries = artifact("groceries", "todo", "Launch checklist", {
+    entry: placeholder,
+    size: 812,
+    source: { kind: "bot", botId: "bot-1", agentId: "agent-2" },
+});
+const teamCalendar = artifact("team-calendar", "calendar", "Team calendar", {
+    entry: placeholder,
+    size: 812,
+    source: null,
+    createdBy: { kind: "user", userId: null },
+    updatedBy: { kind: "user", userId: null },
+});
 const removed = artifact("removed", "image", "Old logo", {
     status: "deleted",
     // Never drawn: a deleted artifact wears its glyph.
@@ -255,6 +276,7 @@ const removed = artifact("removed", "image", "Old logo", {
 
 const catalogBase: HappyAgentArtifactCatalogSnapshot = {
     availability: "available",
+    collaborative: false,
     filter: { includeDeleted: false },
     deletedShown: false,
     scope: "all",
@@ -1153,6 +1175,27 @@ export function HappyAgentArtifactsBlueprintPage() {
                     labels={labels}
                     tab
                     viewer={devServerViewer}
+                />
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="Where the Happy Agent keeps documents, todo lists, and calendars as artifacts: they are listed with the rest, wearing their type's glyph, and New makes one."
+                label="Catalog · documents, todo lists, calendars"
+                screen="31-collaborative-1100x760"
+                window={{ width: 1100, height: 760 }}
+                number="31"
+            >
+                <HappyAgentArtifactsPage
+                    {...pageHandlers}
+                    catalog={{
+                        ...catalogBase,
+                        collaborative: true,
+                        artifacts: [meetingNotes, groceries, teamCalendar, launchPost, report],
+                        hasMore: false,
+                    }}
+                    create={{ types: ["rich_document", "todo", "calendar"], onCreate: noop }}
+                    labels={labels}
+                    sources={sources}
                 />
             </FullScreenSpecimen>
         </ComponentPage>

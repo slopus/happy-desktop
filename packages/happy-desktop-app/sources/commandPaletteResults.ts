@@ -1051,6 +1051,12 @@ function artifactGlyph(type: HappyAgentArtifactType): IconName {
             return "play";
         case "document":
             return "files";
+        case "rich_document":
+            return "doc";
+        case "todo":
+            return "tasks";
+        case "calendar":
+            return "calendar";
         case "gen_ui":
             return "braces";
         case "unknown":

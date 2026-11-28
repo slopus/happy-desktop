@@ -24,12 +24,14 @@ import { happyAgentArtifactAuthors } from "./artifactPeopleStore.js";
 import { happyAgentArtifactProject, happyAgentArtifactVersionProject } from "./artifactProject.js";
 import {
     HAPPY_AGENT_GEN_UI_RENDER_PATH,
+    happyAgentArtifactCollaborative,
     type HappyAgentArtifact,
     type HappyAgentArtifactAuthor,
     type HappyAgentArtifactFile,
     type HappyAgentArtifactId,
     type HappyAgentArtifactLive,
     type HappyAgentArtifactVersion,
+    type HappyAgentCollaborativeArtifactType,
 } from "./artifactTypes.js";
 
 /** How many versions one history read asks for. */
@@ -129,6 +131,12 @@ export type HappyAgentArtifactContent =
           /** Every file of the version by path, so the document's pictures resolve to them. */
           readonly files: ReadonlyMap<string, string>;
       }
+    /**
+     * A document, todo list, or calendar: its content is live and read
+     * through its own store, never from a version's files, which hold only a
+     * placeholder for older clients.
+     */
+    | { readonly type: "collaborative"; readonly kind: HappyAgentCollaborativeArtifactType }
     /** A type this build does not know: its files are the whole of what can be shown. */
     | { readonly type: "files" };
 
@@ -383,6 +391,8 @@ export function happyAgentArtifactViewerStoreCreate(
     ): Promise<HappyAgentArtifactContent> => {
         const id = artifact.id;
         const number = version.number;
+        if (happyAgentArtifactCollaborative(artifact.type))
+            return { type: "collaborative", kind: artifact.type };
         // The version's own address, so a version picked from the history
         // shows what it recorded rather than the latest.
         if (version.live) return { type: "live", live: version.live };
