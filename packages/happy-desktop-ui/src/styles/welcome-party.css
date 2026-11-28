@@ -7,11 +7,13 @@
  * picture's, not the 4px grid's; the two cards and everything in them are on
  * the grid.
  *
- * The room is pinned to the window's bottom-right corner because that is
- * where the picture is cut off: the right couple's arm ends at the picture's
- * edge and both couples' legs at its bottom. The sky, the wall line and the
- * wall's card continue past the room's left and top edges, so a window of
- * another shape shows more sky rather than an edge of the room.
+ * The room is pinned to the window's bottom-right corner: both couples' legs
+ * end at the picture's bottom, behind the cards, and the party's card ends at
+ * the window's right edge. The picture also cuts the right couple off at its
+ * side, which is why they stand half behind the room's far wall. The sky,
+ * both wall lines and the wall's card continue past the room's left and top
+ * edges, so a window of another shape shows more sky rather than an edge of
+ * the room.
  */
 
 .happy-welcome-party,
@@ -103,12 +105,12 @@
 
 /* ---- Him --------------------------------------------------------------- */
 
-/* He walks down the picture's own floor line, which slopes. */
+/* He walks down toward the party. */
 .happy-welcome-party__walker {
     position: absolute;
     z-index: 4;
     top: 21.2px;
-    left: 111.6px;
+    left: 161.6px;
     width: 168px;
     height: 534px;
     cursor: grab;
@@ -195,7 +197,7 @@
     white-space: nowrap;
 }
 
-.happy-welcome-party__say-line {
+.happy-welcome-party__line {
     display: block;
 }
 
@@ -239,63 +241,16 @@
     opacity: 0;
 }
 
-/* He says hello while still in the air; the rest waits until he is put down. */
-.happy-welcome-party__say[data-line="greeting"] {
-    top: 40px;
-    left: 190px;
-    font-size: 26px;
-}
-
-.happy-welcome-party[data-greeting] .happy-welcome-party__say[data-line="greeting"] {
-    opacity: 1;
-}
-
-.happy-welcome-party__say[data-line="pitch"] {
-    top: 78px;
-    left: 190px;
-}
-
-.happy-welcome-party__say[data-line="done"] {
-    top: 146px;
-    left: 190px;
-}
-
-/* The party answers from between the two of them, one empty line between its two speeches. */
-.happy-welcome-party__say[data-line="welcome"] {
+/* The caption over the party, centred on it. */
+.happy-welcome-party__say[data-line="party"] {
     z-index: 2;
-    top: 378px;
-    left: 806px;
-}
-
-.happy-welcome-party__say[data-line="reply"] {
-    z-index: 2;
-    top: 430px;
-    left: 806px;
-}
-
-/* The conversation, slowly, one speech at a time. */
-.happy-welcome-party[data-place="cloud"] .happy-welcome-party__say {
-    transition-duration: 420ms;
-}
-
-.happy-welcome-party[data-place="cloud"] .happy-welcome-party__say[data-line="pitch"] {
+    top: 56px;
+    left: 610px;
+    width: 660px;
+    font-size: 30px;
+    line-height: 36px;
     opacity: 1;
-    transition-delay: 1400ms;
-}
-
-.happy-welcome-party[data-place="cloud"] .happy-welcome-party__say[data-line="welcome"] {
-    opacity: 1;
-    transition-delay: 4200ms;
-}
-
-.happy-welcome-party[data-place="cloud"] .happy-welcome-party__say[data-line="reply"] {
-    opacity: 1;
-    transition-delay: 5600ms;
-}
-
-.happy-welcome-party[data-place="cloud"] .happy-welcome-party__say[data-line="done"] {
-    opacity: 1;
-    transition-delay: 9000ms;
+    text-align: center;
 }
 
 /* ---- The two halves ---------------------------------------------------- */
@@ -312,16 +267,16 @@
 }
 
 /*
- * A card is 248px tall and shows its top 96px until it is raised. It slides
+ * A card is 298px tall and shows its top 116px until it is raised. It slides
  * in front of the party's legs; the party does not move for it.
  */
 .happy-welcome-party__card {
     position: absolute;
     z-index: 6;
     bottom: 0;
-    height: 248px;
+    height: 298px;
     color: var(--onboarding-foreground);
-    transform: translateY(152px);
+    transform: translateY(182px);
     transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -382,7 +337,7 @@
 
 .happy-welcome-party__card-head {
     position: absolute;
-    top: 22px;
+    top: 34px;
     right: 32px;
     left: 32px;
     display: flex;
@@ -449,10 +404,10 @@
 /* Every slide is in the same box, so the card never changes height as they turn. */
 .happy-welcome-party__slides {
     position: absolute;
-    top: 92px;
+    top: 104px;
     right: 32px;
     left: 32px;
-    height: 100px;
+    height: 126px;
     opacity: 0;
     transition: opacity 300ms ease 150ms;
 }
@@ -482,20 +437,21 @@
 }
 
 .happy-welcome-party__slide-title {
-    margin: 0 0 8px;
-    font-size: 32px;
+    margin: 0 0 10px;
+    font-size: 36px;
     font-weight: 700;
     letter-spacing: -0.03em;
-    line-height: 40px;
+    line-height: 44px;
+    white-space: nowrap;
 }
 
 .happy-welcome-party__slide-copy {
     max-width: 560px;
     margin: 0;
     color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
-    font-size: 16px;
+    font-size: 18px;
     font-weight: 400;
-    line-height: 24px;
+    line-height: 28px;
 }
 
 .happy-welcome-party__card[data-side="local"] .happy-welcome-party__slide-copy {

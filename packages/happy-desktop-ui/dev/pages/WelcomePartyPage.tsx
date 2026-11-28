@@ -17,17 +17,17 @@ const local: WelcomePartySide = {
     onAction: noop,
     slides: [
         {
-            copy: "Happy runs on your own computer, with your own subscriptions.",
-            id: "open",
-            title: "Free and open source",
-        },
-        {
-            copy: "Sign in to Claude, ChatGPT or Grok and get going. No Happy account needed.",
+            copy: ["Sign in to Claude, ChatGPT or Grok and get going. No Happy account needed."],
             id: "models",
             title: "The models you already pay for",
         },
         {
-            copy: "Follow and steer your agents from your phone, end-to-end encrypted.",
+            copy: ["Happy runs on your own computer, with your own subscriptions."],
+            id: "open",
+            title: "Free and open source",
+        },
+        {
+            copy: ["Follow and steer your agents from your phone, end-to-end encrypted."],
             id: "phone",
             title: "Take it with you",
         },
@@ -41,19 +41,19 @@ const cloud: WelcomePartySide = {
     onAction: noop,
     slides: [
         {
-            copy: "One workspace for your team and its agents. Everyone sees what every agent is working on, and anyone can jump in.",
-            id: "team",
-            title: "AI is a team sport",
+            copy: ["Shared tasks, live documents"],
+            id: "together",
+            title: "Build together",
         },
         {
-            copy: "Tasks, bots, todos and documents live in one place, so the next person, or the next agent, starts from what the team already has.",
-            id: "shared",
-            title: "Nobody starts from zero",
+            copy: ["Some maintain, all benefit", "Configure for your team's needs"],
+            id: "processes",
+            title: "Your team's processes in one place",
         },
         {
-            copy: "Bring your team's own Claude and ChatGPT subscriptions, or start on Happy's free model. Happy runs the server.",
-            id: "hosted",
-            title: "Any model, hosted for you",
+            copy: ["All keys in one place", "Secure yet not annoying"],
+            id: "secrets",
+            title: "Share secrets securely",
         },
     ],
     subtitle: "Your team and its agents, in one workspace",
@@ -62,13 +62,9 @@ const cloud: WelcomePartySide = {
 };
 
 const story: WelcomePartyStory = {
-    done: "aaaand done!",
-    greeting: "hi y'all",
     hint: "drag me over →",
-    pitch: ["@steve check out the redesign", "i made with Fable"],
-    reply: ["i am into it, but what if we", "... add a meme to it"],
-    thought: ["they don't know", "my agents shipped", "three things today"],
-    welcome: "hey welcome!",
+    party: "Your team",
+    thought: ["they don't know", "i shipped 5 features", "today"],
 };
 
 function WindowFrame(props: { children: ReactNode; height: number; width: number }) {
@@ -93,11 +89,11 @@ export function WelcomePartyPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="The hidden welcome: the two ways in as the two halves of the party picture. He stands by the wall on his own computer with that half's card up; pointing at the party raises its card instead, and carrying him there joins it. The picture is one 1440 × 900 room scaled as a piece to the window and pinned to its bottom-right corner; the party never moves, and the cards slide up in front of its legs."
+            summary="The hidden welcome: the two ways in as the two halves of the party picture. He stands by the wall on his own computer with that half's card up; pointing at the party raises its card instead, and carrying him there joins it. The picture is one 1440 × 900 room scaled as a piece to the window and pinned to its bottom-right corner; the party never moves, and the 298px cards slide up in front of its legs."
             title="Welcome party"
         >
             <Specimen
-                detail="the room at its own size · he is by the wall, 40% of the room, with the wall's 248px card up · the party's card shows its top 96px · the hint under his thought bounces twice after two seconds and never again once he has been picked up"
+                detail="the room at its own size · he is by the wall, 40% of the room, with the wall's 298px card up · the party's card shows its top 116px under the party's caption · the hint under his thought bounces twice after two seconds and never again once he has been picked up"
                 label="By the wall"
                 number="01"
                 stage="surface"
@@ -108,7 +104,7 @@ export function WelcomePartyPage() {
             </Specimen>
 
             <Specimen
-                detail="put down at the party · he smiles, the party's card is up and its selling points hold still until the conversation has played · in the app each speech arrives on its own, over nine seconds"
+                detail="put down at the party · he smiles, his thought is gone, and the party's card is up with its selling points turning every six seconds · his shoes are behind the card like the party's legs"
                 label="At the party"
                 number="02"
                 stage="surface"

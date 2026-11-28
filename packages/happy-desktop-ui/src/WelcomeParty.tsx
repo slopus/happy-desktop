@@ -21,7 +21,8 @@ import { welcomePartyFigures, type WelcomePartyFigureName } from "./welcomeParty
 export interface WelcomePartySlide {
     readonly id: string;
     readonly title: string;
-    readonly copy: string;
+    /** What stands under the title, a line per entry. */
+    readonly copy: readonly string[];
 }
 
 /** One of the two ways in: its card, its selling points, and the button that leaves. */
@@ -37,22 +38,14 @@ export interface WelcomePartySide {
     onAction(): void;
 }
 
-/** What is said in the room. Each array is one speech, a line per entry. */
+/** The lettering typed onto the picture. */
 export interface WelcomePartyStory {
-    /** What he thinks by the wall, before anyone has moved him. */
+    /** What he thinks by the wall, a line per entry. It goes once he is on his way over. */
     readonly thought: readonly string[];
     /** The nudge under that thought, and what the figure itself is called. */
     readonly hint: string;
-    /** What he says on the way over, before he is put down. */
-    readonly greeting: string;
-    /** What he says once he is there. */
-    readonly pitch: readonly string[];
-    /** The party's hello. */
-    readonly welcome: string;
-    /** What the party says back to his pitch. */
-    readonly reply: readonly string[];
-    /** His last word. */
-    readonly done: string;
+    /** The caption over the party. */
+    readonly party: string;
 }
 
 export interface WelcomePartyProps {
@@ -78,18 +71,17 @@ const ROOM_WIDTH = 1440;
 const ROOM_HEIGHT = 900;
 /** Where the room is split: the wall's 40% and the party's 60%. */
 const DIVIDER_X = 577;
-/** How far he walks, along the picture's own sloping floor line. */
-const WALK_X = 478;
-const WALK_Y = 38.8;
+/**
+ * How far he walks. He ends a step in front of the floor line, so his shoes
+ * are behind the party's card like everyone else's.
+ */
+const WALK_X = 350;
+const WALK_Y = 46;
 const WALKER_WIDTH = 168;
 /** How long one selling point stays up. */
 const ADVANCE_MS = 6000;
-/** The last line of the conversation lands 9.4s after he is put down, and gets a beat. */
-const STORY_MS = 12000;
-/** Past the divider he can see them, and smiles. */
+/** A little past halfway he can see them, and smiles. */
 const SMILE_AT = 0.55;
-/** Close enough to say hello, still in the air. */
-const GREETING_AT = 0.8;
 /** One slow rock from side to side for about every 200px he is carried. */
 const STRIDE = 32;
 
@@ -100,6 +92,12 @@ const STRIDE = 32;
 const FLOOR_PIECES = [0, 1, 2, 3, 4, 5] as const;
 /* The wall's straight top 144 pixels, stacked upward: enough sky for the narrowest window. */
 const WALL_RISES = [1, 2, 3, 4] as const;
+/*
+ * The same stretch stacked into the room's other wall. The picture cuts the
+ * right couple off at its edge, and that edge is inside the window, so they
+ * stand half behind this wall instead.
+ */
+const FAR_WALL_PIECES = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5] as const;
 
 /**
  * Keeps the room as large as the window allows. A ref callback rather than
@@ -131,16 +129,14 @@ function roomFit(element: HTMLDivElement) {
  * The card of the half he stands in is up, with its selling points and its
  * button. Pointing at the other half raises that card instead, which is only a
  * look: joining the party means carrying him there. He rocks a little while
- * carried, starts smiling once he is past the divider, says hello before he is
- * put down, and the conversation plays once he is. The party itself never
- * moves; the cards slide up in front of its legs the way the picture's edge
- * crops them.
+ * carried and starts smiling on the way, and his thought goes with the frown.
+ * The party itself never moves; the cards slide up in front of its legs the
+ * way the picture's edge crops them.
  *
- * The room is the picture's own 1440 × 900 composition, scaled as one piece to
- * the window and pinned to its bottom-right corner, where the picture is cut
- * off. The sky, the wall line and the wall's card run on past the room's left
- * and top edges, so a window of another shape shows more sky rather than an
- * edge.
+ * The room is a 1440 × 900 composition of the picture's figures, scaled as one
+ * piece to the window and pinned to its bottom-right corner. The sky, both
+ * wall lines and the wall's card run on past the room's left and top edges, so
+ * a window of another shape shows more sky rather than an edge.
  *
  * It is always the night sky, whatever appearance the window is on: the
  * figures are white paper cut out of the picture, and they only read on it.
@@ -156,8 +152,6 @@ export function WelcomeParty(props: WelcomePartyProps) {
     } | null>(null);
     const [hover, setHover] = useState<Side | null>(null);
     const [touched, setTouched] = useState(false);
-    /** How many times he has been put down at the party, and when that telling ends. */
-    const [story, setStory] = useState({ count: 0, endsAt: 0 });
     const room = useRef<HTMLDivElement>(null);
 
     const standing: Side = progress > 0.5 ? "cloud" : "local";
@@ -168,13 +162,10 @@ export function WelcomeParty(props: WelcomePartyProps) {
     const place = drag ? undefined : standing;
     const carried = drag ? progress * WALK_X : 0;
 
-    const settle = (from: number, to: 0 | 1) => {
+    const settle = (to: 0 | 1) => {
         setProgress(to);
         setDrag(null);
         setHover(null);
-        // Only arriving starts a telling; being put back down where he stood does not.
-        if (to === 1 && from <= 0.5)
-            setStory({ count: story.count + 1, endsAt: Date.now() + STORY_MS });
     };
 
     const sideAt = (clientX: number): Side | null => {
@@ -209,7 +200,7 @@ export function WelcomeParty(props: WelcomePartyProps) {
 
     const walkerPointerEnd = () => {
         if (!drag) return;
-        settle(drag.startProgress, progress > 0.5 ? 1 : 0);
+        settle(progress > 0.5 ? 1 : 0);
     };
 
     const walkerKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -218,7 +209,7 @@ export function WelcomeParty(props: WelcomePartyProps) {
         // Arrow keys would otherwise scroll whatever the room sits in.
         event.preventDefault();
         setTouched(true);
-        settle(progress, to);
+        settle(to);
     };
 
     const secretPress = (event: MouseEvent<HTMLDivElement>) => {
@@ -236,7 +227,6 @@ export function WelcomeParty(props: WelcomePartyProps) {
             data-appearance="dark"
             data-backdrop="sky"
             data-dragging={drag ? "" : undefined}
-            data-greeting={progress > GREETING_AT ? "" : undefined}
             data-happy-desktop-ui="welcome-party"
             data-place={place}
             data-raised={raised}
@@ -267,41 +257,48 @@ export function WelcomeParty(props: WelcomePartyProps) {
                         <Figure
                             key={rise}
                             crop={[83, 3, 3, 144]}
-                            left={129.6}
+                            left={179.6}
                             line
                             name="wall"
                             top={17.6 - rise * 172.8}
                         />
                     ))}
-                    <Figure left={129.6} line name="wall" top={16.4} />
+                    <Figure left={179.6} line name="wall" top={16.4} />
                     {/* The picture's wall stops at his elbow; its own lower stretch covers the gap he leaves. */}
                     <Figure
                         className="happy-welcome-party__wall-patch"
                         crop={[86, 250, 7, 110]}
-                        left={133.2}
+                        left={183.2}
                         line
                         name="wall"
                         top={194}
                     />
+                    {FAR_WALL_PIECES.map((piece) => (
+                        <Figure
+                            key={piece}
+                            crop={[83, 3, 3, 144]}
+                            left={1278}
+                            line
+                            name="wall"
+                            top={-150 + piece * 172.8}
+                        />
+                    ))}
                     {FLOOR_PIECES.map((piece) => (
                         <Figure
                             key={piece}
-                            left={297.6 + piece * 221.8}
+                            left={347.6 + piece * 221.8}
                             line
                             name="floor"
                             top={545.6 + piece * 18}
                         />
                     ))}
                     {/* The left couple is cut off by the picture's edge, so it stands behind the right couple, which hides that edge. */}
-                    <Figure flip left={765} name="couple2" top={515} />
-                    <Figure left={1083.6} name="couple1" top={178} />
+                    <Figure flip left={605} name="couple2" top={495} />
+                    <Figure left={923.6} name="couple1" top={158} />
                 </div>
 
-                <p className="happy-welcome-party__say" data-line="welcome">
-                    {props.story.welcome}
-                </p>
-                <p className="happy-welcome-party__say" data-line="reply">
-                    <Lines lines={props.story.reply} />
+                <p className="happy-welcome-party__say" data-line="party">
+                    {props.story.party}
                 </p>
 
                 <div
@@ -321,7 +318,7 @@ export function WelcomeParty(props: WelcomePartyProps) {
                     role="slider"
                     style={
                         {
-                            // Down the picture's own floor line, which slopes.
+                            // Down toward the party, a little steeper than the floor line.
                             "--happy-welcome-party-walk-x": `${(progress * WALK_X).toFixed(2)}px`,
                             "--happy-welcome-party-walk-y": `${(progress * WALK_Y).toFixed(2)}px`,
                             // Long, lazy strides, and only while he is carried.
@@ -350,15 +347,6 @@ export function WelcomeParty(props: WelcomePartyProps) {
                     <p aria-hidden="true" className="happy-welcome-party__say" data-line="hint">
                         {props.story.hint}
                     </p>
-                    <p className="happy-welcome-party__say" data-line="greeting">
-                        {props.story.greeting}
-                    </p>
-                    <p className="happy-welcome-party__say" data-line="pitch">
-                        <Lines lines={props.story.pitch} />
-                    </p>
-                    <p className="happy-welcome-party__say" data-line="done">
-                        {props.story.done}
-                    </p>
                 </div>
 
                 <div aria-hidden="true" className="happy-welcome-party__divider" />
@@ -366,18 +354,13 @@ export function WelcomeParty(props: WelcomePartyProps) {
                 <Card
                     content={props.local}
                     cycling={raised === "local" && !drag}
-                    holdUntil={0}
                     onFocus={() => setHover("local")}
                     raised={raised === "local"}
                     side="local"
                 />
                 <Card
-                    // A new telling starts the selling points over, behind the conversation.
-                    key={story.count}
                     content={props.cloud}
                     cycling={raised === "cloud" && !drag}
-                    // They hold still until the conversation at the party has played out.
-                    holdUntil={place === "cloud" ? story.endsAt : 0}
                     onFocus={() => setHover("cloud")}
                     raised={raised === "cloud"}
                     side="cloud"
@@ -387,11 +370,11 @@ export function WelcomeParty(props: WelcomePartyProps) {
     );
 }
 
-/** One speech, a line per entry. */
+/** Words set a line per entry. */
 function Lines(props: { readonly lines: readonly string[] }) {
     return props.lines.map((line, position) => (
-        // A speech's lines have no identity but their order, and never reorder.
-        <span key={position} className="happy-welcome-party__say-line">
+        // The lines have no identity but their order, and never reorder.
+        <span key={position} className="happy-welcome-party__line">
             {line}
         </span>
     ));
@@ -439,8 +422,6 @@ function Card(props: {
     readonly content: WelcomePartySide;
     /** Its selling points advance only while it is up and he is not being carried. */
     readonly cycling: boolean;
-    /** A time before which the first selling point stays put. */
-    readonly holdUntil: number;
     readonly raised: boolean;
     readonly side: Side;
     onFocus(): void;
@@ -458,16 +439,13 @@ function Card(props: {
     // eslint-disable-next-line happy-react/no-layout-effect -- the auto-advance timeout is an imperative browser resource with no declarative or event-driven equivalent
     useLayoutEffect(() => {
         if (!props.cycling || reducedMotion || count < 2) return;
-        const timer = globalThis.setTimeout(
-            () => {
-                setIndex((activeIndex + 1) % count);
-            },
-            Math.max(ADVANCE_MS, props.holdUntil - Date.now()),
-        );
+        const timer = globalThis.setTimeout(() => {
+            setIndex((activeIndex + 1) % count);
+        }, ADVANCE_MS);
         return () => {
             globalThis.clearTimeout(timer);
         };
-    }, [activeIndex, count, props.cycling, props.holdUntil, reducedMotion]);
+    }, [activeIndex, count, props.cycling, reducedMotion]);
 
     return (
         <section
@@ -513,7 +491,9 @@ function Card(props: {
                         data-active={position === activeIndex ? "" : undefined}
                     >
                         <h2 className="happy-welcome-party__slide-title">{slide.title}</h2>
-                        <p className="happy-welcome-party__slide-copy">{slide.copy}</p>
+                        <p className="happy-welcome-party__slide-copy">
+                            <Lines lines={slide.copy} />
+                        </p>
                     </div>
                 ))}
             </div>
