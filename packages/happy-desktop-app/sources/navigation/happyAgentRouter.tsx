@@ -529,10 +529,31 @@ const inboxRoute = createRoute({
  * One machine's published artifacts. The Happy Agent is in the address because
  * the catalog is that machine's, the way its inbox is.
  */
+/**
+ * One machine's artifacts. `type` narrows the list to one type on arrival, as
+ * an old Documents or TODOs address asks once those are artifacts; after
+ * that the list's own filter is the reader's.
+ */
 const artifactsRoute = createRoute({
     getParentRoute: () => workspaceRoute,
+    validateSearch: (search: Record<string, unknown>): { type?: ArtifactsSectionType } =>
+        search.type === "rich_document" || search.type === "todo" || search.type === "calendar"
+            ? { type: search.type }
+            : {},
+    loaderDeps: ({ search }) => ({ type: search.type }),
+    loader: ({ context, deps, params }) => {
+        if (deps.type === undefined) return;
+        context.happyAgents
+            .get()
+            .happyAgents.find((happyAgent) => happyAgent.id === params.happyAgentId)
+            ?.session?.artifacts?.catalog()
+            .filterTypeUpdate(deps.type);
+    },
     path: "/artifacts/$happyAgentId",
 });
+
+/** The artifact types an old Surface section's address narrows the artifacts to. */
+type ArtifactsSectionType = "rich_document" | "todo" | "calendar";
 
 /**
  * One machine's feed for the reader. The Happy Agent is in the address because
@@ -884,6 +905,38 @@ function SurfaceMigratedLeave(props: {
     ) : null;
 }
 
+/**
+ * Leaves a Documents or TODOs section for the artifacts of that type, once
+ * the Happy Agent has said it keeps documents and todo lists as artifacts:
+ * the section's Surfaces are artifacts there, and it lists none.
+ */
+function SurfaceSectionLeave(props: {
+    readonly happyAgents: AppHappyAgentDirectoryStore;
+    readonly happyAgentId: string;
+    readonly section: "documents" | "todos";
+}) {
+    const directory = useSyncExternalStore(
+        props.happyAgents.subscribe,
+        props.happyAgents.get,
+        props.happyAgents.get,
+    );
+    const session = directory.happyAgents.find((entry) => entry.id === props.happyAgentId)?.session;
+    const artifacts = session?.artifacts?.catalog() ?? happyAgentArtifactCatalogStoreNoop;
+    const collaborative = useSyncExternalStore(
+        artifacts.subscribe,
+        () => artifacts.get().collaborative,
+        () => artifacts.get().collaborative,
+    );
+    return collaborative ? (
+        <Navigate
+            params={{ happyAgentId: props.happyAgentId }}
+            replace
+            search={{ type: props.section === "documents" ? "rich_document" : "todo" }}
+            to="/artifacts/$happyAgentId"
+        />
+    ) : null;
+}
+
 /** Whether a catalog that has been read holds no Surface by this id, nor one being made. */
 function surfaceAbsent(catalog: HappyAgentSurfaceCatalogSnapshot, surfaceId: string): boolean {
     return (
@@ -1181,6 +1234,13 @@ function HappyAgentWorkspaceLayout() {
                 <PipelinesOffLeave
                     happyAgentId={params.happyAgentId ?? happyAgentDefaultId(context)}
                     happyAgents={context.happyAgents}
+                />
+            ) : null}
+            {shows.surfaceSection ? (
+                <SurfaceSectionLeave
+                    happyAgentId={params.happyAgentId ?? happyAgentDefaultId(context)}
+                    happyAgents={context.happyAgents}
+                    section={shows.surfaceSection}
                 />
             ) : null}
             {shows.surface && params.surfaceId !== undefined ? (
