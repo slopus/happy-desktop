@@ -51,7 +51,7 @@
     transition: transform var(--happy-repository-glide);
 }
 
-.happy-repository-stack__tile > .happy-repository-stack__photo {
+.happy-repository-stack__tile > * {
     box-shadow: 0 0 0 2px var(--surface);
 }
 

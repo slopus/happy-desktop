@@ -31,6 +31,12 @@ export interface RepositoryStackEntry {
 export interface RepositoryStackProps {
     /** In the order the task took them up; the first is drawn in front. */
     readonly repositories: readonly RepositoryStackEntry[];
+    /**
+     * A face drawn in front of the repositories, such as the owner of the task
+     * whose row this is: the row keeps saying whose it is, and its
+     * repositories pile behind. It is counted in the pile, never in the list.
+     */
+    readonly lead?: ReactNode;
     readonly className?: string;
     readonly "data-testid"?: string;
     /** Holds the pile fanned and its list open without hover or focus, so a fixture can show it. */
@@ -79,6 +85,11 @@ function face(entry: RepositoryStackEntry, className: string) {
  * naming every repository with its photo and where it is checked out, so they
  * can be skimmed without opening anything.
  *
+ * A row with a face of its own, such as a task wearing its owner's, keeps it
+ * in front as the `lead`, and its repositories pile behind it by the same
+ * rules: one repository is the tile behind the face, and more are counted on
+ * the pill.
+ *
  * The pile is exactly the row's 20px lane whatever it holds, so the names down
  * the column stay where they are, and nothing is drawn in the lane's corners,
  * where the row's unread dot and folded count go. The fan is a transform and
@@ -90,7 +101,15 @@ export function RepositoryStack(props: RepositoryStackProps) {
     const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const overlayHost = useContext(WindowOverlayHostContext);
     const repositories = props.repositories;
-    const several = repositories.length > 1;
+    // What the pile draws, in front first: the lead, then the repositories.
+    const faces = [
+        ...(props.lead === undefined ? [] : [{ key: "lead", node: props.lead }]),
+        ...repositories.map((entry) => ({
+            key: entry.id,
+            node: face(entry, "happy-repository-stack__photo"),
+        })),
+    ];
+    const several = faces.length > 1;
     const listSoon = (element: HTMLElement) => {
         clearTimeout(timer.current);
         timer.current = setTimeout(() => {
@@ -160,9 +179,9 @@ export function RepositoryStack(props: RepositoryStackProps) {
             </WindowOverlay>
         );
     // Two are both drawn; past two, the first is drawn with a count of the rest.
-    const more = repositories.length > 2 ? repositories.length - 1 : 0;
-    const front = repositories[0]!;
-    const back = repositories[1];
+    const more = faces.length > 2 ? faces.length - 1 : 0;
+    const front = faces[0]!;
+    const back = faces[1];
     const tile = (slot: 0 | 1, content: ReactNode, key: string) => (
         <span
             className="happy-repository-stack__tile"
@@ -195,14 +214,10 @@ export function RepositoryStack(props: RepositoryStackProps) {
             role="img"
         >
             {!several ? (
-                <span className="happy-repository-stack__single">
-                    {face(front, "happy-repository-stack__photo")}
-                </span>
+                <span className="happy-repository-stack__single">{front.node}</span>
             ) : more > 0 ? (
                 <>
-                    <span className="happy-repository-stack__lead">
-                        {face(front, "happy-repository-stack__photo")}
-                    </span>
+                    <span className="happy-repository-stack__lead">{front.node}</span>
                     <span
                         aria-hidden="true"
                         className="happy-repository-stack__more"
@@ -213,8 +228,8 @@ export function RepositoryStack(props: RepositoryStackProps) {
                 </>
             ) : (
                 <>
-                    {tile(0, face(front, "happy-repository-stack__photo"), front.id)}
-                    {tile(1, face(back!, "happy-repository-stack__photo"), back!.id)}
+                    {tile(0, front.node, front.key)}
+                    {tile(1, back!.node, back!.key)}
                 </>
             )}
             {listPane}

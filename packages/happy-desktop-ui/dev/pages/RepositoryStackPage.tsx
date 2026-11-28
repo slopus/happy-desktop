@@ -85,16 +85,35 @@ const SECTIONS: readonly SidebarSection[] = [
         id: "tasks",
         label: "Tasks",
         items: [
-            { id: "t1", kind: "project", label: "Fix release notes", repositories: ONE },
-            { id: "t2", kind: "project", label: "Repo photos everywhere", repositories: TWO },
+            {
+                id: "t1",
+                kind: "project",
+                label: "Fix release notes",
+                placeholderSeed: "t1",
+                repositories: ONE,
+            },
+            {
+                id: "t2",
+                kind: "project",
+                label: "Repo photos everywhere",
+                placeholderSeed: "t2",
+                repositories: TWO,
+            },
             {
                 id: "t3",
                 kind: "project",
                 label: "Cluster migration",
+                placeholderSeed: "t3",
                 repositories: FIVE,
                 unread: true,
             },
-            { id: "t4", kind: "project", label: "Rotate infra keys", repositories: NO_PHOTO },
+            {
+                id: "t4",
+                kind: "project",
+                label: "Rotate infra keys",
+                placeholderSeed: "t4",
+                repositories: NO_PHOTO,
+            },
             {
                 id: "t5",
                 kind: "project",
@@ -125,7 +144,7 @@ export function RepositoryStackPage() {
         <OverlayLane>
             <ComponentPage
                 number={componentNumber}
-                summary="The repositories a task works in, in its sidebar row. One repository wears its photo; two pile up, first in front; more wear the first photo with a +N pill on its corner counting the rest. Resting on a pile fans it out with a list of every repository — photo, name, and where it is checked out. A repository without a photo wears the placeholder its id picks. The 20px lane never changes with what is in it."
+                summary="The repositories a task works in, in its sidebar row. One repository wears its photo; two pile up, first in front; more wear the first photo with a +N pill on its corner counting the rest. Resting on a pile fans it out with a list of every repository — photo, name, and where it is checked out. A repository without a photo wears the placeholder its id picks. A row with a face of its own, such as a task wearing its owner's, keeps it in front and piles its repositories behind. The 20px lane never changes with what is in it."
                 title="RepositoryStack"
                 width={1040}
             >
@@ -169,7 +188,7 @@ export function RepositoryStackPage() {
                 </Specimen>
 
                 <Specimen
-                    detail="A bot keeps its own face and its scoped subtask wears its repository; tasks with one repository, two, five (unread), one without a photo, and none. Rest on a pile to list it."
+                    detail="A bot keeps its own face and its scoped subtask wears its repository; each task keeps its owner's face in front with its repositories behind: one repository, two, five (unread), one without a photo, and none. Rest on a pile to list it."
                     label="In the sidebar"
                     number="03"
                     stage="chrome"

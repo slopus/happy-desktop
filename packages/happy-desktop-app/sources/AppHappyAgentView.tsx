@@ -1373,9 +1373,8 @@ export function botCreatingSidebarItem(
  * owns wears the placeholder its own id picks, so it survives every rename
  * (`taskFace`).
  *
- * On Happy Cloud a task that works in repositories wears their photos
- * instead: one repository's photo for a task scoped to it, or all of them
- * piled for a task working across several (`RepositoryStack`).
+ * On Happy Cloud a task that works in repositories keeps its owner's face in
+ * front and piles their photos behind it (`RepositoryStack`).
  *
  * The trailing control leaves the task. Leaving is the reader's own act on
  * their own list and loses nothing — the task carries on for everyone else and

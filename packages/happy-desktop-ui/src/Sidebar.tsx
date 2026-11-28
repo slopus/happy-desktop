@@ -103,9 +103,10 @@ export type SidebarItem = {
         placeholderSeed?: string;
     }[];
     /**
-     * The repositories a task row works in, worn as its identity in place of
-     * its own face: one repository's photo, or several piled, which fan out
-     * into a list of them when the pointer rests on the pile.
+     * The repositories a row works in, piled in its identity lane: behind the
+     * row's own face for a `person`/`agent`/`project` row, such as a task
+     * wearing its owner's, or on their own for a row with no face. The pile
+     * fans out into a list of them when the pointer rests on it.
      */
     repositories?: readonly RepositoryStackEntry[];
     /** The row's glyph. A `person`/`agent`/`project` row paints it inside the avatar tile. */
@@ -2397,7 +2398,16 @@ function SidebarRow({
                     ) : activityLeading() ? (
                         activityMark()
                     ) : item().repositories?.length ? (
-                        <RepositoryStack repositories={item().repositories!} />
+                        <RepositoryStack
+                            lead={
+                                item().kind === "person" ||
+                                item().kind === "agent" ||
+                                item().kind === "project"
+                                    ? identityMark()
+                                    : undefined
+                            }
+                            repositories={item().repositories!}
+                        />
                     ) : item().contextAvatars?.length ? (
                         item().contextAvatars?.map((avatar) => (
                             <span
