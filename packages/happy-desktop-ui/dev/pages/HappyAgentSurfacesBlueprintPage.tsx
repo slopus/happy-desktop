@@ -21,7 +21,7 @@ import { happyAgentComposerModelControlProps } from "../../src/happyAgentCompose
 import { HappyAgentSurfaceChatPanel } from "../../src/pages/surfaces/HappyAgentSurfaceChatPanel";
 import { EmptyState } from "../../src/EmptyState";
 import type { MenuItem } from "../../src/Menu";
-import { Sidebar, type SidebarItem, type SidebarReorder } from "../../src/Sidebar";
+import { Sidebar, type SidebarItem } from "../../src/Sidebar";
 import { DocumentSlashMenu, documentSlashMenuItems } from "../../src/DocumentEditorMenus";
 import { HappyAgentDocumentSurfacePage } from "../../src/pages/surfaces/HappyAgentDocumentSurfacePage";
 import { HappyAgentSurfaceCreateDialog } from "../../src/pages/surfaces/HappyAgentSurfaceCreateDialog";
@@ -30,17 +30,11 @@ import {
     type HappyAgentSurfaceChatToggle,
     type HappyAgentSurfaceWidthToggle,
 } from "../../src/pages/surfaces/HappyAgentSurfaceHeader";
-import {
-    HappyAgentSurfaceReferencePage,
-    type HappyAgentSurfaceReferenceView,
-} from "../../src/pages/surfaces/HappyAgentSurfaceReferencePage";
+import { HappyAgentSurfaceReferencePage } from "../../src/pages/surfaces/HappyAgentSurfaceReferencePage";
 import { HappyAgentSurfaceNotMadePage } from "../../src/pages/surfaces/HappyAgentSurfaceNotMadePage";
 import { HappyAgentSurfaceUnsupportedPage } from "../../src/pages/surfaces/HappyAgentSurfaceUnsupportedPage";
 import { HappyAgentTodoSurfacePage } from "../../src/pages/surfaces/HappyAgentTodoSurfacePage";
-import {
-    surfaceSidebarMark,
-    type HappyAgentSurfaceView,
-} from "../../src/pages/surfaces/surfacePresentation";
+import type { HappyAgentSurfaceView } from "../../src/pages/surfaces/surfacePresentation";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 import { documentDocFromMarkdown, useDocumentAlone, useDocumentPair } from "./documentFixtures";
 import { happyAgentMenus } from "./happyAgentChatFixtures";
@@ -549,107 +543,13 @@ function TrafficLights() {
     );
 }
 
-interface MockSurface {
-    readonly id: string;
-    readonly joined: boolean;
-    readonly view: HappyAgentSurfaceView;
-    /** An artifact, bot, or task kept among the Surfaces: what it points at. */
-    readonly reference?: MockReference;
-}
-
 /**
- * What an artifact, bot, or task Surface points at here: the row it opens
- * when it can be opened, and the face that row wears.
+ * The Surfaces the mock window can show: the chat a link opened, and the
+ * ones made with + beside the collapse control. None of them is a row.
  */
-interface MockReference {
-    readonly view: HappyAgentSurfaceReferenceView;
-    readonly face: Pick<SidebarItem, "archived" | "icon" | "imageUrl" | "initials" | "tint">;
-    /** The row in Artifacts, Bots, or Tasks it opens; absent when it cannot be opened. */
-    readonly opens?: string;
-}
-
-function reference(
-    id: string,
-    name: string,
-    kind: "artifact" | "bot" | "task",
-    mock: MockReference,
-): MockSurface {
-    return {
-        id,
-        joined: true,
-        reference: mock,
-        view: { name, type: { kind }, members: MEMBERS.slice(0, 2) },
-    };
-}
-
-/**
- * The reader's Surfaces: a chat, a vault, a system monitor, and what they
- * pinned with "Add to sidebar" — a bot, an artifact, and a task. Documents,
- * todo lists, and calendars are artifacts, so none is listed here.
- */
-const SURFACES: readonly MockSurface[] = [
-    { id: "weekend", joined: true, view: MESSAGES_SURFACE },
-    { id: "studio", joined: true, view: STUDIO },
-    {
-        id: "build-machine",
-        joined: true,
-        view: { name: "Build machine", type: { kind: "system_monitor" }, members: [] },
-    },
-    reference("ref-chief", "Chief of Staff", "bot", {
-        face: { initials: "CS" },
-        opens: "chief",
-        view: { phase: "available", kind: "bot", name: "Chief of Staff", action: "open" },
-    }),
-    { id: "launch", joined: true, view: KANBAN },
-    reference("ref-spec", "Launch spec", "artifact", {
-        face: surfaceSidebarMark({ kind: "artifact" }),
-        opens: "artifacts",
-        view: { phase: "available", kind: "artifact", name: "Launch spec", action: "open" },
-    }),
-    reference("ref-onboarding", "Rewrite onboarding guide", "task", {
-        face: surfaceSidebarMark({ kind: "task" }),
-        opens: "task-docs",
-        view: {
-            phase: "available",
-            kind: "task",
-            name: "Rewrite onboarding guide",
-            action: "open",
-        },
-    }),
-    // Deleted since it was kept: its label and the artifact glyph, dimmed, and a quiet page.
-    reference("ref-pricing", "Old pricing page", "artifact", {
-        face: { ...surfaceSidebarMark({ kind: "artifact" }), archived: true },
-        view: { phase: "unavailable", kind: "artifact" },
-    }),
-    // Not joined, so found only through ⌘K.
-    {
-        id: "retro",
-        joined: false,
-        view: { name: "Retro notes", type: { kind: "unsupported", type: "board" }, members: [] },
-    },
-];
-
-/** A Surface's row, as the app lists it. */
-function surfaceItem(surface: MockSurface, fixed: boolean): SidebarItem {
-    return {
-        id: surface.id,
-        kind: "project",
-        label: surface.view.name,
-        ...(surface.reference
-            ? surface.reference.face
-            : surface.view.image
-              ? { imageUrl: surface.view.image.url }
-              : surfaceSidebarMark(surface.view.type)),
-        ...(fixed ? { reorderable: false } : {}),
-        action: surface.joined
-            ? {
-                  icon: "close" as const,
-                  label: `Leave ${surface.view.name}`,
-                  reveal: "hover" as const,
-              }
-            : { icon: "plus" as const, label: `Join ${surface.view.name}` },
-    };
-}
+const SURFACES: ReadonlyMap<string, HappyAgentSurfaceView> = new Map([
+    ["weekend", MESSAGES_SURFACE],
+]);
 
 /** What the sidebar's + makes; documents, todo lists, and calendars are made on the Artifacts page. */
 const CREATE_OFFERS = ["system_monitor", "chat", "vault"] as const;
@@ -715,36 +615,23 @@ function MockTarget(props: { readonly item: SidebarItem }) {
 }
 
 /**
- * The window as the app composes it: Activity and Artifacts head the
- * sidebar's first, unheaded group and never move; the reader's Surfaces
- * follow and are dragged among themselves. The + beside the collapse control
- * makes a chat, a vault, or a system monitor. An artifact, bot, or task kept
- * among the Surfaces opens what it points at.
+ * The window as the app composes it: Activity and Artifacts are the
+ * sidebar's first, unheaded group, alone, and never move. A chat, a vault, or
+ * a system monitor has no row: one opens from a link or ⌘K, as Weekend trip
+ * is open here, and one made with + beside the collapse control opens at
+ * once.
  */
 function MockWindow(props: {
     /** Opens the open Surface's shared chat beside it. */
     readonly initialChat?: boolean;
-    /** The Surface open at first, Weekend plans unless another is named. */
-    readonly initialSelected?: string;
 }) {
     const [surfaces, setSurfaces] = useState(SURFACES);
     const [chatOpen, setChatOpen] = useState(props.initialChat ?? false);
     const chat = { open: chatOpen, onToggle: () => setChatOpen(!chatOpen) };
-    const [selected, setSelected] = useState(props.initialSelected ?? "weekend");
+    const [selected, setSelected] = useState("weekend");
     const [creating, setCreating] = useState<(typeof CREATE_OFFERS)[number]>();
-    const joined = surfaces.filter((surface) => surface.joined);
-    const open = surfaces.find((surface) => surface.id === selected);
-    const target = [ARTIFACTS, ...BOTS, ...TASKS].find((item) => item.id === selected);
-    const reorder = (_section: string, move: SidebarReorder) => {
-        const moved = surfaces.find((surface) => surface.id === move.id);
-        if (!moved) return;
-        const rest = surfaces.filter((surface) => surface !== moved);
-        const at =
-            move.afterId === null
-                ? 0
-                : rest.findIndex((surface) => surface.id === move.afterId) + 1;
-        setSurfaces([...rest.slice(0, at), moved, ...rest.slice(at)]);
-    };
+    const open = surfaces.get(selected);
+    const target = [ACTIVITY, ARTIFACTS, ...BOTS, ...TASKS].find((item) => item.id === selected);
     return (
         <div style={{ display: "flex", height: "100%", position: "relative", width: "100%" }}>
             <AppShell
@@ -761,21 +648,13 @@ function MockWindow(props: {
                             if (offer) setCreating(offer);
                         }}
                         onItemAction={noop}
-                        onItemReorder={reorder}
-                        onItemSelect={(id) => {
-                            // A kept artifact, bot, or task opens what it points at.
-                            const surface = surfaces.find((entry) => entry.id === id);
-                            setSelected(surface?.reference?.opens ?? id);
-                        }}
+                        onItemReorder={noop}
+                        onItemSelect={setSelected}
                         onSectionAction={noop}
                         sections={[
                             {
                                 id: "top",
-                                items: [
-                                    ACTIVITY,
-                                    ARTIFACTS,
-                                    ...joined.map((surface) => surfaceItem(surface, false)),
-                                ],
+                                items: [ACTIVITY, ARTIFACTS],
                             },
                             {
                                 action: {
@@ -820,11 +699,11 @@ function MockWindow(props: {
                             <HappyAgentSurfaceChatPanel
                                 onClose={() => setChatOpen(false)}
                                 state={{ phase: "open" }}
-                                surfaceName={open.view.name}
+                                surfaceName={open.name}
                             >
                                 <MockChat
-                                    entries={open.id === "weekend" ? WEEKEND_CHAT : []}
-                                    surfaceName={open.view.name}
+                                    entries={selected === "weekend" ? WEEKEND_CHAT : []}
+                                    surfaceName={open.name}
                                 />
                             </HappyAgentSurfaceChatPanel>
                         ) : undefined
@@ -832,23 +711,16 @@ function MockWindow(props: {
                     panelDefaultWidth={420}
                     panelResizable
                 >
-                    {open?.view.type.kind === "chat" ? (
+                    {open?.type.kind === "chat" ? (
                         <LiveMessagesPage
                             chat={chat}
-                            {...(open.id === "weekend"
+                            {...(selected === "weekend"
                                 ? {}
                                 : { initial: { ...MESSAGES_SNAPSHOT, messages: [] } })}
-                            key={open.id}
-                        />
-                    ) : open?.reference ? (
-                        <HappyAgentSurfaceReferencePage
-                            {...(open.reference.view.phase === "unavailable" ? {} : { chat })}
-                            onOpen={noop}
-                            reference={open.reference.view}
-                            surface={open.view}
+                            key={selected}
                         />
                     ) : open ? (
-                        <HappyAgentSurfaceUnsupportedPage surface={open.view} />
+                        <HappyAgentSurfaceUnsupportedPage surface={open} />
                     ) : target ? (
                         <MockTarget item={target} />
                     ) : null}
@@ -860,19 +732,14 @@ function MockWindow(props: {
                     kind={creating}
                     onClose={() => setCreating(undefined)}
                     onSubmit={(input) => {
-                        const id = `made-${String(surfaces.length)}`;
-                        setSurfaces([
-                            ...surfaces,
-                            {
-                                id,
-                                joined: true,
-                                view: {
-                                    name: input.name,
-                                    type: { kind: creating },
-                                    members: MEMBERS.slice(0, 1),
-                                },
-                            },
-                        ]);
+                        const id = `made-${String(surfaces.size)}`;
+                        setSurfaces(
+                            new Map(surfaces).set(id, {
+                                name: input.name,
+                                type: { kind: creating },
+                                members: MEMBERS.slice(0, 1),
+                            }),
+                        );
                         setCreating(undefined);
                         setSelected(id);
                     }}
@@ -980,7 +847,7 @@ export function HappyAgentSurfacesBlueprintPage() {
             title="HappyAgentSurfaces"
         >
             <FullScreenSpecimen
-                detail="Live, in the window. Activity and Artifacts head the first group and never move, with no New row under them; documents, todo lists, and calendars are artifacts and are made there. Then the reader's Surfaces — a chat, a vault, a system monitor — and what they pinned with Add to sidebar: Chief of Staff, Launch spec, and Rewrite onboarding guide are a bot, an artifact, and a task, wearing their own faces and opening where they always open; Old pricing page was deleted since. Drag a Surface among the others. + beside the collapse control makes a system monitor, a chat, or a vault; ⌘K finds the rest."
+                detail="Live, in the window. Activity and Artifacts are the first group, alone, and never move; documents, todo lists, and calendars are artifacts and are made there. Chats, vaults, and system monitors have no rows: Weekend trip is open here as a link or ⌘K opens it. + beside the collapse control makes a system monitor, a chat, or a vault, which opens at once."
                 label="Window"
                 number="00"
                 screen="00-window-1100x760"
@@ -1380,7 +1247,7 @@ export function HappyAgentSurfacesBlueprintPage() {
                 screen="11-chat-window-1100x760"
                 window={{ width: 1100, height: 760 }}
             >
-                <MockWindow initialChat initialSelected="weekend" />
+                <MockWindow initialChat />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen

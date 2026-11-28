@@ -669,19 +669,6 @@ function windowFrame(children: ReactNode) {
     );
 }
 
-/** The markdown viewer with Add to Surfaces held here, so the toggle can be tried. */
-function LiveSurfaceToggleViewer() {
-    const [added, setAdded] = useState(false);
-    return (
-        <HappyAgentArtifactViewer
-            {...viewerHandlers}
-            labels={labels}
-            surface={{ added, onToggle: () => setAdded(!added) }}
-            viewer={launchViewer}
-        />
-    );
-}
-
 /** The launch post opened on its diff, with Diff / Latest held here so it can be switched. */
 function LiveMarkdownDiffViewer(props: { tab?: boolean }) {
     const [markdownView, setMarkdownView] = useState<HappyAgentArtifactMarkdownView>("diff");
@@ -838,13 +825,17 @@ export function HappyAgentArtifactsBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="Markdown read as a document; its own picture is shown from the same version, and a link to one of its files saves that file. The history stays folded away until History is pressed. Add to sidebar keeps it in the reader's sidebar; pressed, it takes it out again."
+                detail="Markdown read as a document; its own picture is shown from the same version, and a link to one of its files saves that file. The history stays folded away until History is pressed."
                 label="Viewer · markdown"
                 screen="06-markdown-1100x760"
                 window={{ width: 1100, height: 760 }}
                 number="06"
             >
-                <LiveSurfaceToggleViewer />
+                <HappyAgentArtifactViewer
+                    {...viewerHandlers}
+                    labels={labels}
+                    viewer={launchViewer}
+                />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen

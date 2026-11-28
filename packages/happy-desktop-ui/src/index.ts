@@ -1055,7 +1055,6 @@ export {
     SurfaceAvatar,
     SurfaceMemberStack,
     surfaceMembersText,
-    surfaceSidebarMark,
     surfaceTypeIcon,
     surfaceTypeLabel,
     type HappyAgentSurfaceMemberView,

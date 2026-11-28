@@ -175,7 +175,7 @@ const SURFACE_CATALOG_STORE = {
     [Symbol.dispose]: () => undefined,
 } as unknown as HappyAgentSurfaceCatalogStore;
 
-/** A joined Surface, so the first group holds every kind of row it can. */
+/** A joined Surface, which the first group still does not list. */
 const SURFACES = {
     catalog: () => SURFACE_CATALOG_STORE,
     support: () => happyAgentSurfaceSupportStoreNone,
@@ -301,7 +301,7 @@ it("puts Chief of Staff first and Joy second in the owner's untitled bot section
     expect(onChatSelect).toHaveBeenLastCalledWith("local", "ws_writer", "ses_writer");
 });
 
-it("closes the main group with the shared bot, after Pipelines and Surfaces", () => {
+it("closes the main group with the shared bot, after Pipelines; a joined Surface has no row", () => {
     const shared = bot("lobby", "Lobby", { kind: "shared" });
     const { container } = view([CHIEF_SHARED, WRITER, shared], {
         happyCloud: true,
@@ -311,7 +311,6 @@ it("closes the main group with the shared bot, after Pipelines and Surfaces", ()
         "feed",
         "artifacts",
         "pipelines",
-        "local/surface:srf_plan",
         "local/ws_lobby",
     ]);
 });

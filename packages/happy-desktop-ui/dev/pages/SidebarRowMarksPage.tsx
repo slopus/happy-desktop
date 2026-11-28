@@ -1,7 +1,5 @@
-import type { HappyAgentSurfaceType } from "happy-desktop-state";
-import { Sidebar, type SidebarItem, type SidebarSection } from "../../src/Sidebar";
+import { Sidebar, type SidebarSection } from "../../src/Sidebar";
 import { ThemeScope } from "../../src/ThemeScope";
-import { surfaceSidebarMark } from "../../src/pages/surfaces/surfacePresentation";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -9,28 +7,17 @@ export const componentNumber = "P-030";
 
 const noop = () => undefined;
 
-/** A Surface's row as the app lists it, by type alone. */
-function surface(id: string, label: string, type: HappyAgentSurfaceType): SidebarItem {
-    return { id, kind: "project", label, ...surfaceSidebarMark(type) };
-}
-
 /**
  * Every fixed and typed row the app's sidebar draws, in the app's order:
- * Artifacts and Feed head the first group, the reader's Surfaces follow, one
- * of each type, then Bots, Tasks, and Projects with the home project.
+ * Activity and Artifacts are the first group, then Bots, Tasks, and Projects
+ * with the home project.
  */
 const SECTIONS: readonly SidebarSection[] = [
     {
         id: "top",
         items: [
-            { icon: "doc", id: "artifacts", kind: "project", label: "Artifacts", tint: "purple" },
             { icon: "feed", id: "feed", kind: "project", label: "Activity", tint: "red" },
-            surface("vault", "Studio", { kind: "vault" }),
-            surface("monitor", "Build machine", { kind: "system_monitor" }),
-            surface("chat", "Weekend plans", { kind: "chat" }),
-            surface("artifact", "Launch spec", { kind: "artifact" }),
-            surface("task", "Rewrite onboarding guide", { kind: "task" }),
-            surface("unsupported", "Retro board", { kind: "unsupported", type: "board" }),
+            { icon: "doc", id: "artifacts", kind: "project", label: "Artifacts", tint: "purple" },
         ],
     },
     {

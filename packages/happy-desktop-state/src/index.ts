@@ -126,8 +126,6 @@ export type {
 export * from "./surfaces/surfaceTypes.js";
 export {
     happyAgentSurfaceCatalogStoreNoop,
-    happyAgentSurfaceReferenceFind,
-    type HappyAgentSurfaceReference,
     type HappyAgentSurfaceCatalogSnapshot,
     type HappyAgentSurfaceCatalogStore,
     type HappyAgentSurfaceChatActivity,

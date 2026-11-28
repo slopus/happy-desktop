@@ -197,9 +197,7 @@ import {
     happyAgentSurfaceCatalogStoreNoop,
     happyAgentSurfaceSupportStoreNone,
     calendarTimeZones,
-    happyAgentSurfaceReferenceFind,
     happyAgentSurfaceChatSupported,
-    type HappyAgentSurfaceReference,
     happyAgentArtifactNames,
     happyAgentArtifactSourceLabel,
     commandPaletteStoreNoop,
@@ -230,7 +228,6 @@ import {
     type HappyAgentSurface,
     type HappyAgentSurfaceCatalogSnapshot,
     type HappyAgentSurfaceCatalogStore,
-    type HappyAgentSurfaceChatActivity,
     type HappyAgentSurfaceCreateKind,
     type HappyAgentSurfaceSupportSnapshot,
     type HappyAgentSurfaceId,
@@ -333,7 +330,6 @@ import {
     HappyAgentVaultSurfacePage,
     type HappyAgentDocumentSurfaceContent,
     type DocumentEditorUser,
-    surfaceSidebarMark,
     type HappyAgentSurfaceMemberView,
     type HappyAgentSurfaceView,
     HappyAgentProjectSettingsDialog,
@@ -1599,17 +1595,13 @@ const ROW_MENU_HIDE = "hide";
 /** The Bots heading's menu of hidden bots: one row per bot, and one for all of them. */
 const BOTS_MENU_SHOW_PREFIX = "show:";
 const BOTS_MENU_SHOW_ALL = "show-all";
-const ROW_MENU_SURFACE_ADD = "surface-add";
-const ROW_MENU_SURFACE_REMOVE = "surface-remove";
 /** Puts the bot, task, or session a row or tab stands for on the clipboard, as its share link. */
 const MENU_AGENT_LINK_COPY = "agent-link-copy";
-/** Puts the artifact a row stands for on the clipboard, as its share link. */
-const MENU_ARTIFACT_LINK_COPY = "artifact-link-copy";
 
 /**
  * The link someone with access to the same thing is given to open it: the
- * instance link `happy://<instanceId>/agents/<agentId>`, or
- * `.../artifacts/<artifactId>`, carried by a link.happy.page share link that
+ * instance link `happy://<instanceId>/agents/<agentId>`, carried by a
+ * link.happy.page share link that
  * says what an agent is. A daemon that reports no instance has no link that
  * leaves the app, so it is offered nothing.
  */
@@ -1628,10 +1620,6 @@ function agentLink(
     noun: AgentNoun,
 ): string | undefined {
     return shareLink(instanceId, `happy://agents/${agentId}`, noun);
-}
-
-function artifactLink(instanceId: string | undefined, artifactId: string): string | undefined {
-    return shareLink(instanceId, `happy://artifacts/${artifactId}`);
 }
 
 /**
@@ -1661,15 +1649,6 @@ function agentNounOf(
 
 function agentLinkCopyMenuItem(noun: AgentNoun): MenuItem {
     return { kind: "item", id: MENU_AGENT_LINK_COPY, label: `Copy link to ${noun}`, icon: "link" };
-}
-
-function artifactLinkCopyMenuItem(): MenuItem {
-    return {
-        kind: "item",
-        id: MENU_ARTIFACT_LINK_COPY,
-        label: "Copy link to artifact",
-        icon: "link",
-    };
 }
 
 /**
@@ -3030,16 +3009,6 @@ function happyAgentTaskCreateSupported(happyAgent: AppHappyAgentEntry): boolean 
     return happyAgentVersionAtLeast(happyAgent.version, HAPPY_AGENT_TASK_CREATE_VERSION);
 }
 
-/**
- * A Surface's row is addressed inside its Happy Agent like every other row,
- * and marked so it can never be read as a workspace's.
- */
-const SURFACE_ROW_PREFIX = "surface:";
-
-function surfaceRowId(surfaceId: string): string {
-    return `${SURFACE_ROW_PREFIX}${surfaceId}`;
-}
-
 /** What the sidebar heading's + offers to make, in the order it lists them. */
 const SURFACE_CREATE_OFFERS: readonly {
     readonly kind: HappyAgentSurfaceCreateKind;
@@ -3079,13 +3048,6 @@ export function documentUserOf(catalog: HappyAgentSurfaceCatalogSnapshot): Docum
     let hash = 0;
     for (const character of userId ?? "") hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
     return { name: person?.name ?? "Someone", tone: PERSON_TONES[hash % PERSON_TONES.length]! };
-}
-
-/** The Surface a row id names, or nothing for any other row. */
-function surfaceRowParse(rowId: string): HappyAgentSurfaceId | undefined {
-    return rowId.startsWith(SURFACE_ROW_PREFIX)
-        ? (rowId.slice(SURFACE_ROW_PREFIX.length) as HappyAgentSurfaceId)
-        : undefined;
 }
 
 /**
@@ -3132,50 +3094,7 @@ function surfaceViewOf(
     };
 }
 
-/**
- * A Surface's row: its own name and picture whatever its type, with Leave on
- * one the reader joined and Join on one a search found. A joined Surface
- * whose shared chat is busy says so the way a chat's row does, wherever the
- * reader is.
- */
-function surfaceSidebarItem(
-    happyAgentId: string,
-    surface: HappyAgentSurface,
-    places: SurfacePlaces,
-    joined: boolean,
-    offline: boolean,
-    live?: {
-        readonly chatActivity: ReadonlyMap<HappyAgentSurfaceId, HappyAgentSurfaceChatActivity>;
-        readonly labelShimmer: boolean;
-    },
-): SidebarItem {
-    const chatActivity = joined ? live?.chatActivity.get(surface.id) : undefined;
-    const label = surfaceLabel(surface);
-    return {
-        id: happyAgentItemId(happyAgentId, surfaceRowId(surface.id)),
-        kind: "project",
-        label,
-        ...surfaceFace(surface, places),
-        ...(chatActivity === undefined
-            ? {}
-            : { labelShimmer: live?.labelShimmer ?? true, ...sidebarActivity(chatActivity) }),
-        ...(joined ? {} : { reorderable: false }),
-        action: joined
-            ? {
-                  disabled: offline,
-                  icon: "close" as const,
-                  label: `Leave ${label}`,
-                  reveal: "hover" as const,
-              }
-            : {
-                  disabled: offline,
-                  icon: "plus" as const,
-                  label: `Join ${label}`,
-              },
-    };
-}
-
-/** The bots and tasks a reference Surface's row borrows its face from. */
+/** The bots and tasks a reference Surface's page names what it points at from. */
 interface SurfacePlaces {
     readonly bots: readonly HappyAgentBot[];
     readonly tasks: readonly HappyAgentTask[];
@@ -3194,135 +3113,36 @@ function surfaceLabel(surface: HappyAgentSurface): string {
     return surface.target?.state === "available" ? surface.target.name : surface.name;
 }
 
-/**
- * The face a Surface's row wears, chosen by its type so it reads as the same
- * thing whatever state its target is in. A task always wears the task glyph.
- * A bot wears its own face, and an artifact the Surface's picture or a
- * picture glyph for an image, while the reader can see them; one they cannot
- * falls back to its type's glyph. An unavailable target's row dims. Any other
- * Surface wears its picture, or its type's glyph. A glyph sits on its type's
- * tinted tile, as the phone draws it.
- */
-function surfaceFace(
-    surface: HappyAgentSurface,
-    places: SurfacePlaces,
-): Pick<SidebarItem, "icon" | "tint" | "imageUrl" | "initials" | "placeholderSeed" | "archived"> {
-    const target = surface.target;
-    const glyph = surfaceSidebarMark(surface.type);
-    if (target?.state === "unavailable") return { ...glyph, archived: true };
-    if (surface.type.kind === "task") return glyph;
-    if (target?.kind === "bot") {
-        const bot = places.bots.find((entry) => entry.id === target.id);
-        return {
-            initials: ownerInitials(bot?.name ?? surface.name),
-            ...(bot ? botFace(bot) : { placeholderSeed: target.id }),
-        };
-    }
-    if (surface.image) return { imageUrl: surface.image.url };
-    if (target?.kind === "artifact" && target.hasImage) return { ...glyph, icon: "image" };
-    return glyph;
-}
-
-/** A bot's or a task's row, as the reference a Surface would keep of it. */
-function rowReferenceOf(
-    happyAgent: AppHappyAgentEntry,
-    rowId: string,
-): { readonly reference: HappyAgentSurfaceReference; readonly name: string } | undefined {
-    const bot = happyAgent.bots.find((entry) => entry.workspaceId === rowId);
-    if (bot) return { reference: { kind: "bot", id: bot.id }, name: bot.name };
-    const task = happyAgent.tasks?.find((entry) => entry.workspaceId === rowId);
-    if (task) return { reference: { kind: "task", id: task.id }, name: task.name };
-    return undefined;
-}
-
-/**
- * The bot's, task's, or subtask's row menu, led by what shares it: keeping it
- * among the Surfaces — or taking it out again — where the Happy Agent has
- * Surfaces, and right under that the link to its agent.
- */
-function rowSurfaceMenuItems(
+/** The bot's, task's, or subtask's row menu, led by the link to its agent. */
+function rowAgentLinkMenuItems(
     happyAgent: AppHappyAgentEntry,
     rowId: string,
     items: MenuItem[],
 ): MenuItem[] {
-    const found = rowReferenceOf(happyAgent, rowId);
-    const catalog = happyAgent.session?.surfaces?.catalog().get();
-    const surface: MenuItem[] =
-        found === undefined || catalog?.availability !== "available"
-            ? []
-            : happyAgentSurfaceReferenceFind(catalog.joined, found.reference) !== undefined
-              ? [
-                    {
-                        kind: "item",
-                        id: ROW_MENU_SURFACE_REMOVE,
-                        label: "Remove from top of sidebar",
-                        icon: "close",
-                    },
-                ]
-              : [
-                    {
-                        kind: "item",
-                        id: ROW_MENU_SURFACE_ADD,
-                        label: "Add to top of sidebar",
-                        icon: "plus",
-                    },
-                ];
     const tasks = happyAgent.tasks ?? [];
     const agentId = rowAgentId(happyAgent.bots, tasks, rowId);
     const noun =
         agentId === undefined ? undefined : agentNounOf(happyAgent.bots, tasks, agentId, false);
-    const lead: MenuItem[] = [
-        ...surface,
-        ...(agentId !== undefined &&
+    const lead: MenuItem[] =
+        agentId !== undefined &&
         noun !== undefined &&
         agentLink(happyAgent.instanceId, agentId, noun) !== undefined
             ? [agentLinkCopyMenuItem(noun)]
-            : []),
-    ];
+            : [];
     if (lead.length === 0) return items;
     return [...lead, ...(items.length > 0 ? ([{ kind: "separator" }] as const) : []), ...items];
-}
-
-/**
- * What copying the link of a Surface that points at something writes: the
- * artifact's link, or the link to the bot's or task's agent. A Surface that
- * points at nothing this window can name has none.
- */
-function surfaceTargetLink(
-    happyAgent: AppHappyAgentEntry,
-    surface: HappyAgentSurface,
-): { readonly item: MenuItem; readonly link: string } | undefined {
-    const target = surface.target;
-    if (target?.state !== "available") return undefined;
-    if (target.kind === "artifact") {
-        const link = artifactLink(happyAgent.instanceId, target.id);
-        return link === undefined ? undefined : { item: artifactLinkCopyMenuItem(), link };
-    }
-    const place =
-        target.kind === "bot"
-            ? happyAgent.bots.find((bot) => bot.id === target.id)
-            : happyAgent.tasks?.find((task) => task.id === target.id);
-    const link =
-        place === undefined
-            ? undefined
-            : agentLink(happyAgent.instanceId, place.conversation.id, target.kind);
-    return link === undefined ? undefined : { item: agentLinkCopyMenuItem(target.kind), link };
 }
 
 /**
  * The first group in the sidebar, under no heading. Activity leads it,
  * Artifacts under it; both are always there, never move, and nothing is dragged
  * past them. Artifacts holds documents, todo lists and calendars. Then
- * Pipelines, where the server runs them. A machine's plugins are in Settings, not here. The
- * reader's other Surfaces follow in their own order and are dragged among
- * themselves only. Happy Cloud's shared bots close the group, each
- * opening its one conversation with its subtasks beneath; they are fixed, so
- * no Surface is dragged past them either.
- * Every type is listed by its own name and picture, including a type this
- * build cannot show; only opening one depends on its type. Every act on them
- * applies at once and reaches the Happy Agent in the background. A refused
- * join — one that opening a Surface asked for — takes the row away again, so
- * the reason is stated under the group, until the next act on a Surface.
+ * Pipelines, where the server runs them. A machine's plugins are in Settings,
+ * not here. Happy Cloud's shared bots close the group, each opening its one
+ * conversation with its subtasks beneath. The reader's Surfaces have no rows:
+ * they open from links, ⌘K, and where they are made. A refused join — one
+ * that opening a Surface asked for — is stated under the group, until the
+ * next act on a Surface.
  */
 function happyAgentTopSection(
     happyAgentId: string,
@@ -3333,7 +3153,6 @@ function happyAgentTopSection(
     pipelinesAvailable: boolean,
     attention: HappyAgentAttentionSnapshot,
 ): SidebarSection {
-    const offline = happyAgent?.status !== "connected";
     const failure = catalog.failure?.action === "join" ? catalog.failure : undefined;
     const refused =
         failure === undefined
@@ -3351,21 +3170,6 @@ function happyAgentTopSection(
             ARTIFACTS_SIDEBAR_ITEM,
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
                 ? [PIPELINES_SIDEBAR_ITEM]
-                : []),
-            ...(catalog.availability === "available"
-                ? catalog.joined.map((surface) =>
-                      surfaceSidebarItem(
-                          happyAgentId,
-                          surface,
-                          surfacePlacesOf(happyAgent),
-                          true,
-                          offline,
-                          {
-                              chatActivity: catalog.chatActivity,
-                              labelShimmer: titleShimmerEnabled,
-                          },
-                      ),
-                  )
                 : []),
             ...(happyAgent
                 ? sharedBotSidebarItems(happyAgent, titleShimmerEnabled, attention)
@@ -4182,19 +3986,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         props.onChatSelect(happyAgent.id, place.workspaceId, place.conversation.id);
         return true;
     };
-    // An artifact kept in the sidebar is its own row there: while it is open,
-    // that row is the one marked, not Artifacts.
-    const artifactSurface =
-        props.artifactId === undefined
-            ? undefined
-            : happyAgentSurfaceReferenceFind(surfaceCatalog.joined, {
-                  kind: "artifact",
-                  id: props.artifactId as HappyAgentArtifactId,
-              });
-    const artifactsItemId =
-        artifactSurface === undefined
-            ? ARTIFACTS_ITEM
-            : happyAgentItemId(props.happyAgentId, surfaceRowId(artifactSurface.id));
     const desktop = props.platform === "desktop";
     // Happy's own update wins the row. Restarting the app is the larger event of
     // the two, and it carries the agent with it, so the agent states its case
@@ -4570,24 +4361,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 experimental.inbox && props.inboxOpen
                     ? INBOX_ITEM
                     : props.artifactsOpen
-                      ? artifactsItemId
+                      ? ARTIFACTS_ITEM
                       : props.pipelinesOpen && pipelinesAvailable
                         ? PIPELINES_ITEM
                         : props.feedOpen
                           ? FEED_ITEM
-                          : props.surfaceId !== undefined
-                            ? happyAgentItemId(props.happyAgentId, surfaceRowId(props.surfaceId))
-                            : props.groupId
-                              ? happyAgentItemId(
-                                    props.happyAgentId,
-                                    activeRowId(
-                                        active?.bots ?? [],
-                                        active?.tasks ?? [],
-                                        props.groupId,
-                                        props.chatId,
-                                    ),
-                                )
-                              : ""
+                          : props.surfaceId === undefined && props.groupId
+                            ? happyAgentItemId(
+                                  props.happyAgentId,
+                                  activeRowId(
+                                      active?.bots ?? [],
+                                      active?.tasks ?? [],
+                                      props.groupId,
+                                      props.chatId,
+                                  ),
+                              )
+                            : ""
             }
             // The integrated band holds the toggle and search in this lane, so
             // the product mark stands down.
@@ -4620,22 +4409,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 const row = happyAgentItemParse(item.id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return [];
-                // A joined Surface is left from its menu, as a task is.
-                const surfaceId = surfaceRowParse(row.id);
-                if (surfaceId !== undefined) {
-                    const surface = surfaceCatalog.joined.find((entry) => entry.id === surfaceId);
-                    if (surface === undefined) return [];
-                    // A Surface that points at an artifact, a bot, or a task
-                    // also shares it, right under taking it off the sidebar.
-                    const shared =
-                        happyAgent.status === "connected"
-                            ? surfaceTargetLink(happyAgent, surface)
-                            : undefined;
-                    return [
-                        { kind: "item", id: ROW_MENU_LEAVE, label: "Leave", icon: "close" },
-                        ...(shared ? [shared.item] : []),
-                    ];
-                }
                 if (happyAgent.status !== "connected") {
                     // Muting and hiding are this window's own record, so a
                     // bot keeps offering them while its machine is away.
@@ -4647,7 +4420,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           )
                         : [];
                 }
-                return rowSurfaceMenuItems(
+                return rowAgentLinkMenuItems(
                     happyAgent,
                     row.id,
                     rowMenuItems(
@@ -4746,19 +4519,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     return;
                 }
                 if (happyAgent.status !== "connected") return;
-                const surfaceId = surfaceRowParse(row.id);
-                if (surfaceId !== undefined) {
-                    if (actionId === ROW_MENU_LEAVE)
-                        happyAgent.session?.surfaces?.catalog().surfaceLeave(surfaceId);
-                    if (actionId === MENU_AGENT_LINK_COPY || actionId === MENU_ARTIFACT_LINK_COPY) {
-                        const surface = surfaceCatalog.joined.find(
-                            (entry) => entry.id === surfaceId,
-                        );
-                        const shared = surface && surfaceTargetLink(happyAgent, surface);
-                        if (shared) void navigator.clipboard?.writeText(shared.link);
-                    }
-                    return;
-                }
                 if (actionId === MENU_AGENT_LINK_COPY) {
                     const tasks = happyAgent.tasks ?? [];
                     const agentId = rowAgentId(happyAgent.bots, tasks, row.id);
@@ -4771,21 +4531,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                   agentNounOf(happyAgent.bots, tasks, agentId, false),
                               );
                     if (link !== undefined) void navigator.clipboard?.writeText(link);
-                    return;
-                }
-                if (actionId === ROW_MENU_SURFACE_ADD || actionId === ROW_MENU_SURFACE_REMOVE) {
-                    const found = rowReferenceOf(happyAgent, row.id);
-                    const catalog = happyAgent.session?.surfaces?.catalog();
-                    if (found === undefined || catalog === undefined) return;
-                    if (actionId === ROW_MENU_SURFACE_ADD) {
-                        catalog.referenceAdd(found.reference, found.name);
-                        return;
-                    }
-                    const kept = happyAgentSurfaceReferenceFind(
-                        catalog.get().joined,
-                        found.reference,
-                    );
-                    if (kept) catalog.surfaceLeave(kept.id);
                     return;
                 }
                 const workspace = happyAgent.session?.workspace;
@@ -4890,18 +4635,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 const row = happyAgentItemParse(id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
-                const surfaceId = surfaceRowParse(row.id);
-                if (surfaceId !== undefined) {
-                    const surface = happyAgent.session?.surfaces
-                        ?.catalog()
-                        .get()
-                        .surfaces.find((entry) => entry.id === surfaceId);
-                    // An artifact, bot, or task opens where it always does;
-                    // only one that cannot be opened from here shows its page.
-                    if (surface !== undefined && surfaceTargetOpen(happyAgent, surface)) return;
-                    props.onSurfaceOpen?.(happyAgent.id, surfaceId);
-                    return;
-                }
                 const destination = rowDestination(happyAgent, row.id);
                 workspaceChangesShowOnOpen(
                     happyAgent.session?.workspace,
@@ -4917,8 +4650,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             onItemIntent={(id) => {
                 const row = happyAgentItemParse(id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
-                if (happyAgent?.status !== "connected" || surfaceRowParse(row.id) !== undefined)
-                    return;
+                if (happyAgent?.status !== "connected") return;
                 const chatId = rowDestination(happyAgent, row.id)?.chatId;
                 if (chatId !== undefined)
                     happyAgent.session?.workspace.conversationPrefetch(
@@ -4934,7 +4666,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         sidebarReadAheadRows(rows, (itemId) => {
                             const row = happyAgentItemParse(itemId);
                             if (row.happyAgentId !== happyAgent.id) return undefined;
-                            if (surfaceRowParse(row.id) !== undefined) return undefined;
                             return rowDestination(happyAgent, row.id)?.chatId;
                         }),
                     );
@@ -4945,16 +4676,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
                 if (happyAgent.status !== "connected") return;
-                // The control on a joined Surface leaves it, as a task's does;
-                // on one a search found, it joins it.
-                const surfaceId = surfaceRowParse(row.id);
-                if (surfaceId !== undefined) {
-                    const catalog = happyAgent.session?.surfaces?.catalog();
-                    if (catalog?.get().joined.some((surface) => surface.id === surfaceId))
-                        catalog.surfaceLeave(surfaceId);
-                    else catalog?.surfaceJoin(surfaceId);
-                    return;
-                }
                 const workspace = happyAgent.session?.workspace;
                 // The control on a task leaves it — the reader's own list
                 // loses the row, and the task carries on for everyone else.
@@ -5001,18 +4722,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 if (!section) return;
                 const happyAgent = happyAgentOf(section.happyAgentId);
                 if (happyAgent?.status !== "connected") return;
-                // Surfaces are arranged among themselves, in the reader's own
-                // order; nobody else's sidebar changes.
-                if (section.kind === "surfaces") {
-                    const moved = surfaceRowParse(happyAgentItemParse(move.id).id);
-                    const after =
-                        move.afterId === null
-                            ? null
-                            : surfaceRowParse(happyAgentItemParse(move.afterId).id);
-                    if (moved === undefined || after === undefined) return;
-                    happyAgent.session?.surfaces?.catalog().surfaceReorder(moved, after);
-                    return;
-                }
+                // Nothing in the first group moves.
+                if (section.kind === "surfaces") return;
                 const workspace = happyAgent.session?.workspace;
                 if (!workspace) return;
                 const moved = happyAgentItemParse(move.id).id;
@@ -5273,9 +4984,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                       active.remoteId ?? null,
                                   ),
                               }
-                            : {})}
-                        {...(active.session.surfaces
-                            ? { surfaces: active.session.surfaces.catalog() }
                             : {})}
                         {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
                         {...(props.artifactId === undefined
@@ -6672,8 +6380,6 @@ function HappyAgentArtifactsSurface(props: {
     artifactId?: HappyAgentArtifactId;
     /** The instance this machine's health named, which a link naming an instance must match. */
     instanceId?: string;
-    /** The Happy Agent's Surfaces, which an open artifact can be kept among. */
-    surfaces?: HappyAgentSurfaceCatalogStore;
     places: HappyAgentArtifactPlaces;
     onArtifactOpen(artifactId: string): void;
     onArtifactClose(): void;
@@ -6715,7 +6421,6 @@ function HappyAgentArtifactsSurface(props: {
                               labels={labels}
                               onArtifactOpen={props.onArtifactOpen}
                               onClose={props.onArtifactClose}
-                              surfaces={props.surfaces ?? happyAgentSurfaceCatalogStoreNoop}
                           />
                       ),
                   },
@@ -6808,15 +6513,9 @@ function HappyAgentArtifactViewerSurface(props: {
     /** Opens another artifact a Markdown version links to, as a step Back returns from. */
     onArtifactOpen(artifactId: string): void;
     onClose(): void;
-    surfaces: HappyAgentSurfaceCatalogStore;
 }) {
     const genUiViewerHost = useGenUiViewerHost();
     const store = props.artifacts.viewer();
-    const surfaces = useSyncExternalStore(
-        props.surfaces.subscribe,
-        props.surfaces.get,
-        props.surfaces.get,
-    );
     const titlesStore = props.artifacts.titles();
     const titles = useSyncExternalStore(titlesStore.subscribe, titlesStore.get, titlesStore.get);
     // Only links to artifacts open from here; every other reference is named.
@@ -6828,8 +6527,6 @@ function HappyAgentArtifactViewerSurface(props: {
         entities: messageReferenceEntities(undefined),
         onArtifactOpen: props.onArtifactOpen,
     });
-    const reference = { kind: "artifact", id: props.artifactId } as const;
-    const kept = happyAgentSurfaceReferenceFind(surfaces.joined, reference);
     // The address decides which artifact the viewer holds, for exactly as long
     // as this surface shows it; leaving lets the viewer drop it and everything
     // read for it.
@@ -6876,24 +6573,6 @@ function HappyAgentArtifactViewerSurface(props: {
                           const artifact = viewer.artifact;
                           if (artifact.type === "ready")
                               props.onLiveOpen!(artifact.value.id, live, artifact.value.title);
-                      },
-                  }
-                : {})}
-            {...(surfaces.availability === "available"
-                ? {
-                      surface: {
-                          added: kept !== undefined,
-                          onToggle: () => {
-                              if (kept !== undefined) {
-                                  props.surfaces.surfaceLeave(kept.id);
-                                  return;
-                              }
-                              const artifact =
-                                  viewer.artifact.type === "ready"
-                                      ? viewer.artifact.value
-                                      : undefined;
-                              props.surfaces.referenceAdd(reference, artifact?.title || "Untitled");
-                          },
                       },
                   }
                 : {})}

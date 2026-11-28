@@ -10,14 +10,8 @@ import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { happyAgentConversationActivityProject } from "../happyAgent/happyAgentConversationAuthors.js";
-import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type { HappyAgentSessionLocation } from "../happyAgent/happyAgentSessionListStore.js";
-import type {
-    HappyAgentBotId,
-    HappyAgentGroupId,
-    HappyAgentSessionId,
-    HappyAgentTaskId,
-} from "../happyAgent/happyAgentTypes.js";
+import type { HappyAgentGroupId, HappyAgentSessionId } from "../happyAgent/happyAgentTypes.js";
 import { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import { orderKeyDecimalBetween, stringCompare } from "../utils/orderKeyDecimal.js";
@@ -48,62 +42,6 @@ const TARGET_EVENT_TYPES = [
     "task.updated",
 ] as const;
 
-/** The artifact, bot, or task a reference Surface is made to point at. */
-export type HappyAgentSurfaceReference =
-    | { readonly kind: "artifact"; readonly id: HappyAgentArtifactId }
-    | { readonly kind: "bot"; readonly id: HappyAgentBotId }
-    | { readonly kind: "task"; readonly id: HappyAgentTaskId };
-
-/**
- * The Surface that points at `reference`, among those whose target this
- * reader can see, or `undefined`. The first the catalog lists, so every
- * window agrees.
- */
-export function happyAgentSurfaceReferenceFind(
-    surfaces: readonly HappyAgentSurface[],
-    reference: HappyAgentSurfaceReference,
-): HappyAgentSurface | undefined {
-    return surfaces.find(
-        (surface) =>
-            surface.target?.state === "available" &&
-            surface.target.kind === reference.kind &&
-            surface.target.id === reference.id,
-    );
-}
-
-/**
- * What a reference Surface the reader is still making points at, as they
- * picked it: something they can see, under the name they saw. The daemon's
- * resolution replaces it once it answers.
- */
-function pendingTarget(
-    reference: HappyAgentSurfaceReference,
-    name: string,
-): HappyAgentSurfaceTarget {
-    switch (reference.kind) {
-        case "artifact":
-            return {
-                state: "available",
-                kind: "artifact",
-                id: reference.id,
-                name,
-                hasImage: false,
-                version: "",
-            };
-        case "bot":
-            return {
-                state: "available",
-                kind: "bot",
-                id: reference.id,
-                name,
-                hasImage: false,
-                version: "",
-            };
-        case "task":
-            return { state: "available", kind: "task", id: reference.id, name, version: "" };
-    }
-}
-
 /** Whether two resolutions of a target say the same thing. */
 function targetSame(
     left: HappyAgentSurfaceTarget | undefined,
@@ -130,7 +68,7 @@ const NAME_LIMIT = 256;
 const NAME_FORBIDDEN = /[\u0000-\u001f\u007f]/gu;
 
 /** A membership act on one Surface, as the sidebar reports it back when it fails. */
-export type HappyAgentSurfaceMembershipAction = "join" | "leave" | "reorder";
+export type HappyAgentSurfaceMembershipAction = "join" | "leave";
 
 /** The kinds of Surface the reader can make here. */
 export type HappyAgentSurfaceCreateKind = "system_monitor" | "chat" | "vault";
@@ -240,27 +178,17 @@ export interface HappyAgentSurfaceCatalogSnapshot {
     readonly error?: UserError;
 }
 
-/** What a new Surface is made from, by kind. */
-export type HappyAgentSurfaceCreateInput =
-    | {
-          /** A new content Surface; system monitors show their machine immediately. */
-          readonly kind: HappyAgentSurfaceCreateKind;
-          readonly name: string;
-          /**
-           * A PNG, JPEG, or WebP picture, at most 8 MiB; the daemon normalizes
-           * it. The Surface shows it once the daemon has it.
-           */
-          readonly image?: Blob;
-      }
+/** What a new Surface is made from. */
+export interface HappyAgentSurfaceCreateInput {
+    /** System monitors show their machine immediately. */
+    readonly kind: HappyAgentSurfaceCreateKind;
+    readonly name: string;
     /**
-     * An artifact, bot, or task kept among the Surfaces. The name is the
-     * Surface's own label, shown only while the target cannot be.
+     * A PNG, JPEG, or WebP picture, at most 8 MiB; the daemon normalizes it.
+     * The Surface shows it once the daemon has it.
      */
-    | {
-          readonly kind: "reference";
-          readonly name: string;
-          readonly reference: HappyAgentSurfaceReference;
-      };
+    readonly image?: Blob;
+}
 
 export interface HappyAgentSurfaceCatalogStore {
     get(): HappyAgentSurfaceCatalogSnapshot;
@@ -274,8 +202,6 @@ export interface HappyAgentSurfaceCatalogStore {
      * Surface is back. A second call joins the leave already on its way.
      */
     surfaceLeave(surfaceId: HappyAgentSurfaceId): Promise<boolean>;
-    /** Moves a joined Surface to just after `afterId` in the reader's sidebar, or first. */
-    surfaceReorder(surfaceId: HappyAgentSurfaceId, afterId: HappyAgentSurfaceId | null): void;
     createOpen(kind: HappyAgentSurfaceCreateKind): void;
     createClose(): void;
     /**
@@ -285,12 +211,6 @@ export interface HappyAgentSurfaceCatalogStore {
      * name makes nothing and answers `undefined`.
      */
     surfaceCreate(input: HappyAgentSurfaceCreateInput): HappyAgentSurfaceId | undefined;
-    /**
-     * Puts an artifact, bot, or task among the reader's Surfaces: joins the
-     * Surface that already points at it, or makes one named `name`. Nothing
-     * happens when the reader already has it.
-     */
-    referenceAdd(reference: HappyAgentSurfaceReference, name: string): void;
     /**
      * Opens a Surface's one shared chat, which the daemon makes the first time
      * anybody asks, and answers where it is held. A chat already found here
@@ -317,7 +237,6 @@ export interface HappyAgentSurfaceCatalogDeps {
         | "createSurface"
         | "joinSurface"
         | "leaveSurface"
-        | "reorderSurface"
         | "getProfile"
         | "getUsers"
         | "ensureSurfaceChat"
@@ -388,11 +307,9 @@ export const happyAgentSurfaceCatalogStoreNoop: HappyAgentSurfaceCatalogStore = 
     subscribe: () => () => undefined,
     surfaceJoin: () => undefined,
     surfaceLeave: () => Promise.resolve(false),
-    surfaceReorder: () => undefined,
     createOpen: () => undefined,
     createClose: () => undefined,
     surfaceCreate: () => undefined,
-    referenceAdd: () => undefined,
     chatOpen: () =>
         Promise.reject(
             new UserError("This Happy Agent has no shared documents, todo lists or calendars."),
@@ -405,18 +322,15 @@ export const happyAgentSurfaceCatalogStoreNoop: HappyAgentSurfaceCatalogStore = 
 /** One membership act this reader asked for, held over the catalog until the daemon answers. */
 type MembershipIntent =
     | { readonly kind: "join"; readonly orderKey: string; readonly joinedAt: number }
-    | { readonly kind: "leave" }
-    | { readonly kind: "reorder"; readonly orderKey: string };
+    | { readonly kind: "leave" };
 
 /** A list this reader made that the daemon has not confirmed yet. */
 interface PendingCreate {
     readonly surfaceId: HappyAgentSurfaceId;
     /** One idempotency key for every attempt; the ID alone already makes it once. */
     readonly mutationId: string;
-    readonly kind: HappyAgentSurfaceCreateKind | HappyAgentSurfaceReferenceKind;
+    readonly kind: HappyAgentSurfaceCreateKind;
     readonly name: string;
-    /** What an artifact, bot, or task Surface points at. */
-    readonly reference?: HappyAgentSurfaceReference;
     /** Where it goes in the reader's sidebar until the daemon says. */
     readonly orderKey: string;
     readonly at: number;
@@ -446,7 +360,7 @@ function refused(error: unknown): error is HappyAgentApiError {
 
 /** Why a Surface could not be made, in words for the reader. */
 function createRefusal(
-    kind: HappyAgentSurfaceCreateKind | HappyAgentSurfaceReferenceKind,
+    kind: HappyAgentSurfaceCreateKind,
     image: boolean,
     error: HappyAgentApiError,
 ): UserError {
@@ -454,9 +368,7 @@ function createRefusal(
     // invalid; only a picture could make one otherwise invalid.
     if (error.status === 400 && !image)
         return new UserError(
-            referenceKindIs(kind)
-                ? `This Happy Agent can’t add ${CREATE_NOUNS[kind]} to the sidebar yet.`
-                : `This Happy Agent can’t make ${CREATE_NOUNS[kind]} yet.`,
+            `This Happy Agent can’t make ${CREATE_NOUNS[kind]} yet.`,
             undefined,
             error,
         );
@@ -467,10 +379,7 @@ const CREATE_NOUNS = {
     system_monitor: "System Monitors",
     chat: "chats",
     vault: "vaults",
-    artifact: "artifacts",
-    bot: "bots",
-    task: "tasks",
-} as const satisfies Record<HappyAgentSurfaceCreateKind | HappyAgentSurfaceReferenceKind, string>;
+} as const satisfies Record<HappyAgentSurfaceCreateKind, string>;
 
 /** One Surface of each kind, as the reader calls it. */
 const KIND_NOUNS = {
@@ -481,13 +390,6 @@ const KIND_NOUNS = {
     bot: "bot",
     task: "task",
 } as const satisfies Record<HappyAgentSurfaceCreateKind | HappyAgentSurfaceReferenceKind, string>;
-
-/** Whether a Surface only keeps an artifact, bot, or task in the sidebar. */
-function referenceKindIs(
-    kind: HappyAgentSurfaceCreateKind | HappyAgentSurfaceReferenceKind,
-): kind is HappyAgentSurfaceReferenceKind {
-    return kind === "artifact" || kind === "bot" || kind === "task";
-}
 
 /** Why a Surface's chat could not be opened, in words for the reader. */
 function chatRefusal(
@@ -602,10 +504,9 @@ function sidebarCompare(
  * once the daemon has it. A membership act on a list still being made waits
  * for it.
  *
- * Joining, leaving, and reordering are this reader's own and apply at once.
- * Each is held over the catalog as an intent until the daemon answers, and
- * they are sent one at a time, so a move anchored on a Surface just joined
- * reaches the daemon after that join. A request that never arrived is retried
+ * Joining and leaving are this reader's own and apply at once. Each is held
+ * over the catalog as an intent until the daemon answers, and they are sent
+ * one at a time. A request that never arrived is retried
  * with the same mutation ID; one the daemon refused is dropped, the catalog is
  * read again, and the refusal is stated.
  *
@@ -737,9 +638,6 @@ export function happyAgentSurfaceCatalogStoreCreate(
                               chatAgentId: null,
                               version: "",
                               updatedAt: create.at,
-                              ...(create.reference
-                                  ? { target: pendingTarget(create.reference, create.name) }
-                                  : {}),
                           }),
                       ),
                   ].sort((left, right) => stringCompare(left.id, right.id));
@@ -781,7 +679,7 @@ export function happyAgentSurfaceCatalogStoreCreate(
                       .sort(sidebarCompare)
                       .map((entry) => entry.surface);
         const pending = new Set<HappyAgentSurfaceId>();
-        for (const op of ops) if (op.intent.kind !== "reorder") pending.add(op.surfaceId);
+        for (const op of ops) pending.add(op.surfaceId);
         return {
             surfaces,
             joined,
@@ -1203,30 +1101,12 @@ export function happyAgentSurfaceCatalogStoreCreate(
                 }
                 op.sent = true;
                 const intent = op.intent;
-                let afterId: HappyAgentSurfaceId | null = null;
-                if (intent.kind === "reorder") {
-                    const joined = project().joined;
-                    const index = joined.findIndex((surface) => surface.id === op.surfaceId);
-                    if (index === -1) {
-                        ops = ops.filter((entry) => entry !== op);
-                        membershipOpSettle(op, false);
-                        republish();
-                        continue;
-                    }
-                    afterId = joined[index - 1]?.id ?? null;
-                }
                 try {
                     const options = { mutationId: op.mutationId, signal: life.signal };
                     const response =
                         intent.kind === "join"
                             ? await deps.client.joinSurface(op.surfaceId, options)
-                            : intent.kind === "leave"
-                              ? await deps.client.leaveSurface(op.surfaceId, options)
-                              : await deps.client.reorderSurface(
-                                    op.surfaceId,
-                                    { afterId, mutationId: op.mutationId },
-                                    { signal: life.signal },
-                                );
+                            : await deps.client.leaveSurface(op.surfaceId, options);
                     if (disposed) return;
                     delay = 1_000;
                     surfaceAdopt(happyAgentSurfaceProject(endpoint, response.surface));
@@ -1329,25 +1209,6 @@ export function happyAgentSurfaceCatalogStoreCreate(
             const op = leaving ?? enqueue(surfaceId, { kind: "leave" });
             return new Promise((resolve) => op.answers.push(resolve));
         },
-        surfaceReorder(surfaceId, afterId) {
-            if (disposed || afterId === surfaceId) return;
-            const joined = snapshot.joined;
-            const viewer = snapshot.viewer;
-            if (!joined.some((surface) => surface.id === surfaceId)) return;
-            const remaining = joined.filter((surface) => surface.id !== surfaceId);
-            const index = afterId === null ? 0 : remaining.findIndex((s) => s.id === afterId) + 1;
-            if (index === 0 && afterId !== null) return;
-            const keyOf = (surface: HappyAgentSurface | undefined): string | null =>
-                surface?.members.find((member) => member.userId === viewer?.userId)?.orderKey ??
-                null;
-            const before = keyOf(remaining[index - 1]);
-            const after = keyOf(remaining[index]);
-            if (joined.findIndex((surface) => surface.id === surfaceId) === index) return;
-            enqueue(surfaceId, {
-                kind: "reorder",
-                orderKey: orderKeyDecimalBetween(before, after),
-            });
-        },
         createOpen(kind) {
             if (disposed || snapshot.create.phase === "open") return;
             publish({ create: { phase: "open", kind } });
@@ -1372,9 +1233,8 @@ export function happyAgentSurfaceCatalogStoreCreate(
                 {
                     surfaceId,
                     mutationId,
-                    kind: input.kind === "reference" ? input.reference.kind : input.kind,
+                    kind: input.kind,
                     name,
-                    ...(input.kind === "reference" ? { reference: input.reference } : {}),
                     orderKey: keyAppended(),
                     at: now(),
                     created,
@@ -1385,30 +1245,18 @@ export function happyAgentSurfaceCatalogStoreCreate(
             void (async () => {
                 let image: { data: string } | undefined;
                 // A picture that cannot be read leaves the list without one.
-                if (input.kind !== "reference" && input.image)
+                if (input.image)
                     image = await base64Of(input.image).then(
                         (data) => ({ data }),
                         () => undefined,
                     );
-                const request = ((): CreateSurfaceRequest => {
-                    const base = { id: surfaceId, name, mutationId };
-                    switch (input.kind) {
-                        case "reference": {
-                            const target = input.reference;
-                            if (target.kind === "artifact")
-                                return { ...base, type: "artifact", artifactId: target.id };
-                            if (target.kind === "bot")
-                                return { ...base, type: "bot", botId: target.id };
-                            return { ...base, type: "task", taskId: target.id };
-                        }
-                        default:
-                            return {
-                                ...base,
-                                type: input.kind,
-                                ...(image === undefined ? {} : { image }),
-                            };
-                    }
-                })();
+                const request: CreateSurfaceRequest = {
+                    id: surfaceId,
+                    name,
+                    mutationId,
+                    type: input.kind,
+                    ...(image === undefined ? {} : { image }),
+                };
                 let delay = 1_000;
                 for (;;) {
                     if (disposed || life.signal.aborted) return;
@@ -1426,8 +1274,7 @@ export function happyAgentSurfaceCatalogStoreCreate(
                         if (disposed || life.signal.aborted) return;
                         if (refused(error)) {
                             creates = creates.filter((create) => create.surfaceId !== surfaceId);
-                            const kind =
-                                input.kind === "reference" ? input.reference.kind : input.kind;
+                            const kind = input.kind;
                             republish({
                                 createsRefused: new Map([
                                     ...snapshot.createsRefused,
@@ -1471,11 +1318,7 @@ export function happyAgentSurfaceCatalogStoreCreate(
                 // A Surface still being made has no chat to ask for until it exists.
                 if (making !== undefined)
                     await making.created.catch(() => {
-                        throw new UserError(
-                            referenceKindIs(making.kind)
-                                ? "This was not added to the sidebar."
-                                : `This ${KIND_NOUNS[making.kind]} was not made.`,
-                        );
+                        throw new UserError(`This ${KIND_NOUNS[making.kind]} was not made.`);
                     });
                 let delay = 1_000;
                 for (;;) {
@@ -1547,16 +1390,6 @@ export function happyAgentSurfaceCatalogStoreCreate(
             const chats = new Map(snapshot.chatsOpening);
             chats.delete(surfaceId);
             publish({ chatsOpening: chats });
-        },
-        referenceAdd(reference, name) {
-            if (disposed || snapshot.viewer === undefined) return;
-            const existing = happyAgentSurfaceReferenceFind(snapshot.surfaces, reference);
-            if (existing === undefined) {
-                store.surfaceCreate({ kind: "reference", name, reference });
-                return;
-            }
-            if (!snapshot.joined.some((surface) => surface.id === existing.id))
-                store.surfaceJoin(existing.id);
         },
         [Symbol.dispose]() {
             if (disposed) return;

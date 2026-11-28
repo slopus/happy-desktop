@@ -73,10 +73,9 @@ const states: MenuItem[] = [
     { kind: "item", id: "remove", label: "Remove", icon: "close", danger: true },
 ];
 
-/* A task row's menu in the sidebar: the plus, the link, the pencil, and the cross
-   share the icon column with a framed outline glyph, each on its own keyline. */
+/* A task row's menu in the sidebar: the link, the pencil, and the cross share
+   the icon column with a framed outline glyph, each on its own keyline. */
 const taskRow: MenuItem[] = [
-    { kind: "item", id: "surface", label: "Add to top of sidebar", icon: "plus" },
     { kind: "item", id: "link", label: "Copy link to task", icon: "link" },
     { kind: "separator" },
     { kind: "item", id: "rename", label: "Rename task", icon: "edit" },
