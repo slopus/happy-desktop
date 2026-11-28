@@ -1222,6 +1222,12 @@ export function happyAgentWorkspaceClientCreate(
                 sync: deps.connection.sync,
                 team: () => deps.connection.team(),
                 ...(deps.viewersActivity ? { activity: deps.viewersActivity } : {}),
+                // Who views something is kept as long as the thing itself is:
+                // a chat while its store is in the recent-chat cache above, so
+                // going back to a chat shows its header as it was left, and a
+                // Surface for the life of the connection, as its own stores are.
+                kept: (target) =>
+                    target.type === "surface" || chats.has(target.id as HappyAgentSessionId),
             }));
         },
         teammates: () => deps.connection.teammates(),

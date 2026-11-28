@@ -99,16 +99,17 @@ function entriesReuse(
 /**
  * The list a heartbeat answered, replacing what was known. `previous` is
  * undefined the first time the window looks at the target, so nobody already
- * there counts as arriving.
+ * there counts as arriving. Nor does anyone when `watching` is false: the
+ * window kept `previous` from before the view left the screen, and was not
+ * looking when they came.
  */
 export function viewersListAnswered(
     previous: readonly HappyAgentViewerEntry[] | undefined,
     viewers: readonly Viewer[],
+    watching: boolean = previous !== undefined,
 ): readonly HappyAgentViewerEntry[] {
     const known = new Map((previous ?? []).map((entry) => [entry.userId, entry]));
-    const entries = viewers.map((viewer) =>
-        entryOf(viewer, known.get(viewer.userId), previous !== undefined),
-    );
+    const entries = viewers.map((viewer) => entryOf(viewer, known.get(viewer.userId), watching));
     const hereBefore = (previous ?? []).filter((entry) => entry.here).map((entry) => entry.userId);
     const staying = new Set(hereBefore);
     const arriving = entries
@@ -128,6 +129,17 @@ export function viewersListChanged(
     const hereOrder = entry.here && old?.here !== true ? [entry.userId, ...hereBefore] : hereBefore;
     const rest = previous.filter((other) => other.userId !== viewer.userId);
     return entriesReuse(previous, viewersOrder([...rest, entry], hereOrder));
+}
+
+/**
+ * The list as it is kept once its view leaves the screen, to be drawn when the
+ * view is shown again: whoever arrived is no longer news.
+ */
+export function viewersListKept(
+    list: readonly HappyAgentViewerEntry[],
+): readonly HappyAgentViewerEntry[] {
+    if (list.every((entry) => !entry.arrived)) return list;
+    return list.map((entry) => (entry.arrived ? { ...entry, arrived: false } : entry));
 }
 
 /**

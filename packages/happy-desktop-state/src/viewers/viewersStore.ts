@@ -14,6 +14,7 @@ import {
     viewerTierOf,
     viewersListAnswered,
     viewersListChanged,
+    viewersListKept,
     viewersNextChangeAt,
     type HappyAgentViewerEntry,
     type HappyAgentViewerTarget,
@@ -79,6 +80,14 @@ export interface HappyAgentViewersDeps {
     readonly team: () => HappyAgentTeamRoster;
     /** Absent, the reader counts as always at the window. */
     readonly activity?: HappyAgentViewersActivity;
+    /**
+     * Whether the connection still keeps what a target names, as it keeps a
+     * chat it has left for going back to. The target's list then lives as long
+     * as that does: out of sight it stays as it was last known, and it is
+     * forgotten once this says no. Asked whenever what is on screen changes.
+     * Absent, a list is forgotten when its view leaves the screen.
+     */
+    readonly kept?: (target: HappyAgentViewerTarget) => boolean;
     readonly now?: () => number;
 }
 
@@ -112,13 +121,26 @@ function notFound(error: unknown): boolean {
  * in between. Nothing is sent to a server whose health does not say
  * `viewers`. A server that answers 404 anyway has no viewers for this stream,
  * and is asked again only on the next stream.
+ *
+ * A list has the lifetime of what it is about (`kept`). While that is kept, a
+ * view that leaves the screen leaves its list as it was last known, and shown
+ * again it draws that in its first frame and the answer corrects it in place:
+ * going back to a view never empties its header and fills it again. Until that
+ * answer nobody in the list counts as arriving and frames do not change it.
+ * A view whose target is not kept starts empty every time it is shown.
  */
 export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgentViewers {
     const clock = deps.now ?? Date.now;
     const life = new AbortController();
     const shown = new Map<HappyAgentViewerTargetKey, Shown>();
     const stores = new Map<HappyAgentViewerTargetKey, HappyAgentTargetViewersStore>();
+    const targets = new Map<HappyAgentViewerTargetKey, ViewerTarget>();
     const lists = new Map<HappyAgentViewerTargetKey, readonly HappyAgentViewerEntry[]>();
+    /**
+     * The lists kept as they were when their views left the screen, which no
+     * answer has confirmed since.
+     */
+    const unconfirmed = new Set<HappyAgentViewerTargetKey>();
     const people = new Map<string, HappyAgentSurfacePerson>();
     const peopleReader = happyAgentSurfacePeopleReaderCreate({
         client: deps.client,
@@ -207,23 +229,46 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
     };
 
     /**
+     * Settles the lists of the views out of sight: one whose target is still
+     * kept stays as it was last known, unconfirmed from here on, and the rest
+     * are forgotten, so their views start empty when shown again.
+     */
+    const hiddenSettle = (): void => {
+        let changed = false;
+        for (const [key, list] of lists) {
+            if (shown.has(key)) continue;
+            const target = targets.get(key);
+            if (target === undefined || deps.kept?.(target) !== true) {
+                lists.delete(key);
+                unconfirmed.delete(key);
+                changed = true;
+                continue;
+            }
+            if (unconfirmed.has(key)) continue;
+            unconfirmed.add(key);
+            const kept = viewersListKept(list);
+            if (kept === list) continue;
+            lists.set(key, kept);
+            changed = true;
+        }
+        if (!changed) return;
+        version += 1;
+        tickSchedule();
+    };
+
+    /**
      * One navigation hides one view and shows the next in the same task, so the
      * change is sent once, after both. A view hidden and shown again in that
-     * task keeps its list, and the others never see the reader leave.
+     * task keeps its list as the server confirmed it, and the others never see
+     * the reader leave.
      */
     const changeSend = (): void => {
         if (changeQueued) return;
         changeQueued = true;
         queueMicrotask(() => {
             changeQueued = false;
-            let pruned = false;
-            for (const key of lists.keys())
-                if (!shown.has(key)) pruned = lists.delete(key) || pruned;
-            if (pruned) {
-                // A view shown again starts empty, and its tier timer goes too.
-                version += 1;
-                tickSchedule();
-            }
+            if (disposed) return;
+            hiddenSettle();
             void send(false);
         });
     };
@@ -240,6 +285,7 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
         if (heartbeat !== undefined) clearTimeout(heartbeat);
         heartbeat = undefined;
         lists.clear();
+        unconfirmed.clear();
     };
 
     const sent = (): void => {
@@ -276,6 +322,7 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
             if (notFound(error)) {
                 refusedOn = request.stream;
                 lists.clear();
+                unconfirmed.clear();
                 publish();
                 return;
             }
@@ -291,7 +338,10 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
             const key = viewerTargetKey(target);
             if (!shown.has(key)) continue;
             const previous = lists.get(key);
-            const next = viewersListAnswered(previous, viewers);
+            // A list kept from before its view left the screen is corrected
+            // in place, and nobody who came meanwhile counts as arriving.
+            const watching = previous !== undefined && !unconfirmed.delete(key);
+            const next = viewersListAnswered(previous, viewers, watching);
             if (next === previous) continue;
             listSet(key, next);
             changed = true;
@@ -338,9 +388,9 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
                 if (update.kind !== "viewers") continue;
                 const key = viewerTargetKey(update.frame.target);
                 const previous = lists.get(key);
-                // Before the first answer there is nothing to change; the
+                // Before this stream's answer there is nothing to change; the
                 // answer itself will name them.
-                if (previous === undefined) continue;
+                if (previous === undefined || unconfirmed.has(key)) continue;
                 const next = viewersListChanged(previous, update.frame.viewer);
                 if (next === previous) continue;
                 listSet(key, next);
@@ -407,7 +457,8 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
                     current?.listeners.delete(listener);
                     if (current === undefined || current.listeners.size > 0) return;
                     // Looked at again later, it starts from what the server
-                    // says then, without treating everyone there as arriving.
+                    // says then, or is corrected by it, without treating
+                    // everyone there as arriving.
                     shown.delete(key);
                     changeSend();
                 };
@@ -422,6 +473,7 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
             if (store === undefined) {
                 store = storeOf(target);
                 stores.set(key, store);
+                targets.set(key, target);
             }
             return store;
         },
@@ -434,6 +486,7 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
             if (tick !== undefined) clearTimeout(tick);
             shown.clear();
             lists.clear();
+            unconfirmed.clear();
         },
     };
 }
