@@ -60,7 +60,7 @@ export interface HappyCloudPermission {
 /** Someone on the server, as a team may take them in. */
 export interface HappyCloudTeamPerson {
     readonly accountId: string;
-    /** `null` until they first reach the server, before which no team takes them. */
+    /** `null` until they first sign in; a team takes them in before that too. */
     readonly userId: string | null;
     readonly name: string | null;
     readonly owner: boolean;
@@ -251,15 +251,27 @@ export function happyCloudTeamRefusal(error: unknown): UserError {
     const refused = happyAgentUserError(error);
     const reworded = (message: string): UserError => new UserError(message, refused.code, error);
     switch (refused.code) {
+        case "not_held":
+            return reworded(
+                "You may only give or take what you hold yourself, and this would give or take a permission you don't hold.",
+            );
+        case "not_owner":
+            return reworded("Only an owner gives or takes the owner flag, or invites an owner.");
+        case "owner_only":
+            return reworded("Only owners hold this permission; no team can be given it.");
+        case "unknown_permission":
+            return reworded("This server has no such permission any more.");
         case "team_cycle":
             return reworded("That would put the team inside itself, so it wasn't added.");
         case "too_many_nested":
             return reworded("This team already holds as many teams as it may.");
+        case "too_many_teams":
+            return reworded("This server already has as many teams as it may.");
         case "last_owner":
             return reworded("The server needs another owner first.");
         case "derived_team":
             return reworded(
-                "Owners and Members follow the server's people, so they can't be deleted.",
+                "Owners and Members follow the server's people: nobody is added to them or taken out, no team goes inside them, and they can't be deleted.",
             );
         case "team_taken":
             return reworded("A team with this name's ID exists already. Pick another name.");
@@ -273,7 +285,7 @@ export function happyCloudTeamRefusal(error: unknown): UserError {
         typeof recordOf(error.body)?.currentVersion === "string"
     )
         return reworded("This team changed meanwhile. It shows the latest now; try again.");
-    // Anything else, a permission the reader doesn't hold among it, is in the cluster's words.
+    // Anything else, such as a missing route permission, is in the cluster's words.
     return refused;
 }
 

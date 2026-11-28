@@ -393,6 +393,22 @@ export function happyAgentPluginsStoreCreate(deps: {
         };
     };
 
+    /**
+     * An installation's server defaults, as the list and `default-tools` give
+     * them; `null` for someone who doesn't manage plugins and for a feature.
+     */
+    const defaultToolsRead = (value: unknown): HappyAgentPluginDefaultTools | null => {
+        const defaults = recordOf(value);
+        if (!defaults) return null;
+        if (defaults.allTools === true) return { kind: "all" };
+        return {
+            kind: "listed",
+            tools: listOf(defaults.tools).filter(
+                (tool): tool is string => typeof tool === "string",
+            ),
+        };
+    };
+
     const installationRead = (value: unknown): HappyAgentPluginInstallation | undefined => {
         const entry = recordOf(value);
         const id = textOrNull(entry?.id);
@@ -412,43 +428,9 @@ export function happyAgentPluginsStoreCreate(deps: {
             image: imageRead(entry.image),
             available: entry.available !== false,
             enabled: entry.enabled !== false,
-            defaultTools: null,
+            defaultTools: defaultToolsRead(entry.defaults),
         };
     };
-
-    /** An installation's server defaults, as `default-tools` answers them. */
-    const defaultToolsRead = (value: unknown): HappyAgentPluginDefaultTools | null => {
-        const defaults = recordOf(recordOf(value)?.defaults);
-        if (!defaults) return null;
-        if (defaults.allTools === true) return { kind: "all" };
-        return {
-            kind: "listed",
-            tools: listOf(defaults.tools).filter(
-                (tool): tool is string => typeof tool === "string",
-            ),
-        };
-    };
-
-    /**
-     * Reads the server defaults of each integration installation, for someone
-     * who manages plugins; one the server won't answer keeps none.
-     */
-    const defaultToolsReadAll = (
-        installations: readonly HappyAgentPluginInstallation[],
-    ): Promise<readonly HappyAgentPluginInstallation[]> =>
-        Promise.all(
-            installations.map(async (entry) => {
-                if (entry.kind === "feature" || !entry.available) return entry;
-                try {
-                    const defaultTools = defaultToolsRead(
-                        await deps.request("GET", `${installation(entry.id)}/default-tools`),
-                    );
-                    return defaultTools ? { ...entry, defaultTools } : entry;
-                } catch {
-                    return entry;
-                }
-            }),
-        );
 
     /** Takes one installation the server answered a change with into the list. */
     const installationAnswered = (id: string, change: Partial<HappyAgentPluginInstallation>) => {
@@ -479,13 +461,10 @@ export function happyAgentPluginsStoreCreate(deps: {
         ]);
         const manage = recordOf(installed)?.canManage === true;
         if (disposed) return;
-        const listed = listOf(recordOf(installed)?.installations).flatMap((entry) => {
+        const installations = listOf(recordOf(installed)?.installations).flatMap((entry) => {
             const read = installationRead(entry);
             return read ? [read] : [];
         });
-        // The defaults need `mcp.manage`, which the list says the reader holds.
-        const installations = manage ? await defaultToolsReadAll(listed) : listed;
-        if (disposed) return;
         const current = store.getState();
         const { error: _cleared, ...rest } = current;
         store.setState(
@@ -667,7 +646,7 @@ export function happyAgentPluginsStoreCreate(deps: {
                     tools.kind === "all" ? { allTools: true } : { tools: tools.tools },
                 );
                 installationAnswered(installationId, {
-                    defaultTools: defaultToolsRead(answer) ?? tools,
+                    defaultTools: defaultToolsRead(recordOf(answer)?.defaults) ?? tools,
                 });
             }),
         [Symbol.dispose]() {

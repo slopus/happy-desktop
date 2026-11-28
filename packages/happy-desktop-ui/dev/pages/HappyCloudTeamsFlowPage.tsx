@@ -365,11 +365,7 @@ const peopleCandidates: readonly HappyAgentTeamCandidateRow[] = [
     { id: "a-kirill", name: "Kirill", detail: "Owner" },
     { id: "a-priya", name: "Priya Shah" },
     { id: "a-steve", name: "Steve Korshakov", imageUrl: STEVE_PHOTO, detail: "Owner" },
-    {
-        id: "a-new",
-        name: "Someone who hasn't signed in yet",
-        locked: "They haven't signed in yet.",
-    },
+    { id: "a-new", name: "Someone who hasn't signed in yet" },
 ];
 
 const teamCandidates: readonly HappyAgentTeamCandidateRow[] = [
@@ -576,7 +572,7 @@ export function HappyCloudTeamsFlowPage() {
                 <Page removing={{ kind: "person", id: "a-tom" }} teamId="design" />
             </Screen>
             <Screen
-                detail="adding people; someone not yet signed in can't be picked"
+                detail="adding people, someone not yet signed in among them"
                 heading={TEAM_HEADING}
                 number="11"
                 screen="11-add-people"

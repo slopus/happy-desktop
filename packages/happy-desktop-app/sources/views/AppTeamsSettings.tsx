@@ -71,8 +71,6 @@ export function AppTeamsSettings(props: {
                     id: person.accountId,
                     name: person.name ?? "Someone who hasn't signed in yet",
                     ...(person.owner ? { detail: "Owner" } : {}),
-                    // A team takes someone in only once they have reached the server.
-                    ...(person.userId === null ? { locked: "They haven't signed in yet." } : {}),
                 }));
     const profileOpen = props.onProfileOpen;
     return (

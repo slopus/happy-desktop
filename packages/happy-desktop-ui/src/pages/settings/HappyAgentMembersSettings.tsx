@@ -245,14 +245,9 @@ export function HappyAgentMembersSettings(props: HappyAgentMembersSettingsProps)
                             {changeable && !member.self ? (
                                 <Button
                                     aria-label={`${member.name}'s teams`}
-                                    disabled={member.saving || member.userId === undefined}
+                                    disabled={member.saving}
                                     onClick={() => setChoosing(member.id)}
                                     size="small"
-                                    title={
-                                        member.userId === undefined
-                                            ? "Their teams can change once they first sign in."
-                                            : undefined
-                                    }
                                     variant="ghost"
                                 >
                                     Teams…
