@@ -3,6 +3,7 @@ import type {
     HappyAgentTerminalStore,
 } from "./happyAgentTerminalStore.js";
 import type { HappyAgentArtifactId, HappyAgentArtifactLive } from "../artifacts/artifactTypes.js";
+import { happyCloudInviteLinkRedact } from "../happyLinks/happyCloudInviteLink.js";
 import type {
     HappyAgentBrowserNetworkId,
     HappyAgentCompute,
@@ -830,7 +831,18 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         restoredGroupIds.add(group);
         const memory = deps.memoryRead?.(group);
         if (!memory) return;
-        if (memory.recent?.length) recentByGroup.set(group, memory.recent);
+        // Pages written down before invite links were kept out of them are
+        // read back without their tokens, and written so from then on.
+        if (memory.recent?.length)
+            recentByGroup.set(
+                group,
+                memory.recent.some((page) => happyCloudInviteLinkRedact(page.url) !== page.url)
+                    ? memory.recent.map((page) => ({
+                          ...page,
+                          url: happyCloudInviteLinkRedact(page.url),
+                      }))
+                    : memory.recent,
+            );
         for (const browser of memory.browsers) {
             browserTabAdd(
                 group,
@@ -1453,12 +1465,17 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
 }
 
 /** Accepts only ordinary web locations plus the inert new-tab document we mint ourselves. */
+/**
+ * A page's address as a tab holds it. Whatever a tab holds is shown, offered
+ * again among the visited pages, and written down for the next run, so a
+ * Happy Cloud invite link is held without its token: the address alone.
+ */
 function browserUrl(candidate: string): string | undefined {
     if (candidate === "about:blank") return candidate;
     try {
         const parsed = new URL(candidate);
         return parsed.protocol === "http:" || parsed.protocol === "https:"
-            ? parsed.href
+            ? happyCloudInviteLinkRedact(parsed.href)
             : undefined;
     } catch {
         return undefined;

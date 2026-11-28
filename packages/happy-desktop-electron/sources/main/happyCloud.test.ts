@@ -477,7 +477,7 @@ it("accepts an invitation as the account, after which the server is one of its o
     expect(await cloud.serverConnect("s1")).toEqual({ ok: true, value: "cloud-acme" });
     expect(directSignIn).toHaveBeenCalledWith(
         "cloud-acme",
-        expect.objectContaining({ accessToken: "server-access-s1" }),
+        expect.objectContaining({ accessToken: "server-access-s1-1" }),
     );
     // Accepting again while the link still stands changes nothing and is not refused.
     expect(await cloud.inviteAccept(INVITE)).toMatchObject({ kind: "joined" });

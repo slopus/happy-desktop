@@ -27,6 +27,12 @@ export interface FakeHappyCloudAccount {
     /** Puts the account with this address on a server, as an invitation accepted elsewhere would. */
     memberAdd(serverId: string, email: string): void;
     inviteAdd(invite: FakeHappyCloudAccountInvite): void;
+    /**
+     * The address of the account a server's access token was issued to, or
+     * nothing for a token this API never issued. A server token belongs to
+     * one member: this is how a test tells whose sign-in the app holds.
+     */
+    serverTokenAccount(accessToken: string): string | undefined;
     inviteRevoke(token: string): void;
     /** Makes every request fail as an unreachable network does, until set back. */
     offline: boolean;
@@ -88,6 +94,9 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
         string,
         { readonly invite: FakeHappyCloudAccountInvite; status: InviteStatus; used: number }
     >();
+
+    /** A server's access token to the address of the account it was issued to. */
+    const serverTokens = new Map<string, string>();
 
     const membersOf = (serverId: string): Set<string> => {
         const existing = members.get(serverId);
@@ -203,9 +212,13 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
                     { code: "not_found", error: "No such server." },
                     { status: 404 },
                 );
+            // A token of its own for every issue, to the account that asked.
+            const issue = String(serverTokens.size + 1);
+            const accessToken = `server-access-${serverId}-${issue}`;
+            serverTokens.set(accessToken, email);
             return Response.json({
-                access_token: `server-access-${serverId}`,
-                refresh_token: `server-refresh-${serverId}`,
+                access_token: accessToken,
+                refresh_token: `server-refresh-${serverId}-${issue}`,
                 expires_in: 900,
             });
         }
@@ -253,6 +266,7 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
         inviteAdd(invite) {
             invites.set(invite.token, { invite, status: "pending", used: 0 });
         },
+        serverTokenAccount: (accessToken) => serverTokens.get(accessToken),
         inviteRevoke(token) {
             const entry = invites.get(token);
             if (entry) entry.status = "revoked";

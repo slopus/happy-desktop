@@ -139,6 +139,17 @@ const SPECIMENS: readonly {
         },
     },
     {
+        label: "Closed accepted opening",
+        detail: "the way out was taken · the app signs in to that server as this account",
+        view: {
+            kind: "closed",
+            code: "accepted",
+            detail: "This invitation has already been accepted.",
+            server: { name: "acme", displayName: "Acme Corp" },
+            opening: true,
+        },
+    },
+    {
         label: "Failed",
         detail: "Happy Cloud could not be reached · Try again resumes the step that failed",
         view: { kind: "failed", message: "Happy Cloud isn’t reachable right now." },
@@ -194,6 +205,7 @@ export function CloudInviteScreenPage() {
                                     onAccountSwitch={noop}
                                     onClose={noop}
                                     onJoin={noop}
+                                    onLeft={noop}
                                     onRetry={noop}
                                     onServerOpen={noop}
                                     onSignIn={noop}

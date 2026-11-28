@@ -14,6 +14,14 @@ export interface BrowserController {
     browserStop(): void;
     /** Opens developer tools for the page alone, where the host allows inspecting it. */
     browserDevToolsOpen?(): void;
+    /**
+     * Offers the host an address the reader submitted, before the browser
+     * loads it or searches for it. The host answers `true` for one that is
+     * the app's own rather than a page's, such as a link the app opens on a
+     * screen of its own; nothing is loaded or searched for then, and the
+     * address never reaches the page, its history or a search engine.
+     */
+    browserAddressTake?(address: string): boolean;
 }
 
 /**
@@ -171,6 +179,8 @@ export interface BrowserClosure {
 
 interface BrowserViewState {
     readonly address: string;
+    /** Where the page is, whatever the address field holds: what a draft gives way to. */
+    readonly location: string;
     /**
      * Whether the address is the reader's draft rather than the page's
      * location. A page that commits a redirect or a hash change while the
@@ -218,6 +228,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
     const blank = props.initialUrl === "about:blank";
     const [view, viewSet] = useState<BrowserViewState>({
         address: blank ? "" : props.initialUrl,
+        location: blank ? "" : props.initialUrl,
         editing: false,
         canGoBack: false,
         canGoForward: false,
@@ -256,6 +267,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
             index: current.index + 1,
             reloads: current.reloads,
         }));
+        viewSet((current) => ({ ...current, location: url }));
         props.onLocationChange?.(url);
     };
 
@@ -263,12 +275,28 @@ export function BrowserPanel(props: BrowserPanelProps) {
         const url = frame.entries[frame.index + step];
         if (url === undefined) return;
         frameSet((current) => ({ ...current, index: current.index + step }));
-        viewSet((current) => ({ ...current, address: url, editing: false, loading: true }));
+        viewSet((current) => ({
+            ...current,
+            address: url,
+            location: url,
+            editing: false,
+            loading: true,
+        }));
         props.onLocationChange?.(url);
     };
 
     const navigate = () => {
+        const typed = view.address.trim();
         const url = browserAddressResolve(view.address);
+        // An address that is the app's own goes to the host as it was typed,
+        // and as the browser would have read it, before anything is loaded or
+        // searched for. The field returns to the page's location, so what was
+        // typed is not left in it.
+        const take = controller?.browserAddressTake;
+        if (take && typed && (take(typed) || (url !== undefined && take(url)))) {
+            viewSet((current) => ({ ...current, address: current.location, editing: false }));
+            return;
+        }
         if (url) load(url);
     };
 
@@ -413,6 +441,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
                                     : url === "about:blank"
                                       ? ""
                                       : url,
+                                location: url === "about:blank" ? "" : url,
                                 canGoBack,
                                 canGoForward,
                                 // The guest keeps reporting the failed address
@@ -616,7 +645,12 @@ function browserFailureHost(url: string | undefined): string {
     }
 }
 
-/** Chromium-like omnibox resolution: URL/host first, otherwise a web search. */
+/**
+ * Chromium-like omnibox resolution: URL/host first, otherwise a web search.
+ * An address in another scheme (`happy://…`, `file://…`) is an address this
+ * browser does not open, not words to look up: it is never sent to a search
+ * engine, which would hand whatever the address carries to a third party.
+ */
 function browserAddressResolve(value: string): string | undefined {
     const candidate = value.trim();
     if (!candidate) return undefined;
@@ -626,6 +660,7 @@ function browserAddressResolve(value: string): string | undefined {
     } catch {
         // A host name or search query has no scheme yet.
     }
+    if (/^[a-z][a-z0-9+.-]*:\/\//iu.test(candidate)) return undefined;
     if (!/\s/u.test(candidate) && browserHostLike(candidate)) {
         const local = /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::\d+)?(?:\/|$)/iu.test(
             candidate,

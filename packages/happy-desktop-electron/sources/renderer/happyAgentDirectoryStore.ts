@@ -198,7 +198,16 @@ export interface HappyAgentDirectoryStore {
     happyAgentCloudConnect?(
         connectionId: string,
         created?: { readonly picture?: HappyAgentAvatarImage },
-    ): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+        /**
+         * Asked right before the server is selected. When it answers no, the
+         * server stays listed and signed in, nothing on screen changes, and
+         * the answer says it was not selected.
+         */
+        wanted?: () => boolean,
+    ): Promise<
+        | { readonly ok: true; readonly selected?: false }
+        | { readonly ok: false; readonly message: string }
+    >;
     /** Stops listing a Happy Cloud server the shell removed. */
     happyAgentCloudForget?(connectionId: string): void;
 }
@@ -246,6 +255,12 @@ export interface HappyAgentDirectoryDeps {
      * that instance rather than in a browser tab. Absent, it opens as a page.
      */
     readonly happyLinkReceive?: (url: string) => void;
+    /**
+     * Offered every link that would open as a page of the workspace browser,
+     * first. `true` means the window took it for a screen of its own, and no
+     * page is opened for it.
+     */
+    readonly appLinkTake?: (url: string) => boolean;
     /**
      * Where a remote whose sign-in ended is signed in again. Absent on a host
      * that cannot, which leaves such a remote pointing at Settings.
@@ -1352,6 +1367,7 @@ export function happyAgentDirectoryStoreCreate(
                 runtimeUnsubscribe = runtime.subscribe(localReconcile);
                 sessionsUnsubscribe = deps.serverSessions?.subscribe(sessionsReconcile);
                 browserOpenUnsubscribe = bridge.browserOpenSubscribe((url) => {
+                    if (deps.appLinkTake?.(url)) return;
                     if (deps.happyLinkReceive && happyShareLinkParse(url) !== undefined) {
                         deps.happyLinkReceive(url);
                         return;
@@ -1433,6 +1449,7 @@ export function happyAgentDirectoryStoreCreate(
                             async happyAgentCloudConnect(
                                 connectionId: string,
                                 created?: { readonly picture?: HappyAgentAvatarImage },
+                                wanted?: () => boolean,
                             ) {
                                 const item = cloudItems([connectionId])[0];
                                 const sessions = deps.serverSessions;
@@ -1458,6 +1475,10 @@ export function happyAgentDirectoryStoreCreate(
                                         ok: false,
                                         message: "Happy couldn't finish signing in to this server.",
                                     };
+                                // Whoever asked may have moved on while the
+                                // shell's word was awaited: the server is in
+                                // the list, and the screen is left as it is.
+                                if (wanted && !wanted()) return { ok: true, selected: false };
                                 roster?.connectionSelect(item.id);
                                 const remote = remotes.get(item.id);
                                 if (created?.picture && remote) {

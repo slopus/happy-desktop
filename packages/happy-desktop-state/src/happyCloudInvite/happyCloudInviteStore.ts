@@ -15,17 +15,31 @@ import type { HappyCloudInviteLink } from "../happyLinks/happyCloudInviteLink.js
  *      ├─ signed in  : Join ────────────▶ joining
  *      └─ signed out : Sign in to join ─▶ signingIn ─▶ joining
  *                                          └─ cancelled or failed ─▶ offered
- *   joining ── joined ──▶ the server is added and opens; the invitation goes
+ *   joining ── joined ──▶ the app signs in to the server as the account that
+ *           │             joined, the server opens, and the invitation goes
  *           ├─ another email ──▶ mismatch ── Sign in with another email ──▶
  *           │                     the account signs out ──▶ signingIn
  *           ├─ refused ──▶ closed
  *           ├─ session gone ──▶ offered (signed out)
- *           └─ unreachable ──▶ failed ── Try again ──▶ joining
+ *           └─ unreachable ──▶ failed ── Try again ──▶ the step that failed
  *
  * Any page can open an invite link, so opening one only ever shows the
  * invitation: nothing is accepted without the person's press on Join or on
- * Sign in to join, and that press on Sign in to join is the consent the join
- * after it rests on.
+ * Sign in to join. That press is consent to one invitation, and on Sign in to
+ * join to the one sign-in it starts: a sign-in begun anywhere else, or one
+ * that ends after the invitation was left or replaced, accepts nothing.
+ *
+ * Leaving is at once. Closing an invitation ends its work, its sign-in and
+ * its consent in the same call; the screen may take a moment to go, and while
+ * it does the invitation is already over (`leaving`).
+ *
+ * An invitation that is replaced while its accept is out is still accepted on
+ * Happy Cloud. Its answer changes nothing on show: the server is added to the
+ * app quietly when it is not here, and is never opened.
+ *
+ * A server already in this app is not proof of who is signed in to it. After
+ * a join, the app always signs in to the server as the account that joined;
+ * a sign-in already held there is never opened in its place.
  *
  * The token is held here in memory while its invitation is on show and is in
  * no snapshot, so nothing that draws, records, or reports the screen has it.
@@ -76,10 +90,7 @@ export type HappyCloudInvitePreviewResult =
 /** Happy Cloud's answer to accepting an invitation as the signed-in account. */
 export type HappyCloudInviteAcceptResult =
     /** The account is on the server, newly or already. */
-    | {
-          readonly kind: "joined";
-          readonly server: { readonly id: string; readonly name: string };
-      }
+    | { readonly kind: "joined"; readonly server: HappyCloudInviteServer }
     /** The invitation was sent to another address; `emailHint` is that address, masked. */
     | { readonly kind: "emailMismatch"; readonly emailHint: string }
     | {
@@ -91,10 +102,31 @@ export type HappyCloudInviteAcceptResult =
     | { readonly kind: "signInRequired" }
     | { readonly kind: "failed"; readonly message: string };
 
-/** How adding a joined server to this app ended. */
-export type HappyCloudInviteServerEnterResult =
-    | { readonly kind: "entered" }
+/** A server of the account's, as Happy Cloud names it. */
+export interface HappyCloudInviteServer {
+    readonly id: string;
+    /** The server's handle. */
+    readonly name: string;
+}
+
+/** How signing this app in to a server, as the account signed in now, ended. */
+export type HappyCloudInviteServerAddResult =
+    /** The app holds that account's sign-in; `connection` is what it is shown by. */
+    | { readonly kind: "added"; readonly connection: string }
     | { readonly kind: "signInRequired" }
+    | { readonly kind: "failed"; readonly message: string };
+
+/** How finding one of the account's servers by its handle ended. */
+export type HappyCloudInviteServerFindResult =
+    | { readonly kind: "found"; readonly server: HappyCloudInviteServer }
+    /** The account is not on a server of that name. */
+    | { readonly kind: "missing" }
+    | { readonly kind: "signInRequired" }
+    | { readonly kind: "failed"; readonly message: string };
+
+/** How bringing a server onto the screen ended. */
+export type HappyCloudInviteServerShowResult =
+    | { readonly kind: "shown" }
     | { readonly kind: "failed"; readonly message: string };
 
 /** One sign-in to the Happy Cloud account, under way. */
@@ -125,13 +157,36 @@ export interface HappyCloudInviteStoreDeps {
     accountSignOut(): Promise<void>;
     /** Whether a server, by its handle, is already in this app. */
     serverInApp(name: string): boolean;
-    /** Shows a server already in this app, by its handle. */
-    serverOpen(name: string): void;
-    /** Adds a server the account just joined to this app, signed in, and opens it. */
-    serverEnter(serverId: string): Promise<HappyCloudInviteServerEnterResult>;
+    /** The account's server of that handle, as Happy Cloud lists it for the account signed in now. */
+    serverFind(name: string): Promise<HappyCloudInviteServerFindResult>;
+    /**
+     * Signs this app in to a server as the account signed in now, with a
+     * sign-in Happy Cloud issues for that account, adding the server when it
+     * is not here. A sign-in the app already holds for that server may be
+     * someone else's, so it is ended first, with what the app kept under it,
+     * unless the app knows it to be this account's. Nothing is shown.
+     */
+    serverAdd(server: HappyCloudInviteServer): Promise<HappyCloudInviteServerAddResult>;
+    /**
+     * The same for an invitation that is no longer on show: the server is
+     * added when it is not in this app, and a server that is here is left
+     * exactly as it is. Nothing the person can see changes but the new
+     * server's place in the list.
+     */
+    serverAddQuietly(server: HappyCloudInviteServer): void;
+    /**
+     * Brings a server just added onto the screen. `wanted` is asked right
+     * before anything on screen would change; once it answers no, nothing
+     * does.
+     */
+    serverShow(
+        connection: string,
+        wanted: () => boolean,
+    ): Promise<HappyCloudInviteServerShowResult>;
 }
 
-export type HappyCloudInviteSnapshot =
+/** What an invitation shows while it is on show. */
+export type HappyCloudInviteView =
     | { readonly kind: "loading" }
     | {
           readonly kind: "offered";
@@ -159,10 +214,26 @@ export type HappyCloudInviteSnapshot =
            * onto it. Only an invitation already accepted says so.
            */
           readonly server?: { readonly name: string; readonly displayName: string };
+          /** The way out was taken: the app is signing in to that server as this account. */
+          readonly opening?: true;
       }
     | { readonly kind: "failed"; readonly message: string }
     /** This app cannot ask Happy Cloud about invitations until it is updated. */
     | { readonly kind: "unavailable" };
+
+export type HappyCloudInviteSnapshot =
+    | HappyCloudInviteView
+    /**
+     * The invitation was left and is over: its work, its sign-in and its
+     * consent ended when it was. `view` is what its screen showed, for the
+     * moment the screen takes to go; `invitation` says which screen that is,
+     * so the end of its going cannot be taken for a later invitation's.
+     */
+    | {
+          readonly kind: "leaving";
+          readonly invitation: number;
+          readonly view: HappyCloudInviteView;
+      };
 
 export interface HappyCloudInviteStore {
     /** The invitation on show, or nothing. */
@@ -180,16 +251,27 @@ export interface HappyCloudInviteStore {
     inviteAccountSwitch(): void;
     /** Try again after Happy Cloud could not be reached, at the step that failed. */
     inviteRetry(): void;
-    /** Onto the server an already accepted invitation was for, when it is in this app. */
+    /** Onto the server an already accepted invitation was for, as the account signed in now. */
     inviteServerOpen(): void;
-    /** Leaves the invitation. Not while it is being accepted. */
+    /**
+     * Leaves the invitation, at once: whatever it had under way is given up
+     * and can no longer join anything, and the snapshot turns to `leaving`.
+     * Not while the invitation is being accepted or its server opened, which
+     * cannot be taken back.
+     */
     inviteClose(): void;
+    /**
+     * The screen of the invitation numbered `invitation` has gone. Nothing
+     * happens when another invitation is on show by then.
+     */
+    inviteLeft(invitation: number): void;
 }
 
 /** Happy Cloud's own sentence for a token it does not know, said here for one it is never asked about. */
 const INVALID_DETAIL =
     "This invitation link is invalid. Check the link or ask for a new invitation.";
 const UNREACHABLE = "Happy Cloud isn't reachable right now.";
+const SIGNED_OUT = "Your Happy Cloud sign-in ended. Sign in to Happy Cloud, then try again.";
 
 /**
  * The invitation on show in this window. The constructor opens nothing; an
@@ -204,12 +286,17 @@ export function happyCloudInviteStoreCreate(
     let token: string | undefined;
     // Each arrival and each leaving; an answer for an earlier one changes nothing.
     let generation = 0;
+    // Which invitation is on show, counted from the first link.
+    let invitation = 0;
     let signingIn: HappyCloudInviteSignIn | undefined;
-    // Where Try again resumes, and the server already joined when adding it failed.
-    let retry: "preview" | "accept" | "enter" = "preview";
-    let joined: { readonly id: string; readonly name: string } | undefined;
+    // Where Try again resumes.
+    let retry: "preview" | "accept" | "enter" | "open" = "preview";
+    // The server already joined: from then on the invitation is never accepted again.
+    let joined: HappyCloudInviteServer | undefined;
     // The invitation as Happy Cloud described it, kept for a retry past the preview.
     let offer: HappyCloudInvitePreview | undefined;
+    // The accepted invitation whose server is being opened, kept for a retry.
+    let accepted: Extract<HappyCloudInviteView, { kind: "closed" }> | undefined;
 
     const set = (next: HappyCloudInviteSnapshot | undefined): void => {
         snapshot = next;
@@ -228,11 +315,15 @@ export function happyCloudInviteStoreCreate(
         token = undefined;
         joined = undefined;
         offer = undefined;
+        accepted = undefined;
     };
     const failed = (step: typeof retry, message: string): void => {
         retry = step;
         set({ kind: "failed", message });
     };
+    /** The view the person can act on: none once the invitation is leaving. */
+    const view = (): HappyCloudInviteView | undefined =>
+        snapshot === undefined || snapshot.kind === "leaving" ? undefined : snapshot;
 
     const load = (asked: number, held: string): void => {
         const { invites } = deps;
@@ -256,33 +347,47 @@ export function happyCloudInviteStoreCreate(
         );
     };
 
-    /** Adds the joined server to this app, or shows it when it is already here. */
+    /**
+     * Signs the app in to `server` as the account signed in now, then shows
+     * it. Whoever was signed in to that server here before is not who joined:
+     * the account's own sign-in is always asked for. `step` is where Try
+     * again resumes; `signedOut` is what a session that ended leads to.
+     */
     const enter = (
         asked: number,
-        invite: HappyCloudInvitePreview,
-        server: { readonly id: string; readonly name: string },
+        server: HappyCloudInviteServer,
+        step: "enter" | "open",
+        signedOut: () => void,
     ): void => {
-        joined = server;
-        if (deps.serverInApp(server.name)) {
-            forget();
-            set(undefined);
-            deps.serverOpen(server.name);
-            return;
-        }
-        void deps.serverEnter(server.id).then(
-            (answer) => {
-                if (!current(asked)) return;
-                if (answer.kind === "entered") {
+        void deps
+            .serverAdd(server)
+            .then((added) => {
+                // Signed in to, and nothing more: the invitation is not on show.
+                if (!current(asked)) return undefined;
+                if (added.kind === "signInRequired") {
+                    signedOut();
+                    return undefined;
+                }
+                if (added.kind === "failed") {
+                    failed(step, added.message);
+                    return undefined;
+                }
+                return deps.serverShow(added.connection, () => current(asked));
+            })
+            .then(
+                (shown) => {
+                    if (shown === undefined || !current(asked)) return;
+                    if (shown.kind === "failed") {
+                        failed(step, shown.message);
+                        return;
+                    }
                     forget();
                     set(undefined);
-                } else if (answer.kind === "signInRequired")
-                    set({ kind: "offered", invite, signedIn: false });
-                else failed("enter", answer.message);
-            },
-            () => {
-                if (current(asked)) failed("enter", UNREACHABLE);
-            },
-        );
+                },
+                () => {
+                    if (current(asked)) failed(step, UNREACHABLE);
+                },
+            );
     };
 
     const join = (asked: number, invite: HappyCloudInvitePreview): void => {
@@ -290,17 +395,24 @@ export function happyCloudInviteStoreCreate(
         const { invites } = deps;
         if (held === undefined || !invites) return;
         set({ kind: "joining", invite });
+        const signedOut = (): void => set({ kind: "offered", invite, signedIn: false });
         if (joined) {
-            // Accepted on an earlier try; only adding the server is left.
-            enter(asked, invite, joined);
+            // Accepted on an earlier try; only signing in to the server is left.
+            enter(asked, joined, "enter", signedOut);
             return;
         }
         void invites.accept(held).then(
             (answer) => {
-                if (!current(asked)) return;
+                if (!current(asked)) {
+                    // The invitation was replaced while this was out. It is
+                    // accepted all the same, so its server is added, quietly.
+                    if (answer.kind === "joined") deps.serverAddQuietly(answer.server);
+                    return;
+                }
                 switch (answer.kind) {
                     case "joined":
-                        enter(asked, invite, answer.server);
+                        joined = answer.server;
+                        enter(asked, answer.server, "enter", signedOut);
                         return;
                     case "emailMismatch":
                         set({ kind: "mismatch", invite, emailHint: answer.emailHint });
@@ -319,7 +431,7 @@ export function happyCloudInviteStoreCreate(
                         return;
                     }
                     case "signInRequired":
-                        set({ kind: "offered", invite, signedIn: false });
+                        signedOut();
                         return;
                     case "failed":
                         failed("accept", answer.message);
@@ -327,6 +439,41 @@ export function happyCloudInviteStoreCreate(
             },
             () => {
                 if (current(asked)) failed("accept", UNREACHABLE);
+            },
+        );
+    };
+
+    /**
+     * Onto the server of an invitation already accepted. That it is in this
+     * app does not say the account signed in now is who is signed in to it,
+     * so the account's own server of that name is found and signed in to.
+     */
+    const open = (
+        asked: number,
+        closed: Extract<HappyCloudInviteView, { kind: "closed" }>,
+    ): void => {
+        const { server } = closed;
+        if (!server) return;
+        accepted = closed;
+        set({ ...closed, opening: true });
+        void deps.serverFind(server.name).then(
+            (found) => {
+                if (!current(asked)) return;
+                if (found.kind === "found") {
+                    enter(asked, found.server, "open", () => failed("open", SIGNED_OUT));
+                    return;
+                }
+                failed(
+                    "open",
+                    found.kind === "failed"
+                        ? found.message
+                        : found.kind === "signInRequired"
+                          ? SIGNED_OUT
+                          : `Happy Cloud doesn't list ${server.displayName} for this account.`,
+                );
+            },
+            () => {
+                if (current(asked)) failed("open", UNREACHABLE);
             },
         );
     };
@@ -341,6 +488,7 @@ export function happyCloudInviteStoreCreate(
         void (async () => {
             await before?.catch(() => undefined);
             if (!current(asked)) return;
+            // The one sign-in this press consents to joining after.
             const attempt = deps.accountSignIn();
             signingIn = attempt;
             const answer = await attempt.finished.catch(() => ({ signedIn: false as const }));
@@ -369,6 +517,7 @@ export function happyCloudInviteStoreCreate(
         },
         inviteOpen(link) {
             forget();
+            invitation += 1;
             retry = "preview";
             if (link.kind === "invalid") {
                 set({ kind: "closed", code: "invalid", detail: INVALID_DETAIL });
@@ -382,26 +531,34 @@ export function happyCloudInviteStoreCreate(
             load(generation, link.token);
         },
         inviteJoin() {
-            if (snapshot?.kind !== "offered" || !snapshot.signedIn) return;
-            join(generation, snapshot.invite);
+            const shown = view();
+            if (shown?.kind !== "offered" || !shown.signedIn) return;
+            join(generation, shown.invite);
         },
         inviteSignIn() {
-            if (snapshot?.kind !== "offered" || snapshot.signedIn) return;
-            signIn(generation, snapshot.invite);
+            const shown = view();
+            if (shown?.kind !== "offered" || shown.signedIn) return;
+            signIn(generation, shown.invite);
         },
         inviteSignInCancel() {
-            if (snapshot?.kind !== "signingIn") return;
-            const { invite } = snapshot;
+            const shown = view();
+            if (shown?.kind !== "signingIn") return;
             generation += 1;
             signInDrop();
-            set({ kind: "offered", invite, signedIn: false });
+            set({ kind: "offered", invite: shown.invite, signedIn: false });
         },
         inviteAccountSwitch() {
-            if (snapshot?.kind !== "mismatch") return;
-            signIn(generation, snapshot.invite, deps.accountSignOut());
+            const shown = view();
+            if (shown?.kind !== "mismatch") return;
+            signIn(generation, shown.invite, deps.accountSignOut());
         },
         inviteRetry() {
-            if (snapshot?.kind !== "failed" || token === undefined) return;
+            if (view()?.kind !== "failed") return;
+            if (retry === "open") {
+                if (accepted) open(generation, accepted);
+                return;
+            }
+            if (token === undefined) return;
             if (retry === "preview") {
                 load(generation, token);
                 return;
@@ -410,16 +567,20 @@ export function happyCloudInviteStoreCreate(
             if (offer) join(generation, offer);
         },
         inviteServerOpen() {
-            if (snapshot?.kind !== "closed" || !snapshot.server) return;
-            const { name } = snapshot.server;
-            forget();
-            set(undefined);
-            deps.serverOpen(name);
+            const shown = view();
+            if (shown?.kind !== "closed" || !shown.server || shown.opening) return;
+            open(generation, shown);
         },
         inviteClose() {
-            if (snapshot === undefined || snapshot.kind === "joining") return;
+            const shown = view();
+            if (shown === undefined || shown.kind === "joining") return;
+            if (shown.kind === "closed" && shown.opening) return;
+            // Over now, whatever the screen still has to do to go.
             forget();
-            set(undefined);
+            set({ kind: "leaving", invitation, view: shown });
+        },
+        inviteLeft(left) {
+            if (snapshot?.kind === "leaving" && snapshot.invitation === left) set(undefined);
         },
     };
 }

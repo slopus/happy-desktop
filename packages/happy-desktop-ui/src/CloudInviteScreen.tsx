@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type {
     HappyCloudInviteClosedCode,
     HappyCloudInvitePreview,
@@ -10,7 +9,11 @@ import type { ThemeMode } from "./ThemeScope";
 
 export interface CloudInviteScreenProps {
     readonly appearance: ThemeMode;
-    /** Where the invitation stands; the screen draws nothing of its own accord. */
+    /**
+     * Where the invitation stands; the screen draws nothing of its own accord.
+     * A `leaving` one is already over: the screen shows what it showed and
+     * sinks away.
+     */
     readonly view: HappyCloudInviteSnapshot;
     /** Join, for a signed-in account. */
     onJoin(): void;
@@ -24,8 +27,17 @@ export interface CloudInviteScreenProps {
     onRetry(): void;
     /** Open the server an already accepted invitation was for. */
     onServerOpen(): void;
-    /** Not now, Done and Esc: back to the app. */
+    /**
+     * Not now, Cancel, Done and Esc: the invitation is left, at that moment.
+     * The owner answers by turning `view` to `leaving`, which sinks the screen.
+     */
     onClose(): void;
+    /**
+     * The screen of the invitation numbered `invitation` has finished sinking
+     * away. The number is the one its `leaving` view carried, so an owner that
+     * shows another invitation by then is not told this one's screen is gone.
+     */
+    onLeft(invitation: number): void;
 }
 
 /** What a refused invitation is called, by Happy Cloud's reason. */
@@ -119,15 +131,17 @@ function CloudInviteFacts(props: {
  * picture and words and only runs its button; a refusal or a failure says so
  * in the same place with one way out.
  *
- * Esc returns to the app from every state but joining. The screen rises when
- * it opens and sinks back before `onClose` is called.
+ * Esc returns to the app from every state but joining and opening the server.
+ * Leaving is the owner's to do, at once: `onClose` is called on the press, and
+ * the screen holds no "closing" of its own that could outlive the invitation
+ * it belonged to. It rises when it opens and sinks once its view is `leaving`,
+ * then says which invitation's screen has gone.
  */
 export function CloudInviteScreen(props: CloudInviteScreenProps) {
-    const { view, onClose } = props;
-    // Leaving plays the sheet back down first; the caller hears once it is gone.
-    const [dismissed, dismissedSet] = useState(false);
-    const dismiss = () => dismissedSet(true);
-    const closable = view.kind !== "joining";
+    const leaving = props.view.kind === "leaving" ? props.view : undefined;
+    const view = leaving ? leaving.view : props.view;
+    const dismiss = props.onClose;
+    const closable = view.kind !== "joining" && !(view.kind === "closed" && view.opening === true);
     const frame = {
         backdrop: { appearance: props.appearance, kind: "sky" },
         className: "happy-cloud-connect happy-cloud-invite",
@@ -158,11 +172,14 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
             className="happy-cloud-connect__window happy-cloud-invite__window"
             data-appearance={props.appearance}
             data-backdrop="sky"
-            data-closing={dismissed ? "" : undefined}
+            data-closing={leaving ? "" : undefined}
             data-happy-desktop-ui="cloud-invite-screen"
             onAnimationEnd={(event) => {
                 // Only the sheet's own motion; the pages inside dissolve too.
-                if (dismissed && event.target === event.currentTarget) onClose();
+                // The sinking that ended is this render's invitation's: when
+                // another has taken the screen it is rising, not leaving.
+                if (leaving && event.target === event.currentTarget)
+                    props.onLeft(leaving.invitation);
             }}
             // Esc leaves wherever focus is: a waiting state has nothing
             // focused inside the screen to hear the key.
@@ -171,6 +188,8 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
                 const document = element.ownerDocument;
                 const keyDown = (event: KeyboardEvent) => {
                     if (event.key !== "Escape" || event.defaultPrevented) return;
+                    // A screen on its way out has given the key back.
+                    if (leaving) return;
                     // Above the screen that adds a server: the key is this one's.
                     event.preventDefault();
                     if (closable) dismiss();
@@ -259,6 +278,7 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
                                               autoFocus: true,
                                               label: `Open ${view.server.displayName}`,
                                               onSelect: props.onServerOpen,
+                                              ...(view.opening ? { busy: true } : {}),
                                           }
                                         : { autoFocus: true, label: "Done", onSelect: dismiss }
                                 }
