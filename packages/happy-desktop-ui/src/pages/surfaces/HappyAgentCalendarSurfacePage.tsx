@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import type {
     HappyAgentCalendarEventId,
     HappyAgentCalendarSnapshot,
@@ -16,11 +16,6 @@ import {
 } from "./HappyAgentCalendarEventPopover";
 import { HappyAgentCalendarMonthView } from "./HappyAgentCalendarMonthView";
 import { HappyAgentCalendarWeekView } from "./HappyAgentCalendarWeekView";
-import {
-    HappyAgentSurfaceHeader,
-    type HappyAgentSurfaceChatToggle,
-} from "./HappyAgentSurfaceHeader";
-import type { HappyAgentSurfaceView } from "./surfacePresentation";
 
 /** The popover's width, and the gap it keeps from what it stands beside and from the page's edges. */
 const POPOVER_WIDTH = 360;
@@ -30,9 +25,6 @@ const POPOVER_EDGE = 16;
 const POPOVER_HEIGHT = 560;
 
 export interface HappyAgentCalendarSurfacePageProps extends HappyAgentCalendarEditorHandlers {
-    /** Who else is looking at the Surface, for its header; see `HappyAgentSurfaceHeader`. */
-    viewers?: ReactNode;
-    surface: HappyAgentSurfaceView;
     /** The calendar as its store holds it, with this window's own changes applied. */
     calendar: HappyAgentCalendarSnapshot;
     /** Now, in epoch milliseconds; it moves the line across today and says which day is today. */
@@ -57,13 +49,6 @@ export interface HappyAgentCalendarSurfacePageProps extends HappyAgentCalendarEd
     /** The new event's draft dragged elsewhere while its popover is open. */
     onDraftMove: (timing: HappyAgentCalendarTiming) => void;
     onFailureDismiss: () => void;
-    /**
-     * Drawn as an artifact's content, under the artifact viewer's header,
-     * which already names it: the page has no header band of its own.
-     */
-    embedded?: boolean;
-    /** The Surface's shared chat, toggled from the header. */
-    chat?: HappyAgentSurfaceChatToggle;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -116,7 +101,8 @@ function periodLabel(calendar: HappyAgentCalendarSnapshot): string {
 }
 
 /**
- * HappyAgentCalendarSurfacePage — one shared calendar: its header, a bar to
+ * HappyAgentCalendarSurfacePage — one shared calendar, as a calendar
+ * artifact's content under the artifact viewer's header: a bar to
  * move between months or weeks and to switch between them, and the month's
  * days or the week's hours. Everything is shown in the reader's time zone.
  *
@@ -217,13 +203,6 @@ export function HappyAgentCalendarSurfacePage(props: HappyAgentCalendarSurfacePa
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            {props.embedded ? null : (
-                <HappyAgentSurfaceHeader
-                    viewers={props.viewers}
-                    {...(props.chat ? { chat: props.chat } : {})}
-                    surface={props.surface}
-                />
-            )}
             <div className="happy-agent-calendar-surface__toolbar" role="toolbar">
                 <Button
                     data-testid="happy-agent-calendar-today"

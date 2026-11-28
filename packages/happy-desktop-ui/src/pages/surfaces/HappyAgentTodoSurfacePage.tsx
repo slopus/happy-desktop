@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import {
     happyAgentTodoHeading,
     type HappyAgentSurfaceActiveTodo,
@@ -10,12 +10,8 @@ import { Icon } from "../../Icon";
 import { ReorderingList } from "../../ReorderingList";
 import { ScrollArea } from "../../Scrollbar";
 import { TextField } from "../../TextField";
-import {
-    HappyAgentSurfaceHeader,
-    type HappyAgentSurfaceChatToggle,
-} from "./HappyAgentSurfaceHeader";
 import { HappyAgentTodoRow } from "./HappyAgentTodoRow";
-import type { HappyAgentSurfacePersonView, HappyAgentSurfaceView } from "./surfacePresentation";
+import type { HappyAgentSurfacePersonView } from "./surfacePresentation";
 
 /**
  * Who wrote a todo, as its row shows them. A todo that credits nobody shows no
@@ -46,9 +42,6 @@ const ROW_HEIGHT = 40;
 const ROW_GAP = 4;
 
 export interface HappyAgentTodoSurfacePageProps {
-    /** Who else is looking at the Surface, for its header; see `HappyAgentSurfaceHeader`. */
-    viewers?: ReactNode;
-    surface: HappyAgentSurfaceView;
     /** The list as its store holds it, with this window's own changes applied. */
     list: HappyAgentTodoListSnapshot;
     onDraftChange: (text: string) => void;
@@ -68,20 +61,14 @@ export interface HappyAgentTodoSurfacePageProps {
      * other control wants it lands in it. Give it to the one list on screen.
      */
     focusOnType?: boolean;
-    /**
-     * Drawn as an artifact's content, under the artifact viewer's header,
-     * which already names it: the page has no header band of its own.
-     */
-    embedded?: boolean;
-    /** The Surface's shared chat, toggled from the header. */
-    chat?: HappyAgentSurfaceChatToggle;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
 }
 
 /**
- * HappyAgentTodoSurfacePage — one shared todo list: its header, a field that
+ * HappyAgentTodoSurfacePage — one shared todo list, as a todo list artifact's
+ * content under the artifact viewer's header: a field that
  * adds to the top of the list, the active todos in the order everyone in the
  * list shares, and the completed ones folded away beneath them. The list is
  * one centred column of cards laid over the list's picture.
@@ -151,13 +138,6 @@ export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps)
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            {props.embedded ? null : (
-                <HappyAgentSurfaceHeader
-                    viewers={props.viewers}
-                    {...(props.chat ? { chat: props.chat } : {})}
-                    surface={props.surface}
-                />
-            )}
             <ScrollArea
                 className="happy-agent-todo-surface__scroll"
                 data-happy-desktop-ui="happy-agent-todo-surface-scroll"

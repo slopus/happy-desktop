@@ -17,13 +17,11 @@ import { happyAgentRoutePathParse } from "./happyAgentRoute";
 import { useSyncExternalStore } from "react";
 import { HappyAgentOnboardingBoundary } from "../components/HappyAgentOnboardingBoundary";
 import {
-    happyAgentArtifactCatalogStoreNoop,
     happyAgentBotAttention,
     happyAgentFileLinkParse,
     happyAgentProviderAddPageOf,
     happyAgentHandbookLinkParse,
     happyAgentSurfaceCatalogStoreNoop,
-    happyAgentSurfaceSectionOf,
     parseHappyUrl,
 } from "happy-desktop-state";
 import type {
@@ -529,31 +527,10 @@ const inboxRoute = createRoute({
  * One machine's published artifacts. The Happy Agent is in the address because
  * the catalog is that machine's, the way its inbox is.
  */
-/**
- * One machine's artifacts. `type` narrows the list to one type on arrival, as
- * an old Documents or TODOs address asks once those are artifacts; after
- * that the list's own filter is the reader's.
- */
 const artifactsRoute = createRoute({
     getParentRoute: () => workspaceRoute,
-    validateSearch: (search: Record<string, unknown>): { type?: ArtifactsSectionType } =>
-        search.type === "rich_document" || search.type === "todo" || search.type === "calendar"
-            ? { type: search.type }
-            : {},
-    loaderDeps: ({ search }) => ({ type: search.type }),
-    loader: ({ context, deps, params }) => {
-        if (deps.type === undefined) return;
-        context.happyAgents
-            .get()
-            .happyAgents.find((happyAgent) => happyAgent.id === params.happyAgentId)
-            ?.session?.artifacts?.catalog()
-            .filterTypeUpdate(deps.type);
-    },
     path: "/artifacts/$happyAgentId",
 });
-
-/** The artifact types an old Surface section's address narrows the artifacts to. */
-type ArtifactsSectionType = "rich_document" | "todo" | "calendar";
 
 /**
  * One machine's feed for the reader. The Happy Agent is in the address because
@@ -648,63 +625,20 @@ const artifactRoute = createRoute({
 });
 
 /**
- * One shared Surface — a todo list, or a type this build cannot show — on the
- * machine that keeps it. The Happy Agent is in the address because the Surface
+ * One shared Surface — a chat, a vault, or a type this build cannot show — on
+ * the machine that keeps it. The Happy Agent is in the address because the Surface
  * is that machine's, the way its artifacts are.
  */
 const surfaceRoute = createRoute({
     getParentRoute: () => workspaceRoute,
-    // Opening a Surface is seeing what is new in it. A document or a todo list
-    // opens as a tab of its section, as a chat opens as a tab of its project.
+    // Opening a Surface is seeing what is new in it.
     loader: ({ context, params }) => {
         context.happyAgents
             .get()
             .happyAgents.find((happyAgent) => happyAgent.id === params.happyAgentId)
             ?.session?.feed?.subjectSeen({ type: "surface", id: params.surfaceId });
-        const surfaces = happyAgentSurfaces(context, params.happyAgentId);
-        const surface = surfaces
-            ?.catalog()
-            .get()
-            .surfaces.find((entry) => entry.id === params.surfaceId);
-        const section =
-            surface === undefined ? undefined : happyAgentSurfaceSectionOf(surface.type);
-        if (section !== undefined)
-            surfaces?.tabs().surfaceTabOpen(section, params.surfaceId as HappyAgentSurfaceId);
     },
     path: "/surfaces/$happyAgentId/$surfaceId",
-});
-
-/**
- * One machine's Documents or TODOs, as the list of every Surface of its type:
- * where the section opens before anything in it has been opened.
- */
-const documentsRoute = createRoute({
-    getParentRoute: () => workspaceRoute,
-    path: "/documents/$happyAgentId",
-});
-const todosRoute = createRoute({
-    getParentRoute: () => workspaceRoute,
-    path: "/todos/$happyAgentId",
-});
-
-/** The section's list open as one of its tabs, as "+" opens it. */
-const documentsListRoute = createRoute({
-    getParentRoute: () => workspaceRoute,
-    loader: ({ context, params }) => {
-        happyAgentSurfaces(context, params.happyAgentId)
-            ?.tabs()
-            .listTabOpen("documents", params.listTabId);
-    },
-    path: "/documents/$happyAgentId/list/$listTabId",
-});
-const todosListRoute = createRoute({
-    getParentRoute: () => workspaceRoute,
-    loader: ({ context, params }) => {
-        happyAgentSurfaces(context, params.happyAgentId)
-            ?.tabs()
-            .listTabOpen("todos", params.listTabId);
-    },
-    path: "/todos/$happyAgentId/list/$listTabId",
 });
 
 /**
@@ -824,10 +758,6 @@ const routeTree = rootRoute.addChildren([
         feedRoute,
         userProfileRoute,
         surfaceRoute.addChildren([surfaceChatRoute]),
-        documentsRoute,
-        documentsListRoute,
-        todosRoute,
-        todosListRoute,
         botCreateRoute,
         taskCreateRoute,
         bugReportCreateRoute,
@@ -867,10 +797,9 @@ function PipelinesOffLeave(props: {
 }
 
 /**
- * Opens as an artifact a Surface address the Happy Agent no longer has a
- * Surface for, once it has said it keeps documents, todo lists and calendars
- * as artifacts: those kept their ids when they became artifacts, so an old
- * `happy://surfaces/<id>` link names the artifact. It replaces the address
+ * Opens as an artifact a Surface address the Happy Agent has no Surface for:
+ * documents, todo lists and calendars kept their ids when they became
+ * artifacts, so an old `happy://surfaces/<id>` link names the artifact. It replaces the address
  * rather than adding a step Back would return to.
  */
 function SurfaceMigratedLeave(props: {
@@ -885,54 +814,16 @@ function SurfaceMigratedLeave(props: {
     );
     const session = directory.happyAgents.find((entry) => entry.id === props.happyAgentId)?.session;
     const surfaces = session?.surfaces?.catalog() ?? happyAgentSurfaceCatalogStoreNoop;
-    const artifacts = session?.artifacts?.catalog() ?? happyAgentArtifactCatalogStoreNoop;
     const surfaceMissing = useSyncExternalStore(
         surfaces.subscribe,
         () => surfaceAbsent(surfaces.get(), props.surfaceId),
         () => surfaceAbsent(surfaces.get(), props.surfaceId),
     );
-    const collaborative = useSyncExternalStore(
-        artifacts.subscribe,
-        () => artifacts.get().collaborative,
-        () => artifacts.get().collaborative,
-    );
-    return surfaceMissing && collaborative ? (
+    return surfaceMissing ? (
         <Navigate
             params={{ artifactId: props.surfaceId, happyAgentId: props.happyAgentId }}
             replace
             to="/artifacts/$happyAgentId/$artifactId"
-        />
-    ) : null;
-}
-
-/**
- * Leaves a Documents or TODOs section for the artifacts of that type, once
- * the Happy Agent has said it keeps documents and todo lists as artifacts:
- * the section's Surfaces are artifacts there, and it lists none.
- */
-function SurfaceSectionLeave(props: {
-    readonly happyAgents: AppHappyAgentDirectoryStore;
-    readonly happyAgentId: string;
-    readonly section: "documents" | "todos";
-}) {
-    const directory = useSyncExternalStore(
-        props.happyAgents.subscribe,
-        props.happyAgents.get,
-        props.happyAgents.get,
-    );
-    const session = directory.happyAgents.find((entry) => entry.id === props.happyAgentId)?.session;
-    const artifacts = session?.artifacts?.catalog() ?? happyAgentArtifactCatalogStoreNoop;
-    const collaborative = useSyncExternalStore(
-        artifacts.subscribe,
-        () => artifacts.get().collaborative,
-        () => artifacts.get().collaborative,
-    );
-    return collaborative ? (
-        <Navigate
-            params={{ happyAgentId: props.happyAgentId }}
-            replace
-            search={{ type: props.section === "documents" ? "rich_document" : "todo" }}
-            to="/artifacts/$happyAgentId"
         />
     ) : null;
 }
@@ -970,12 +861,6 @@ function HappyAgentWorkspaceLayout() {
             matched.has(pipelineRoute.id) ||
             matched.has(pipelineRunRoute.id),
         surface: matched.has(surfaceRoute.id),
-        surfaceSection:
-            matched.has(documentsRoute.id) || matched.has(documentsListRoute.id)
-                ? ("documents" as const)
-                : matched.has(todosRoute.id) || matched.has(todosListRoute.id)
-                  ? ("todos" as const)
-                  : undefined,
         taskCreate: matched.has(taskCreateRoute.id),
         bugReportCreate: matched.has(bugReportCreateRoute.id),
         userProfile: matched.has(userProfileRoute.id),
@@ -1070,35 +955,6 @@ function HappyAgentWorkspaceLayout() {
                 : {})}
             onSurfaceOpen={(happyAgentId, surfaceId) =>
                 happyAgentRouterSurfaceOpen(router, context, happyAgentId, surfaceId)
-            }
-            {...(shows.surfaceSection
-                ? {
-                      surfaceSection: {
-                          section: shows.surfaceSection,
-                          ...(params.listTabId === undefined
-                              ? {}
-                              : { listTabId: params.listTabId }),
-                      },
-                  }
-                : {})}
-            onSurfaceSectionOpen={(happyAgentId, section, listTabId) =>
-                void navigate(
-                    listTabId === undefined
-                        ? {
-                              params: { happyAgentId },
-                              to:
-                                  section === "documents"
-                                      ? "/documents/$happyAgentId"
-                                      : "/todos/$happyAgentId",
-                          }
-                        : {
-                              params: { happyAgentId, listTabId },
-                              to:
-                                  section === "documents"
-                                      ? "/documents/$happyAgentId/list/$listTabId"
-                                      : "/todos/$happyAgentId/list/$listTabId",
-                          },
-                )
             }
             onSurfaceChatShow={(happyAgentId, surfaceId, chat) =>
                 surfaceChatShow(
@@ -1234,13 +1090,6 @@ function HappyAgentWorkspaceLayout() {
                 <PipelinesOffLeave
                     happyAgentId={params.happyAgentId ?? happyAgentDefaultId(context)}
                     happyAgents={context.happyAgents}
-                />
-            ) : null}
-            {shows.surfaceSection ? (
-                <SurfaceSectionLeave
-                    happyAgentId={params.happyAgentId ?? happyAgentDefaultId(context)}
-                    happyAgents={context.happyAgents}
-                    section={shows.surfaceSection}
                 />
             ) : null}
             {shows.surface && params.surfaceId !== undefined ? (

@@ -51,7 +51,8 @@ export type HappyAgentSearchHit =
       })
     | (HappyAgentSearchHitFields & {
           readonly type: "document";
-          readonly surfaceId: HappyAgentSurfaceId;
+          /** The document artifact it was found in. */
+          readonly artifactId: HappyAgentArtifactId;
           readonly name: string;
           readonly match: "name" | "content";
           readonly line: number | null;
@@ -83,14 +84,16 @@ export type HappyAgentSearchHit =
       })
     | (HappyAgentSearchHitFields & {
           readonly type: "todo";
-          readonly surfaceId: HappyAgentSurfaceId;
+          /** The todo list artifact it is in. */
+          readonly artifactId: HappyAgentArtifactId;
           readonly todoId: HappyAgentSurfaceTodoId;
           readonly text: string;
           readonly status: "active" | "completed";
       })
     | (HappyAgentSearchHitFields & {
           readonly type: "calendar_event";
-          readonly surfaceId: HappyAgentSurfaceId;
+          /** The calendar artifact it is on. */
+          readonly artifactId: HappyAgentArtifactId;
           readonly eventId: HappyAgentCalendarEventId;
           readonly title: string;
           readonly allDay: boolean;

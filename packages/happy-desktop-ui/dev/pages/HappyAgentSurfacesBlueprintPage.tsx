@@ -1,17 +1,6 @@
-import { ViewerStack } from "../../src/ViewerStack";
-import {
-    VIEWERS_HERE,
-    VIEWERS_MIXED,
-    VIEWERS_NOW,
-    VIEWERS_RECENT,
-    VIEWERS_SEEN,
-    VIEWERS_TEN,
-    VIEWERS_ZONE,
-} from "./viewerStackFixtures";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import {
     UserError,
-    happyAgentTodoHeading,
     type ComposerSnapshot,
     type ConversationEntry,
     type ConversationMessageEntry,
@@ -46,14 +35,12 @@ import {
     type HappyAgentSurfaceReferenceView,
 } from "../../src/pages/surfaces/HappyAgentSurfaceReferencePage";
 import { HappyAgentSurfaceNotMadePage } from "../../src/pages/surfaces/HappyAgentSurfaceNotMadePage";
-import { HappyAgentSurfaceListPage } from "../../src/pages/surfaces/HappyAgentSurfaceListPage";
 import { HappyAgentSurfaceUnsupportedPage } from "../../src/pages/surfaces/HappyAgentSurfaceUnsupportedPage";
 import { HappyAgentTodoSurfacePage } from "../../src/pages/surfaces/HappyAgentTodoSurfacePage";
 import {
     surfaceSidebarMark,
     type HappyAgentSurfaceView,
 } from "../../src/pages/surfaces/surfacePresentation";
-import type { HappyAgentSurfaceCreateKind } from "../../src/pages/surfaces/HappyAgentSurfaceCreateDialog";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 import { documentDocFromMarkdown, useDocumentAlone, useDocumentPair } from "./documentFixtures";
 import { happyAgentMenus } from "./happyAgentChatFixtures";
@@ -95,10 +82,10 @@ const AUTHORS: ReadonlyMap<string, HappyAgentSurfacePerson> = new Map([
     ["u3", { name: "Grace Lin", photo: AMBER }],
 ]);
 
-const GROCERIES: HappyAgentSurfaceView = {
-    name: "Groceries",
+const STUDIO: HappyAgentSurfaceView = {
+    name: "Studio files",
     image: TEAL,
-    type: { kind: "todo" },
+    type: { kind: "vault" },
     creator: { name: "Steve Korshakov", photo: TEAL },
     members: MEMBERS,
 };
@@ -118,13 +105,6 @@ const REFERENCE: HappyAgentSurfaceView = {
     type: { kind: "task" },
     creator: { name: "Ada Park" },
     members: MEMBERS.slice(0, 2),
-};
-
-const HOUSE: HappyAgentSurfaceView = {
-    name: "House rules",
-    type: { kind: "document" },
-    creator: { name: "Ada Park" },
-    members: MEMBERS.slice(0, 3),
 };
 
 const HOUSE_TEXT = `# House rules
@@ -167,27 +147,14 @@ const OTHER = { name: "Ada Park", tone: "mint" } as const;
 
 /**
  * The page on a document held here, so writing in it can be tried in the
- * workbench: headings, lists, `/`, the bar over selected text, and widening
- * it to the whole pane.
+ * workbench: headings, lists, `/`, and the bar over selected text.
  */
-function LiveDocumentPage(props: {
-    readonly surface?: HappyAgentSurfaceView;
-    readonly markdown?: string;
-    readonly chat?: HappyAgentSurfaceChatToggle;
-    readonly focusKey?: string;
-    readonly expanded?: boolean;
-    readonly viewers?: ReactNode;
-}) {
+function LiveDocumentPage(props: { readonly markdown?: string; readonly focusKey?: string }) {
     const window = useDocumentAlone(props.markdown ?? HOUSE_TEXT, READER);
-    const [expanded, setExpanded] = useState(props.expanded === true);
     return (
         <HappyAgentDocumentSurfacePage
-            {...(props.chat ? { chat: props.chat, focusOnType: !props.chat.open } : {})}
             {...(props.focusKey === undefined ? {} : { focusKey: props.focusKey })}
             content={{ kind: "live", ...window }}
-            surface={props.surface ?? HOUSE}
-            viewers={props.viewers}
-            width={{ expanded, onToggle: () => setExpanded(!expanded) }}
         />
     );
 }
@@ -231,12 +198,10 @@ function DocumentPair() {
             <HappyAgentDocumentSurfacePage
                 content={{ kind: "live", ...left }}
                 focusOnType={false}
-                surface={HOUSE}
             />
             <HappyAgentDocumentSurfacePage
                 content={{ kind: "live", ...right }}
                 focusOnType={false}
-                surface={HOUSE}
             />
         </div>
     );
@@ -287,11 +252,6 @@ const DONE: readonly HappyAgentSurfaceCompletedTodo[] = [
     completed(active("t7", "Butter", 9, null), 1_760_000_050_000),
 ];
 
-/** Open todos, as the sidebar counts them: headings are not something to do. */
-function openCount(todos: readonly HappyAgentSurfaceActiveTodo[]): number {
-    return todos.filter((todo) => happyAgentTodoHeading(todo.text) === undefined).length;
-}
-
 const LIST: HappyAgentTodoListSnapshot = {
     surfaceId: SURFACE_ID,
     status: "ready",
@@ -332,21 +292,10 @@ const handlers = {
  * the completed section can be tried in the workbench. The application holds
  * the same snapshot in its store.
  */
-function LiveTodoPage(props: {
-    readonly initial?: HappyAgentTodoListSnapshot;
-    readonly focusOnType?: boolean;
-    readonly chat?: HappyAgentSurfaceChatToggle;
-    /** Told how many todos are open after each change, as the sidebar's count is. */
-    readonly onActiveCount?: (count: number) => void;
-    readonly viewers?: ReactNode;
-}) {
-    const [list, setList] = useState(props.initial ?? LIST);
+function LiveTodoPage() {
+    const [list, setList] = useState(LIST);
     const [next, setNext] = useState(10);
-    const set = (patch: Partial<HappyAgentTodoListSnapshot>) => {
-        const next = { ...list, ...patch };
-        setList(next);
-        props.onActiveCount?.(openCount(next.active));
-    };
+    const set = (patch: Partial<HappyAgentTodoListSnapshot>) => setList({ ...list, ...patch });
     const textSet = (id: HappyAgentSurfaceTodoId, text: string) =>
         set({
             active: list.active.map((todo) => (todo.id === id ? { ...todo, text } : todo)),
@@ -356,8 +305,6 @@ function LiveTodoPage(props: {
     return (
         <HappyAgentTodoSurfacePage
             {...handlers}
-            {...(props.chat ? { chat: props.chat } : {})}
-            {...(props.focusOnType ? { focusOnType: true } : {})}
             list={list}
             onCompletedShownChange={(shown) => set({ completedShown: shown })}
             onDraftChange={(draft) => set({ draft })}
@@ -418,8 +365,6 @@ function LiveTodoPage(props: {
                 moved.splice(toIndex, 0, todo!);
                 set({ active: moved });
             }}
-            surface={GROCERIES}
-            viewers={props.viewers}
         />
     );
 }
@@ -608,8 +553,6 @@ interface MockSurface {
     readonly id: string;
     readonly joined: boolean;
     readonly view: HappyAgentSurfaceView;
-    /** Open todos, for a todo list. */
-    readonly count?: number;
     /** An artifact, bot, or task kept among the Surfaces: what it points at. */
     readonly reference?: MockReference;
 }
@@ -639,16 +582,19 @@ function reference(
     };
 }
 
+/**
+ * The reader's Surfaces: a chat, a vault, a system monitor, and what they
+ * pinned with "Add to sidebar" — a bot, an artifact, and a task. Documents,
+ * todo lists, and calendars are artifacts, so none is listed here.
+ */
 const SURFACES: readonly MockSurface[] = [
-    { id: "groceries", joined: true, view: GROCERIES, count: openCount(ACTIVE) },
-    {
-        id: "reading",
-        joined: true,
-        count: 3,
-        view: { name: "Reading list", type: { kind: "todo" }, members: MEMBERS.slice(0, 1) },
-    },
-    { id: "house", joined: true, view: HOUSE },
     { id: "weekend", joined: true, view: MESSAGES_SURFACE },
+    { id: "studio", joined: true, view: STUDIO },
+    {
+        id: "build-machine",
+        joined: true,
+        view: { name: "Build machine", type: { kind: "system_monitor" }, members: [] },
+    },
     reference("ref-chief", "Chief of Staff", "bot", {
         face: { initials: "CS" },
         opens: "chief",
@@ -675,60 +621,12 @@ const SURFACES: readonly MockSurface[] = [
         face: { ...surfaceSidebarMark({ kind: "artifact" }), archived: true },
         view: { phase: "unavailable", kind: "artifact" },
     }),
-    {
-        id: "release",
-        joined: true,
-        count: 12,
-        view: {
-            name: "October release checklist",
-            image: AMBER,
-            type: { kind: "todo" },
-            members: MEMBERS,
-        },
-    },
     // Not joined, so found only through ⌘K.
-    {
-        id: "errands",
-        joined: false,
-        view: { name: "Errands", type: { kind: "todo" }, members: MEMBERS.slice(1, 3) },
-    },
     {
         id: "retro",
         joined: false,
         view: { name: "Retro notes", type: { kind: "unsupported", type: "board" }, members: [] },
     },
-];
-
-/**
- * The same reader's Surfaces where documents, todo lists, and calendars are
- * artifacts: what is left is a chat, a vault, a system monitor, and what they
- * pinned with "Add to sidebar" — a bot and an artifact.
- */
-const SURFACES_COLLABORATIVE: readonly MockSurface[] = [
-    { id: "weekend", joined: true, view: MESSAGES_SURFACE },
-    {
-        id: "studio",
-        joined: true,
-        view: { name: "Studio files", type: { kind: "vault" }, members: MEMBERS.slice(0, 2) },
-    },
-    {
-        id: "build-machine",
-        joined: true,
-        view: { name: "Build machine", type: { kind: "system_monitor" }, members: [] },
-    },
-    reference("ref-chief", "Chief of Staff", "bot", {
-        face: { initials: "CS" },
-        opens: "chief",
-        view: { phase: "available", kind: "bot", name: "Chief of Staff", action: "open" },
-    }),
-    reference("ref-spec", "Launch spec", "artifact", {
-        face: surfaceSidebarMark({ kind: "artifact" }),
-        opens: "artifacts",
-        view: { phase: "available", kind: "artifact", name: "Launch spec", action: "open" },
-    }),
-    // Not artifacts' kinds, and never listed here even when joined.
-    { id: "groceries", joined: true, view: GROCERIES, count: openCount(ACTIVE) },
-    { id: "house", joined: true, view: HOUSE },
 ];
 
 /** A Surface's row, as the app lists it. */
@@ -742,7 +640,6 @@ function surfaceItem(surface: MockSurface, fixed: boolean): SidebarItem {
             : surface.view.image
               ? { imageUrl: surface.view.image.url }
               : surfaceSidebarMark(surface.view.type)),
-        ...(surface.joined && surface.count ? { count: surface.count } : {}),
         ...(fixed ? { reorderable: false } : {}),
         action: surface.joined
             ? {
@@ -754,21 +651,13 @@ function surfaceItem(surface: MockSurface, fixed: boolean): SidebarItem {
     };
 }
 
-const CREATE_OFFERS = [
-    "todo",
-    "document",
-    "chat",
-] as const satisfies readonly HappyAgentSurfaceCreateKind[];
+/** What the sidebar's + makes; documents, todo lists, and calendars are made on the Artifacts page. */
+const CREATE_OFFERS = ["system_monitor", "chat", "vault"] as const;
 
 const CREATE_MENU: MenuItem[] = [
-    { kind: "item", id: "todo", icon: "tasks", label: "New todo list" },
-    { kind: "item", id: "document", icon: "doc", label: "New document" },
+    { kind: "item", id: "system_monitor", icon: "pulse", label: "New system monitor" },
     { kind: "item", id: "chat", icon: "users", label: "New chat" },
-];
-
-/** Where documents, todo lists, and calendars are artifacts, only chats are made from the sidebar. */
-const CREATE_MENU_COLLABORATIVE: MenuItem[] = [
-    { kind: "item", id: "chat", icon: "users", label: "New chat" },
+    { kind: "item", id: "vault", icon: "vault", label: "New vault" },
 ];
 
 const ACTIVITY: SidebarItem = {
@@ -826,42 +715,24 @@ function MockTarget(props: { readonly item: SidebarItem }) {
 }
 
 /**
- * The window as the app composes it: Artifacts heads the sidebar's first,
- * unheaded group and never moves; the reader's Surfaces follow and are
- * dragged among themselves. The + beside the collapse control makes a todo
- * list. An artifact, bot, or task kept among the Surfaces opens what it points at.
+ * The window as the app composes it: Activity and Artifacts head the
+ * sidebar's first, unheaded group and never move; the reader's Surfaces
+ * follow and are dragged among themselves. The + beside the collapse control
+ * makes a chat, a vault, or a system monitor. An artifact, bot, or task kept
+ * among the Surfaces opens what it points at.
  */
 function MockWindow(props: {
-    readonly focusOnType?: boolean;
-    readonly initialList?: HappyAgentTodoListSnapshot;
     /** Opens the open Surface's shared chat beside it. */
     readonly initialChat?: boolean;
-    /** The Surface open at first, Groceries unless another is named. */
+    /** The Surface open at first, Weekend plans unless another is named. */
     readonly initialSelected?: string;
-    /**
-     * A Happy Agent that keeps documents, todo lists, and calendars as
-     * artifacts: the first group is Activity and Artifacts, and the sidebar
-     * lists only the Surfaces that are not artifacts.
-     */
-    readonly collaborative?: boolean;
 }) {
-    const [surfaces, setSurfaces] = useState(
-        props.collaborative ? SURFACES_COLLABORATIVE : SURFACES,
-    );
+    const [surfaces, setSurfaces] = useState(SURFACES);
     const [chatOpen, setChatOpen] = useState(props.initialChat ?? false);
     const chat = { open: chatOpen, onToggle: () => setChatOpen(!chatOpen) };
-    const [selected, setSelected] = useState(props.initialSelected ?? "groceries");
-    const [creating, setCreating] = useState<HappyAgentSurfaceCreateKind>();
-    const joined = surfaces.filter(
-        (surface) =>
-            surface.joined &&
-            !(
-                props.collaborative &&
-                (surface.view.type.kind === "todo" ||
-                    surface.view.type.kind === "document" ||
-                    surface.view.type.kind === "calendar")
-            ),
-    );
+    const [selected, setSelected] = useState(props.initialSelected ?? "weekend");
+    const [creating, setCreating] = useState<(typeof CREATE_OFFERS)[number]>();
+    const joined = surfaces.filter((surface) => surface.joined);
     const open = surfaces.find((surface) => surface.id === selected);
     const target = [ARTIFACTS, ...BOTS, ...TASKS].find((item) => item.id === selected);
     const reorder = (_section: string, move: SidebarReorder) => {
@@ -883,7 +754,7 @@ function MockWindow(props: {
                         headerAction={{
                             icon: "plus",
                             label: "New…",
-                            menu: props.collaborative ? CREATE_MENU_COLLABORATIVE : CREATE_MENU,
+                            menu: CREATE_MENU,
                         }}
                         onHeaderMenuSelect={(id) => {
                             const offer = CREATE_OFFERS.find((entry) => entry === id);
@@ -901,7 +772,7 @@ function MockWindow(props: {
                             {
                                 id: "top",
                                 items: [
-                                    ...(props.collaborative ? [ACTIVITY] : []),
+                                    ACTIVITY,
                                     ARTIFACTS,
                                     ...joined.map((surface) => surfaceItem(surface, false)),
                                 ],
@@ -952,9 +823,7 @@ function MockWindow(props: {
                                 surfaceName={open.view.name}
                             >
                                 <MockChat
-                                    {...(open.id === "groceries"
-                                        ? {}
-                                        : { entries: open.id === "weekend" ? WEEKEND_CHAT : [] })}
+                                    entries={open.id === "weekend" ? WEEKEND_CHAT : []}
                                     surfaceName={open.view.name}
                                 />
                             </HappyAgentSurfaceChatPanel>
@@ -963,35 +832,13 @@ function MockWindow(props: {
                     panelDefaultWidth={420}
                     panelResizable
                 >
-                    {open?.view.type.kind === "todo" && open.id === "groceries" ? (
-                        <LiveTodoPage
-                            chat={chat}
-                            {...(props.focusOnType && !chatOpen ? { focusOnType: true } : {})}
-                            {...(props.initialList ? { initial: props.initialList } : {})}
-                            onActiveCount={(count) =>
-                                setSurfaces(
-                                    surfaces.map((surface) =>
-                                        surface.id === "groceries"
-                                            ? { ...surface, count }
-                                            : surface,
-                                    ),
-                                )
-                            }
-                        />
-                    ) : open?.view.type.kind === "chat" ? (
+                    {open?.view.type.kind === "chat" ? (
                         <LiveMessagesPage
                             chat={chat}
                             {...(open.id === "weekend"
                                 ? {}
                                 : { initial: { ...MESSAGES_SNAPSHOT, messages: [] } })}
                             key={open.id}
-                        />
-                    ) : open?.view.type.kind === "document" ? (
-                        <LiveDocumentPage
-                            chat={chat}
-                            {...(open.id === "house" ? {} : { focusKey: open.id, markdown: "" })}
-                            key={open.id}
-                            surface={open.view}
                         />
                     ) : open?.reference ? (
                         <HappyAgentSurfaceReferencePage
@@ -1001,16 +848,7 @@ function MockWindow(props: {
                             surface={open.view}
                         />
                     ) : open ? (
-                        open.view.type.kind === "todo" ? (
-                            <HappyAgentTodoSurfacePage
-                                {...handlers}
-                                chat={chat}
-                                list={{ ...LIST, active: [], completed: [] }}
-                                surface={open.view}
-                            />
-                        ) : (
-                            <HappyAgentSurfaceUnsupportedPage surface={open.view} />
-                        )
+                        <HappyAgentSurfaceUnsupportedPage surface={open.view} />
                     ) : target ? (
                         <MockTarget item={target} />
                     ) : null}
@@ -1030,7 +868,7 @@ function MockWindow(props: {
                                 joined: true,
                                 view: {
                                     name: input.name,
-                                    type: { kind: input.kind },
+                                    type: { kind: creating },
                                     members: MEMBERS.slice(0, 1),
                                 },
                             },
@@ -1044,10 +882,16 @@ function MockWindow(props: {
     );
 }
 
-/** What `@` offers in a chat beside a document. */
+/** What `@` offers in a Surface's shared chat. */
 const MENTIONS: Mentionable[] = [
-    { id: "s1", name: "House rules", description: "Document", icon: "doc", initials: "H" },
-    { id: "s2", name: "Groceries", description: "Todo list", icon: "tasks", initials: "G" },
+    { id: "s1", name: "Studio files", description: "Vault", icon: "vault", initials: "S" },
+    {
+        id: "s2",
+        name: "Build machine",
+        description: "System monitor",
+        icon: "pulse",
+        initials: "B",
+    },
     { id: "s3", name: "Weekend trip", description: "Chat", icon: "users", initials: "W" },
     { id: "a1", name: "Chief of Staff", description: "Bot", icon: "agents", initials: "C" },
     {
@@ -1068,68 +912,44 @@ const HEADERS: readonly {
     readonly chat?: HappyAgentSurfaceChatToggle;
     readonly pageWidth?: HappyAgentSurfaceWidthToggle;
 }[] = [
-    { key: "creator", width: 760, surface: GROCERIES },
-    { key: "nobody", width: 760, surface: { ...GROCERIES, creator: undefined } },
+    { key: "creator", width: 760, surface: STUDIO },
+    { key: "nobody", width: 760, surface: { ...STUDIO, creator: undefined } },
     {
         key: "long",
         width: 560,
         surface: {
-            ...GROCERIES,
-            name: "October release checklist for the desktop app",
+            ...STUDIO,
+            name: "October release assets for the desktop app",
             creator: { name: "Maximilian Alexander Featherstonehaugh" },
         },
     },
-    { key: "narrow", width: 440, surface: GROCERIES },
-    { key: "chat", width: 760, surface: GROCERIES, chat: { open: false, onToggle: noop } },
-    { key: "chat-open", width: 560, surface: GROCERIES, chat: { open: true, onToggle: noop } },
+    { key: "narrow", width: 440, surface: STUDIO },
+    { key: "chat", width: 760, surface: STUDIO, chat: { open: false, onToggle: noop } },
+    { key: "chat-open", width: 560, surface: STUDIO, chat: { open: true, onToggle: noop } },
     // The chat's agent is working, which the header shows with the chat closed.
     {
         key: "chat-working",
         width: 760,
-        surface: GROCERIES,
+        surface: STUDIO,
         chat: { open: false, onToggle: noop, working: true },
     },
-    // A document's page, centred and then across the whole pane.
+    // A chat Surface names the chat beside it for its agent, and reads on its
+    // column, centred and then across the whole pane.
     {
         key: "width-centered",
         width: 760,
-        surface: HOUSE,
+        surface: MESSAGES_SURFACE,
         chat: { open: false, onToggle: noop },
         pageWidth: { expanded: false, onToggle: noop },
     },
     {
         key: "width-expanded",
         width: 760,
-        surface: HOUSE,
+        surface: MESSAGES_SURFACE,
         chat: { open: false, onToggle: noop },
         pageWidth: { expanded: true, onToggle: noop },
     },
-    // A chat Surface names the chat beside it for its agent.
-    {
-        key: "agent-chat",
-        width: 760,
-        surface: MESSAGES_SURFACE,
-        chat: { open: false, onToggle: noop },
-    },
 ];
-
-/** What Documents lists: every document on the Happy Agent, by name. */
-const DOCUMENT_ITEMS = [
-    { id: "d1", name: "House rules", type: { kind: "document" } },
-    { id: "d2", name: "Launch plan", type: { kind: "document" }, image: AMBER },
-    {
-        id: "d3",
-        name: "Quarterly planning notes for the whole team, with a title long enough to end in an ellipsis",
-        type: { kind: "document" },
-    },
-] as const;
-
-/** What TODOs lists: every todo list, with how many of its todos are open. */
-const TODO_ITEMS = [
-    { id: "t1", name: "Groceries", type: { kind: "todo" }, image: TEAL, count: 4 },
-    { id: "t2", name: "Launch checklist", type: { kind: "todo" }, count: 12 },
-    { id: "t3", name: "Packing", type: { kind: "todo" }, count: 0 },
-] as const;
 
 /** Gives each fixed overlay a desktop-sized, clipping-safe specimen window. */
 function frame(children: ReactNode) {
@@ -1156,41 +976,21 @@ export function HappyAgentSurfacesBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Shared Surfaces on a Happy Agent: the sidebar group they head with Artifacts, a todo list whose active todos are dragged into a shared order, a shared document, an artifact, bot, or task kept among them, the state for a type this build cannot show, and the dialog that makes one."
+            summary="Shared Surfaces on a Happy Agent: the sidebar group they follow Activity and Artifacts in, a chat, an artifact, bot, or task kept among them, the state for a type this build cannot show, and the dialog that makes one. Also the editors a todo list or document artifact shows as its content: a list whose active todos are dragged into a shared order, and a shared document."
             title="HappyAgentSurfaces"
         >
             <FullScreenSpecimen
-                detail="Live, in the window. Artifacts heads the first group and never moves; drag a Surface among the others. Chief of Staff, Launch spec, and Rewrite onboarding guide are a bot, an artifact, and a task kept among the Surfaces, wearing their own faces and opening where they always open; Old pricing page was deleted since. + beside the collapse control offers a todo list or a document; ⌘K finds the rest. The list's add field has the caret, and typing anywhere no other control wants lands in it, as in a chat."
+                detail="Live, in the window. Activity and Artifacts head the first group and never move, with no New row under them; documents, todo lists, and calendars are artifacts and are made there. Then the reader's Surfaces — a chat, a vault, a system monitor — and what they pinned with Add to sidebar: Chief of Staff, Launch spec, and Rewrite onboarding guide are a bot, an artifact, and a task, wearing their own faces and opening where they always open; Old pricing page was deleted since. Drag a Surface among the others. + beside the collapse control makes a system monitor, a chat, or a vault; ⌘K finds the rest."
                 label="Window"
                 number="00"
                 screen="00-window-1100x760"
                 window={{ width: 1100, height: 760 }}
             >
-                <MockWindow focusOnType />
+                <MockWindow />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="Where documents, todo lists, and calendars are artifacts: the first group is Activity and Artifacts, with no New row under it, then only a chat, a vault, and a system monitor, and what the reader pinned with Add to sidebar (Chief of Staff, a bot; Launch spec, an artifact). The joined todo list and document are not listed. + beside the collapse control makes a chat; bots, tasks, and projects keep their own +."
-                label="Window, documents and lists as artifacts"
-                number="00b"
-                screen="00b-window-artifacts-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <MockWindow collaborative initialSelected="weekend" />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="The list with its completed todos shown, in the window."
-                label="Window, completed shown"
-                number="00c"
-                screen="00c-completed-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <MockWindow initialList={{ ...LIST, completedShown: true }} />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="Live. A todo added here goes to the top of the list. Drag an active todo by its body — its author's face included; the checkbox, the delete control, and the field while editing never start a drag. Completed todos are below, newest first, and never move. Coffee beans credits nobody and Dish soap's author is not read yet, so neither shows a face; the header says who made the list."
+                detail="Live. A todo list artifact's content, under the artifact viewer's header. A todo added here goes to the top of the list. Drag an active todo by its body — its author's face included; the checkbox, the delete control, and the field while editing never start a drag. Completed todos are below, newest first, and never move. Coffee beans credits nobody and Dish soap's author is not read yet, so neither shows a face."
                 label="Todo list"
                 number="01"
                 screen="01-todo-1100x760"
@@ -1198,30 +998,6 @@ export function HappyAgentSurfacesBlueprintPage() {
             >
                 <LiveTodoPage />
             </FullScreenSpecimen>
-
-            {(
-                [
-                    ["here", VIEWERS_HERE],
-                    ["recent", VIEWERS_RECENT],
-                    ["seen", VIEWERS_SEEN],
-                    ["ten", VIEWERS_TEN],
-                ] as const
-            ).map(([tier, viewers]) => (
-                <FullScreenSpecimen
-                    detail={`Who else is looking, in the header: ${tier}. The title and controls stand where they do with nobody.`}
-                    key={tier}
-                    label={`Todo list, viewers ${tier}`}
-                    number={`01v-${tier}`}
-                    screen={`01v-todo-viewers-${tier}-1100x760`}
-                    window={{ width: 1100, height: 760 }}
-                >
-                    <LiveTodoPage
-                        viewers={
-                            <ViewerStack now={VIEWERS_NOW} viewers={viewers} zone={VIEWERS_ZONE} />
-                        }
-                    />
-                </FullScreenSpecimen>
-            ))}
 
             <FullScreenSpecimen
                 detail="Completed shown, with a heading an agent ticked off among them, and one todo being edited."
@@ -1237,7 +1013,6 @@ export function HappyAgentSurfacesBlueprintPage() {
                         completedShown: true,
                         editing: { todoId: ACTIVE[2]!.id, text: "Sourdough loaf, sliced" },
                     }}
-                    surface={GROCERIES}
                 />
             </FullScreenSpecimen>
 
@@ -1251,7 +1026,6 @@ export function HappyAgentSurfacesBlueprintPage() {
                 <HappyAgentTodoSurfacePage
                     {...handlers}
                     list={{ ...LIST, editing: { todoId: ACTIVE[5]!.id, text: "# Household" } }}
-                    surface={GROCERIES}
                 />
             </FullScreenSpecimen>
 
@@ -1269,35 +1043,24 @@ export function HappyAgentSurfacesBlueprintPage() {
                         active: [active("n1", "Paint the hallway", 0)],
                         completed: [],
                     }}
-                    surface={{ ...GROCERIES, image: undefined, members: MEMBERS.slice(0, 1) }}
                 />
             </FullScreenSpecimen>
 
-            <FullScreenSpecimen
-                detail="Empty, with one member."
-                label="Empty"
-                number="04"
-                screen="04-empty-720x640"
-            >
+            <FullScreenSpecimen detail="Empty." label="Empty" number="04" screen="04-empty-720x640">
                 <HappyAgentTodoSurfacePage
                     {...handlers}
                     list={{ ...LIST, active: [], completed: [] }}
-                    surface={{ ...GROCERIES, members: MEMBERS.slice(0, 1) }}
                 />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="Nobody credited: a standalone installation, a daemon that leaves the author and creator out, or a list from before they were recorded. No faces on the todos and no creator in the header."
+                detail="Nobody credited: a standalone installation, a daemon that leaves the author and creator out, or a list from before they were recorded. No faces on the todos."
                 label="Nobody credited"
                 number="04b"
                 screen="04b-uncredited-1100x760"
                 window={{ width: 1100, height: 760 }}
             >
-                <HappyAgentTodoSurfacePage
-                    {...handlers}
-                    list={UNCREDITED}
-                    surface={{ ...GROCERIES, creator: undefined }}
-                />
+                <HappyAgentTodoSurfacePage {...handlers} list={UNCREDITED} />
             </FullScreenSpecimen>
 
             <Specimen
@@ -1337,68 +1100,22 @@ export function HappyAgentSurfacesBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="A document the reader made and opened at once, which a Happy Agent from before documents then turned down: its name, and why, where the page would have been."
+                detail="A chat the reader made and opened at once, which a Happy Agent from before chats then turned down: its name, and why, where the page would have been."
                 label="Not made"
                 number="05b"
                 screen="05b-not-made-1100x760"
                 window={{ width: 1100, height: 760 }}
             >
                 <HappyAgentSurfaceNotMadePage
-                    name="Launch plan"
-                    reason="This Happy Agent can’t make documents yet."
-                    type={{ kind: "document" }}
-                />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="What Documents opens on, and what + opens in a tab: every document on the Happy Agent by name, and New document beside the header."
-                label="Documents"
-                number="05c"
-                screen="05c-documents-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <HappyAgentSurfaceListPage
-                    items={DOCUMENT_ITEMS}
-                    onCreate={noop}
-                    onOpen={noop}
-                    section="documents"
-                />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="Every todo list, each with how many of its todos are still open; a list with none open shows no count."
-                label="TODOs"
-                number="05d"
-                screen="05d-todos-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <HappyAgentSurfaceListPage
-                    items={TODO_ITEMS}
-                    onCreate={noop}
-                    onOpen={noop}
-                    section="todos"
-                />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="No todo lists yet, with the Happy Agent away: New todo list stays, disabled, saying why."
-                label="TODOs, empty"
-                number="05e"
-                screen="05e-todos-empty-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <HappyAgentSurfaceListPage
-                    createDisabledReason="This Happy Agent is not reachable."
-                    items={[]}
-                    onCreate={noop}
-                    onOpen={noop}
-                    section="todos"
+                    name="Weekend plans"
+                    reason="This Happy Agent can’t make chats yet."
+                    type={{ kind: "chat" }}
                 />
             </FullScreenSpecimen>
 
             <Specimen
-                detail="480px · name and an optional picture"
-                label="Create"
+                detail="480px · the Artifacts page's New todo list: a name and an optional picture"
+                label="Create todo list"
                 number="07"
                 stage="app"
             >
@@ -1408,14 +1125,14 @@ export function HappyAgentSurfacesBlueprintPage() {
             </Specimen>
 
             <Specimen
-                detail="480px · a document has a name and an optional picture, and starts empty"
+                detail="480px · the Artifacts page's New document: a name and an optional picture, and it starts empty"
                 label="Create document"
                 number="07c"
                 stage="app"
             >
                 {frame(
                     <HappyAgentSurfaceCreateDialog
-                        kind="document"
+                        kind="rich_document"
                         onClose={noop}
                         onSubmit={noop}
                     />,
@@ -1423,41 +1140,13 @@ export function HappyAgentSurfacesBlueprintPage() {
             </Specimen>
 
             <FullScreenSpecimen
-                detail="Live. The document as it reads, always open for writing: click anywhere to put the caret there. / on a line offers headings, lists, a checklist, a quote, code, and a divider; selecting text raises a bar for bold, italic, strikethrough, code, and a link. Hover a block for + and its drag handle. There is no Save."
+                detail="Live. A document artifact's content, under the artifact viewer's header: the document as it reads, always open for writing: click anywhere to put the caret there. / on a line offers headings, lists, a checklist, a quote, code, and a divider; selecting text raises a bar for bold, italic, strikethrough, code, and a link. Hover a block for + and its drag handle. There is no Save."
                 label="Document"
                 number="08"
                 screen="08-document-1100x760"
                 window={{ width: 1100, height: 760 }}
             >
                 <LiveDocumentPage />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="Who else is looking, in the header: Kirill here, Anna here six minutes ago, Max seen on Nov 12."
-                label="Document, viewers"
-                number="08v"
-                screen="08v-document-viewers-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <LiveDocumentPage
-                    viewers={
-                        <ViewerStack
-                            now={VIEWERS_NOW}
-                            viewers={VIEWERS_MIXED}
-                            zone={VIEWERS_ZONE}
-                        />
-                    }
-                />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="Live. The document across the whole pane, its text still starting under the header's name; the header's button brings it back to its column."
-                label="Document, full width"
-                number="08a"
-                screen="08a-document-full-width-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <LiveDocumentPage expanded />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
@@ -1486,7 +1175,6 @@ export function HappyAgentSurfacesBlueprintPage() {
                         sync: "saving",
                     }}
                     focusOnType={false}
-                    surface={HOUSE}
                 />
             </FullScreenSpecimen>
 
@@ -1506,7 +1194,6 @@ export function HappyAgentSurfacesBlueprintPage() {
                         sync: "offline",
                     }}
                     focusOnType={false}
-                    surface={HOUSE}
                 />
             </FullScreenSpecimen>
 
@@ -1527,7 +1214,6 @@ export function HappyAgentSurfacesBlueprintPage() {
                         failure: "The document would be longer than a document may be.",
                     }}
                     focusOnType={false}
-                    surface={HOUSE}
                 />
             </FullScreenSpecimen>
 
@@ -1537,10 +1223,7 @@ export function HappyAgentSurfacesBlueprintPage() {
                 number="08d"
                 screen="08d-document-new-720x640"
             >
-                <LiveDocumentPage
-                    markdown=""
-                    surface={{ ...HOUSE, name: "Notes", creator: undefined }}
-                />
+                <LiveDocumentPage focusKey="notes" markdown="" />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
@@ -1550,10 +1233,7 @@ export function HappyAgentSurfacesBlueprintPage() {
                 screen="08e-document-read-only-1100x760"
                 window={{ width: 1100, height: 760 }}
             >
-                <HappyAgentDocumentSurfacePage
-                    content={{ kind: "readOnly", text: HOUSE_TEXT }}
-                    surface={HOUSE}
-                />
+                <HappyAgentDocumentSurfacePage content={{ kind: "readOnly", text: HOUSE_TEXT }} />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
@@ -1562,10 +1242,7 @@ export function HappyAgentSurfacesBlueprintPage() {
                 number="08f"
                 screen="08f-document-read-only-empty-720x640"
             >
-                <HappyAgentDocumentSurfacePage
-                    content={{ kind: "readOnly", text: "" }}
-                    surface={{ ...HOUSE, name: "Notes", creator: undefined }}
-                />
+                <HappyAgentDocumentSurfacePage content={{ kind: "readOnly", text: "" }} />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
@@ -1574,7 +1251,7 @@ export function HappyAgentSurfacesBlueprintPage() {
                 number="08g"
                 screen="08g-document-missing-720x640"
             >
-                <HappyAgentDocumentSurfacePage content={{ kind: "missing" }} surface={HOUSE} />
+                <HappyAgentDocumentSurfacePage content={{ kind: "missing" }} />
             </FullScreenSpecimen>
 
             <Specimen
@@ -1650,16 +1327,6 @@ export function HappyAgentSurfacesBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="Live. Groceries with its one shared chat open beside it: the ordinary conversation, everyone's messages in it, and its agent's. Chat in the header closes it, as does the ×; the panel is resized from its edge. While it is open, typing anywhere no control wants lands in the chat's composer, not the add field; closing it gives the add field the caret back."
-                label="Window, chat open"
-                number="10"
-                screen="10-chat-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <MockWindow focusOnType initialChat />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
                 detail="Asked for and not answered yet: the daemon makes the chat the first time anybody opens it, or finds the one somebody already made."
                 label="Chat, opening"
                 number="10b"
@@ -1669,7 +1336,7 @@ export function HappyAgentSurfacesBlueprintPage() {
                 <HappyAgentSurfaceChatPanel
                     onClose={noop}
                     state={{ phase: "opening" }}
-                    surfaceName="Groceries"
+                    surfaceName="Studio files"
                 />
             </FullScreenSpecimen>
 
@@ -1686,7 +1353,7 @@ export function HappyAgentSurfacesBlueprintPage() {
                         phase: "failed",
                         message: "This Happy Agent can’t keep shared chats yet.",
                     }}
-                    surfaceName="Groceries"
+                    surfaceName="Studio files"
                 />
             </FullScreenSpecimen>
 
@@ -1700,7 +1367,7 @@ export function HappyAgentSurfacesBlueprintPage() {
                 <HappyAgentSurfaceChatPanel
                     onClose={noop}
                     state={{ phase: "open" }}
-                    surfaceName="Groceries"
+                    surfaceName="Studio files"
                 >
                     <MockChat entries={[]} />
                 </HappyAgentSurfaceChatPanel>

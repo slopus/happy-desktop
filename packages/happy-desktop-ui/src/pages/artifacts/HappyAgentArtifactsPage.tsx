@@ -43,7 +43,7 @@ export interface HappyAgentArtifactsPageProps {
     types?: readonly KnownType[];
     /**
      * What a person can make here: a document, a todo list, or a calendar.
-     * Absent where this Happy Agent keeps none of them as artifacts.
+     * Absent where nothing is made from this page.
      */
     create?: HappyAgentArtifactsCreate;
     className?: string;

@@ -28,7 +28,7 @@ beforeEach(() => {
 const surface = (id: string, name: string): HappyAgentSurface =>
     ({
         id: id as HappyAgentSurfaceId,
-        type: { kind: "document" },
+        type: { kind: "chat" },
         name,
         image: null,
         members: [],

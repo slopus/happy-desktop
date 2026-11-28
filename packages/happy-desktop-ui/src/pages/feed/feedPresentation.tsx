@@ -15,15 +15,7 @@ import { ArtifactTypeGlyph } from "../artifacts/artifactPresentation";
  * What a feed entry is about, as far as its glyph and its kind's name go. The
  * owner decides which one a subject is; the row only draws it.
  */
-export type HappyAgentFeedSubjectKind =
-    | "task"
-    | "bot"
-    | "artifact"
-    | "document"
-    | "todoList"
-    | "calendar"
-    | "surface"
-    | "unknown";
+export type HappyAgentFeedSubjectKind = "task" | "bot" | "artifact" | "surface" | "unknown";
 
 /**
  * What an avatar on the feed is drawn from: a photo or picture, the live
@@ -154,12 +146,6 @@ export function FeedSubjectGlyph(props: {
             return <Icon name="agents" size={props.size} />;
         case "artifact":
             return <ArtifactTypeGlyph size={props.size} type={props.artifactType ?? "unknown"} />;
-        case "document":
-            return <Icon name="doc" size={props.size} />;
-        case "todoList":
-            return <Icon name="list" size={props.size} />;
-        case "calendar":
-            return <Icon name="calendar" size={props.size} />;
         case "surface":
             return <Icon name="files" size={props.size} />;
         case "unknown":
@@ -248,12 +234,6 @@ export function feedSubjectLabel(subject: HappyAgentFeedSubjectKind): string {
             return "Bot";
         case "artifact":
             return "Artifact";
-        case "document":
-            return "Document";
-        case "todoList":
-            return "Todo list";
-        case "calendar":
-            return "Calendar";
         case "surface":
             return "Surface";
         case "unknown":
@@ -275,10 +255,6 @@ export function feedActorsText(actors: readonly HappyAgentFeedActor[], count: nu
 /** What one folded change to a subject is, in the singular and the plural. */
 function changeNoun(subject: HappyAgentFeedSubjectKind): readonly [string, string] {
     switch (subject) {
-        case "todoList":
-            return ["new todo", "new todos"];
-        case "document":
-            return ["edit", "edits"];
         case "artifact":
             return ["new version", "new versions"];
         default:

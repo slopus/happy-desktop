@@ -67,12 +67,6 @@ export type HappyAgentArtifactScope = "chat" | "place" | "all";
 export interface HappyAgentArtifactCatalogSnapshot {
     /** Whether this Happy Agent has artifacts at all; an older one never will. */
     readonly availability: HappyAgentArtifactsAvailability;
-    /**
-     * Whether this Happy Agent keeps documents, todo lists and calendars as
-     * artifacts, which a person can make here. An older one keeps them as
-     * Surfaces instead.
-     */
-    readonly collaborative: boolean;
     /** What the list currently holds, derived from the choices below. */
     readonly filter: HappyAgentArtifactFilter;
     /** The type the reader narrowed to, if any. */
@@ -126,7 +120,6 @@ export interface HappyAgentArtifactCatalogDeps {
 
 const UNSUPPORTED: HappyAgentArtifactCatalogSnapshot = {
     availability: "unsupported",
-    collaborative: false,
     filter: { includeDeleted: false },
     deletedShown: false,
     scope: "all",
@@ -248,7 +241,6 @@ export function happyAgentArtifactCatalogStoreCreate(
     const listeners = new Set<() => void>();
     let snapshot: HappyAgentArtifactCatalogSnapshot = {
         availability: "checking",
-        collaborative: false,
         filter: { includeDeleted: false },
         deletedShown: false,
         scope: initial.scope ?? "all",
@@ -394,10 +386,6 @@ export function happyAgentArtifactCatalogStoreCreate(
                 deps.authorsSeen?.(happyAgentArtifactAuthors(artifacts));
                 publish({
                     availability: "available",
-                    collaborative: happyAgentHealthCapability(
-                        deps.sync.health(),
-                        "collaborativeArtifacts",
-                    ),
                     loading: false,
                     artifacts,
                     hasMore: !complete,

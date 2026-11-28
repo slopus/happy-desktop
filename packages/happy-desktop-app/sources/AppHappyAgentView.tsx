@@ -30,10 +30,6 @@ import {
     happyAgentClockStoreCreate,
     happyAgentSidebarTree,
     happyAgentTabsOrdered,
-    happyAgentTodoHeading,
-    happyAgentSurfaceListTabIdCreate,
-    happyAgentSurfaceSectionOf,
-    happyAgentSurfaceTabId,
     type ConversationFileDiff,
     type GptLiveVoiceFocus,
     type HappyAgentSidebarProject,
@@ -195,7 +191,6 @@ import {
     happyAgentArtifactCatalogStoreNoop,
     type HappyAgentArtifactCatalogSnapshot,
     happyAgentArtifactCollaborative,
-    HAPPY_AGENT_ARTIFACT_TYPES,
     HAPPY_AGENT_COLLABORATIVE_ARTIFACT_TYPES,
     happyAgentArtifactChatContext,
     happyAgentSearchStoreNone,
@@ -238,10 +233,6 @@ import {
     type HappyAgentSurfaceChatActivity,
     type HappyAgentSurfaceCreateKind,
     type HappyAgentSurfaceSupportSnapshot,
-    type HappyAgentSurfaceSection,
-    type HappyAgentSurfaceSectionTabs,
-    type HappyAgentSurfaceTab,
-    type HappyAgentSurfaceTabsSnapshot,
     type HappyAgentSurfaceId,
     type HappyAgentVaultItemId,
     type HappyAgentSearchStore,
@@ -330,8 +321,6 @@ import {
     HappyAgentSurfaceCreateDialog,
     HappyAgentSurfaceUnsupportedPage,
     HappyAgentSurfaceNotMadePage,
-    HappyAgentSurfaceListPage,
-    type HappyAgentSurfaceListItem,
     HappyAgentSurfaceReferencePage,
     type HappyAgentSurfaceReferenceView,
     HappyAgentSurfaceChatPanel,
@@ -1218,20 +1207,6 @@ export interface AppHappyAgentViewProps {
         happyAgentId: string,
         surfaceId: string,
         chat: { readonly groupId: string; readonly chatId: string } | undefined,
-    ): void;
-    /**
-     * The addressed Happy Agent's Documents or TODOs when the URL opens its
-     * list, alone or as the list tab `listTabId` names.
-     */
-    surfaceSection?: {
-        readonly section: HappyAgentSurfaceSection;
-        readonly listTabId?: string;
-    };
-    /** Addresses one Happy Agent's Documents or TODOs: its list, or one list tab. */
-    onSurfaceSectionOpen?(
-        happyAgentId: string,
-        section: HappyAgentSurfaceSection,
-        listTabId: string | undefined,
     ): void;
     /** Whether the URL addresses the enrolled account's friends surface. */
     /** Addresses that friends surface. */
@@ -3071,39 +3046,23 @@ const SURFACE_CREATE_OFFERS: readonly {
     readonly icon: IconName;
     readonly label: string;
 }[] = [
-    { kind: "todo", icon: "tasks", label: "New todo list" },
-    { kind: "document", icon: "doc", label: "New document" },
-    { kind: "calendar", icon: "calendar", label: "New calendar" },
     { kind: "system_monitor", icon: "pulse", label: "New system monitor" },
     { kind: "chat", icon: "users", label: "New chat" },
     { kind: "vault", icon: "vault", label: "New vault" },
 ];
 
 /**
- * The + menu: a document only from a Happy Agent that serves collaborative
- * documents, since an older one can show a document but nobody can write it,
- * and a calendar, a system monitor, a chat, or a vault only from one that
- * serves them. Where documents, todo lists and calendars are artifacts, they
- * are made on the Artifacts page instead.
+ * The + menu: a system monitor, a chat, or a vault only from a Happy Agent
+ * that serves them. Documents, todo lists and calendars are artifacts, made on
+ * the Artifacts page instead.
  */
-function surfaceCreateMenu(
-    support: HappyAgentSurfaceSupportSnapshot,
-    artifactsCollaborative: boolean,
-): MenuItem[] {
+function surfaceCreateMenu(support: HappyAgentSurfaceSupportSnapshot): MenuItem[] {
     return SURFACE_CREATE_OFFERS.filter(
         (offer) =>
-            !(artifactsCollaborative && happyAgentSurfaceKindCollaborative(offer.kind)) &&
-            (offer.kind !== "document" || support.documents === "supported") &&
-            (offer.kind !== "calendar" || support.calendars === "supported") &&
             (offer.kind !== "system_monitor" || support.systemMonitors === "supported") &&
             (offer.kind !== "chat" || support.chats === "supported") &&
             (offer.kind !== "vault" || support.vaults === "supported"),
     ).map((offer) => ({ kind: "item", id: offer.kind, icon: offer.icon, label: offer.label }));
-}
-
-/** Whether a Surface kind is one a newer Happy Agent keeps as an artifact instead. */
-function happyAgentSurfaceKindCollaborative(kind: string): boolean {
-    return kind === "todo" || kind === "document" || kind === "calendar";
 }
 
 /** The tones a person's caret can wear in a shared document. */
@@ -3175,10 +3134,9 @@ function surfaceViewOf(
 
 /**
  * A Surface's row: its own name and picture whatever its type, with Leave on
- * one the reader joined and Join on one a search found. A joined todo list
- * also says how many of its todos are still open, and a joined Surface whose
- * shared chat is busy says so the way a chat's row does, wherever the reader
- * is.
+ * one the reader joined and Join on one a search found. A joined Surface
+ * whose shared chat is busy says so the way a chat's row does, wherever the
+ * reader is.
  */
 function surfaceSidebarItem(
     happyAgentId: string,
@@ -3187,12 +3145,10 @@ function surfaceSidebarItem(
     joined: boolean,
     offline: boolean,
     live?: {
-        readonly activeTodoCounts: ReadonlyMap<HappyAgentSurfaceId, number>;
         readonly chatActivity: ReadonlyMap<HappyAgentSurfaceId, HappyAgentSurfaceChatActivity>;
         readonly labelShimmer: boolean;
     },
 ): SidebarItem {
-    const count = joined ? live?.activeTodoCounts.get(surface.id) : undefined;
     const chatActivity = joined ? live?.chatActivity.get(surface.id) : undefined;
     const label = surfaceLabel(surface);
     return {
@@ -3203,7 +3159,6 @@ function surfaceSidebarItem(
         ...(chatActivity === undefined
             ? {}
             : { labelShimmer: live?.labelShimmer ?? true, ...sidebarActivity(chatActivity) }),
-        ...(count !== undefined && count > 0 ? { count } : {}),
         ...(joined ? {} : { reorderable: false }),
         action: joined
             ? {
@@ -3357,10 +3312,8 @@ function surfaceTargetLink(
 /**
  * The first group in the sidebar, under no heading. Activity leads it,
  * Artifacts under it; both are always there, never move, and nothing is dragged
- * past them. Where documents, todo lists and calendars are artifacts, Artifacts
- * holds them. An older Happy Agent keeps them as Surfaces: Documents and TODOs
- * follow there, just as fixed, and hold every document and todo list, which
- * are no rows of their own. Then Pipelines, where the server runs them. A machine's plugins are in Settings, not here. The
+ * past them. Artifacts holds documents, todo lists and calendars. Then
+ * Pipelines, where the server runs them. A machine's plugins are in Settings, not here. The
  * reader's other Surfaces follow in their own order and are dragged among
  * themselves only. Happy Cloud's shared bots close the group, each
  * opening its one conversation with its subtasks beneath; they are fixed, so
@@ -3375,13 +3328,10 @@ function happyAgentTopSection(
     happyAgentId: string,
     happyAgent: AppHappyAgentEntry | undefined,
     catalog: HappyAgentSurfaceCatalogSnapshot,
-    activeTodoCounts: ReadonlyMap<HappyAgentSurfaceId, number>,
     titleShimmerEnabled: boolean,
     feedUnread: number,
     pipelinesAvailable: boolean,
     attention: HappyAgentAttentionSnapshot,
-    /** Whether this Happy Agent keeps documents, todo lists and calendars as artifacts. */
-    artifactsCollaborative: boolean,
 ): SidebarSection {
     const offline = happyAgent?.status !== "connected";
     const failure = catalog.failure?.action === "join" ? catalog.failure : undefined;
@@ -3399,37 +3349,23 @@ function happyAgentTopSection(
         items: [
             { ...FEED_SIDEBAR_ITEM, ...(feedUnread > 0 ? { badge: feedUnread } : {}) },
             ARTIFACTS_SIDEBAR_ITEM,
-            ...(catalog.availability === "available" && !artifactsCollaborative
-                ? [DOCUMENTS_SIDEBAR_ITEM, TODOS_SIDEBAR_ITEM]
-                : []),
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
                 ? [PIPELINES_SIDEBAR_ITEM]
                 : []),
-            // A document or a todo list is found in its section, not as a row.
             ...(catalog.availability === "available"
-                ? catalog.joined
-                      .filter(
-                          (surface) =>
-                              happyAgentSurfaceSectionOf(surface.type) === undefined &&
-                              !(
-                                  artifactsCollaborative &&
-                                  happyAgentSurfaceKindCollaborative(surface.type.kind)
-                              ),
-                      )
-                      .map((surface) =>
-                          surfaceSidebarItem(
-                              happyAgentId,
-                              surface,
-                              surfacePlacesOf(happyAgent),
-                              true,
-                              offline,
-                              {
-                                  activeTodoCounts,
-                                  chatActivity: catalog.chatActivity,
-                                  labelShimmer: titleShimmerEnabled,
-                              },
-                          ),
-                      )
+                ? catalog.joined.map((surface) =>
+                      surfaceSidebarItem(
+                          happyAgentId,
+                          surface,
+                          surfacePlacesOf(happyAgent),
+                          true,
+                          offline,
+                          {
+                              chatActivity: catalog.chatActivity,
+                              labelShimmer: titleShimmerEnabled,
+                          },
+                      ),
+                  )
                 : []),
             ...(happyAgent
                 ? sharedBotSidebarItems(happyAgent, titleShimmerEnabled, attention)
@@ -3806,33 +3742,12 @@ const INBOX_ITEM = "inbox";
 const ARTIFACTS_ITEM = "artifacts";
 
 /**
- * The row that opens a Happy Cloud server's pipelines, directly under TODOs.
+ * The row that opens a Happy Cloud server's pipelines, directly under Artifacts.
  * The server runs them for the whole team rather than for any one chat, so the
  * row belongs to the machine and never moves. It is there only where the
  * server runs pipelines.
  */
 const PIPELINES_ITEM = "pipelines";
-
-/**
- * The rows that open the addressed Happy Agent's Documents and TODOs, under
- * Artifacts. Each lists every Surface of its type on the machine and opens the
- * ones picked as tabs, so no document or todo list is a row of its own. Like
- * Artifacts, they belong to the machine and never move.
- */
-const DOCUMENTS_ITEM = "documents";
-const TODOS_ITEM = "todos";
-
-/** The section row that opens a section, and the one a section's row is. */
-const SURFACE_SECTION_ITEMS: Record<HappyAgentSurfaceSection, string> = {
-    documents: DOCUMENTS_ITEM,
-    todos: TODOS_ITEM,
-};
-
-/** A section's name, as its row and its list tabs say it. */
-const SURFACE_SECTION_TITLES: Record<HappyAgentSurfaceSection, string> = {
-    documents: "Documents",
-    todos: "TODOs",
-};
 
 /**
  * The row that opens the reader's feed on the addressed Happy Agent: what
@@ -3855,14 +3770,6 @@ const FEED_UNREAD_NONE: HappyAgentFeedUnreadSnapshot = {
     unread: 0,
     teamUnread: null,
 };
-
-/** How many todos a list holds open, headings aside, once it has been read. */
-function todoListActiveCount(store: HappyAgentTodoListStore | undefined): number | undefined {
-    const list = store?.get();
-    return list?.status === "ready"
-        ? list.active.filter((todo) => happyAgentTodoHeading(todo.text) === undefined).length
-        : undefined;
-}
 
 const CHECKOUTS_NONE: HappyAgentCheckoutsSnapshot = { status: "loading", checkouts: [] };
 const checkoutsNoop = () => CHECKOUTS_NONE;
@@ -3939,24 +3846,6 @@ const PIPELINES_SIDEBAR_ITEM: SidebarItem = {
     id: PIPELINES_ITEM,
     kind: "project",
     label: "Pipelines",
-    reorderable: false,
-};
-
-const DOCUMENTS_SIDEBAR_ITEM: SidebarItem = {
-    icon: "doc",
-    tint: "blue",
-    id: DOCUMENTS_ITEM,
-    kind: "project",
-    label: SURFACE_SECTION_TITLES.documents,
-    reorderable: false,
-};
-
-const TODOS_SIDEBAR_ITEM: SidebarItem = {
-    icon: "tasks",
-    tint: "green",
-    id: TODOS_ITEM,
-    kind: "project",
-    label: SURFACE_SECTION_TITLES.todos,
     reorderable: false,
 };
 
@@ -4230,14 +4119,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         () => artifactCatalog.get().availability === "available",
         () => artifactCatalog.get().availability === "available",
     );
-    // A Happy Agent that keeps documents, todo lists and calendars as artifacts
-    // lists them under Artifacts and makes them there; an older one keeps them
-    // as Surfaces, with rows and a + of their own.
-    const artifactsCollaborative = useSyncExternalStore(
-        artifactCatalog.subscribe,
-        () => artifactCatalog.get().collaborative,
-        () => artifactCatalog.get().collaborative,
-    );
     // The addressed Happy Agent's Surfaces: the sidebar's own list of them and
     // the dialogs that browse and make them read this one catalog, whatever is
     // on screen. One too old to keep Surfaces answers 404 and is offered none.
@@ -4301,22 +4182,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         props.onChatSelect(happyAgent.id, place.workspaceId, place.conversation.id);
         return true;
     };
-    // The todo list on screen is counted from its own store, which holds the
-    // reader's changes the moment they are made, so ticking one off moves its
-    // sidebar count at once. Every other list is counted by the catalog.
-    const openSurface =
-        props.surfaceId === undefined
-            ? undefined
-            : surfaceCatalog.surfaces.find((surface) => surface.id === props.surfaceId);
-    const openTodoList =
-        openSurface?.type.kind === "todo"
-            ? active?.session?.surfaces?.todoList(openSurface.id)
-            : undefined;
-    const openTodoCount = useSyncExternalStore(
-        openTodoList?.subscribe ?? SUBSCRIBE_NONE,
-        () => todoListActiveCount(openTodoList),
-        () => todoListActiveCount(openTodoList),
-    );
     // An artifact kept in the sidebar is its own row there: while it is open,
     // that row is the one marked, not Artifacts.
     const artifactSurface =
@@ -4330,74 +4195,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         artifactSurface === undefined
             ? ARTIFACTS_ITEM
             : happyAgentItemId(props.happyAgentId, surfaceRowId(artifactSurface.id));
-    const activeTodoCounts =
-        openSurface === undefined || openTodoCount === undefined
-            ? surfaceCatalog.activeTodoCounts
-            : new Map(surfaceCatalog.activeTodoCounts).set(openSurface.id, openTodoCount);
-    // Documents and TODOs: the one the address is inside, if either — its
-    // list, or one of its documents or todo lists open as a tab.
-    const surfaceTabsStore = active?.session?.surfaces?.tabs();
-    const surfaceTabs = useSyncExternalStore(
-        surfaceTabsStore?.subscribe ?? SUBSCRIBE_NONE,
-        surfaceTabsStore?.get ?? surfaceTabsNone,
-        surfaceTabsStore?.get ?? surfaceTabsNone,
-    );
-    const surfaceSectionShown =
-        props.surfaceSection?.section ??
-        (openSurface === undefined ? undefined : happyAgentSurfaceSectionOf(openSurface.type));
-    /**
-     * Goes to one tab of a section, or to its list when there is none. The
-     * tab comes to the front first, so opening a Surface from its own tab
-     * leaves the list tab that was in front where it is.
-     */
-    const surfaceSectionTabGo = (
-        happyAgentId: string,
-        section: HappyAgentSurfaceSection,
-        tab: HappyAgentSurfaceTab | undefined,
-    ): void => {
-        if (tab === undefined) {
-            props.onSurfaceSectionOpen?.(happyAgentId, section, undefined);
-            return;
-        }
-        surfaceTabsStore?.tabSelect(section, happyAgentSurfaceTabId(tab));
-        if (tab.kind === "surface") props.onSurfaceOpen?.(happyAgentId, tab.surfaceId);
-        else props.onSurfaceSectionOpen?.(happyAgentId, section, tab.id);
-    };
-    /** Opens a section where the reader left it: the tab last in front, or its list. */
-    const surfaceSectionResume = (section: HappyAgentSurfaceSection): void => {
-        if (!active) return;
-        const strip = surfaceTabs[section];
-        surfaceSectionTabGo(
-            active.id,
-            section,
-            surfaceSectionTabFront(
-                strip,
-                surfaceSectionTabsShown(strip, surfaceCatalog, undefined),
-            ),
-        );
-    };
-    /**
-     * Closes tabs of a section. Closing the one on screen goes to the tab
-     * behind it, or to the list once none is left.
-     */
-    const surfaceSectionTabsClose = (
-        section: HappyAgentSurfaceSection,
-        tabIds: readonly string[],
-    ): void => {
-        if (!active || !surfaceTabsStore) return;
-        for (const tabId of tabIds) surfaceTabsStore.tabClose(section, tabId);
-        const onScreen = props.surfaceId ?? props.surfaceSection?.listTabId;
-        if (onScreen === undefined || !tabIds.includes(onScreen)) return;
-        const strip = surfaceTabsStore.get()[section];
-        surfaceSectionTabGo(
-            active.id,
-            section,
-            surfaceSectionTabFront(
-                strip,
-                surfaceSectionTabsShown(strip, surfaceCatalog, undefined),
-            ),
-        );
-    };
     const desktop = props.platform === "desktop";
     // Happy's own update wins the row. Restarting the app is the larger event of
     // the two, and it carries the agent with it, so the agent states its case
@@ -4758,7 +4555,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           disabled: active?.status !== "connected",
                           icon: "plus" as const,
                           label: "New…",
-                          menu: surfaceCreateMenu(surfaceSupport, artifactsCollaborative),
+                          menu: surfaceCreateMenu(surfaceSupport),
                       },
                       onHeaderMenuSelect: surfaceCreateSelect,
                   }
@@ -4778,21 +4575,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         ? PIPELINES_ITEM
                         : props.feedOpen
                           ? FEED_ITEM
-                          : surfaceSectionShown !== undefined
-                            ? SURFACE_SECTION_ITEMS[surfaceSectionShown]
-                            : props.surfaceId !== undefined
-                              ? happyAgentItemId(props.happyAgentId, surfaceRowId(props.surfaceId))
-                              : props.groupId
-                                ? happyAgentItemId(
-                                      props.happyAgentId,
-                                      activeRowId(
-                                          active?.bots ?? [],
-                                          active?.tasks ?? [],
-                                          props.groupId,
-                                          props.chatId,
-                                      ),
-                                  )
-                                : ""
+                          : props.surfaceId !== undefined
+                            ? happyAgentItemId(props.happyAgentId, surfaceRowId(props.surfaceId))
+                            : props.groupId
+                              ? happyAgentItemId(
+                                    props.happyAgentId,
+                                    activeRowId(
+                                        active?.bots ?? [],
+                                        active?.tasks ?? [],
+                                        props.groupId,
+                                        props.chatId,
+                                    ),
+                                )
+                              : ""
             }
             // The integrated band holds the toggle and search in this lane, so
             // the product mark stands down.
@@ -5092,10 +4887,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     props.onPipelinesOpen?.(active?.id ?? props.happyAgentId);
                     return;
                 }
-                if (id === DOCUMENTS_ITEM || id === TODOS_ITEM) {
-                    surfaceSectionResume(id === DOCUMENTS_ITEM ? "documents" : "todos");
-                    return;
-                }
                 const row = happyAgentItemParse(id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
@@ -5306,12 +5097,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     active?.id ?? props.happyAgentId,
                     active,
                     surfaceCatalog,
-                    activeTodoCounts,
                     titleShimmerEnabled,
                     feedUnread,
                     pipelinesAvailable,
                     attention,
-                    artifactsCollaborative,
                 ),
                 ...sectionsVoiceFocused(
                     happyAgentSections(
@@ -5624,123 +5413,83 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         // A Surface belongs to the addressed machine, like its artifacts. Its
         // header carries Leave or Join, so the header is the window's drag
         // band rather than an overlay on top of it.
-        if (
-            (props.surfaceId !== undefined || props.surfaceSection !== undefined) &&
-            active?.session?.surfaces
-        ) {
+        if (props.surfaceId !== undefined && active?.session?.surfaces) {
             const session = active.session;
             const workspace = session.workspace;
-            const surfaceContent =
-                props.surfaceId === undefined ? null : (
-                    <HappyAgentSurfaceContent
-                        key={props.surfaceId}
-                        {...(session.viewers ? { viewers: session.viewers } : {})}
-                        {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
-                        support={surfaceSupport}
-                        {...(props.surfaceChat ? { chat: props.surfaceChat } : {})}
-                        chatConversation={(chat, surfaceName) => (
-                            <HappyAgentSurfaceChat
-                                instanceId={active.instanceId}
-                                {...(invalidMessageReport
-                                    ? { onInvalidMessageReport: invalidMessageReport }
-                                    : {})}
-                                platform={props.platform}
-                                {...(referenceSurfaces ? { referenceSurfaces } : {})}
-                                {...(referenceHandbook ? { referenceHandbook } : {})}
-                                {...(artifactsAvailable && session.artifacts
-                                    ? { artifacts: session.artifacts }
-                                    : {})}
-                                chatId={chat.chatId}
-                                clock={session.clock}
-                                groupId={chat.groupId}
-                                happyAgentOnline={activeHappyAgentOnline}
-                                onChatSelect={(groupId, chatId) =>
-                                    props.onChatSelect(active.id, groupId, chatId)
-                                }
-                                onExternalLinkOpen={props.onExternalLinkOpen ?? openExternalLink}
-                                {...(session.providerUsage
-                                    ? { providerUsage: session.providerUsage }
-                                    : {})}
-                                surfaceName={surfaceName}
-                                {...(activeAvailability?.refusal === undefined
-                                    ? {}
-                                    : { unavailable: activeAvailability.refusal })}
-                                viewerId={viewerId}
-                                workspace={workspace}
-                            />
-                        )}
-                        onChatShow={(location) =>
-                            props.onSurfaceChatShow?.(
-                                active.id,
-                                props.surfaceId!,
-                                location === undefined
-                                    ? undefined
-                                    : { groupId: location.groupId, chatId: location.sessionId },
-                            )
-                        }
-                        onTargetOpen={(surface) => {
-                            if (surfaceTargetOpen(active, surface)) return;
-                            // A task the reader is not in is joined, and then opened.
-                            const target = surface.target;
-                            if (target?.state !== "available" || target.kind !== "task") return;
-                            if (!activeHappyAgentOnline()) return;
-                            void workspace
-                                .taskJoin(target.id)
-                                .then(() =>
-                                    taskJoinedThen(workspace, target.id, (task) =>
-                                        props.onChatSelect(
-                                            active.id,
-                                            task.workspaceId,
-                                            task.conversation.id,
-                                        ),
-                                    ),
-                                )
-                                .catch(() => undefined);
-                        }}
-                        clock={session.clock}
-                        places={surfacePlacesOf(active)}
-                        {...(activeAvailability?.refusal === undefined
-                            ? {}
-                            : { unavailable: activeAvailability.refusal })}
-                        surfaceId={props.surfaceId as HappyAgentSurfaceId}
-                        surfaces={active.session.surfaces}
-                    />
-                );
-            if (surfaceSectionShown === undefined) return surfaceContent;
-            const section = surfaceSectionShown;
-            const createKind: HappyAgentSurfaceCreateKind =
-                section === "documents" ? "document" : "todo";
             return (
-                <HappyAgentSurfaceSectionPane
-                    activeId={props.surfaceId ?? props.surfaceSection?.listTabId}
-                    activeTodoCounts={activeTodoCounts}
-                    catalog={surfaceCatalog}
-                    {...(!activeHappyAgentOnline()
-                        ? { createDisabledReason: "This Happy Agent is not reachable." }
-                        : createKind === "document" && surfaceSupport.documents !== "supported"
-                          ? { createDisabledReason: "This Happy Agent can’t make documents yet." }
-                          : {})}
-                    onCreate={() => surfaceCatalogStore.createOpen(createKind)}
-                    onListTabOpen={() =>
-                        props.onSurfaceSectionOpen?.(
+                <HappyAgentSurfaceContent
+                    key={props.surfaceId}
+                    {...(session.viewers ? { viewers: session.viewers } : {})}
+                    {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
+                    support={surfaceSupport}
+                    {...(props.surfaceChat ? { chat: props.surfaceChat } : {})}
+                    chatConversation={(chat, surfaceName) => (
+                        <HappyAgentSurfaceChat
+                            instanceId={active.instanceId}
+                            {...(invalidMessageReport
+                                ? { onInvalidMessageReport: invalidMessageReport }
+                                : {})}
+                            platform={props.platform}
+                            {...(referenceSurfaces ? { referenceSurfaces } : {})}
+                            {...(referenceHandbook ? { referenceHandbook } : {})}
+                            {...(artifactsAvailable && session.artifacts
+                                ? { artifacts: session.artifacts }
+                                : {})}
+                            chatId={chat.chatId}
+                            clock={session.clock}
+                            groupId={chat.groupId}
+                            happyAgentOnline={activeHappyAgentOnline}
+                            onChatSelect={(groupId, chatId) =>
+                                props.onChatSelect(active.id, groupId, chatId)
+                            }
+                            onExternalLinkOpen={props.onExternalLinkOpen ?? openExternalLink}
+                            {...(session.providerUsage
+                                ? { providerUsage: session.providerUsage }
+                                : {})}
+                            surfaceName={surfaceName}
+                            {...(activeAvailability?.refusal === undefined
+                                ? {}
+                                : { unavailable: activeAvailability.refusal })}
+                            viewerId={viewerId}
+                            workspace={workspace}
+                        />
+                    )}
+                    onChatShow={(location) =>
+                        props.onSurfaceChatShow?.(
                             active.id,
-                            section,
-                            happyAgentSurfaceListTabIdCreate(),
+                            props.surfaceId!,
+                            location === undefined
+                                ? undefined
+                                : { groupId: location.groupId, chatId: location.sessionId },
                         )
                     }
-                    onSurfaceOpen={(surfaceId) => props.onSurfaceOpen?.(active.id, surfaceId)}
-                    onTabSelect={(tab) => surfaceSectionTabGo(active.id, section, tab)}
-                    onTabsClose={(tabIds) => surfaceSectionTabsClose(section, tabIds)}
-                    onTabsReorder={(tabIds) => surfaceTabsStore?.tabReorder(section, tabIds)}
-                    section={section}
-                    tabs={surfaceSectionTabsShown(
-                        surfaceTabs[section],
-                        surfaceCatalog,
-                        props.surfaceId as HappyAgentSurfaceId | undefined,
-                    )}
-                >
-                    {surfaceContent}
-                </HappyAgentSurfaceSectionPane>
+                    onTargetOpen={(surface) => {
+                        if (surfaceTargetOpen(active, surface)) return;
+                        // A task the reader is not in is joined, and then opened.
+                        const target = surface.target;
+                        if (target?.state !== "available" || target.kind !== "task") return;
+                        if (!activeHappyAgentOnline()) return;
+                        void workspace
+                            .taskJoin(target.id)
+                            .then(() =>
+                                taskJoinedThen(workspace, target.id, (task) =>
+                                    props.onChatSelect(
+                                        active.id,
+                                        task.workspaceId,
+                                        task.conversation.id,
+                                    ),
+                                ),
+                            )
+                            .catch(() => undefined);
+                    }}
+                    clock={session.clock}
+                    places={surfacePlacesOf(active)}
+                    {...(activeAvailability?.refusal === undefined
+                        ? {}
+                        : { unavailable: activeAvailability.refusal })}
+                    surfaceId={props.surfaceId as HappyAgentSurfaceId}
+                    surfaces={active.session.surfaces}
+                />
             );
         }
 
@@ -5984,8 +5733,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                         props.groupId,
                                         props.chatId,
                                         props.surfaceId,
-                                        props.surfaceSection?.section,
-                                        props.surfaceSection?.listTabId,
                                         props.artifactId,
                                         props.pipelineId,
                                         props.pipelineRunId,
@@ -6068,9 +5815,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                     kind={surfaceCatalog.create.kind}
                                     onClose={surfaceCatalogStore.createClose}
                                     onSubmit={(input) => {
-                                        // The list exists the moment it is asked for, so it is
+                                        if (surfaceCatalog.create.phase !== "open") return;
+                                        // The Surface exists the moment it is asked for, so it is
                                         // opened at once; the Happy Agent hears in the background.
-                                        const surfaceId = surfaceCatalogStore.surfaceCreate(input);
+                                        const surfaceId = surfaceCatalogStore.surfaceCreate({
+                                            kind: surfaceCatalog.create.kind,
+                                            ...input,
+                                        });
                                         if (surfaceId === undefined) return;
                                         props.onSurfaceOpen?.(active.id, surfaceId);
                                     }}
@@ -6390,7 +6141,6 @@ function HappyAgentCommandPalette(
                   surfaces: {
                       surfaces: surfaceCatalog.surfaces,
                       joined: new Set(surfaceCatalog.joined.map((surface) => surface.id)),
-                      activeTodos: surfaceCatalog.activeTodos,
                   },
               }
             : {}),
@@ -7001,34 +6751,24 @@ function HappyAgentArtifactCatalogSurface(props: {
                 title="No artifacts here"
             />
         );
-    // Documents, todo lists, and calendars are artifacts only on a Happy Agent
-    // that says so; an older one keeps them as Surfaces in the sidebar.
     const refused = creation.refused;
     return (
         <>
             <HappyAgentArtifactsPage
                 catalog={catalog}
-                {...(catalog.collaborative
-                    ? {
-                          create: {
-                              types: HAPPY_AGENT_COLLABORATIVE_ARTIFACT_TYPES,
-                              onCreate: creationStore.dialogOpen,
-                              ...(refused === null
-                                  ? {}
-                                  : {
-                                        refused: {
-                                            title: refused.title,
-                                            message: refused.error.message,
-                                            onDismiss: creationStore.refusedDismiss,
-                                        },
-                                    }),
-                          },
-                      }
-                    : {
-                          types: HAPPY_AGENT_ARTIFACT_TYPES.filter(
-                              (type) => !happyAgentArtifactCollaborative(type),
-                          ),
-                      })}
+                create={{
+                    types: HAPPY_AGENT_COLLABORATIVE_ARTIFACT_TYPES,
+                    onCreate: creationStore.dialogOpen,
+                    ...(refused === null
+                        ? {}
+                        : {
+                              refused: {
+                                  title: refused.title,
+                                  message: refused.error.message,
+                                  onDismiss: creationStore.refusedDismiss,
+                              },
+                          }),
+                }}
                 labels={props.labels}
                 onArtifactOpen={props.onArtifactOpen}
                 onDeletedShownChange={store.deletedShownUpdate}
@@ -7037,11 +6777,9 @@ function HappyAgentArtifactCatalogSurface(props: {
                 onTypeChange={store.filterTypeUpdate}
                 sources={artifactSourceChoices(props.places)}
             />
-            {catalog.collaborative && creation.dialog.phase === "open" ? (
+            {creation.dialog.phase === "open" ? (
                 <HappyAgentSurfaceCreateDialog
-                    kind={
-                        creation.dialog.type === "rich_document" ? "document" : creation.dialog.type
-                    }
+                    kind={creation.dialog.type}
                     onClose={creationStore.dialogClose}
                     onSubmit={(input) => {
                         // Opened once the Happy Agent has it, so the viewer
@@ -7164,198 +6902,14 @@ function HappyAgentArtifactViewerSurface(props: {
     );
 }
 
-/** The strips of a connection without Surfaces: nothing open anywhere. */
-const SURFACE_TABS_NONE: HappyAgentSurfaceTabsSnapshot = {
-    documents: { tabs: [], history: [] },
-    todos: { tabs: [], history: [] },
-};
-const surfaceTabsNone = (): HappyAgentSurfaceTabsSnapshot => SURFACE_TABS_NONE;
-
-/**
- * The tabs a section's strip shows: those it holds whose Surface the catalog
- * still has, once it has been read, and the addressed Surface last when the
- * strip does not hold it yet, such as one opened before the catalog said what
- * it was.
- */
-function surfaceSectionTabsShown(
-    strip: HappyAgentSurfaceSectionTabs,
-    catalog: HappyAgentSurfaceCatalogSnapshot,
-    addressed: HappyAgentSurfaceId | undefined,
-): readonly HappyAgentSurfaceTab[] {
-    const present = (surfaceId: HappyAgentSurfaceId) =>
-        catalog.availability !== "available" ||
-        catalog.surfaces.some((surface) => surface.id === surfaceId);
-    const tabs = strip.tabs.filter((tab) => tab.kind === "list" || present(tab.surfaceId));
-    return addressed === undefined ||
-        tabs.some((tab) => tab.kind === "surface" && tab.surfaceId === addressed)
-        ? tabs
-        : [...tabs, { kind: "surface", surfaceId: addressed }];
-}
-
-/** The tab a section opens on: the one last in front that it still shows. */
-function surfaceSectionTabFront(
-    strip: HappyAgentSurfaceSectionTabs,
-    shown: readonly HappyAgentSurfaceTab[],
-): HappyAgentSurfaceTab | undefined {
-    for (const id of strip.history) {
-        const tab = shown.find((entry) => happyAgentSurfaceTabId(entry) === id);
-        if (tab !== undefined) return tab;
-    }
-    return undefined;
-}
-
-/**
- * What a section's list holds: every Surface of its type on the Happy Agent,
- * by name, each todo list with its open count once counted.
- */
-function surfaceSectionItems(
-    section: HappyAgentSurfaceSection,
-    catalog: HappyAgentSurfaceCatalogSnapshot,
-    activeTodoCounts: ReadonlyMap<HappyAgentSurfaceId, number>,
-): HappyAgentSurfaceListItem[] {
-    return catalog.surfaces
-        .filter((surface) => happyAgentSurfaceSectionOf(surface.type) === section)
-        .map((surface) => {
-            const count = activeTodoCounts.get(surface.id);
-            return {
-                id: surface.id,
-                name: surfaceLabel(surface),
-                type: surface.type,
-                ...(surface.image ? { image: surface.image } : {}),
-                ...(count === undefined ? {} : { count }),
-            };
-        })
-        .sort(
-            (left, right) =>
-                left.name.localeCompare(right.name, undefined, { sensitivity: "base" }) ||
-                (left.id < right.id ? -1 : left.id > right.id ? 1 : 0),
-        );
-}
-
-/**
- * Documents or TODOs in the content area: the list of every Surface of the
- * section's type, and, once one is opened from it, a strip of tabs like a
- * project's chats. "+" opens the list again in a tab of its own, and picking
- * there turns that tab into the Surface picked. With nothing open the list
- * stands alone.
- */
-function HappyAgentSurfaceSectionPane(props: {
-    section: HappyAgentSurfaceSection;
-    tabs: readonly HappyAgentSurfaceTab[];
-    /** The tab on screen; absent on the section's own list. */
-    activeId: string | undefined;
-    catalog: HappyAgentSurfaceCatalogSnapshot;
-    activeTodoCounts: ReadonlyMap<HappyAgentSurfaceId, number>;
-    /** The open Surface's page, when a Surface is what the address shows. */
-    children: ReactNode;
-    onSurfaceOpen: (surfaceId: HappyAgentSurfaceId) => void;
-    onCreate: () => void;
-    /** Why nothing can be made here right now. */
-    createDisabledReason?: string;
-    onTabSelect: (tab: HappyAgentSurfaceTab) => void;
-    onTabsClose: (tabIds: readonly string[]) => void;
-    onListTabOpen: () => void;
-    onTabsReorder: (tabIds: readonly string[]) => void;
-}) {
-    const title = SURFACE_SECTION_TITLES[props.section];
-    const active = props.tabs.find((tab) => happyAgentSurfaceTabId(tab) === props.activeId);
-    const list = (
-        <HappyAgentSurfaceListPage
-            {...(props.catalog.availability === "checking" ? { loading: true } : {})}
-            {...(props.createDisabledReason === undefined
-                ? {}
-                : { createDisabledReason: props.createDisabledReason })}
-            items={surfaceSectionItems(props.section, props.catalog, props.activeTodoCounts)}
-            onCreate={props.onCreate}
-            onOpen={(surfaceId) => props.onSurfaceOpen(surfaceId as HappyAgentSurfaceId)}
-            section={props.section}
-        />
-    );
-    const body = active?.kind === "surface" ? props.children : list;
-    if (props.tabs.length === 0) return body;
-    const ids = props.tabs.map(happyAgentSurfaceTabId);
-    const tabItems: TabItem[] = props.tabs.map((tab) => {
-        if (tab.kind === "list")
-            return { id: tab.id, label: title, icon: "list" as const, closable: true };
-        const surface = props.catalog.surfaces.find((entry) => entry.id === tab.surfaceId);
-        return {
-            id: tab.surfaceId,
-            label: surface === undefined ? "" : surfaceLabel(surface),
-            icon: props.section === "documents" ? ("doc" as const) : ("tasks" as const),
-            closable: true,
-        };
-    });
-    const tabOf = (tabId: string) =>
-        props.tabs.find((tab) => happyAgentSurfaceTabId(tab) === tabId);
-    const opener = props.section === "documents" ? "Open a document" : "Open a todo list";
-    return (
-        <TabbedPane
-            actions={
-                <Tooltip label={opener} placement="bottom">
-                    <Button
-                        aria-label={opener}
-                        data-testid="happy-agent-surface-section-tab-add"
-                        icon="plus"
-                        iconOnly
-                        onClick={props.onListTabOpen}
-                        size="small"
-                        variant="ghost"
-                    />
-                </Tooltip>
-            }
-            activeId={props.activeId ?? ""}
-            closeLabel="Close tab"
-            closePresentation="overlay"
-            closeShortcut={APP_SHORTCUTS.tabClose}
-            onClose={(tabId) => props.onTabsClose([tabId])}
-            onReorder={props.onTabsReorder}
-            onSelect={(tabId) => {
-                const tab = tabOf(tabId);
-                if (tab !== undefined) props.onTabSelect(tab);
-            }}
-            onTabMenuSelect={(tab, actionId) => {
-                const index = ids.indexOf(tab.id);
-                if (index < 0) return;
-                if (actionId === TAB_MENU_CLOSE) props.onTabsClose([tab.id]);
-                else if (actionId === TAB_MENU_CLOSE_OTHERS)
-                    props.onTabsClose(ids.filter((id) => id !== tab.id));
-                else if (actionId === TAB_MENU_CLOSE_LEFT) props.onTabsClose(ids.slice(0, index));
-                else if (actionId === TAB_MENU_CLOSE_RIGHT) props.onTabsClose(ids.slice(index + 1));
-                else if (actionId === TAB_MENU_CLOSE_ALL) props.onTabsClose(ids);
-            }}
-            overflowFade
-            size="medium"
-            tabMenuItems={(tab) => {
-                const index = ids.indexOf(tab.id);
-                return index < 0 ? [] : tabStripMenu(index, ids.length - index - 1);
-            }}
-            tabSizing="content"
-            tabs={tabItems}
-        >
-            {/* ⌘W closes the tab on screen, as it does a chat's. */}
-            {active === undefined ? null : (
-                <WindowShortcuts
-                    actions={[
-                        {
-                            run: () => props.onTabsClose([happyAgentSurfaceTabId(active)]),
-                            shortcut: APP_SHORTCUTS.tabClose,
-                        },
-                    ]}
-                />
-            )}
-            {body}
-        </TabbedPane>
-    );
-}
-
 /** How wide a Surface's shared chat opens: a conversation needs more than a file tree does. */
 const SURFACE_CHAT_PANEL_WIDTH = 420;
 
 /**
  * One Surface in the content area. Everything but its content is the same for
  * every type — its header names it and shows who is in it — and the content
- * is chosen by the type: a todo list is shown, and a type this build has no
- * view for says so rather than guessing at one.
+ * is chosen by the type: a chat is shown, and a type this build has no view
+ * for says so rather than guessing at one.
  */
 function HappyAgentSurfaceContent(props: {
     surfaces: HappyAgentSurfaces;
@@ -7435,8 +6989,8 @@ function HappyAgentSurfaceContent(props: {
                   },
               }
             : undefined;
-    // A document or chat reads on its centred column until the reader widens
-    // it, and stays as they left it.
+    // A chat reads on its centred column until the reader widens it, and
+    // stays as they left it.
     const expanded = catalog.expanded.has(surface.id);
     const width: HappyAgentSurfaceWidthToggle = {
         expanded,
@@ -7466,28 +7020,6 @@ function HappyAgentSurfaceContent(props: {
         />
     );
     const page = () => {
-        if (surface.type.kind === "todo")
-            return (
-                <HappyAgentTodoSurface
-                    {...(chat ? { chat } : {})}
-                    viewers={viewers}
-                    focusOnType={!conversationShown}
-                    store={props.surfaces.todoList(surface.id)}
-                    surface={view}
-                />
-            );
-        if (surface.type.kind === "document")
-            return (
-                <HappyAgentDocumentSurface
-                    {...(chat ? { chat } : {})}
-                    viewers={viewers}
-                    focusOnType={!conversationShown}
-                    store={props.surfaces.document(surface.id)}
-                    surface={view}
-                    user={documentUserOf(catalog)}
-                    width={width}
-                />
-            );
         if (surface.type.kind === "system_monitor")
             return support.systemMonitors !== "unsupported" ? (
                 <HappyAgentSystemMonitorSurface
@@ -7526,16 +7058,6 @@ function HappyAgentSurfaceContent(props: {
                     store={props.surfaces.vault(surface.id)}
                     surface={view}
                     {...(catalog.viewer ? { viewer: catalog.viewer } : {})}
-                />
-            );
-        if (surface.type.kind === "calendar")
-            return (
-                <HappyAgentCalendarSurface
-                    {...(chat ? { chat } : {})}
-                    viewers={viewers}
-                    clock={props.clock}
-                    store={props.surfaces.calendar(surface.id)}
-                    surface={view}
                 />
             );
         if (
@@ -7736,18 +7258,11 @@ function surfaceReferenceView(
     };
 }
 
-/** A document Surface, read from its own store for as long as it is on screen. */
+/** A document artifact's editor, read from its own store for as long as it is on screen. */
 function HappyAgentDocumentSurface(props: {
-    /** Who else is looking at it, for its header. */
-    viewers?: ReactNode;
     store: HappyAgentSurfaceDocumentStore;
-    surface: HappyAgentSurfaceView;
     user: DocumentEditorUser;
-    chat?: HappyAgentSurfaceChatToggle;
-    width?: HappyAgentSurfaceWidthToggle;
     focusOnType: boolean;
-    /** Drawn as an artifact's content, under the viewer's header. */
-    embedded?: boolean;
 }) {
     const store = props.store;
     const document = useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -7775,17 +7290,12 @@ function HappyAgentDocumentSurface(props: {
     })();
     return (
         <HappyAgentDocumentSurfacePage
-            viewers={props.viewers}
-            {...(props.chat ? { chat: props.chat } : {})}
             content={content}
             // A document made here opens with the caret in its empty first line.
             {...(document.status === "live" && document.madeHere
                 ? { focusKey: document.surfaceId }
                 : {})}
             focusOnType={props.focusOnType}
-            {...(props.embedded ? { embedded: true } : {})}
-            surface={props.surface}
-            {...(props.width ? { width: props.width } : {})}
         />
     );
 }
@@ -7842,16 +7352,10 @@ function clockMinuteOf(clock: HappyAgentClockStore): number {
     return Math.floor(clock.get() / 60_000) * 60_000;
 }
 
-/** A calendar Surface, read from its own store for as long as it is on screen. */
+/** A calendar artifact's editor, read from its own store for as long as it is on screen. */
 function HappyAgentCalendarSurface(props: {
-    /** Who else is looking at it, for its header. */
-    viewers?: ReactNode;
     store: HappyAgentCalendarStore;
-    surface: HappyAgentSurfaceView;
     clock: HappyAgentClockStore;
-    chat?: HappyAgentSurfaceChatToggle;
-    /** Drawn as an artifact's content, under the viewer's header. */
-    embedded?: boolean;
 }) {
     const store = props.store;
     const calendar = useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -7862,10 +7366,7 @@ function HappyAgentCalendarSurface(props: {
     );
     return (
         <HappyAgentCalendarSurfacePage
-            viewers={props.viewers}
-            {...(props.chat ? { chat: props.chat } : {})}
             calendar={calendar}
-            {...(props.embedded ? { embedded: true } : {})}
             now={now}
             onAllDayChange={store.editorAllDayUpdate}
             onClose={store.editorClose}
@@ -7889,7 +7390,6 @@ function HappyAgentCalendarSurface(props: {
             onTodayShow={store.todayShow}
             onViewChange={store.viewUpdate}
             onWeekShow={store.weekShow}
-            surface={props.surface}
             timeZones={calendarTimeZones()}
         />
     );
@@ -7994,24 +7494,12 @@ function HappyAgentMessagesSurface(props: {
     );
 }
 
-/** A todo list Surface, read from its own store for as long as it is on screen. */
-function HappyAgentTodoSurface(props: {
-    /** Who else is looking at it, for its header. */
-    viewers?: ReactNode;
-    store: HappyAgentTodoListStore;
-    surface: HappyAgentSurfaceView;
-    chat?: HappyAgentSurfaceChatToggle;
-    focusOnType: boolean;
-    /** Drawn as an artifact's content, under the viewer's header. */
-    embedded?: boolean;
-}) {
+/** A todo list artifact's editor, read from its own store for as long as it is on screen. */
+function HappyAgentTodoSurface(props: { store: HappyAgentTodoListStore; focusOnType: boolean }) {
     const store = props.store;
     const list = useSyncExternalStore(store.subscribe, store.get, store.get);
     return (
         <HappyAgentTodoSurfacePage
-            viewers={props.viewers}
-            {...(props.chat ? { chat: props.chat } : {})}
-            {...(props.embedded ? { embedded: true } : {})}
             focusOnType={props.focusOnType}
             list={list}
             onCompletedShownChange={store.completedShownUpdate}
@@ -8026,7 +7514,6 @@ function HappyAgentTodoSurface(props: {
             onTodoEditStart={store.todoEditStart}
             onTodoEditTextChange={store.todoEditTextUpdate}
             onTodoMove={store.todoMove}
-            surface={props.surface}
         />
     );
 }
@@ -8087,23 +7574,15 @@ function artifactEditorOf(
             viewers={host.viewers}
         />
     );
-    // Only the editor's body is drawn: the viewer's header names the artifact.
-    const surface = (kind: HappyAgentSurfaceView["type"]["kind"]): HappyAgentSurfaceView => ({
-        name: artifact.title || "Untitled",
-        type: { kind } as HappyAgentSurfaceView["type"],
-        members: [],
-    });
     switch (artifact.type) {
         case "todo":
             return {
                 viewers,
                 editor: (
                     <HappyAgentTodoSurface
-                        embedded
                         focusOnType={focusOnType}
                         key={artifact.id}
                         store={artifacts.todoList(artifact.id)}
-                        surface={surface("todo")}
                     />
                 ),
             };
@@ -8112,11 +7591,9 @@ function artifactEditorOf(
                 viewers,
                 editor: (
                     <HappyAgentDocumentSurface
-                        embedded
                         focusOnType={focusOnType}
                         key={artifact.id}
                         store={artifacts.document(artifact.id)}
-                        surface={surface("document")}
                         user={host.user}
                     />
                 ),
@@ -8127,10 +7604,8 @@ function artifactEditorOf(
                 editor: (
                     <HappyAgentCalendarSurface
                         clock={host.clock}
-                        embedded
                         key={artifact.id}
                         store={artifacts.calendar(artifact.id)}
-                        surface={surface("calendar")}
                     />
                 ),
             };

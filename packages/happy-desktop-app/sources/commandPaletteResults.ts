@@ -8,7 +8,6 @@ import type {
     HappyAgentProjectGroup,
     HappyAgentSessionSummary,
     HappyAgentSurface,
-    HappyAgentSurfaceActiveTodo,
     HappyAgentSurfaceId,
     HappyAgentTask,
     HappyAgentWorktreeGroup,
@@ -322,16 +321,13 @@ export interface CommandPaletteContext {
 
 /**
  * The machine's Surfaces as its catalog last read them: what a typed query
- * finds among documents, todo lists and their open todos, and the other
- * shared Surfaces. Absent on a machine that has no Surfaces.
+ * finds among the shared Surfaces. Absent on a machine that has no Surfaces.
  */
 export interface CommandPaletteSurfaceSources {
     /** Every Surface on the machine, joined or not. */
     readonly surfaces: readonly HappyAgentSurface[];
     /** The ones in the reader's sidebar. */
     readonly joined: ReadonlySet<HappyAgentSurfaceId>;
-    /** The open todos of each joined todo list that has been read. */
-    readonly activeTodos: ReadonlyMap<HappyAgentSurfaceId, readonly HappyAgentSurfaceActiveTodo[]>;
 }
 
 export interface CommandPaletteInput extends CommandPaletteContext {
@@ -1076,31 +1072,19 @@ function surfaceGlyph(surface: HappyAgentSurface): CommandPaletteGlyph {
 }
 
 /**
- * What a typed query finds among the machine's Surfaces, by the section each
- * belongs in: documents; todo lists and the open todos in the joined ones; and
- * every other Surface that has a page of its own — calendars, chats, monitors.
+ * What a typed query finds among the machine's Surfaces that have a page of
+ * their own — chats, vaults, monitors.
  *
  * A Surface that only points at an artifact, a bot, or a task is left out: the
  * thing itself is already found under its own name. So is one this build
  * cannot show. A Surface the reader has not joined is found too, below the
  * joined ones it matches as well as.
  */
-function surfaceRows(input: CommandPaletteInput): {
-    readonly documents: Ranked[];
-    readonly todos: Ranked[];
-    readonly shared: Ranked[];
-} {
+function surfaceRows(input: CommandPaletteInput): Ranked[] {
     const query = input.query.trim().toLowerCase();
-    const documents: Ranked[] = [];
-    const todos: Ranked[] = [];
     const shared: Ranked[] = [];
     const sources = input.surfaces;
-    if (sources === undefined) return { documents, todos, shared };
-    const surfaceOpen = (surface: HappyAgentSurface): CommandPaletteCommand => ({
-        kind: "surfaceOpen",
-        happyAgentId: input.happyAgentId,
-        surfaceId: surface.id,
-    });
+    if (sources === undefined) return shared;
     for (const surface of sources.surfaces) {
         const kind = surface.type.kind;
         if (kind === "artifact" || kind === "bot" || kind === "task" || kind === "unsupported")
@@ -1109,56 +1093,26 @@ function surfaceRows(input: CommandPaletteInput): {
         const type = surfaceTypeLabel(surface.type);
         const rank = rowRank(query, surface.name, type);
         if (rank === undefined) continue;
-        const open = kind === "todo" ? sources.activeTodos.get(surface.id)?.length : undefined;
-        const meta = [
-            type,
-            open === undefined ? undefined : `${String(open)} open`,
-            joined ? undefined : "not joined",
-        ]
-            .filter((part) => part !== undefined)
-            .join(" · ");
-        const entry: Ranked = {
+        shared.push({
             rank,
-            key: kind === "document" ? `document:${surface.id}` : `surface:${surface.id}`,
+            key: `surface:${surface.id}`,
             tier: joined ? 0 : 1,
             updatedAt: surface.updatedAt,
             row: {
                 kind: "command",
                 id: `surface:${surface.id}`,
                 title: surface.name,
-                meta,
+                meta: joined ? type : `${type} · not joined`,
                 glyph: surfaceGlyph(surface),
-                command: surfaceOpen(surface),
-            },
-        };
-        (kind === "document" ? documents : kind === "todo" ? todos : shared).push(entry);
-    }
-    // A todo is found by what it says, never by the list it is in: a list's
-    // name already finds the list.
-    for (const surface of sources.surfaces) {
-        const listed = sources.activeTodos.get(surface.id);
-        if (listed === undefined) continue;
-        for (const todo of listed) {
-            const rank = rowRank(query, todo.text);
-            if (rank === undefined) continue;
-            todos.push({
-                rank,
-                key: `todo:${todo.id}`,
-                // The list itself outranks its todos when both match equally.
-                tier: 2,
-                updatedAt: todo.updatedAt,
-                row: {
-                    kind: "command",
-                    id: `todo:${todo.id}`,
-                    title: todo.text,
-                    meta: surface.name,
-                    glyph: { kind: "icon", name: "check" },
-                    command: surfaceOpen(surface),
+                command: {
+                    kind: "surfaceOpen",
+                    happyAgentId: input.happyAgentId,
+                    surfaceId: surface.id,
                 },
-            });
-        }
+            },
+        });
     }
-    return { documents, todos, shared };
+    return shared;
 }
 
 /** What a typed query finds among the artifacts the palette has read, by title. */
@@ -1172,7 +1126,12 @@ function artifactRows(input: CommandPaletteInput): Ranked[] {
         if (rank === undefined) continue;
         rows.push({
             rank,
-            key: `artifact:${artifact.id}`,
+            // The Happy Agent's search finds a document by this key too, so
+            // one found here by its title is not offered again for its words.
+            key:
+                artifact.type === "rich_document"
+                    ? `document:${artifact.id}`
+                    : `artifact:${artifact.id}`,
             updatedAt: artifact.updatedAt,
             row: {
                 kind: "command",
@@ -1477,28 +1436,20 @@ const FOUND_LIMIT = 12;
 
 /**
  * What a typed query finds among the snapshots this window holds, best first:
- * live work, the open workspace's files, documents, todos, artifacts, and
- * other shared Surfaces, each with its search key. The better match
+ * live work, the open workspace's files, artifacts, and shared Surfaces,
+ * each with its search key. The better match
  * comes first whatever it is; among equals, what the sidebar lists or the
  * reader joined, then what they opened last, then what changed last.
  */
 function localFound(input: CommandPaletteInput, offers: readonly WorkOffer[]): Ranked[] {
     const query = input.query.trim().toLowerCase();
-    const surfaces = surfaceRows(input);
     const work = workRanked(
         offers.filter((offer) => offer.tier < 2),
         input,
         (offer) => rowRank(query, offer.row.title, ...offer.keywords),
         Infinity,
     );
-    return [
-        ...work,
-        ...tabRows(input),
-        ...surfaces.documents,
-        ...surfaces.todos,
-        ...artifactRows(input),
-        ...surfaces.shared,
-    ]
+    return [...work, ...tabRows(input), ...artifactRows(input), ...surfaceRows(input)]
         .sort(
             (left, right) =>
                 left.rank - right.rank ||
@@ -1532,6 +1483,9 @@ const ARTIFACT_TYPES: ReadonlySet<string> = new Set<HappyAgentArtifactType>([
     "image_series",
     "video",
     "document",
+    "rich_document",
+    "todo",
+    "calendar",
     "gen_ui",
     "unknown",
 ]);
@@ -1573,10 +1527,12 @@ function remoteRow(
     const happyAgentId = input.happyAgentId;
     const surfaceOf = (surfaceId: string) =>
         input.surfaces?.surfaces.find((surface) => surface.id === surfaceId);
-    const surfaceOpen = (surfaceId: string): CommandPaletteCommand => ({
-        kind: "surfaceOpen",
+    const artifactTitle = (artifactId: string) =>
+        input.artifacts?.find((artifact) => artifact.id === artifactId)?.title;
+    const artifactOpen = (artifactId: string): CommandPaletteCommand => ({
+        kind: "artifactOpen",
         happyAgentId,
-        surfaceId,
+        artifactId,
     });
     const snippet = (text: string | null) => (text === null ? {} : { snippet: text });
     switch (hit.type) {
@@ -1613,22 +1569,20 @@ function remoteRow(
                     : {}),
             };
         }
-        case "document": {
-            const surface = surfaceOf(hit.surfaceId);
+        case "document":
             return {
                 row: {
                     kind: "command",
                     id: hit.key,
                     title: hit.name,
                     meta: "Document",
-                    glyph: surface ? surfaceGlyph(surface) : { kind: "icon", name: "doc" },
-                    command: surfaceOpen(hit.surfaceId),
+                    glyph: { kind: "icon", name: "doc" },
+                    command: artifactOpen(hit.artifactId),
                 },
                 ...(hit.match === "content" ? snippet(hit.snippet) : {}),
             };
-        }
         case "todo": {
-            const list = surfaceOf(hit.surfaceId)?.name;
+            const list = artifactTitle(hit.artifactId);
             return {
                 row: {
                     kind: "command",
@@ -1638,12 +1592,12 @@ function remoteRow(
                         .filter((part) => part !== undefined)
                         .join(" · "),
                     glyph: { kind: "icon", name: "check" },
-                    command: surfaceOpen(hit.surfaceId),
+                    command: artifactOpen(hit.artifactId),
                 },
             };
         }
         case "calendar_event": {
-            const calendar = surfaceOf(hit.surfaceId)?.name;
+            const calendar = artifactTitle(hit.artifactId);
             const day = eventDayText(hit.start, hit.allDay);
             return {
                 row: {
@@ -1652,7 +1606,7 @@ function remoteRow(
                     title: hit.title,
                     meta: calendar === undefined ? day : `${calendar} · ${day}`,
                     glyph: { kind: "icon", name: "calendar" },
-                    command: surfaceOpen(hit.surfaceId),
+                    command: artifactOpen(hit.artifactId),
                 },
                 ...(hit.match === "content" ? snippet(hit.snippet) : {}),
             };
@@ -1702,7 +1656,7 @@ function remoteRow(
                     title: hit.name,
                     meta: surface ? surfaceTypeLabel(surface.type) : "Shared",
                     glyph: surface ? surfaceGlyph(surface) : { kind: "icon", name: "list" },
-                    command: surfaceOpen(hit.surfaceId),
+                    command: { kind: "surfaceOpen", happyAgentId, surfaceId: hit.surfaceId },
                 },
             };
         }
@@ -1843,7 +1797,7 @@ function remoteSections(
  *
  * An empty query answers with what the reader is likely to open next. Anything
  * typed answers first from what this window holds: its work, the open
- * workspace's files, documents, todos, artifacts, and shared Surfaces, then
+ * workspace's files, artifacts, and shared Surfaces, then
  * the window's acts and its settings. Those three are listed by their best
  * answer, so a typed act ("fold sidebar") is not left under work that merely
  * contains one of its words. Work that is over comes after them.

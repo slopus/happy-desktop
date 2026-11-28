@@ -167,9 +167,6 @@ export function happyAgentCalendarOccurrenceProject(
 /** The daemon's type name, as the kind this build shows, or as unsupported. */
 export function happyAgentSurfaceTypeProject(type: string): HappyAgentSurfaceType {
     switch (type) {
-        case "todo":
-        case "document":
-        case "calendar":
         case "system_monitor":
         case "chat":
         case "vault":

@@ -23,19 +23,14 @@ import { cuid2Create } from "../utils/cuid2Create.js";
 import { orderKeyDecimalBetween, stringCompare } from "../utils/orderKeyDecimal.js";
 import {
     HAPPY_AGENT_SURFACE_EVENT_TYPES,
-    HAPPY_AGENT_TODO_EVENT_TYPES,
     happyAgentSurfaceEventProject,
-    happyAgentTodoEventProject,
-    happyAgentTodoProject,
     happyAgentSurfaceProject,
     happyAgentVersionNewer,
     type HappyAgentSurfaceEvent,
 } from "./surfaceProject.js";
 import { happyAgentSurfacePeopleReaderCreate, happyAgentSurfacePersonOf } from "./surfacePeople.js";
 import {
-    happyAgentTodoHeading,
     type HappyAgentSurface,
-    type HappyAgentSurfaceActiveTodo,
     type HappyAgentSurfaceId,
     type HappyAgentSurfaceMember,
     type HappyAgentSurfacePerson,
@@ -138,13 +133,7 @@ const NAME_FORBIDDEN = /[\u0000-\u001f\u007f]/gu;
 export type HappyAgentSurfaceMembershipAction = "join" | "leave" | "reorder";
 
 /** The kinds of Surface the reader can make here. */
-export type HappyAgentSurfaceCreateKind =
-    | "todo"
-    | "document"
-    | "calendar"
-    | "system_monitor"
-    | "chat"
-    | "vault";
+export type HappyAgentSurfaceCreateKind = "system_monitor" | "chat" | "vault";
 
 /**
  * Whether the form that makes a new Surface is open, and for which kind.
@@ -208,19 +197,6 @@ export interface HappyAgentSurfaceCatalogSnapshot {
     readonly users: ReadonlyMap<string, HappyAgentSurfacePerson>;
     /** Surfaces whose join or leave this window asked for and the daemon has not answered. */
     readonly membershipPending: ReadonlySet<HappyAgentSurfaceId>;
-    /**
-     * How many todos are still open in each todo list, joined or not, as
-     * last read from the daemon: TODOs lists every one with its count. A list missing from it has not been counted
-     * yet. Read again whenever one of its todos is added, finished, reopened,
-     * or deleted.
-     */
-    readonly activeTodoCounts: ReadonlyMap<HappyAgentSurfaceId, number>;
-    /**
-     * The open todos those counts count, headings left out, in each list's own
-     * order, from the same reads: what the command palette searches. A list
-     * missing from it has not been read yet.
-     */
-    readonly activeTodos: ReadonlyMap<HappyAgentSurfaceId, readonly HappyAgentSurfaceActiveTodo[]>;
     /** The last membership act the daemon refused, until another one is asked for. */
     readonly failure?: {
         readonly surfaceId: HappyAgentSurfaceId;
@@ -338,7 +314,6 @@ export interface HappyAgentSurfaceCatalogDeps {
         HappyAgentClient,
         | "endpoint"
         | "listSurfaces"
-        | "listTodos"
         | "createSurface"
         | "joinSurface"
         | "leaveSurface"
@@ -378,24 +353,6 @@ export interface HappyAgentSurfaceCatalogDeps {
 
 const NO_USERS: ReadonlyMap<string, HappyAgentSurfacePerson> = new Map();
 const NO_PENDING: ReadonlySet<HappyAgentSurfaceId> = new Set();
-const NO_COUNTS: ReadonlyMap<HappyAgentSurfaceId, number> = new Map();
-const NO_TODOS: ReadonlyMap<HappyAgentSurfaceId, readonly HappyAgentSurfaceActiveTodo[]> =
-    new Map();
-
-/** Whether a read of a list's open todos says nothing new: the same todos, each at one version. */
-function todosSame(
-    held: readonly HappyAgentSurfaceActiveTodo[] | undefined,
-    read: readonly HappyAgentSurfaceActiveTodo[],
-): boolean {
-    return (
-        held !== undefined &&
-        held.length === read.length &&
-        held.every(
-            (todo, index) => todo.id === read[index]!.id && todo.version === read[index]!.version,
-        )
-    );
-}
-
 const NO_CREATES_REFUSED: ReadonlyMap<HappyAgentSurfaceId, HappyAgentSurfaceCreateRefusal> =
     new Map();
 const CREATE_CLOSED: HappyAgentSurfaceCreateState = { phase: "closed" };
@@ -412,8 +369,6 @@ const UNSUPPORTED: HappyAgentSurfaceCatalogSnapshot = {
     joined: [],
     users: NO_USERS,
     membershipPending: NO_PENDING,
-    activeTodoCounts: NO_COUNTS,
-    activeTodos: NO_TODOS,
     create: CREATE_CLOSED,
     createsRefused: NO_CREATES_REFUSED,
     chatsOpening: NO_CHATS_OPENING,
@@ -497,7 +452,7 @@ function createRefusal(
 ): UserError {
     // A daemon from before a type turns down a well-formed request for it as
     // invalid; only a picture could make one otherwise invalid.
-    if (error.status === 400 && kind !== "todo" && !image)
+    if (error.status === 400 && !image)
         return new UserError(
             referenceKindIs(kind)
                 ? `This Happy Agent can’t add ${CREATE_NOUNS[kind]} to the sidebar yet.`
@@ -509,9 +464,6 @@ function createRefusal(
 }
 
 const CREATE_NOUNS = {
-    todo: "todo lists",
-    document: "documents",
-    calendar: "calendars",
     system_monitor: "System Monitors",
     chat: "chats",
     vault: "vaults",
@@ -522,9 +474,6 @@ const CREATE_NOUNS = {
 
 /** One Surface of each kind, as the reader calls it. */
 const KIND_NOUNS = {
-    todo: "todo list",
-    document: "document",
-    calendar: "calendar",
     system_monitor: "system monitor",
     chat: "chat",
     vault: "vault",
@@ -678,8 +627,6 @@ export function happyAgentSurfaceCatalogStoreCreate(
         joined: [],
         users: NO_USERS,
         membershipPending: NO_PENDING,
-        activeTodoCounts: NO_COUNTS,
-        activeTodos: NO_TODOS,
         create: CREATE_CLOSED,
         createsRefused: NO_CREATES_REFUSED,
         chatsOpening: NO_CHATS_OPENING,
@@ -703,8 +650,6 @@ export function happyAgentSurfaceCatalogStoreCreate(
     let retry: ReturnType<typeof setTimeout> | undefined;
     /** Reads of the catalog; aborted together when following stops. */
     let reads = new AbortController();
-    /** Count reads in flight, each marked when a hint arrives while it runs. */
-    const countReads = new Map<HappyAgentSurfaceId, { again: boolean }>();
     /** Each followed chat agent as last read or updated, by agent ID. */
     const chatAgents = new Map<string, ChatAgentFacts>();
     /** Chat agent reads in flight, each marked when a gap arrives while it runs. */
@@ -844,88 +789,6 @@ export function happyAgentSurfaceCatalogStoreCreate(
         };
     };
 
-    /** The todo lists that are counted: every one the daemon already has. */
-    const countable = (surfaces: readonly HappyAgentSurface[]): Set<HappyAgentSurfaceId> =>
-        new Set(
-            surfaces
-                .filter(
-                    (surface) =>
-                        surface.type.kind === "todo" &&
-                        !creates.some((create) => create.surfaceId === surface.id),
-                )
-                .map((surface) => surface.id),
-        );
-
-    /**
-     * Reads how many todos are open in one list. A hint arriving while a read
-     * runs asks for one more read after it, so the count settles on the
-     * daemon's latest answer however many changes arrive at once.
-     */
-    const countRead = (surfaceId: HappyAgentSurfaceId): void => {
-        if (following === undefined || disposed) return;
-        const running = countReads.get(surfaceId);
-        if (running !== undefined) {
-            running.again = true;
-            return;
-        }
-        const entry = { again: false };
-        countReads.set(surfaceId, entry);
-        void deps.client
-            .listTodos(surfaceId, { scope: "active", signal: reads.signal })
-            .then(
-                (response) => {
-                    if (countReads.get(surfaceId) !== entry) return;
-                    if (!countable(snapshot.surfaces).has(surfaceId)) return;
-                    const todos = response.todos
-                        .map(happyAgentTodoProject)
-                        .filter(
-                            (todo): todo is HappyAgentSurfaceActiveTodo =>
-                                todo.status === "active" &&
-                                happyAgentTodoHeading(todo.text) === undefined,
-                        )
-                        .sort((left, right) => stringCompare(left.orderKey, right.orderKey));
-                    if (todosSame(snapshot.activeTodos.get(surfaceId), todos)) return;
-                    publish({
-                        activeTodoCounts: new Map(snapshot.activeTodoCounts).set(
-                            surfaceId,
-                            todos.length,
-                        ),
-                        activeTodos: new Map(snapshot.activeTodos).set(surfaceId, todos),
-                    });
-                },
-                () => {
-                    // An uncounted list shows no count; the next hint or
-                    // reconciliation reads it again.
-                },
-            )
-            .finally(() => {
-                if (countReads.get(surfaceId) !== entry) return;
-                countReads.delete(surfaceId);
-                if (entry.again) countRead(surfaceId);
-            });
-    };
-
-    /** Reads every todo list's count again, as a reconciliation does. */
-    const countsRefresh = (): void => {
-        for (const surfaceId of countable(snapshot.surfaces)) countRead(surfaceId);
-    };
-
-    /** A todo event is a hint that its list's count may have moved. */
-    const todoHint = (raw: Parameters<typeof happyAgentTodoEventProject>[0]): boolean => {
-        const event = happyAgentTodoEventProject(raw);
-        if (event === undefined) return false;
-        const surfaceId = event.type === "created" ? event.todo.surfaceId : event.surfaceId;
-        // A move leaves the count where it was; a rename can turn a todo into
-        // a heading or back.
-        const counts =
-            event.type === "created" ||
-            event.changes.status !== undefined ||
-            event.changes.deletedAt !== undefined ||
-            event.changes.text !== undefined;
-        if (counts && countable(snapshot.surfaces).has(surfaceId)) countRead(surfaceId);
-        return true;
-    };
-
     /** The chats followed: each joined Surface's chat agent, by agent ID, with its Surface. */
     const chatFollowed = (joined: readonly HappyAgentSurface[]): Map<string, HappyAgentSurfaceId> =>
         new Map(
@@ -1021,15 +884,6 @@ export function happyAgentSurfaceCatalogStoreCreate(
     const republish = (next: Partial<HappyAgentSurfaceCatalogSnapshot> = {}): void => {
         snapshot = { ...snapshot, ...next };
         const projected = project();
-        // Counts follow the catalog: a list gone drops its count, and one
-        // found or just made is counted.
-        const counted = countable(projected.surfaces);
-        let counts = snapshot.activeTodoCounts;
-        if ([...counts.keys()].some((surfaceId) => !counted.has(surfaceId)))
-            counts = new Map([...counts].filter(([surfaceId]) => counted.has(surfaceId)));
-        let todos = snapshot.activeTodos;
-        if ([...todos.keys()].some((surfaceId) => !counted.has(surfaceId)))
-            todos = new Map([...todos].filter(([surfaceId]) => counted.has(surfaceId)));
         // Chats follow it too: a Surface left forgets its chat, and one joined,
         // or whose chat was just made, has its chat read.
         const followed = chatFollowed(projected.joined);
@@ -1037,11 +891,8 @@ export function happyAgentSurfaceCatalogStoreCreate(
             if (!followed.has(agentId)) chatAgents.delete(agentId);
         publish({
             ...projected,
-            activeTodoCounts: counts,
-            activeTodos: todos,
             chatActivity: chatActivityProject(projected.joined),
         });
-        for (const surfaceId of counted) if (!counts.has(surfaceId)) countRead(surfaceId);
         for (const agentId of followed.keys()) if (!chatAgents.has(agentId)) chatRead(agentId);
     };
 
@@ -1209,7 +1060,6 @@ export function happyAgentSurfaceCatalogStoreCreate(
         snapshot = rest;
         usersRequest(authoritative);
         republish({ ...reader, availability: "available" });
-        countsRefresh();
         chatsRefresh();
         if (gap) reload();
     };
@@ -1223,7 +1073,6 @@ export function happyAgentSurfaceCatalogStoreCreate(
                 signal: active.signal,
                 events: [
                     ...HAPPY_AGENT_SURFACE_EVENT_TYPES,
-                    ...HAPPY_AGENT_TODO_EVENT_TYPES,
                     ...TARGET_EVENT_TYPES,
                     "profile.updated",
                     // What a Surface's shared chat is doing is its agent's.
@@ -1266,7 +1115,6 @@ export function happyAgentSurfaceCatalogStoreCreate(
                     chatHint(raw);
                     continue;
                 }
-                if (todoHint(raw)) continue;
                 if (raw.type === "artifact.updated" || raw.type === "artifact.deleted") {
                     if (targetAffected("artifact", raw.payload.artifactId)) targetsResolve();
                     continue;
@@ -1305,7 +1153,6 @@ export function happyAgentSurfaceCatalogStoreCreate(
         reads = new AbortController();
         readsInFlight = 0;
         journal = [];
-        countReads.clear();
         chatReads.clear();
         if (retry) clearTimeout(retry);
         retry = undefined;

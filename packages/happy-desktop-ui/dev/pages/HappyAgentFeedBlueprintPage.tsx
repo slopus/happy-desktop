@@ -124,7 +124,8 @@ const lead: readonly HappyAgentFeedEntry[] = [
     uptime,
     {
         id: "e-shopping",
-        subject: "todoList",
+        subject: "artifact",
+        artifactType: "todo",
         title: "Shopping",
         actors: [ana],
         actorCount: 1,
@@ -174,7 +175,8 @@ const lead: readonly HappyAgentFeedEntry[] = [
     },
     {
         id: "e-doc",
-        subject: "document",
+        subject: "artifact",
+        artifactType: "rich_document",
         title: "Launch plan",
         actors: [steve, ana, releaseBot],
         actorCount: 4,
@@ -200,7 +202,8 @@ const lead: readonly HappyAgentFeedEntry[] = [
     },
     {
         id: "e-calendar",
-        subject: "calendar",
+        subject: "artifact",
+        artifactType: "calendar",
         title: "Team calendar",
         actors: [steve],
         actorCount: 1,
@@ -214,8 +217,9 @@ const lead: readonly HappyAgentFeedEntry[] = [
 /** A long history behind the lead entries, for the virtualized column. */
 const history: readonly HappyAgentFeedEntry[] = Array.from({ length: 400 }, (_, index) => ({
     id: `e-history-${String(index)}`,
-    subject: (["task", "artifact", "document", "bot"] as const)[index % 4]!,
+    subject: (["task", "artifact", "artifact", "bot"] as const)[index % 4]!,
     ...(index % 4 === 1 ? { artifactType: "image" as const } : {}),
+    ...(index % 4 === 2 ? { artifactType: "rich_document" as const } : {}),
     title: `Earlier work ${String(index + 1)}`,
     ...(index % 4 === 3
         ? { face: { type: "agent", initials: "", placeholderSeed: `bot-history-${String(index)}` } }

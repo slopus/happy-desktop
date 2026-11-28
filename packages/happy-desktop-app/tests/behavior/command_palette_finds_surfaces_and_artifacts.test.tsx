@@ -11,12 +11,10 @@ import type {
     HappyAgentModelStore,
     HappyAgentPanelStore,
     HappyAgentSurface,
-    HappyAgentSurfaceActiveTodo,
     HappyAgentSurfaceCatalogSnapshot,
     HappyAgentSurfaceCatalogStore,
     HappyAgentSurfaceId,
     HappyAgentSurfaces,
-    HappyAgentSurfaceTodoId,
     HappyAgentWorkspaceStore,
 } from "happy-desktop-state";
 import {
@@ -29,7 +27,6 @@ import {
     UserError,
     happyAgentHostNoop,
     happyAgentSurfaceSupportStoreNone,
-    happyAgentSurfaceTabsStoreCreate,
 } from "happy-desktop-state";
 import {
     AppHappyAgentView,
@@ -38,8 +35,8 @@ import {
 } from "../../sources/AppHappyAgentView";
 
 /* The sidebar has no search field of its own: ⌘K is the one search. A typed
- * query there finds the machine's documents, the open todos of the reader's
- * lists, and its artifacts, and opening one goes where its own row would. */
+ * query there finds the machine's shared Surfaces and its artifacts, and
+ * opening one goes where its own row would. */
 
 const NOW = 1_764_000_000_000;
 const CONNECTED = { connection: "connected", daemon: "ready", attempt: 0 } as const;
@@ -51,7 +48,7 @@ beforeAll(() => {
     Element.prototype.scrollIntoView ??= () => undefined;
 });
 
-const surface = (id: string, name: string, kind: "document" | "todo"): HappyAgentSurface => ({
+const surface = (id: string, name: string, kind: "chat" | "vault"): HappyAgentSurface => ({
     id: id as HappyAgentSurfaceId,
     type: { kind },
     name,
@@ -63,32 +60,16 @@ const surface = (id: string, name: string, kind: "document" | "todo"): HappyAgen
     updatedAt: NOW,
 });
 
-const PLAN = surface("srf_plan", "Launch plan", "document");
-const CHECKLIST = surface("srf_checklist", "Release checklist", "todo");
-
-const EMAIL: HappyAgentSurfaceActiveTodo = {
-    id: "todo_email" as HappyAgentSurfaceTodoId,
-    surfaceId: CHECKLIST.id,
-    text: "Write the launch email",
-    authorUserId: null,
-    createdAt: NOW,
-    updatedAt: NOW,
-    version: "1",
-    status: "active",
-    orderKey: "a",
-    completedAt: null,
-    deletedAt: null,
-};
+const PLAN = surface("srf_plan", "Launch plan", "chat");
+const NOTES = surface("srf_notes", "Release notes", "vault");
 
 const CATALOG: HappyAgentSurfaceCatalogSnapshot = {
     availability: "available",
-    surfaces: [PLAN, CHECKLIST],
-    joined: [PLAN, CHECKLIST],
+    surfaces: [PLAN, NOTES],
+    joined: [PLAN, NOTES],
     viewer: { userId: null },
     users: new Map(),
     membershipPending: new Set(),
-    activeTodoCounts: new Map([[CHECKLIST.id, 1]]),
-    activeTodos: new Map([[CHECKLIST.id, [EMAIL]]]),
     create: { phase: "closed" },
     createsRefused: new Map(),
     chatsOpening: new Map(),
@@ -161,7 +142,6 @@ function view(catalog: HappyAgentSurfaceCatalogSnapshot = CATALOG) {
     const onSurfaceOpen = vi.fn();
     const onArtifactOpen = vi.fn();
     const artifactsRead = vi.fn();
-    const surfaceTabs = happyAgentSurfaceTabsStoreCreate();
     const surfaces = {
         catalog: () =>
             ({
@@ -170,7 +150,6 @@ function view(catalog: HappyAgentSurfaceCatalogSnapshot = CATALOG) {
                 [Symbol.dispose]: () => undefined,
             }) as unknown as HappyAgentSurfaceCatalogStore,
         support: () => happyAgentSurfaceSupportStoreNone,
-        tabs: () => surfaceTabs,
     } as unknown as HappyAgentSurfaces;
     const search = {
         ...happyAgentArtifactCatalogStoreNoop,
@@ -262,13 +241,13 @@ it("offers ⌘K as the sidebar's one search, with no field of its own", () => {
     expect(artifactsRead).not.toHaveBeenCalled();
 });
 
-it("finds documents, open todos, and artifacts, and opens each where its own row would", () => {
+it("finds Surfaces and artifacts, and opens each where its own row would", () => {
     const { palette, onSurfaceOpen, onArtifactOpen, artifactsRead } = view();
     act(() => palette.paletteOpen());
     expect(artifactsRead).toHaveBeenCalled();
     act(() => palette.queryUpdate("launch"));
-    // One list, the better match first: two titles start with the query, the todo only contains it.
-    expect(rowIds()).toEqual(["surface:srf_plan", "artifact:art_deck", "todo:todo_email"]);
+    // One list: both titles start with the query.
+    expect(rowIds()).toEqual(["artifact:art_deck", "surface:srf_plan"]);
     expect(
         [
             ...document.querySelectorAll(
@@ -282,19 +261,13 @@ it("finds documents, open todos, and artifacts, and opens each where its own row
     expect(palette.get().open).toBe(false);
 
     act(() => palette.paletteOpen());
-    act(() => palette.queryUpdate("email"));
-    rowClick("todo:todo_email");
-    // A todo opens the list it is in.
-    expect(onSurfaceOpen).toHaveBeenCalledExactlyOnceWith("local", "srf_checklist");
-
-    act(() => palette.paletteOpen());
     act(() => palette.queryUpdate("plan"));
     rowClick("surface:srf_plan");
-    expect(onSurfaceOpen).toHaveBeenLastCalledWith("local", "srf_plan");
+    expect(onSurfaceOpen).toHaveBeenCalledExactlyOnceWith("local", "srf_plan");
 });
 
 it("says under the sidebar's Surfaces when the Happy Agent refused a join that opening one asked for", () => {
-    const calendar = surface("srf_week", "Launch week", "document");
+    const calendar = surface("srf_week", "Launch week", "chat");
     const { container } = view({
         ...CATALOG,
         surfaces: [...CATALOG.surfaces, calendar],

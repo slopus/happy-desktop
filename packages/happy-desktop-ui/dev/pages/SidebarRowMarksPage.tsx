@@ -25,9 +25,7 @@ const SECTIONS: readonly SidebarSection[] = [
         items: [
             { icon: "doc", id: "artifacts", kind: "project", label: "Artifacts", tint: "purple" },
             { icon: "feed", id: "feed", kind: "project", label: "Activity", tint: "red" },
-            surface("todo", "Groceries", { kind: "todo" }),
-            surface("document", "Launch notes", { kind: "document" }),
-            surface("calendar", "Family calendar", { kind: "calendar" }),
+            surface("vault", "Studio", { kind: "vault" }),
             surface("monitor", "Build machine", { kind: "system_monitor" }),
             surface("chat", "Weekend plans", { kind: "chat" }),
             surface("artifact", "Launch spec", { kind: "artifact" }),

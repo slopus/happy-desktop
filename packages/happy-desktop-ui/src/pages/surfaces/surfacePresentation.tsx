@@ -37,12 +37,6 @@ export interface HappyAgentSurfaceView {
 /** The glyph a Surface wears when it has no picture of its own. */
 export function surfaceTypeIcon(type: HappyAgentSurfaceType): IconName {
     switch (type.kind) {
-        case "todo":
-            return "tasks";
-        case "document":
-            return "doc";
-        case "calendar":
-            return "calendar";
         case "vault":
             return "vault";
         case "system_monitor":
@@ -72,10 +66,6 @@ export function surfaceSidebarMark(type: HappyAgentSurfaceType): {
     readonly tint: AvatarTint;
 } {
     switch (type.kind) {
-        case "todo":
-            return { icon: "tasks", tint: "green" };
-        case "calendar":
-            return { icon: "calendar", tint: "red" };
         case "vault":
             return { icon: "vault", tint: "purple" };
         case "system_monitor":
@@ -86,7 +76,6 @@ export function surfaceSidebarMark(type: HappyAgentSurfaceType): {
             return { icon: "tasks", tint: "orange" };
         case "bot":
             return { icon: "agents", tint: "indigo" };
-        case "document":
         case "artifact":
         case "unsupported":
             return { icon: "doc", tint: "blue" };
@@ -96,12 +85,6 @@ export function surfaceSidebarMark(type: HappyAgentSurfaceType): {
 /** What a Surface is, in words: the kind this build shows, or the daemon's own name for one it cannot. */
 export function surfaceTypeLabel(type: HappyAgentSurfaceType): string {
     switch (type.kind) {
-        case "todo":
-            return "Todo list";
-        case "document":
-            return "Document";
-        case "calendar":
-            return "Calendar";
         case "vault":
             return "Vault";
         case "system_monitor":

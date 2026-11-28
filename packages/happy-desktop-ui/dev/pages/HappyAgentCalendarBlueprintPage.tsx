@@ -21,7 +21,6 @@ import { CalendarSeriesNote } from "../../src/pages/surfaces/CalendarSeriesNote"
 import { HappyAgentCalendarEventPopover } from "../../src/pages/surfaces/HappyAgentCalendarEventPopover";
 import { HappyAgentCalendarSurfacePage } from "../../src/pages/surfaces/HappyAgentCalendarSurfacePage";
 import { HappyAgentSurfaceCreateDialog } from "../../src/pages/surfaces/HappyAgentSurfaceCreateDialog";
-import type { HappyAgentSurfaceView } from "../../src/pages/surfaces/surfacePresentation";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -36,17 +35,6 @@ const TODAY = "2026-10-14";
 const NOW = calendarInstantOf(TODAY, 10 * 60 + 40, ZONE);
 const SURFACE_ID = "surface-team" as HappyAgentSurfaceId;
 const TIME_ZONES = calendarTimeZones();
-
-const TEAM: HappyAgentSurfaceView = {
-    name: "Team",
-    type: { kind: "calendar" },
-    creator: { name: "Steve Korshakov" },
-    members: [
-        { key: "u1", name: "Steve Korshakov" },
-        { key: "u2", name: "Ada Park" },
-        { key: "u3", name: "Grace Lin" },
-    ],
-};
 
 function timed(date: string, from: string, to: string): HappyAgentCalendarTiming {
     const minutes = (time: string) => {
@@ -324,7 +312,6 @@ function NavigablePage(props: { initialView: HappyAgentCalendarView }) {
                 setView("week");
                 setAnchor(date);
             }}
-            surface={TEAM}
             timeZones={TIME_ZONES}
         />
     );
@@ -380,7 +367,6 @@ export function HappyAgentCalendarBlueprintPage() {
                     {...handlers}
                     calendar={snapshotOf("week", TODAY, { editor: NEW_EDITOR })}
                     now={NOW}
-                    surface={TEAM}
                     timeZones={TIME_ZONES}
                 />
             </FullScreenSpecimen>
@@ -396,7 +382,6 @@ export function HappyAgentCalendarBlueprintPage() {
                     {...handlers}
                     calendar={snapshotOf("week", TODAY, { editor: SERIES_EDITOR })}
                     now={NOW}
-                    surface={TEAM}
                     timeZones={TIME_ZONES}
                 />
             </FullScreenSpecimen>
@@ -416,7 +401,6 @@ export function HappyAgentCalendarBlueprintPage() {
                         ),
                     })}
                     now={NOW}
-                    surface={TEAM}
                     timeZones={TIME_ZONES}
                 />
             </FullScreenSpecimen>
@@ -431,7 +415,6 @@ export function HappyAgentCalendarBlueprintPage() {
                     {...handlers}
                     calendar={snapshotOf("month", TODAY)}
                     now={NOW}
-                    surface={TEAM}
                     timeZones={TIME_ZONES}
                 />
             </FullScreenSpecimen>
@@ -446,7 +429,6 @@ export function HappyAgentCalendarBlueprintPage() {
                     {...handlers}
                     calendar={snapshotOf("week", TODAY, { editor: SERIES_EDITOR })}
                     now={NOW}
-                    surface={TEAM}
                     timeZones={TIME_ZONES}
                 />
             </FullScreenSpecimen>
@@ -467,7 +449,6 @@ export function HappyAgentCalendarBlueprintPage() {
                         occurrences: [],
                     }}
                     now={NOW}
-                    surface={{ ...TEAM, members: TEAM.members.slice(0, 1) }}
                     timeZones={TIME_ZONES}
                 />
             </FullScreenSpecimen>
@@ -482,7 +463,6 @@ export function HappyAgentCalendarBlueprintPage() {
                     {...handlers}
                     calendar={{ ...snapshotOf("month", TODAY), status: "missing" }}
                     now={NOW}
-                    surface={TEAM}
                     timeZones={TIME_ZONES}
                 />
             </FullScreenSpecimen>
@@ -537,7 +517,7 @@ export function HappyAgentCalendarBlueprintPage() {
             </Specimen>
 
             <Specimen
-                detail="The + menu’s New calendar: a name and, if wanted, a picture. Shown in a window-sized frame, which holds the dialog’s fixed overlay."
+                detail="The Artifacts page’s New calendar: a name and, if wanted, a picture. Shown in a window-sized frame, which holds the dialog’s fixed overlay."
                 label="New calendar"
                 number="12"
             >

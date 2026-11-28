@@ -105,7 +105,8 @@ function hitProject(
             return {
                 ...base,
                 type: "document",
-                surfaceId: result.surfaceId as HappyAgentSurfaceId,
+                // Each kept the id it had as a Surface when it became an artifact.
+                artifactId: (result.artifactId ?? result.surfaceId) as HappyAgentArtifactId,
                 name: result.name,
                 match: result.match,
                 line: result.line,
@@ -115,7 +116,7 @@ function hitProject(
             return {
                 ...base,
                 type: "todo",
-                surfaceId: result.surfaceId as HappyAgentSurfaceId,
+                artifactId: (result.artifactId ?? result.surfaceId) as HappyAgentArtifactId,
                 todoId: result.todoId as HappyAgentSurfaceTodoId,
                 text: result.text,
                 status: result.status,
@@ -124,7 +125,7 @@ function hitProject(
             return {
                 ...base,
                 type: "calendar_event",
-                surfaceId: result.surfaceId as HappyAgentSurfaceId,
+                artifactId: (result.artifactId ?? result.surfaceId) as HappyAgentArtifactId,
                 eventId: result.eventId as HappyAgentCalendarEventId,
                 title: result.title,
                 allDay: result.allDay,

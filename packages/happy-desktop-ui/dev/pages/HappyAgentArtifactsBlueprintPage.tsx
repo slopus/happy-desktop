@@ -316,7 +316,6 @@ const removed = artifact("removed", "image", "Old logo", {
 
 const catalogBase: HappyAgentArtifactCatalogSnapshot = {
     availability: "available",
-    collaborative: false,
     filter: { includeDeleted: false },
     deletedShown: false,
     scope: "all",
@@ -1232,7 +1231,6 @@ export function HappyAgentArtifactsBlueprintPage() {
                     {...pageHandlers}
                     catalog={{
                         ...catalogBase,
-                        collaborative: true,
                         artifacts: [meetingNotes, groceries, teamCalendar, launchPost, report],
                         hasMore: false,
                     }}
@@ -1253,7 +1251,6 @@ export function HappyAgentArtifactsBlueprintPage() {
                     {...viewerHandlers}
                     editor={
                         <HappyAgentTodoSurfacePage
-                            embedded
                             list={checklist}
                             onCompletedShownChange={noop}
                             onDraftChange={noop}
@@ -1265,7 +1262,6 @@ export function HappyAgentArtifactsBlueprintPage() {
                             onTodoEditStart={noop}
                             onTodoEditTextChange={noop}
                             onTodoMove={noop}
-                            surface={{ name: groceries.title, type: { kind: "todo" }, members: [] }}
                         />
                     }
                     image={{ onSet: noop, onRemove: noop, onFailureDismiss: noop }}

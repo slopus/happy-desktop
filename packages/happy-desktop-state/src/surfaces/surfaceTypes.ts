@@ -42,11 +42,6 @@ export type HappyAgentSurfaceMessageId = string & {
  * Surface's; only its content cannot be shown here.
  */
 export type HappyAgentSurfaceType =
-    | { readonly kind: "todo" }
-    /** One shared Markdown document, kept with every version it has had. */
-    | { readonly kind: "document" }
-    /** One shared set of calendar events, kept with every version each has had. */
-    | { readonly kind: "calendar" }
     | { readonly kind: "system_monitor" }
     /**
      * One conversation among people, with no agent in it. Its messages are
@@ -72,9 +67,6 @@ export type HappyAgentSurfaceReferenceKind = "artifact" | "bot" | "task";
  */
 export function happyAgentSurfaceChatSupported(type: HappyAgentSurfaceType): boolean {
     switch (type.kind) {
-        case "todo":
-        case "document":
-        case "calendar":
         case "system_monitor":
         case "chat":
         case "vault":

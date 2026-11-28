@@ -56,7 +56,7 @@ const body: Record<string, string> = {
 
 const SURFACE: HappyAgentSurfaceView = {
     name: "Launch plan",
-    type: { kind: "document" },
+    type: { kind: "chat" },
     creator: { name: "Steve Korshakov" },
     members: [
         { key: "m1", name: "Steve Korshakov" },

@@ -46,8 +46,6 @@ it("answers from the health the connection already heard, asking nothing of its 
 
     await vi.waitFor(() => {
         expect(surfaces.get()).toEqual({
-            documents: "unsupported",
-            calendars: "unsupported",
             systemMonitors: "unsupported",
             chats: "unsupported",
             vaults: "unsupported",
@@ -74,8 +72,6 @@ it("reuses the health an older daemon was asked for apart", async () => {
 
     await vi.waitFor(() =>
         expect(surfaces.get()).toEqual({
-            documents: "unsupported",
-            calendars: "unsupported",
             systemMonitors: "unsupported",
             chats: "unsupported",
             vaults: "unsupported",

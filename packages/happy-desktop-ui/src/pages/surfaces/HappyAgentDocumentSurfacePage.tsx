@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import type * as Y from "yjs";
 import {
     DocumentEditor,
@@ -9,12 +9,6 @@ import {
 import { EmptyState } from "../../EmptyState";
 import { MarkdownDocument } from "../../MarkdownDocument";
 import { ScrollArea } from "../../Scrollbar";
-import {
-    HappyAgentSurfaceHeader,
-    type HappyAgentSurfaceChatToggle,
-    type HappyAgentSurfaceWidthToggle,
-} from "./HappyAgentSurfaceHeader";
-import type { HappyAgentSurfaceView } from "./surfacePresentation";
 
 /**
  * Whether what was written here has reached the Happy Agent: all of it, some
@@ -23,7 +17,7 @@ import type { HappyAgentSurfaceView } from "./surfacePresentation";
  */
 export type HappyAgentDocumentSync = "saved" | "saving" | "offline";
 
-/** What the document page shows under its header. */
+/** What the document page shows. */
 export type HappyAgentDocumentSurfaceContent =
     /** Not read yet. */
     | { readonly kind: "loading" }
@@ -52,9 +46,6 @@ export type HappyAgentDocumentSurfaceContent =
     | { readonly kind: "readOnly"; readonly text: string };
 
 export interface HappyAgentDocumentSurfacePageProps {
-    /** Who else is looking at the Surface, for its header; see `HappyAgentSurfaceHeader`. */
-    viewers?: ReactNode;
-    surface: HappyAgentSurfaceView;
     content: HappyAgentDocumentSurfaceContent;
     /**
      * Whether the document is the window's place to type: a character typed
@@ -64,16 +55,6 @@ export interface HappyAgentDocumentSurfacePageProps {
     focusOnType?: boolean;
     /** Puts the caret in the document whenever it changes, as for a document just made. */
     focusKey?: string;
-    /**
-     * Drawn as an artifact's content, under the artifact viewer's header,
-     * which already names it: the page has no header band of its own;
-     * whether it is saved shows at its top corner instead.
-     */
-    embedded?: boolean;
-    /** The Surface's shared chat, toggled from the header. */
-    chat?: HappyAgentSurfaceChatToggle;
-    /** Centred on the reading column, or across the whole pane, switched from the header. */
-    width?: HappyAgentSurfaceWidthToggle;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -85,15 +66,16 @@ const SYNC_LABELS = {
 } as const satisfies Record<Exclude<HappyAgentDocumentSync, "saved">, string>;
 
 /**
- * HappyAgentDocumentSurfacePage — one shared document: its header, then the
- * document itself on the reading column, or across the whole pane, always open
- * for writing. The header's name stands over the first letter of the text.
+ * HappyAgentDocumentSurfacePage — one shared document, as a document
+ * artifact's content under the artifact viewer's header: the document itself
+ * on the reading column, always open for writing.
  *
  * What is on the page is what the document is: headings, lists, quotes, and
  * code are drawn as they will read, and `/` turns a line into one. Everyone in
  * the document writes in it at once, each with their own caret, and changes
  * merge as they arrive, so nothing is ever saved over anyone. There is no
- * Save: the header says only when something written here is still on its way.
+ * Save: the page's top corner says only when something written here is still
+ * on its way.
  *
  * A Happy Agent from before shared editing keeps its documents as Markdown,
  * which the page shows to read, saying that writing in it needs a newer one.
@@ -101,7 +83,7 @@ const SYNC_LABELS = {
 export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePageProps) {
     const content = props.content;
     const sync = content.kind === "live" && content.sync !== "saved" ? content.sync : undefined;
-    const actions =
+    const saving =
         sync === undefined ? undefined : (
             <span
                 className="happy-agent-document-surface__save"
@@ -186,21 +168,9 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
             className={["happy-agent-document-surface", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="happy-agent-document-surface"
             data-testid={props["data-testid"]}
-            data-embedded={props.embedded ? "" : undefined}
-            data-width={props.width?.expanded ? "expanded" : "centered"}
             style={props.style}
         >
-            {props.embedded ? (
-                actions
-            ) : (
-                <HappyAgentSurfaceHeader
-                    viewers={props.viewers}
-                    actions={actions}
-                    {...(props.chat ? { chat: props.chat } : {})}
-                    {...(props.width ? { width: props.width } : {})}
-                    surface={props.surface}
-                />
-            )}
+            {saving}
             {body()}
         </div>
     );

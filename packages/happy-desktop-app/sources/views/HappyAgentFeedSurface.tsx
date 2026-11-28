@@ -155,20 +155,6 @@ function feedActorOf(actor: FeedActor, world: FeedWorld): HappyAgentFeedActor | 
     return { key: "you", name: "You", face: personFace(profile ?? undefined, own) };
 }
 
-/** A Surface's kind, as the page draws it. */
-function feedSurfaceKind(surface: HappyAgentSurface): HappyAgentFeedSubjectKind {
-    switch (surface.type.kind) {
-        case "todo":
-            return "todoList";
-        case "document":
-            return "document";
-        case "calendar":
-            return "calendar";
-        default:
-            return "surface";
-    }
-}
-
 /** What an entry is about, in the words and face the window has for it now. */
 interface FeedSubjectShown {
     readonly kind: HappyAgentFeedSubjectKind;
@@ -207,7 +193,7 @@ function feedSubjectOf(subject: FeedSubject, world: FeedWorld): FeedSubjectShown
             const surface = world.surfaces.find((each) => each.id === id);
             if (!surface) return undefined;
             return {
-                kind: feedSurfaceKind(surface),
+                kind: "surface",
                 title: surface.name,
                 ...(surface.image
                     ? {

@@ -23,10 +23,13 @@ function imageSignatureAccepted(bytes: Uint8Array): boolean {
     );
 }
 
-/** The kinds of Surface this dialog makes. */
+/**
+ * What this dialog makes: a vault, system monitor, or chat Surface, or a
+ * document, todo list, or calendar artifact.
+ */
 export type HappyAgentSurfaceCreateKind =
     | "todo"
-    | "document"
+    | "rich_document"
     | "calendar"
     | "vault"
     | "system_monitor"
@@ -34,7 +37,6 @@ export type HappyAgentSurfaceCreateKind =
 
 /** What the dialog asks for: a name, and a picture if the reader chose one. */
 export interface HappyAgentSurfaceCreateInput {
-    readonly kind: HappyAgentSurfaceCreateKind;
     readonly name: string;
     readonly image?: File;
 }
@@ -42,7 +44,7 @@ export interface HappyAgentSurfaceCreateInput {
 /** Each kind's title, glyph, and the example its name field suggests. */
 const KINDS = {
     todo: { title: "New todo list", icon: "tasks", placeholder: "Groceries" },
-    document: { title: "New document", icon: "doc", placeholder: "House rules" },
+    rich_document: { title: "New document", icon: "doc", placeholder: "House rules" },
     calendar: { title: "New calendar", icon: "calendar", placeholder: "Team" },
     vault: { title: "New vault", icon: "vault", placeholder: "Studio" },
     system_monitor: { title: "New system monitor", icon: "pulse", placeholder: "System Monitor" },
@@ -88,7 +90,6 @@ export function HappyAgentSurfaceCreateDialog(props: HappyAgentSurfaceCreateDial
     const submit = () => {
         if (!ready) return;
         props.onSubmit({
-            kind: props.kind,
             name: name.trim(),
             ...(picture ? { image: picture.file } : {}),
         });

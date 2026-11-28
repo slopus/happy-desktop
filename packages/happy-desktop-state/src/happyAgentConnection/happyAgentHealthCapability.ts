@@ -20,7 +20,6 @@ export type HappyAgentHealthCapabilityName =
     | "viewers"
     | "handbook"
     | "handbookSecurity"
-    | "collaborativeArtifacts"
     | "feedViews"
     | "artifactImages";
 

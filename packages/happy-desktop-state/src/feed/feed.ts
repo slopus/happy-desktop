@@ -86,11 +86,10 @@ export interface HappyAgentFeedPlace {
 function feedTodoOf(entry: FeedEntry): HappyAgentFeedTodoReference | undefined {
     const latest = entry.latest;
     const subject = entry.subject.type;
-    if ((subject !== "surface" && subject !== "artifact") || latest?.type !== "todo.created")
-        return undefined;
+    if (subject !== "artifact" || latest?.type !== "todo.created") return undefined;
     return latest.todoId === undefined
         ? undefined
-        : { list: subject, surfaceId: entry.subject.id, todoId: latest.todoId };
+        : { artifactId: entry.subject.id, todoId: latest.todoId };
 }
 
 function feedPeekEntryOf(entry: FeedEntry): HappyAgentFeedPeekEntry {
@@ -334,7 +333,6 @@ export interface HappyAgentFeedDeps {
         | "getAgent"
         | "listBots"
         | "getBot"
-        | "getTodo"
         | "getArtifactTodo"
         | "getProfile"
         | "endpoint"

@@ -40,13 +40,9 @@ export interface HappyAgentFeedTodo {
     readonly deleted: boolean;
 }
 
-/**
- * One todo, addressed within its list: a todo list Surface on an older Happy
- * Agent, or a todo list artifact, which kept the Surface's id.
- */
+/** One todo, addressed within its todo list artifact. */
 export interface HappyAgentFeedTodoReference {
-    readonly list: "surface" | "artifact";
-    readonly surfaceId: string;
+    readonly artifactId: string;
     readonly todoId: string;
 }
 
@@ -94,7 +90,6 @@ export interface HappyAgentFeedReferencesDeps {
         | "getAgent"
         | "listBots"
         | "getBot"
-        | "getTodo"
         | "getArtifactTodo"
         | "getProfile"
     >;
@@ -103,7 +98,7 @@ export interface HappyAgentFeedReferencesDeps {
 
 /** The map key of one todo. */
 export const feedTodoKey = (reference: HappyAgentFeedTodoReference): string =>
-    `${reference.surfaceId}/${reference.todoId}`;
+    `${reference.artifactId}/${reference.todoId}`;
 
 const USERS_BATCH_LIMIT = 100;
 const MISSING = { type: "missing" } as const;
@@ -249,11 +244,7 @@ export function happyAgentFeedReferencesCreate(
                 signal,
                 () =>
                     readOrMissing(() =>
-                        reference.list === "artifact"
-                            ? client.getArtifactTodo(reference.surfaceId, reference.todoId, {
-                                  signal,
-                              })
-                            : client.getTodo(reference.surfaceId, reference.todoId, { signal }),
+                        client.getArtifactTodo(reference.artifactId, reference.todoId, { signal }),
                     ),
                 noop,
             );
@@ -419,9 +410,9 @@ export function happyAgentFeedReferencesCreate(
                         }
                         break;
                     case "todo.updated": {
+                        // Its list kept its id when it became an artifact.
                         const key = feedTodoKey({
-                            list: "surface",
-                            surfaceId: event.payload.surfaceId,
+                            artifactId: event.payload.artifactId ?? event.payload.surfaceId,
                             todoId: event.payload.todoId,
                         });
                         const held = snapshot.todos.get(key);

@@ -1,16 +1,14 @@
 import type { HappyAgentClient } from "@slopus/happy-agent-client";
 import type { HappyAgentHealth, HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 
-/** Whether one kind of Surface can be made, and for a document written, here. */
+/** Whether one kind of Surface can be made here. */
 export type HappyAgentSurfaceSupport = "checking" | "supported" | "unsupported";
 
 /**
  * Which Surfaces a Happy Agent can make that an older one cannot, as its
- * health says: collaborative documents, calendars, system monitors, chats, and vaults.
+ * health says: system monitors, chats, and vaults.
  */
 export interface HappyAgentSurfaceSupportSnapshot {
-    readonly documents: HappyAgentSurfaceSupport;
-    readonly calendars: HappyAgentSurfaceSupport;
     readonly systemMonitors: HappyAgentSurfaceSupport;
     readonly chats: HappyAgentSurfaceSupport;
     readonly vaults: HappyAgentSurfaceSupport;
@@ -28,15 +26,11 @@ export interface HappyAgentSurfaceSupportDeps {
 }
 
 const CHECKING: HappyAgentSurfaceSupportSnapshot = {
-    documents: "checking",
-    calendars: "checking",
     systemMonitors: "checking",
     chats: "checking",
     vaults: "checking",
 };
 const UNSUPPORTED: HappyAgentSurfaceSupportSnapshot = {
-    documents: "unsupported",
-    calendars: "unsupported",
     systemMonitors: "unsupported",
     chats: "unsupported",
     vaults: "unsupported",
@@ -51,9 +45,8 @@ const supportOf = (supported: boolean): HappyAgentSurfaceSupport =>
  * as the connection last heard it, and asked again whenever the connection is
  * re-established, since that is when a different daemon may be answering. The
  * health is read here only while the connection has heard none. Offering a new
- * document, a new calendar, or a new chat waits on it: an older Happy Agent can
- * show a document, but nobody can write one here, and it cannot make a
- * calendar or a chat at all.
+ * system monitor, chat, or vault waits on it: an older Happy Agent cannot make
+ * one at all.
  */
 export function happyAgentSurfaceSupportStoreCreate(
     deps: HappyAgentSurfaceSupportDeps,
@@ -66,8 +59,6 @@ export function happyAgentSurfaceSupportStoreCreate(
 
     const set = (next: HappyAgentSurfaceSupportSnapshot): void => {
         if (
-            next.documents === snapshot.documents &&
-            next.calendars === snapshot.calendars &&
             next.systemMonitors === snapshot.systemMonitors &&
             next.chats === snapshot.chats &&
             next.vaults === snapshot.vaults
@@ -79,8 +70,6 @@ export function happyAgentSurfaceSupportStoreCreate(
 
     const adopt = (health: HappyAgentHealth): void =>
         set({
-            documents: supportOf(health.capabilities?.collaborativeDocuments === true),
-            calendars: supportOf(health.capabilities?.calendarSurfaces === true),
             systemMonitors: supportOf(health.capabilities?.systemMonitorSurfaces === true),
             chats: supportOf(health.capabilities?.chatSurfaces === true),
             vaults: supportOf(health.capabilities?.vaults === true),
