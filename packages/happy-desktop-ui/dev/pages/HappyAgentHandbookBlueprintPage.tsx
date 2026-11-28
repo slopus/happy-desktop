@@ -20,6 +20,7 @@ import {
     type HappyAgentHandbookReviewEntry,
 } from "../../src/pages/handbook/HappyAgentHandbookReviewSheet";
 import { HappyAgentInstructionsSettings } from "../../src/pages/settings/HappyAgentInstructionsSettings";
+import { HappyAgentSettingsShell } from "../../src/pages/settings/HappyAgentSettingsShell";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 import { useDocumentAlone, useDocumentPair, type DocumentWindow } from "./documentFixtures";
 
@@ -1096,6 +1097,63 @@ export function HappyAgentHandbookBlueprintPage() {
                 window={WINDOW}
             >
                 <Home folders={[]} items={[]} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Where the handbook lives: a category of Settings, under Server, drawn across the whole body. Its links still open it here."
+                label="In Settings"
+                number="01b"
+                screen="01b-settings-1280x792"
+                window={WINDOW}
+            >
+                <HappyAgentSettingsShell
+                    activeCategoryId="handbook"
+                    body="fill"
+                    categories={[
+                        { icon: "settings", id: "general", label: "General", tone: "gray" },
+                        { icon: "users", id: "account", label: "Account", tone: "blue" },
+                        {
+                            group: "Server",
+                            icon: "users",
+                            id: "members",
+                            label: "Members",
+                            tone: "orange",
+                        },
+                        {
+                            group: "Server",
+                            icon: "users",
+                            id: "teams",
+                            label: "Teams",
+                            tone: "green",
+                        },
+                        {
+                            group: "Server",
+                            icon: "book",
+                            id: "handbook",
+                            label: "Handbook",
+                            tone: "orange",
+                        },
+                        {
+                            group: "Agents",
+                            icon: "doc",
+                            id: "instructions",
+                            label: "Instructions",
+                            tone: "purple",
+                        },
+                        {
+                            group: "Agents",
+                            icon: "spark",
+                            id: "memory",
+                            label: "Memory",
+                            tone: "teal",
+                        },
+                    ]}
+                    description="The team's shared pages and its agents' instructions"
+                    onCategorySelect={noop}
+                    onClose={noop}
+                    title="Handbook"
+                >
+                    <Home />
+                </HappyAgentSettingsShell>
             </FullScreenSpecimen>
             <HomeSpecimens />
             <SeveralEditors />

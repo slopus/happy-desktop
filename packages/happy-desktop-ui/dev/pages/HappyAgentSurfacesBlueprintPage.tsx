@@ -734,6 +734,21 @@ const CREATE_MENU: MenuItem[] = [
     { kind: "item", id: "chat", icon: "users", label: "New chat" },
 ];
 
+/** Where documents, todo lists, and calendars are artifacts, only chats are made from the sidebar. */
+const CREATE_MENU_COLLABORATIVE: MenuItem[] = [
+    { kind: "item", id: "chat", icon: "users", label: "New chat" },
+];
+
+const ACTIVITY: SidebarItem = {
+    icon: "feed",
+    tint: "red",
+    id: "activity",
+    kind: "project",
+    label: "Activity",
+    reorderable: false,
+    badge: 3,
+};
+
 const ARTIFACTS: SidebarItem = {
     icon: "doc",
     tint: "purple",
@@ -791,13 +806,28 @@ function MockWindow(props: {
     readonly initialChat?: boolean;
     /** The Surface open at first, Groceries unless another is named. */
     readonly initialSelected?: string;
+    /**
+     * A Happy Agent that keeps documents, todo lists, and calendars as
+     * artifacts: the first group is Activity and Artifacts, and the sidebar
+     * lists only the Surfaces that are not artifacts.
+     */
+    readonly collaborative?: boolean;
 }) {
     const [surfaces, setSurfaces] = useState(SURFACES);
     const [chatOpen, setChatOpen] = useState(props.initialChat ?? false);
     const chat = { open: chatOpen, onToggle: () => setChatOpen(!chatOpen) };
     const [selected, setSelected] = useState(props.initialSelected ?? "groceries");
     const [creating, setCreating] = useState<HappyAgentSurfaceCreateKind>();
-    const joined = surfaces.filter((surface) => surface.joined);
+    const joined = surfaces.filter(
+        (surface) =>
+            surface.joined &&
+            !(
+                props.collaborative &&
+                (surface.view.type.kind === "todo" ||
+                    surface.view.type.kind === "document" ||
+                    surface.view.type.kind === "calendar")
+            ),
+    );
     const open = surfaces.find((surface) => surface.id === selected);
     const target = [ARTIFACTS, ...BOTS, ...TASKS].find((item) => item.id === selected);
     const reorder = (_section: string, move: SidebarReorder) => {
@@ -816,7 +846,11 @@ function MockWindow(props: {
                 sidebar={
                     <Sidebar
                         activeItemId={selected}
-                        headerAction={{ icon: "plus", label: "New…", menu: CREATE_MENU }}
+                        headerAction={{
+                            icon: "plus",
+                            label: "New…",
+                            menu: props.collaborative ? CREATE_MENU_COLLABORATIVE : CREATE_MENU,
+                        }}
                         onHeaderMenuSelect={(id) => {
                             const offer = CREATE_OFFERS.find((entry) => entry === id);
                             if (offer) setCreating(offer);
@@ -833,6 +867,7 @@ function MockWindow(props: {
                             {
                                 id: "top",
                                 items: [
+                                    ...(props.collaborative ? [ACTIVITY] : []),
                                     ARTIFACTS,
                                     ...joined.map((surface) => surfaceItem(surface, false)),
                                 ],
@@ -1098,6 +1133,16 @@ export function HappyAgentSurfacesBlueprintPage() {
                 window={{ width: 1100, height: 760 }}
             >
                 <MockWindow focusOnType />
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="Where documents, todo lists, and calendars are artifacts: the first group is Activity and Artifacts, with no New row under it, and lists only the Surfaces that are not artifacts. + beside the collapse control makes a chat; bots, tasks, and projects keep their own +."
+                label="Window, documents and lists as artifacts"
+                number="00b"
+                screen="00b-window-artifacts-1100x760"
+                window={{ width: 1100, height: 760 }}
+            >
+                <MockWindow collaborative initialSelected="weekend" />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
