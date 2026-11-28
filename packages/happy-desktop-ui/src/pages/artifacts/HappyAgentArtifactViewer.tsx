@@ -12,6 +12,7 @@ import {
     type HappyAgentArtifactId,
     type HappyAgentArtifactLive,
     type HappyAgentArtifactMarkdownView,
+    type HappyAgentArtifactRename,
     type HappyAgentArtifactVersion,
     type HappyAgentArtifactViewerSnapshot,
 } from "happy-desktop-state";
@@ -34,6 +35,7 @@ import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { ScrollArea } from "../../Scrollbar";
 import { SegmentedControl } from "../../SegmentedControl";
+import { TextField } from "../../TextField";
 import { thumbhashDataUrl } from "../../thumbhashDataUrl";
 import { VideoViewer } from "../../VideoViewer";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
@@ -133,6 +135,15 @@ export interface HappyAgentArtifactViewerProps {
         readonly onSet: (picture: File) => void;
         readonly onRemove: () => void;
         readonly onFailureDismiss: () => void;
+    };
+    /**
+     * Renames a document, todo list, or calendar; how that stands is the
+     * viewer snapshot's `rename`. Absent, none is offered.
+     */
+    rename?: {
+        readonly onOpen: () => void;
+        readonly onCancel: () => void;
+        readonly onSubmit: (title: string) => void;
     };
     className?: string;
     "data-testid"?: string;
@@ -321,6 +332,18 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     />
                                 ) : null}
                                 {props.viewers}
+                                {collaborative && props.rename ? (
+                                    <Button
+                                        data-testid="happy-agent-artifact-rename"
+                                        disabled={viewer.rename.phase !== "closed"}
+                                        icon="edit"
+                                        onClick={props.rename.onOpen}
+                                        size="small"
+                                        variant="ghost"
+                                    >
+                                        Rename
+                                    </Button>
+                                ) : null}
                                 {artifact.status === "active" && !collaborative ? (
                                     <Button
                                         aria-pressed={historyShown}
@@ -462,6 +485,15 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                             />
                         ) : null}
                     </div>
+                    {viewer.rename.phase === "closed" || !props.rename ? null : (
+                        <ArtifactRenameDialog
+                            rename={viewer.rename}
+                            title={artifact.title}
+                            type={artifact.type}
+                            onCancel={props.rename.onCancel}
+                            onSubmit={props.rename.onSubmit}
+                        />
+                    )}
                     {viewer.deletion.phase === "idle" ? null : (
                         <ArtifactDeleteDialog
                             deletion={viewer.deletion}
@@ -1092,6 +1124,67 @@ function ArtifactHistory(props: {
  * while the deletion is under way, and says so inside itself when the daemon
  * refuses — most often because the artifact changed while it was open.
  */
+/** Names a document, todo list, or calendar again; the field starts on its name. */
+function ArtifactRenameDialog(props: {
+    rename: Exclude<HappyAgentArtifactRename, { readonly phase: "closed" }>;
+    title: string;
+    type: HappyAgentArtifact["type"];
+    onCancel: () => void;
+    onSubmit: (title: string) => void;
+}) {
+    const [name, setName] = useState(props.title);
+    const pending = props.rename.phase === "pending";
+    const ready = name.trim().length > 0 && !pending;
+    const submit = () => {
+        if (ready) props.onSubmit(name);
+    };
+    return (
+        <ModalOverlay onDismiss={pending ? undefined : props.onCancel}>
+            <Modal
+                className="happy-agent-artifact-rename-dialog"
+                footer={
+                    <Box className="happy-agent-artifact-delete-dialog__actions">
+                        <Button disabled={pending} onClick={props.onCancel} variant="ghost">
+                            Cancel
+                        </Button>
+                        <Button
+                            data-testid="happy-agent-artifact-rename-confirm"
+                            disabled={!ready && !pending}
+                            loading={pending}
+                            onClick={submit}
+                            variant="primary"
+                        >
+                            {pending ? "Renaming…" : "Rename"}
+                        </Button>
+                    </Box>
+                }
+                icon="edit"
+                onClose={pending ? undefined : props.onCancel}
+                size="small"
+                title={`Rename ${happyAgentArtifactTypeLabel(props.type).toLowerCase()}`}
+            >
+                <Box className="happy-agent-artifact-delete-dialog__body">
+                    {props.rename.phase === "failed" ? (
+                        <Banner tone="danger" title="Not renamed">
+                            {props.rename.error.message}
+                        </Banner>
+                    ) : null}
+                    <TextField
+                        autoFocus
+                        data-testid="happy-agent-artifact-rename-name"
+                        disabled={pending}
+                        fullWidth
+                        label="Name"
+                        onSubmit={submit}
+                        onValueChange={setName}
+                        value={name}
+                    />
+                </Box>
+            </Modal>
+        </ModalOverlay>
+    );
+}
+
 function ArtifactDeleteDialog(props: {
     deletion: Exclude<HappyAgentArtifactDeletion, { readonly phase: "idle" }>;
     title: string;

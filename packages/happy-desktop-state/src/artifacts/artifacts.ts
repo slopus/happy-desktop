@@ -150,6 +150,7 @@ export interface HappyAgentArtifactsDeps {
         | "getUsers"
         | "setArtifactImage"
         | "removeArtifactImage"
+        | "updateArtifact"
     > &
         HappyAgentArtifactTodoClient &
         HappyAgentArtifactDocumentClient &

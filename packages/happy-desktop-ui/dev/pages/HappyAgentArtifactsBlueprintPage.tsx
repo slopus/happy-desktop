@@ -394,6 +394,7 @@ function viewerOf(
         markdownView: "document",
         deletion: { phase: "idle" },
         imageChange: { phase: "idle" },
+        rename: { phase: "closed" },
         imagesKept: false,
         ...overrides,
     };

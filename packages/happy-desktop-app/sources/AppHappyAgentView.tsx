@@ -7122,6 +7122,11 @@ function HappyAgentArtifactViewerSurface(props: {
                 onRemove: store.imageRemove,
                 onFailureDismiss: store.imageFailureDismiss,
             }}
+            rename={{
+                onOpen: store.renameOpen,
+                onCancel: store.renameCancel,
+                onSubmit: store.renameSubmit,
+            }}
             onVersionSelect={store.versionSelect}
             onMarkdownViewSelect={store.markdownViewSelect}
             onVersionsLoadMore={store.versionsNextLoad}
@@ -8180,6 +8185,11 @@ function HappyAgentArtifactPanelViewerSurface(props: {
                 onRemove: store.imageRemove,
                 onFailureDismiss: store.imageFailureDismiss,
             }}
+            rename={{
+                onOpen: store.renameOpen,
+                onCancel: store.renameCancel,
+                onSubmit: store.renameSubmit,
+            }}
             onVersionSelect={store.versionSelect}
             onMarkdownViewSelect={store.markdownViewSelect}
             onVersionsLoadMore={store.versionsNextLoad}
@@ -8249,6 +8259,11 @@ function HappyAgentArtifactTabSurface(props: {
                 onRemove: store.imageRemove,
                 onFailureDismiss: store.imageFailureDismiss,
             }}
+            rename={{
+                onOpen: store.renameOpen,
+                onCancel: store.renameCancel,
+                onSubmit: store.renameSubmit,
+            }}
             onVersionSelect={store.versionSelect}
             onMarkdownViewSelect={store.markdownViewSelect}
             onVersionsLoadMore={store.versionsNextLoad}
@@ -8291,6 +8306,7 @@ const VIEWER_OPENING = {
     markdownView: "document",
     deletion: { phase: "idle" },
     imageChange: { phase: "idle" },
+    rename: { phase: "closed" },
     imagesKept: false,
 } as const satisfies import("happy-desktop-state").HappyAgentArtifactViewerSnapshot;
 

@@ -151,6 +151,16 @@ export type HappyAgentArtifactImageChange =
     | { readonly phase: "pending" }
     | { readonly phase: "failed"; readonly error: UserError };
 
+/**
+ * Renaming the open document, todo list, or calendar: the dialog that names
+ * it, the name being saved, or the refusal, which keeps the dialog open.
+ */
+export type HappyAgentArtifactRename =
+    | { readonly phase: "closed" }
+    | { readonly phase: "editing" }
+    | { readonly phase: "pending" }
+    | { readonly phase: "failed"; readonly error: UserError };
+
 /** Where deleting the open artifact stands. */
 export type HappyAgentArtifactDeletion =
     | { readonly phase: "idle" }
@@ -192,6 +202,7 @@ export interface HappyAgentArtifactViewerSnapshot {
     readonly markdownView: HappyAgentArtifactMarkdownView;
     readonly deletion: HappyAgentArtifactDeletion;
     readonly imageChange: HappyAgentArtifactImageChange;
+    readonly rename: HappyAgentArtifactRename;
     /** Whether the Happy Agent keeps artifact pictures, so one can be set or cleared. */
     readonly imagesKept: boolean;
 }
@@ -230,6 +241,15 @@ export interface HappyAgentArtifactViewerStore {
     /** Takes the open artifact's picture away, against the version on screen. */
     imageRemove(): void;
     imageFailureDismiss(): void;
+    /** Opens the dialog that renames the open document, todo list, or calendar. */
+    renameOpen(): void;
+    renameCancel(): void;
+    /**
+     * Gives the open document, todo list, or calendar this title against the
+     * version on screen. Its content is untouched and no version is made; the
+     * dialog closes once the daemon confirms.
+     */
+    renameSubmit(title: string): void;
     [Symbol.dispose](): void;
 }
 
@@ -246,6 +266,7 @@ export interface HappyAgentArtifactViewerDeps {
         | "deleteArtifact"
         | "setArtifactImage"
         | "removeArtifactImage"
+        | "updateArtifact"
     >;
     readonly sync: HappyAgentSync;
     /** Whether this host renders a document of this media type inline. */
@@ -270,6 +291,7 @@ export interface HappyAgentArtifactViewerDeps {
 const LOADING = { type: "loading" } as const;
 const DELETION_IDLE: HappyAgentArtifactDeletion = { phase: "idle" };
 const IMAGE_CHANGE_IDLE: HappyAgentArtifactImageChange = { phase: "idle" };
+const RENAME_CLOSED: HappyAgentArtifactRename = { phase: "closed" };
 /** The largest picture the daemon takes. */
 const IMAGE_BYTES_LIMIT = 8 * 1024 * 1024;
 
@@ -289,6 +311,7 @@ function snapshotEmpty(
         markdownView: "document",
         deletion: DELETION_IDLE,
         imageChange: IMAGE_CHANGE_IDLE,
+        rename: RENAME_CLOSED,
         imagesKept: false,
     };
 }
@@ -342,6 +365,8 @@ export function happyAgentArtifactViewerStoreCreate(
     let versionsCursor: string | null = null;
     let inlineUrl: string | undefined;
     let deletionMutationId: string | undefined;
+    /** The name being saved and the key every attempt at it reuses. */
+    let renameMutationId: { readonly title: string; readonly id: string } | undefined;
     /**
      * Whether how Markdown is shown is settled for the open artifact: by the
      * first version it opened on, or by the reader picking first.
@@ -991,6 +1016,80 @@ export function happyAgentArtifactViewerStoreCreate(
         imageFailureDismiss() {
             if (!disposed && snapshot.imageChange.phase === "failed")
                 publish({ imageChange: IMAGE_CHANGE_IDLE });
+        },
+        renameOpen() {
+            if (
+                disposed ||
+                snapshot.artifact.type !== "ready" ||
+                snapshot.artifact.value.status !== "active" ||
+                !happyAgentArtifactCollaborative(snapshot.artifact.value.type) ||
+                snapshot.rename.phase !== "closed"
+            )
+                return;
+            renameMutationId = undefined;
+            publish({ rename: { phase: "editing" } });
+        },
+        renameCancel() {
+            if (disposed || snapshot.rename.phase === "pending") return;
+            renameMutationId = undefined;
+            publish({ rename: RENAME_CLOSED });
+        },
+        renameSubmit(title) {
+            const name = title.trim();
+            if (
+                disposed ||
+                name.length === 0 ||
+                snapshot.artifact.type !== "ready" ||
+                (snapshot.rename.phase !== "editing" && snapshot.rename.phase !== "failed")
+            )
+                return;
+            const artifact = snapshot.artifact.value;
+            if (name === artifact.title) {
+                publish({ rename: RENAME_CLOSED });
+                return;
+            }
+            // One key for every attempt at this name, so a retry renames once.
+            const key = renameMutationId?.title === name ? renameMutationId.id : undefined;
+            const mutationId = key ?? globalThis.crypto.randomUUID();
+            renameMutationId = { title: name, id: mutationId };
+            const signal = opened.signal;
+            publish({ rename: { phase: "pending" } });
+            void deps.client
+                .updateArtifact(
+                    artifact.id,
+                    { title: name, mutationId },
+                    { ifMatch: artifact.version, signal },
+                )
+                .then(
+                    (response) => {
+                        if (signal.aborted) return;
+                        renameMutationId = undefined;
+                        artifactAdopt(happyAgentArtifactProject(response.artifact, links));
+                        publish({ rename: RENAME_CLOSED });
+                    },
+                    (error: unknown) => {
+                        if (signal.aborted) return;
+                        const conflict =
+                            error instanceof HappyAgentApiError && error.status === 409;
+                        publish({
+                            rename: {
+                                phase: "failed",
+                                error: conflict
+                                    ? new UserError(
+                                          "Someone changed it meanwhile. Rename it again.",
+                                          "conflict",
+                                          error,
+                                      )
+                                    : happyAgentUserError(error),
+                            },
+                        });
+                        // The artifact moved on: naming it again is a new decision.
+                        if (conflict) {
+                            renameMutationId = undefined;
+                            reconcile();
+                        }
+                    },
+                );
         },
         [Symbol.dispose]() {
             if (disposed) return;
