@@ -17,10 +17,12 @@ import { happyAgentRoutePathParse } from "./happyAgentRoute";
 import { useSyncExternalStore } from "react";
 import { HappyAgentOnboardingBoundary } from "../components/HappyAgentOnboardingBoundary";
 import {
+    happyAgentArtifactCatalogStoreNoop,
     happyAgentBotAttention,
     happyAgentFileLinkParse,
     happyAgentProviderAddPageOf,
     happyAgentHandbookLinkParse,
+    happyAgentSurfaceCatalogStoreNoop,
     happyAgentSurfaceSectionOf,
     parseHappyUrl,
 } from "happy-desktop-state";
@@ -43,6 +45,7 @@ import type {
     HappyAgentSessionId,
     HappyAgentSessionLocation,
     HappyAgentSettingsStore,
+    HappyAgentSurfaceCatalogSnapshot,
     HappyAgentSurfaceId,
     HappyAgentSurfaces,
     TitleShimmerStore,
@@ -842,6 +845,54 @@ function PipelinesOffLeave(props: {
     );
 }
 
+/**
+ * Opens as an artifact a Surface address the Happy Agent no longer has a
+ * Surface for, once it has said it keeps documents, todo lists and calendars
+ * as artifacts: those kept their ids when they became artifacts, so an old
+ * `happy://surfaces/<id>` link names the artifact. It replaces the address
+ * rather than adding a step Back would return to.
+ */
+function SurfaceMigratedLeave(props: {
+    readonly happyAgents: AppHappyAgentDirectoryStore;
+    readonly happyAgentId: string;
+    readonly surfaceId: string;
+}) {
+    const directory = useSyncExternalStore(
+        props.happyAgents.subscribe,
+        props.happyAgents.get,
+        props.happyAgents.get,
+    );
+    const session = directory.happyAgents.find((entry) => entry.id === props.happyAgentId)?.session;
+    const surfaces = session?.surfaces?.catalog() ?? happyAgentSurfaceCatalogStoreNoop;
+    const artifacts = session?.artifacts?.catalog() ?? happyAgentArtifactCatalogStoreNoop;
+    const surfaceMissing = useSyncExternalStore(
+        surfaces.subscribe,
+        () => surfaceAbsent(surfaces.get(), props.surfaceId),
+        () => surfaceAbsent(surfaces.get(), props.surfaceId),
+    );
+    const collaborative = useSyncExternalStore(
+        artifacts.subscribe,
+        () => artifacts.get().collaborative,
+        () => artifacts.get().collaborative,
+    );
+    return surfaceMissing && collaborative ? (
+        <Navigate
+            params={{ artifactId: props.surfaceId, happyAgentId: props.happyAgentId }}
+            replace
+            to="/artifacts/$happyAgentId/$artifactId"
+        />
+    ) : null;
+}
+
+/** Whether a catalog that has been read holds no Surface by this id, nor one being made. */
+function surfaceAbsent(catalog: HappyAgentSurfaceCatalogSnapshot, surfaceId: string): boolean {
+    return (
+        catalog.availability === "available" &&
+        !catalog.surfaces.some((surface) => surface.id === surfaceId) &&
+        !catalog.createsRefused.has(surfaceId as HappyAgentSurfaceId)
+    );
+}
+
 function HappyAgentWorkspaceLayout() {
     // Read loosely because this component renders under several routes, which
     // makes every context member optional; the provider supplies all of them
@@ -1130,6 +1181,13 @@ function HappyAgentWorkspaceLayout() {
                 <PipelinesOffLeave
                     happyAgentId={params.happyAgentId ?? happyAgentDefaultId(context)}
                     happyAgents={context.happyAgents}
+                />
+            ) : null}
+            {shows.surface && params.surfaceId !== undefined ? (
+                <SurfaceMigratedLeave
+                    happyAgentId={params.happyAgentId ?? happyAgentDefaultId(context)}
+                    happyAgents={context.happyAgents}
+                    surfaceId={params.surfaceId}
                 />
             ) : null}
             {view}
