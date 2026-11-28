@@ -41,17 +41,23 @@ const cloud: WelcomePartySide = {
     onAction: noop,
     slides: [
         {
-            copy: ["Set things up once, and the whole team works the same way."],
-            id: "processes",
-            title: "Your team's processes in one place",
-        },
-        {
-            copy: ["Align, work on tasks, edit documents."],
+            copy: [
+                "Agents stop being something each person runs alone. The work happens in the open, where a teammate can add context, redirect it, or pick it up where you left off.",
+            ],
             id: "together",
-            title: "Work with your team and its AI agents together",
+            title: "Your team and AI working together",
         },
         {
-            copy: ["Decide what every agent can see and do, and keep each one isolated."],
+            copy: [
+                "Write down how your team does things once, and agents take the repeated work off your hands. The same rules make sure the right people sign off on decisions.",
+            ],
+            id: "processes",
+            title: "Shared processes",
+        },
+        {
+            copy: [
+                "Connect the tools your team works in, and decide which agents can reach each one. Keys live in one place instead of in everyone's config files.",
+            ],
             id: "permissions",
             title: "Programmable permissions",
         },
