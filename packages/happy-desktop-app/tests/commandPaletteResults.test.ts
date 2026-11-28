@@ -18,6 +18,7 @@ import type {
     HappyAgentWorktreeGroup,
     HappyAgentWorktreeId,
 } from "happy-desktop-state";
+import { HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED } from "happy-desktop-state";
 import { commandShortcut } from "happy-desktop-ui";
 import { APP_SHORTCUTS } from "../sources/appShortcuts";
 import { commandPaletteResults, type CommandPaletteInput } from "../sources/commandPaletteResults";
@@ -388,41 +389,45 @@ const ARTIFACTS = [
     artifact("art_gone", "Search draft", "markdown", "deleted"),
 ];
 
-it("finds artifacts and shared Surfaces by name", () => {
-    const result = commandPaletteResults(
-        input({ query: "search", surfaces: SOURCES, artifacts: ARTIFACTS }),
-    );
-    expect(result.sections.map((section) => section.id)).toEqual(["results", "archived"]);
-    // One list, the better match first whatever it is: every title here starts with
-    // the query but the task's. Among equals, what the reader joined or the sidebar
-    // lists comes first, then what changed last.
-    expect(ids(result)).toEqual([
-        "artifact:art_deck",
-        "artifact:art_plan",
-        "artifact:art_shot",
-        "workspace:prj_infra",
-        "surface:srf_roadmap",
-        "surface:srf_spec",
-        // A joined chat before one the reader has not joined, however recent.
-        "surface:srf_notes",
-        "task:cmdk",
-        "task:search_old",
-    ]);
-    // A deleted artifact is not offered; a Surface that only points at an
-    // artifact is found under the artifact's own title.
-    expect(ids(result)).not.toContain("artifact:art_gone");
-    expect(ids(result)).not.toContain("surface:srf_kept");
+// Its Surfaces are chats and vaults, which ⌘K finds only while they are offered.
+it.skipIf(!HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED)(
+    "finds artifacts and shared Surfaces by name",
+    () => {
+        const result = commandPaletteResults(
+            input({ query: "search", surfaces: SOURCES, artifacts: ARTIFACTS }),
+        );
+        expect(result.sections.map((section) => section.id)).toEqual(["results", "archived"]);
+        // One list, the better match first whatever it is: every title here starts with
+        // the query but the task's. Among equals, what the reader joined or the sidebar
+        // lists comes first, then what changed last.
+        expect(ids(result)).toEqual([
+            "artifact:art_deck",
+            "artifact:art_plan",
+            "artifact:art_shot",
+            "workspace:prj_infra",
+            "surface:srf_roadmap",
+            "surface:srf_spec",
+            // A joined chat before one the reader has not joined, however recent.
+            "surface:srf_notes",
+            "task:cmdk",
+            "task:search_old",
+        ]);
+        // A deleted artifact is not offered; a Surface that only points at an
+        // artifact is found under the artifact's own title.
+        expect(ids(result)).not.toContain("artifact:art_gone");
+        expect(ids(result)).not.toContain("surface:srf_kept");
 
-    expect(result.rows.find((row) => row.id === "surface:srf_notes")).toMatchObject({
-        meta: "Chat · not joined",
-        command: { kind: "surfaceOpen", happyAgentId: "local", surfaceId: "srf_notes" },
-    });
-    expect(result.rows.find((row) => row.id === "artifact:art_deck")).toMatchObject({
-        meta: "Web page",
-        glyph: { kind: "icon", name: "globe" },
-        command: { kind: "artifactOpen", happyAgentId: "local", artifactId: "art_deck" },
-    });
-});
+        expect(result.rows.find((row) => row.id === "surface:srf_notes")).toMatchObject({
+            meta: "Chat · not joined",
+            command: { kind: "surfaceOpen", happyAgentId: "local", surfaceId: "srf_notes" },
+        });
+        expect(result.rows.find((row) => row.id === "artifact:art_deck")).toMatchObject({
+            meta: "Web page",
+            glyph: { kind: "icon", name: "globe" },
+            command: { kind: "artifactOpen", happyAgentId: "local", artifactId: "art_deck" },
+        });
+    },
+);
 
 it("offers no Surfaces or artifacts on an empty palette", () => {
     const result = commandPaletteResults(input({ surfaces: SOURCES, artifacts: ARTIFACTS }));

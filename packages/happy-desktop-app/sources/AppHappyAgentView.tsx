@@ -7,10 +7,9 @@ import {
     useSyncExternalStore,
     type ReactNode,
 } from "react";
-import type { ConversationSummary, HappyAgentSystemMonitorStore } from "happy-desktop-state";
+import type { ConversationSummary } from "happy-desktop-state";
 import { conversationGenUiHostCreate } from "./conversationGenUiHost";
 import {
-    HappyAgentSystemMonitorSurfacePage,
     FileRevealContext,
     LinkCopyContext,
     MessageSettingsLinksContext,
@@ -198,6 +197,8 @@ import {
     happyAgentSurfaceSupportStoreNone,
     calendarTimeZones,
     happyAgentSurfaceChatSupported,
+    happyAgentSurfaceShown,
+    HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED,
     happyAgentArtifactNames,
     happyAgentArtifactSourceLabel,
     commandPaletteStoreNoop,
@@ -3009,26 +3010,27 @@ function happyAgentTaskCreateSupported(happyAgent: AppHappyAgentEntry): boolean 
     return happyAgentVersionAtLeast(happyAgent.version, HAPPY_AGENT_TASK_CREATE_VERSION);
 }
 
-/** What the sidebar heading's + offers to make, in the order it lists them. */
+/**
+ * What the sidebar heading's + offers to make, in the order it lists them:
+ * chats and vaults, while they are offered at all. Documents, todo lists and
+ * calendars are artifacts, made on the Artifacts page; the machine's monitor
+ * is in Settings.
+ */
 const SURFACE_CREATE_OFFERS: readonly {
     readonly kind: HappyAgentSurfaceCreateKind;
     readonly icon: IconName;
     readonly label: string;
-}[] = [
-    { kind: "system_monitor", icon: "pulse", label: "New system monitor" },
-    { kind: "chat", icon: "users", label: "New chat" },
-    { kind: "vault", icon: "vault", label: "New vault" },
-];
+}[] = HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED
+    ? [
+          { kind: "chat", icon: "users", label: "New chat" },
+          { kind: "vault", icon: "vault", label: "New vault" },
+      ]
+    : [];
 
-/**
- * The + menu: a system monitor, a chat, or a vault only from a Happy Agent
- * that serves them. Documents, todo lists and calendars are artifacts, made on
- * the Artifacts page instead.
- */
+/** The + menu: a chat or a vault only from a Happy Agent that serves them. */
 function surfaceCreateMenu(support: HappyAgentSurfaceSupportSnapshot): MenuItem[] {
     return SURFACE_CREATE_OFFERS.filter(
         (offer) =>
-            (offer.kind !== "system_monitor" || support.systemMonitors === "supported") &&
             (offer.kind !== "chat" || support.chats === "supported") &&
             (offer.kind !== "vault" || support.vaults === "supported"),
     ).map((offer) => ({ kind: "item", id: offer.kind, icon: offer.icon, label: offer.label }));
@@ -4338,9 +4340,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       },
                   }
                 : {})}
-            // A todo list is made from the sidebar's own heading, beside the
-            // control that hides it. A Happy Agent without Surfaces offers none.
-            {...(surfaceCatalog.availability === "available"
+            // A Surface is made from the sidebar's own heading, beside the
+            // control that hides it, where there is one to make.
+            {...(surfaceCatalog.availability === "available" && SURFACE_CREATE_OFFERS.length > 0
                 ? {
                       headerAction: {
                           disabled: active?.status !== "connected",
@@ -5129,7 +5131,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     key={props.surfaceId}
                     {...(session.viewers ? { viewers: session.viewers } : {})}
                     {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
-                    support={surfaceSupport}
                     {...(props.surfaceChat ? { chat: props.surfaceChat } : {})}
                     chatConversation={(chat, surfaceName) => (
                         <HappyAgentSurfaceChat
@@ -6595,7 +6596,6 @@ function HappyAgentSurfaceContent(props: {
     /** Who else is looking at the Surface, for its header. */
     viewers?: HappyAgentViewers;
     surfaceId: HappyAgentSurfaceId;
-    support: HappyAgentSurfaceSupportSnapshot;
     /** The connection's clock, which a calendar's line across today follows. */
     clock: HappyAgentClockStore;
     places: SurfacePlaces;
@@ -6616,7 +6616,6 @@ function HappyAgentSurfaceContent(props: {
     artifactPage?: HtmlPreviewRenderer;
 }) {
     const catalogStore = props.surfaces.catalog();
-    const support = props.support;
     const catalog = useSyncExternalStore(
         catalogStore.subscribe,
         catalogStore.get,
@@ -6640,11 +6639,21 @@ function HappyAgentSurfaceContent(props: {
             />
         );
     }
-    const presented = surfaceViewOf(catalog, surface);
-    const view: HappyAgentSurfaceView =
-        surface.type.kind === "system_monitor" && support.systemMonitors !== "supported"
-            ? { ...presented, type: { kind: "unsupported", type: "system_monitor" } }
-            : presented;
+    // Chats and vaults are not offered for now, and the machine's monitor is
+    // in Settings: a link to one says only that it is not available.
+    if (!happyAgentSurfaceShown(surface.type))
+        return (
+            <>
+                <WindowDragRegion />
+                <EmptyState
+                    description="This isn’t available in Happy right now."
+                    icon="lock"
+                    size="panel"
+                    title="Not available"
+                />
+            </>
+        );
+    const view = surfaceViewOf(catalog, surface);
     const opening = catalog.chatsOpening.get(surface.id);
     // Shown from the moment it is asked for, so the reader sees it being made.
     const chatShown = props.chat !== undefined || opening !== undefined;
@@ -6699,21 +6708,6 @@ function HappyAgentSurfaceContent(props: {
         />
     );
     const page = () => {
-        if (surface.type.kind === "system_monitor")
-            return support.systemMonitors !== "unsupported" ? (
-                <HappyAgentSystemMonitorSurface
-                    {...(chat ? { chat } : {})}
-                    viewers={viewers}
-                    enabled={support.systemMonitors === "supported"}
-                    store={props.surfaces.systemMonitor(surface.id)}
-                    surface={view}
-                />
-            ) : (
-                <HappyAgentSurfaceUnsupportedPage
-                    surface={{ ...view, type: { kind: "unsupported", type: "system_monitor" } }}
-                    viewers={viewers}
-                />
-            );
         if (surface.type.kind === "chat")
             return (
                 <HappyAgentMessagesSurface
@@ -6975,53 +6969,6 @@ function HappyAgentDocumentSurface(props: {
                 ? { focusKey: document.surfaceId }
                 : {})}
             focusOnType={props.focusOnType}
-        />
-    );
-}
-
-/** One visibility-scoped subscription owns the machine's telemetry polling. */
-function HappyAgentSystemMonitorSurface(props: {
-    /** Who else is looking at it, for its header. */
-    viewers?: ReactNode;
-    store: HappyAgentSystemMonitorStore;
-    surface: HappyAgentSurfaceView;
-    enabled: boolean;
-    chat?: HappyAgentSurfaceChatToggle;
-}) {
-    const store = props.store;
-    // Subscription identity must survive samples: changing it would abort and
-    // restart polling on every render. Hidden windows release the subscription.
-    const subscribe = useCallback(
-        (listener: () => void) => {
-            if (!props.enabled) return () => undefined;
-            let release: (() => void) | undefined;
-            const visibilityChange = () => {
-                if (document.visibilityState === "visible") {
-                    release ??= store.subscribe(listener);
-                    listener();
-                } else {
-                    release?.();
-                    release = undefined;
-                }
-            };
-            document.addEventListener("visibilitychange", visibilityChange);
-            visibilityChange();
-            return () => {
-                document.removeEventListener("visibilitychange", visibilityChange);
-                release?.();
-            };
-        },
-        [store, props.enabled],
-    );
-    const monitor = useSyncExternalStore(subscribe, store.get, store.get);
-    return (
-        <HappyAgentSystemMonitorSurfacePage
-            viewers={props.viewers}
-            surface={props.surface}
-            monitor={monitor}
-            onProcessFilterChange={store.processFilterUpdate}
-            onProcessSortChange={store.processSortUpdate}
-            {...(props.chat ? { chat: props.chat } : {})}
         />
     );
 }

@@ -2,6 +2,7 @@ import { formatHappyMarkdownLink, isKnownHappyReferenceKind } from "@slopus/happ
 import type { HappyAgentTeammate } from "../happyAgentConnection/types.js";
 import type { ComposerMention } from "../modules/composer/composerState.js";
 import type { HappyAgentSurfaceCatalogSnapshot } from "../surfaces/surfaceCatalogStore.js";
+import { happyAgentSurfaceShown } from "../surfaces/surfaceTypes.js";
 import type { HappyAgentSessionListSnapshot } from "./happyAgentSessionListStore.js";
 import type { HappyAgentSessionId } from "./happyAgentTypes.js";
 
@@ -58,7 +59,12 @@ export function happyAgentMentionPlaces(input: {
             : input.catalog.joined
                   // An artifact, bot, or task kept among the Surfaces is
                   // mentioned as itself, not as the Surface pointing at it.
-                  .filter((surface) => surface.target === undefined && matches(surface.name))
+                  .filter(
+                      (surface) =>
+                          surface.target === undefined &&
+                          happyAgentSurfaceShown(surface.type) &&
+                          matches(surface.name),
+                  )
                   .slice(0, MENTION_PLACES_LIMIT)
                   .map((surface) => ({
                       id: `surface:${surface.id}`,

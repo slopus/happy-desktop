@@ -3,6 +3,7 @@ import {
     type HappyAgentClient,
     type SystemMonitorSnapshot,
 } from "@slopus/happy-agent-client";
+import type { HappyAgentSurfaceCatalogStore } from "./surfaceCatalogStore.js";
 import type { HappyAgentSurfaceId } from "./surfaceTypes.js";
 import type {
     HappyAgentSystemMonitorSample,
@@ -24,10 +25,39 @@ export interface HappyAgentSystemMonitorStore {
     [Symbol.dispose](): void;
 }
 
+/** Where a monitor's samples are read from. */
+export type HappyAgentSystemMonitorSource =
+    /** One System Monitor Surface, once it exists. */
+    | {
+          readonly kind: "surface";
+          readonly surfaceId: HappyAgentSurfaceId;
+          readonly surfaceCreated?: Promise<void>;
+      }
+    /**
+     * The Happy Agent's own machine. The daemon serves its telemetry only
+     * under a System Monitor Surface, so this reads through the first one the
+     * catalog lists, and says so while it lists none; it never makes one.
+     */
+    | {
+          readonly kind: "machine";
+          readonly catalog: Pick<HappyAgentSurfaceCatalogStore, "get" | "subscribe">;
+      };
+
 export interface HappyAgentSystemMonitorDeps {
     readonly client: Pick<HappyAgentClient, "getSystemMonitor">;
-    readonly surfaceId: HappyAgentSurfaceId;
-    readonly surfaceCreated?: Promise<void>;
+    readonly source: HappyAgentSystemMonitorSource;
+}
+
+/** The System Monitor Surface the machine's telemetry is read through, if the catalog says. */
+function machineSurfaceOf(
+    catalog: Pick<HappyAgentSurfaceCatalogStore, "get">,
+): HappyAgentSurfaceId | "checking" | "unsupported" | "none" {
+    const snapshot = catalog.get();
+    if (snapshot.availability === "checking") return "checking";
+    if (snapshot.availability === "unsupported") return "unsupported";
+    return (
+        snapshot.surfaces.find((surface) => surface.type.kind === "system_monitor")?.id ?? "none"
+    );
 }
 
 /** Explicitly owns the product contract, independently of the daemon's wire envelope. */
@@ -132,6 +162,10 @@ export function happyAgentSystemMonitorStoreCreate(
     let active: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
+    /** Holds the catalog open while subscribed, for a machine monitor to find its Surface. */
+    let catalogRelease: (() => void) | undefined;
+    /** Set while a machine monitor waits for the catalog to list a Surface. */
+    let surfaceAwaited = false;
     let processRows: readonly HappyAgentSystemMonitorProcessRow[] = [];
     let lastRankedAt = 0;
     const set = (next: HappyAgentSystemMonitorSnapshot): void => {
@@ -141,9 +175,28 @@ export function happyAgentSystemMonitorStoreCreate(
     const read = async (signal: AbortSignal): Promise<void> => {
         let delay = 5000;
         try {
-            await deps.surfaceCreated;
+            const source = deps.source;
+            let surfaceId: HappyAgentSurfaceId;
+            if (source.kind === "surface") {
+                await source.surfaceCreated;
+                surfaceId = source.surfaceId;
+            } else {
+                const found = machineSurfaceOf(source.catalog);
+                if (found === "unsupported") {
+                    set({ ...snapshot, status: "unsupported", error: null });
+                    return;
+                }
+                if (found === "checking" || found === "none") {
+                    // Read again as soon as the catalog changes.
+                    surfaceAwaited = true;
+                    if (found === "none") set({ ...snapshot, status: "absent", error: null });
+                    return;
+                }
+                surfaceAwaited = false;
+                surfaceId = found;
+            }
             if (signal.aborted) return;
-            const wire = await deps.client.getSystemMonitor(deps.surfaceId, {
+            const wire = await deps.client.getSystemMonitor(surfaceId, {
                 signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
             });
             if (signal.aborted) return;
@@ -219,6 +272,9 @@ export function happyAgentSystemMonitorStoreCreate(
     const stop = (): void => {
         active?.abort();
         active = undefined;
+        catalogRelease?.();
+        catalogRelease = undefined;
+        surfaceAwaited = false;
         if (timer !== undefined) clearTimeout(timer);
         timer = undefined;
         lastRankedAt = 0;
@@ -260,8 +316,16 @@ export function happyAgentSystemMonitorStoreCreate(
             if (disposed) return () => undefined;
             listeners.add(listener);
             if (!active) {
-                active = new AbortController();
-                void read(active.signal);
+                const controller = new AbortController();
+                active = controller;
+                const source = deps.source;
+                if (source.kind === "machine")
+                    catalogRelease = source.catalog.subscribe(() => {
+                        if (!surfaceAwaited || controller.signal.aborted) return;
+                        surfaceAwaited = false;
+                        void read(controller.signal);
+                    });
+                void read(controller.signal);
             }
             return () => {
                 listeners.delete(listener);

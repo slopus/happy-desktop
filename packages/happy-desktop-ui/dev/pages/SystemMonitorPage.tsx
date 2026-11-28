@@ -11,10 +11,9 @@ import {
 } from "happy-desktop-state";
 import { useState } from "react";
 import { HappyAgentSystemMonitorProcessesPanel } from "../../src/pages/surfaces/HappyAgentSystemMonitorProcessesPanel";
-import { HappyAgentSurfaceHeader } from "../../src/pages/surfaces/HappyAgentSurfaceHeader";
 import { ThemeScope } from "../../src/ThemeScope";
 import { HappyAgentSystemMonitorSurfacePage } from "../../src/pages/surfaces/HappyAgentSystemMonitorSurfacePage";
-import { HappyAgentSurfaceCreateDialog } from "../../src/pages/surfaces/HappyAgentSurfaceCreateDialog";
+import { HappyAgentSettingsShell } from "../../src/pages/settings/HappyAgentSettingsShell";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 
 export const componentNumber = "P-022";
@@ -210,11 +209,6 @@ const sample: HappyAgentSystemMonitorSample = {
         diskWriteBytesPerSecond: (6 + Math.cos(index / 7) * 4) * MB,
     })),
 };
-const surface = {
-    name: "System Monitor",
-    type: { kind: "system_monitor" as const },
-    members: [{ key: "steve", name: "Steve" }],
-};
 const INITIAL = {
     processFilter: "",
     processSort: HAPPY_AGENT_SYSTEM_MONITOR_PROCESS_SORT,
@@ -291,7 +285,6 @@ function MonitorFixture(props: {
                 background: "var(--groupped-background)",
             }}
         >
-            <HappyAgentSurfaceHeader surface={surface} />
             <div
                 style={{
                     display: "flex",
@@ -311,7 +304,6 @@ function MonitorFixture(props: {
         </div>
     ) : (
         <HappyAgentSystemMonitorSurfacePage
-            surface={surface}
             monitor={monitor}
             onProcessFilterChange={setFilter}
             onProcessSortChange={onSort}
@@ -325,8 +317,58 @@ export function SystemMonitorPage() {
             contract="Props only"
             number={componentNumber}
             title="System Monitor"
-            summary="Live machine telemetry, resource history, per-core activity, and storage capacity. Fixtures cover both appearances, the minimum desktop window, initial loading, unavailable hardware, and reconnecting."
+            summary="Live machine telemetry, resource history, per-core activity, and storage capacity, as Settings › System monitor shows the connected Happy Agent's machine. Fixtures cover both appearances, the minimum desktop window, initial loading, unavailable hardware, and reconnecting."
         >
+            <FullScreenSpecimen
+                label="In Settings"
+                number="00"
+                screen="settings-1100x760"
+                window={{ width: 1100, height: 760 }}
+                detail="Where the monitor lives: a category of Settings, under Server, drawn across the whole body."
+            >
+                <HappyAgentSettingsShell
+                    activeCategoryId="system-monitor"
+                    body="fill"
+                    categories={[
+                        { icon: "settings", id: "general", label: "General", tone: "gray" },
+                        { icon: "users", id: "account", label: "Account", tone: "blue" },
+                        {
+                            group: "Server",
+                            icon: "users",
+                            id: "members",
+                            label: "Members",
+                            tone: "orange",
+                        },
+                        {
+                            group: "Server",
+                            icon: "book",
+                            id: "handbook",
+                            label: "Handbook",
+                            tone: "orange",
+                        },
+                        {
+                            group: "Server",
+                            icon: "pulse",
+                            id: "system-monitor",
+                            label: "System monitor",
+                            tone: "teal",
+                        },
+                        {
+                            group: "Agents",
+                            icon: "doc",
+                            id: "instructions",
+                            label: "Instructions",
+                            tone: "purple",
+                        },
+                    ]}
+                    description="The machine this Happy Agent runs on, live"
+                    onCategorySelect={() => undefined}
+                    onClose={() => undefined}
+                    title="System monitor"
+                >
+                    <MonitorFixture monitor={ready} />
+                </HappyAgentSettingsShell>
+            </FullScreenSpecimen>
             {(["light", "dark"] as const).flatMap((theme) =>
                 [
                     { width: 1100, height: 760 },
@@ -338,7 +380,7 @@ export function SystemMonitorPage() {
                         number={theme === "light" ? "01" : "02"}
                         screen={`${theme}-${size.width}x${size.height}`}
                         window={size}
-                        detail="Deterministic telemetry fixture; the shipped Surface page."
+                        detail="Deterministic telemetry fixture; the page Settings shows."
                     >
                         <ThemeScope mode={theme}>
                             <MonitorFixture monitor={ready} />
@@ -368,6 +410,10 @@ export function SystemMonitorPage() {
                     {
                         label: "Unsupported",
                         monitor: { ...INITIAL, status: "unsupported", sample: null, error: null },
+                    },
+                    {
+                        label: "No monitor to read",
+                        monitor: { ...INITIAL, status: "absent", sample: null, error: null },
                     },
                 ] satisfies { label: string; monitor: HappyAgentSystemMonitorSnapshot }[]
             ).map(({ label, monitor }) => (
@@ -436,27 +482,6 @@ export function SystemMonitorPage() {
                     <MonitorFixture monitor={monitor} processesOnly />
                 </FullScreenSpecimen>
             ))}
-            <FullScreenSpecimen
-                label="Create"
-                number="04"
-                screen="create-720x640"
-                detail="System Monitor starts with its default name."
-            >
-                <div
-                    style={{
-                        width: "100%",
-                        height: "100%",
-                        position: "relative",
-                        transform: "translateZ(0)",
-                    }}
-                >
-                    <HappyAgentSurfaceCreateDialog
-                        kind="system_monitor"
-                        onClose={() => undefined}
-                        onSubmit={() => undefined}
-                    />
-                </div>
-            </FullScreenSpecimen>
         </ComponentPage>
     );
 }

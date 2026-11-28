@@ -18,6 +18,7 @@ import type {
     HappyAgentWorkspaceStore,
 } from "happy-desktop-state";
 import {
+    HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED,
     appearanceStoreCreate,
     commandPaletteStoreCreate,
     happyAgentArtifactCatalogStoreNoop,
@@ -241,30 +242,34 @@ it("offers ⌘K as the sidebar's one search, with no field of its own", () => {
     expect(artifactsRead).not.toHaveBeenCalled();
 });
 
-it("finds Surfaces and artifacts, and opens each where its own row would", () => {
-    const { palette, onSurfaceOpen, onArtifactOpen, artifactsRead } = view();
-    act(() => palette.paletteOpen());
-    expect(artifactsRead).toHaveBeenCalled();
-    act(() => palette.queryUpdate("launch"));
-    // One list: both titles start with the query.
-    expect(rowIds()).toEqual(["artifact:art_deck", "surface:srf_plan"]);
-    expect(
-        [
-            ...document.querySelectorAll(
-                '[data-happy-desktop-ui="command-palette-results-caption"]',
-            ),
-        ].map((caption) => caption.textContent),
-    ).toEqual(["Results"]);
+// Its Surfaces are a chat and a vault, which ⌘K finds only while they are offered.
+it.skipIf(!HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED)(
+    "finds Surfaces and artifacts, and opens each where its own row would",
+    () => {
+        const { palette, onSurfaceOpen, onArtifactOpen, artifactsRead } = view();
+        act(() => palette.paletteOpen());
+        expect(artifactsRead).toHaveBeenCalled();
+        act(() => palette.queryUpdate("launch"));
+        // One list: both titles start with the query.
+        expect(rowIds()).toEqual(["artifact:art_deck", "surface:srf_plan"]);
+        expect(
+            [
+                ...document.querySelectorAll(
+                    '[data-happy-desktop-ui="command-palette-results-caption"]',
+                ),
+            ].map((caption) => caption.textContent),
+        ).toEqual(["Results"]);
 
-    rowClick("artifact:art_deck");
-    expect(onArtifactOpen).toHaveBeenCalledExactlyOnceWith("local", "art_deck");
-    expect(palette.get().open).toBe(false);
+        rowClick("artifact:art_deck");
+        expect(onArtifactOpen).toHaveBeenCalledExactlyOnceWith("local", "art_deck");
+        expect(palette.get().open).toBe(false);
 
-    act(() => palette.paletteOpen());
-    act(() => palette.queryUpdate("plan"));
-    rowClick("surface:srf_plan");
-    expect(onSurfaceOpen).toHaveBeenCalledExactlyOnceWith("local", "srf_plan");
-});
+        act(() => palette.paletteOpen());
+        act(() => palette.queryUpdate("plan"));
+        rowClick("surface:srf_plan");
+        expect(onSurfaceOpen).toHaveBeenCalledExactlyOnceWith("local", "srf_plan");
+    },
+);
 
 it("says under the sidebar's Surfaces when the Happy Agent refused a join that opening one asked for", () => {
     const calendar = surface("srf_week", "Launch week", "chat");

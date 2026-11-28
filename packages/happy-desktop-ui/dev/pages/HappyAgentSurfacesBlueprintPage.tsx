@@ -551,11 +551,14 @@ const SURFACES: ReadonlyMap<string, HappyAgentSurfaceView> = new Map([
     ["weekend", MESSAGES_SURFACE],
 ]);
 
-/** What the sidebar's + makes; documents, todo lists, and calendars are made on the Artifacts page. */
-const CREATE_OFFERS = ["system_monitor", "chat", "vault"] as const;
+/**
+ * What the sidebar's + makes while chats and vaults are offered; documents,
+ * todo lists, and calendars are made on the Artifacts page, and the machine's
+ * system monitor is in Settings.
+ */
+const CREATE_OFFERS = ["chat", "vault"] as const;
 
 const CREATE_MENU: MenuItem[] = [
-    { kind: "item", id: "system_monitor", icon: "pulse", label: "New system monitor" },
     { kind: "item", id: "chat", icon: "users", label: "New chat" },
     { kind: "item", id: "vault", icon: "vault", label: "New vault" },
 ];
@@ -616,19 +619,21 @@ function MockTarget(props: { readonly item: SidebarItem }) {
 
 /**
  * The window as the app composes it: Activity and Artifacts are the
- * sidebar's first, unheaded group, alone, and never move. A chat, a vault, or
- * a system monitor has no row: one opens from a link or ⌘K, as Weekend trip
- * is open here, and one made with + beside the collapse control opens at
- * once.
+ * sidebar's first, unheaded group, alone, and never move. While chats and
+ * vaults are offered, neither has a row: one opens from a link or ⌘K, as
+ * Weekend trip is open there, and one made with + beside the collapse control
+ * opens at once. While they are not, the heading has no +.
  */
 function MockWindow(props: {
+    /** Offers chats and vaults, with Weekend trip open. */
+    readonly chatsAndVaults?: boolean;
     /** Opens the open Surface's shared chat beside it. */
     readonly initialChat?: boolean;
 }) {
     const [surfaces, setSurfaces] = useState(SURFACES);
     const [chatOpen, setChatOpen] = useState(props.initialChat ?? false);
     const chat = { open: chatOpen, onToggle: () => setChatOpen(!chatOpen) };
-    const [selected, setSelected] = useState("weekend");
+    const [selected, setSelected] = useState(props.chatsAndVaults ? "weekend" : "artifacts");
     const [creating, setCreating] = useState<(typeof CREATE_OFFERS)[number]>();
     const open = surfaces.get(selected);
     const target = [ACTIVITY, ARTIFACTS, ...BOTS, ...TASKS].find((item) => item.id === selected);
@@ -638,11 +643,9 @@ function MockWindow(props: {
                 sidebar={
                     <Sidebar
                         activeItemId={selected}
-                        headerAction={{
-                            icon: "plus",
-                            label: "New…",
-                            menu: CREATE_MENU,
-                        }}
+                        {...(props.chatsAndVaults
+                            ? { headerAction: { icon: "plus", label: "New…", menu: CREATE_MENU } }
+                            : {})}
                         onHeaderMenuSelect={(id) => {
                             const offer = CREATE_OFFERS.find((entry) => entry === id);
                             if (offer) setCreating(offer);
@@ -847,7 +850,7 @@ export function HappyAgentSurfacesBlueprintPage() {
             title="HappyAgentSurfaces"
         >
             <FullScreenSpecimen
-                detail="Live, in the window. Activity and Artifacts are the first group, alone, and never move; documents, todo lists, and calendars are artifacts and are made there. Chats, vaults, and system monitors have no rows: Weekend trip is open here as a link or ⌘K opens it. + beside the collapse control makes a system monitor, a chat, or a vault, which opens at once."
+                detail="Live, in the window. Activity and Artifacts are the first group, alone, and never move; documents, todo lists, and calendars are artifacts and are made there. Chats and vaults are not offered for now, so the heading has no + beside the collapse control; the machine's system monitor is in Settings."
                 label="Window"
                 number="00"
                 screen="00-window-1100x760"
@@ -1247,7 +1250,7 @@ export function HappyAgentSurfacesBlueprintPage() {
                 screen="11-chat-window-1100x760"
                 window={{ width: 1100, height: 760 }}
             >
-                <MockWindow initialChat />
+                <MockWindow chatsAndVaults initialChat />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen

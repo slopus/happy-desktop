@@ -29,6 +29,7 @@ import type {
     HappyAgentSidebarVisibilityStore,
     HappyAgentWindowStore,
     HappyAgentPluginsSnapshot,
+    HappyAgentSurfaceSupportSnapshot,
     KeepAwakeStore,
     StatusBarStore,
     TitleShimmerStore,
@@ -165,6 +166,7 @@ import { AppRepositoriesSettings } from "./AppRepositoriesSettings";
 import { AppClusterSecretSettings } from "./AppClusterSecretSettings";
 import { AppMemorySettings } from "./AppMemorySettings";
 import { AppHandbookSettings } from "./AppHandbookSettings";
+import { AppSystemMonitorSettings } from "./AppSystemMonitorSettings";
 import { HappyAgentPluginsSurface } from "./HappyAgentPluginsSurface";
 import { openExternalLink } from "../externalLink";
 import { happyAgentSettingsCategoryAvailable } from "../happyAgentSettingsCategoryAvailable";
@@ -199,6 +201,8 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // The team's shared pages, which also hold its agents' instructions there;
     // offered only where the server keeps a handbook.
     { group: "Server", icon: "book", id: "handbook", label: "Handbook", tone: "orange" },
+    // The machine the Happy Agent runs on, live; offered where it serves a monitor.
+    { group: "Server", icon: "pulse", id: "system-monitor", label: "System monitor", tone: "teal" },
     // What agents on this machine are told, know, run on, and may use.
     { group: "Agents", icon: "doc", id: "instructions", label: "Instructions", tone: "purple" },
     // What the server's agents know, as a graph; offered only on Happy Cloud.
@@ -498,6 +502,7 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     members: "Who is on this server, and their teams",
     teams: "Who holds which permissions on this server",
     handbook: "The team's shared pages and its agents' instructions",
+    "system-monitor": "The machine this Happy Agent runs on, live",
     usage: "What each provider account has spent",
     repositories: "The code this server's agents work on",
     compute: "The computers agents run on",
@@ -731,6 +736,16 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const adminAbsent = !membersStore || (!members.loading && !owner);
     // Memory is a Happy Cloud server's; a server without its routes says so on the page.
     const memoryStore = host?.session?.memoryGraph?.();
+    // The system monitor is listed once the Happy Agent says it serves one.
+    const surfaces = host?.session?.surfaces;
+    const surfaceSupportStore = surfaces?.support();
+    const surfaceSupport = useSyncExternalStore(
+        surfaceSupportStore?.subscribe ?? noSubscribe,
+        surfaceSupportStore?.get ?? surfaceSupportUnavailable,
+        surfaceSupportStore?.get ?? surfaceSupportUnavailable,
+    );
+    const systemMonitorShown =
+        surfaces !== undefined && surfaceSupport.systemMonitors === "supported";
     const section =
         happyAgentSettingsCategoryAvailable(props.section, happyCloud) &&
         !(ADMIN_CATEGORIES.has(props.section) && adminAbsent) &&
@@ -740,6 +755,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         !(props.section === "teams" && host?.session?.cloudTeams?.() === undefined) &&
         !(props.section === "memory" && memoryStore === undefined) &&
         !(props.section === "handbook" && !handbookPresent) &&
+        !(props.section === "system-monitor" && !systemMonitorShown) &&
         !(props.section === "instructions" && happyCloud && instructions.access === "unserved")
             ? props.section
             : HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY;
@@ -762,6 +778,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             (category.id !== "teams" || teamsStore !== undefined) &&
             (category.id !== "memory" || memoryStore !== undefined) &&
             (category.id !== "handbook" || handbookPresent) &&
+            (category.id !== "system-monitor" || systemMonitorShown) &&
             (!ADMIN_CATEGORIES.has(category.id) || owner) &&
             (category.id !== "administration" ||
                 (onboardingSettingsStore !== undefined && onboardingSettings.available)) &&
@@ -1118,7 +1135,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             activeCategoryId={section}
             // The memory graph is a canvas and the handbook a page tree beside its
             // editor; each takes the lane rather than the column.
-            {...(section === "memory" || section === "handbook" ? { body: "fill" as const } : {})}
+            {...(section === "memory" || section === "handbook" || section === "system-monitor"
+                ? { body: "fill" as const }
+                : {})}
             categories={categories}
             description={
                 subpageHeading
@@ -1983,6 +2002,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     {...(host.session.team ? { team: host.session.team() } : {})}
                     workspace={host.session.workspace}
                 />
+            ) : section === "system-monitor" && surfaces ? (
+                <AppSystemMonitorSettings store={surfaces.machineMonitor()} />
             ) : section === "memory" ? (
                 <AppMemorySettings
                     linkOpen={props.externalLinkOpen ?? openExternalLink}
@@ -2495,6 +2516,12 @@ const INSTRUCTIONS_UNAVAILABLE: HappyAgentInstructionsSnapshot = {
 const instructionsUnavailable = () => INSTRUCTIONS_UNAVAILABLE;
 const SECURITY_POLICY_UNAVAILABLE: HappyAgentSecurityPolicySnapshot = INSTRUCTIONS_UNAVAILABLE;
 const securityPolicyUnavailable = () => SECURITY_POLICY_UNAVAILABLE;
+const SURFACE_SUPPORT_UNAVAILABLE: HappyAgentSurfaceSupportSnapshot = {
+    systemMonitors: "unsupported",
+    chats: "unsupported",
+    vaults: "unsupported",
+};
+const surfaceSupportUnavailable = () => SURFACE_SUPPORT_UNAVAILABLE;
 
 function documentError(
     store: { get(): HappyAgentInstructionsSnapshot } | undefined,

@@ -20,6 +20,7 @@ import {
     HAPPY_AGENT_UNTITLED_SESSION_TITLE,
     happyAgentArtifactTypeLabel,
     happyAgentSessionGroupIdOf,
+    happyAgentSurfaceShown,
     happyAgentVaultNameShown,
     happyAgentVaultPathShown,
 } from "happy-desktop-state";
@@ -1073,11 +1074,11 @@ function surfaceGlyph(surface: HappyAgentSurface): CommandPaletteGlyph {
 
 /**
  * What a typed query finds among the machine's Surfaces that have a page of
- * their own — chats, vaults, monitors.
+ * their own — chats and vaults, while the desktop shows them.
  *
  * A Surface that only points at an artifact, a bot, or a task is left out: the
  * thing itself is already found under its own name. So is one this build
- * cannot show. A Surface the reader has not joined is found too, below the
+ * cannot show, or does not show. A Surface the reader has not joined is found too, below the
  * joined ones it matches as well as.
  */
 function surfaceRows(input: CommandPaletteInput): Ranked[] {
@@ -1089,6 +1090,7 @@ function surfaceRows(input: CommandPaletteInput): Ranked[] {
         const kind = surface.type.kind;
         if (kind === "artifact" || kind === "bot" || kind === "task" || kind === "unsupported")
             continue;
+        if (!happyAgentSurfaceShown(surface.type)) continue;
         const joined = sources.joined.has(surface.id);
         const type = surfaceTypeLabel(surface.type);
         const rank = rowRank(query, surface.name, type);

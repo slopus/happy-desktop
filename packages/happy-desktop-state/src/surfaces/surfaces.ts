@@ -35,6 +35,8 @@ export interface HappyAgentSurfaces {
     /** The whole catalog and the reader's sidebar of it. */
     catalog(): HappyAgentSurfaceCatalogStore;
     systemMonitor(surfaceId: HappyAgentSurfaceId): HappyAgentSystemMonitorStore;
+    /** The Happy Agent's own machine, as Settings shows it. */
+    machineMonitor(): HappyAgentSystemMonitorStore;
     /**
      * The messages people post in one chat Surface. Each chat keeps its own
      * store for the life of the connection, so a message is still sent after
@@ -71,6 +73,7 @@ export interface HappyAgentSurfacesDeps {
 export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAgentSurfaces {
     let catalog: HappyAgentSurfaceCatalogStore | undefined;
     const monitors = new Map<HappyAgentSurfaceId, HappyAgentSystemMonitorStore>();
+    let machineMonitor: HappyAgentSystemMonitorStore | undefined;
     const messages = new Map<HappyAgentSurfaceId, HappyAgentSurfaceMessagesStore>();
     const vaults = new Map<HappyAgentSurfaceId, HappyAgentVaultStore>();
     let support: HappyAgentSurfaceSupportStore | undefined;
@@ -87,7 +90,7 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
         if (disposed) store[Symbol.dispose]();
         return store;
     };
-    return {
+    const surfaces: HappyAgentSurfaces = {
         catalog() {
             return (catalog ??= inert(
                 happyAgentSurfaceCatalogStoreCreate({
@@ -113,12 +116,26 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
                 store = inert(
                     happyAgentSystemMonitorStoreCreate({
                         client: deps.client,
-                        surfaceId,
-                        ...(created === undefined ? {} : { surfaceCreated: created }),
+                        source: {
+                            kind: "surface",
+                            surfaceId,
+                            ...(created === undefined ? {} : { surfaceCreated: created }),
+                        },
                     }),
                 );
                 if (!disposed) monitors.set(surfaceId, store);
             }
+            return store;
+        },
+        machineMonitor() {
+            if (machineMonitor !== undefined) return machineMonitor;
+            const store = inert(
+                happyAgentSystemMonitorStoreCreate({
+                    client: deps.client,
+                    source: { kind: "machine", catalog: surfaces.catalog() },
+                }),
+            );
+            if (!disposed) machineMonitor = store;
             return store;
         },
         messages(surfaceId) {
@@ -167,6 +184,7 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
             disposed = true;
             catalog?.[Symbol.dispose]();
             support?.[Symbol.dispose]();
+            machineMonitor?.[Symbol.dispose]();
             for (const store of monitors.values()) store[Symbol.dispose]();
             monitors.clear();
             for (const store of messages.values()) store[Symbol.dispose]();
@@ -175,4 +193,5 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
             vaults.clear();
         },
     };
+    return surfaces;
 }

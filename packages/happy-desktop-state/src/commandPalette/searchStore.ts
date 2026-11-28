@@ -8,10 +8,13 @@ import type {
     HappyAgentSessionId,
     HappyAgentWorktreeId,
 } from "../happyAgent/happyAgentTypes.js";
-import type {
-    HappyAgentCalendarEventId,
-    HappyAgentSurfaceId,
-    HappyAgentSurfaceTodoId,
+import { happyAgentSurfaceTypeProject } from "../surfaces/surfaceProject.js";
+import {
+    HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED,
+    happyAgentSurfaceShown,
+    type HappyAgentCalendarEventId,
+    type HappyAgentSurfaceId,
+    type HappyAgentSurfaceTodoId,
 } from "../surfaces/surfaceTypes.js";
 import type { HappyAgentVaultItemId } from "../surfaces/surfaceVaultTypes.js";
 import type { HappyAgentSearchHit, HappyAgentSearchSnapshot } from "./searchTypes.js";
@@ -68,6 +71,19 @@ function conversationFields(result: SearchResult): {
             ? { agentMatchCount: count }
             : {}),
     };
+}
+
+/** Whether a result is something the desktop shows at all: no vault items or hidden Surfaces. */
+function resultShown(result: SearchResult): boolean {
+    switch (result.type) {
+        case "vault_file":
+        case "vault_folder":
+            return HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED;
+        case "surface":
+            return happyAgentSurfaceShown(happyAgentSurfaceTypeProject(result.surfaceType));
+        default:
+            return true;
+    }
 }
 
 /** One wire result as its product variant; a person takes their photo from the team. */
@@ -254,7 +270,9 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
                 set({
                     status: "ready",
                     query,
-                    hits: response.results.map((result) => hitProject(result, photos)),
+                    hits: response.results
+                        .filter(resultShown)
+                        .map((result) => hitProject(result, photos)),
                     partial: response.partial,
                 });
             },

@@ -6,11 +6,6 @@ import type {
 import { Ionicon } from "../../vectorIcons/VectorIcon";
 import { ScrollArea } from "../../Scrollbar";
 import {
-    HappyAgentSurfaceHeader,
-    type HappyAgentSurfaceChatToggle,
-} from "./HappyAgentSurfaceHeader";
-import type { HappyAgentSurfaceView } from "./surfacePresentation";
-import {
     SystemMonitorHistoryChart as Trend,
     SystemMonitorAsciiMeter as Meter,
     SystemMonitorAsciiCores,
@@ -24,13 +19,9 @@ import {
 } from "./systemMonitorFormat";
 
 export interface HappyAgentSystemMonitorSurfacePageProps {
-    /** Who else is looking at the Surface, for its header; see `HappyAgentSurfaceHeader`. */
-    viewers?: ReactNode;
-    surface: HappyAgentSurfaceView;
     monitor: HappyAgentSystemMonitorSnapshot;
     onProcessFilterChange: (value: string) => void;
     onProcessSortChange: (column: HappyAgentSystemMonitorProcessColumn) => void;
-    chat?: HappyAgentSurfaceChatToggle;
     className?: string;
     style?: CSSProperties;
 }
@@ -90,7 +81,10 @@ function Card(props: {
     );
 }
 
-/** A daemon machine's live telemetry, including its last known sample during reconnects. */
+/**
+ * A Happy Agent machine's live telemetry, as Settings › System monitor shows
+ * it, including its last known sample during reconnects.
+ */
 export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonitorSurfacePageProps) {
     const { sample, status } = props.monitor;
     const history = sample?.history ?? [];
@@ -107,6 +101,7 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
         reconnecting: "Reconnecting · showing last sample",
         missing: "This System Monitor is no longer available.",
         unsupported: "This Happy Agent does not support System Monitor yet.",
+        absent: "This Happy Agent has no System Monitor to read yet.",
     };
     return (
         <div
@@ -114,11 +109,6 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
             data-happy-desktop-ui="system-monitor"
             style={props.style}
         >
-            <HappyAgentSurfaceHeader
-                viewers={props.viewers}
-                surface={props.surface}
-                {...(props.chat ? { chat: props.chat } : {})}
-            />
             <ScrollArea
                 className="system-monitor__scroll"
                 viewportClassName="system-monitor__viewport"

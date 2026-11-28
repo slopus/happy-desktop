@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import {
     feedTodoKey,
     happyAgentArtifactNames,
+    happyAgentSurfaceShown,
     type FeedActor,
     type HappyAgentArtifactId,
     type HappyAgentArtifactNames,
@@ -169,8 +170,8 @@ interface FeedSubjectShown {
 /**
  * A subject as its own store has it: a bot's name and face, a task's, a
  * Surface's name and picture, an artifact's title and type. A subject the
- * window does not hold — a kind it does not know, or one since gone — is not
- * shown at all.
+ * window does not hold — a kind it does not know, one since gone, or a Surface
+ * the desktop does not show — is not shown at all.
  */
 function feedSubjectOf(subject: FeedSubject, world: FeedWorld): FeedSubjectShown | undefined {
     const id = subject.id;
@@ -191,7 +192,7 @@ function feedSubjectOf(subject: FeedSubject, world: FeedWorld): FeedSubjectShown
         }
         case "surface": {
             const surface = world.surfaces.find((each) => each.id === id);
-            if (!surface) return undefined;
+            if (!surface || !happyAgentSurfaceShown(surface.type)) return undefined;
             return {
                 kind: "surface",
                 title: surface.name,
