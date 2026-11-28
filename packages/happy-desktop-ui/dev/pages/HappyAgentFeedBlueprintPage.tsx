@@ -291,6 +291,7 @@ const base = {
     filter: "all" as HappyAgentFeedFilter,
     now: NOW,
     unread: 3,
+    teamUnread: 2,
     view: "activity" as HappyAgentFeedView,
     zone: ZONE,
 };
@@ -305,9 +306,11 @@ function LiveFeed() {
     const [view, viewSet] = useState<HappyAgentFeedView>("activity");
     const [filter, filterSet] = useState<HappyAgentFeedFilter>("all");
     const shown =
-        filter === "all"
-            ? items
-            : items.filter((item) => item.subject === "artifact" || item.subject === "task");
+        view === "team"
+            ? items.filter((item) => item.subject === "task")
+            : filter === "all"
+              ? items
+              : items.filter((item) => item.subject === "artifact" || item.subject === "task");
     const [peek, peekSet] = useState<string | undefined>(undefined);
     const [turn, turnSet] = useState(0);
     const fold = () => {
@@ -553,6 +556,21 @@ export function HappyAgentFeedBlueprintPage() {
                 window={{ width: 1100, height: 760 }}
             >
                 <LiveFeed />
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="Other people's tasks, kept out of Activity. Its tab counts what the reader has not looked at."
+                label="Team"
+                number="16"
+                screen="16-team-1100x760"
+                window={{ width: 1100, height: 760 }}
+            >
+                <HappyAgentFeedPage
+                    {...base}
+                    feed={ready(entries.filter((entry) => entry.subject === "task"))}
+                    unread={2}
+                    view="team"
+                />
             </FullScreenSpecimen>
         </ComponentPage>
     );

@@ -520,7 +520,12 @@ export function HappyAgentFeedSurface(props: {
                       },
                   }
                 : {})}
-            unread={page.filteredUnread ?? unread.unread}
+            unread={
+                page.filteredUnread ??
+                (page.view === "team" ? (unread.teamUnread ?? 0) : unread.unread)
+            }
+            // Team is offered only where the Happy Agent keeps other people's tasks apart.
+            {...(unread.teamUnread === null ? {} : { teamUnread: unread.teamUnread })}
             {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
             view={page.view}
         />

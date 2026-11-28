@@ -24,8 +24,11 @@ import {
     type HappyAgentFeedSlot,
 } from "./feedPresentation";
 
-/** Which of the page's two lists is on screen. */
-export type HappyAgentFeedView = "activity" | "following";
+/**
+ * Which of the page's lists is on screen: the reader's own activity, other
+ * people's tasks on the team, or the places the feed gathers from.
+ */
+export type HappyAgentFeedView = "activity" | "team" | "following";
 
 /** Which entries Activity shows: every one, or the highlights — artifacts and tasks. */
 export type HappyAgentFeedFilter = "all" | "highlights";
@@ -38,8 +41,13 @@ export interface HappyAgentFeedPageProps {
     onFilterChange: (filter: HappyAgentFeedFilter) => void;
     /** The reader's feed under the filter, newest change first. */
     feed: HappyAgentFeedListState<HappyAgentFeedEntry>;
-    /** How many entries under the filter the reader has not looked at. */
+    /** How many entries of the list on screen, under the filter, the reader has not looked at. */
     unread: number;
+    /**
+     * How many of other people's tasks the reader has not looked at. Present
+     * only where the Happy Agent keeps them apart, which is what offers Team.
+     */
+    teamUnread?: number;
     /** The places the feed gathers from, and whether the reader follows each. */
     clusters: HappyAgentFeedListState<HappyAgentFeedCluster>;
     /**
@@ -83,10 +91,22 @@ export interface HappyAgentFeedPageProps {
     style?: CSSProperties;
 }
 
-const VIEWS = [
-    { value: "activity", label: "Activity" },
-    { value: "following", label: "Following" },
-];
+/** The lists the bar offers: Team only where the Happy Agent keeps other people's tasks apart. */
+function viewSegments(teamUnread: number | undefined) {
+    return [
+        { value: "activity", label: "Activity" },
+        ...(teamUnread === undefined
+            ? []
+            : [
+                  {
+                      value: "team",
+                      label: "Team",
+                      ...(teamUnread > 0 ? { badge: String(teamUnread) } : {}),
+                  },
+              ]),
+        { value: "following", label: "Following" },
+    ];
+}
 
 const FILTERS = [
     { value: "all", label: "All" },
@@ -101,7 +121,8 @@ const FILTERS = [
  * fold into one entry per subject, which rises as it takes in more. An
  * artifact with a cover or a summary is drawn as a post, its summary under
  * the row and its cover across the card, and Highlights narrows the list to
- * artifacts and tasks.
+ * artifacts and tasks. Other people's tasks are kept out of it, in Team, where
+ * the Happy Agent tells them apart.
  *
  * Beside it, the places the feed gathers from, which the reader can mute,
  * follow again, or peek into without following.
@@ -111,6 +132,7 @@ const FILTERS = [
  */
 export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
     const feed = props.feed;
+    const list = props.view === "activity" || props.view === "team";
     const subtitle = feed.loading
         ? "Loading…"
         : props.unread > 0
@@ -144,10 +166,11 @@ export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
                 <SegmentedControl
                     aria-label="Show"
                     onChange={(value) => props.onViewChange(value as HappyAgentFeedView)}
-                    segments={VIEWS}
+                    segments={viewSegments(props.teamUnread)}
                     size="small"
                     value={props.view}
                 />
+                {/* Team holds only tasks, which every filter keeps. */}
                 {props.view === "activity" ? (
                     <SegmentedControl
                         aria-label="Filter"
@@ -158,7 +181,7 @@ export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
                     />
                 ) : null}
             </div>
-            {props.view === "activity" ? (
+            {list ? (
                 <FeedActivity {...props} />
             ) : props.peek ? (
                 <FeedPeek {...props} peek={props.peek} />
@@ -272,21 +295,28 @@ function FeedActivity(props: HappyAgentFeedPageProps) {
             <FeedNotice error={feed.error} title="Activity may be out of date" />
             <FeedEntryCards
                 empty={
-                    props.filter === "highlights"
+                    props.view === "team"
                         ? {
-                              loading: "Reading the highlights on this Happy Agent.",
-                              title: "No highlights yet",
+                              loading: "Reading what the team is working on.",
+                              title: "Nothing from the team yet",
                               description:
-                                  "Artifacts and new tasks appear here, with every change to them.",
+                                  "Tasks other people on this server start appear here, with every change to them.",
                           }
-                        : {
-                              loading: "Reading what happened on this Happy Agent.",
-                              title: "Nothing has happened yet",
-                              description:
-                                  "New tasks, bots, documents, todo lists, and artifacts appear here, with every change to them.",
-                          }
+                        : props.filter === "highlights"
+                          ? {
+                                loading: "Reading the highlights on this Happy Agent.",
+                                title: "No highlights yet",
+                                description:
+                                    "Artifacts and new tasks appear here, with every change to them.",
+                            }
+                          : {
+                                loading: "Reading what happened on this Happy Agent.",
+                                title: "Nothing has happened yet",
+                                description:
+                                    "New tasks, bots, documents, todo lists, and artifacts appear here, with every change to them.",
+                            }
                 }
-                label="Activity"
+                label={props.view === "team" ? "Team" : "Activity"}
                 list={feed}
                 {...(props.defaultExpanded ? { defaultExpanded: props.defaultExpanded } : {})}
                 loadingTitle="Loading activity…"

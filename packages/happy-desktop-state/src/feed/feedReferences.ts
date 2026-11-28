@@ -40,8 +40,12 @@ export interface HappyAgentFeedTodo {
     readonly deleted: boolean;
 }
 
-/** One todo, addressed within its list. */
+/**
+ * One todo, addressed within its list: a todo list Surface on an older Happy
+ * Agent, or a todo list artifact, which kept the Surface's id.
+ */
 export interface HappyAgentFeedTodoReference {
+    readonly list: "surface" | "artifact";
     readonly surfaceId: string;
     readonly todoId: string;
 }
@@ -85,7 +89,14 @@ export interface HappyAgentFeedReferencesStore {
 export interface HappyAgentFeedReferencesDeps {
     readonly client: Pick<
         HappyAgentClient,
-        "endpoint" | "getUsers" | "getAgent" | "listBots" | "getBot" | "getTodo" | "getProfile"
+        | "endpoint"
+        | "getUsers"
+        | "getAgent"
+        | "listBots"
+        | "getBot"
+        | "getTodo"
+        | "getArtifactTodo"
+        | "getProfile"
     >;
     readonly sync: HappyAgentSync;
 }
@@ -238,7 +249,11 @@ export function happyAgentFeedReferencesCreate(
                 signal,
                 () =>
                     readOrMissing(() =>
-                        client.getTodo(reference.surfaceId, reference.todoId, { signal }),
+                        reference.list === "artifact"
+                            ? client.getArtifactTodo(reference.surfaceId, reference.todoId, {
+                                  signal,
+                              })
+                            : client.getTodo(reference.surfaceId, reference.todoId, { signal }),
                     ),
                 noop,
             );
@@ -405,6 +420,7 @@ export function happyAgentFeedReferencesCreate(
                         break;
                     case "todo.updated": {
                         const key = feedTodoKey({
+                            list: "surface",
                             surfaceId: event.payload.surfaceId,
                             todoId: event.payload.todoId,
                         });

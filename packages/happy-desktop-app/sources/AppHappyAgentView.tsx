@@ -3846,7 +3846,11 @@ const feedUnreadStoreNone: HappyAgentFeedUnreadStore = {
     get: () => FEED_UNREAD_NONE,
     subscribe: SUBSCRIBE_NONE,
 };
-const FEED_UNREAD_NONE: HappyAgentFeedUnreadSnapshot = { availability: "unknown", unread: 0 };
+const FEED_UNREAD_NONE: HappyAgentFeedUnreadSnapshot = {
+    availability: "unknown",
+    unread: 0,
+    teamUnread: null,
+};
 
 /** How many todos a list holds open, headings aside, once it has been read. */
 function todoListActiveCount(store: HappyAgentTodoListStore | undefined): number | undefined {
