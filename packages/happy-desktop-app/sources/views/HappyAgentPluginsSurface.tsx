@@ -43,7 +43,9 @@ export function HappyAgentPluginsSurface(props: {
                     open: props.onExternalLinkOpen,
                 })
             }
+            onDefaultToolsChange={store.installationDefaultToolsUpdate}
             onDisconnect={store.installationDisconnect}
+            onEnabledChange={store.installationEnabledUpdate}
             onInstall={store.pluginInstall}
             onRemove={store.installationRemove}
             pluginId={props.pluginId}

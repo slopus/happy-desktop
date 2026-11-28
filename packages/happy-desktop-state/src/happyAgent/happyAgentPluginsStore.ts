@@ -108,7 +108,17 @@ export type HappyAgentPluginInstallationStatus =
     | "notConfigured"
     | "methodUnavailable";
 
-/** One installation of a plugin on the team. A plugin may be installed more than once. */
+/**
+ * What the agents in no zone get of an installation's tools; an agent in a
+ * zone gets what its zone lists instead.
+ */
+export type HappyAgentPluginDefaultTools =
+    /** Every tool, those the plugin adds later too. */
+    | { readonly kind: "all" }
+    /** Only the tools named, by the plugin's own names; none when empty. */
+    | { readonly kind: "listed"; readonly tools: readonly string[] };
+
+/** One installation of a plugin on the server. A plugin may be installed more than once. */
 export interface HappyAgentPluginInstallation {
     readonly id: string;
     readonly pluginId: string;
@@ -129,6 +139,16 @@ export interface HappyAgentPluginInstallation {
     readonly image: HappyAgentPluginImage | null;
     /** False for a plugin this server no longer offers; it cannot be changed or removed then. */
     readonly available: boolean;
+    /**
+     * The server-wide kill switch: off, no agent gets its tools, in a zone or
+     * in none, and its zone listings and defaults are kept for when it is on.
+     */
+    readonly enabled: boolean;
+    /**
+     * The server's default tools of it, for someone who manages plugins;
+     * `null` for anyone else, a feature, or a server that doesn't serve them.
+     */
+    readonly defaultTools: HappyAgentPluginDefaultTools | null;
 }
 
 export interface HappyAgentPluginsSnapshot {
@@ -191,6 +211,13 @@ export interface HappyAgentPluginsStore {
     ): Promise<void>;
     /** Forgets every secret of an installation, revoking each grant upstream where it can. */
     installationDisconnect(installationId: string): Promise<void>;
+    /** Turns an installation on or off for the whole server. */
+    installationEnabledUpdate(installationId: string, enabled: boolean): Promise<void>;
+    /** Sets which of an installation's tools the agents in no zone get. */
+    installationDefaultToolsUpdate(
+        installationId: string,
+        tools: HappyAgentPluginDefaultTools,
+    ): Promise<void>;
     [Symbol.dispose](): void;
 }
 
@@ -384,7 +411,56 @@ export function happyAgentPluginsStoreCreate(deps: {
             toolPrefix: textOrNull(entry.toolPrefix),
             image: imageRead(entry.image),
             available: entry.available !== false,
+            enabled: entry.enabled !== false,
+            defaultTools: null,
         };
+    };
+
+    /** An installation's server defaults, as `default-tools` answers them. */
+    const defaultToolsRead = (value: unknown): HappyAgentPluginDefaultTools | null => {
+        const defaults = recordOf(recordOf(value)?.defaults);
+        if (!defaults) return null;
+        if (defaults.allTools === true) return { kind: "all" };
+        return {
+            kind: "listed",
+            tools: listOf(defaults.tools).filter(
+                (tool): tool is string => typeof tool === "string",
+            ),
+        };
+    };
+
+    /**
+     * Reads the server defaults of each integration installation, for someone
+     * who manages plugins; one the server won't answer keeps none.
+     */
+    const defaultToolsReadAll = (
+        installations: readonly HappyAgentPluginInstallation[],
+    ): Promise<readonly HappyAgentPluginInstallation[]> =>
+        Promise.all(
+            installations.map(async (entry) => {
+                if (entry.kind === "feature" || !entry.available) return entry;
+                try {
+                    const defaultTools = defaultToolsRead(
+                        await deps.request("GET", `${installation(entry.id)}/default-tools`),
+                    );
+                    return defaultTools ? { ...entry, defaultTools } : entry;
+                } catch {
+                    return entry;
+                }
+            }),
+        );
+
+    /** Takes one installation the server answered a change with into the list. */
+    const installationAnswered = (id: string, change: Partial<HappyAgentPluginInstallation>) => {
+        const current = store.getState();
+        store.setState(
+            {
+                installations: current.installations.map((entry) =>
+                    entry.id === id ? { ...entry, ...change } : entry,
+                ),
+            },
+            false,
+        );
     };
 
     const schedule = (): void => {
@@ -403,6 +479,13 @@ export function happyAgentPluginsStoreCreate(deps: {
         ]);
         const manage = recordOf(installed)?.canManage === true;
         if (disposed) return;
+        const listed = listOf(recordOf(installed)?.installations).flatMap((entry) => {
+            const read = installationRead(entry);
+            return read ? [read] : [];
+        });
+        // The defaults need `mcp.manage`, which the list says the reader holds.
+        const installations = manage ? await defaultToolsReadAll(listed) : listed;
+        if (disposed) return;
         const current = store.getState();
         const { error: _cleared, ...rest } = current;
         store.setState(
@@ -419,13 +502,7 @@ export function happyAgentPluginsStoreCreate(deps: {
                         })
                         .sort(compareByName),
                 ),
-                installations: referencesPreserve(
-                    current.installations,
-                    listOf(recordOf(installed)?.installations).flatMap((entry) => {
-                        const read = installationRead(entry);
-                        return read ? [read] : [];
-                    }),
-                ),
+                installations: referencesPreserve(current.installations, installations),
                 customPlugins: referencesPreserve(
                     current.customPlugins,
                     listOf(recordOf(catalog)?.customPlugins)
@@ -572,6 +649,27 @@ export function happyAgentPluginsStoreCreate(deps: {
             write(async () => {
                 await deps.request("POST", `${installation(installationId)}/disconnect`, {});
             }),
+        installationEnabledUpdate: (installationId, enabled) =>
+            write(async () => {
+                const answer = await deps.request(
+                    "PUT",
+                    `${installation(installationId)}/enabled`,
+                    { enabled },
+                );
+                const read = installationRead(recordOf(answer)?.installation);
+                installationAnswered(installationId, { enabled: read ? read.enabled : enabled });
+            }),
+        installationDefaultToolsUpdate: (installationId, tools) =>
+            write(async () => {
+                const answer = await deps.request(
+                    "PUT",
+                    `${installation(installationId)}/default-tools`,
+                    tools.kind === "all" ? { allTools: true } : { tools: tools.tools },
+                );
+                installationAnswered(installationId, {
+                    defaultTools: defaultToolsRead(answer) ?? tools,
+                });
+            }),
         [Symbol.dispose]() {
             disposed = true;
             follow?.abort();
@@ -594,5 +692,8 @@ export const happyAgentPluginsStoreNone: HappyAgentPluginsStore = {
     installationConfigure: () => Promise.reject(new UserError("This server has no plugins.")),
     installationConnect: () => Promise.reject(new UserError("This server has no plugins.")),
     installationDisconnect: () => Promise.resolve(),
+    installationEnabledUpdate: () => Promise.reject(new UserError("This server has no plugins.")),
+    installationDefaultToolsUpdate: () =>
+        Promise.reject(new UserError("This server has no plugins.")),
     [Symbol.dispose]: () => undefined,
 };

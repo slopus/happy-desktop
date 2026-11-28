@@ -394,6 +394,49 @@
     margin-inline-start: auto;
 }
 
+/* Said beside the status of an installation switched off for the whole server. */
+.happy-agent-plugin-card__off {
+    flex: none;
+    color: var(--text-destructive);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+/* The kill switch and the default tools, each under a divider of its own. */
+.happy-agent-plugin-card__part {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-agent-plugin-card__part .happy-agent-plugins__note {
+    padding-inline: 0;
+}
+
+.happy-agent-plugin-card__part .happy-agent-plugin__tools {
+    padding: 0;
+}
+
+.happy-agent-plugin-card__part-title {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-agent-plugin-card__tool {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.happy-agent-plugin-card__tool > .happy-agent-plugin__tool {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
 .happy-agent-plugin-setup {
     display: flex;
     flex-direction: column;

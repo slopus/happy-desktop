@@ -128,6 +128,9 @@ function installationsProject(
                 toolPrefix: null,
                 image: null,
                 available: true,
+                // A machine's plugins have no server-wide switch or zone defaults.
+                enabled: true,
+                defaultTools: null,
             };
         });
 }
@@ -310,6 +313,10 @@ export function happyAgentDaemonPluginsStoreCreate(
         installationConfigure: () => Promise.reject(new UserError(NO_SIGN_IN)),
         installationConnect: () => Promise.reject(new UserError(NO_SIGN_IN)),
         installationDisconnect: () => Promise.reject(new UserError(NO_SIGN_IN)),
+        installationEnabledUpdate: () =>
+            Promise.reject(new UserError("A machine's plugins have no server-wide switch.")),
+        installationDefaultToolsUpdate: () =>
+            Promise.reject(new UserError("A machine's plugins have no default tools.")),
         [Symbol.dispose]() {
             disposed = true;
             stop();

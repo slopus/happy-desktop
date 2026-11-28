@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from "react";
 import type {
     HappyAgentPlugin,
     HappyAgentPluginAuthMethod,
+    HappyAgentPluginDefaultTools,
     HappyAgentPluginInstallation,
     HappyAgentPluginsSnapshot,
 } from "happy-desktop-state";
@@ -13,6 +14,7 @@ import { ModalOverlay } from "../../ModalOverlay";
 import { ScrollArea } from "../../Scrollbar";
 import { SecretValueField } from "../../SecretValueField";
 import { SegmentedControl } from "../../SegmentedControl";
+import { Switch } from "../../Switch";
 import { TextField } from "../../TextField";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
@@ -49,6 +51,13 @@ export interface HappyAgentPluginPageProps {
     /** Starts an OAuth sign-in in the person's browser. */
     onConnect: (installationId: string, methodId: string) => Promise<unknown>;
     onDisconnect: (installationId: string) => Promise<unknown>;
+    /** Turns an installation on or off for the whole server; absent where there is no such switch. */
+    onEnabledChange?: (installationId: string, enabled: boolean) => Promise<unknown>;
+    /** Sets the tools agents in no zone get of an installation. */
+    onDefaultToolsChange?: (
+        installationId: string,
+        tools: HappyAgentPluginDefaultTools,
+    ) => Promise<unknown>;
     /**
      * Drawn inside a page that already has the header and the scrolling, such
      * as Settings: just the content, with no header or scrollport of its own.
@@ -153,6 +162,12 @@ export function HappyAgentPluginPage(props: HappyAgentPluginPageProps) {
                                         onConfigure={props.onConfigure}
                                         onConnect={props.onConnect}
                                         onDisconnect={props.onDisconnect}
+                                        {...(props.onEnabledChange
+                                            ? { onEnabledChange: props.onEnabledChange }
+                                            : {})}
+                                        {...(props.onDefaultToolsChange
+                                            ? { onDefaultToolsChange: props.onDefaultToolsChange }
+                                            : {})}
                                         onRemove={props.onRemove}
                                         plugin={plugin}
                                     />
@@ -226,6 +241,8 @@ function InstallationCard(props: {
     readonly onConfigure: HappyAgentPluginPageProps["onConfigure"];
     readonly onConnect: HappyAgentPluginPageProps["onConnect"];
     readonly onDisconnect: HappyAgentPluginPageProps["onDisconnect"];
+    readonly onEnabledChange?: HappyAgentPluginPageProps["onEnabledChange"];
+    readonly onDefaultToolsChange?: HappyAgentPluginPageProps["onDefaultToolsChange"];
 }) {
     const installation = props.installation;
     // A feature installation is the reader's own and has no sign-in to set up.
@@ -247,6 +264,9 @@ function InstallationCard(props: {
                     {pluginInstallationTitle(installation)}
                 </span>
                 <PluginInstallationStatus installation={installation} />
+                {installation.enabled ? null : (
+                    <span className="happy-agent-plugin-card__off">Off on this server</span>
+                )}
                 {manage ? (
                     <span className="happy-agent-plugin-card__actions">
                         {signedIn ? (
@@ -320,7 +340,115 @@ function InstallationCard(props: {
                     onConnect={props.onConnect}
                 />
             ) : null}
+            {props.manage && !feature && installation.available && props.onEnabledChange ? (
+                <InstallationSwitch
+                    installation={installation}
+                    onEnabledChange={props.onEnabledChange}
+                />
+            ) : null}
+            {props.manage &&
+            !feature &&
+            installation.available &&
+            installation.defaultTools &&
+            props.plugin &&
+            props.plugin.tools.length > 0 &&
+            props.onDefaultToolsChange ? (
+                <InstallationDefaultTools
+                    defaultTools={installation.defaultTools}
+                    installation={installation}
+                    onChange={props.onDefaultToolsChange}
+                    tools={props.plugin.tools}
+                />
+            ) : null}
         </article>
+    );
+}
+
+/** The server-wide kill switch of one installation. */
+function InstallationSwitch(props: {
+    readonly installation: HappyAgentPluginInstallation;
+    readonly onEnabledChange: NonNullable<HappyAgentPluginPageProps["onEnabledChange"]>;
+}) {
+    const act = usePluginAct();
+    const installation = props.installation;
+    return (
+        <div className="happy-agent-plugin-card__part">
+            <Switch
+                checked={installation.enabled}
+                description="The server-wide kill switch. Off, no agent gets its tools, in a zone or in none; its zone listings and defaults are kept for when it is on again."
+                disabled={act.pending}
+                label="On for this server"
+                onChange={(enabled) =>
+                    void act.run(() => props.onEnabledChange(installation.id, enabled))
+                }
+                size="small"
+            />
+            {act.error ? <p className="happy-agent-plugin__error">{act.error}</p> : null}
+        </div>
+    );
+}
+
+/**
+ * Which tools of one installation the agents in no zone get: every tool,
+ * those added later too, or the ones switched on. Each change is saved at once.
+ */
+function InstallationDefaultTools(props: {
+    readonly installation: HappyAgentPluginInstallation;
+    readonly defaultTools: HappyAgentPluginDefaultTools;
+    readonly tools: HappyAgentPlugin["tools"];
+    readonly onChange: NonNullable<HappyAgentPluginPageProps["onDefaultToolsChange"]>;
+}) {
+    const act = usePluginAct();
+    const all = props.defaultTools.kind === "all";
+    const listed = props.defaultTools.kind === "listed" ? props.defaultTools.tools : [];
+    const change = (tools: HappyAgentPluginDefaultTools): void =>
+        void act.run(() => props.onChange(props.installation.id, tools));
+    return (
+        <div className="happy-agent-plugin-card__part">
+            <span className="happy-agent-plugin-card__part-title">Agents in no zone</span>
+            <p className="happy-agent-plugins__note">
+                The tools an agent in no zone gets of it. An agent in a zone gets what its zone
+                lists instead.
+            </p>
+            <Switch
+                checked={all}
+                disabled={act.pending}
+                label="Every tool, those added later too"
+                onChange={(on) =>
+                    change(
+                        on
+                            ? { kind: "all" }
+                            : { kind: "listed", tools: props.tools.map((tool) => tool.name) },
+                    )
+                }
+                size="small"
+            />
+            <ul className="happy-agent-plugin__tools">
+                {props.tools.map((tool) => (
+                    <li className="happy-agent-plugin-card__tool" key={tool.name}>
+                        <span className="happy-agent-plugin__tool">
+                            <code className="happy-agent-plugin__tool-name">{tool.name}</code>
+                            <span className="happy-agent-plugin__tool-summary">{tool.summary}</span>
+                        </span>
+                        <Switch
+                            aria-label={tool.name}
+                            checked={all || listed.includes(tool.name)}
+                            disabled={act.pending || all}
+                            onChange={(on) =>
+                                change({
+                                    kind: "listed",
+                                    tools: on
+                                        ? [...listed, tool.name]
+                                        : listed.filter((name) => name !== tool.name),
+                                })
+                            }
+                            size="small"
+                        />
+                    </li>
+                ))}
+            </ul>
+            {act.error ? <p className="happy-agent-plugin__error">{act.error}</p> : null}
+        </div>
     );
 }
 

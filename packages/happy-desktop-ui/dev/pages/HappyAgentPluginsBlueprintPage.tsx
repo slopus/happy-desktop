@@ -93,6 +93,8 @@ const githubActive: HappyAgentPluginInstallation = {
     toolPrefix: "plugin_github_",
     image: null,
     available: true,
+    enabled: true,
+    defaultTools: { kind: "listed", tools: ["list_issues", "comment"] },
 };
 
 const githubSecond: HappyAgentPluginInstallation = {
@@ -103,6 +105,9 @@ const githubSecond: HappyAgentPluginInstallation = {
     status: "notConfigured",
     authMethod: null,
     toolPrefix: "plugin_github_2_",
+    // Switched off for the whole server; its defaults are kept for when it is on.
+    enabled: false,
+    defaultTools: { kind: "all" },
 };
 
 const retired: HappyAgentPluginInstallation = {
@@ -118,6 +123,8 @@ const retired: HappyAgentPluginInstallation = {
     toolPrefix: "plugin_jira_",
     image: null,
     available: false,
+    enabled: true,
+    defaultTools: null,
 };
 
 /* A feature plugin: the reader's own Pipelines, installed by everyone until they uninstall it. */
@@ -157,6 +164,8 @@ const pipelinesInstalled: HappyAgentPluginInstallation = {
     toolPrefix: "",
     image: null,
     available: true,
+    enabled: true,
+    defaultTools: null,
 };
 
 /** A member who manages nothing, with Pipelines installed, as everyone starts. */
@@ -247,6 +256,8 @@ const daemonInstallation = (
     toolPrefix: null,
     image: null,
     available: true,
+    enabled: true,
+    defaultTools: null,
 });
 
 const daemon: HappyAgentPluginsSnapshot = {
@@ -349,7 +360,9 @@ const detailHandlers = {
               }
             : undefined,
     onConnect: settle,
+    onDefaultToolsChange: settle,
     onDisconnect: settle,
+    onEnabledChange: settle,
     onInstall: settle,
     onRemove: settle,
 };
@@ -408,6 +421,15 @@ export function HappyAgentPluginsBlueprintPage() {
                 number="04"
                 screen="04-plugin-1100x760"
                 window={WINDOW}
+            >
+                <HappyAgentPluginPage {...detailHandlers} pluginId="github" plugins={manager} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The whole page for a manager: each installation's server-wide kill switch, and the tools agents in no zone get of it. The second installation is off on this server, its defaults kept for when it is on."
+                label="Plugin, switches and default tools"
+                number="04b"
+                screen="04b-plugin-defaults-1100x1400"
+                window={{ width: 1100, height: 1400 }}
             >
                 <HappyAgentPluginPage {...detailHandlers} pluginId="github" plugins={manager} />
             </FullScreenSpecimen>
