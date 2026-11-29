@@ -133,6 +133,8 @@
     max-width: var(--happy-content-measure);
     margin-inline: auto;
     padding: 8px var(--happy-content-gutter) 48px;
+    /* The column's width, which a page's narrow layout answers to. */
+    container: happy-agent-settings-content / inline-size;
 }
 
 .happy-agent-settings__section {
@@ -782,11 +784,29 @@
 
 /* ---- Members ------------------------------------------------------------- */
 
-/* The page's sections, spaced as the settings column spaces any page's. */
+/* The page's sections, spaced as the settings column spaces any page's. It is
+   the width its narrow layout answers to, a phone's or a narrow window's. */
 .happy-agent-members {
     display: flex;
     flex-direction: column;
-    gap: 28px;
+    gap: 16px;
+    container: happy-agent-members / inline-size;
+}
+
+/* The section's words, and the Invites button level with them at its end. */
+.happy-agent-members__heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.happy-agent-members__title {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.happy-agent-members__invites {
+    gap: 6px;
 }
 
 .happy-agent-members__list {
@@ -794,15 +814,38 @@
     flex-direction: column;
 }
 
+/* One person, or one invite: a 56px row whose whole width is the control when
+   it opens something. */
 .happy-agent-members__row,
 .happy-agent-members__notice {
     box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 52px;
-    padding: 8px 0;
+    width: 100%;
+    min-height: 56px;
+    margin: 0;
+    padding: 10px 0;
+    border: 0;
     border-bottom: 1px solid var(--divider);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+}
+
+button.happy-agent-members__row {
+    cursor: pointer;
+}
+
+button.happy-agent-members__row:hover .happy-agent-members__name {
+    text-decoration: underline;
+}
+
+button.happy-agent-members__row:focus-visible {
+    border-radius: var(--happy-radius-sm);
+    outline: 2px solid var(--text-link);
+    outline-offset: -2px;
 }
 
 .happy-agent-members__text {
@@ -817,31 +860,21 @@
     overflow: hidden;
     color: var(--text);
     font-size: 13px;
+    font-weight: 600;
     line-height: 18px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-/* A name that opens the member's profile reads as the name, and underlines on hover. */
-.happy-agent-members__profile {
-    align-self: flex-start;
-    max-width: 100%;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    font-family: inherit;
-    text-align: start;
-    cursor: pointer;
-}
-
-.happy-agent-members__profile:hover {
-    text-decoration: underline;
-}
-
-.happy-agent-members__profile:focus-visible {
-    border-radius: var(--happy-radius-sm);
-    outline: 2px solid var(--text-link);
-    outline-offset: 1px;
+/* The chevron's slot, held whether it shows a chevron, a spinner or nothing. */
+.happy-agent-members__trailing {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: var(--text-secondary);
 }
 
 .happy-agent-members__meta,
@@ -861,25 +894,22 @@
     white-space: nowrap;
 }
 
-/* Someone's teams are the server's own names: one line, cut short beside the name. */
 .happy-agent-members__row > .happy-agent-members__role {
-    flex: 0 1 auto;
-    max-width: 40%;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex: none;
     white-space: nowrap;
 }
 
 .happy-agent-members__refused {
     display: -webkit-box;
     overflow: hidden;
-    font-size: 13px;
-    line-height: 18px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
 }
 
+.happy-agent-members__meta [data-tone="danger"],
 .happy-agent-members__meta[data-tone="danger"],
 .happy-agent-members__name[data-tone="danger"],
 .happy-agent-members__role[data-tone="danger"],
@@ -889,26 +919,23 @@
 
 /* One height whatever the notice says, so the invite list below never moves. */
 .happy-agent-members__notice {
-    height: 52px;
-}
-
-/* In a narrow window the two buttons take a line of their own under the address. */
-.happy-agent-members__invite {
-    flex-wrap: wrap;
-    row-gap: 8px;
+    height: 56px;
 }
 
 .happy-agent-members__email {
     display: flex;
     flex: 1 1 0%;
-    min-width: 160px;
+    min-width: 0;
 }
 
-.happy-agent-members__actions {
+.happy-agent-members__leave {
     display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 0;
+}
+
+.happy-agent-members__dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
 }
 
 .happy-agent-members__confirm {
@@ -922,6 +949,129 @@
     color: var(--text-secondary);
     font-size: 13px;
     line-height: 18px;
+}
+
+/* ---- Invites ------------------------------------------------------------- */
+
+/* The invites dialog's body: the form, its notice, then the invites. It is
+   the width its narrow layout answers to. */
+.happy-agent-invites {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    container: happy-agent-invites / inline-size;
+}
+
+.happy-agent-invites__form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.happy-agent-invites__send,
+.happy-agent-invites__grant {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.happy-agent-invites__joins {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-invites__joins strong {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.happy-agent-invites__section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.happy-agent-invites__heading {
+    margin: 0;
+    color: var(--groupped-section-title);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-agent-invites__rows {
+    display: flex;
+    flex-direction: column;
+}
+
+.happy-agent-invites__rows > .happy-agent-members__row:last-child {
+    border-bottom: 0;
+}
+
+.happy-agent-invites__none {
+    padding: 8px 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+/*
+ * A phone, or a window as narrow as one: the email field takes a line of its
+ * own over Send invite, and every button the page and its dialogs hold is a
+ * 44px touch target. Touch screens of any width get the same targets.
+ */
+@container happy-agent-invites (max-width: 359px) {
+    .happy-agent-invites__send {
+        flex-wrap: wrap;
+    }
+
+    /* An invite's words take the whole line, and its actions a line under them
+       at the end, so a phone keeps the address whole. */
+    .happy-agent-invites__rows > [data-status="pending"] {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        row-gap: 4px;
+    }
+
+    .happy-agent-invites__rows > [data-status="pending"] > .happy-agent-members__text {
+        flex-basis: 100%;
+    }
+
+    .happy-agent-invites__send > .happy-agent-members__email {
+        flex-basis: 100%;
+    }
+
+    .happy-agent-invites__send > .happy-button {
+        flex: 1 1 auto;
+    }
+}
+
+@container happy-modal-overlay (max-width: 599px) {
+    .happy-agent-invites .happy-button,
+    .happy-agent-members__dialog .happy-button,
+    .happy-modal__footer .happy-button {
+        min-height: 44px;
+    }
+}
+
+@container happy-agent-members (max-width: 599px) {
+    .happy-agent-members .happy-button {
+        min-height: 44px;
+    }
+}
+
+@media (pointer: coarse) {
+    .happy-agent-members .happy-button,
+    .happy-agent-invites .happy-button,
+    .happy-agent-members__dialog .happy-button {
+        min-height: 44px;
+    }
 }
 
 /* ---- Credential import -------------------------------------------------- */
@@ -2289,4 +2439,17 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     user-select: text;
+}
+
+/* One settings page alone, without the category column: the header band over
+   its scrolling body, filling whatever holds it. */
+.happy-agent-settings__page {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    background: var(--groupped-background);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
 }

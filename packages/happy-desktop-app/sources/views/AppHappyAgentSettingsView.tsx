@@ -1989,6 +1989,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             id: member.id,
                             ...(member.userId === null ? {} : { userId: member.userId }),
                             name: member.name ?? "Someone who hasn't signed in yet",
+                            ...(member.photo ? { imageUrl: member.photo.url } : {}),
                             teams: member.teams,
                             owner: member.owner,
                             ...ownerLockedOf(members, member),

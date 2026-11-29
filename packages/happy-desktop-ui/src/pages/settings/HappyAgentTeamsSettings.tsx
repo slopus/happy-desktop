@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -954,121 +954,103 @@ export interface HappyAgentTeamChoiceRow {
     readonly locked?: string;
 }
 
-export interface HappyAgentTeamsChoiceDialogProps {
-    /** "Teams for Ana Lima", or "Invite into". */
-    readonly title: string;
+export interface HappyAgentTeamsChoiceFieldsProps {
     readonly teams: readonly HappyAgentTeamChoiceRow[];
-    /** The custom teams chosen when the modal opens. */
-    readonly initialTeams: readonly string[];
-    /** Whether the owner flag is set when the modal opens. */
-    readonly initialOwner: boolean;
+    /** The custom teams chosen. */
+    readonly chosen: readonly string[];
+    /** Whether the owner flag is set. */
+    readonly owner: boolean;
     /** Why the reader can't change the owner flag here; absent when they can. */
     readonly ownerLocked?: string;
-    /** What Save says, such as "Save" or "Use these". */
-    readonly confirm: string;
-    onSave: (teams: readonly string[], owner: boolean) => void;
-    onClose: () => void;
+    /** Holds every control while a change is on its way. */
+    readonly disabled?: boolean;
+    onChosenChange: (teams: readonly string[]) => void;
+    onOwnerChange: (owner: boolean) => void;
 }
 
 /**
- * Picks the custom teams someone is in, and whether they are an owner: for
- * a person on the server, or for whoever joins with an invite. Everyone is
- * in Members, so it isn't offered. The choice is the modal's own until Save.
+ * The custom teams someone is in, and whether they are an owner: for a
+ * person on the server, or for whoever joins with an invite. Everyone is in
+ * Members, so it isn't offered. The dialog holding it keeps the choice.
  */
-export function HappyAgentTeamsChoiceDialog(props: HappyAgentTeamsChoiceDialogProps) {
-    const [teams, setTeams] = useState<readonly string[]>(props.initialTeams);
-    const [owner, setOwner] = useState(props.initialOwner);
+export function HappyAgentTeamsChoiceFields(props: HappyAgentTeamsChoiceFieldsProps) {
     const toggle = (id: string): void =>
-        setTeams(teams.includes(id) ? teams.filter((entry) => entry !== id) : [...teams, id]);
+        props.onChosenChange(
+            props.chosen.includes(id)
+                ? props.chosen.filter((entry) => entry !== id)
+                : [...props.chosen, id],
+        );
     return (
-        <ModalOverlay onDismiss={props.onClose}>
-            <Modal
-                footer={
-                    <>
-                        <Button onClick={props.onClose} variant="ghost">
-                            Cancel
-                        </Button>
-                        <Button onClick={() => props.onSave(teams, owner)}>{props.confirm}</Button>
-                    </>
-                }
-                onClose={props.onClose}
-                size="medium"
-                title={props.title}
+        <Box className="happy-agent-zones__form" data-happy-desktop-ui="teams-choice">
+            <Box className="happy-agent-zones__toggle">
+                <span className="happy-agent-zones__text">
+                    <span className="happy-agent-zones__field-label">Owner</span>
+                    <span className="happy-agent-zones__note">
+                        {props.ownerLocked ??
+                            "Owners hold every permission and manage the server itself."}
+                    </span>
+                </span>
+                <Switch
+                    aria-label="Owner"
+                    checked={props.owner}
+                    disabled={props.disabled === true || props.ownerLocked !== undefined}
+                    onChange={props.onOwnerChange}
+                />
+            </Box>
+            <HappyAgentTeamField
+                hint="Everyone is in Members, which needs no choosing."
+                label="Teams"
             >
-                <Box className="happy-agent-zones__form" data-happy-desktop-ui="teams-choice">
-                    <Box className="happy-agent-zones__toggle">
-                        <span className="happy-agent-zones__text">
-                            <span className="happy-agent-zones__field-label">Owner</span>
-                            <span className="happy-agent-zones__note">
-                                {props.ownerLocked ??
-                                    "Owners hold every permission and manage the server itself."}
-                            </span>
-                        </span>
-                        <Switch
-                            aria-label="Owner"
-                            checked={owner}
-                            disabled={props.ownerLocked !== undefined}
-                            onChange={setOwner}
-                        />
+                {props.teams.length === 0 ? (
+                    <Box className="happy-agent-zones__none">
+                        This server has no teams of its own yet.
                     </Box>
-                    <HappyAgentTeamField
-                        hint="Everyone is in Members, which needs no choosing."
-                        label="Teams"
-                    >
-                        {props.teams.length === 0 ? (
-                            <Box className="happy-agent-zones__none">
-                                This server has no teams of its own yet.
-                            </Box>
-                        ) : (
-                            <Box className="happy-agent-zones__picks">
-                                {props.teams.map((team) => {
-                                    const picked = teams.includes(team.id);
-                                    const locked = team.locked !== undefined;
-                                    return (
-                                        <Box
-                                            className="happy-agent-zones__pick"
-                                            data-happy-desktop-ui="teams-choice-row"
-                                            data-picked={picked ? "" : undefined}
-                                            key={team.id}
-                                        >
-                                            <Checkbox
-                                                aria-label={team.name}
-                                                checked={picked}
-                                                disabled={locked}
-                                                onChange={() => toggle(team.id)}
-                                            />
-                                            <button
-                                                className="happy-agent-zones__pick-label"
-                                                disabled={locked}
-                                                onClick={() => toggle(team.id)}
-                                                tabIndex={-1}
-                                                type="button"
-                                            >
-                                                <HappyAgentTeamMark
-                                                    color={team.color}
-                                                    {...(team.imageUrl
-                                                        ? { imageUrl: team.imageUrl }
-                                                        : {})}
-                                                />
-                                                <span className="happy-agent-zones__text">
-                                                    <span className="happy-agent-zones__name">
-                                                        {team.name}
-                                                    </span>
-                                                    {team.locked || team.detail ? (
-                                                        <span className="happy-agent-zones__meta">
-                                                            {team.locked ?? team.detail}
-                                                        </span>
-                                                    ) : null}
+                ) : (
+                    <Box className="happy-agent-zones__picks">
+                        {props.teams.map((team) => {
+                            const picked = props.chosen.includes(team.id);
+                            const locked = props.disabled === true || team.locked !== undefined;
+                            return (
+                                <Box
+                                    className="happy-agent-zones__pick"
+                                    data-happy-desktop-ui="teams-choice-row"
+                                    data-picked={picked ? "" : undefined}
+                                    key={team.id}
+                                >
+                                    <Checkbox
+                                        aria-label={team.name}
+                                        checked={picked}
+                                        disabled={locked}
+                                        onChange={() => toggle(team.id)}
+                                    />
+                                    <button
+                                        className="happy-agent-zones__pick-label"
+                                        disabled={locked}
+                                        onClick={() => toggle(team.id)}
+                                        tabIndex={-1}
+                                        type="button"
+                                    >
+                                        <HappyAgentTeamMark
+                                            color={team.color}
+                                            {...(team.imageUrl ? { imageUrl: team.imageUrl } : {})}
+                                        />
+                                        <span className="happy-agent-zones__text">
+                                            <span className="happy-agent-zones__name">
+                                                {team.name}
+                                            </span>
+                                            {team.locked || team.detail ? (
+                                                <span className="happy-agent-zones__meta">
+                                                    {team.locked ?? team.detail}
                                                 </span>
-                                            </button>
-                                        </Box>
-                                    );
-                                })}
-                            </Box>
-                        )}
-                    </HappyAgentTeamField>
-                </Box>
-            </Modal>
-        </ModalOverlay>
+                                            ) : null}
+                                        </span>
+                                    </button>
+                                </Box>
+                            );
+                        })}
+                    </Box>
+                )}
+            </HappyAgentTeamField>
+        </Box>
     );
 }
