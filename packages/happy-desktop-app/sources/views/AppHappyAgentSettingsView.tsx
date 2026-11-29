@@ -2020,15 +2020,13 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         onTeamsChange={(memberId, teams, owner) => {
                             const member = members.members.find((entry) => entry.id === memberId);
                             if (!member) return;
-                            if (
+                            const teamsChanged =
                                 teams.length !== member.teams.length ||
-                                teams.some((id) => !member.teams.includes(id))
-                            ) {
-                                membersShown.memberTeamsUpdate(memberId, teams);
-                            }
-                            if (owner !== member.owner) {
-                                membersShown.memberOwnerUpdate(memberId, owner);
-                            }
+                                teams.some((id) => !member.teams.includes(id));
+                            membersShown.memberUpdate(memberId, {
+                                ...(teamsChanged ? { teams } : {}),
+                                ...(owner === member.owner ? {} : { owner }),
+                            });
                         }}
                         manageTeams={members.manageTeams}
                         owner={members.owner}
