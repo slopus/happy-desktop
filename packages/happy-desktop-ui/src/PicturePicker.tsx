@@ -47,6 +47,11 @@ export interface PicturePickerProps {
     /** A picked picture being cropped. */
     readonly crop?: ProfilePhotoCropSource;
     readonly "data-testid"?: string;
+    /**
+     * Takes the shown picture away. Offered in `column` layout while there is
+     * one, on the line the drop hint otherwise holds, so nothing moves.
+     */
+    onRemove?(): void;
     /** The reader picked or dropped a file to crop. */
     onChoose(file: File): void;
     onCropCancel(): void;
@@ -138,11 +143,22 @@ export function PicturePicker(props: PicturePickerProps) {
                         >
                             {action}
                         </Button>
-                        <p className="happy-picture-picker__hint" aria-hidden="true">
-                            {drop.dropping
-                                ? `Drop to use this ${props.noun}`
-                                : `or drag a ${props.noun} here`}
-                        </p>
+                        {props.onRemove && props.pictureUrl && !drop.dropping ? (
+                            <button
+                                className="happy-picture-picker__hint happy-picture-picker__remove"
+                                disabled={busy}
+                                onClick={props.onRemove}
+                                type="button"
+                            >
+                                {`Remove ${props.noun}`}
+                            </button>
+                        ) : (
+                            <p className="happy-picture-picker__hint" aria-hidden="true">
+                                {drop.dropping
+                                    ? `Drop to use this ${props.noun}`
+                                    : `or drag a ${props.noun} here`}
+                            </p>
+                        )}
                     </>
                 ) : null}
                 <input

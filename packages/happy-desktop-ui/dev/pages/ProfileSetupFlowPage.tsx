@@ -10,6 +10,8 @@ const WINDOW = { height: 760, width: 1100 } as const;
 const noop = () => undefined;
 
 const photoUrl = new URL("../assets/profile-photo.webp", import.meta.url).href;
+/** The ThumbHash of `profile-photo.webp`. */
+const photoThumbhash = "HfkJRw53iVdwioiHeYZot3iIiAK3CHIJ";
 
 type Specimen = {
     readonly label: string;
@@ -27,6 +29,21 @@ const specimens: readonly Specimen[] = [
         label: "Prefilled",
         detail: "the name the Happy account sign-in suggested, ready to confirm",
         props: { name: "Steve Korshakov" },
+    },
+    {
+        label: "Suggested photo",
+        detail: "the photo from the sign-in, worn until the reader removes or replaces it",
+        props: {
+            name: "Steve Korshakov",
+            photoUrl,
+            photoThumbhash,
+            onPhotoRemove: noop,
+        },
+    },
+    {
+        label: "Suggested loading",
+        detail: "the suggested photo's ThumbHash while its bytes are read",
+        props: { name: "Steve Korshakov", photoThumbhash, onPhotoRemove: noop },
     },
     {
         label: "Photo chosen",

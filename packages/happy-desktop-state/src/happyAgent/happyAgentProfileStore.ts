@@ -27,6 +27,11 @@ export interface HappyAgentProfile {
      * profile step, and keeps nothing until the first save.
      */
     readonly unsaved?: true;
+    /**
+     * The photo the server offers from the person's sign-in, while none is
+     * stored; saving the profile with `suggestedPhotoUse` makes it theirs.
+     */
+    readonly suggestedPhoto?: HappyAgentProfilePhoto;
 }
 
 /**
@@ -54,7 +59,11 @@ export interface HappyAgentProfileActions {
     profileSave(input: {
         readonly email: string;
         readonly name: string;
+        /** Stores the suggested photo along with the name. */
+        readonly suggestedPhotoUse?: boolean;
     }): Promise<HappyAgentProfile>;
+    /** Stores the suggested photo as the person's photo; the source reports the profile that results. */
+    suggestedPhotoUse(): Promise<void>;
     /** Replaces the stored photo; the source reports the profile that results. */
     photoUpload(image: HappyAgentAvatarImage): Promise<void>;
     /** Removes the stored photo; the source reports the profile that results. */
@@ -100,6 +109,12 @@ export interface HappyAgentProfileSnapshot {
      * after the name.
      */
     readonly photoStaged?: { readonly imageUrl: string };
+    /**
+     * The photo the person's sign-in offers, worn in place of none: present
+     * while no photo is stored or staged and the reader has not removed it.
+     * Nothing is stored until they continue with it.
+     */
+    readonly suggestedPhoto?: HappyAgentProfilePhoto;
 }
 
 /** The picture being cropped, as a surface draws it. */
@@ -125,6 +140,12 @@ export interface HappyAgentProfileStore {
     /** Closes the crop without sending anything. */
     photoCropCancel(): void;
     photoRemove(): Promise<void>;
+    /** Stores the suggested photo as the person's own. */
+    suggestedPhotoSave(): Promise<void>;
+    /** Declines the suggested photo: the person wears none until they pick one. */
+    suggestedPhotoRemove(): void;
+    /** Drops the photo held for a profile not yet created. */
+    photoStagedRemove(): void;
     /**
      * Opens a picked file for cropping into the photo a profile being created
      * will wear; confirming the crop holds it in `photoStaged` instead of sending it.
@@ -132,8 +153,9 @@ export interface HappyAgentProfileStore {
     photoStageChoose(file: Blob): Promise<void>;
     /**
      * A team member's first save: the name, with the email only if one is
-     * known, then the staged photo. A photo that does not arrive never undoes
-     * the name; it says so in `photoError`.
+     * known, and the suggested photo while it is worn; then the staged
+     * photo. A photo that does not arrive never undoes the name; it says so
+     * in `photoError`.
      */
     profileCreate(): Promise<void>;
     [Symbol.dispose](): void;
@@ -184,6 +206,8 @@ export function happyAgentProfileStoreCreate(
     let cropPurpose: "upload" | "stage" = "upload";
     /** The encoded crop behind `photoStaged`, and the local address it is shown from. */
     let staged: { readonly image: Blob; readonly imageUrl: string } | undefined;
+    /** The reader picked or removed a photo, so the suggested one is not worn. */
+    let suggestionDeclined = false;
 
     const cropClose = (): void => {
         cropSource?.close();
@@ -193,6 +217,25 @@ export function happyAgentProfileStoreCreate(
     const stagedClear = (): void => {
         if (staged) URL.revokeObjectURL(staged.imageUrl);
         staged = undefined;
+    };
+
+    /** The suggested photo while it is worn, keeping the one shown when nothing changed. */
+    const suggestionOf = (
+        profile: HappyAgentProfile | undefined,
+        shown: HappyAgentProfilePhoto | undefined,
+    ): HappyAgentProfilePhoto | undefined => {
+        const next =
+            suggestionDeclined || staged !== undefined || profile?.photo !== undefined
+                ? undefined
+                : profile?.suggestedPhoto;
+        return photoEqual(shown, next) ? shown : next;
+    };
+
+    const suggestionDecline = (): void => {
+        suggestionDeclined = true;
+        const current = store.getState();
+        if (current.suggestedPhoto !== undefined)
+            store.setState({ ...current, suggestedPhoto: undefined });
     };
 
     const dirtyAgainst = (
@@ -213,6 +256,7 @@ export function happyAgentProfileStoreCreate(
         const dirty = dirtyAgainst(profile, fields);
         const saved = profile !== undefined && profile.name !== "" && profile.unsaved !== true;
         const photo = photoEqual(current.photo, profile?.photo) ? current.photo : profile?.photo;
+        const suggestedPhoto = suggestionOf(profile, current.suggestedPhoto);
         if (
             fields.email === current.email &&
             fields.name === current.name &&
@@ -221,7 +265,8 @@ export function happyAgentProfileStoreCreate(
             profile?.userId === current.userId &&
             current.loading === false &&
             current.error === undefined &&
-            current.photo === photo
+            current.photo === photo &&
+            current.suggestedPhoto === suggestedPhoto
         )
             return;
         store.setState({
@@ -233,6 +278,7 @@ export function happyAgentProfileStoreCreate(
             loading: false,
             error: undefined,
             photo,
+            suggestedPhoto,
         });
     };
 
@@ -335,12 +381,15 @@ export function happyAgentProfileStoreCreate(
         if (disposed) return;
         stagedClear();
         staged = { image, imageUrl: URL.createObjectURL(image) };
+        // A photo of the reader's own is never swapped for the suggested one.
+        suggestionDeclined = true;
         if (cropSource === source) cropClose();
         store.setState({
             ...store.getState(),
             photoCrop: undefined,
             photoError: undefined,
             photoStaged: { imageUrl: staged.imageUrl },
+            suggestedPhoto: undefined,
         });
     };
 
@@ -478,6 +527,25 @@ export function happyAgentProfileStoreCreate(
                 return Promise.resolve();
             return photoSend("removing", () => deps.actions.photoRemove());
         },
+        suggestedPhotoSave() {
+            const current = store.getState();
+            if (
+                current.suggestedPhoto === undefined ||
+                current.photoActivity !== undefined ||
+                current.photoCrop !== undefined
+            )
+                return Promise.resolve();
+            return photoSend("uploading", () => deps.actions.suggestedPhotoUse());
+        },
+        suggestedPhotoRemove() {
+            suggestionDecline();
+        },
+        photoStagedRemove() {
+            const current = store.getState();
+            if (current.saving || current.photoStaged === undefined) return;
+            stagedClear();
+            store.setState({ ...current, photoStaged: undefined, photoError: undefined });
+        },
         async profileCreate() {
             const current = store.getState();
             if (current.saving || current.photoCrop !== undefined) return;
@@ -487,6 +555,8 @@ export function happyAgentProfileStoreCreate(
                 return;
             }
             const email = current.email.trim();
+            // Worn only while nothing else is staged, so the two never go together.
+            const suggestedPhotoUse = current.suggestedPhoto !== undefined;
             store.setState({
                 ...current,
                 name,
@@ -499,6 +569,7 @@ export function happyAgentProfileStoreCreate(
                 profile = await deps.actions.profileSave({
                     email: email.includes("@") ? email : "",
                     name,
+                    ...(suggestedPhotoUse ? { suggestedPhotoUse } : {}),
                 });
             } catch {
                 if (disposed) return;
@@ -551,6 +622,9 @@ export const happyAgentProfileStoreNoop: HappyAgentProfileStore = {
     photoCropConfirm: () => Promise.resolve(),
     photoCropCancel: () => undefined,
     photoRemove: () => Promise.resolve(),
+    suggestedPhotoSave: () => Promise.resolve(),
+    suggestedPhotoRemove: () => undefined,
+    photoStagedRemove: () => undefined,
     photoStageChoose: () => Promise.resolve(),
     profileCreate: () => Promise.resolve(),
     [Symbol.dispose]: () => undefined,

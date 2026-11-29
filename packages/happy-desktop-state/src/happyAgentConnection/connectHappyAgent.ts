@@ -82,6 +82,7 @@ import {
     type TranscriptMessage,
 } from "./projection.js";
 import { messageAdmission, messageProblem } from "./messageValidate.js";
+import { happyAgentProfileRead } from "../happyAgent/happyAgentProfileContract.js";
 import type {
     BotGroup,
     ConnectHappyAgentOptions,
@@ -4360,10 +4361,14 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     ]);
                     const [onboarding, profile] = await Promise.all([
                         client.getOnboarding({ signal }),
-                        client.getProfile({ signal }),
+                        happyAgentProfileRead(client, { signal }),
                     ]);
                     if (attemptSignal.aborted) continue;
-                    sync.writer.onboardingReceived({ onboarding, profile: profile.profile });
+                    sync.writer.onboardingReceived({
+                        onboarding,
+                        profile: profile.profile,
+                        suggestedPhoto: profile.suggestedPhoto ?? null,
+                    });
                     if (
                         options.memberProfileRequired !== false &&
                         !onboarding.completed &&

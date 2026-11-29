@@ -90,6 +90,7 @@ function harness(initial: HappyAgentProfile | undefined) {
             removals += 1;
             return pending();
         },
+        suggestedPhotoUse: () => Promise.reject(new Error("not used")),
     };
     const codec = codecFake();
     const store = happyAgentProfileStoreCreate({

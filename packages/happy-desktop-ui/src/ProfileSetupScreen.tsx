@@ -7,6 +7,7 @@ import type { ProfilePhotoCropSource } from "./ProfilePhotoCropDialog";
 import { SetupPage } from "./SetupPage";
 import { TextField } from "./TextField";
 import type { ThemeMode } from "./ThemeScope";
+import { thumbhashDataUrl } from "./thumbhashDataUrl";
 
 export interface ProfileSetupScreenProps {
     readonly appearance: ThemeMode;
@@ -24,8 +25,12 @@ export interface ProfileSetupScreenProps {
     readonly placeholderSeed: string;
     /** The chosen photo, cropped and held on this device until the name is saved. */
     readonly photoUrl?: string;
+    /** The photo's ThumbHash, drawn in its place while its bytes are still being read. */
+    readonly photoThumbhash?: string;
     /** True while a picked picture is being opened for cropping. */
     readonly photoOpening?: boolean;
+    /** Takes the shown photo away, so the person wears none. */
+    onPhotoRemove?(): void;
     /** Why the name was not saved, said under the field. */
     readonly message?: string;
     /** Why a picked picture could not be used, said under the field. */
@@ -100,6 +105,8 @@ export interface ProfileSetupFormProps {
     readonly name: string;
     readonly placeholderSeed: string;
     readonly photoUrl?: string;
+    /** The photo's ThumbHash, drawn in its place while its bytes are still being read. */
+    readonly photoThumbhash?: string;
     readonly photoOpening?: boolean;
     readonly message?: string;
     readonly photoError?: string;
@@ -110,6 +117,8 @@ export interface ProfileSetupFormProps {
     /** Enter in the name field. */
     onSubmit(): void;
     onPhotoChoose(file: File): void;
+    /** Takes the shown photo away, so the person wears none. */
+    onPhotoRemove?(): void;
     onPhotoCropCancel(): void;
     onPhotoCropConfirm(region: ImageCropRegion): void;
 }
@@ -122,6 +131,9 @@ export function ProfileSetupForm(props: ProfileSetupFormProps) {
     const blocked = props.busy || props.loading === true;
     const hint = props.message ?? props.photoError;
     const initials = initialsOf(props.name);
+    const photoUrl =
+        props.photoUrl ??
+        (props.photoThumbhash === undefined ? undefined : thumbhashDataUrl(props.photoThumbhash));
     return (
         <div className="happy-profile-setup__form" data-happy-desktop-ui="profile-setup">
             <PicturePicker
@@ -134,7 +146,8 @@ export function ProfileSetupForm(props: ProfileSetupFormProps) {
                 onCropCancel={props.onPhotoCropCancel}
                 onCropConfirm={props.onPhotoCropConfirm}
                 {...(props.photoOpening === undefined ? {} : { opening: props.photoOpening })}
-                {...(props.photoUrl === undefined ? {} : { pictureUrl: props.photoUrl })}
+                {...(photoUrl === undefined ? {} : { pictureUrl: photoUrl })}
+                {...(props.onPhotoRemove ? { onRemove: props.onPhotoRemove } : {})}
                 placeholder={
                     // The picture the app gives anyone without a photo, with
                     // the initials over it once the name has a letter.

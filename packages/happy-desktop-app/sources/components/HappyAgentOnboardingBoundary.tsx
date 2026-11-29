@@ -158,7 +158,21 @@ export function HappyAgentOnboardingBoundary(props: {
                 {...(profile.saveError ? { message: profile.saveError } : {})}
                 {...(profile.photoError ? { photoError: profile.photoError } : {})}
                 {...(profile.photoCrop ? { photoCrop: profile.photoCrop } : {})}
-                {...(profile.photoStaged ? { photoUrl: profile.photoStaged.imageUrl } : {})}
+                {...(profile.photoStaged
+                    ? {
+                          photoUrl: profile.photoStaged.imageUrl,
+                          onPhotoRemove: props.profile.photoStagedRemove,
+                      }
+                    : profile.suggestedPhoto
+                      ? {
+                            // The photo the sign-in suggests, stored with the name.
+                            ...(profile.suggestedPhoto.imageUrl
+                                ? { photoUrl: profile.suggestedPhoto.imageUrl }
+                                : {}),
+                            photoThumbhash: profile.suggestedPhoto.thumbhash,
+                            onPhotoRemove: props.profile.suggestedPhotoRemove,
+                        }
+                      : {})}
                 photoOpening={profile.photoActivity === "opening"}
                 placeholderSeed={profile.userId ?? props.placeholderSeed}
                 {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}

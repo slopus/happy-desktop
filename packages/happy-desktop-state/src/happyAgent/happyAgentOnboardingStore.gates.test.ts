@@ -47,7 +47,11 @@ function storeCreate(onboarding: object, onFinished?: () => void) {
         },
     });
     const unsubscribe = store.subscribe(() => undefined);
-    writer.onboardingReceived({ onboarding: onboarding as never, profile: null as never });
+    writer.onboardingReceived({
+        onboarding: onboarding as never,
+        profile: null as never,
+        suggestedPhoto: null,
+    });
     return { store, calls, unsubscribe, writer };
 }
 
@@ -225,6 +229,7 @@ it("leaves a reader at work when their last step is finished elsewhere while the
             steps,
         } as never,
         profile: null as never,
+        suggestedPhoto: null,
     });
     await settle();
     expect(calls).toContain("POST v0/onboarding/complete");
@@ -248,6 +253,7 @@ it("completes at once, without leaving the app, when the reader exits on a last 
             steps,
         } as never,
         profile: null as never,
+        suggestedPhoto: null,
     });
     await settle();
     expect(store.get().flow?.current?.id).toBe("teammates");

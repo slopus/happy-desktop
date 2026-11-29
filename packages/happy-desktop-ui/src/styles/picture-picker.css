@@ -122,3 +122,27 @@
     font-size: 12px;
     line-height: 16px;
 }
+
+/* Removing the picture is said on the hint's own line, in its own type, so
+   offering it moves nothing. */
+.happy-picture-picker__remove {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.happy-picture-picker__remove:not(:disabled):hover {
+    color: var(--onboarding-foreground);
+    text-decoration: underline;
+}
+
+.happy-picture-picker__remove:focus-visible {
+    border-radius: 2px;
+    outline: 2px solid var(--onboarding-foreground);
+    outline-offset: 2px;
+}
+
+.happy-picture-picker__remove:disabled {
+    cursor: default;
+}

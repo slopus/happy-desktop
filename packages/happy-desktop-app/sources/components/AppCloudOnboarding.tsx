@@ -495,6 +495,18 @@ export function AppCloudOnboarding(props: {
             onPhotoCropConfirm: (region: Parameters<typeof profile.photoCropConfirm>[0]) =>
                 void profile.photoCropConfirm(region),
         };
+        // The stored photo, else the one the sign-in suggests, which the step's
+        // Continue stores; its ThumbHash stands in until its bytes are read.
+        const shown = profileSnapshot.photo ?? profileSnapshot.suggestedPhoto;
+        const shownPhoto = {
+            ...(shown?.imageUrl ? { photoUrl: shown.imageUrl } : {}),
+            ...(shown ? { photoThumbhash: shown.thumbhash } : {}),
+            ...(profileSnapshot.photo
+                ? { onPhotoRemove: () => void profile.photoRemove() }
+                : profileSnapshot.suggestedPhoto
+                  ? { onPhotoRemove: profile.suggestedPhotoRemove }
+                  : {}),
+        };
         switch (gate.kind) {
             case "profile": {
                 const create = async () => {
@@ -502,7 +514,8 @@ export function AppCloudOnboarding(props: {
                     if (
                         !profileSnapshot.saved ||
                         profileSnapshot.dirty ||
-                        profileSnapshot.photoStaged
+                        profileSnapshot.photoStaged ||
+                        profileSnapshot.suggestedPhoto
                     )
                         await profile.profileCreate();
                     if (!profile.get().saveError) store.gateContinue(gate.id);
@@ -513,12 +526,12 @@ export function AppCloudOnboarding(props: {
                         kind: "profile",
                         ask: "profile",
                         ...photo,
-                        ...((profileSnapshot.photoStaged ?? profileSnapshot.photo)
+                        ...(profileSnapshot.photoStaged
                             ? {
-                                  photoUrl: (profileSnapshot.photoStaged ?? profileSnapshot.photo)!
-                                      .imageUrl,
+                                  photoUrl: profileSnapshot.photoStaged.imageUrl,
+                                  onPhotoRemove: profile.photoStagedRemove,
                               }
-                            : {}),
+                            : shownPhoto),
                         ...((profileSnapshot.saveError ?? flow.error)
                             ? { message: profileSnapshot.saveError ?? flow.error }
                             : {}),
@@ -534,24 +547,37 @@ export function AppCloudOnboarding(props: {
                     footnote: "Add your name to continue.",
                 };
             }
-            case "avatar":
+            case "avatar": {
+                const uploading = profileSnapshot.photoActivity === "uploading";
+                // The suggested photo is stored only once the reader continues with it.
+                const suggested = profileSnapshot.suggestedPhoto !== undefined;
+                const save = async () => {
+                    await profile.suggestedPhotoSave();
+                    if (!profile.get().photoError) store.gateContinue(gate.id);
+                };
                 return {
                     view: {
                         kind: "profile",
                         ask: "photo",
                         ...photo,
-                        busy: profileSnapshot.photoActivity === "uploading",
-                        ...(profileSnapshot.photo?.imageUrl
-                            ? { photoUrl: profileSnapshot.photo.imageUrl }
-                            : {}),
+                        busy: uploading,
+                        ...shownPhoto,
                         ...(flow.error ? { message: flow.error } : {}),
-                        onSubmit: () => store.gateContinue(gate.id),
+                        onSubmit: () => (suggested ? void save() : store.gateContinue(gate.id)),
                         onPhotoChoose: (file: File) => void profile.photoChoose(file),
                     },
-                    action: proceed,
+                    action: suggested
+                        ? {
+                              label: "Continue",
+                              busy: uploading || pending,
+                              disabled: false,
+                              onSelect: () => void save(),
+                          }
+                        : proceed,
                     ...(skip ? { skip } : {}),
                     footnote: "Add a photo to continue.",
                 };
+            }
             case "inference":
                 return {
                     view: {

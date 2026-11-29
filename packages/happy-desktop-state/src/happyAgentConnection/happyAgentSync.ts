@@ -3,6 +3,7 @@ import type {
     HappyAgentEvent,
     HappyAgentUpdate,
 } from "@slopus/happy-agent-client";
+import type { HappyAgentProfileSuggestedPhoto } from "../happyAgent/happyAgentProfileContract.js";
 
 type DesktopBootstrap = Awaited<ReturnType<HappyAgentClient["getDesktopBootstrap"]>>;
 
@@ -13,6 +14,8 @@ export type HappyAgentHealth = Awaited<ReturnType<HappyAgentClient["getHealth"]>
 export interface HappyAgentOnboardingInput {
     readonly onboarding: Awaited<ReturnType<HappyAgentClient["getOnboarding"]>>;
     readonly profile: DesktopBootstrap["profile"];
+    /** The photo the server offers from the sign-in, which only `GET /v0/profile` carries. */
+    readonly suggestedPhoto: HappyAgentProfileSuggestedPhoto | null;
 }
 
 /** Private authoritative input to feature stores, never a product/UI snapshot. */

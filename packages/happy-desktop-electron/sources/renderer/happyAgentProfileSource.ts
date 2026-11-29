@@ -4,13 +4,40 @@ import {
     type HappyAgentProfile,
     type HappyAgentProfileActions,
     type HappyAgentProfileSource,
+    type HappyAgentProfileSuggestedPhoto,
+    type HappyAgentProfileUpdateWire,
+    type HappyAgentProfileWire,
     type HappyAgentSync,
+    happyAgentProfileRead,
+    happyAgentProfileWireSaved,
     happyAgentSyncRead,
     type happyAgentProtocol,
     UserError,
 } from "happy-desktop-state";
 
 const RETRY_MS = 1_000;
+
+/**
+ * `GET /v0/profile/suggested-photo`, which the published client does not name
+ * yet, over the same transport and capability as every other route here.
+ */
+async function suggestedPhotoGet(
+    client: HappyAgentClient,
+    signal: AbortSignal,
+): Promise<Blob | "missing" | "refused"> {
+    const response = await fetch(
+        `${client.endpoint.replace(/\/$/u, "")}/v0/profile/suggested-photo`,
+        {
+            headers: { accept: "image/*", authorization: "Bearer happy-local-capability" },
+            signal,
+        },
+    );
+    if (response.ok) return await response.blob();
+    // Withdrawn since the profile was read: the next read says so.
+    if (response.status === 404) return "missing";
+    if (response.status < 500) return "refused";
+    throw new Error(`The suggested photo could not be read (${String(response.status)}).`);
+}
 
 export interface HappyAgentProfileAdapter {
     readonly actions: HappyAgentProfileActions;
@@ -21,6 +48,12 @@ export interface HappyAgentProfileAdapter {
 interface PhotoBytes {
     readonly thumbhash: string;
     readonly etag: string | null;
+    readonly imageUrl: string;
+}
+
+/** The suggested photo's bytes, and the photo they were read for. */
+interface SuggestedBytes {
+    readonly thumbhash: string;
     readonly imageUrl: string;
 }
 
@@ -35,6 +68,10 @@ interface PhotoBytes {
  * a removed one is dropped. Until the bytes for the current photo arrive the
  * profile reports the ThumbHash alone, so a surface shows the placeholder
  * rather than the previous picture.
+ *
+ * Only `GET /v0/profile` says which photo the server suggests from the
+ * sign-in, so the suggestion is kept from the last such read, and its bytes
+ * are read once for as long as no photo is stored.
  */
 export function happyAgentProfileSourceCreate(
     client: HappyAgentClient,
@@ -47,14 +84,20 @@ export function happyAgentProfileSourceCreate(
     >();
     let active: AbortController | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
-    let latest: happyAgentProtocol.Profile | undefined;
+    let latest: HappyAgentProfileWire | undefined;
     let initialized = false;
     let photo: PhotoBytes | undefined;
     /** The profile version whose photo was last read, or is being read now. */
     let photoVersion: string | undefined;
     let photoRead: AbortController | undefined;
+    /** What the last `GET /v0/profile` suggested; unknown until one is read. */
+    let suggestion: HappyAgentProfileSuggestedPhoto | null | undefined;
+    let suggested: SuggestedBytes | undefined;
+    let suggestedRead:
+        | { readonly thumbhash: string; readonly controller: AbortController }
+        | undefined;
 
-    const profileProject = (profile: happyAgentProtocol.Profile): HappyAgentProfile | undefined => {
+    const profileProject = (profile: HappyAgentProfileWire): HappyAgentProfile | undefined => {
         if (profile.email === null && profile.name === null && profile.photo === null)
             return undefined;
         return {
@@ -62,9 +105,18 @@ export function happyAgentProfileSourceCreate(
             email: profile.email ?? "",
             name: profile.name ?? "",
             updatedAt: profile.updatedAt,
-            // A profile never saved has never been updated: its fields are
-            // what the server suggests from the sign-in.
-            ...(profile.updatedAt === 0 ? { unsaved: true as const } : {}),
+            // A profile never saved holds what the server suggests from the sign-in.
+            ...(happyAgentProfileWireSaved(profile) ? {} : { unsaved: true as const }),
+            ...(profile.photo === null && suggestion
+                ? {
+                      suggestedPhoto: {
+                          thumbhash: suggestion.thumbhash,
+                          ...(suggested?.thumbhash === suggestion.thumbhash
+                              ? { imageUrl: suggested.imageUrl }
+                              : {}),
+                      },
+                  }
+                : {}),
             ...(profile.photo === null
                 ? {}
                 : {
@@ -155,15 +207,63 @@ export function happyAgentProfileSourceCreate(
             });
     };
 
+    const suggestedReplace = (next: SuggestedBytes | undefined): void => {
+        const previous = suggested;
+        suggested = next;
+        publish();
+        if (previous && previous.imageUrl !== next?.imageUrl)
+            URL.revokeObjectURL(previous.imageUrl);
+    };
+
+    /** Reads the suggested photo's bytes while it is offered and no photo is stored. */
+    const suggestedFollow = (): void => {
+        const wanted =
+            latest?.photo === null && subscribers.size > 0 ? (suggestion ?? undefined) : undefined;
+        if (suggestedRead && suggestedRead.thumbhash !== wanted?.thumbhash) {
+            suggestedRead.controller.abort();
+            suggestedRead = undefined;
+        }
+        if (!wanted || suggested?.thumbhash === wanted.thumbhash || suggestedRead) return;
+        const controller = new AbortController();
+        const thumbhash = wanted.thumbhash;
+        suggestedRead = { thumbhash, controller };
+        void happyAgentSyncRead(
+            controller.signal,
+            () => suggestedPhotoGet(client, controller.signal),
+            () => undefined,
+        )
+            .then((content) => {
+                if (controller.signal.aborted) return;
+                if (content === "missing") {
+                    suggestion = null;
+                    suggestedReplace(undefined);
+                } else if (content !== "refused")
+                    suggestedReplace({ thumbhash, imageUrl: URL.createObjectURL(content) });
+            })
+            .catch(() => undefined)
+            .finally(() => {
+                if (suggestedRead?.controller === controller) suggestedRead = undefined;
+            });
+    };
+
+    /** What a `GET /v0/profile` says is suggested; an older server suggests nothing. */
+    const suggestionAdopt = (next: HappyAgentProfileSuggestedPhoto | null | undefined): void => {
+        suggestion = next ?? null;
+    };
+
     const photoForget = (): void => {
         photoRead?.abort();
         photoRead = undefined;
         photoVersion = undefined;
         if (photo) URL.revokeObjectURL(photo.imageUrl);
         photo = undefined;
+        suggestedRead?.controller.abort();
+        suggestedRead = undefined;
+        if (suggested) URL.revokeObjectURL(suggested.imageUrl);
+        suggested = undefined;
     };
 
-    const profileAdopt = (profile: happyAgentProtocol.Profile, force = false): void => {
+    const profileAdopt = (profile: HappyAgentProfileWire, force = false): void => {
         if (initialized && !force && profile.updatedAt < (latest?.updatedAt ?? 0)) return;
         latest = profile;
         initialized = true;
@@ -171,6 +271,15 @@ export function happyAgentProfileSourceCreate(
         // previous read error without losing edits or replacing its snapshot.
         publish();
         if (subscribers.size > 0) photoFollow(profile);
+        suggestedFollow();
+    };
+
+    /** Adopts a `GET /v0/profile`, the one read that says what is suggested. */
+    const profileReadAdopt = (
+        response: Awaited<ReturnType<typeof happyAgentProfileRead>>,
+    ): void => {
+        suggestionAdopt(response.suggestedPhoto);
+        profileAdopt(response.profile);
     };
 
     const follow = async (controller: AbortController): Promise<void> => {
@@ -178,7 +287,7 @@ export function happyAgentProfileSourceCreate(
         const profileRead = () =>
             happyAgentSyncRead(
                 controller.signal,
-                () => client.getProfile({ signal: controller.signal }),
+                () => happyAgentProfileRead(client, { signal: controller.signal }),
                 (error) => {
                     failed = true;
                     for (const onError of subscribers.values()) onError(error);
@@ -189,6 +298,7 @@ export function happyAgentProfileSourceCreate(
             events: ["profile.updated"],
             onOnboarding: (input) => {
                 if (!input) return;
+                suggestionAdopt(input.suggestedPhoto);
                 profileAdopt(input.profile);
                 failed = false;
             },
@@ -203,7 +313,7 @@ export function happyAgentProfileSourceCreate(
                 if (input.kind === "reconcile" || (input.update.kind === "connected" && failed)) {
                     const response = await profileRead();
                     if (controller.signal.aborted) return;
-                    profileAdopt(response.profile);
+                    profileReadAdopt(response);
                     failed = false;
                     continue;
                 }
@@ -214,7 +324,7 @@ export function happyAgentProfileSourceCreate(
                     else {
                         const response = await profileRead();
                         if (controller.signal.aborted) return;
-                        profileAdopt(response.profile);
+                        profileReadAdopt(response);
                     }
                     failed = false;
                 }
@@ -257,29 +367,51 @@ export function happyAgentProfileSourceCreate(
         try {
             profileAdopt((await send(current.version)).profile);
         } catch (error) {
-            if (error instanceof HappyAgentApiError && error.status === 409)
-                await client.getProfile().then(
-                    (response) => profileAdopt(response.profile),
-                    () => undefined,
-                );
+            await refusalReread(error);
             throw error;
         }
     };
+
+    /**
+     * A refusal because the profile moved on, or because the suggested photo
+     * is no longer offered, reads the profile again, so the next attempt is
+     * made against what the server now says.
+     */
+    const refusalReread = async (error: unknown): Promise<void> => {
+        if (error instanceof HappyAgentApiError && error.status === 409)
+            await happyAgentProfileRead(client).then(profileReadAdopt, () => undefined);
+    };
+
+    /** `PATCH /v0/profile`, whose request may carry fields the published client does not name yet. */
+    const profileUpdate = (
+        request: HappyAgentProfileUpdateWire,
+        version: string,
+    ): Promise<happyAgentProtocol.ProfileResponse> =>
+        client.updateProfile(request, { ifMatch: version });
 
     return {
         actions: {
             async profileSave(input) {
                 const current = latest ?? (await client.getProfile()).profile;
-                const updated = await client.updateProfile(
-                    {
-                        // A team member's first save may know no email; one
-                        // is never invented for them.
-                        ...(input.email ? { email: input.email } : {}),
-                        mutationId: crypto.randomUUID(),
-                        name: input.name,
-                    },
-                    { ifMatch: current.version },
-                );
+                let updated: happyAgentProtocol.ProfileResponse;
+                try {
+                    updated = await profileUpdate(
+                        {
+                            // A team member's first save may know no email; one
+                            // is never invented for them.
+                            ...(input.email ? { email: input.email } : {}),
+                            mutationId: crypto.randomUUID(),
+                            name: input.name,
+                            ...(input.suggestedPhotoUse
+                                ? { useSuggestedPhoto: true as const }
+                                : {}),
+                        },
+                        current.version,
+                    );
+                } catch (error) {
+                    await refusalReread(error);
+                    throw error;
+                }
                 profileAdopt(updated.profile);
                 const projected = profileProject(updated.profile);
                 if (projected === undefined)
@@ -300,6 +432,14 @@ export function happyAgentProfileSourceCreate(
             photoRemove() {
                 return photoChange((version) => client.deleteProfilePhoto({ ifMatch: version }));
             },
+            suggestedPhotoUse() {
+                return photoChange((version) =>
+                    profileUpdate(
+                        { mutationId: crypto.randomUUID(), useSuggestedPhoto: true },
+                        version,
+                    ),
+                );
+            },
         },
         source: {
             subscribe(listener, onError) {
@@ -307,6 +447,7 @@ export function happyAgentProfileSourceCreate(
                 if (initialized && latest) {
                     listener(profileProject(latest));
                     photoFollow(latest);
+                    suggestedFollow();
                 }
                 sourceStart();
                 let closed = false;
