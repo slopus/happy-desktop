@@ -157,8 +157,6 @@ class TabbedPaneBody extends Component<{
     readonly children: ReactNode;
     /** Whether the body's top inset is zero; a change is what is held. */
     readonly insetHidden: boolean | undefined;
-    /** Whether the body keeps a veil for its top edge while the bar is hidden. */
-    readonly veil: boolean;
 }> {
     readonly #body = createRef<HTMLDivElement>();
     override getSnapshotBeforeUpdate(
@@ -191,16 +189,6 @@ class TabbedPaneBody extends Component<{
                 data-happy-desktop-ui="tabbed-pane-body"
                 ref={this.#body}
             >
-                {/* Always mounted with an overlaid bar and shown by the bar
-                    being hidden, so the strip coming and going never adds or
-                    removes a node ahead of the document. */}
-                {this.props.veil ? (
-                    <div
-                        aria-hidden="true"
-                        className="happy-tabbed-pane__veil"
-                        data-happy-desktop-ui="tabbed-pane-veil"
-                    />
-                ) : null}
                 {this.props.children}
             </div>
         );
@@ -301,6 +289,19 @@ export function TabbedPane(props: TabbedPaneProps) {
             data-tab-sizing={local.tabSizing ?? "equal"}
             style={local.style}
         >
+            {/* Always mounted with an overlaid bar and shown by the bar being
+                hidden, so the strip coming and going never adds or removes a
+                node ahead of the document. It comes before the bar because a
+                desktop window takes it as a drag band (app-shell.css), and of
+                two overlapping regions the later wins: the bar's trailing
+                controls, still standing over it, keep their holes. */}
+            {local.barOverlay ? (
+                <div
+                    aria-hidden="true"
+                    className="happy-tabbed-pane__veil"
+                    data-happy-desktop-ui="tabbed-pane-veil"
+                />
+            ) : null}
             <div className="happy-tabbed-pane__bar" data-happy-desktop-ui="tabbed-pane-bar">
                 <div
                     className="happy-tabbed-pane__scroller"
@@ -381,7 +382,6 @@ export function TabbedPane(props: TabbedPaneProps) {
             <TabbedPaneBody
                 activeId={local.activeId}
                 insetHidden={local.barOverlay ? local.barHidden : undefined}
-                veil={local.barOverlay === true}
             >
                 {local.children}
             </TabbedPaneBody>

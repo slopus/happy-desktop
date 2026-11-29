@@ -155,9 +155,7 @@
     display: none;
 }
 
-.happy-tabbed-pane[data-bar-overlay][data-bar-hidden]
-    > .happy-tabbed-pane__body
-    > .happy-tabbed-pane__veil {
+.happy-tabbed-pane[data-bar-overlay][data-bar-hidden] > .happy-tabbed-pane__veil {
     position: absolute;
     z-index: 3;
     top: 0;

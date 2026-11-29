@@ -503,7 +503,9 @@
    its place, and the window is held by that instead: a press there used to
    land on the transcript under it and start a selection. Whatever scrolls up
    under the veil is out of reach, as it was under the strip; the controls
-   floating over it come later in the tree and punch their own holes. */
+   floating over it come later in the tree and punch their own holes. The
+   veil comes before its own bar for the same reason: the bar's trailing
+   controls stay standing over it, and the veil used to take them back. */
 .happy-desktop-app-shell[data-window-controls]
     .happy-desktop-app-shell__workspace
     > .happy-tabbed-pane:not(.happy-panel-header ~ *)
@@ -511,7 +513,6 @@
 .happy-desktop-app-shell[data-window-controls]
     .happy-desktop-app-shell__workspace
     > .happy-tabbed-pane:not(.happy-panel-header ~ *)
-    > .happy-tabbed-pane__body
     > .happy-tabbed-pane__veil,
 .happy-desktop-app-shell[data-window-controls]
     .happy-desktop-app-shell__panel-content
@@ -590,6 +591,18 @@
 .happy-desktop-app-shell[data-window-controls] .happy-menu,
 .happy-desktop-app-shell[data-window-controls] .happy-menu-button__popover,
 .happy-desktop-app-shell[data-window-controls] .happy-agent-control__popover {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+/* Rule 2 in force for a whole pane. A panel taking over lies on the
+   workspace's band and veil, which come earlier in the tree and still hold the
+   window under it, so the controls along the top of its body — a preview's
+   Download and Close — were taken as a window drag. It claims its whole box;
+   its own strip comes later in the tree and is the band again. */
+.happy-desktop-app-shell[data-window-controls]
+    .happy-desktop-app-shell__content[data-panel-takeover]
+    > .happy-desktop-app-shell__panel {
     -webkit-app-region: no-drag;
     app-region: no-drag;
 }
