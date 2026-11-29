@@ -40,6 +40,16 @@ export interface PicturePickerProps {
      * `compact` is the picture alone, for a row it shares with a field.
      */
     readonly layout: "column" | "compact";
+    /**
+     * The `column` button's words, before and after a picture is chosen, in
+     * place of "Add photo" and "Change photo".
+     */
+    readonly actionLabels?: { readonly add: string; readonly change: string };
+    /**
+     * Leaves out the `column` line under the button that says a picture can
+     * be dropped; a picture dropped on the zone is still taken.
+     */
+    readonly dropHintHidden?: true;
     /** Nothing can be picked: the page is busy. */
     readonly disabled: boolean;
     /** True while a picked picture is being opened for cropping. */
@@ -78,7 +88,9 @@ export function PicturePicker(props: PicturePickerProps) {
     });
     // A badge as large as a profile photo's would cover a small picture.
     const small = props.side < 96;
-    const action = props.pictureUrl ? `Change ${props.noun}` : `Add ${props.noun}`;
+    const action = props.pictureUrl
+        ? (props.actionLabels?.change ?? `Change ${props.noun}`)
+        : (props.actionLabels?.add ?? `Add ${props.noun}`);
     return (
         <>
             <div
@@ -152,7 +164,7 @@ export function PicturePicker(props: PicturePickerProps) {
                             >
                                 {`Remove ${props.noun}`}
                             </button>
-                        ) : (
+                        ) : props.dropHintHidden ? null : (
                             <p className="happy-picture-picker__hint" aria-hidden="true">
                                 {drop.dropping
                                     ? `Drop to use this ${props.noun}`

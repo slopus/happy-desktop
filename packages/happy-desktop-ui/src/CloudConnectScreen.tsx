@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import {
+    CLOUD_ONBOARDING_CHANGE_LATER,
     CLOUD_ONBOARDING_PICTURE_SIDE,
-    cloudOnboardingChangeLaterCopy,
     cloudOnboardingStepsBar,
     type CloudOnboardingStep,
 } from "./CloudOnboardingScreen";
@@ -889,7 +889,12 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                       {...(picture.crop
                                                           ? { crop: picture.crop }
                                                           : {})}
+                                                      actionLabels={{
+                                                          add: "Set server avatar",
+                                                          change: "Change server avatar",
+                                                      }}
                                                       data-testid="cloud-connect-picture"
+                                                      dropHintHidden
                                                       disabled={view.busy === true}
                                                       layout="column"
                                                       noun="picture"
@@ -921,11 +926,11 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                               ),
                                           }
                                         : {})}
-                                    copy={cloudOnboardingChangeLaterCopy(
+                                    copy={`${
                                         view.back
                                             ? "Name your team’s new server."
-                                            : "Name your team’s first server.",
-                                    )}
+                                            : "Name your team’s first server."
+                                    } ${CLOUD_ONBOARDING_CHANGE_LATER}`}
                                     help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
                                     placement="top"
                                     {...(props.createSteps

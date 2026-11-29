@@ -242,22 +242,29 @@
     height: 24px;
 }
 
-/* A top page with a picture of its own: the picture, then the title and two
-   lines of subtitle, at the same heights on every such page. It starts lower
-   than a page without one would put its title, clear of the step bar. */
+/* A top page with a picture of its own: the picture, then the title and a
+   subtitle of up to two lines, the group centred between the step bar and the
+   action, at the same heights on every such page. The subtitle wraps in a
+   narrower measure, centred, and keeps both lines whatever it says. */
 .happy-setup-page[data-placement="top"][data-art] .happy-setup-page__header {
-    padding-top: clamp(120px, 50cqh - 260px, 220px);
+    padding-top: clamp(120px, 50cqh - 184px, 272px);
 }
 
 .happy-setup-page[data-placement="top"][data-art] .happy-setup-page__copy {
+    width: min(520px, 100cqw - 80px);
     height: 48px;
 }
 
+/* One height for every picture here, the tallest picker's (picture, button
+   and the line under it), so a picker without that line puts its title where
+   the others do. */
 .happy-setup-page__art {
     position: relative;
     display: flex;
     flex: none;
+    align-items: flex-start;
     justify-content: center;
+    height: 150px;
     margin-bottom: 8px;
 }
 
