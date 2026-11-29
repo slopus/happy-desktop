@@ -697,7 +697,10 @@ export const messageCheck = (() => {
                     value["artifactType"] === "image_series" ||
                     value["artifactType"] === "video" ||
                     value["artifactType"] === "document" ||
-                    value["artifactType"] === "gen_ui") &&
+                    value["artifactType"] === "gen_ui" ||
+                    value["artifactType"] === "todo" ||
+                    value["artifactType"] === "rich_document" ||
+                    value["artifactType"] === "calendar") &&
                 typeof value["title"] === "string" &&
                 value["title"].length <= 256 &&
                 value["title"].length >= 1 &&

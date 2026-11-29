@@ -7,9 +7,11 @@ import {
     type AgentCatalogOwners,
 } from "./agentCatalogIndex.js";
 import {
-    applyMessageDelta,
     HappyAgentClient,
     HappyAgentApiError,
+    MESSAGE_PARTIAL_GRACE_MS,
+    messageStreamRereadDue,
+    reduceMessageStream,
     type Agent,
     type AgentActivityResponse,
     type AgentContextUsage,
@@ -24,6 +26,7 @@ import {
     type Message,
     type MessageBlock,
     type MessageMode,
+    type MessageStream,
     type Profile,
     type Project,
     type Question,
@@ -174,7 +177,10 @@ const INITIAL_SEND_RETRY_MS = 250;
  * but message delivery never waits for draft persistence.
  */
 const DRAFT_SAVE_DEBOUNCE_MS = 300;
-/** How long after a delta skips text the session is read again, so one read covers a burst. */
+/**
+ * How long after a delta skips text a daemon that sends no `message.partial` has its session read
+ * again, so one read covers a burst. One that does waits `MESSAGE_PARTIAL_GRACE_MS` for a partial.
+ */
 const DELTA_GAP_REREAD_MS = 300;
 /**
  * How long an idle agent may stand beside a turn its session still holds running before the
@@ -205,7 +211,8 @@ function eventDebugOf(event: HappyAgentEvent): unknown {
             return { ...event, payload: { ...payload, appendLength: append.length } };
         }
         case "message.created":
-        case "message.updated": {
+        case "message.updated":
+        case "message.partial": {
             const { message } = event.payload;
             const problem = messageProblem(message);
             if (problem !== undefined)
@@ -274,6 +281,12 @@ interface SessionEntry {
     userIds: Set<string>;
     /** Cumulative block offset of the provider segment currently streaming per agent message. */
     messageBlockOffsets: Map<string, number>;
+    /**
+     * Each agent message's stream as `reduceMessageStream` follows it: the `seq` its copy holds,
+     * and the deltas held behind a gap until a whole copy mends it. Its copy is the one in
+     * `messages`. A message without one starts from the copy shown; a history read clears them.
+     */
+    messageStreams: Map<string, MessageStream>;
     runs: Map<string, Run>;
     /** `runs` in transcript order, rebuilt only when a run is added or replaced. */
     runsOrdered?: readonly Run[];
@@ -305,15 +318,13 @@ interface SessionEntry {
      * same contradiction is not read in a loop.
      */
     runSettleVersion?: string;
-    /** Deltas ignored until a complete message snapshot repairs their message. */
-    corruptedMessageIds: Set<string>;
     /**
      * Messages whose stream skipped text and were read again for it. Kept
      * across that read: if the read does not mend one, it waits for its
-     * complete snapshot instead of being read again with every delta.
+     * next whole copy instead of being read again with every delta.
      */
     deltaGapMessageIds: Set<string>;
-    /** The pending re-read a skipped delta asked for. */
+    /** The pending check, once a gap's grace runs out, of whether the session must be read again. */
     deltaGapReread: Promise<void> | undefined;
     questionRecovery: Promise<void> | undefined;
     agent?: Agent;
@@ -479,7 +490,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             if (replaced.pendingSend) sendConfirm(id);
         }
         entry.messageBlockOffsets.delete(id);
-        entry.corruptedMessageIds.delete(id);
+        entry.messageStreams.delete(id);
         entry.deltaGapMessageIds.delete(id);
         return undefined;
     };
@@ -2053,7 +2064,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const run = held[index]!;
             if (run.status === "running") break;
             const messages = messagesByRun.get(run.id) ?? [];
-            if (messages.some((message) => entry.corruptedMessageIds.has(message.id))) break;
+            if (
+                messages.some((message) => messageStreamDirty(entry.messageStreams.get(message.id)))
+            )
+                break;
             runs.unshift({ ...run, messages });
         }
         if (runs.length === 0) return undefined;
@@ -2138,7 +2152,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 entry.messageBlockOffsets.clear();
                 entry.runs.clear();
                 entry.runsOrdered = undefined;
-                entry.corruptedMessageIds.clear();
+                entry.messageStreams.clear();
                 if (kept !== undefined) ingestSessionHistory(entry, kept.runs, []);
                 ingestSessionHistory(entry, history.runs, bootstrap.pending);
                 captureLatestIdleRunFinalContext(entry);
@@ -2409,6 +2423,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             invalidMessages: new Map(),
             userIds: new Set(),
             messageBlockOffsets: new Map(),
+            messageStreams: new Map(),
             runs: new Map(),
             runFinalContextTokens: new Map(),
             hasMore: false,
@@ -2425,7 +2440,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             activityLoading: undefined,
             activityRevision: 0,
             reconcileRequired: false,
-            corruptedMessageIds: new Set(),
             deltaGapMessageIds: new Set(),
             deltaGapReread: undefined,
             questionRecovery: undefined,
@@ -3254,22 +3268,25 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     event.payload.startedRun.id,
                 );
                 updateRun(event.payload.agentId, event.payload.startedRun);
-                recoverCorruptedMessages(event.payload.agentId);
+                messageStreamsSettle(event.payload.agentId, event.payload.finishedRun.id);
                 return;
             case "run.finished":
                 updateRun(event.payload.agentId, event.payload.run);
-                recoverCorruptedMessages(event.payload.agentId);
+                messageStreamsSettle(event.payload.agentId, event.payload.run.id);
                 trimHistory(event.payload.agentId);
                 return;
             case "message.created":
-            case "message.updated": {
+            case "message.updated":
+            case "message.partial": {
                 const { agentId, runId } = event.payload;
                 const message = messageAdmit(agentId, event.payload.message, runId);
                 if (message === undefined) {
                     const entry = sessions.get(agentId);
                     if (entry !== undefined) publishSession(entry);
                 } else if (event.type === "message.created") createMessage(agentId, message, runId);
-                else updateMessageSnapshot(agentId, message, event.payload.runId);
+                else if (event.type === "message.updated")
+                    updateMessageSnapshot(agentId, message, event.payload.runId, event.payload.seq);
+                else updateMessagePartial(agentId, message, event.payload.runId, event.payload.seq);
                 return;
             }
             case "message.delta":
@@ -3286,7 +3303,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         indexMessageUser(entry, message.message);
                 }
                 entry?.messageBlockOffsets.delete(event.payload.messageId);
-                entry?.corruptedMessageIds.delete(event.payload.messageId);
+                // Its stream takes nothing more until a `message.created` starts it again.
+                entry?.messageStreams.set(event.payload.messageId, { status: "deleted" });
                 entry?.deltaGapMessageIds.delete(event.payload.messageId);
                 if (entry !== undefined) publishSession(entry);
                 return;
@@ -3437,7 +3455,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             entry.messages.delete(id);
             knownUserMessageIds.delete(id);
             entry.messageBlockOffsets.delete(id);
-            entry.corruptedMessageIds.delete(id);
+            entry.messageStreams.delete(id);
             entry.deltaGapMessageIds.delete(id);
         }
         entry.runsOrdered = undefined;
@@ -3721,7 +3739,80 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         updateMessage(agentId, message, entry.messages.get(message.id)?.runId ?? null);
     };
 
-    const updateMessageSnapshot = (agentId: string, message: Message, runId: string): void => {
+    /**
+     * A message's stream, begun from the copy shown when this connection followed none of it: a
+     * copy whose `seq` is unknown, settled already when its run has finished.
+     */
+    const messageStreamOf = (entry: SessionEntry, messageId: string): MessageStream | undefined => {
+        const held = entry.messages.get(messageId);
+        const stream = entry.messageStreams.get(messageId);
+        if (stream !== undefined) {
+            // A reply beside the stream replaced the copy shown; the stream counts on from it.
+            if (
+                stream.status === "deleted" ||
+                held === undefined ||
+                stream.message === held.message
+            )
+                return stream;
+            return { ...stream, message: held.message };
+        }
+        if (held === undefined) return undefined;
+        const copy = reduceMessageStream(
+            undefined,
+            {
+                type: "message.updated",
+                payload: { agentId: entry.id, runId: held.runId ?? "", message: held.message },
+            },
+            now(),
+        );
+        const run = held.runId === null ? undefined : entry.runs.get(held.runId);
+        return run === undefined || run.status === "running"
+            ? copy
+            : reduceMessageStream(copy, { type: "run.finished" }, now());
+    };
+
+    /**
+     * A whole copy of an agent message as the transcript holds it. The API gives every provider
+     * segment in a run one assistant-message identity. A live copy contains the current segment,
+     * while history contains their cumulative content. Replace the matching live suffix when this
+     * segment evolved; append it when the model moved on to a new segment after a tool result. A
+     * message no provider produced, such as Happy Agent's own, has no provider segments: its copy
+     * is the whole message, even when the daemon rewrote it in place.
+     */
+    const messageCopyLaid = (
+        entry: SessionEntry,
+        message: Message,
+    ): { message: Message; offset: number } => {
+        const current = entry.messages.get(message.id)?.message;
+        if (current?.role !== "agent" || message.metadata.providerId === undefined)
+            return { message, offset: 0 };
+        const merged = liveMessageContentMerge(current.content, message.content);
+        return { message: { ...message, content: merged.content }, offset: merged.offset };
+    };
+
+    /** Shows the copy a whole copy left in a message's stream, its held deltas applied. */
+    const messageStreamCopyAdopt = (
+        entry: SessionEntry,
+        agentId: string,
+        laid: { message: Message; offset: number },
+        next: MessageStream,
+        runId: string,
+    ): void => {
+        const { id } = laid.message;
+        entry.messageStreams.set(id, next);
+        if (next.status === "deleted") return;
+        entry.messageBlockOffsets.set(id, laid.offset);
+        if (next.status === "settled" || next.dirtySince === null)
+            entry.deltaGapMessageIds.delete(id);
+        updateMessage(agentId, next.message ?? laid.message, runId);
+    };
+
+    const updateMessageSnapshot = (
+        agentId: string,
+        message: Message,
+        runId: string,
+        seq: number | undefined,
+    ): void => {
         const entry = sessions.get(agentId);
         const current = entry?.messages.get(message.id);
         if (
@@ -3731,35 +3822,53 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         ) {
             return;
         }
-        // A message no provider produced, such as Happy Agent's own, has no
-        // provider segments: its snapshot is the whole message, even when the
-        // daemon rewrote it in place.
-        if (
-            entry === undefined ||
-            current?.message.role !== "agent" ||
-            message.role !== "agent" ||
-            message.metadata.providerId === undefined
-        ) {
+        if (entry === undefined || message.role !== "agent") {
             if (entry !== undefined) {
                 entry.messageBlockOffsets.delete(message.id);
-                entry.corruptedMessageIds.delete(message.id);
                 entry.deltaGapMessageIds.delete(message.id);
             }
             updateMessage(agentId, message, runId);
             return;
         }
-        /*
-         * The API gives every provider segment in a run one assistant-message
-         * identity. A live `message.updated` snapshot contains the current
-         * segment, while history contains their cumulative content. Replace
-         * the matching live suffix when this segment evolved; append it when
-         * the model moved on to a new segment after a tool result.
-         */
-        const merged = liveMessageContentMerge(current.message.content, message.content);
-        entry.messageBlockOffsets.set(message.id, merged.offset);
-        entry.corruptedMessageIds.delete(message.id);
-        entry.deltaGapMessageIds.delete(message.id);
-        updateMessage(agentId, { ...message, content: merged.content }, runId);
+        // A whole copy always wins over what streamed, whatever its `seq`.
+        const laid = messageCopyLaid(entry, message);
+        const next = reduceMessageStream(
+            messageStreamOf(entry, message.id),
+            {
+                type: "message.updated",
+                payload: {
+                    agentId,
+                    runId,
+                    message: laid.message,
+                    ...(seq === undefined ? {} : { seq }),
+                },
+            },
+            now(),
+        );
+        messageStreamCopyAdopt(entry, agentId, laid, next, runId);
+    };
+
+    /**
+     * A partial is the whole current copy of a message still streaming. It mends a copy a delta
+     * skipped, and starts one this connection never saw; one older than the copy is ignored.
+     */
+    const updateMessagePartial = (
+        agentId: string,
+        message: Message,
+        runId: string,
+        seq: number,
+    ): void => {
+        const entry = sessions.get(agentId);
+        if (entry === undefined || message.role !== "agent") return;
+        const stream = messageStreamOf(entry, message.id);
+        const laid = messageCopyLaid(entry, message);
+        const next = reduceMessageStream(
+            stream,
+            { type: "message.partial", payload: { agentId, runId, message: laid.message, seq } },
+            now(),
+        );
+        if (next === stream) return;
+        messageStreamCopyAdopt(entry, agentId, laid, next, runId);
     };
 
     const createMessage = (agentId: string, message: Message, runId: string | null): void => {
@@ -3780,7 +3889,18 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             }
             return;
         }
-        if (entry !== undefined) entry.messageBlockOffsets.set(message.id, 0);
+        if (entry !== undefined) {
+            entry.messageBlockOffsets.set(message.id, 0);
+            if (message.role === "agent")
+                entry.messageStreams.set(
+                    message.id,
+                    reduceMessageStream(
+                        entry.messageStreams.get(message.id),
+                        { type: "message.created", payload: { agentId, runId, message } },
+                        now(),
+                    ),
+                );
+        }
         updateMessage(agentId, message, runId);
     };
 
@@ -3828,72 +3948,107 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         // the cached message is cheap, and only projection, which publishSession
         // skips for it, is costly. Reopening it then shows the live transcript
         // at once instead of waiting on a full history read.
-        if (entry.corruptedMessageIds.has(payload.messageId)) return;
         // A placeholder takes no text; the message's next snapshot is checked whole.
         if (entry.invalidMessages.has(payload.messageId)) return;
-        const current = entry?.messages.get(payload.messageId);
         const blockIndex =
             (entry.messageBlockOffsets.get(payload.messageId) ?? 0) + payload.blockIndex;
-        const applied = applyMessageDelta(current?.message, { ...payload, blockIndex });
-        if (applied.kind === "replayed") return;
-        if (applied.kind === "reconcile") {
-            reportDebug({
-                detail: debugDetail({
-                    blockIndex,
-                    messageId: payload.messageId,
-                    offset: payload.offset,
-                    sessionId: payload.agentId,
-                }),
-                level: "warning",
-                message: "Message delta did not match local state; reading the session again",
-                source: "sync",
-            });
-            // A delta went missing. Ignore this message's deltas until the
-            // session is read again, as iOS and Android do, rather than freeze
-            // it until the complete `message.updated` at the end of the turn.
-            entry.corruptedMessageIds.add(payload.messageId);
-            deltaGapReread(entry, payload.messageId);
+        const stream = messageStreamOf(entry, payload.messageId);
+        const next = reduceMessageStream(
+            stream,
+            { type: "message.delta", payload: { ...payload, blockIndex } },
+            now(),
+        );
+        if (next === stream) return;
+        entry.messageStreams.set(payload.messageId, next);
+        if (next.status !== "live") return;
+        const current = entry.messages.get(payload.messageId);
+        if (
+            current !== undefined &&
+            next.message !== undefined &&
+            next.message !== current.message
+        ) {
+            entry.messages.set(payload.messageId, { ...current, message: next.message });
+            publishSession(entry);
+        }
+        if (next.dirtySince === null) {
+            entry.deltaGapMessageIds.delete(payload.messageId);
             return;
         }
-        if (current === undefined) return;
-        entry.deltaGapMessageIds.delete(payload.messageId);
-        entry.messages.set(payload.messageId, {
-            ...current,
-            message: applied.message,
+        if (stream?.status === "live" && stream.dirtySince !== null) return;
+        reportDebug({
+            detail: debugDetail({
+                blockIndex,
+                messageId: payload.messageId,
+                offset: payload.offset,
+                seq: payload.seq,
+                sessionId: payload.agentId,
+            }),
+            level: "warning",
+            message: "Message delta skipped text; holding the stream for a whole copy",
+            source: "sync",
         });
-        publishSession(entry);
+        deltaGapReread(entry);
     };
 
+    /** How long a message a delta skipped waits for a whole copy before its session is read. */
+    const deltaGapGraceMs = (): number =>
+        sync.source.health()?.capabilities?.messagePartials === true
+            ? MESSAGE_PARTIAL_GRACE_MS
+            : DELTA_GAP_REREAD_MS;
+
     /**
-     * Reads a session again, 300 ms after a delta skipped text: the read
-     * clears its ignored deltas and lays the events since its cursor on it.
-     * Once per break: a message the read did not mend, whose next delta still
-     * skips, waits for its complete snapshot. Unwatched, it is read when next
-     * opened.
+     * Once a skipped delta's grace runs out, reads its session again for every message still
+     * waiting for a whole copy: the read replaces their copies and lays the events since its
+     * cursor on them. A `message.partial` or `message.updated` that lands first mends the copy and
+     * nothing is read. Once per break: a message the read did not mend, whose stream still skips,
+     * waits for its next whole copy. Unwatched, it is read when next opened.
      */
-    const deltaGapReread = (entry: SessionEntry, messageId: string): void => {
-        if (entry.deltaGapMessageIds.has(messageId)) return;
-        entry.deltaGapMessageIds.add(messageId);
-        if (entry.subscribers.size === 0) {
-            entry.reconcileRequired = true;
-            return;
-        }
+    const deltaGapReread = (entry: SessionEntry): void => {
         if (entry.deltaGapReread !== undefined) return;
-        const reread: Promise<void> = wait(DELTA_GAP_REREAD_MS, rootController.signal)
+        const grace = deltaGapGraceMs();
+        const scheduledAt = now();
+        const reread: Promise<void> = wait(grace, rootController.signal)
             .then(() => {
                 if (entry.deltaGapReread === reread) entry.deltaGapReread = undefined;
                 if (closed || rootController.signal.aborted || sessions.get(entry.id) !== entry)
                     return;
-                if (entry.subscribers.size === 0) entry.reconcileRequired = true;
-                else background(requestSessionLoad(entry));
+                // The wait is the clock: the grace has passed since it began, whatever `now` says.
+                const at = Math.max(now(), scheduledAt + grace);
+                let due = false;
+                let waiting = false;
+                for (const [messageId, stream] of entry.messageStreams) {
+                    if (stream.status !== "live" || stream.dirtySince === null) continue;
+                    if (entry.deltaGapMessageIds.has(messageId)) continue;
+                    if (messageStreamRereadDue(stream, at, grace)) {
+                        entry.deltaGapMessageIds.add(messageId);
+                        due = true;
+                    } else waiting = true;
+                }
+                if (due) {
+                    if (entry.subscribers.size === 0) entry.reconcileRequired = true;
+                    else background(requestSessionLoad(entry));
+                } else if (waiting) deltaGapReread(entry);
             })
             .catch(() => undefined);
         entry.deltaGapReread = reread;
     };
 
-    const recoverCorruptedMessages = (agentId: string): void => {
+    /**
+     * A finished run's messages take no more deltas or partials. One a delta skipped that no
+     * whole copy mended is read again from history now.
+     */
+    const messageStreamsSettle = (agentId: string, runId: string): void => {
         const entry = sessions.get(agentId);
-        if (entry === undefined || entry.corruptedMessageIds.size === 0) return;
+        if (entry === undefined) return;
+        let due = false;
+        for (const [messageId, stream] of entry.messageStreams) {
+            if (stream.status !== "live" || entry.messages.get(messageId)?.runId !== runId)
+                continue;
+            const settled = reduceMessageStream(stream, { type: "run.finished" }, now());
+            entry.messageStreams.set(messageId, settled);
+            if (messageStreamRereadDue(settled, now())) due = true;
+        }
+        if (!due) return;
         entry.reconcileRequired = true;
         if (entry.subscribers.size === 0) return;
         background(requestSessionLoad(entry));
@@ -4458,7 +4613,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     if (
                         update.kind === "event" &&
                         (update.event.type === "message.created" ||
-                            update.event.type === "message.updated")
+                            update.event.type === "message.updated" ||
+                            update.event.type === "message.partial")
                     ) {
                         await ensureMessageUsers([update.event.payload.message]);
                     }
@@ -7104,6 +7260,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     }
 }
 
+/** Whether a delta skipped text in a message's stream and no whole copy has mended it since. */
+function messageStreamDirty(stream: MessageStream | undefined): boolean {
+    if (stream?.status === "settled") return stream.dirty;
+    return stream?.status === "live" && stream.dirtySince !== null;
+}
+
 function liveMessageContentMerge(
     current: readonly MessageBlock[],
     snapshot: readonly MessageBlock[],
@@ -7434,6 +7596,7 @@ function agentIdOfEvent(event: HappyAgentEvent): string | undefined {
         case "message.created":
         case "message.updated":
         case "message.delta":
+        case "message.partial":
         case "message.deleted":
             return event.payload.agentId;
         case "question.created":

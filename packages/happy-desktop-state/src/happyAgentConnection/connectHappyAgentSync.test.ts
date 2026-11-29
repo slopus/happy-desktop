@@ -9,6 +9,7 @@ import {
     HAPPY_AGENT_PROTOCOL_VERSION,
     HappyAgentApiError,
     HappyAgentClient,
+    MESSAGE_PARTIAL_GRACE_MS,
     type Message,
     type MessageMode,
     type Question,
@@ -47,7 +48,12 @@ afterEach(() => {
 
 function harnessOpen(
     daemon = fakeHappyAgentDaemonCreate(),
-    options: { readonly memberProfileRequired?: boolean; readonly preloadedSessions?: number } = {},
+    options: {
+        readonly memberProfileRequired?: boolean;
+        readonly preloadedSessions?: number;
+        /** Holds a wait of its own; `undefined` leaves it to pass at once, as every other does. */
+        readonly wait?: (milliseconds: number) => Promise<void> | undefined;
+    } = {},
 ): Harness {
     const waits: number[] = [];
     const rejections: MutationRejectedDelta[] = [];
@@ -60,7 +66,7 @@ function harnessOpen(
         // the reconnect loop from starving the test.
         wait: (milliseconds) => {
             waits.push(milliseconds);
-            return new Promise((resolve) => setTimeout(resolve, 0));
+            return options.wait?.(milliseconds) ?? new Promise((resolve) => setTimeout(resolve, 0));
         },
         now: () => 1_000,
         onMutationRejected: (rejection) => rejections.push(rejection),
@@ -1296,6 +1302,200 @@ it("reads once for a gap the read does not mend, then waits for the complete mes
         }),
     });
     await vi.waitFor(() => expect(agentTexts(chat.elements)[0]?.text).toBe("Hello, world! Bye"));
+    expect(daemon.callCount("getMessages")).toBe(loads + 1);
+});
+
+/**
+ * A turn streaming "Hello" into a1 from a daemon that sends `message.partial`, its two deltas
+ * numbered 1 and 2. The grace a gap waits for a partial passes only when the test says so.
+ */
+async function partialStreamingHarness() {
+    const daemon = fakeHappyAgentDaemonCreate();
+    daemon.messagePartialsSupportedSet(true);
+    const graces: (() => void)[] = [];
+    const harness = harnessOpen(daemon, {
+        wait: (milliseconds) =>
+            milliseconds === MESSAGE_PARTIAL_GRACE_MS
+                ? new Promise((resolve) => graces.push(resolve))
+                : undefined,
+    });
+    const project = daemon.projectSeed({ id: "project-a" });
+    const agent = daemon.agentSeed(project.id, { id: "agent-a" });
+    const sessionId = agent.id;
+    groupsWatch(harness.connection);
+    const chat = sessionWatch(harness.connection, sessionId);
+    await vi.waitFor(() => expect(chat.session?.connection).toBe("live"));
+    turnStartEmit(daemon, sessionId, "r1");
+    daemon.eventEmit("message.created", {
+        agentId: sessionId,
+        message: fakeAgentMessage({ id: "a1", content: [{ type: "text", text: "" }] }),
+        runId: "r1",
+    });
+    const delta = (seq: number, offset: number, append: string) =>
+        daemon.eventEmit("message.delta", {
+            agentId: sessionId,
+            runId: "r1",
+            messageId: "a1",
+            blockIndex: 0,
+            offset,
+            append,
+            seq,
+        });
+    const partial = (seq: number, text: string, messageId = "a1") =>
+        daemon.eventEmit("message.partial", {
+            agentId: sessionId,
+            runId: "r1",
+            message: fakeAgentMessage({ id: messageId, content: [{ type: "text", text }] }),
+            seq,
+        });
+    delta(1, 0, "Hel");
+    delta(2, 3, "lo");
+    await vi.waitFor(() => expect(agentTexts(chat.elements)[0]?.text).toBe("Hello"));
+    const gracesPass = () => {
+        for (const resolve of graces.splice(0)) resolve();
+    };
+    return { ...harness, chat, sessionId, delta, partial, graces, gracesPass };
+}
+
+it("mends a skipped delta from the next message.partial without reading the session again", async () => {
+    const { daemon, chat, waits, delta, partial, graces, gracesPass } =
+        await partialStreamingHarness();
+    const loads = daemon.callCount("getMessages");
+    // Delta 3, ", world", never arrives; 4 waits behind the gap with the text kept.
+    delta(4, 12, "!");
+    await vi.waitFor(() => expect(graces).toHaveLength(1));
+    expect(waits).toContain(MESSAGE_PARTIAL_GRACE_MS);
+    expect(agentTexts(chat.elements)[0]?.text).toBe("Hello");
+
+    // The partial holds 3; the held 4 goes on after it.
+    partial(3, "Hello, world");
+    await vi.waitFor(() => expect(agentTexts(chat.elements)[0]?.text).toBe("Hello, world!"));
+    gracesPass();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(daemon.callCount("getMessages")).toBe(loads);
+
+    // The stream carries on from the mended copy.
+    delta(5, 13, " Bye");
+    await vi.waitFor(() => expect(agentTexts(chat.elements)[0]?.text).toBe("Hello, world! Bye"));
+    expect(agentTexts(chat.elements)).toHaveLength(1);
+    expect(daemon.callCount("getMessages")).toBe(loads);
+});
+
+it("reads the session again once a skipped delta waits out its grace with no whole copy", async () => {
+    const { daemon, chat, sessionId, delta, graces, gracesPass } = await partialStreamingHarness();
+    const loads = daemon.callCount("getMessages");
+    daemon.historySet(sessionId, [
+        fakeRun({
+            id: "r1",
+            status: "running",
+            messages: [
+                fakeAgentMessage({ id: "a1", content: [{ type: "text", text: "Hello, world!" }] }),
+            ],
+        }),
+    ]);
+    delta(4, 12, "!");
+    await vi.waitFor(() => expect(graces).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(daemon.callCount("getMessages")).toBe(loads);
+
+    gracesPass();
+    await vi.waitFor(() => expect(agentTexts(chat.elements)[0]?.text).toBe("Hello, world!"));
+    expect(daemon.callCount("getMessages")).toBe(loads + 1);
+});
+
+it("starts a message this connection never saw from its message.partial", async () => {
+    const { daemon, chat, sessionId, partial } = await partialStreamingHarness();
+    const loads = daemon.callCount("getMessages");
+    partial(4, "Joined late", "a2");
+    await vi.waitFor(() =>
+        expect(agentTexts(chat.elements).map((element) => element.text)).toEqual([
+            "Hello",
+            "Joined late",
+        ]),
+    );
+    daemon.eventEmit("message.delta", {
+        agentId: sessionId,
+        runId: "r1",
+        messageId: "a2",
+        blockIndex: 0,
+        offset: 11,
+        append: ", then streamed",
+        seq: 5,
+    });
+    await vi.waitFor(() =>
+        expect(agentTexts(chat.elements)[1]?.text).toBe("Joined late, then streamed"),
+    );
+    expect(daemon.callCount("getMessages")).toBe(loads);
+});
+
+it("ignores a message.partial older than the copy, and the deltas a newer one already holds", async () => {
+    const { daemon, chat, delta, partial } = await partialStreamingHarness();
+    const loads = daemon.callCount("getMessages");
+    // A stale partial, relayed after the deltas past it.
+    partial(1, "Hel");
+    delta(3, 5, ", world");
+    await vi.waitFor(() => expect(agentTexts(chat.elements)[0]?.text).toBe("Hello, world"));
+
+    // A partial ahead of the deltas it holds: they then change nothing.
+    partial(5, "Hello, world! Bye");
+    await vi.waitFor(() => expect(agentTexts(chat.elements)[0]?.text).toBe("Hello, world! Bye"));
+    delta(4, 12, "!");
+    delta(5, 13, " Bye");
+    delta(6, 17, ".");
+    await vi.waitFor(() => expect(agentTexts(chat.elements)[0]?.text).toBe("Hello, world! Bye."));
+    expect(agentTexts(chat.elements)).toHaveLength(1);
+    expect(daemon.callCount("getMessages")).toBe(loads);
+});
+
+it("keeps the final copy and the finished run over a message.partial that arrives after them", async () => {
+    const { daemon, chat, sessionId, partial } = await partialStreamingHarness();
+    const loads = daemon.callCount("getMessages");
+    daemon.eventEmit("message.updated", {
+        agentId: sessionId,
+        runId: "r1",
+        message: fakeAgentMessage({ id: "a1", content: [{ type: "text", text: "Hello, world" }] }),
+        seq: 3,
+    });
+    await vi.waitFor(() => expect(agentTexts(chat.elements)[0]?.text).toBe("Hello, world"));
+    // Written before the final copy, delivered after it.
+    partial(3, "Hello, wor");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(agentTexts(chat.elements)[0]?.text).toBe("Hello, world");
+
+    daemon.eventEmit("run.finished", {
+        agentId: sessionId,
+        run: fakeRun({ id: "r1", status: "completed", endedAt: 2 }),
+    });
+    await vi.waitFor(() => expect(chat.session?.status).toBe("idle"));
+    // Even one numbered past the copy: the run is over.
+    partial(9, "Hello, world and more");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(agentTexts(chat.elements).map((element) => element.text)).toEqual(["Hello, world"]);
+    expect(daemon.callCount("getMessages")).toBe(loads);
+});
+
+it("reads the session at once when the run finishes before a skipped delta is mended", async () => {
+    const { daemon, chat, sessionId, delta, gracesPass } = await partialStreamingHarness();
+    const loads = daemon.callCount("getMessages");
+    daemon.historySet(sessionId, [
+        fakeRun({
+            id: "r1",
+            status: "completed",
+            endedAt: 2,
+            messages: [
+                fakeAgentMessage({ id: "a1", content: [{ type: "text", text: "Hello, world!" }] }),
+            ],
+        }),
+    ]);
+    delta(4, 12, "!");
+    daemon.eventEmit("run.finished", {
+        agentId: sessionId,
+        run: fakeRun({ id: "r1", status: "completed", endedAt: 2 }),
+    });
+    await vi.waitFor(() => expect(agentTexts(chat.elements)[0]?.text).toBe("Hello, world!"));
+    expect(daemon.callCount("getMessages")).toBe(loads + 1);
+    gracesPass();
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(daemon.callCount("getMessages")).toBe(loads + 1);
 });
 

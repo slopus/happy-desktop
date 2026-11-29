@@ -302,8 +302,8 @@ importers:
         specifier: ^0.34.49
         version: 0.34.52
       '@slopus/happy-agent-client':
-        specifier: 0.0.187
-        version: 0.0.187
+        specifier: 0.0.188
+        version: 0.0.188
       picomatch:
         specifier: 4.0.5
         version: 4.0.5
@@ -2112,6 +2112,10 @@ packages:
 
   '@slopus/happy-agent-client@0.0.187':
     resolution: {integrity: sha512-3L1CP3J48dInSxVtouc55PSmm9Bu1J4Aii6uKEqvzWyi3kHzZrO+A5iyWB5uRVV5NhcRZYkhSDNqXWdVDbN8Pw==}
+    engines: {node: '>=20'}
+
+  '@slopus/happy-agent-client@0.0.188':
+    resolution: {integrity: sha512-63/jULsER78y5wYvoxrilyVAZoOZXYfnwl/Sue8aRAGiD2U9JzqZVUYorS/RBezotOeKCixHFoNXZ6Z5I3J9dg==}
     engines: {node: '>=20'}
 
   '@standard-schema/spec@1.1.0':
@@ -7409,6 +7413,12 @@ snapshots:
       parse5: 8.0.1
 
   '@slopus/happy-agent-client@0.0.187':
+    dependencies:
+      '@noble/hashes': 1.8.0
+      '@sinclair/typebox': 0.34.52
+      parse5: 8.0.1
+
+  '@slopus/happy-agent-client@0.0.188':
     dependencies:
       '@noble/hashes': 1.8.0
       '@sinclair/typebox': 0.34.52

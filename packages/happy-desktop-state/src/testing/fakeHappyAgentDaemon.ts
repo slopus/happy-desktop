@@ -196,6 +196,12 @@ export interface FakeHappyAgentDaemon {
      * when the route answers `404` as an older daemon's does.
      */
     userEnvironmentSupportedSet(supported: boolean): void;
+    /**
+     * Whether health reports `capabilities.messagePartials`, as a daemon that sends
+     * `message.partial` while text streams does. Off by default, as an older daemon's.
+     * The events themselves are whatever the test emits.
+     */
+    messagePartialsSupportedSet(supported: boolean): void;
 
     /** Toggle daemon health readiness, protocol number, and product version. */
     healthSet(options: {
@@ -437,6 +443,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
     let feed: FeedItem[] | undefined;
     let feedSubjectFilter = false;
     let userEnvironment = false;
+    let messagePartials = false;
     let usageRefreshSupported = true;
 
     const calls: FakeDaemonCall[] = [];
@@ -717,6 +724,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
             ...(feed === undefined ? {} : { feed: true }),
             ...(feedSubjectFilter ? { feedSubjectFilter: true } : {}),
             ...(userEnvironment ? { userEnvironment: true } : {}),
+            ...(messagePartials ? { messagePartials: true } : {}),
         };
         return {
             healthy: true,
@@ -1684,6 +1692,9 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
         },
         userEnvironmentSupportedSet(supported) {
             userEnvironment = supported;
+        },
+        messagePartialsSupportedSet(supported) {
+            messagePartials = supported;
         },
         healthSet(options) {
             if (options.ready !== undefined) healthReady = options.ready;
