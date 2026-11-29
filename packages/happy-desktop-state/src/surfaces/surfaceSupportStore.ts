@@ -6,12 +6,15 @@ export type HappyAgentSurfaceSupport = "checking" | "supported" | "unsupported";
 
 /**
  * Which Surfaces a Happy Agent can make that an older one cannot, as its
- * health says: system monitors, chats, and vaults.
+ * health says: system monitors, chats, and vaults; and whether it serves its
+ * machine's monitor without one.
  */
 export interface HappyAgentSurfaceSupportSnapshot {
     readonly systemMonitors: HappyAgentSurfaceSupport;
     readonly chats: HappyAgentSurfaceSupport;
     readonly vaults: HappyAgentSurfaceSupport;
+    /** The machine's telemetry, read without a System Monitor Surface. */
+    readonly hostSystemMonitor: HappyAgentSurfaceSupport;
 }
 
 export interface HappyAgentSurfaceSupportStore {
@@ -29,11 +32,13 @@ const CHECKING: HappyAgentSurfaceSupportSnapshot = {
     systemMonitors: "checking",
     chats: "checking",
     vaults: "checking",
+    hostSystemMonitor: "checking",
 };
 const UNSUPPORTED: HappyAgentSurfaceSupportSnapshot = {
     systemMonitors: "unsupported",
     chats: "unsupported",
     vaults: "unsupported",
+    hostSystemMonitor: "unsupported",
 };
 const RETRY_MS = 5_000;
 
@@ -61,7 +66,8 @@ export function happyAgentSurfaceSupportStoreCreate(
         if (
             next.systemMonitors === snapshot.systemMonitors &&
             next.chats === snapshot.chats &&
-            next.vaults === snapshot.vaults
+            next.vaults === snapshot.vaults &&
+            next.hostSystemMonitor === snapshot.hostSystemMonitor
         )
             return;
         snapshot = next;
@@ -73,6 +79,7 @@ export function happyAgentSurfaceSupportStoreCreate(
             systemMonitors: supportOf(health.capabilities?.systemMonitorSurfaces === true),
             chats: supportOf(health.capabilities?.chatSurfaces === true),
             vaults: supportOf(health.capabilities?.vaults === true),
+            hostSystemMonitor: supportOf(health.capabilities?.hostSystemMonitor === true),
         });
 
     const check = (parent: AbortSignal): void => {

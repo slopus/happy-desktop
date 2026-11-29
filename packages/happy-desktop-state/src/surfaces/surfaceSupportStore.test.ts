@@ -49,6 +49,7 @@ it("answers from the health the connection already heard, asking nothing of its 
             systemMonitors: "unsupported",
             chats: "unsupported",
             vaults: "unsupported",
+            hostSystemMonitor: "unsupported",
         });
         expect(bridges.get()).toEqual({ status: "unsupported" });
     });
@@ -75,6 +76,7 @@ it("reuses the health an older daemon was asked for apart", async () => {
             systemMonitors: "unsupported",
             chats: "unsupported",
             vaults: "unsupported",
+            hostSystemMonitor: "unsupported",
         }),
     );
     expect(daemon.callCount("getHealth")).toBe(1);

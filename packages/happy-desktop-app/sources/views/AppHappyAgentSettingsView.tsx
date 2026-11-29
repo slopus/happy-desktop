@@ -29,7 +29,6 @@ import type {
     HappyAgentSidebarVisibilityStore,
     HappyAgentWindowStore,
     HappyAgentPluginsSnapshot,
-    HappyAgentSurfaceSupportSnapshot,
     KeepAwakeStore,
     StatusBarStore,
     TitleShimmerStore,
@@ -100,6 +99,7 @@ import {
     happyAgentWindowStoreNoop,
     happyAgentAttentionConnection,
     happyAgentAttentionStoreNoop,
+    happyAgentSurfaceSupportStoreNone,
     keepAwakeStoreCreate,
     statusBarStoreNoop,
     titleShimmerStoreNoop,
@@ -759,16 +759,19 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const adminAbsent = !membersStore || (!members.loading && !owner);
     // Memory is a Happy Cloud server's; a server without its routes says so on the page.
     const memoryStore = host?.session?.memoryGraph?.();
-    // The system monitor is listed once the Happy Agent says it serves one.
+    // The system monitor is listed once the Happy Agent says it serves its
+    // machine's telemetry, directly or through a System Monitor Surface.
     const surfaces = host?.session?.surfaces;
-    const surfaceSupportStore = surfaces?.support();
+    const surfaceSupportStore = surfaces?.support() ?? happyAgentSurfaceSupportStoreNone;
     const surfaceSupport = useSyncExternalStore(
-        surfaceSupportStore?.subscribe ?? noSubscribe,
-        surfaceSupportStore?.get ?? surfaceSupportUnavailable,
-        surfaceSupportStore?.get ?? surfaceSupportUnavailable,
+        surfaceSupportStore.subscribe,
+        surfaceSupportStore.get,
+        surfaceSupportStore.get,
     );
     const systemMonitorShown =
-        surfaces !== undefined && surfaceSupport.systemMonitors === "supported";
+        surfaces !== undefined &&
+        (surfaceSupport.hostSystemMonitor === "supported" ||
+            surfaceSupport.systemMonitors === "supported");
     const section =
         happyAgentSettingsCategoryAvailable(props.section, happyCloud) &&
         !(ADMIN_CATEGORIES.has(props.section) && adminAbsent) &&
@@ -2562,12 +2565,6 @@ const INSTRUCTIONS_UNAVAILABLE: HappyAgentInstructionsSnapshot = {
 const instructionsUnavailable = () => INSTRUCTIONS_UNAVAILABLE;
 const SECURITY_POLICY_UNAVAILABLE: HappyAgentSecurityPolicySnapshot = INSTRUCTIONS_UNAVAILABLE;
 const securityPolicyUnavailable = () => SECURITY_POLICY_UNAVAILABLE;
-const SURFACE_SUPPORT_UNAVAILABLE: HappyAgentSurfaceSupportSnapshot = {
-    systemMonitors: "unsupported",
-    chats: "unsupported",
-    vaults: "unsupported",
-};
-const surfaceSupportUnavailable = () => SURFACE_SUPPORT_UNAVAILABLE;
 
 function documentError(
     store: { get(): HappyAgentInstructionsSnapshot } | undefined,

@@ -132,7 +132,11 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
             const store = inert(
                 happyAgentSystemMonitorStoreCreate({
                     client: deps.client,
-                    source: { kind: "machine", catalog: surfaces.catalog() },
+                    source: {
+                        kind: "machine",
+                        support: surfaces.support(),
+                        catalog: surfaces.catalog(),
+                    },
                 }),
             );
             if (!disposed) machineMonitor = store;

@@ -4,6 +4,7 @@ import {
     type SystemMonitorSnapshot,
 } from "@slopus/happy-agent-client";
 import type { HappyAgentSurfaceCatalogStore } from "./surfaceCatalogStore.js";
+import type { HappyAgentSurfaceSupportStore } from "./surfaceSupportStore.js";
 import type { HappyAgentSurfaceId } from "./surfaceTypes.js";
 import type {
     HappyAgentSystemMonitorSample,
@@ -34,25 +35,33 @@ export type HappyAgentSystemMonitorSource =
           readonly surfaceCreated?: Promise<void>;
       }
     /**
-     * The Happy Agent's own machine. The daemon serves its telemetry only
-     * under a System Monitor Surface, so this reads through the first one the
-     * catalog lists, and says so while it lists none; it never makes one.
+     * The Happy Agent's own machine, read directly where its health says it
+     * serves that. An older daemon serves the telemetry only under a System
+     * Monitor Surface, so there this reads through the first one the catalog
+     * lists, and says so while it lists none; it never makes one.
      */
     | {
           readonly kind: "machine";
+          readonly support: Pick<HappyAgentSurfaceSupportStore, "get" | "subscribe">;
           readonly catalog: Pick<HappyAgentSurfaceCatalogStore, "get" | "subscribe">;
       };
 
 export interface HappyAgentSystemMonitorDeps {
-    readonly client: Pick<HappyAgentClient, "getSystemMonitor">;
+    readonly client: Pick<HappyAgentClient, "getSystemMonitor" | "getHostSystemMonitor">;
     readonly source: HappyAgentSystemMonitorSource;
 }
 
-/** The System Monitor Surface the machine's telemetry is read through, if the catalog says. */
-function machineSurfaceOf(
-    catalog: Pick<HappyAgentSurfaceCatalogStore, "get">,
-): HappyAgentSurfaceId | "checking" | "unsupported" | "none" {
-    const snapshot = catalog.get();
+/**
+ * Where the machine's telemetry is read: from the daemon directly, through the
+ * System Monitor Surface the catalog lists, or nowhere yet.
+ */
+function machineSourceOf(
+    source: Extract<HappyAgentSystemMonitorSource, { kind: "machine" }>,
+): HappyAgentSurfaceId | "host" | "checking" | "unsupported" | "none" {
+    const host = source.support.get().hostSystemMonitor;
+    if (host === "supported") return "host";
+    if (host === "checking") return "checking";
+    const snapshot = source.catalog.get();
     if (snapshot.availability === "checking") return "checking";
     if (snapshot.availability === "unsupported") return "unsupported";
     return (
@@ -188,12 +197,12 @@ function happyAgentSystemMonitorReaderCreate(
     return {
         async read(signal) {
             try {
-                let surfaceId: HappyAgentSurfaceId;
+                let from: HappyAgentSurfaceId | "host";
                 if (source.kind === "surface") {
                     await source.surfaceCreated;
-                    surfaceId = source.surfaceId;
+                    from = source.surfaceId;
                 } else {
-                    const found = machineSurfaceOf(source.catalog);
+                    const found = machineSourceOf(source);
                     if (found === "unsupported")
                         return {
                             kind: "unavailable",
@@ -201,7 +210,7 @@ function happyAgentSystemMonitorReaderCreate(
                             error: null,
                             next: { kind: "stop" },
                         };
-                    // Read again as soon as the catalog changes.
+                    // Read again as soon as the health or the catalog changes.
                     if (found === "checking")
                         return {
                             kind: "unavailable",
@@ -216,14 +225,18 @@ function happyAgentSystemMonitorReaderCreate(
                             error: null,
                             next: { kind: "watch" },
                         };
-                    surfaceId = found;
+                    from = found;
                 }
-                const wire = await deps.client.getSystemMonitor(surfaceId, {
+                const options = {
                     signal: AbortSignal.any([
                         signal,
                         AbortSignal.timeout(HAPPY_AGENT_SYSTEM_MONITOR_READ_TIMEOUT_MS),
                     ]),
-                });
+                };
+                const wire =
+                    from === "host"
+                        ? await deps.client.getHostSystemMonitor(options)
+                        : await deps.client.getSystemMonitor(from, options);
                 return { kind: "sample", sample: sampleProject(wire) };
             } catch (error) {
                 const status = error instanceof HappyAgentApiError ? error.status : undefined;
@@ -250,7 +263,15 @@ function happyAgentSystemMonitorReaderCreate(
             }
         },
         ...(source.kind === "machine"
-            ? { watch: (changed: () => void) => source.catalog.subscribe(changed) }
+            ? {
+                  watch: (changed: () => void) => {
+                      const releases = [
+                          source.support.subscribe(changed),
+                          source.catalog.subscribe(changed),
+                      ];
+                      return () => releases.forEach((release) => release());
+                  },
+              }
             : {}),
     };
 }
