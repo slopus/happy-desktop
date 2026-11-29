@@ -1,46 +1,54 @@
+import type { IconTileProps } from "../../src/IconTile";
 import type {
     HappyAgentCloudAccount,
-    HappyAgentCloudAccountSample,
-    HappyAgentCloudAccountWindow,
+    HappyAgentCloudAccountSeries,
     HappyAgentCloudHistory,
     HappyAgentCloudPool,
-    HappyAgentCloudPoolPoint,
+    HappyAgentCloudReset,
+    HappyAgentCloudStatus,
+    HappyAgentCloudWindowId,
 } from "../../src/pages/settings/HappyAgentCloudAccounts";
-import type { IconTileProps } from "../../src/IconTile";
 
 /**
- * Pooled Happy Cloud accounts over a simulated day, for the Blueprint. Each
- * account drains its windows with a working-day demand curve and starts over
- * when a window resets; the pool's capacity, burn, projection and status are
- * then computed point by point with the cluster's formula, so the history
- * chart shows the formula itself rather than a drawing of it.
+ * Pooled Happy Cloud accounts over three weeks, for the Blueprint, worked out
+ * the way the cluster's worker does it every ten minutes. Each account spends
+ * its windows with a working-week rhythm and starts over when a window resets.
+ * At every step the forecast is simulated forward from the last day's rate,
+ * shaped by that rhythm, and the burn is the forecast's mean over the next
+ * seven days, so the charts show the worker's numbers rather than a drawing
+ * of them.
  */
 
-/** Sunday 29 November 2026, 9:40 AM in Los Angeles. */
-export const NOW = Date.UTC(2026, 10, 29, 17, 40);
+/** Wednesday 25 November 2026, 2:40 PM in Los Angeles. */
+export const NOW = Date.UTC(2026, 10, 25, 22, 40);
+/** Monday 30 November 2026, 12:20 AM in Los Angeles: the frame has just moved on a week. */
+export const NOW_MONDAY = Date.UTC(2026, 10, 30, 8, 20);
 export const ZONE = { locale: "en-US", timeZone: "America/Los_Angeles" } as const;
-export const HORIZON_MS = 5 * 3_600_000;
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const STEP = 5 * MINUTE;
-/** The EWMA's time constant. */
-const TAU = 45 * MINUTE;
-/** History shown, and the warm-up before it so the burn has settled. */
-const SHOWN = DAY;
-const WARMUP = 3 * HOUR;
-/** A reset that gives back less than this share of the pool is not worth waiting for. */
-const MEANINGFUL = 10;
+/** The worker's cadence. */
+export const STEP_MS = 10 * MINUTE;
+/** Los Angeles is eight hours behind UTC all through this stretch. */
+const OFFSET = -8 * HOUR;
+/** How far the burn looks ahead, and how far the forecast runs. */
+const BURN_SPAN = 7 * DAY;
+const FORECAST_SPAN = 15 * DAY;
+/** The rate is the last day's, recent hours weighing more. */
+const RATE_SPAN = DAY;
+const RATE_HALF_LIFE = 4 * HOUR;
+/** A pool this full has no account left to serve. */
+const OUT = 99.5;
 
 interface WindowSpec {
-    readonly id: HappyAgentCloudAccountWindow["id"];
+    readonly id: HappyAgentCloudWindowId;
     readonly durationMs: number;
-    /** Share left when the simulation starts. */
-    readonly start: number;
-    /** The first reset at or after the simulation starts. */
+    /** Used share when the simulation starts. */
+    readonly used: number;
+    /** One moment it resets; it resets every `durationMs` either side of it. */
     readonly resetAt: number;
-    /** Share spent per hour at full demand. */
+    /** Share of the window spent per hour at full demand. */
     readonly rate: number;
 }
 
@@ -54,260 +62,326 @@ export interface AccountSpec {
     readonly invalid?: boolean;
     /** Absent for an API key: it reports no windows. */
     readonly windows?: readonly WindowSpec[];
-    /** A stretch, ending this long before now, when nothing read it. */
-    readonly unread?: { readonly from: number; readonly to: number };
 }
 
-/** Demand by hour on the Los Angeles clock: a working day, a quieter evening, a little overnight. */
-function demand(at: number): number {
-    const hour = ((((at - 8 * HOUR) / HOUR) % 24) + 24) % 24;
-    if (hour >= 9 && hour < 19) return 1;
-    if (hour >= 19) return 0.45;
-    if (hour < 7) return 0.12;
-    return 0.6;
-}
-
-interface WindowState {
-    readonly spec: WindowSpec;
-    remaining: number;
-    resetsAt: number;
-}
-
-interface Simulated {
-    readonly spec: AccountSpec;
-    readonly windows: WindowState[];
-    readonly samples: HappyAgentCloudAccountSample[];
-    /** The effective share at every step, for the pool. */
-    readonly effective: number[];
-    /** Window states at every step, for regen. */
-    readonly snapshots: { remaining: number; resetsAt: number }[][];
-    readonly resets: { at: number; gained: number }[];
+export interface ScenarioSpec {
+    readonly accounts: readonly AccountSpec[];
+    /** How hard the team works at a moment, on top of the rhythm. */
+    readonly level: (at: number) => number;
+    /** Stretches, as spans before now, when the worker did not run. */
+    readonly gaps?: readonly { readonly from: number; readonly to: number }[];
 }
 
 export interface Scenario {
+    readonly now: number;
     readonly pool: HappyAgentCloudPool | null;
     readonly accounts: readonly HappyAgentCloudAccount[];
     readonly history: HappyAgentCloudHistory;
 }
 
-export function scenarioSimulate(specs: readonly AccountSpec[]): Scenario {
-    const start = NOW - SHOWN - WARMUP;
-    const steps = Math.round((NOW - start) / STEP);
-    const accounts: Simulated[] = specs.map((spec) => ({
-        spec,
-        windows: (spec.windows ?? []).map((window) => ({
-            spec: window,
-            remaining: window.start,
-            resetsAt: window.resetAt,
-        })),
-        samples: [],
-        effective: [],
-        snapshots: [],
+/** Monday 00:00 of the week holding `at`, in Los Angeles. */
+function weekStart(at: number): number {
+    const local = at + OFFSET;
+    const midnight = local - (((local % DAY) + DAY) % DAY);
+    // 1 January 1970 was a Thursday: three days after a Monday.
+    const weekday = (Math.floor(midnight / DAY) + 3) % 7;
+    return midnight - weekday * DAY - OFFSET;
+}
+
+/** The chart's frame around `now`: the last three days of last week, this week and next. */
+function frameOf(now: number): { readonly from: number; readonly to: number } {
+    const monday = weekStart(now);
+    return { from: monday - 3 * DAY, to: monday + 14 * DAY };
+}
+
+/**
+ * The team's working rhythm on the Los Angeles clock: one smooth swell a day
+ * peaking mid-afternoon, a little left overnight, weekends at a third.
+ */
+function rhythm(at: number): number {
+    const local = at + OFFSET;
+    const hour = (((local % DAY) + DAY) % DAY) / HOUR;
+    const weekday = (Math.floor(local / DAY) + 3) % 7;
+    const day = weekday >= 5 ? 0.3 : 1;
+    return day * (0.06 + 0.94 * Math.exp(-(((hour - 14) / 4) ** 2)));
+}
+
+/** A small, slow wander in 0.85–1.15, the same on every load: busier hours and quieter ones. */
+function jitter(index: number, salt: number): number {
+    const hour = (index * STEP_MS) / HOUR;
+    return 1 + 0.1 * Math.sin(hour * 0.9 + salt * 1.7) + 0.05 * Math.sin(hour * 2.3 + salt * 4.1);
+}
+
+interface WindowRun {
+    readonly spec: WindowSpec;
+    used: number;
+    nextReset: number;
+    /** What it spent at each step, for the rate; null where the account was spent and could not. */
+    readonly spent: (number | null)[];
+}
+
+interface AccountRun {
+    readonly spec: AccountSpec;
+    readonly windows: WindowRun[];
+    readonly counted: boolean;
+    readonly observed: { at: number; utilization: number; burn: number }[];
+    readonly resets: HappyAgentCloudReset[];
+}
+
+function utilizationOf(used: readonly number[]): number {
+    return used.length === 0 ? 0 : Math.max(...used);
+}
+
+/**
+ * Simulates an account forward from its windows as they stand, at the rate
+ * the last day ran at, shaped by the rhythm: what the worker's forecast does.
+ */
+function forecastOf(
+    account: AccountRun,
+    index: number,
+    at: number,
+    steps: number,
+    resets?: HappyAgentCloudReset[],
+): number[] {
+    const used = account.windows.map((window) => window.used);
+    const next = account.windows.map((window) => window.nextReset);
+    // The rate is the last day of time the account could be used, recent hours
+    // weighing more: a stretch it sat spent says nothing about how fast it is
+    // wanted, so the look back reaches past it, up to a week.
+    const rates = account.windows.map((window) => {
+        let spent = 0;
+        let paced = 0;
+        let counted = 0;
+        for (let back = 0; back < (7 * DAY) / STEP_MS && counted < RATE_SPAN / STEP_MS; back++) {
+            const taken = window.spent[index - back];
+            if (taken === undefined) break;
+            if (taken === null) continue;
+            const weight = 0.5 ** ((counted * STEP_MS) / RATE_HALF_LIFE);
+            spent += weight * taken;
+            paced += weight * rhythm(at - back * STEP_MS);
+            counted++;
+        }
+        return paced === 0 ? 0 : spent / paced;
+    });
+    const result: number[] = [];
+    for (let step = 1; step <= steps; step++) {
+        const moment = at + step * STEP_MS;
+        for (let w = 0; w < used.length; w++)
+            while (moment >= next[w]!) {
+                const prior = utilizationOf(used);
+                used[w] = 0;
+                resets?.push({
+                    at: next[w]!,
+                    windowId: account.windows[w]!.spec.id,
+                    predicted: true,
+                    gained: round(prior - utilizationOf(used)),
+                });
+                next[w]! += account.windows[w]!.spec.durationMs;
+            }
+        // A spent window stops the account until it starts over.
+        if (utilizationOf(used) < 100)
+            for (let w = 0; w < used.length; w++)
+                used[w] = Math.min(100, used[w]! + rates[w]! * rhythm(moment));
+        result.push(utilizationOf(used));
+    }
+    return result;
+}
+
+function mean(values: readonly number[]): number {
+    return values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function statusOf(burn: number): HappyAgentCloudStatus {
+    if (burn >= 90) return "bad";
+    return burn >= 75 ? "warn" : "normal";
+}
+
+export function scenarioSimulate(spec: ScenarioSpec, now: number = NOW): Scenario {
+    const frame = frameOf(now);
+    const start = frame.from - 2 * DAY;
+    const steps = Math.round((now - start) / STEP_MS);
+    const accounts: AccountRun[] = spec.accounts.map((account) => ({
+        spec: account,
+        counted: (account.windows?.length ?? 0) > 0 && !account.disabled && !account.invalid,
+        windows: (account.windows ?? []).map((window) => {
+            let nextReset = window.resetAt;
+            while (nextReset - window.durationMs > start) nextReset -= window.durationMs;
+            while (nextReset <= start) nextReset += window.durationMs;
+            return { spec: window, used: window.used, nextReset, spent: [] };
+        }),
+        observed: [],
         resets: [],
     }));
+    const counted = accounts.filter((account) => account.counted);
+    const pool: { at: number; utilization: number; burn: number }[] = [];
+    const unread = (at: number) =>
+        (spec.gaps ?? []).some((gap) => at > now - gap.from && at < now - gap.to);
     for (let index = 0; index <= steps; index++) {
-        const at = start + index * STEP;
-        for (const account of accounts) {
+        const at = start + index * STEP_MS;
+        for (const [salt, account] of accounts.entries()) {
             if (account.windows.length === 0) continue;
-            const prior = effectiveOf(account.windows);
+            const prior = utilizationOf(account.windows.map((window) => window.used));
+            let started: WindowRun | undefined;
             for (const window of account.windows)
-                while (at >= window.resetsAt) {
-                    window.remaining = 100;
-                    window.resetsAt += window.spec.durationMs;
+                while (at >= window.nextReset) {
+                    window.used = 0;
+                    window.nextReset += window.spec.durationMs;
+                    started = window;
                 }
-            const gained = effectiveOf(account.windows) - prior;
-            const reset = gained > 0;
-            if (reset && at > NOW - SHOWN) account.resets.push({ at, gained: round(gained) });
-            const before = effectiveOf(account.windows);
-            const working = !account.spec.disabled && !account.spec.invalid && before > 0;
-            if (working && index > 0)
-                for (const window of account.windows)
-                    window.remaining = Math.max(
-                        0,
-                        window.remaining - (window.spec.rate * demand(at) * STEP) / HOUR,
-                    );
-            const effective = effectiveOf(account.windows);
-            account.effective.push(effective);
-            account.snapshots.push(
-                account.windows.map((window) => ({
-                    remaining: window.remaining,
-                    resetsAt: window.resetsAt,
-                })),
-            );
-            // We read an account when a call goes through it, a quarter hour
-            // apart at most, and every half hour while it rests.
-            const unread =
-                account.spec.unread !== undefined &&
-                at > NOW - account.spec.unread.from &&
-                at < NOW - account.spec.unread.to;
-            if (
-                at > NOW - SHOWN &&
-                !unread &&
-                ((working && demand(at) > 0.3 && index % 3 === 0) || index % 6 === 0 || reset)
-            )
-                account.samples.push({ at, remaining: round(effective) });
-        }
-    }
-    const counted = accounts.filter(
-        (account) => account.windows.length > 0 && !account.spec.disabled && !account.spec.invalid,
-    );
-    const points: HappyAgentCloudPoolPoint[] = [];
-    let burn = 0;
-    let last: (HappyAgentCloudPool & { readonly at: number }) | undefined;
-    for (let index = 0; index <= steps; index++) {
-        const at = start + index * STEP;
-        const n = counted.length;
-        const capacity = counted.reduce((sum, account) => sum + account.effective[index]!, 0) / n;
-        const decrease =
-            index === 0
-                ? 0
-                : counted.reduce(
-                      (sum, account) =>
-                          sum +
-                          Math.max(0, account.effective[index - 1]! - account.effective[index]!),
-                      0,
-                  ) / n;
-        const alpha = 1 - Math.exp(-STEP / TAU);
-        burn += alpha * ((decrease * HOUR) / STEP - burn);
-        const regenWithin = (span: number) =>
-            counted.reduce((sum, account) => {
-                const now = account.effective[index]!;
-                const later = Math.min(
-                    ...account.snapshots[index]!.map((window) =>
-                        window.resetsAt <= at + span ? 100 : window.remaining,
-                    ),
-                );
-                return sum + (later - now);
-            }, 0) / n;
-        const projected = clamp(capacity + regenWithin(HORIZON_MS) - (burn * HORIZON_MS) / HOUR);
-        let emptyAt: number | null = null;
-        for (let ahead = 0; ahead <= DAY; ahead += STEP)
-            if (capacity - (burn * ahead) / HOUR + regenWithin(ahead) <= 1) {
-                emptyAt = at + ahead;
-                break;
+            const after = utilizationOf(account.windows.map((window) => window.used));
+            if (started && at >= frame.from)
+                account.resets.push({
+                    at,
+                    windowId: started.spec.id,
+                    predicted: false,
+                    gained: round(prior - after),
+                });
+            const demand = account.counted ? spec.level(at) * rhythm(at) * jitter(index, salt) : 0;
+            const open = after < 100 && index > 0;
+            for (const window of account.windows) {
+                const spent = open
+                    ? Math.min(100 - window.used, (window.spec.rate * demand * STEP_MS) / HOUR)
+                    : 0;
+                window.used += spent;
+                window.spent.push(open ? spent : null);
             }
-        let nextResetAt: number | null = null;
-        let nextResetRegen: number | null = null;
-        const resetTimes = [
-            ...new Set(
-                counted.flatMap((account) =>
-                    account.snapshots[index]!.map((window) => window.resetsAt),
+        }
+        if (at < frame.from || unread(at)) continue;
+        const forecasts = counted.map((account) =>
+            forecastOf(account, index, at, BURN_SPAN / STEP_MS),
+        );
+        for (const [position, account] of counted.entries())
+            account.observed.push({
+                at,
+                utilization: round(utilizationOf(account.windows.map((window) => window.used))),
+                burn: round(mean(forecasts[position]!)),
+            });
+        pool.push({
+            at,
+            utilization: round(
+                mean(
+                    counted.map((account) =>
+                        utilizationOf(account.windows.map((window) => window.used)),
+                    ),
                 ),
             ),
-        ].sort((left, right) => left - right);
-        for (const resetAt of resetTimes) {
-            const given = regenWithin(resetAt - at);
-            if (given >= MEANINGFUL) {
-                nextResetAt = resetAt;
-                nextResetRegen = given;
-                break;
-            }
-        }
-        const bad =
-            capacity <= 1 ||
-            (emptyAt !== null &&
-                emptyAt <= at + HORIZON_MS &&
-                (nextResetAt === null || emptyAt < nextResetAt));
-        const status: HappyAgentCloudPool["status"] = bad
-            ? "bad"
-            : projected < 25 || (emptyAt !== null && emptyAt <= at + HORIZON_MS)
-              ? "warn"
-              : "normal";
-        if (at > NOW - SHOWN)
-            points.push({
-                at,
-                capacity: round(capacity),
-                burnPerHour: round(burn),
-                projected: round(projected),
-                status,
-            });
-        last = {
-            at,
-            accounts: n,
-            capacity: round(capacity),
-            burnPerHour: round(burn),
-            projected: round(projected),
-            status,
-            emptyAt,
-            nextResetAt,
-            nextResetRegen: nextResetRegen === null ? null : round(nextResetRegen),
-        };
+            burn: round(mean(forecasts.map((forecast) => mean(forecast)))),
+        });
     }
-    const pool: HappyAgentCloudPool | null = last
-        ? {
-              accounts: last.accounts,
-              capacity: last.capacity,
-              burnPerHour: last.burnPerHour,
-              projected: last.projected,
-              status: last.status,
-              emptyAt: last.emptyAt,
-              nextResetAt: last.nextResetAt,
-              nextResetRegen: last.nextResetRegen,
-          }
-        : null;
+    const ahead = new Map(
+        counted.map((account) => {
+            const resets: HappyAgentCloudReset[] = [];
+            const values = forecastOf(account, steps, now, FORECAST_SPAN / STEP_MS, resets);
+            for (const reset of resets) if (reset.at < frame.to) account.resets.push(reset);
+            return [account.spec.id, values] as const;
+        }),
+    );
+    const forecastPoints = (values: readonly number[], from: number) => [
+        { at: now, utilization: from },
+        ...values.map((value, step) => ({
+            at: now + (step + 1) * STEP_MS,
+            utilization: round(value),
+        })),
+    ];
+    const poolAhead = Array.from({ length: FORECAST_SPAN / STEP_MS }, (_, step) =>
+        mean(counted.map((account) => ahead.get(account.spec.id)![step]!)),
+    );
+    const last = pool.at(-1);
+    // An outage is the whole pool spent: every account waiting for a reset.
+    const week = poolAhead.slice(0, BURN_SPAN / STEP_MS);
+    const blockedNow = (last?.utilization ?? 0) >= OUT;
+    const saturated = blockedNow ? -1 : week.findIndex((value) => value >= OUT);
+    const saturatesAt = blockedNow
+        ? now
+        : saturated === -1
+          ? null
+          : now + (saturated + 1) * STEP_MS;
+    const blockedHours = round((week.filter((value) => value >= OUT).length * STEP_MS) / HOUR);
+    const availability: HappyAgentCloudStatus =
+        saturatesAt === null ? "normal" : saturatesAt - now <= DAY ? "bad" : "warn";
+    const peakOf = (values: readonly number[]) => {
+        const week = values.slice(0, BURN_SPAN / STEP_MS);
+        const peak = Math.max(...week);
+        return { peak: round(peak), peakAt: now + (week.indexOf(peak) + 1) * STEP_MS };
+    };
     return {
-        pool,
-        accounts: accounts.map((account) => accountOf(account)),
+        now,
+        pool:
+            last && counted.length > 0
+                ? {
+                      accounts: counted.length,
+                      utilization: last.utilization,
+                      burn: last.burn,
+                      ...peakOf(poolAhead),
+                      status: statusOf(last.burn),
+                      availability,
+                      saturatesAt,
+                      blockedHours,
+                  }
+                : null,
+        accounts: accounts.map((account) => accountOf(account, ahead.get(account.spec.id), peakOf)),
         history: {
-            from: NOW - SHOWN,
-            pool: points,
-            accounts: new Map(accounts.map((account) => [account.spec.id, account.samples])),
-            resets: accounts.flatMap((account) =>
-                account.resets.map((reset) => ({ accountId: account.spec.id, ...reset })),
+            pool: {
+                observed: pool,
+                forecast: last ? forecastPoints(poolAhead, last.utilization) : [],
+            },
+            accounts: new Map(
+                counted.map((account): [string, HappyAgentCloudAccountSeries] => {
+                    const seen = account.observed.at(-1);
+                    return [
+                        account.spec.id,
+                        {
+                            observed: account.observed,
+                            forecast: seen
+                                ? forecastPoints(ahead.get(account.spec.id)!, seen.utilization)
+                                : [],
+                            resets: account.resets,
+                        },
+                    ];
+                }),
             ),
         },
     };
 }
 
-function accountOf(account: Simulated): HappyAgentCloudAccount {
+function accountOf(
+    account: AccountRun,
+    ahead: readonly number[] | undefined,
+    peakOf: (values: readonly number[]) => { peak: number; peakAt: number },
+): HappyAgentCloudAccount {
     const spec = account.spec;
     const windows = account.windows.map((window) => ({
         id: window.spec.id,
-        remaining: round(window.remaining),
-        resetsAt: window.resetsAt,
+        durationMs: window.spec.durationMs,
+        utilization: round(window.used),
+        resetsAt: window.nextReset,
     }));
     const metered = windows.length > 0;
-    const remaining = metered ? round(effectiveOf(account.windows)) : null;
+    const utilization = metered
+        ? round(utilizationOf(windows.map((window) => window.utilization)))
+        : null;
     const binding = metered
-        ? windows.reduce((lowest, window) =>
-              window.remaining < lowest.remaining ? window : lowest,
+        ? windows.reduce((highest, window) =>
+              window.utilization > highest.utilization ? window : highest,
           )
         : undefined;
-    const cooling = remaining !== null && remaining <= 0;
+    const spent = utilization !== null && utilization >= 100;
+    const burn = account.observed.at(-1)?.burn ?? null;
     return {
         id: spec.id,
         label: spec.label,
         ...(spec.tile ? { tile: spec.tile } : {}),
         ...(spec.plan ? { plan: spec.plan } : {}),
-        state: spec.invalid
-            ? "invalid"
-            : spec.disabled
-              ? "disabled"
-              : cooling
-                ? "cooling"
-                : "ready",
+        state: spec.invalid ? "invalid" : spec.disabled ? "disabled" : spent ? "cooling" : "ready",
         enabled: !spec.disabled,
-        ...(cooling ? { coolingUntil: binding?.resetsAt ?? NOW } : {}),
+        ...(spent && binding ? { coolingUntil: binding.resetsAt } : {}),
         metered,
-        remaining,
+        utilization,
+        burn,
+        peak: ahead && account.counted ? peakOf(ahead).peak : null,
         windows,
-        resetsAt: binding?.resetsAt ?? null,
-        status: !metered
-            ? "unknown"
-            : cooling || (remaining ?? 0) <= 1 || spec.invalid
-              ? "bad"
-              : (remaining ?? 0) < 20
-                ? "warn"
-                : "normal",
+        status: !metered || burn === null ? "unknown" : statusOf(burn),
     };
-}
-
-function effectiveOf(windows: readonly WindowState[]): number {
-    return windows.length === 0 ? 0 : Math.min(...windows.map((window) => window.remaining));
-}
-
-function clamp(value: number): number {
-    return Math.min(100, Math.max(0, value));
 }
 
 function round(value: number): number {
@@ -316,176 +390,176 @@ function round(value: number): number {
 
 export const CODEX: IconTileProps = { mark: "openai", tone: "green" };
 export const CLAUDE: IconTileProps = { mark: "claude", tone: "orange" };
-const START = NOW - SHOWN - WARMUP;
 
-/** A five-hour window that started `ago` before the simulation, and a weekly one. */
+/** Monday 23 November 2026, midnight in Los Angeles, plus days and hours. */
+const MON_23 = Date.UTC(2026, 10, 23, 8);
+const at = (days: number, hours = 0) => MON_23 + days * DAY + hours * HOUR;
+
+/** A five-hour window that starts over every five hours, and a weekly one. */
 function windows(
-    fiveHour: { readonly startedAgo: number; readonly rate: number; readonly start?: number },
-    weekly: { readonly start: number; readonly resetIn: number; readonly rate: number },
+    fiveHour: { readonly rate: number },
+    weekly: { readonly used: number; readonly resetAt: number; readonly rate: number },
 ): readonly WindowSpec[] {
     return [
-        {
-            id: "fiveHour",
-            durationMs: 5 * HOUR,
-            start: fiveHour.start ?? 100,
-            resetAt: START + 5 * HOUR - fiveHour.startedAgo,
-            rate: fiveHour.rate,
-        },
-        {
-            id: "weekly",
-            durationMs: 7 * DAY,
-            start: weekly.start,
-            resetAt: NOW + weekly.resetIn,
-            rate: weekly.rate,
-        },
+        { id: "fiveHour", durationMs: 5 * HOUR, used: 0, resetAt: at(0, 7), rate: fiveHour.rate },
+        { id: "weekly", durationMs: 7 * DAY, ...weekly },
     ];
 }
 
 /**
- * Codex for the team: nine accounts, a healthy pool spent hard. One account
- * started its week over forty minutes ago, one is nearly out with days to go,
- * one is resting until its five hours start over, and two are API keys.
+ * Codex for the team: nine accounts, spent hard into Tuesday and easier
+ * since, so the burn drifts down under what is used now. ci@ spends its five
+ * hours flat out and starts over several times a day; two are API keys.
  */
-export const codexAccounts: readonly AccountSpec[] = [
-    {
-        id: "codex-maya",
-        label: "maya@northwind.dev",
-        plan: "Pro",
-        windows: windows(
-            { startedAgo: 1 * HOUR, rate: 10 },
-            // Started its week over 40 minutes ago, after running nearly dry.
-            { start: 30, resetIn: -40 * MINUTE, rate: 1.7 },
-        ),
-    },
-    {
-        id: "codex-jon",
-        label: "jon@northwind.dev",
-        plan: "Pro",
-        windows: windows(
-            { startedAgo: 3 * HOUR, rate: 16 },
-            { start: 88, resetIn: 4 * DAY, rate: 1.3 },
-        ),
-    },
-    {
-        id: "codex-research",
-        label: "research@northwind.dev",
-        plan: "Plus",
-        windows: windows(
-            { startedAgo: 2 * HOUR, rate: 14 },
-            { start: 76, resetIn: 2 * DAY + 6 * HOUR, rate: 1.6 },
-        ),
-    },
-    {
-        id: "codex-ci",
-        label: "ci@northwind.dev",
-        plan: "Plus",
-        // Spends its five hours flat out and rests until they start over;
-        // nothing read it for an hour and a half last night.
-        unread: { from: 14 * HOUR, to: 12 * HOUR + 30 * MINUTE },
-        windows: windows(
-            { startedAgo: 1 * HOUR + 40 * MINUTE, rate: 55 },
-            { start: 70, resetIn: 5 * DAY, rate: 1.2 },
-        ),
-    },
-    {
-        id: "codex-design",
-        label: "design@northwind.dev",
-        plan: "Pro",
-        windows: windows(
-            { startedAgo: 30 * MINUTE, rate: 9 },
-            { start: 96, resetIn: 6 * DAY, rate: 1 },
-        ),
-    },
-    {
-        id: "codex-key",
-        label: "OpenAI API key",
-        plan: "API key",
-    },
-    {
-        id: "codex-sam",
-        label: "sam@northwind.dev",
-        plan: "Pro",
-        // Nearly out, and its week has three days left.
-        windows: windows(
-            { startedAgo: 2 * HOUR + 30 * MINUTE, rate: 6 },
-            { start: 14, resetIn: 3 * DAY + 4 * HOUR, rate: 0.7 },
-        ),
-    },
-    {
-        id: "codex-anna",
-        label: "anna@northwind.dev",
-        plan: "Pro",
-        windows: windows(
-            { startedAgo: 1 * HOUR + 30 * MINUTE, rate: 12 },
-            { start: 64, resetIn: 1 * DAY + 20 * HOUR, rate: 1.2 },
-        ),
-    },
-    {
-        id: "codex-backup",
-        label: "Backup API key",
-        plan: "API key",
-        disabled: true,
-    },
-];
+export const codexScenario: ScenarioSpec = {
+    level: (moment) => (moment < at(1, 18) ? 1.25 : 0.7),
+    gaps: [{ from: 4 * DAY + 2 * HOUR, to: 4 * DAY + 30 * MINUTE }],
+    accounts: [
+        {
+            id: "codex-maya",
+            label: "maya@northwind.dev",
+            plan: "Pro",
+            windows: windows({ rate: 2 }, { used: 40, resetAt: at(0, 9), rate: 1.6 }),
+        },
+        {
+            id: "codex-jon",
+            label: "jon@northwind.dev",
+            plan: "Pro",
+            windows: windows({ rate: 2 }, { used: 55, resetAt: at(1, 15), rate: 1.4 }),
+        },
+        {
+            id: "codex-research",
+            label: "research@northwind.dev",
+            plan: "Plus",
+            windows: windows({ rate: 2 }, { used: 30, resetAt: at(3, 11), rate: 1.6 }),
+        },
+        {
+            id: "codex-ci",
+            label: "ci@northwind.dev",
+            plan: "Plus",
+            windows: windows({ rate: 6 }, { used: 20, resetAt: at(4, 8), rate: 1.05 }),
+        },
+        {
+            id: "codex-design",
+            label: "design@northwind.dev",
+            plan: "Pro",
+            windows: windows({ rate: 2 }, { used: 50, resetAt: at(5, 10), rate: 1.2 }),
+        },
+        { id: "codex-key", label: "OpenAI API key", plan: "API key" },
+        {
+            id: "codex-sam",
+            label: "sam@northwind.dev",
+            plan: "Pro",
+            windows: windows({ rate: 2 }, { used: 62, resetAt: at(2, 18), rate: 1.95 }),
+        },
+        {
+            id: "codex-anna",
+            label: "anna@northwind.dev",
+            plan: "Pro",
+            windows: windows({ rate: 2 }, { used: 35, resetAt: at(6, 12), rate: 1.4 }),
+        },
+        { id: "codex-backup", label: "Backup API key", plan: "API key", disabled: true },
+    ],
+};
 
 /**
- * Claude Code for the team: six Max accounts all near the end of their weeks,
- * with the first week starting over two days out. A modest burn, but nothing
- * comes back before the pool runs dry.
+ * Claude Code for the team: six Max accounts worked steadily harder, with
+ * their weeks starting over late in the week. The burn climbs past 75%:
+ * heading into yellow.
  */
-export const claudeAccounts: readonly AccountSpec[] = [
-    {
-        id: "claude-ops",
-        label: "ops@northwind.dev",
-        plan: "Max",
-        windows: windows(
-            { startedAgo: 2 * HOUR, rate: 6 },
-            { start: 52, resetIn: 2 * DAY + 3 * HOUR, rate: 2.6 },
-        ),
-    },
-    {
-        id: "claude-maya",
-        label: "maya@northwind.dev",
-        plan: "Max",
-        windows: windows(
-            { startedAgo: 1 * HOUR, rate: 6 },
-            { start: 48, resetIn: 2 * DAY + 18 * HOUR, rate: 2.5 },
-        ),
-    },
-    {
-        id: "claude-jon",
-        label: "jon@northwind.dev",
-        plan: "Max",
-        windows: windows(
-            { startedAgo: 4 * HOUR, rate: 6 },
-            { start: 44, resetIn: 3 * DAY + 2 * HOUR, rate: 2.5 },
-        ),
-    },
-    {
-        id: "claude-research",
-        label: "research@northwind.dev",
-        plan: "Max",
-        windows: windows(
-            { startedAgo: 3 * HOUR, rate: 6 },
-            { start: 38, resetIn: 3 * DAY + 9 * HOUR, rate: 2.2 },
-        ),
-    },
-    {
-        id: "claude-sam",
-        label: "sam@northwind.dev",
-        plan: "Max",
-        windows: windows(
-            { startedAgo: 2 * HOUR + 30 * MINUTE, rate: 6 },
-            { start: 50, resetIn: 4 * DAY, rate: 2.6 },
-        ),
-    },
-    {
-        id: "claude-anna",
-        label: "anna@northwind.dev",
-        plan: "Max",
-        windows: windows(
-            { startedAgo: 1 * HOUR + 30 * MINUTE, rate: 6 },
-            { start: 46, resetIn: 4 * DAY + 6 * HOUR, rate: 2.5 },
-        ),
-    },
-];
+export const claudeScenario: ScenarioSpec = {
+    level: (moment) => 1 + Math.max(0, (moment - at(-3)) / DAY) * 0.11,
+    accounts: [
+        {
+            id: "claude-ops",
+            label: "ops@northwind.dev",
+            plan: "Max",
+            windows: windows({ rate: 2 }, { used: 60, resetAt: at(7, 9), rate: 2.45 }),
+        },
+        {
+            id: "claude-maya",
+            label: "maya@northwind.dev",
+            plan: "Max",
+            windows: windows({ rate: 2 }, { used: 58, resetAt: at(7, 15), rate: 2.45 }),
+        },
+        {
+            id: "claude-jon",
+            label: "jon@northwind.dev",
+            plan: "Max",
+            windows: windows({ rate: 2 }, { used: 52, resetAt: at(8, 9), rate: 2.1 }),
+        },
+        {
+            id: "claude-research",
+            label: "research@northwind.dev",
+            plan: "Max",
+            windows: windows({ rate: 2 }, { used: 66, resetAt: at(8, 15), rate: 2.45 }),
+        },
+        {
+            id: "claude-sam",
+            label: "sam@northwind.dev",
+            plan: "Max",
+            windows: windows({ rate: 2 }, { used: 48, resetAt: at(7, 20), rate: 2.1 }),
+        },
+        {
+            id: "claude-anna",
+            label: "anna@northwind.dev",
+            plan: "Max",
+            windows: windows({ rate: 2 }, { used: 55, resetAt: at(8, 20), rate: 2.45 }),
+        },
+    ],
+};
+
+/**
+ * Research, a provider someone named: three Codex accounts a new eval
+ * workload has run flat out since Tuesday. Each spends a week's allowance in
+ * about a day, so they sit spent until their weeks start over: running out.
+ */
+export const researchScenario: ScenarioSpec = {
+    level: (moment) => (moment < at(1, 9) ? 0.5 : 1),
+    accounts: [
+        {
+            id: "research-a",
+            label: "eval-a@northwind.dev",
+            plan: "Pro",
+            windows: windows({ rate: 8 }, { used: 20, resetAt: at(3, 8), rate: 19.25 }),
+        },
+        {
+            id: "research-b",
+            label: "eval-b@northwind.dev",
+            plan: "Pro",
+            windows: windows({ rate: 8 }, { used: 26, resetAt: at(4, 8), rate: 18.4 }),
+        },
+        {
+            id: "research-c",
+            label: "eval-c@northwind.dev",
+            plan: "Pro",
+            windows: windows({ rate: 8 }, { used: 34, resetAt: at(7, 8), rate: 20.1 }),
+        },
+    ],
+};
+
+/** A provider someone named, holding a Claude subscription and a Grok key. */
+export const evalsScenario: ScenarioSpec = {
+    level: () => 1,
+    accounts: [
+        {
+            id: "evals-claude",
+            label: "evals@northwind.dev",
+            tile: CLAUDE,
+            plan: "Max",
+            windows: windows({ rate: 2 }, { used: 40, resetAt: at(3, 9), rate: 1.6 }),
+        },
+        {
+            id: "evals-grok",
+            label: "Grok API key",
+            tile: { mark: "grok", tone: "gray" },
+            plan: "API key",
+        },
+    ],
+};
+
+/** One OpenAI key: nothing to pool, so no dial. */
+export const openaiScenario: ScenarioSpec = {
+    level: () => 1,
+    accounts: [{ id: "openai-key", label: "OpenAI API key", plan: "API key" }],
+};

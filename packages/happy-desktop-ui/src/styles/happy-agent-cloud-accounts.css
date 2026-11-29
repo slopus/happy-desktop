@@ -1,5 +1,6 @@
 /* One Happy Cloud provider and its pooled accounts: a header with its one
-   menu, then one card holding the pool dial and the accounts under it. */
+   menu, then one card in two columns: the dial and the account names on the
+   left, the chart and each account's lane on the right, on one x-axis. */
 .happy-agent-cloud-accounts {
     display: flex;
     flex-direction: column;
@@ -25,6 +26,8 @@
 }
 
 .happy-agent-cloud-accounts__card {
+    /* The columns answer the card's own width: the names' column narrows in a small window. */
+    container-type: inline-size;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -35,29 +38,40 @@
     background: var(--surface);
 }
 
-/* The pool: the dial and, beside it, what its burn means. 16px all round, so
-   the dial sits as far from the card's top as the card's side. */
+/* The pool: dial and sentence in the left column, the chart in the right.
+   Every row of the card uses the same columns and the same 16px between
+   them, so the chart, the lanes and an account's own chart share x. */
 .happy-agent-cloud-accounts__pool {
     display: flex;
-    align-items: center;
-    gap: 24px;
-    padding-block: 16px;
+    align-items: flex-start;
+    gap: 16px;
+    padding-block: 16px 12px;
     border-bottom: 1px solid var(--divider);
 }
 
-.happy-agent-cloud-accounts__facts {
+.happy-agent-cloud-accounts__aside {
     display: flex;
-    flex: 1 1 0%;
+    flex: none;
     flex-direction: column;
-    gap: 8px;
+    align-items: flex-start;
+    gap: 4px;
+    width: 160px;
     min-width: 0;
+}
+
+.happy-agent-cloud-accounts__aside > .happy-pool-dial {
+    margin-block-end: 8px;
+}
+
+.happy-agent-cloud-accounts__chart {
+    flex: 1 1 0%;
 }
 
 .happy-agent-cloud-accounts__verdict {
     color: var(--text);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
-    line-height: 20px;
+    line-height: 18px;
 }
 
 .happy-agent-cloud-accounts__verdict[data-status="warn"] {
@@ -68,65 +82,47 @@
     color: var(--warning-critical);
 }
 
-.happy-agent-cloud-accounts__next {
+.happy-agent-cloud-accounts__now {
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 16px;
 }
 
-/* A quiet button's words line up with the facts above it, as a list row's do. */
-.happy-agent-cloud-accounts__fact-actions {
-    display: flex;
-    margin-inline-start: -8px;
-}
-
-.happy-agent-cloud-accounts__history {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+.happy-agent-cloud-accounts__note {
     padding-block: 16px;
-    border-bottom: 1px solid var(--divider);
-}
-
-.happy-agent-cloud-accounts__formula {
-    margin: 0;
     color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 13px;
+    line-height: 18px;
 }
 
 .happy-agent-cloud-accounts__list {
     display: flex;
     flex-direction: column;
+    padding-block: 4px;
 }
 
-/* An account owns the hairline under it; the card's edge closes the last. */
 .happy-agent-cloud-account {
     display: flex;
     flex-direction: column;
-    border-bottom: 1px solid var(--divider);
 }
 
-.happy-agent-cloud-accounts__list > :last-child {
-    border-bottom: 0;
-}
-
+/* One line: the name in the left column, the lane on the chart's axis, and
+   what it has used in the scale's column. */
 .happy-agent-cloud-account__row {
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 16px;
     min-width: 0;
-    /* Fixed: a row is one line of status whatever it says. */
-    height: 52px;
-    /* The hover reaches 6px past the text, so it stays clear of the card's
-       rounded corners (10px) rather than running inside them. */
+    /* Fixed: a row is one line whatever it says. */
+    height: 28px;
+    /* The hover reaches 6px past the text, clear of the card's rounded corners. */
     margin-inline: -6px;
-    padding: 8px 6px;
+    padding: 0 6px;
     border: 0;
     border-radius: var(--happy-hover-radius);
     background: transparent;
-    color: var(--text-secondary);
+    color: var(--text);
     font: inherit;
     text-align: start;
     cursor: pointer;
@@ -142,17 +138,28 @@
     outline-offset: 0;
 }
 
-.happy-agent-cloud-account__left {
+.happy-agent-cloud-account__name-cell {
     display: flex;
     flex: none;
     align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
-    min-width: 56px;
-    color: var(--text);
+    gap: 8px;
+    width: 160px;
+    min-width: 0;
+}
+
+/* Without a pool there is no lane: the name takes the room. */
+.happy-agent-cloud-accounts__list:not([data-laned]) .happy-agent-cloud-account__name-cell {
+    flex: 1 1 0%;
+    width: auto;
+}
+
+.happy-agent-cloud-account__name {
+    overflow: hidden;
+    min-width: 0;
     font-size: 13px;
-    font-variant-numeric: tabular-nums;
     line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* Holds an account's own mark, or its empty place, so names stay in one column. */
@@ -164,67 +171,107 @@
     width: 20px;
 }
 
+.happy-agent-cloud-account__row > .happy-usage-lane {
+    /* The lane is its row's whole height, so rules run unbroken from row to
+       row; it stops 8px short of the end column, as the plot stops short of
+       its scale. */
+    height: 28px;
+    margin-inline-end: -8px;
+}
+
+.happy-agent-cloud-account__end {
+    flex: none;
+    width: 40px;
+    color: var(--text);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 16px;
+    text-align: end;
+}
+
+.happy-agent-cloud-account__end[data-tone="warning"] {
+    color: var(--box-warning-text);
+}
+
+.happy-agent-cloud-account__end[data-tone="danger"] {
+    color: var(--warning-critical);
+}
+
+.happy-agent-cloud-account__end[data-tone="off"] {
+    color: var(--text-secondary);
+}
+
+/* The open account: its plan, windows and controls on the left; its own
+   chart on the right, on the same axis as the pool's. */
 .happy-agent-cloud-account__detail {
     display: flex;
-    flex-direction: column;
+    align-items: flex-start;
     gap: 16px;
-    padding-block: 4px 16px;
+    padding-block: 8px 16px;
 }
 
-/* Where rows keep a mark's place, the detail opens under the name, past it. */
-.happy-agent-cloud-account[data-tiled] .happy-agent-cloud-account__detail {
-    padding-inline-start: 32px;
-}
-
-.happy-agent-cloud-account__windows {
+.happy-agent-cloud-account__chart {
     display: flex;
+    flex: 1 1 0%;
     flex-direction: column;
     gap: 4px;
+    min-width: 0;
 }
 
-.happy-agent-cloud-account__window {
+.happy-agent-cloud-account__lane {
     display: flex;
-    align-items: center;
     gap: 8px;
-    color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 16px;
+    height: 20px;
 }
 
-.happy-agent-cloud-account__window-label {
+.happy-agent-cloud-account__lane-end {
     flex: none;
-    width: 64px;
+    width: 40px;
 }
 
-.happy-agent-cloud-account__window[data-binding] .happy-agent-cloud-account__window-label {
-    color: var(--text);
-}
-
-.happy-agent-cloud-account__window-left {
-    flex: none;
-    width: 32px;
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-}
-
-.happy-agent-cloud-accounts__note {
-    padding-block: 16px;
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 18px;
-}
-
+.happy-agent-cloud-account__plan,
 .happy-agent-cloud-account__note {
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 16px;
 }
 
+.happy-agent-cloud-account__windows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-self: stretch;
+    padding-block: 4px;
+}
+
+.happy-agent-cloud-account__window {
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-cloud-account__window-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--text);
+}
+
+.happy-agent-cloud-account__window-used {
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-agent-cloud-account__window-reset {
+    color: var(--text-secondary);
+}
+
 .happy-agent-cloud-account__actions {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px;
+    align-self: stretch;
 }
 
 .happy-agent-cloud-accounts__more {
@@ -232,7 +279,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 44px;
+    height: 36px;
     margin-inline: -6px;
     padding-inline: 6px;
     border: 0;
@@ -252,4 +299,11 @@
 /* Low accounts behind the fold, said on the control that shows them. */
 .happy-agent-cloud-accounts__more-low {
     color: var(--box-warning-text);
+}
+
+@container (max-width: 600px) {
+    .happy-agent-cloud-accounts__aside,
+    .happy-agent-cloud-account__name-cell {
+        width: 120px;
+    }
 }

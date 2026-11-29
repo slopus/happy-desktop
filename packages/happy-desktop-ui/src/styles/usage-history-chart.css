@@ -1,277 +1,255 @@
-/* Shares over time: a legend, the plot with its scale beside it, and time
-   labels under the plot. */
+/* Used share over a frame of weeks: the plot with the guides' scale beside
+   it, and a label a day under it. A lane draws one thin row on the same
+   frame. The chart answers its own width: narrow, it is shorter and its days
+   are single letters. */
 .happy-usage-history {
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 4px;
     min-width: 0;
     margin: 0;
     font-family: var(--happy-font-ui);
 }
 
-.happy-usage-history__legend {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 16px;
-    row-gap: 4px;
-}
-
-.happy-usage-history__key {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 16px;
-}
-
-.happy-usage-history__key-value {
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-}
-
-.happy-usage-history__swatch {
-    flex: none;
-    width: 12px;
-    height: 2px;
-    border-radius: var(--happy-radius-pill);
-}
-
-.happy-usage-history__swatch[data-kind="area"] {
-    height: 8px;
-    border-radius: 2px;
-}
-
-.happy-usage-history__swatch[data-tone="neutral"] {
-    background: var(--text);
-}
-
-.happy-usage-history__swatch[data-kind="area"][data-tone="neutral"] {
-    background: color-mix(in srgb, var(--text) 24%, transparent);
-    box-shadow: inset 0 1px 0 var(--text);
-}
-
-.happy-usage-history__swatch[data-kind="dashed"][data-tone="neutral"] {
-    background: repeating-linear-gradient(90deg, var(--text) 0 3px, transparent 3px 5px);
-}
-
-.happy-usage-history__swatch[data-tone="muted"] {
-    background: var(--text-secondary);
-}
-
-.happy-usage-history__swatch[data-kind="area"][data-tone="muted"] {
-    background: color-mix(in srgb, var(--text-secondary) 24%, transparent);
-    box-shadow: inset 0 1px 0 var(--text-secondary);
-}
-
-.happy-usage-history__swatch[data-kind="dashed"][data-tone="muted"] {
-    background: repeating-linear-gradient(90deg, var(--text-secondary) 0 3px, transparent 3px 5px);
-}
-
-.happy-usage-history__swatch[data-tone="warning"] {
-    background: var(--box-warning-text);
-}
-
-.happy-usage-history__swatch[data-kind="area"][data-tone="warning"] {
-    background: color-mix(in srgb, var(--box-warning-text) 24%, transparent);
-    box-shadow: inset 0 1px 0 var(--box-warning-text);
-}
-
-.happy-usage-history__swatch[data-kind="dashed"][data-tone="warning"] {
-    background: repeating-linear-gradient(
-        90deg,
-        var(--box-warning-text) 0 3px,
-        transparent 3px 5px
-    );
-}
-
-.happy-usage-history__swatch[data-tone="critical"] {
-    background: var(--warning-critical);
-}
-
-.happy-usage-history__swatch[data-kind="area"][data-tone="critical"] {
-    background: color-mix(in srgb, var(--warning-critical) 24%, transparent);
-    box-shadow: inset 0 1px 0 var(--warning-critical);
-}
-
-.happy-usage-history__swatch[data-kind="dashed"][data-tone="critical"] {
-    background: repeating-linear-gradient(
-        90deg,
-        var(--warning-critical) 0 3px,
-        transparent 3px 5px
-    );
-}
-
-.happy-usage-history__body {
+/* The plot and the scale beside it; the days' row repeats the scale's width
+   so both share one x-axis, and a lane's row beside its own end column too. */
+.happy-usage-history__body,
+.happy-usage-history__days {
     display: flex;
     gap: 8px;
     min-width: 0;
 }
 
 .happy-usage-history__plot {
-    /* Marker labels are placed over the plot at their moment's share of its width. */
+    /* Labels are placed over the plot at their moment's share of its width. */
     position: relative;
     display: flex;
     flex: 1 1 0%;
     min-width: 0;
+    height: 120px;
+}
+
+@container (max-width: 560px) {
+    .happy-usage-history__plot {
+        height: 96px;
+    }
 }
 
 .happy-usage-history__svg {
     display: block;
-    flex: 1 1 0%;
     width: 100%;
     height: 100%;
     overflow: visible;
 }
 
-.happy-usage-history__grid {
+.happy-usage-history__guide {
+    stroke-width: 1px;
+}
+
+.happy-usage-history__guide[data-tone="warning"] {
+    stroke: color-mix(in srgb, var(--box-warning-text) 40%, transparent);
+}
+
+.happy-usage-history__guide[data-tone="critical"] {
+    stroke: color-mix(in srgb, var(--warning-critical) 40%, transparent);
+}
+
+.happy-usage-history__week,
+.happy-usage-history__now {
     stroke: var(--divider);
-    stroke-width: 1;
+    stroke-width: 1px;
 }
 
-.happy-usage-history__marker {
+.happy-usage-history__now {
     stroke: var(--text-secondary);
-    stroke-width: 1;
-}
-
-.happy-usage-history__marker[data-kind="rule"] {
-    stroke-dasharray: 2 3;
-    opacity: 0.6;
-}
-
-.happy-usage-history__marker[data-kind="predicted"] {
-    stroke-dasharray: 5 3;
-}
-
-/* What lies past now is a forecast: a faint wash in the text colour marks it. */
-.happy-usage-history__ahead {
-    fill: color-mix(in srgb, var(--text) 4%, transparent);
 }
 
 .happy-usage-history__area {
-    stroke: none;
+    fill: color-mix(in srgb, var(--text) 8%, transparent);
 }
 
-.happy-usage-history__line {
+.happy-usage-history__line,
+.happy-usage-history__forecast {
     fill: none;
-    stroke-linejoin: round;
-    stroke-width: 1.5;
-}
-
-g[data-tone="neutral"] > .happy-usage-history__area {
-    fill: color-mix(in srgb, var(--text) 14%, transparent);
-}
-
-g[data-tone="neutral"] > .happy-usage-history__line {
     stroke: var(--text);
+    stroke-linejoin: round;
+    stroke-width: 1.5px;
 }
 
-g[data-tone="muted"] > .happy-usage-history__area {
-    fill: color-mix(in srgb, var(--text-secondary) 14%, transparent);
+.happy-usage-history__forecast {
+    stroke-dasharray: 4 3;
 }
 
-g[data-tone="muted"] > .happy-usage-history__line {
-    stroke: var(--text-secondary);
-}
-
-g[data-tone="warning"] > .happy-usage-history__area {
-    fill: color-mix(in srgb, var(--box-warning-text) 14%, transparent);
-}
-
-g[data-tone="warning"] > .happy-usage-history__line {
-    stroke: var(--box-warning-text);
-}
-
-g[data-tone="critical"] > .happy-usage-history__area {
-    fill: color-mix(in srgb, var(--warning-critical) 14%, transparent);
-}
-
-g[data-tone="critical"] > .happy-usage-history__line {
-    stroke: var(--warning-critical);
+.happy-usage-history__burn path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2px;
 }
 
 .happy-usage-history__dot {
     stroke-linecap: round;
-    stroke-width: 4;
+    stroke-width: 7px;
 }
 
-g[data-tone="neutral"] > .happy-usage-history__dot {
-    stroke: var(--text);
-}
-
-g[data-tone="muted"] > .happy-usage-history__dot {
+.happy-usage-history__burn[data-tone="neutral"] path,
+.happy-usage-history__burn[data-tone="neutral"] .happy-usage-history__dot {
     stroke: var(--text-secondary);
 }
 
-g[data-tone="warning"] > .happy-usage-history__dot {
+.happy-usage-history__burn[data-tone="warning"] path,
+.happy-usage-history__burn[data-tone="warning"] .happy-usage-history__dot {
     stroke: var(--box-warning-text);
 }
 
-g[data-tone="critical"] > .happy-usage-history__dot {
+.happy-usage-history__burn[data-tone="critical"] path,
+.happy-usage-history__burn[data-tone="critical"] .happy-usage-history__dot {
     stroke: var(--warning-critical);
 }
 
-g[data-kind="dashed"] > .happy-usage-history__line {
-    stroke-dasharray: 4 3;
-}
-
-g[data-kind="area"] > .happy-usage-history__line,
-g[data-kind="step"] > .happy-usage-history__line {
-    stroke-width: 1;
-}
-
-.happy-usage-history__marker-label {
-    /* A rule's label hangs at the top of its rule, over the plot. */
+.happy-usage-history__label {
+    /* A label hangs at its moment, placed over the plot by share of its width. */
     position: absolute;
     top: 0;
     padding-inline: 4px;
     color: var(--text-secondary);
-    background: var(--surface);
     font-size: 11px;
     line-height: 14px;
     white-space: nowrap;
-    transform: translateX(-50%);
 }
 
-.happy-usage-history__marker-label[data-align="start"] {
-    transform: none;
+.happy-usage-history__label[data-place="burn"] {
+    /* Just past the bracket's end, centred on its height, on the surface so
+       the forecast under it does not cross the words. */
+    border-radius: 3px;
+    background: var(--surface);
+    transform: translateY(-50%);
 }
 
-.happy-usage-history__marker-label[data-align="end"] {
-    transform: translateX(-100%);
+.happy-usage-history__label[data-place="burn"][data-align="end"] {
+    transform: translate(-100%, -150%);
+}
+
+.happy-usage-history__label[data-tone="warning"] {
+    color: var(--box-warning-text);
+}
+
+.happy-usage-history__label[data-tone="critical"] {
+    color: var(--warning-critical);
 }
 
 .happy-usage-history__scale {
-    /* Each label sits on its grid line's height, a share of the plot's. */
+    /* Each label sits on its guide's height, a share of the plot's. */
     position: relative;
     flex: none;
-    width: 32px;
+    width: 40px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    line-height: 14px;
 }
 
 .happy-usage-history__scale > span {
     position: absolute;
     left: 0;
-    color: var(--text-secondary);
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-    line-height: 14px;
     transform: translateY(-50%);
 }
 
-.happy-usage-history__ticks {
-    /* Time labels sit under their moment, at its share of the plot's width. */
-    position: relative;
-    height: 14px;
-    /* The scale column and the gap before it, so labels line up with the plot. */
-    margin-inline-end: 40px;
+.happy-usage-history__scale > span[data-tone="warning"] {
+    color: var(--box-warning-text);
 }
 
-.happy-usage-history__ticks > span {
-    position: absolute;
-    top: 0;
+.happy-usage-history__scale > span[data-tone="critical"] {
+    color: var(--warning-critical);
+}
+
+.happy-usage-history__day-row {
+    /* Each label is centred on its day's middle, a share of the row's width. */
+    position: relative;
+    flex: 1 1 0%;
+    min-width: 0;
+    height: 14px;
     color: var(--text-secondary);
     font-size: 11px;
     line-height: 14px;
-    white-space: nowrap;
+}
+
+.happy-usage-history__day-row > span {
+    position: absolute;
+    top: 0;
     transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+.happy-usage-history__day-short,
+.happy-usage-history__day-medium {
+    display: none;
+}
+
+/* "Mon 23" needs about 46px a day; "M 23" about 30px; below that, "M". */
+@container (max-width: 800px) {
+    .happy-usage-history__day-long {
+        display: none;
+    }
+
+    .happy-usage-history__day-medium {
+        display: inline;
+    }
+}
+
+@container (max-width: 560px) {
+    .happy-usage-history__day-medium {
+        display: none;
+    }
+
+    .happy-usage-history__day-short {
+        display: inline;
+    }
+}
+
+/* A lane: the frame's rules and a tick at each reset, on one thin row. */
+.happy-usage-lane {
+    /* Rules and ticks are placed by their moment's share of the lane's width. */
+    position: relative;
+    flex: 1 1 0%;
+    align-self: stretch;
+    min-width: 0;
+}
+
+.happy-usage-lane__rule {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--divider);
+}
+
+.happy-usage-lane__rule[data-kind="now"] {
+    background: var(--text-secondary);
+}
+
+/* The tooltip's anchor is placed at the tick's moment, centred on it. */
+.happy-usage-lane .happy-usage-lane__mark {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.happy-usage-lane__tick {
+    display: block;
+    box-sizing: border-box;
+    width: 2px;
+    height: 8px;
+    background: var(--text-secondary);
+}
+
+.happy-usage-lane__tick[data-predicted] {
+    width: 4px;
+    border: 1px solid var(--text-secondary);
+    background: var(--surface);
+}
+
+.happy-usage-history__label[data-place="now"][data-align="end"] {
+    transform: translateX(-100%);
 }

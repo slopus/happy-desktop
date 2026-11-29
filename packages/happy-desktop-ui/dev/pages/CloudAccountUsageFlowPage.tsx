@@ -1,24 +1,35 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
+    ComposerModelControl,
     HappyAgentAiProviders,
     HappyAgentSettingsShell,
+    HappyAgentUsageSettings,
+    happyAgentCloudPoolDetail,
+    happyAgentCloudPoolNow,
+    happyAgentCloudPoolSentence,
+    type ComposerModelSelection,
+    type ComposerModelService,
     type HappyAgentAiProviderBlock,
     type HappyAgentCloudAccountsProps,
+    type CloudOnboardingProviderRow,
     type HappyAgentSettingsCategory,
+    type HappyAgentUsagePoolRow,
     type IconTileProps,
     type MenuItem,
 } from "../../src";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import {
-    claudeAccounts,
+    claudeScenario,
     CLAUDE,
-    codexAccounts,
+    codexScenario,
     CODEX,
-    HORIZON_MS,
+    evalsScenario,
     NOW,
+    NOW_MONDAY,
+    openaiScenario,
+    researchScenario,
     scenarioSimulate,
     ZONE,
-    type AccountSpec,
     type Scenario,
 } from "./cloudAccountUsageFixtures";
 
@@ -31,53 +42,25 @@ const WINDOWS = [
     { width: 760, height: 670 },
 ] as const;
 
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
 const noop = () => undefined;
 
 const categories: readonly HappyAgentSettingsCategory[] = [
     { icon: "settings", id: "general", label: "General", tone: "gray" },
     { icon: "users", id: "account", label: "Account", tone: "blue" },
+    { icon: "pulse", id: "usage", label: "Usage", tone: "orange" },
     { group: "Agents", icon: "doc", id: "instructions", label: "Instructions", tone: "purple" },
     { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
     { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
 ];
 
-/** A provider someone named, holding a Claude subscription and a Grok key. */
-const evalsAccounts: readonly AccountSpec[] = [
-    {
-        id: "evals-claude",
-        label: "evals@northwind.dev",
-        tile: CLAUDE,
-        plan: "Max",
-        windows: [
-            {
-                id: "fiveHour",
-                durationMs: 5 * HOUR,
-                start: 100,
-                resetAt: NOW - DAY - 1 * HOUR,
-                rate: 8,
-            },
-            { id: "weekly", durationMs: 7 * DAY, start: 70, resetAt: NOW + 3 * DAY, rate: 1 },
-        ],
-    },
-    {
-        id: "evals-grok",
-        label: "Grok API key",
-        tile: { mark: "grok", tone: "gray" },
-        plan: "API key",
-    },
-];
-
-/** One OpenAI key the reader keeps for the team: nothing to pool, so no dial. */
-const openaiAccounts: readonly AccountSpec[] = [
-    { id: "openai-key", label: "OpenAI API key", plan: "API key" },
-];
-
-const codex = scenarioSimulate(codexAccounts);
-const claude = scenarioSimulate(claudeAccounts);
-const evals = scenarioSimulate(evalsAccounts);
-const openai = scenarioSimulate(openaiAccounts);
+const codex = scenarioSimulate(codexScenario);
+const codexMonday = scenarioSimulate(codexScenario, NOW_MONDAY);
+const claude = scenarioSimulate(claudeScenario);
+const research = scenarioSimulate(researchScenario);
+const evals = scenarioSimulate(evalsScenario);
+const openai = scenarioSimulate(openaiScenario);
+const RESEARCH_TILE: IconTileProps = { icon: "spark", tone: "purple" };
+const EVALS_TILE: IconTileProps = { ionicon: "layers-outline", tone: "indigo" };
 
 const RENAME_MENU: readonly MenuItem[] = [
     { kind: "item", id: "rename", label: "Rename provider", icon: "edit" },
@@ -90,10 +73,7 @@ const ACCOUNT_MENU: readonly MenuItem[] = [
     { kind: "item", id: "remove", label: "Remove", icon: "trash", danger: true },
 ];
 
-type Pinned = Pick<
-    HappyAgentCloudAccountsProps,
-    "defaultExpanded" | "defaultOpenAccountId" | "defaultHistoryOpen"
->;
+type Pinned = Pick<HappyAgentCloudAccountsProps, "defaultExpanded" | "defaultOpenAccountId">;
 
 function blockOf(
     id: string,
@@ -110,8 +90,7 @@ function blockOf(
         name,
         tile,
         meta: `Team · ${String(count)} ${count === 1 ? "account" : "accounts"}${pooled >= 2 ? (pooled === count ? ", all pooled" : `, ${String(pooled)} pooled`) : ""}`,
-        now: NOW,
-        horizonMs: HORIZON_MS,
+        now: scenario.now,
         zone: ZONE,
         pool: scenario.pool,
         accounts: scenario.accounts,
@@ -127,11 +106,26 @@ function blockOf(
 
 const codexBlock = (pinned?: Pinned) => blockOf("codex", "Codex", CODEX, codex, pinned);
 const claudeBlock = (pinned?: Pinned) => blockOf("claude", "Claude Code", CLAUDE, claude, pinned);
-const evalsBlock = () =>
-    blockOf("evals", "Evals", { icon: "spark", tone: "purple" }, evals, {}, true);
+const researchBlock = (pinned?: Pinned) =>
+    blockOf("research", "Research", RESEARCH_TILE, research, pinned, true);
+const evalsBlock = () => blockOf("evals", "Evals", EVALS_TILE, evals, {}, true);
 const openaiBlock = () => blockOf("openai", "OpenAI", CODEX, openai);
 
-function Inference(props: { readonly providers: readonly HappyAgentAiProviderBlock[] }) {
+/** The onboarding AI step's rows, as "Add provider" lists them. */
+const CONNECT: readonly CloudOnboardingProviderRow[] = [
+    { id: "chatgpt", accounts: 9, onOpen: noop },
+    { id: "claude", accounts: 6, onOpen: noop },
+    { id: "xai", accounts: 1, onOpen: noop },
+    { id: "bedrock", accounts: 0, onOpen: noop },
+    { id: "custom", accounts: 0, onOpen: noop },
+];
+
+function Shell(props: {
+    readonly category: string;
+    readonly title: string;
+    readonly description: string;
+    readonly children: ReactNode;
+}) {
     return (
         <div
             style={{
@@ -143,20 +137,125 @@ function Inference(props: { readonly providers: readonly HappyAgentAiProviderBlo
             }}
         >
             <HappyAgentSettingsShell
-                activeCategoryId="providers"
+                activeCategoryId={props.category}
                 categories={categories}
-                description="The models agents run on, and the accounts behind them"
+                description={props.description}
                 onCategorySelect={noop}
                 onClose={noop}
-                title="Inference"
+                title={props.title}
             >
-                <HappyAgentAiProviders
-                    onAdd={noop}
-                    onScopeChange={noop}
-                    providers={props.providers}
-                    scope="team"
-                />
+                {props.children}
             </HappyAgentSettingsShell>
+        </div>
+    );
+}
+
+function Inference(props: {
+    readonly providers: readonly HappyAgentAiProviderBlock[];
+    /** The rows "Add provider" lists, shown open. */
+    readonly connect?: readonly CloudOnboardingProviderRow[];
+}) {
+    return (
+        <Shell
+            category="providers"
+            description="The models agents run on, and the accounts behind them"
+            title="Inference"
+        >
+            <HappyAgentAiProviders
+                connectRows={props.connect ?? CONNECT}
+                defaultConnectOpen={props.connect !== undefined}
+                onScopeChange={noop}
+                providers={props.providers}
+                scope="team"
+            />
+        </Shell>
+    );
+}
+
+/** A pool as the picker's header and Usage read it. */
+function poolRow(id: string, name: string, tile: IconTileProps, scenario: Scenario) {
+    const pool = scenario.pool!;
+    return {
+        id,
+        name,
+        tile,
+        pool,
+        sentence: happyAgentCloudPoolSentence(pool, scenario.now, ZONE),
+        now: happyAgentCloudPoolNow(pool, scenario.now, ZONE),
+        detail: happyAgentCloudPoolDetail(pool, scenario.now, ZONE),
+    };
+}
+
+const POOLS = [
+    poolRow("codex", "Codex", CODEX, codex),
+    poolRow("claude", "Claude Code", CLAUDE, claude),
+    poolRow("research", "Research", RESEARCH_TILE, research),
+];
+
+const USAGE_POOLS: readonly HappyAgentUsagePoolRow[] = POOLS.map((row) => ({
+    id: row.id,
+    name: row.name,
+    tile: row.tile,
+    burn: row.pool.burn,
+    status: row.pool.status ?? "normal",
+    availability: row.pool.availability ?? "normal",
+    sentence: row.sentence,
+    detail: row.now,
+}));
+
+const MODELS = {
+    codex: [
+        { id: "gpt-6-astra", label: "GPT-6 Astra", efforts: [] },
+        { id: "gpt-6-sol", label: "GPT-6 Sol", efforts: [] },
+    ],
+    claude: [
+        { id: "opus-5-5", label: "Opus 5.5", efforts: [] },
+        { id: "fable-5-1", label: "Fable 5.1", efforts: [] },
+    ],
+    research: [{ id: "gpt-6-astra", label: "GPT-6 Astra", efforts: [] }],
+} as const;
+
+/** The picker's catalog on Happy Cloud: each provider's header carries its pool's dial. */
+const PICKER_SERVICES: readonly ComposerModelService[] = POOLS.map((row) => ({
+    id: row.id,
+    label: row.name,
+    account: row.id,
+    accounts: [
+        { id: row.id, label: "Pool", default: true, models: MODELS[row.id as keyof typeof MODELS] },
+    ],
+    pool: {
+        value: row.pool.burn,
+        status: row.pool.status ?? "normal",
+        availability: row.pool.availability ?? "normal",
+        detail: row.detail,
+    },
+}));
+
+function Picker() {
+    const [selection, selectionSet] = useState<ComposerModelSelection>({
+        service: "claude",
+        account: "claude",
+        model: "opus-5-5",
+    });
+    return (
+        <div
+            style={{
+                display: "flex",
+                width: "100%",
+                height: "100%",
+                alignItems: "flex-end",
+                justifyContent: "flex-end",
+                padding: "24px",
+                boxSizing: "border-box",
+                background: "var(--app)",
+            }}
+        >
+            <ComposerModelControl
+                onSelect={selectionSet}
+                preview={{ panel: "model" }}
+                selection={selection}
+                services={PICKER_SERVICES}
+            />
         </div>
     );
 }
@@ -189,95 +288,109 @@ function Screens(props: {
 }
 
 /**
- * Settings › Inference on Happy Cloud with each provider's pooled accounts
- * read inline: the pool dial, five accounts and "Show all", one account
- * opened just after its week started over, one nearly out, and the pool's
- * day with its burn — for a pool spent hard but holding, and one that runs
- * dry before a reset refills it.
+ * Happy Cloud's pools of accounts: in Settings › Inference, each provider's
+ * dial, chart and account lanes on one axis — easing, tightening and running
+ * out — an account's own chart, the frame just after Monday midnight, many
+ * providers at once; then the same dial in the model picker and on Usage, and
+ * Add provider as onboarding connects AI.
  */
 export function CloudAccountUsageFlowPage() {
     return (
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Happy Cloud providers and the accounts they pool, inline in Settings: a dial whose fill is what the pool could spend now and whose line is where the burn takes it in five hours; accounts in place, five until Show all; an account's detail and the pool's history open where they are."
+            summary="Happy Cloud providers and the accounts they pool. The dial is the burn rate: the forecast's mean over the next seven days, amber from 75%, red from 90%. The chart shows this week with the last three days of the one before and all of the next: used share, the forecast dashed after now, and the burn rate with its seven-day bracket. Each account's row is a lane of its weekly resets on the same axis."
             title="Cloud account usage"
             width={WINDOWS[0].width + 96}
         >
             <Screens
-                detail="Both pools as the page reads them: Codex spent hard but holding (black line), Claude running dry before its resets (red line)"
+                detail="Codex: worked hard into Tuesday, easier since, so its burn rate drifts down under what it uses now. Claude Code: worked steadily harder, its burn rate crossing 75% and its forecast saturating by the weekend"
                 label="Providers"
                 step="01-providers"
             >
                 {() => <Inference providers={[codexBlock(), claudeBlock()]} />}
             </Screens>
             <Screens
-                detail="Show all opens the other four in place; Show fewer folds them back"
+                detail="Research: every account spends a week's allowance in about a day and sits spent until its week starts over. Burn rate past 90%: red"
+                label="Running out"
+                step="02-running-out"
+            >
+                {() => <Inference providers={[researchBlock()]} />}
+            </Screens>
+            <Screens
+                detail="Show all opens the other four rows, and their lanes, in place"
                 label="All accounts"
-                step="02-all-accounts"
+                step="03-all-accounts"
             >
                 {() => <Inference providers={[codexBlock({ defaultExpanded: true })]} />}
             </Screens>
             <Screens
-                detail="An account whose week started over 40 minutes ago: the step back up, then its five hours draining"
-                label="Just reset"
-                step="03-account-reset"
-            >
-                {() => (
-                    <Inference providers={[codexBlock({ defaultOpenAccountId: "codex-maya" })]} />
-                )}
-            </Screens>
-            <Screens
-                detail="An account that spends its five hours flat out: several resets in a day, a gap where nothing read it, and its next reset ahead"
-                label="Five-hour resets"
+                detail="ci@ spends its five hours flat out: its own chart and lane show every five-hour reset that gave something back, on the pool's axis"
+                label="An account with many resets"
                 step="04-account-ci"
             >
                 {() => <Inference providers={[codexBlock({ defaultOpenAccountId: "codex-ci" })]} />}
             </Screens>
             <Screens
-                detail="An account nearly out with three days of its week to go"
-                label="Nearly empty"
-                step="05-account-empty"
+                detail="Monday 12:20 AM: the frame has moved on a week. Last week's last three days, then twenty minutes observed and two weeks of forecast"
+                label="Monday, just rolled over"
+                step="05-monday"
+            >
+                {() => <Inference providers={[blockOf("codex", "Codex", CODEX, codexMonday)]} />}
+            </Screens>
+            <Screens
+                detail="Five providers: three pools, a named provider with one metered account and a key of another vendor, and a lone key — rows only, no dial or chart"
+                label="Five providers"
+                step="06-five-providers"
+                windows={[
+                    { width: 1280, height: 1720 },
+                    { width: 760, height: 1760 },
+                ]}
             >
                 {() => (
                     <Inference
                         providers={[
-                            codexBlock({
-                                defaultExpanded: true,
-                                defaultOpenAccountId: "codex-sam",
-                            }),
+                            codexBlock(),
+                            claudeBlock(),
+                            researchBlock(),
+                            evalsBlock(),
+                            openaiBlock(),
                         ]}
                     />
                 )}
             </Screens>
             <Screens
-                detail="The pool's day and the five hours ahead: what was left, each forecast at the moment it was for, the burn, and resets as ticks"
-                label="Pool history, holding"
-                step="06-pool-history"
+                detail="The model picker's provider headers each carry their pool's dial; the number shows once it is tight, a warning only when the pool will run out. The tooltip says the burn rate and the peak"
+                label="Model picker"
+                step="07-picker"
             >
-                {() => <Inference providers={[codexBlock({ defaultHistoryOpen: true })]} />}
+                {() => <Picker />}
             </Screens>
             <Screens
-                detail="A modest burn on a nearly empty pool whose first reset is two days out: the forecast goes amber, then red"
-                label="Pool history, running dry"
-                step="07-pool-history-bad"
-            >
-                {() => <Inference providers={[claudeBlock({ defaultHistoryOpen: true })]} />}
-            </Screens>
-            <Screens
-                detail="Four providers: two pools, a named provider whose accounts are of other vendors, and a single key with nothing to pool — rows only, no dial"
-                label="Four providers"
-                step="08-four-providers"
-                windows={[
-                    { width: 1280, height: 1960 },
-                    { width: 760, height: 2080 },
-                ]}
+                detail="Settings › Usage leads with each pool: its dial, its sentence, what it uses now"
+                label="Usage"
+                step="08-usage"
             >
                 {() => (
-                    <Inference
-                        providers={[codexBlock(), claudeBlock(), evalsBlock(), openaiBlock()]}
-                    />
+                    <Shell
+                        category="usage"
+                        description="What your providers have spent, and how hard each pool is worked"
+                        title="Usage"
+                    >
+                        <HappyAgentUsageSettings
+                            currentTime={NOW}
+                            pools={USAGE_POOLS}
+                            providers={[]}
+                        />
+                    </Shell>
                 )}
+            </Screens>
+            <Screens
+                detail="Add provider opens onboarding's own AI step in a dialog: the same rows, and each provider's own dialog from them"
+                label="Add provider"
+                step="09-add-provider"
+            >
+                {() => <Inference connect={CONNECT} providers={[codexBlock(), claudeBlock()]} />}
             </Screens>
         </ComponentPage>
     );

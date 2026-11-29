@@ -75,9 +75,6 @@ import {
     happyAgentDailyUsageStoreNoop,
     happyAgentCloudProviderAddFlows,
     happyAgentCloudProviderAddLabelDefault,
-    happyAgentCloudProviderAddNewAllowed,
-    happyAgentCloudProviderAddOptions,
-    happyAgentCloudProviderAddTeamOnly,
     happyAgentCloudConnectionNamed,
     happyAgentCloudCredentialEndpointVendor,
     happyAgentCloudCredentialReplaceable,
@@ -134,9 +131,7 @@ import {
     type HappyAgentAiProviderBlock,
     type HappyAgentAiProviderDialogsProps,
     type HappyAgentCloudAccount,
-    type HappyAgentCloudHistory,
     type MenuItem,
-    type HappyAgentProviderAddDialogProps,
     type HappyAgentProviderAddFormProps,
     type IconTileProps,
     HappyAgentDangerSettings,
@@ -155,6 +150,9 @@ import {
     GptLiveSettings,
     HappyAgentStateSettings,
     HappyAgentUsageSettings,
+    happyAgentCloudPoolNow,
+    happyAgentCloudPoolSentence,
+    type HappyAgentUsagePoolRow,
     providerAccountName,
     type HappyAgentProviderRow,
     type HappyAgentProviderSignInDialogProps,
@@ -178,6 +176,10 @@ import { AppSystemMonitorSettings } from "./AppSystemMonitorSettings";
 import { HappyAgentPluginsSurface } from "./HappyAgentPluginsSurface";
 import { openExternalLink } from "../externalLink";
 import { happyAgentSettingsCategoryAvailable } from "../happyAgentSettingsCategoryAvailable";
+import {
+    appCloudProviderDialogProps,
+    appCloudProviderRows,
+} from "../components/appCloudProviderConnect";
 import {
     AppMobileDirectSection,
     appMobileDirectOff,
@@ -994,9 +996,11 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (teamsShown ?? happyCloudTeamsStoreNoop).get,
     );
     // AI providers exist only on Happy Cloud; the list is followed while
-    // Providers is on screen.
+    // Providers or Usage is on screen.
     const cloudProvidersStore =
-        section === "providers" ? host?.session?.cloudProviders?.() : undefined;
+        section === "providers" || section === "usage"
+            ? host?.session?.cloudProviders?.()
+            : undefined;
     const cloudProviders = useSyncExternalStore(
         (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).subscribe,
         (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).get,
@@ -1005,8 +1009,14 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const cloudProviderDialogs = cloudProvidersStore
         ? providerDialogsProps(cloudProviders, cloudProvidersStore, props.externalLinkOpen)
         : undefined;
-    // How much each provider's accounts have left, read while Providers is on screen.
-    const cloudUsageStore = section === "providers" ? host?.session?.cloudUsage?.() : undefined;
+    // How hard each provider's accounts are worked, read while Providers is on
+    // screen with the charts' series, and while Usage is with its dials alone.
+    const cloudUsageStore =
+        section === "providers"
+            ? host?.session?.cloudUsage?.()
+            : section === "usage"
+              ? host?.session?.cloudUsageSummary?.()
+              : undefined;
     const cloudUsage = useSyncExternalStore(
         (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).subscribe,
         (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).get,
@@ -1716,34 +1726,35 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             {...(cloudProviders.saveError
                                 ? { saveError: cloudProviders.saveError.message }
                                 : {})}
-                            {...(cloudProviders.add && !cloudProviders.add.anchor
-                                ? {
-                                      add: {
-                                          ...providerAddProps(
-                                              cloudProviders,
-                                              cloudProvidersStore,
-                                              props.externalLinkOpen,
-                                          ),
-                                          ...(providers.customProvidersManageable
-                                              ? {
-                                                    onCustomProviderCreate: () => {
-                                                        if (!happyAgentOnline()) return;
-                                                        cloudProvidersStore.addClose();
-                                                        providersStore.customProviderCreateOpen();
-                                                    },
-                                                }
-                                              : {}),
-                                      },
-                                  }
-                                : {})}
+                            {...((dialog) => (dialog ? { provider: dialog } : {}))(
+                                appCloudProviderDialogProps(
+                                    cloudProviders,
+                                    cloudProvidersStore,
+                                    "this server",
+                                    props.externalLinkOpen,
+                                ),
+                            )}
                             {...(cloudProviderDialogs ? { dialogs: cloudProviderDialogs } : {})}
                             onScopeChange={(scope) => cloudProvidersStore.listScopeUpdate(scope)}
                             {...(cloudProviders.privateAllowed || cloudProviders.teamAllowed
                                 ? {
-                                      onAdd: () =>
-                                          cloudProvidersStore.addOpen({
-                                              to: cloudProviders.listScope,
-                                          }),
+                                      // "Add provider" lists what onboarding connects AI
+                                      // with, kept where the list shows.
+                                      connectRows: appCloudProviderRows(
+                                          cloudProviders,
+                                          cloudProvidersStore,
+                                          providers,
+                                          providers.customProvidersManageable
+                                              ? () => {
+                                                    if (happyAgentOnline())
+                                                        providersStore.customProviderCreateOpen();
+                                                }
+                                              : undefined,
+                                          cloudProviders.listScope === "team" &&
+                                              cloudProviders.teamAllowed
+                                              ? "team"
+                                              : "private",
+                                      ),
                                   }
                                 : {})}
                         />
@@ -2116,6 +2127,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     {...(usage.error ? { error: usage.error } : {})}
                     {...(dailyUsage.history ? { history: dailyUsage.history } : {})}
                     {...(usage.forbidden ? { forbidden: true } : {})}
+                    pools={cloudUsagePools(cloudProviders, cloudUsage, currentTime)}
                 />
             ) : (
                 <HappyAgentGeneralSettings
@@ -2873,9 +2885,6 @@ function tokensText(count: number): string {
     return count === 1 ? "1 token" : `${String(count)} tokens`;
 }
 
-/** Where the server keeps no usage, a provider is read over the next five hours all the same. */
-const CLOUD_USAGE_HORIZON_MS = 5 * 3_600_000;
-
 /** A vendor's plan as the account's line names it: `pro` reads "Pro". */
 function cloudPlanName(plan: string): string {
     return plan.length === 0 ? plan : `${plan[0]!.toUpperCase()}${plan.slice(1)}`;
@@ -2956,31 +2965,48 @@ function cloudAccount(
         ...(snapshot.credentialsSaving.has(credential.id) ? { saving: true } : {}),
         ...(credential.coolingUntil === null ? {} : { coolingUntil: credential.coolingUntil }),
         metered: read?.metered ?? false,
-        remaining: read?.remaining ?? null,
+        utilization: read?.utilization ?? null,
+        burn: read?.burn ?? null,
+        peak: read?.peak ?? null,
         windows: read?.windows ?? [],
-        resetsAt: read?.resetsAt ?? null,
         status: read?.status ?? "unknown",
     };
 }
 
-/** The usage history as the charts draw it. */
-function cloudHistory(
-    history: HappyAgentCloudUsageReading["history"],
-): HappyAgentCloudHistory | undefined {
-    if (!history) return undefined;
-    return {
-        from: history.since,
-        pool: history.pool,
-        accounts: history.accounts,
-        resets: history.resets,
-    };
+/**
+ * Each Happy Cloud provider's pool as Usage sums it up, in the providers
+ * list's order. A provider with fewer than two metered accounts has no pool
+ * to speak of, as in Inference.
+ */
+function cloudUsagePools(
+    snapshot: HappyAgentCloudProvidersSnapshot,
+    usage: HappyAgentCloudUsageSnapshot,
+    currentTime: number,
+): readonly HappyAgentUsagePoolRow[] {
+    return snapshot.connections.flatMap((connection) => {
+        const reading = usage.readings.get(connection.id)?.usage;
+        const pool = reading?.pool;
+        if (!reading || !pool || pool.accounts < 2) return [];
+        const now = currentTime > 0 ? currentTime : (reading.computedAt ?? 0);
+        return [
+            {
+                id: connection.id,
+                name: connection.name,
+                tile: cloudConnectionTile(connection),
+                burn: pool.burn,
+                status: pool.status ?? "normal",
+                availability: pool.availability ?? "normal",
+                sentence: happyAgentCloudPoolSentence(pool, now),
+                detail: happyAgentCloudPoolNow(pool, now),
+            },
+        ];
+    });
 }
 
 /**
- * The providers of the scope the list shows, each read in place: only what
- * the team or reader added. Happy's own included ones are not added by anyone
- * and stay out. Every action on a token opens the provider's detail in the
- * store first, so its dialogs know which provider they act on.
+ * The connected providers of the scope the list shows, each read in place.
+ * Every action on a token opens the provider's detail in the store first, so
+ * its dialogs know which provider they act on.
  */
 function cloudProviderBlocks(
     snapshot: HappyAgentCloudProvidersSnapshot,
@@ -2998,7 +3024,7 @@ function cloudProviderBlocks(
                 connection.scope === "team" ? snapshot.teamAllowed : snapshot.privateAllowed;
             const editable = allowed && connection.credentials !== undefined;
             const pooled = reading?.usage?.pool?.accounts ?? 0;
-            const history = cloudHistory(reading?.history);
+            const history = reading?.history;
             const invalid = credentials.some((credential) => credential.state === "invalid");
             const meta = [
                 connection.scope === "team" ? "Team" : "Personal",
@@ -3017,8 +3043,7 @@ function cloudProviderBlocks(
                 name: connection.name,
                 tile,
                 meta,
-                now: currentTime > 0 ? currentTime : (reading?.usage?.now ?? 0),
-                horizonMs: reading?.usage?.horizonMs ?? CLOUD_USAGE_HORIZON_MS,
+                now: currentTime > 0 ? currentTime : (reading?.usage?.computedAt ?? 0),
                 pool: reading?.usage?.pool ?? null,
                 accounts: credentials.map((credential) =>
                     cloudAccount(snapshot, tile, credential, reading?.usage),
@@ -3180,38 +3205,6 @@ function providerAddFormProps(
         onSignInStart: () => store.signInStart(),
         onSignInCodeSubmit: (code) => store.signInCodeSubmit(code),
         ...(externalLinkOpen ? { onExternalOpen: externalLinkOpen } : {}),
-    };
-}
-
-/** The add dialog's props from the AI providers store. */
-export function providerAddProps(
-    snapshot: HappyAgentCloudProvidersSnapshot,
-    store: HappyAgentCloudProvidersStore,
-    externalLinkOpen: ((url: string) => void) | undefined,
-): HappyAgentProviderAddDialogProps {
-    const add = snapshot.add!;
-    return {
-        ...providerAddFormProps(snapshot, store, externalLinkOpen),
-        to: add.to,
-        scopeChoice:
-            snapshot.privateAllowed &&
-            snapshot.teamAllowed &&
-            !happyAgentCloudProviderAddTeamOnly(add.flow),
-        destinations: happyAgentCloudProviderAddOptions(snapshot.connections, add.flow, add.to).map(
-            (option) => ({ id: option.connectionId, name: option.name }),
-        ),
-        destination:
-            add.destination.kind === "new"
-                ? add.destination
-                : { kind: "existing", id: add.destination.connectionId },
-        newAllowed: happyAgentCloudProviderAddNewAllowed(add.flow),
-        teamOnly: happyAgentCloudProviderAddTeamOnly(add.flow),
-        ...(add.done === undefined ? {} : { done: add.done }),
-        onClose: () => store.addClose(),
-        onScopeChange: (to) => store.addScopeUpdate(to),
-        onDestinationSelect: (id) => store.addDestinationSelect(id),
-        onDestinationNewSelect: () => store.addDestinationNewSelect(),
-        onDestinationNameChange: (name) => store.addDestinationNameUpdate(name),
     };
 }
 

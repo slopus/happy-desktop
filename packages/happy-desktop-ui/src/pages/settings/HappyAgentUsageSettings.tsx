@@ -5,6 +5,7 @@ import type {
     HappyAgentProviderUsageEntry,
     UserError,
 } from "happy-desktop-state";
+import { CloudPoolSummary, type CloudPoolSummaryProps } from "../../CloudPoolSummary";
 import { ComposerModelAccountUsageDetails } from "../../ComposerModelControl";
 import { EmptyState } from "../../EmptyState";
 import { happyAgentComposerModelUsageProject } from "../../happyAgentComposerModelControl";
@@ -28,6 +29,16 @@ export interface HappyAgentUsageSettingsProps {
     currentTime?: number;
     /** The reader's role may not see the team's usage, so there is nothing to show. */
     forbidden?: boolean;
+    /**
+     * Each Happy Cloud provider's pool, on a server that keeps them: how
+     * worried to be, at a glance, before the accounts below.
+     */
+    pools?: readonly HappyAgentUsagePoolRow[];
+}
+
+/** One Happy Cloud provider's pool as Usage sums it up. */
+export interface HappyAgentUsagePoolRow extends CloudPoolSummaryProps {
+    readonly id: string;
 }
 
 /** Usage joined to the authoritative provider catalog by its stable routing ID. */
@@ -110,8 +121,24 @@ export function HappyAgentUsageSettings(props: HappyAgentUsageSettingsProps) {
                 title="Your teams don't include the server's usage"
             />
         );
+    const pools = props.pools ?? [];
     return (
         <>
+            {pools.length > 0 ? (
+                <HappyAgentSettingsSection
+                    description="How hard each Happy Cloud pool is expected to be worked over the next 7 days."
+                    title="Happy Cloud"
+                >
+                    <div
+                        className="happy-agent-usage-settings__pools"
+                        data-happy-desktop-ui="happy-agent-usage-settings-pools"
+                    >
+                        {pools.map((pool) => (
+                            <CloudPoolSummary key={pool.id} {...pool} />
+                        ))}
+                    </div>
+                </HappyAgentSettingsSection>
+            ) : null}
             {year.length > 0 && yearTokens > 0 ? (
                 <HappyAgentSettingsSection
                     description={activityDescription(yearTokens, year[0]!.date, history!.since)}
@@ -122,7 +149,7 @@ export function HappyAgentUsageSettings(props: HappyAgentUsageSettingsProps) {
                     </div>
                 </HappyAgentSettingsSection>
             ) : null}
-            {shown.length === 0 && yearTokens === 0 ? (
+            {shown.length === 0 && yearTokens === 0 && pools.length === 0 ? (
                 <EmptyState
                     animation={props.loading ? "snail" : undefined}
                     description={

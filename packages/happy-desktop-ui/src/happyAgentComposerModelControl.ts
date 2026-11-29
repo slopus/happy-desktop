@@ -3,6 +3,8 @@ import {
     happyAgentCloudOperatorProvider,
     happyAgentServiceName,
     type HappyAgentChiefOfStaffRequest,
+    type HappyAgentCloudUsageSnapshot,
+    type HappyAgentCloudUsageStore,
     type HappyAgentMenusSnapshot,
     type HappyAgentModelOption,
     type HappyAgentModelSelection,
@@ -21,11 +23,13 @@ import type {
     ComposerModelChoice,
     ComposerModelControlProps,
     ComposerModelService,
+    ComposerModelServicePool,
     ComposerModelUsage,
     ComposerModelUsageWatch,
     ComposerModelUsageWindow,
 } from "./ComposerModelControl";
 import { localDayTime } from "./localTime";
+import { happyAgentCloudPoolDetail } from "./pages/settings/HappyAgentCloudAccounts";
 
 function choiceOf(option: HappyAgentModelOption): ComposerModelChoice {
     return {
@@ -292,6 +296,29 @@ export function happyAgentComposerModelUsageProject(
 }
 
 /**
+ * Each Happy Cloud provider's pool as the picker's header shows it, keyed by
+ * the provider's ID, which is the picker's account. A provider with fewer than
+ * two metered accounts has no pool to speak of, as in Settings.
+ */
+export function happyAgentComposerModelPoolsProject(
+    snapshot: HappyAgentCloudUsageSnapshot,
+    now: number,
+): ReadonlyMap<string, ComposerModelServicePool> {
+    const pools = new Map<string, ComposerModelServicePool>();
+    for (const [connectionId, reading] of snapshot.readings) {
+        const pool = reading.usage?.pool;
+        if (!pool || pool.accounts < 2) continue;
+        pools.set(connectionId, {
+            value: pool.burn,
+            status: pool.status ?? "normal",
+            availability: pool.availability ?? "normal",
+            detail: happyAgentCloudPoolDetail(pool, now),
+        });
+    }
+    return pools;
+}
+
+/**
  * Ages and passed resets are told again this often while the picker is
  * mounted, so "3 min ago" keeps counting and a reset that passes is seen.
  */
@@ -308,22 +335,38 @@ const USAGE_AGE_TICK_MS = 15_000;
  * passes on the refresh requests the picker makes as its menu opens. The
  * picker shows no token counts, so it does not follow them, and the store
  * keeps following across the remount of every conversation opened in turn
- * rather than reading again.
+ * rather than reading again. On Happy Cloud it follows each provider's pool
+ * too, for the dial beside its name.
  */
 export function happyAgentComposerModelUsageWatch(
     store: HappyAgentProviderUsageStore,
+    cloud?: HappyAgentCloudUsageStore,
 ): ComposerModelUsageWatch {
     /* One entry per subscription, so a listener subscribed twice is released twice. */
     const listeners = new Set<{ readonly listener: (usage: ComposerModelUsage) => void }>();
     let held:
-        | { readonly snapshot: HappyAgentProviderUsageSnapshot; readonly usage: ComposerModelUsage }
+        | {
+              readonly snapshot: HappyAgentProviderUsageSnapshot;
+              readonly cloud: HappyAgentCloudUsageSnapshot | undefined;
+              readonly usage: ComposerModelUsage;
+          }
         | undefined;
     let release: (() => void) | undefined;
-    const project = (snapshot: HappyAgentProviderUsageSnapshot): ComposerModelUsage => {
+    const project = (
+        snapshot: HappyAgentProviderUsageSnapshot,
+        pools: HappyAgentCloudUsageSnapshot | undefined,
+    ): ComposerModelUsage => {
         const now = Date.now();
         held = {
             snapshot,
-            usage: { accounts: happyAgentComposerModelUsageProject(snapshot, now), now },
+            cloud: pools,
+            usage: {
+                accounts: happyAgentComposerModelUsageProject(snapshot, now),
+                ...(pools === undefined
+                    ? {}
+                    : { pools: happyAgentComposerModelPoolsProject(pools, now) }),
+                now,
+            },
         };
         return held.usage;
     };
@@ -331,9 +374,12 @@ export function happyAgentComposerModelUsageWatch(
     // nothing was subscribed is not shown as still ahead.
     const get = (): ComposerModelUsage => {
         const snapshot = store.get();
-        return held?.snapshot === snapshot && Date.now() - held.usage.now < USAGE_AGE_TICK_MS
+        const pools = cloud?.get();
+        return held?.snapshot === snapshot &&
+            held.cloud === pools &&
+            Date.now() - held.usage.now < USAGE_AGE_TICK_MS
             ? held.usage
-            : project(snapshot);
+            : project(snapshot, pools);
     };
     const notify = (usage: ComposerModelUsage) => {
         for (const entry of listeners) entry.listener(usage);
@@ -348,17 +394,27 @@ export function happyAgentComposerModelUsageWatch(
                 // projected: a reader may project a new reading before the
                 // store gets round to announcing it here.
                 let told = store.get();
-                const unsubscribe = store.subscribe(() => {
+                let toldPools = cloud?.get();
+                const changed = () => {
                     const snapshot = store.get();
-                    if (snapshot === told) return;
+                    const pools = cloud?.get();
+                    if (snapshot === told && pools === toldPools) return;
                     told = snapshot;
+                    toldPools = pools;
                     notify(get());
-                });
+                };
+                const unsubscribe = store.subscribe(changed);
+                // Holding the pools' store is what has it read them.
+                const unsubscribePools = cloud?.subscribe(changed);
                 // A reset passing is a change of its own, so the clock projects the reading again.
-                const timer = setInterval(() => notify(project(store.get())), USAGE_AGE_TICK_MS);
+                const timer = setInterval(
+                    () => notify(project(store.get(), cloud?.get())),
+                    USAGE_AGE_TICK_MS,
+                );
                 release = () => {
                     clearInterval(timer);
                     unsubscribe();
+                    unsubscribePools?.();
                 };
             }
             listener(get());

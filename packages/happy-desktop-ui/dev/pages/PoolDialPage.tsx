@@ -1,4 +1,4 @@
-import { PoolDial } from "../../src/PoolDial";
+import { PoolDial, type PoolDialStatus } from "../../src/PoolDial";
 import { ComponentPage, Specimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -6,7 +6,7 @@ export const componentNumber = "C-359";
 
 const row = {
     display: "flex",
-    alignItems: "flex-start",
+    alignItems: "flex-end",
     gap: "32px",
 };
 
@@ -15,7 +15,7 @@ const cell = {
     flexDirection: "column" as const,
     alignItems: "center",
     gap: "8px",
-    width: "148px",
+    width: "112px",
     fontFamily: "var(--happy-font-ui)",
     fontSize: "12px",
     lineHeight: "16px",
@@ -23,42 +23,24 @@ const cell = {
     textAlign: "center" as const,
 };
 
-const STATES = [
-    {
-        name: "Full, burning hard",
-        capacity: 92,
-        projected: 48,
-        status: "normal",
-        forecast: "48% in 5h",
-    },
-    {
-        name: "Healthy, high burn",
-        capacity: 46,
-        projected: 28,
-        status: "normal",
-        forecast: "28% in 5h",
-    },
-    { name: "Resets win", capacity: 30, projected: 52, status: "normal", forecast: "52% in 5h" },
-    { name: "Getting low", capacity: 34, projected: 12, status: "warn", forecast: "12% in 5h" },
-    {
-        name: "Runs dry first",
-        capacity: 6,
-        projected: 0,
-        status: "bad",
-        forecast: "empty in 2h 25m",
-    },
-] as const;
+const STATES: readonly { name: string; value: number; status: PoolDialStatus }[] = [
+    { name: "Quiet", value: 18, status: "normal" },
+    { name: "Half, at the top", value: 50, status: "normal" },
+    { name: "Just under 75", value: 72, status: "normal" },
+    { name: "Tight", value: 81, status: "warn" },
+    { name: "Running out", value: 94, status: "bad" },
+];
 
 export function PoolDialPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="How much a pool of accounts could spend at once, with where its burn takes it. The neutral fill is what will still be there when the horizon ends; the line marks that point, and the pale stretch from it to what is left now is the burn. When resets give back more than the burn eats, the stretch past what is left is dotted instead. Line, burn and forecast share one colour: text while the pool holds, warning when it gets low, red when it runs dry before a reset."
+            summary="How worried to be about a pool of accounts: its burn rate, the share it is expected to use on average over the next seven days. One value fills the open 270° gauge clockwise, 50% at the top. Two notches mark 75% and 90%, where the whole fill turns amber and then red. It stays open at every size, so it never reads as the closed ring that counts down what an account has left."
             title="Pool dial"
         >
             <Specimen
-                detail="132px box · 270° sweep · 8px butt-ended stroke · the 3px line overhangs the track by 6px on both sides inside a 7px halo"
-                label="Across a pool"
+                detail="card · 96px box · 8px butt-ended stroke · 2px notches at 75 and 90 · 22px number over an 11px label"
+                label="In Settings"
                 number="01"
                 stage="surface"
             >
@@ -66,10 +48,9 @@ export function PoolDialPage() {
                     {STATES.map((state) => (
                         <div key={state.name} style={cell}>
                             <PoolDial
-                                capacity={state.capacity}
-                                forecast={state.forecast}
-                                projected={state.projected}
+                                caption="Burn rate"
                                 status={state.status}
+                                value={state.value}
                             />
                             <span>{state.name}</span>
                         </div>
@@ -77,23 +58,49 @@ export function PoolDialPage() {
                 </div>
             </Specimen>
             <Specimen
-                detail="Nothing read yet draws the bare track and a dash; an empty pool has no fill"
-                label="Unread and empty"
+                detail="summary · 40px box · 4px stroke · notches kept · 11px number inside"
+                label="On Usage"
                 number="02"
                 stage="surface"
             >
                 <div style={row}>
+                    {STATES.map((state) => (
+                        <div key={state.name} style={cell}>
+                            <PoolDial size="summary" status={state.status} value={state.value} />
+                            <span>{state.name}</span>
+                        </div>
+                    ))}
+                </div>
+            </Specimen>
+            <Specimen
+                detail="inline · 14px box · 2px stroke · no notches, no number"
+                label="In the model picker"
+                number="03"
+                stage="surface"
+            >
+                <div style={row}>
+                    {STATES.map((state) => (
+                        <div key={state.name} style={cell}>
+                            <PoolDial size="inline" status={state.status} value={state.value} />
+                            <span>{state.name}</span>
+                        </div>
+                    ))}
+                </div>
+            </Specimen>
+            <Specimen
+                detail="Nothing worked out yet: the bare track and a dash"
+                label="Not worked out"
+                number="04"
+                stage="surface"
+            >
+                <div style={row}>
                     <div style={cell}>
-                        <PoolDial />
-                        <span>Not read yet</span>
+                        <PoolDial caption="Burn rate" />
+                        <span>card</span>
                     </div>
                     <div style={cell}>
-                        <PoolDial capacity={0} forecast="empty now" projected={0} status="bad" />
-                        <span>Empty</span>
-                    </div>
-                    <div style={cell}>
-                        <PoolDial capacity={64} forecast="41% in 5h" projected={41} size={120} />
-                        <span>120px</span>
+                        <PoolDial size="summary" />
+                        <span>summary</span>
                     </div>
                 </div>
             </Specimen>

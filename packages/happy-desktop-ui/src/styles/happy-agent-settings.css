@@ -2223,3 +2223,9 @@
     overflow-wrap: anywhere;
     user-select: text;
 }
+
+.happy-agent-provider-connect__copy {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}

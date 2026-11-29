@@ -298,9 +298,10 @@ function accountOf(credential: CredentialFixture): HappyAgentCloudAccount {
         enabled: credential.enabled,
         ...(credential.coolingUntil === undefined ? {} : { coolingUntil: credential.coolingUntil }),
         metered: false,
-        remaining: null,
+        utilization: null,
+        burn: null,
+        peak: null,
         windows: [],
-        resetsAt: null,
         status: "unknown",
     };
 }
@@ -388,7 +389,6 @@ function AiProvidersSpecimen(props: {
             tile: fixture.row.tile,
             meta: `${fixture.scope === "team" ? "Team" : "Personal"} · ${String(tokens)} ${tokens === 1 ? "token" : "tokens"}`,
             now: NOW,
-            horizonMs: 5 * 3_600_000,
             zone: ZONE,
             pool: null,
             accounts: fixture.credentials.map(accountOf),

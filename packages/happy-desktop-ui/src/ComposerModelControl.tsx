@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
+import { PoolDial } from "./PoolDial";
 import { ScrollArea } from "./Scrollbar";
 import { Tooltip } from "./Tooltip";
 import { UsageRing, usageRingTone } from "./UsageRing";
@@ -82,6 +83,8 @@ export type ComposerModelAccountUsage = {
 export type ComposerModelUsage = {
     /** Keyed by account id; an account missing here has no reading. */
     accounts: ReadonlyMap<string, ComposerModelAccountUsage>;
+    /** Happy Cloud pools, keyed by the account that is the pool; a service on one shows its dial. */
+    pools?: ReadonlyMap<string, ComposerModelServicePool>;
     /** Now, in milliseconds. It moves on while the control is mounted, so ages keep counting. */
     now: number;
 };
@@ -105,9 +108,25 @@ export type ComposerModelAccount = {
      */
     members?: readonly ComposerModelPoolMember[];
 };
+/**
+ * A Happy Cloud provider's pool, as its header shows it: the burn rate on a
+ * small dial, its number only once it is tight, and a warning only when the
+ * pool is expected to run out.
+ */
+export type ComposerModelServicePool = {
+    /** The burn rate: expected mean utilization over the next 7 days, 0–100. Null: not worked out yet. */
+    value: number | null;
+    status: "normal" | "warn" | "bad";
+    /** Whether no account will be able to take work at some point this week. */
+    availability: "normal" | "warn" | "bad";
+    /** Already worded: "Burn rate, next 7 days: 62%. Peaks 88% Thu." */
+    detail: string;
+};
 export type ComposerModelService = {
     id: string;
     label: string;
+    /** The pool behind a Happy Cloud provider; absent for anything else. */
+    pool?: ComposerModelServicePool;
     /** The account whose models the service lists until another is picked. */
     account: string;
     accounts: readonly ComposerModelAccount[];
@@ -718,6 +737,42 @@ function UsageLine(props: { window: ComposerModelUsageWindow; primary?: boolean 
     );
 }
 
+/** A pool's burn rate beside its provider's name: always the dial, the number once it is tight. */
+function HeaderPool(props: { pool: ComposerModelServicePool }) {
+    const pool = props.pool;
+    return (
+        <span
+            className="happy-composer-model-control__header-usage happy-composer-model-control__header-pool"
+            data-happy-desktop-ui="composer-model-control-header-pool"
+        >
+            <Tooltip label={pool.detail} placement="bottom">
+                <span className="happy-composer-model-control__pool" data-status={pool.status}>
+                    {pool.availability === "normal" ? null : (
+                        <span
+                            className="happy-composer-model-control__pool-alert"
+                            data-happy-desktop-ui="composer-model-control-pool-alert"
+                            data-status={pool.availability}
+                        >
+                            <Icon name="alert" size={12} />
+                        </span>
+                    )}
+                    {pool.status === "normal" || pool.value === null ? null : (
+                        <span className="happy-composer-model-control__usage-value">
+                            {`${String(Math.round(pool.value))}%`}
+                        </span>
+                    )}
+                    <PoolDial
+                        label={pool.detail}
+                        size="inline"
+                        status={pool.status}
+                        {...(pool.value === null ? {} : { value: pool.value })}
+                    />
+                </span>
+            </Tooltip>
+        </span>
+    );
+}
+
 /**
  * A service header's glance at its account: the one window running low, as
  * the pill would warn of it, naming the window, what is left and its reset on
@@ -1311,6 +1366,9 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     /** An account says that it is one: the service's own is its default, any other is its id. */
     const accountName = (account: ComposerModelAccount) =>
         account.default ? "Default account" : account.label;
+    /** The pool behind a service's current account: the service's own, or as the usage feed reads it. */
+    const poolOf = (service: ComposerModelService) =>
+        service.pool ?? liveUsage?.pools?.get(accountOf(service));
     /** The header names the account after its service; its full usage belongs to the account panel. */
     const accountSummary = (service: ComposerModelService) => {
         const account = service.accounts.find((candidate) => candidate.id === accountOf(service));
@@ -1630,6 +1688,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                 <div className="happy-composer-model-control__list-content">
                                     {sections.map(({ service, rows }, index) => {
                                         const accountsOpen = accounts === service.id;
+                                        const pool = poolOf(service);
                                         return (
                                             <Fragment key={service.id}>
                                                 {index > 0 ? (
@@ -1702,14 +1761,21 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                                             <span className="happy-composer-model-control__service-name">
                                                                 {service.label}
                                                             </span>
-                                                            <span className="happy-composer-model-control__account-name">
-                                                                {accountSummary(service)}
-                                                            </span>
-                                                            <HeaderUsage
-                                                                usage={liveUsage?.accounts.get(
-                                                                    accountOf(service),
-                                                                )}
-                                                            />
+                                                            {/* A pool picks its own account per request; its dial says how full it is. */}
+                                                            {pool ? null : (
+                                                                <span className="happy-composer-model-control__account-name">
+                                                                    {accountSummary(service)}
+                                                                </span>
+                                                            )}
+                                                            {pool ? (
+                                                                <HeaderPool pool={pool} />
+                                                            ) : (
+                                                                <HeaderUsage
+                                                                    usage={liveUsage?.accounts.get(
+                                                                        accountOf(service),
+                                                                    )}
+                                                                />
+                                                            )}
                                                             {props.accountsReadOnly ? null : (
                                                                 <span className="happy-composer-model-control__account-chevron">
                                                                     <Icon

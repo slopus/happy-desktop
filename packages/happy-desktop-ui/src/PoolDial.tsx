@@ -1,194 +1,146 @@
 import type { CSSProperties } from "react";
 
 /**
- * How a pool's burn is going: holding up, getting low within the horizon, or
- * running dry before a reset refills it. The server decides; the dial only
- * colours its burn by it.
+ * How worried to be about a pool, as the server decides it from the burn
+ * rate: fine below 75%, tight from 75%, running out from 90%.
  */
 export type PoolDialStatus = "normal" | "warn" | "bad";
 
+/**
+ * Where the dial sits: Settings' provider card (96px, its number and label
+ * inside), a summary such as Usage's (40px, its number inside), or inline in
+ * a menu row (14px, nothing inside).
+ */
+export type PoolDialSize = "card" | "summary" | "inline";
+
 export type PoolDialProps = {
-    /** What the pool could spend right now, as a share of all of it, 0–100. Absent: nothing read yet. */
-    capacity?: number;
-    /** Where the pool stands when the horizon ends at the current burn, resets included, 0–100. */
-    projected?: number;
+    /** The burn rate: expected mean utilization over the next 7 days, 0–100. Absent: not worked out yet. */
+    value?: number;
     status?: PoolDialStatus;
-    /** The line under the reading, already worded, such as "28% in 5h" or "empty in 2h 25m". */
-    forecast?: string;
-    /** The accessible label; the reading and forecast stand in when absent. */
+    /** Said under the number at the card size, such as "Burn rate". */
+    caption?: string;
+    /** The accessible label; the caption and number stand in when absent. */
     label?: string;
-    /** Box size in CSS pixels; 132 by default, room for the reading inside the line. */
-    size?: number;
+    size?: PoolDialSize;
     className?: string;
     style?: CSSProperties;
 };
 
-/** The gauge sweeps 270°, open at the bottom, from seven-thirty round to four-thirty. */
+/** The gauge sweeps 270°, open at the bottom, so 50% sits at the top. */
 const SWEEP = 270;
 const START = -135;
-/** Track, fill and burn share one stroke; the burn line overhangs them on both sides. */
-const STROKE = 8;
-const OVERHANG = 6;
+/** Where the tone changes, marked as notches in the track. */
+const NOTCHES = [75, 90] as const;
+const NOTCH_WIDTH = 2;
+
+const GEOMETRY: Record<PoolDialSize, { box: number; stroke: number; notches: boolean }> = {
+    card: { box: 96, stroke: 8, notches: true },
+    summary: { box: 40, stroke: 4, notches: true },
+    inline: { box: 14, stroke: 2, notches: false },
+};
 
 function clampPercent(value: number): number {
     return Math.min(100, Math.max(0, value));
 }
 
 /**
- * PoolDial — how much a pool of accounts could spend at once, and where its
- * burn takes it. The neutral fill is what will still be there when the
- * horizon ends; the line across the track marks that point. Between the line
- * and what is left now runs the burn itself, in the line's colour: a pale
- * stretch the burn will eat, or, when resets give back more than it eats, a
- * dotted stretch past what is left that the resets will refill.
+ * PoolDial — how worried to be about a pool of accounts: its burn rate, the
+ * share it is expected to use on average over the next seven days. One value
+ * fills the open gauge clockwise, half of it reaching the top; two notches in
+ * the track mark 75% and 90%, where the whole fill turns amber and then red.
  *
- * The sweep's ends are square, so 0% and 100% sit exactly on them and a line
- * at either end is never mistaken for a rounded cap. The line, the burn and
- * the forecast take one colour: the text colour while the pool holds, the
- * warning colour when it gets low, red when it runs dry before a reset
- * refills it.
+ * The gauge stays open at every size, so it never reads as the closed ring
+ * that counts down what an account has left.
  */
 export function PoolDial(props: PoolDialProps) {
-    const size = props.size ?? 132;
-    const capacity = props.capacity === undefined ? undefined : clampPercent(props.capacity);
-    const projected =
-        capacity === undefined || props.projected === undefined
-            ? undefined
-            : clampPercent(props.projected);
-    const center = size / 2;
-    const radius = center - STROKE / 2 - OVERHANG;
+    const size = props.size ?? "card";
+    const { box, stroke, notches } = GEOMETRY[size];
+    const value = props.value === undefined ? undefined : clampPercent(props.value);
+    const center = box / 2;
+    const radius = center - stroke / 2;
     const circumference = 2 * Math.PI * radius;
     const sweep = (circumference * SWEEP) / 360;
-    const status = props.status ?? "normal";
-    /** One arc of the sweep, from `from` to `to` percent. */
+    /** One stretch of the sweep, from `from` to `to` percent. */
     const arc = (from: number, to: number) => ({
         cx: center,
         cy: center,
         r: radius,
         fill: "none",
-        strokeWidth: STROKE,
+        strokeWidth: stroke,
         strokeDasharray: `0 ${String((sweep * from) / 100)} ${String((sweep * (to - from)) / 100)} ${String(circumference)}`,
         // SVG measures from three o'clock; the sweep starts 135° before twelve.
         transform: `rotate(${String(START - 90)} ${String(center)} ${String(center)})`,
     });
-    const kept = capacity === undefined ? 0 : Math.min(capacity, projected ?? capacity);
-    const line = projected === undefined ? undefined : tick(projected, center, radius);
-    const reading = capacity === undefined ? "—" : `${String(Math.round(capacity))}%`;
+    const reading = value === undefined ? "—" : `${String(Math.round(value))}%`;
     const label =
         props.label ??
-        (capacity === undefined
-            ? "Pool not read yet"
-            : [`${reading} of the pool left`, props.forecast].filter(Boolean).join("; "));
+        (value === undefined
+            ? "Not worked out yet"
+            : [props.caption, reading].filter(Boolean).join(": "));
     return (
         <div
             aria-label={label}
             className={["happy-pool-dial", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="pool-dial"
-            data-status={status}
+            data-size={size}
+            data-status={props.status ?? "normal"}
             role="img"
-            style={{ ...props.style, width: size, height: size }}
+            style={{ ...props.style, width: box, height: box }}
         >
             <svg
                 aria-hidden="true"
                 className="happy-pool-dial__gauge"
-                height={size}
-                viewBox={`0 0 ${String(size)} ${String(size)}`}
-                width={size}
+                height={box}
+                viewBox={`0 0 ${String(box)} ${String(box)}`}
+                width={box}
             >
                 <circle className="happy-pool-dial__track" {...arc(0, 100)} />
-                {kept > 0 ? (
+                {value !== undefined && value > 0 ? (
                     <circle
                         className="happy-pool-dial__fill"
                         data-happy-desktop-ui="pool-dial-fill"
-                        {...arc(0, kept)}
+                        {...arc(0, value)}
                     />
                 ) : null}
-                {capacity !== undefined && projected !== undefined && projected < capacity ? (
-                    <circle
-                        className="happy-pool-dial__burn"
-                        data-happy-desktop-ui="pool-dial-burn"
-                        {...arc(projected, capacity)}
-                    />
-                ) : null}
-                {capacity !== undefined && projected !== undefined && projected > capacity ? (
-                    <circle
-                        className="happy-pool-dial__regen"
-                        data-happy-desktop-ui="pool-dial-regen"
-                        {...arc(capacity, projected)}
-                        // Round dots along the stretch the resets refill, from what is left now.
-                        strokeDasharray={regenDots(sweep, circumference, capacity, projected)}
-                        strokeDashoffset={-(sweep * capacity) / 100}
-                        strokeLinecap="round"
-                        strokeWidth={3}
-                    />
-                ) : null}
-                {line ? (
-                    <>
-                        {/* A halo in the surface's own tone keeps the line apart from what it crosses. */}
-                        <line
-                            className="happy-pool-dial__halo"
-                            strokeLinecap="round"
-                            strokeWidth={7}
-                            {...line}
-                        />
-                        <line
-                            className="happy-pool-dial__line"
-                            data-happy-desktop-ui="pool-dial-line"
-                            strokeLinecap="round"
-                            strokeWidth={3}
-                            {...line}
-                        />
-                    </>
-                ) : null}
+                {notches
+                    ? NOTCHES.map((at) => (
+                          // A cut in the surface's own colour, across track and fill alike.
+                          <line
+                              className="happy-pool-dial__notch"
+                              data-happy-desktop-ui="pool-dial-notch"
+                              key={at}
+                              strokeWidth={NOTCH_WIDTH}
+                              {...radial(at, center, radius, stroke)}
+                          />
+                      ))
+                    : null}
             </svg>
-            <span className="happy-pool-dial__reading" aria-hidden="true">
-                <span className="happy-pool-dial__now">
+            {size === "inline" ? null : (
+                <span className="happy-pool-dial__reading" aria-hidden="true">
                     <span
                         className="happy-pool-dial__value"
                         data-happy-desktop-ui="pool-dial-value"
                     >
                         {reading}
                     </span>
-                    {capacity === undefined ? null : (
-                        <span className="happy-pool-dial__caption">left</span>
-                    )}
+                    {size === "card" && props.caption ? (
+                        <span className="happy-pool-dial__caption">{props.caption}</span>
+                    ) : null}
                 </span>
-                {props.forecast ? (
-                    <span
-                        className="happy-pool-dial__forecast"
-                        data-happy-desktop-ui="pool-dial-forecast"
-                    >
-                        {props.forecast}
-                    </span>
-                ) : null}
-            </span>
+            )}
         </div>
     );
 }
 
-/** The burn line: radial, across the track at `percent` of the sweep, overhanging it on both sides. */
-function tick(percent: number, center: number, radius: number) {
+/** A line across the track at `percent` of the sweep, a little past both its edges. */
+function radial(percent: number, center: number, radius: number, stroke: number) {
     const angle = ((START + (SWEEP * percent) / 100) * Math.PI) / 180;
-    const inner = radius - STROKE / 2 - OVERHANG + 1.5;
-    const outer = radius + STROKE / 2 + OVERHANG - 1.5;
+    const inner = radius - stroke / 2 - 1;
+    const outer = radius + stroke / 2 + 1;
     return {
         x1: center + inner * Math.sin(angle),
         y1: center - inner * Math.cos(angle),
         x2: center + outer * Math.sin(angle),
         y2: center - outer * Math.cos(angle),
     };
-}
-
-/**
- * Dots about every 6px along the stretch from `from` to `to` percent, both
- * ends included. The pattern starts at the stretch; the caller offsets it there.
- */
-function regenDots(sweep: number, circumference: number, from: number, to: number): string {
-    const length = (sweep * (to - from)) / 100;
-    const count = Math.max(1, Math.round(length / 6));
-    const step = length / count;
-    return [
-        ...Array.from({ length: count }, () => `0 ${String(step)}`),
-        `0 ${String(circumference)}`,
-    ].join(" ");
 }

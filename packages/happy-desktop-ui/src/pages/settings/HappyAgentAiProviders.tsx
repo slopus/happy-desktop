@@ -1,6 +1,12 @@
+import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
+import {
+    CloudOnboardingProviderDialog,
+    type CloudOnboardingProviderDialogProps,
+} from "../../CloudOnboardingProviderDialog";
+import type { CloudOnboardingProviderRow } from "../../CloudOnboardingProviderRows";
 import { EmptyState } from "../../EmptyState";
 import { SegmentedControl } from "../../SegmentedControl";
 import { Spinner } from "../../Spinner";
@@ -16,6 +22,7 @@ import {
     HappyAgentProviderAddDialog,
     type HappyAgentProviderAddDialogProps,
 } from "./HappyAgentProviderAddDialog";
+import { HappyAgentProviderConnectDialog } from "./HappyAgentProviderConnectDialog";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 /** Whose providers the list shows: the team's, or the reader's own. */
@@ -36,6 +43,15 @@ export interface HappyAgentAiProvidersProps {
     readonly saveError?: string;
     /** The add dialog, while it is open. */
     readonly add?: HappyAgentProviderAddDialogProps;
+    /**
+     * "Add provider" as onboarding connects AI: these rows in a dialog, in
+     * place of `onAdd`. A row opens its provider's dialog, `provider`.
+     */
+    readonly connectRows?: readonly CloudOnboardingProviderRow[];
+    /** One provider's dialog, as onboarding's, while it is open. */
+    readonly provider?: CloudOnboardingProviderDialogProps;
+    /** Fixtures pin the rows' dialog open; in the app it starts shut. */
+    readonly defaultConnectOpen?: boolean;
     /** The one action open over a provider, while it is open. */
     readonly dialogs?: HappyAgentAiProviderDialogsProps;
     onScopeChange: (scope: HappyAgentAiProvidersScope) => void;
@@ -60,6 +76,8 @@ const EMPTY_DESCRIPTIONS: Record<HappyAgentAiProvidersScope, string> = {
  * dialog of its own over the page.
  */
 export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
+    const [connectOpen, setConnectOpen] = useState(props.defaultConnectOpen ?? false);
+    const add = props.connectRows ? () => setConnectOpen(true) : props.onAdd;
     return (
         <HappyAgentSettingsSection
             description="What your conversations run on, and how much each pool of accounts has left."
@@ -83,8 +101,8 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                         size="small"
                         value={props.scope}
                     />
-                    {props.onAdd ? (
-                        <Button icon="plus" onClick={props.onAdd} size="small" variant="secondary">
+                    {add ? (
+                        <Button icon="plus" onClick={add} size="small" variant="secondary">
                             Add provider
                         </Button>
                     ) : null}
@@ -109,12 +127,12 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                         icon="spark"
                         size="inline"
                         title={EMPTY_TITLES[props.scope]}
-                        {...(props.onAdd
+                        {...(add
                             ? {
                                   action: {
                                       label: "Add provider",
                                       icon: "plus",
-                                      onClick: props.onAdd,
+                                      onClick: add,
                                   },
                               }
                             : {})}
@@ -126,6 +144,13 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                 )}
             </Box>
             {props.add ? <HappyAgentProviderAddDialog {...props.add} /> : null}
+            {props.connectRows && connectOpen ? (
+                <HappyAgentProviderConnectDialog
+                    onClose={() => setConnectOpen(false)}
+                    rows={props.connectRows}
+                />
+            ) : null}
+            {props.provider ? <CloudOnboardingProviderDialog {...props.provider} /> : null}
             {props.dialogs ? <HappyAgentAiProviderDialogs {...props.dialogs} /> : null}
         </HappyAgentSettingsSection>
     );

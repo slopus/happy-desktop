@@ -1,22 +1,27 @@
 import { expect, it } from "vitest";
 import "../../styles.css";
-import { PoolDial } from "../../PoolDial";
 import { createRenderer } from "../../testing";
 import {
     HappyAgentCloudAccounts,
+    happyAgentCloudPoolSentence,
+    happyAgentCloudUsageFrame,
     type HappyAgentCloudAccount,
+    type HappyAgentCloudAccountSeries,
     type HappyAgentCloudAccountsProps,
     type HappyAgentCloudHistory,
     type HappyAgentCloudPool,
 } from "./HappyAgentCloudAccounts";
 
-const HOUR = 3_600_000;
-const NOW = Date.UTC(2026, 10, 29, 17, 40);
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+/** Wednesday 25 November 2026, 2:40 PM in Los Angeles. */
+const NOW = Date.UTC(2026, 10, 25, 22, 40);
 const ZONE = { locale: "en-US", timeZone: "America/Los_Angeles" } as const;
 
 function account(
     id: string,
-    remaining: number | null,
+    utilization: number | null,
     status: HappyAgentCloudAccount["status"],
     extra: Partial<HappyAgentCloudAccount> = {},
 ): HappyAgentCloudAccount {
@@ -26,78 +31,95 @@ function account(
         plan: "Pro",
         state: "ready",
         enabled: true,
-        metered: remaining !== null,
-        remaining,
+        metered: utilization !== null,
+        utilization,
+        burn: utilization,
+        peak: utilization,
         windows:
-            remaining === null
+            utilization === null
                 ? []
                 : [
-                      { id: "fiveHour", remaining, resetsAt: NOW + 2 * HOUR },
-                      { id: "weekly", remaining: 90, resetsAt: NOW + 4 * 24 * HOUR },
+                      {
+                          id: "fiveHour",
+                          durationMs: 5 * HOUR,
+                          utilization: 10,
+                          resetsAt: NOW + 2 * HOUR,
+                      },
+                      {
+                          id: "weekly",
+                          durationMs: 7 * DAY,
+                          utilization,
+                          resetsAt: NOW + 4 * DAY,
+                      },
                   ],
-        resetsAt: remaining === null ? null : NOW + 2 * HOUR,
         status,
         ...extra,
     };
 }
 
-/** Nine accounts: five shown, and of the four behind the fold one is low and one spent. */
+/** Nine accounts: five shown, and of the four behind the fold two are tight. */
 const ACCOUNTS: readonly HappyAgentCloudAccount[] = [
-    account("maya", 80, "normal"),
-    account("jon", 67, "normal"),
-    account("research", 50, "normal"),
-    account("ci", 0, "bad", { state: "cooling", coolingUntil: NOW + 80 * 60_000 }),
-    account("design", 80, "normal"),
+    account("maya", 40, "normal"),
+    account("jon", 55, "normal"),
+    account("research", 30, "normal"),
+    account("ci", 100, "bad", { state: "cooling", coolingUntil: NOW + 80 * MINUTE }),
+    account("design", 50, "normal"),
     account("key", null, "unknown", { plan: "API key" }),
-    account("sam", 3, "warn"),
-    account("anna", 0, "bad", { state: "cooling" }),
+    account("sam", 82, "warn"),
+    account("anna", 95, "bad"),
     account("backup", null, "unknown", { plan: "API key", enabled: false, state: "disabled" }),
 ];
 
-const HOLDING: HappyAgentCloudPool = {
+const EASING: HappyAgentCloudPool = {
     accounts: 7,
-    capacity: 46.2,
-    burnPerHour: 5.8,
-    projected: 28.4,
+    utilization: 47,
+    burn: 28,
+    peak: 49,
+    peakAt: NOW + HOUR,
     status: "normal",
-    emptyAt: null,
-    nextResetAt: NOW + 2 * HOUR,
-    nextResetRegen: 11.2,
+    availability: "normal",
+    saturatesAt: null,
+    blockedHours: 0,
 };
 
-const RUNNING_DRY: HappyAgentCloudPool = {
+const TIGHT: HappyAgentCloudPool = {
     accounts: 6,
-    capacity: 5.9,
-    burnPerHour: 2.1,
-    projected: 0,
-    status: "bad",
-    emptyAt: NOW + 2 * HOUR + 25 * 60_000,
-    nextResetAt: NOW + 51 * HOUR,
-    nextResetRegen: 15.1,
+    utilization: 45,
+    burn: 76,
+    peak: 100,
+    peakAt: NOW + 3 * DAY,
+    status: "warn",
+    availability: "warn",
+    // Saturday 1:20 PM in Los Angeles, for most of two and a half days.
+    saturatesAt: Date.UTC(2026, 10, 28, 21, 20),
+    blockedHours: 62,
 };
 
-/** ci@ over the last day: three readings, a gap, and a reset that gave it 60 points. */
-const HISTORY: HappyAgentCloudHistory = {
-    from: NOW - 24 * HOUR,
-    pool: [
-        { at: NOW - 2 * HOUR, capacity: 50, burnPerHour: 5, projected: 30, status: "normal" },
-        { at: NOW - HOUR, capacity: 48, burnPerHour: 5.5, projected: 29, status: "normal" },
-        { at: NOW, capacity: 46.2, burnPerHour: 5.8, projected: 28.4, status: "normal" },
-    ],
-    accounts: new Map([
-        [
-            "ci",
-            [
-                { at: NOW - 10 * HOUR, remaining: 4 },
-                { at: NOW - 9 * HOUR, remaining: 64 },
-                { at: NOW - 3 * HOUR, remaining: 20 },
-            ],
+/** A steady line before now, its burn known only after the first hour, and a flat forecast. */
+function series(level: number): HappyAgentCloudAccountSeries {
+    const { from } = happyAgentCloudUsageFrame(NOW, ZONE);
+    const observed = [];
+    for (let at = from; at <= NOW; at += 10 * MINUTE)
+        observed.push({ at, utilization: level, burn: at < from + HOUR ? null : level - 5 });
+    const forecast = [];
+    for (let at = NOW; at <= NOW + 15 * DAY; at += 10 * MINUTE)
+        forecast.push({ at, utilization: level });
+    return {
+        observed,
+        forecast,
+        resets: [
+            // Monday's weekly reset, its five-hour ones, and next week's, expected.
+            { at: NOW - 2 * DAY, windowId: "weekly", predicted: false, gained: 60 },
+            { at: NOW - 3 * HOUR, windowId: "fiveHour", predicted: false, gained: 12 },
+            { at: NOW - 8 * HOUR, windowId: "fiveHour", predicted: false, gained: 2 },
+            { at: NOW + 5 * DAY, windowId: "weekly", predicted: true, gained: 50 },
         ],
-    ]),
-    resets: [
-        { accountId: "ci", at: NOW - 9 * HOUR, gained: 60 },
-        { accountId: "jon", at: NOW - 5 * HOUR, gained: 2 },
-    ],
+    };
+}
+
+const HISTORY: HappyAgentCloudHistory = {
+    pool: series(47),
+    accounts: new Map(ACCOUNTS.map((entry) => [entry.id, series(entry.utilization ?? 0)])),
 };
 
 function block(overrides: Partial<HappyAgentCloudAccountsProps> = {}) {
@@ -105,11 +127,10 @@ function block(overrides: Partial<HappyAgentCloudAccountsProps> = {}) {
         <HappyAgentCloudAccounts
             accounts={ACCOUNTS}
             history={HISTORY}
-            horizonMs={5 * HOUR}
             meta="Team · 9 accounts, 7 pooled"
             name="Codex"
             now={NOW}
-            pool={HOLDING}
+            pool={EASING}
             tile={{ mark: "openai", tone: "green" }}
             zone={ZONE}
             {...overrides}
@@ -126,11 +147,47 @@ const rowOf = (root: ParentNode, id: string) =>
         row.textContent?.includes(`${id}@northwind.dev`),
     )!;
 
-it("folds the accounts to five, says how many hidden ones are low, and opens the rest in place", async () => {
+it("frames this week with the three days before and all of next, moving on at Monday midnight", () => {
+    const { from, to } = happyAgentCloudUsageFrame(NOW, ZONE);
+    // Friday 20 November to Monday 7 December, midnight in Los Angeles.
+    expect(from).toBe(Date.UTC(2026, 10, 20, 8));
+    expect(to).toBe(Date.UTC(2026, 11, 7, 8));
+    expect(happyAgentCloudUsageFrame(Date.UTC(2026, 10, 30, 8, 20), ZONE).from).toBe(
+        Date.UTC(2026, 10, 27, 8),
+    );
+});
+
+it("says how the week goes in one sentence, from when the pool runs out", () => {
+    expect(happyAgentCloudPoolSentence(EASING, NOW, ZONE)).toBe("Fine this week");
+    expect(happyAgentCloudPoolSentence(TIGHT, NOW, ZONE)).toBe("Runs out Sat 1:20 PM for ~3 days");
+    expect(
+        happyAgentCloudPoolSentence(
+            { ...TIGHT, saturatesAt: NOW, blockedHours: 6, availability: "bad" },
+            NOW,
+            ZONE,
+        ),
+    ).toBe("Out now for ~6 h");
+    expect(
+        happyAgentCloudPoolSentence(
+            { ...TIGHT, saturatesAt: null, blockedHours: 0, peakAt: NOW + 2 * DAY },
+            NOW,
+            ZONE,
+        ),
+    ).toBe("Tight by Fri");
+    expect(
+        happyAgentCloudPoolSentence(
+            { ...EASING, burn: null, status: null, peak: null, peakAt: null },
+            NOW,
+            ZONE,
+        ),
+    ).toBe("Too new to forecast");
+});
+
+it("folds the accounts to five, says how many hidden ones are tight, and adds from one row", async () => {
     const view = createRenderer();
     const added: string[] = [];
     view.render(() => block({ onAccountAdd: () => added.push("add") }), {
-        width: 760,
+        width: 1000,
         height: 900,
         padding: 16,
     });
@@ -144,13 +201,10 @@ it("folds the accounts to five, says how many hidden ones are low, and opens the
     expect(ui(view.container, "happy-agent-cloud-accounts-more-low")[0]!.textContent).toBe(
         "2 more low",
     );
-    // No per-row buttons: one row is one button, and the provider adds accounts from one row.
-    expect(view.container.querySelectorAll(".happy-agent-cloud-account button")).toHaveLength(5);
 
     more.click();
     await view.ready();
     expect(ui(view.container, "happy-agent-cloud-account")).toHaveLength(9);
-    expect(more.getAttribute("aria-expanded")).toBe("true");
     expect(more.textContent).toBe("Show fewer");
     expect(ui(view.container, "happy-agent-cloud-accounts-more-low")).toHaveLength(0);
 
@@ -158,50 +212,58 @@ it("folds the accounts to five, says how many hidden ones are low, and opens the
     expect(added).toEqual(["add"]);
 }, 120_000);
 
-it("reads the pool on its dial and words its forecast, and leaves a lone account without one", async () => {
+it("dials the burn rate in its tone, colours the sentence by availability, and leaves a lone account without a pool", async () => {
     const view = createRenderer();
     view.render(
         () => (
             <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-                <div data-testid="holding">{block()}</div>
-                <div data-testid="dry">{block({ pool: RUNNING_DRY })}</div>
-                <div data-testid="alone">
+                <div data-testid="easing">{block()}</div>
+                <div data-testid="tight">{block({ pool: TIGHT })}</div>
+                <div data-testid="new">
                     {block({
-                        accounts: [ACCOUNTS[0]!],
-                        pool: { ...HOLDING, accounts: 1 },
+                        pool: { ...EASING, burn: null, status: null, peak: null, peakAt: null },
                     })}
+                </div>
+                <div data-testid="alone">
+                    {block({ accounts: [ACCOUNTS[0]!], pool: { ...EASING, accounts: 1 } })}
                 </div>
             </div>
         ),
-        { width: 760, height: 1800, padding: 16 },
+        { width: 1000, height: 2400, padding: 16 },
     );
     await view.ready();
 
-    const holding = view.$('[data-testid="holding"]').element;
-    expect(ui(holding, "pool-dial-value")[0]!.textContent).toBe("46%");
-    expect(ui(holding, "pool-dial-forecast")[0]!.textContent).toBe("28% in 5h");
-    expect(ui(holding, "pool-dial")[0]!.dataset.status).toBe("normal");
-    // Burn eats what is left down to the line: a pale stretch, no dots.
-    expect(ui(holding, "pool-dial-burn")).toHaveLength(1);
-    expect(ui(holding, "pool-dial-regen")).toHaveLength(0);
-    expect(ui(holding, "happy-agent-cloud-pool-verdict")[0]!.textContent).toBe(
-        "Holds for the next 5 hours",
+    const easing = view.$('[data-testid="easing"]').element;
+    expect(ui(easing, "pool-dial-value")[0]!.textContent).toBe("28%");
+    expect(ui(easing, "pool-dial")[0]!.dataset.status).toBe("normal");
+    expect(ui(easing, "happy-agent-cloud-pool-verdict")[0]!.textContent).toBe("Fine this week");
+    expect(ui(easing, "happy-agent-cloud-pool-now")[0]!.textContent).toBe(
+        "47% used now, peaks 49% today",
     );
-    expect(holding.textContent).toContain("Next reset in 2 hours, +11%");
+    const chart = ui(easing, "usage-history-chart")[0]!;
+    expect(ui(chart, "usage-history-burn-label")[0]!.textContent).toBe("Burn rate 28%");
+    // The burn's first hour is unknown: its line starts after it, never at zero.
+    const burn = ui(chart, "usage-history-burn")[0]!.querySelector("path")!;
+    expect(burn.getAttribute("d")!.startsWith("M0,")).toBe(false);
 
-    const dry = view.$('[data-testid="dry"]').element;
-    expect(ui(dry, "pool-dial")[0]!.dataset.status).toBe("bad");
-    expect(ui(dry, "pool-dial-forecast")[0]!.textContent).toBe("empty in 2h 25m");
-    expect(ui(dry, "happy-agent-cloud-pool-verdict")[0]!.textContent).toBe(
-        "Runs dry before a reset refills it",
-    );
+    const tight = view.$('[data-testid="tight"]').element;
+    expect(ui(tight, "pool-dial")[0]!.dataset.status).toBe("warn");
+    const verdict = ui(tight, "happy-agent-cloud-pool-verdict")[0]!;
+    expect(verdict.dataset.status).toBe("warn");
+    expect(verdict.textContent).toBe("Runs out Sat 1:20 PM for ~3 days");
+
+    const unknown = view.$('[data-testid="new"]').element;
+    expect(ui(unknown, "pool-dial-value")[0]!.textContent).toBe("—");
+    expect(ui(unknown, "pool-dial-fill")).toHaveLength(0);
+    expect(ui(unknown, "usage-history-burn")).toHaveLength(0);
 
     const alone = view.$('[data-testid="alone"]').element;
     expect(ui(alone, "pool-dial")).toHaveLength(0);
+    expect(ui(alone, "usage-history-lane")).toHaveLength(0);
     expect(ui(alone, "happy-agent-cloud-account")).toHaveLength(1);
 }, 120_000);
 
-it("gives an account one tone, and opens its windows, its day and its switch under it", async () => {
+it("lanes each row with its weekly resets, and opens an account's own chart with every reset worth seeing", async () => {
     const view = createRenderer();
     const changes: [string, boolean][] = [];
     view.render(
@@ -210,17 +272,21 @@ it("gives an account one tone, and opens its windows, its day and its switch und
                 onAccountEnabledChange: (id, enabled) => changes.push([id, enabled]),
                 accountMenu: () => [{ kind: "item", id: "rename", label: "Rename" }],
             }),
-        { width: 760, height: 1100, padding: 16 },
+        { width: 1000, height: 1200, padding: 16 },
     );
     await view.ready();
 
     const ci = rowOf(view.container, "ci");
-    // Spent and resting: the ring and the line's dot are both critical, never amber beside red.
-    expect(ui(ci, "usage-ring")[0]!.dataset.tone).toBe("critical");
-    const line = ui(ci, "happy-agent-cloud-account-line")[0]!;
-    expect(line.dataset.tone).toBe("danger");
-    expect(line.textContent).toBe("Resting until 11:00 AM");
-    expect(ui(rowOf(view.container, "maya"), "usage-ring")[0]!.dataset.tone).toBe("ample");
+    const end = ui(ci, "happy-agent-cloud-account-end")[0]!;
+    expect(end.textContent).toBe("100%");
+    expect(end.dataset.tone).toBe("danger");
+    // The row's lane: the weekly resets only, solid once seen and hollow while expected.
+    const marks = ui(ci, "usage-history-lane-mark");
+    expect(marks.map((mark) => mark.getAttribute("aria-label"))).toEqual([
+        "Week reset Mon 2:40 PM",
+        "Week resets Mon 2:40 PM",
+    ]);
+    expect(marks.map((mark) => mark.dataset.predicted)).toEqual([undefined, ""]);
 
     const button = ci.querySelector("button")!;
     button.click();
@@ -228,54 +294,20 @@ it("gives an account one tone, and opens its windows, its day and its switch und
     expect(button.getAttribute("aria-expanded")).toBe("true");
     const detail = ui(ci, "happy-agent-cloud-account-detail")[0]!;
     expect(ui(detail, "happy-agent-cloud-account-window").map((row) => row.textContent)).toEqual([
-        "5 hours0%resets in 2 hours",
-        "Week90%resets Thu 9:40 AM",
+        "5 hours10% usedresets 4:40 PM",
+        "Week100% usedresets Sun 2:40 PM",
     ]);
-    // Its day: one series with a dot per reading, and only the reset that gave it something back.
-    const chart = ui(detail, "usage-history-chart")[0]!;
-    expect(chart.querySelectorAll(".happy-usage-history__dot")).toHaveLength(3);
-    expect(chart.querySelector(".happy-usage-history__legend")).toBeNull();
-    const labels = [...chart.querySelectorAll(".happy-usage-history__marker-label")].map(
-        (label) => label.textContent,
-    );
-    expect(labels).toContain("Reset 12:40 AM");
-    expect(labels).toContain("Resets 11:40 AM");
+    expect(ui(detail, "usage-history-chart")).toHaveLength(1);
+    // Its own lane holds the five-hour reset that gave back 12, not the one that gave back 2.
+    expect(
+        ui(detail, "usage-history-lane-mark").map((mark) => mark.getAttribute("aria-label")),
+    ).toEqual(["Week reset Mon 2:40 PM", "5 hours reset Wed 11:40 AM", "Week resets Mon 2:40 PM"]);
 
-    const toggle = detail.querySelector<HTMLButtonElement>('[role="switch"]')!;
-    toggle.click();
+    detail.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
     expect(changes).toEqual([["ci", false]]);
 
     // Opening another account folds this one.
     rowOf(view.container, "maya").querySelector("button")!.click();
     await view.ready();
     expect(ui(ci, "happy-agent-cloud-account-detail")).toHaveLength(0);
-}, 120_000);
-
-it("draws the dial's burn as a pale stretch, and dots where resets give back more", async () => {
-    const view = createRenderer();
-    view.render(
-        () => (
-            <div style={{ display: "flex", gap: "16px" }}>
-                <PoolDial capacity={46} forecast="28% in 5h" projected={28} />
-                <PoolDial capacity={30} forecast="52% in 5h" projected={52} />
-                <PoolDial />
-            </div>
-        ),
-        { width: 520, height: 200, padding: 16 },
-    );
-    await view.ready();
-
-    const [burning, refilling, unread] = ui(view.container, "pool-dial");
-    expect(ui(burning!, "pool-dial-burn")).toHaveLength(1);
-    expect(ui(burning!, "pool-dial-regen")).toHaveLength(0);
-    expect(burning!.getAttribute("aria-label")).toBe("46% of the pool left; 28% in 5h");
-
-    expect(ui(refilling!, "pool-dial-burn")).toHaveLength(0);
-    expect(ui(refilling!, "pool-dial-regen")).toHaveLength(1);
-    // The fill stops at what is left now; the line marks where resets take it.
-    expect(ui(refilling!, "pool-dial-line")).toHaveLength(1);
-
-    expect(ui(unread!, "pool-dial-value")[0]!.textContent).toBe("—");
-    expect(ui(unread!, "pool-dial-line")).toHaveLength(0);
-    expect(ui(unread!, "pool-dial-fill")).toHaveLength(0);
 }, 120_000);

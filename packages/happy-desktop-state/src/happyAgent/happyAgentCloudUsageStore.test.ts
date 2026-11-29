@@ -6,29 +6,38 @@ import {
     happyAgentCloudUsageRead,
     type HappyAgentCloudUsageApi,
 } from "./happyAgentCloudUsage.js";
-import { happyAgentCloudUsageStoreCreate } from "./happyAgentCloudUsageStore.js";
+import {
+    happyAgentCloudUsageFrame,
+    happyAgentCloudUsageStoreCreate,
+} from "./happyAgentCloudUsageStore.js";
 import { HappyCloudRequestRefusal } from "./happyAgentProviderCredentials.js";
 
 /* Settings reads each pooled provider's usage while it is on screen: the
- * summary every minute, the day's history every fifth time, only for the
- * providers whose credentials the reader can see. A provider the server
- * refuses for good is dropped and not asked again; an answer equal to the
- * one held keeps its identity. */
+ * summary every minute, and the series over the chart's frame once per worker
+ * run, only for the providers whose credentials the reader can see. A
+ * provider the server refuses for good is dropped and not asked again; an
+ * answer equal to the one held keeps its identity. */
+
+const COMPUTED_AT = 1764400123456;
 
 const SUMMARY = {
     providerId: "codex",
-    now: 1764400000000,
-    horizonMs: 18000000,
+    computedAt: COMPUTED_AT,
+    stepMs: 600000,
     pool: {
-        accounts: 6,
-        capacity: 42.0,
-        burnPerHour: 6.1,
-        regen: 10.0,
-        projected: 21.5,
-        status: "warn",
-        emptyAt: 1764405000000,
-        nextResetAt: 1764403000000,
-        nextResetRegen: 16.7,
+        accounts: 3,
+        routable: 2,
+        coverage: 0.67,
+        partial: false,
+        utilization: 38.0,
+        burn: 52.0,
+        status: "normal",
+        peak: 71.0,
+        peakAt: 1764800000000,
+        availability: "warn",
+        blockedNow: false,
+        saturatesAt: 1764600000000,
+        blockedHours: 6.5,
     },
     accounts: [
         {
@@ -36,71 +45,120 @@ const SUMMARY = {
             label: "kirill@…",
             vendor: "codex",
             plan: "pro",
-            state: "ready",
+            active: true,
             metered: true,
-            remaining: 37.0,
+            utilization: 63.0,
+            burn: 80.0,
+            status: "warn",
+            peak: 100.0,
+            peakAt: 1764600000000,
+            saturatesAt: 1764500000000,
             windows: [
-                { id: "fiveHour", durationMs: 18000000, remaining: 80.0, resetsAt: 1764401000000 },
-                { id: "weekly", durationMs: 604800000, remaining: 37.0, resetsAt: 1764900000000 },
-                { id: "someFutureWindow", remaining: 12, resetsAt: null },
+                {
+                    id: "fiveHour",
+                    durationMs: 18000000,
+                    utilization: 20.0,
+                    resetsAt: 1764401000000,
+                },
+                { id: "weekly", durationMs: 604800000, utilization: 63.0, resetsAt: 1764900000000 },
+                { id: "someFutureWindow", durationMs: 1, utilization: 12, resetsAt: null },
             ],
-            resetsAt: 1764900000000,
             sampledAt: 1764399000000,
-            status: "normal",
+        },
+        {
+            id: "cred_new",
+            label: "new@…",
+            vendor: "codex",
+            plan: "pro",
+            active: true,
+            metered: true,
+            utilization: 4.0,
+            burn: null,
+            status: null,
+            peak: null,
+            peakAt: null,
+            saturatesAt: null,
+            windows: [],
+            sampledAt: 1764399000000,
         },
         {
             id: "cred_key",
             label: "OpenAI API key",
             vendor: "openai",
             plan: null,
-            state: "ready",
+            active: true,
             metered: false,
-            remaining: null,
+            utilization: null,
+            burn: null,
+            status: null,
+            peak: null,
+            peakAt: null,
+            saturatesAt: null,
             windows: [],
-            resetsAt: null,
             sampledAt: null,
-            status: "unknown",
         },
     ],
 };
 
-const HISTORY = {
+const SERIES = {
     providerId: "codex",
-    now: 1764400000000,
-    since: 1764313600000,
-    stepMs: 300000,
-    pool: [
-        {
-            at: 1764313800000,
-            capacity: 63.2,
-            burnPerHour: 4.1,
-            regen: 0.0,
-            projected: 42.7,
-            status: "normal",
-        },
-    ],
+    computedAt: COMPUTED_AT,
+    stepMs: 600000,
+    from: 1763712000000,
+    to: 1765180800000,
+    pool: {
+        observed: [
+            { at: 1764399000000, utilization: 31.0, burn: null },
+            { at: 1764399600000, utilization: 38.0, burn: 52.0 },
+        ],
+        forecast: [
+            { at: COMPUTED_AT, utilization: 38.0 },
+            { at: 1764400200000, utilization: 38.2 },
+        ],
+    },
     accounts: [
         {
             id: "cred_abc",
-            samples: [{ at: 1764313900000, remaining: 80.0, windows: [] }],
+            observed: [{ at: 1764399600000, utilization: 63.0, burn: 80.0 }],
+            forecast: [],
+            resets: [
+                { at: 1764390000000, windowId: "weekly", predicted: false, gained: 92.0 },
+                { at: 1764900000000, windowId: "weekly", predicted: true, gained: 63.0 },
+            ],
         },
     ],
-    resets: [{ accountId: "cred_abc", windowId: "weekly", at: 1764390000000, gained: 92.0 }],
 };
 
-it("reads the contract's summary and history, leaving out what it does not know", () => {
+it("reads the contract's summary and series, keeping unknowns null and leaving out what it does not know", () => {
     const usage = happyAgentCloudUsageRead(SUMMARY);
-    expect(usage.pool).toMatchObject({ capacity: 42, projected: 21.5, status: "warn" });
-    expect(usage.accounts.map((account) => account.id)).toEqual(["cred_abc", "cred_key"]);
+    expect(usage.pool).toMatchObject({
+        burn: 52,
+        availability: "warn",
+        saturatesAt: 1764600000000,
+    });
+    expect(usage.accounts.map((account) => account.id)).toEqual([
+        "cred_abc",
+        "cred_new",
+        "cred_key",
+    ]);
     expect(usage.accounts[0]!.windows.map((window) => window.id)).toEqual(["fiveHour", "weekly"]);
-    expect(usage.accounts[1]).toMatchObject({ metered: false, remaining: null, plan: null });
-    expect(happyAgentCloudUsageRead({ ...SUMMARY, pool: null }).pool).toBeNull();
+    expect(usage.accounts[1]).toMatchObject({ burn: null, status: null, utilization: 4 });
+    expect(usage.accounts[2]).toMatchObject({ metered: false, utilization: null, plan: null });
+    expect(
+        happyAgentCloudUsageRead({
+            providerId: "codex",
+            computedAt: null,
+            pool: null,
+            accounts: [],
+        }),
+    ).toMatchObject({ computedAt: null, pool: null, accounts: [] });
 
-    const history = happyAgentCloudUsageHistoryRead(HISTORY);
-    expect(history.pool).toHaveLength(1);
-    expect(history.accounts.get("cred_abc")).toEqual([{ at: 1764313900000, remaining: 80 }]);
-    expect(history.resets).toEqual([
-        { accountId: "cred_abc", windowId: "weekly", at: 1764390000000, gained: 92 },
+    const series = happyAgentCloudUsageHistoryRead(SERIES);
+    expect(series.pool.observed[0]).toEqual({ at: 1764399000000, utilization: 31, burn: null });
+    expect(series.pool.forecast).toHaveLength(2);
+    expect(series.accounts.get("cred_abc")?.resets.map((reset) => reset.predicted)).toEqual([
+        false,
+        true,
     ]);
 });
 
@@ -119,7 +177,6 @@ function connection(id: string, visible = true): HappyAgentCloudConnection {
         id,
         name: id,
         scope: "team",
-        source: "tenant",
         vendors: ["codex"],
         models: [],
         enabled: true,
@@ -154,34 +211,43 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-it("polls each visible provider while watched, history every fifth time, and stops when unwatched", async () => {
+const FRAME = { from: 1763712000000, to: 1765180800000 };
+
+it("polls each visible provider while watched, the series once per worker run, and stops when unwatched", async () => {
+    let computedAt = COMPUTED_AT;
     const usageRead = vi.fn(async (id: string) =>
-        happyAgentCloudUsageRead({ ...SUMMARY, providerId: id }),
+        happyAgentCloudUsageRead({ ...SUMMARY, providerId: id, computedAt }),
     );
-    const usageHistoryRead = vi.fn(async (id: string) =>
-        happyAgentCloudUsageHistoryRead({ ...HISTORY, providerId: id }),
+    const usageSeriesRead = vi.fn(async (id: string) =>
+        happyAgentCloudUsageHistoryRead({ ...SERIES, providerId: id }),
     );
-    const api: HappyAgentCloudUsageApi = { usageRead, usageHistoryRead };
+    const api: HappyAgentCloudUsageApi = { usageRead, usageSeriesRead };
     const providers = providersFake([connection("codex"), connection("hidden", false)]);
-    const store = happyAgentCloudUsageStoreCreate({ api, providers, intervalMs: 1000 });
+    const store = happyAgentCloudUsageStoreCreate({
+        api,
+        providers,
+        intervalMs: 1000,
+        frame: () => FRAME,
+    });
 
     const unsubscribe = store.subscribe(() => undefined);
     await vi.advanceTimersByTimeAsync(0);
     expect(usageRead.mock.calls).toEqual([["codex"]]);
-    expect(usageHistoryRead.mock.calls).toEqual([["codex", 24]]);
+    expect(usageSeriesRead.mock.calls).toEqual([["codex", FRAME.from, FRAME.to]]);
     const first = store.get().readings.get("codex")!;
-    expect(first.usage?.pool?.capacity).toBe(42);
-    expect(first.history?.resets).toHaveLength(1);
+    expect(first.usage?.pool?.burn).toBe(52);
+    expect(first.history?.accounts.get("cred_abc")?.resets).toHaveLength(2);
 
     await vi.advanceTimersByTimeAsync(4000);
     expect(usageRead).toHaveBeenCalledTimes(5);
-    expect(usageHistoryRead).toHaveBeenCalledTimes(1);
+    // The worker has not run again: the series would be the same rows.
+    expect(usageSeriesRead).toHaveBeenCalledTimes(1);
     // The same answers again change nothing the UI holds.
     expect(store.get().readings.get("codex")).toBe(first);
 
+    computedAt += 600000;
     await vi.advanceTimersByTimeAsync(1000);
-    expect(usageHistoryRead).toHaveBeenCalledTimes(2);
-    expect(store.get().readings.get("codex")).toBe(first);
+    expect(usageSeriesRead).toHaveBeenCalledTimes(2);
 
     // A provider that appears is read at once.
     providers.set([connection("codex"), connection("claude-code")]);
@@ -196,6 +262,43 @@ it("polls each visible provider while watched, history every fifth time, and sto
     expect(usageRead).toHaveBeenCalledTimes(calls);
 });
 
+it("asks for no series before the worker's first run", async () => {
+    const usageSeriesRead = vi.fn(async (id: string) =>
+        happyAgentCloudUsageHistoryRead({ ...SERIES, providerId: id }),
+    );
+    const api: HappyAgentCloudUsageApi = {
+        usageRead: async (id) =>
+            happyAgentCloudUsageRead({
+                providerId: id,
+                computedAt: null,
+                pool: null,
+                accounts: [],
+            }),
+        usageSeriesRead,
+    };
+    const store = happyAgentCloudUsageStoreCreate({
+        api,
+        providers: providersFake([connection("codex")]),
+        intervalMs: 1000,
+    });
+    store.subscribe(() => undefined);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(store.get().readings.get("codex")?.usage?.pool).toBeNull();
+    expect(usageSeriesRead).not.toHaveBeenCalled();
+});
+
+it("frames this week and the days either side on the local calendar", () => {
+    const wednesday = new Date(2026, 10, 25, 14, 40).getTime();
+    expect(happyAgentCloudUsageFrame(wednesday)).toEqual({
+        from: new Date(2026, 10, 20).getTime(),
+        to: new Date(2026, 11, 7).getTime(),
+    });
+    // Just after Monday midnight the frame has moved on a week.
+    expect(happyAgentCloudUsageFrame(new Date(2026, 10, 30, 0, 20).getTime()).from).toBe(
+        new Date(2026, 10, 27).getTime(),
+    );
+});
+
 it("drops a provider refused for good, and keeps the last reading through a passing failure", async () => {
     let failure: Error | undefined;
     const api: HappyAgentCloudUsageApi = {
@@ -205,8 +308,8 @@ it("drops a provider refused for good, and keeps the last reading through a pass
             if (failure) throw failure;
             return happyAgentCloudUsageRead({ ...SUMMARY, providerId: id });
         }),
-        usageHistoryRead: vi.fn(async (id: string) =>
-            happyAgentCloudUsageHistoryRead({ ...HISTORY, providerId: id }),
+        usageSeriesRead: vi.fn(async (id: string) =>
+            happyAgentCloudUsageHistoryRead({ ...SERIES, providerId: id }),
         ),
     };
     const providers = providersFake([connection("codex"), connection("private")]);

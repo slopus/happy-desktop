@@ -1,0 +1,40 @@
+.happy-cloud-pool-summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-cloud-pool-summary__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-cloud-pool-summary__name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+}
+
+.happy-cloud-pool-summary__sentence {
+    color: var(--text);
+}
+
+.happy-cloud-pool-summary__sentence[data-status="warn"] {
+    color: var(--box-warning-text);
+}
+
+.happy-cloud-pool-summary__sentence[data-status="bad"] {
+    color: var(--warning-critical);
+}
+
+.happy-cloud-pool-summary__detail {
+    color: var(--text-secondary);
+}

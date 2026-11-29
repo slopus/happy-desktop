@@ -1,119 +1,108 @@
 import type { CSSProperties } from "react";
+import { Tooltip } from "./Tooltip";
 
-/** The colour a series, or a stretch of one, is drawn in. */
-export type UsageHistoryTone = "neutral" | "muted" | "warning" | "critical";
+/** The colour the burn rate, its dot and its bracket take. */
+export type UsageHistoryTone = "neutral" | "warning" | "critical";
 
 export interface UsageHistoryPoint {
     /** Epoch milliseconds. */
     readonly at: number;
     /** A share, 0–100. */
     readonly value: number;
-    /** Recolours the stretch from this point to the next; the series' own tone when absent. */
-    readonly tone?: UsageHistoryTone;
 }
 
-export interface UsageHistorySeries {
-    readonly id: string;
-    readonly label: string;
-    /**
-     * `area` fills under its line; `dashed` is a derived signal rather than a
-     * reading; `step` holds each reading until the next, as gathered samples are.
-     */
-    readonly kind: "area" | "line" | "dashed" | "step";
-    readonly tone: UsageHistoryTone;
-    /** Oldest first. Points further apart than the chart's `gapMs` are not joined. */
-    readonly points: readonly UsageHistoryPoint[];
-    /** Fills under a `step` series, as `area` does under a line. */
-    readonly filled?: boolean;
-    /** A dot on every point, where each one is a reading worth seeing. */
-    readonly dots?: boolean;
-    /** Said after the label in the legend; nothing when absent. */
-    readonly current?: string;
-}
-
-/** A moment worth marking across the chart. */
-export interface UsageHistoryMarker {
-    readonly id: string;
-    readonly at: number;
-    /**
-     * `rule` is something that happened, drawn top to bottom; `predicted` is
-     * one expected, dashed; `tick` is a small mark on the baseline, for a
-     * chart with many of them.
-     */
-    readonly kind: "rule" | "predicted" | "tick";
-    /** Hung at the top of a rule; a tick has none. */
-    readonly label?: string;
+/** The span drawn and the moments ruled across it; the chart and its lanes share one. */
+export interface UsageHistoryFrame {
+    readonly from: number;
+    readonly to: number;
+    readonly now: number;
+    /** The weeks' first moments, ruled through the plot and every lane; a label names the week. */
+    readonly weeks: readonly { readonly at: number; readonly label?: string }[];
 }
 
 export interface UsageHistoryChartProps {
     /** The accessible name of the whole chart. */
     readonly label: string;
-    /** The span drawn, in epoch milliseconds. */
-    readonly from: number;
-    readonly to: number;
-    /** When `to` lies ahead, now is ruled and labelled, and what follows it is a forecast. */
-    readonly now?: number;
-    readonly series: readonly UsageHistorySeries[];
-    readonly markers?: readonly UsageHistoryMarker[];
-    /** Time labels under the plot, already placed and worded. */
-    readonly ticks?: readonly { readonly at: number; readonly label: string }[];
-    /** Samples further apart than this are not joined. Defaults to 40 minutes. */
+    readonly frame: UsageHistoryFrame;
+    /** What was used, up to now. */
+    readonly observed: readonly UsageHistoryPoint[];
+    /** What the forecast expects to be used, from now on. */
+    readonly forecast: readonly UsageHistoryPoint[];
+    /**
+     * The burn rate as it was worked out at each moment, up to now, with its
+     * value now and the span it averages the forecast over, drawn from now
+     * as a flat bracket so the forecast can be seen to average to it.
+     */
+    readonly burn?: {
+        readonly points: readonly UsageHistoryPoint[];
+        readonly value: number;
+        readonly spanMs: number;
+        /** Said at the bracket's end, such as "Burn rate 62%". */
+        readonly label: string;
+        /** How it is worked out, behind its label. */
+        readonly explanation?: string;
+    };
+    readonly tone: UsageHistoryTone;
+    /** One label a day, at the day's middle: "Mon 23" on a wide chart, "M 23" narrower, "M" narrowest. */
+    readonly days: readonly {
+        readonly at: number;
+        readonly long: string;
+        readonly medium: string;
+        readonly short: string;
+    }[];
+    /** Readings further apart than this are not joined. Defaults to 25 minutes. */
     readonly gapMs?: number;
-    /** Plot height in CSS pixels. */
-    readonly height?: number;
     readonly className?: string;
     readonly style?: CSSProperties;
 }
 
 /** The plot's own coordinate space: 1000 across, 100 up, stretched to its box. */
 const WIDTH = 1000;
-const GAP_MS = 40 * 60 * 1000;
-/** A baseline tick's height, as a share of the plot. */
-const TICK = 6;
-/** About one short label's width, as a share of the plot: closer labels would collide. */
+const GAP_MS = 25 * 60 * 1000;
+/** Where worry starts, and where it is serious: the only guides drawn. */
+const GUIDES = [
+    { value: 75, tone: "warning" },
+    { value: 90, tone: "critical" },
+] as const;
+/** Half the bracket's end tick, in the plot's units. */
+const BRACKET_TICK = 4;
+/** How much of the plot's width a week's label takes at its narrowest, about two and a half days of 17. */
 const LABEL_SHARE = 0.14;
+/** How much "Now" takes. */
+const NOW_SHARE = 0.06;
 
 /**
- * UsageHistoryChart — shares over time on one 0–100 axis: a reading as a
- * filled area or as held steps with a dot per sample, others as lines, a
- * derived signal dashed, and marks where something started over. Every
- * series shares the axis, so one that is derived from the others can be
- * checked against them by eye.
+ * UsageHistoryChart — what a pool or an account used on one 0–100 axis, and
+ * what it is expected to use: the observed share as a solid line over a light
+ * area up to now, the forecast as the same line dashed after it. The burn
+ * rate runs beside it in its tone up to now, ending in a dot; from the dot a
+ * flat bracket spans the next seven days at the same height, so the dashed
+ * forecast visibly averages to it.
  *
- * A stretch of a line can be recoloured point by point, so a signal that
- * turns bad says when it did; samples too far apart are left unjoined rather
- * than drawn as if read in between. With `now` before `to`, the span past it
- * is a forecast and now is ruled. The chart is drawn from props alone and
- * stretches to its container's width; its strokes and dots keep their size.
+ * Weeks are ruled at their first moment and now once; the only guides are at
+ * 75% and 90%. Readings too far apart are left unjoined rather than drawn as
+ * if read in between. The plot stretches to its container's width; its
+ * strokes keep their size. `UsageHistoryLane` draws a row on the same frame.
  */
 export function UsageHistoryChart(props: UsageHistoryChartProps) {
-    const span = Math.max(1, props.to - props.from);
+    const { frame } = props;
+    const span = Math.max(1, frame.to - frame.from);
     const gap = props.gapMs ?? GAP_MS;
-    const x = (at: number) => ((at - props.from) / span) * WIDTH;
+    const x = (at: number) => ((at - frame.from) / span) * WIDTH;
     const y = (value: number) => 100 - Math.min(100, Math.max(0, value));
-    const position = (at: number) => `${String(((at - props.from) / span) * 100)}%`;
-    const share = (at: number) => (at - props.from) / span;
-    const labelled = (props.markers ?? []).filter(
-        (marker) => marker.label !== undefined && marker.kind !== "tick",
+    const position = (at: number) => `${String(((at - frame.from) / span) * 100)}%`;
+    const observed = runs(props.observed, gap);
+    const burnRuns = props.burn ? runs(props.burn.points, gap) : [];
+    const bracketEnd = props.burn ? Math.min(frame.to, frame.now + props.burn.spanMs) : 0;
+    /** Labels read rightwards from their rule; a week's would run under "Now" just after it, so it gives way. */
+    const covered = (at: number) => frame.now >= at && (frame.now - at) / span < LABEL_SHARE;
+    /** "Now" just before a labelled week reads leftwards instead, clear of that week's label. */
+    const crowded = frame.weeks.some(
+        (week) =>
+            week.label !== undefined &&
+            week.at > frame.now &&
+            (week.at - frame.now) / span < NOW_SHARE,
     );
-    // The shaded span past now already says where now is; its word gives way to a closer label.
-    const now = props.now;
-    const nowLabelled =
-        now !== undefined &&
-        labelled.every((marker) => Math.abs(share(marker.at) - share(now)) > LABEL_SHARE);
-    const markers: UsageHistoryMarker[] = [
-        ...(props.markers ?? []),
-        ...(props.now !== undefined && props.now < props.to
-            ? [
-                  {
-                      id: "now",
-                      at: props.now,
-                      kind: "rule" as const,
-                      ...(nowLabelled ? { label: "Now" } : {}),
-                  },
-              ]
-            : []),
-    ];
     return (
         <figure
             aria-label={props.label}
@@ -122,194 +111,251 @@ export function UsageHistoryChart(props: UsageHistoryChartProps) {
             role="img"
             style={props.style}
         >
-            {/* One series needs no key: the chart's label already says what it is. */}
-            {props.series.length > 1 ? (
-                <figcaption className="happy-usage-history__legend" aria-hidden="true">
-                    {props.series.map((series) => (
-                        <span className="happy-usage-history__key" key={series.id}>
-                            <span
-                                className="happy-usage-history__swatch"
-                                data-kind={
-                                    series.kind === "step" && series.filled ? "area" : series.kind
-                                }
-                                data-tone={lastTone(series)}
-                            />
-                            <span className="happy-usage-history__key-label">{series.label}</span>
-                            {series.current === undefined ? null : (
-                                <span className="happy-usage-history__key-value">
-                                    {series.current}
-                                </span>
-                            )}
-                        </span>
-                    ))}
-                </figcaption>
-            ) : null}
             <div className="happy-usage-history__body" aria-hidden="true">
-                <div
-                    className="happy-usage-history__plot"
-                    style={{ height: `${String(props.height ?? 144)}px` }}
-                >
+                <div className="happy-usage-history__plot">
                     <svg
                         className="happy-usage-history__svg"
                         preserveAspectRatio="none"
                         viewBox={`0 0 ${String(WIDTH)} 100`}
                     >
-                        {props.now !== undefined && props.now < props.to ? (
-                            <rect
-                                className="happy-usage-history__ahead"
-                                height={100}
-                                width={WIDTH - x(props.now)}
-                                x={x(props.now)}
-                                y={0}
-                            />
-                        ) : null}
-                        {[0, 50, 100].map((value) => (
+                        {GUIDES.map((guide) => (
                             <line
-                                className="happy-usage-history__grid"
-                                key={value}
+                                className="happy-usage-history__guide"
+                                data-tone={guide.tone}
+                                key={guide.value}
                                 vectorEffect="non-scaling-stroke"
                                 x1={0}
                                 x2={WIDTH}
-                                y1={y(value)}
-                                y2={y(value)}
+                                y1={y(guide.value)}
+                                y2={y(guide.value)}
                             />
                         ))}
-                        {markers.map((marker) => (
+                        {frame.weeks.map((week) => (
                             <line
-                                className="happy-usage-history__marker"
-                                data-kind={marker.kind}
-                                key={marker.id}
+                                className="happy-usage-history__week"
+                                key={week.at}
                                 vectorEffect="non-scaling-stroke"
-                                x1={x(marker.at)}
-                                x2={x(marker.at)}
-                                y1={marker.kind === "tick" ? 100 - TICK : 0}
+                                x1={x(week.at)}
+                                x2={x(week.at)}
+                                y1={0}
                                 y2={100}
                             />
                         ))}
-                        {props.series.map((series) =>
-                            runs(series, gap).map((run, index) => {
-                                const step = series.kind === "step";
-                                const line = pathOf(run.points, x, y, step);
-                                const last = run.points.at(-1)!;
-                                const first = run.points[0]!;
-                                return (
-                                    <g
-                                        data-kind={series.kind}
-                                        data-series={series.id}
-                                        data-tone={run.tone}
-                                        key={`${series.id}:${String(index)}`}
-                                    >
-                                        {series.kind === "area" || (step && series.filled) ? (
-                                            <path
-                                                className="happy-usage-history__area"
-                                                d={`${line} L${String(x(last.at))},100 L${String(x(first.at))},100 Z`}
-                                            />
-                                        ) : null}
-                                        <path
-                                            className="happy-usage-history__line"
-                                            d={line}
-                                            vectorEffect="non-scaling-stroke"
-                                        />
-                                        {series.dots
-                                            ? run.points.map((point) => (
-                                                  // A zero-length round-capped stroke: a dot that keeps its size however the plot stretches.
-                                                  <line
-                                                      className="happy-usage-history__dot"
-                                                      key={point.at}
-                                                      vectorEffect="non-scaling-stroke"
-                                                      x1={x(point.at)}
-                                                      x2={x(point.at)}
-                                                      y1={y(point.value)}
-                                                      y2={y(point.value)}
-                                                  />
-                                              ))
-                                            : null}
-                                    </g>
-                                );
-                            }),
-                        )}
+                        <line
+                            className="happy-usage-history__now"
+                            vectorEffect="non-scaling-stroke"
+                            x1={x(frame.now)}
+                            x2={x(frame.now)}
+                            y1={0}
+                            y2={100}
+                        />
+                        {observed.map((run) => (
+                            <g data-happy-desktop-ui="usage-history-observed" key={run[0]!.at}>
+                                <path
+                                    className="happy-usage-history__area"
+                                    d={`${pathOf(run, x, y)} L${String(x(run.at(-1)!.at))},100 L${String(x(run[0]!.at))},100 Z`}
+                                />
+                                <path
+                                    className="happy-usage-history__line"
+                                    d={pathOf(run, x, y)}
+                                    vectorEffect="non-scaling-stroke"
+                                />
+                            </g>
+                        ))}
+                        {props.forecast.length > 1 ? (
+                            <path
+                                className="happy-usage-history__forecast"
+                                d={pathOf(props.forecast, x, y)}
+                                data-happy-desktop-ui="usage-history-forecast"
+                                vectorEffect="non-scaling-stroke"
+                            />
+                        ) : null}
+                        {props.burn ? (
+                            <g
+                                className="happy-usage-history__burn"
+                                data-happy-desktop-ui="usage-history-burn"
+                                data-tone={props.tone}
+                            >
+                                {burnRuns.map((run) => (
+                                    <path
+                                        d={pathOf(run, x, y)}
+                                        key={run[0]!.at}
+                                        vectorEffect="non-scaling-stroke"
+                                    />
+                                ))}
+                                <path
+                                    d={`M${String(x(frame.now))},${String(y(props.burn.value))} L${String(x(bracketEnd))},${String(y(props.burn.value))} M${String(x(bracketEnd))},${String(y(props.burn.value) - BRACKET_TICK)} L${String(x(bracketEnd))},${String(y(props.burn.value) + BRACKET_TICK)}`}
+                                    data-happy-desktop-ui="usage-history-bracket"
+                                    vectorEffect="non-scaling-stroke"
+                                />
+                                {/* A zero-length round-capped stroke: a dot that keeps its size however the plot stretches. */}
+                                <line
+                                    className="happy-usage-history__dot"
+                                    vectorEffect="non-scaling-stroke"
+                                    x1={x(frame.now)}
+                                    x2={x(frame.now)}
+                                    y1={y(props.burn.value)}
+                                    y2={y(props.burn.value)}
+                                />
+                            </g>
+                        ) : null}
                     </svg>
-                    {markers.flatMap((marker) =>
-                        marker.label === undefined || marker.kind === "tick"
+                    {frame.weeks.flatMap((week) =>
+                        week.label === undefined || covered(week.at)
                             ? []
                             : [
                                   <span
-                                      className="happy-usage-history__marker-label"
-                                      data-align={edgeAlign(share(marker.at))}
-                                      key={marker.id}
-                                      style={{ left: position(marker.at) }}
+                                      className="happy-usage-history__label"
+                                      data-place="week"
+                                      key={week.at}
+                                      style={{ left: position(week.at) }}
                                   >
-                                      {marker.label}
+                                      {week.label}
                                   </span>,
                               ],
                     )}
+                    <span
+                        className="happy-usage-history__label"
+                        data-align={crowded ? "end" : undefined}
+                        data-place="now"
+                        style={{ left: position(frame.now) }}
+                    >
+                        Now
+                    </span>
+                    {props.burn ? (
+                        <span
+                            className="happy-usage-history__label"
+                            data-align={(bracketEnd - frame.from) / span > 0.8 ? "end" : undefined}
+                            data-place="burn"
+                            data-tone={props.tone}
+                            style={{
+                                left: position(bracketEnd),
+                                top: `${String(y(props.burn.value))}%`,
+                            }}
+                        >
+                            <Tooltip label={props.burn.explanation} placement="top">
+                                <span data-happy-desktop-ui="usage-history-burn-label">
+                                    {props.burn.label}
+                                </span>
+                            </Tooltip>
+                        </span>
+                    ) : null}
                 </div>
                 <div className="happy-usage-history__scale">
-                    <span style={{ top: "0%" }}>100%</span>
-                    <span style={{ top: "50%" }}>50%</span>
-                    <span style={{ top: "100%" }}>0%</span>
-                </div>
-            </div>
-            {props.ticks && props.ticks.length > 0 ? (
-                <div className="happy-usage-history__ticks" aria-hidden="true">
-                    {props.ticks.map((tick) => (
-                        <span key={tick.at} style={{ left: position(tick.at) }}>
-                            {tick.label}
+                    {GUIDES.map((guide) => (
+                        <span
+                            data-tone={guide.tone}
+                            key={guide.value}
+                            style={{ top: `${String(y(guide.value))}%` }}
+                        >
+                            {`${String(guide.value)}%`}
                         </span>
                     ))}
                 </div>
-            ) : null}
+            </div>
+            <div className="happy-usage-history__days" aria-hidden="true">
+                <div className="happy-usage-history__day-row">
+                    {props.days.map((day) => (
+                        <span key={day.at} style={{ left: position(day.at) }}>
+                            <span className="happy-usage-history__day-long">{day.long}</span>
+                            <span className="happy-usage-history__day-medium">{day.medium}</span>
+                            <span className="happy-usage-history__day-short">{day.short}</span>
+                        </span>
+                    ))}
+                </div>
+                <div className="happy-usage-history__scale" />
+            </div>
         </figure>
     );
 }
 
-interface Run {
-    readonly tone: UsageHistoryTone;
-    readonly points: readonly UsageHistoryPoint[];
+export interface UsageHistoryLaneProps {
+    readonly frame: UsageHistoryFrame;
+    /** The moments a window started over, or is expected to; the label is said behind each. */
+    readonly marks: readonly {
+        readonly id: string;
+        readonly at: number;
+        readonly predicted: boolean;
+        readonly label: string;
+    }[];
+    readonly className?: string;
 }
 
 /**
- * A series split where its tone changes or its samples break off. A recoloured
- * stretch starts at the last point of the one before, so the line stays whole.
+ * UsageHistoryLane — one thin row on a chart's frame: the weeks and now ruled
+ * as the chart rules them, and a tick at each moment something started over,
+ * solid once it has, hollow while it is only expected. Laid under the chart
+ * at the same width, its moments line up with the curve above.
  */
-function runs(series: UsageHistorySeries, gap: number): Run[] {
-    const result: { tone: UsageHistoryTone; points: UsageHistoryPoint[] }[] = [];
+export function UsageHistoryLane(props: UsageHistoryLaneProps) {
+    const { frame } = props;
+    const span = Math.max(1, frame.to - frame.from);
+    const position = (at: number) => `${String(((at - frame.from) / span) * 100)}%`;
+    return (
+        <div
+            className={["happy-usage-lane", props.className].filter(Boolean).join(" ")}
+            data-happy-desktop-ui="usage-history-lane"
+        >
+            {frame.weeks.map((week) => (
+                <span
+                    aria-hidden="true"
+                    className="happy-usage-lane__rule"
+                    data-kind="week"
+                    key={week.at}
+                    style={{ left: position(week.at) }}
+                />
+            ))}
+            <span
+                aria-hidden="true"
+                className="happy-usage-lane__rule"
+                data-kind="now"
+                style={{ left: position(frame.now) }}
+            />
+            {props.marks
+                .filter((mark) => mark.at >= frame.from && mark.at <= frame.to)
+                .map((mark) => (
+                    <Tooltip
+                        className="happy-usage-lane__mark"
+                        key={mark.id}
+                        label={mark.label}
+                        placement="top"
+                        style={{ left: position(mark.at) }}
+                    >
+                        <span
+                            aria-label={mark.label}
+                            className="happy-usage-lane__tick"
+                            data-happy-desktop-ui="usage-history-lane-mark"
+                            data-predicted={mark.predicted ? "" : undefined}
+                            role="img"
+                        />
+                    </Tooltip>
+                ))}
+        </div>
+    );
+}
+
+/** The points split where readings break off. */
+function runs(points: readonly UsageHistoryPoint[], gap: number): UsageHistoryPoint[][] {
+    const result: UsageHistoryPoint[][] = [];
     let previous: UsageHistoryPoint | undefined;
-    for (const point of series.points) {
-        const tone = point.tone ?? series.tone;
-        const current = result.at(-1);
-        if (!current || previous === undefined || point.at - previous.at > gap)
-            result.push({ tone, points: [point] });
-        else if (current.tone !== tone) result.push({ tone, points: [previous, point] });
-        else current.points.push(point);
+    for (const point of points) {
+        if (previous === undefined || point.at - previous.at > gap) result.push([point]);
+        else result.at(-1)!.push(point);
         previous = point;
     }
     return result;
 }
 
-/** A polyline through the points, or held steps: level until the next reading, then straight up or down. */
+/** Straight segments from reading to reading: the data as it is. */
 function pathOf(
     points: readonly UsageHistoryPoint[],
     x: (at: number) => number,
     y: (value: number) => number,
-    step: boolean,
 ): string {
     return points
-        .map((point, index) => {
-            const at = `${String(x(point.at))},${String(y(point.value))}`;
-            if (index === 0) return `M${at}`;
-            if (!step) return `L${at}`;
-            return `L${String(x(point.at))},${String(y(points[index - 1]!.value))} L${at}`;
-        })
+        .map(
+            (point, index) =>
+                `${index === 0 ? "M" : "L"}${String(x(point.at))},${String(y(point.value))}`,
+        )
         .join(" ");
-}
-
-/** A label near either edge hangs inward from its moment rather than across the edge. */
-function edgeAlign(share: number): "start" | "center" | "end" {
-    if (share < 0.12) return "start";
-    return share > 0.88 ? "end" : "center";
-}
-
-function lastTone(series: UsageHistorySeries): UsageHistoryTone {
-    return series.points.at(-1)?.tone ?? series.tone;
 }

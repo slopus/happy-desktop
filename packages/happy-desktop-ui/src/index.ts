@@ -198,12 +198,14 @@ export {
     type ComposerModelEffort,
     type ComposerModelSelection,
     type ComposerModelService,
+    type ComposerModelServicePool,
     type ComposerModelUsage,
     type ComposerModelUsageWatch,
     type ComposerModelUsageWindow,
 } from "./ComposerModelControl";
 export {
     happyAgentComposerModelControlProps,
+    happyAgentComposerModelPoolsProject,
     happyAgentComposerModelUsageProject,
     happyAgentComposerModelUsageWatch,
 } from "./happyAgentComposerModelControl";
@@ -566,13 +568,15 @@ export {
     type ShimmerTextTone,
 } from "./ShimmerText";
 export { UsageRing, type UsageRingProps, type UsageRingTone, usageRingTone } from "./UsageRing";
-export { PoolDial, type PoolDialProps, type PoolDialStatus } from "./PoolDial";
+export { PoolDial, type PoolDialProps, type PoolDialSize, type PoolDialStatus } from "./PoolDial";
+export { CloudPoolSummary, type CloudPoolSummaryProps } from "./CloudPoolSummary";
 export {
     UsageHistoryChart,
+    UsageHistoryLane,
     type UsageHistoryChartProps,
-    type UsageHistoryMarker,
+    type UsageHistoryFrame,
+    type UsageHistoryLaneProps,
     type UsageHistoryPoint,
-    type UsageHistorySeries,
     type UsageHistoryTone,
 } from "./UsageHistoryChart";
 export { WaitRing, type WaitRingProps, waitFinishDateLabel, waitRemainingLabel } from "./WaitRing";
@@ -1423,13 +1427,22 @@ export {
 } from "./pages/settings/HappyAgentAiProviders";
 export {
     HappyAgentCloudAccounts,
+    HAPPY_AGENT_CLOUD_BURN_LABEL,
+    happyAgentCloudPoolDetail,
+    happyAgentCloudPoolNow,
+    happyAgentCloudPoolSentence,
+    happyAgentCloudUsageFrame,
     type HappyAgentCloudAccount,
-    type HappyAgentCloudAccountSample,
+    type HappyAgentCloudAccountSeries,
     type HappyAgentCloudAccountsProps,
     type HappyAgentCloudAccountWindow,
+    type HappyAgentCloudForecast,
     type HappyAgentCloudHistory,
+    type HappyAgentCloudObserved,
     type HappyAgentCloudPool,
-    type HappyAgentCloudPoolPoint,
+    type HappyAgentCloudReset,
+    type HappyAgentCloudSeries,
+    type HappyAgentCloudStatus,
     type HappyAgentCloudWindowId,
 } from "./pages/settings/HappyAgentCloudAccounts";
 export {
@@ -1450,6 +1463,10 @@ export {
     type HappyAgentProviderTokenDialogProps,
     type HappyAgentProviderKeyVendor,
 } from "./pages/settings/HappyAgentProviderAddDialog";
+export {
+    HappyAgentProviderConnectDialog,
+    type HappyAgentProviderConnectDialogProps,
+} from "./pages/settings/HappyAgentProviderConnectDialog";
 export {
     HappyAgentProviderAuthSelect,
     HappyAgentProviderConnectionDialog,
@@ -1527,6 +1544,7 @@ export {
 export {
     HappyAgentUsageSettings,
     type HappyAgentUsageSettingsProps,
+    type HappyAgentUsagePoolRow,
     type HappyAgentUsageProviderRow,
 } from "./pages/settings/HappyAgentUsageSettings";
 export {
