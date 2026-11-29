@@ -144,12 +144,12 @@ export function RepositoryStackPage() {
         <OverlayLane>
             <ComponentPage
                 number={componentNumber}
-                summary="The repositories a task works in, in its sidebar row. One repository wears its photo; two pile up, first in front; more wear the first photo with a +N pill on its corner counting the rest. Resting on a pile fans it out with a list of every repository — photo, name, and where it is checked out. A repository without a photo wears the placeholder its id picks. A row with a face of its own, such as a task wearing its owner's, keeps it in front and piles its repositories behind. The 20px lane never changes with what is in it."
+                summary="The repositories a task works in, in its sidebar row. One repository wears its photo; two pile up, first in front in the centre and the second behind it to the bottom-right; more wear the first photo with a +N pill on its bottom-right corner counting the rest. Resting on a pile fans it out with a list of every repository — photo, name, and where it is checked out. A repository without a photo wears the placeholder its id picks. A row with a face of its own, such as a task wearing its owner's, keeps it in front and piles its repositories behind. The 20px lane never changes with what is in it."
                 title="RepositoryStack"
                 width={1040}
             >
                 <Specimen
-                    detail="20 × 20 · the sidebar's identity lane · two: 14px tiles at a 6px step · more: the first photo at 16px with a +N pill counting the rest"
+                    detail="20 × 20 · the sidebar's identity lane · two: a 16px tile centred over a 14px tile 6px down and right · more: the first photo at 16px with a +N pill on its bottom-right corner"
                     label="Row"
                     number="01"
                     stage="chrome"

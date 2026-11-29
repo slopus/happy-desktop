@@ -79,9 +79,10 @@ function face(entry: RepositoryStackEntry, className: string) {
  * row's identity lane.
  *
  * A task scoped to one repository wears that repository's photo. A task in two
- * wears both piled, the first in front. A task in more wears the first photo
- * with a `+N` pill on its corner counting the rest, so the row still says how
- * many there are at a glance. Resting on a pile fans it apart and hangs a list beside it
+ * wears both piled, the first in front in the lane's centre and the second
+ * behind it to the bottom-right. A task in more wears the first photo with a
+ * `+N` pill on its bottom-right corner counting the rest, so the row still says how many there are
+ * at a glance. Resting on a pile fans it apart and hangs a list beside it
  * naming every repository with its photo and where it is checked out, so they
  * can be skimmed without opening anything.
  *
@@ -90,9 +91,9 @@ function face(entry: RepositoryStackEntry, className: string) {
  * rules: one repository is the tile behind the face, and more are counted on
  * the pill.
  *
- * The pile is exactly the row's 20px lane whatever it holds, so the names down
- * the column stay where they are, and nothing is drawn in the lane's corners,
- * where the row's unread dot and folded count go. The fan is a transform and
+ * The pile lays out as exactly the row's 20px lane whatever it holds, so the
+ * names down the column stay where they are, and nothing is drawn in the lane's
+ * top-right corner, where the row's unread dot goes. The fan is a transform and
  * the list an overlay hung off the window, so neither lays anything out, and a
  * list inside a clipped sidebar is never cut off by it.
  */
@@ -188,7 +189,7 @@ export function RepositoryStack(props: RepositoryStackProps) {
             key={key}
             style={
                 {
-                    // The first is in front, at the bottom-left of the pile.
+                    // The first is in front, in the centre of the pile.
                     "--happy-repository-depth": 2 - slot,
                     "--happy-repository-slot": slot,
                 } as CSSProperties

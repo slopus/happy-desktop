@@ -1,14 +1,14 @@
 /*
  * C-354 RepositoryStack — the repositories a task works in, in its sidebar row.
  *
- * Contract: exactly the row's 20 × 20 identity lane, whatever it holds. A pile
- * is two 14px tiles on the lane's diagonal — the first repository's photo in
- * front at the bottom-left and the second's behind it at the top-right; past
- * two, the first photo at 16px with a `+N` pill on its top-right corner
- * counting the rest — so the lane's top-right and
- * bottom-right corners, where the row's unread dot and folded count go, stay
- * the corners of a 20px mark. Fanning out is a transform, so it lays nothing
- * out.
+ * Contract: laid out as exactly the row's 20 × 20 identity lane, whatever it
+ * holds. A pile is the first repository's photo at 16px in the lane's centre
+ * with the second's at 14px behind it to the bottom-right, so its corner shows
+ * past the front's; past two, the first photo at 16px in the centre with a
+ * `+N` pill on its bottom-right corner counting the rest. Both reach a few
+ * pixels past the lane's bottom-right, into the row's padding, and stay clear
+ * of its top-right corner, where the row's unread dot goes. Fanning out is a transform, so it lays
+ * nothing out.
  *
  * The gap between piled tiles is cut in `--surface`; the sidebar cuts it in
  * the row's own background (sidebar.css).
@@ -32,21 +32,20 @@
     display: flex;
 }
 
-/* Each piled tile is the 20px avatar drawn at 14px, so a picture, a
+/* Each piled tile is the 20px avatar drawn smaller, so a picture, a
    placeholder, the count and their corners all shrink together and stay one
-   shape. Slot 0 is the bottom-left, slot 1 the top-right. */
+   shape. Slot 0 is the front, at 16px in the lane's centre; slot 1 is behind
+   it at 14px, down and to the right, so its bottom-right corner shows past
+   the front's. */
 .happy-repository-stack__tile {
-    --happy-repository-step: 6px;
+    --happy-repository-step: calc(2px + var(--happy-repository-slot) * 6px);
     position: absolute;
     top: 0;
     left: 0;
     z-index: var(--happy-repository-depth);
     display: flex;
-    transform: translate(
-            calc(var(--happy-repository-slot) * var(--happy-repository-step)),
-            calc((1 - var(--happy-repository-slot)) * var(--happy-repository-step))
-        )
-        scale(0.7);
+    transform: translate(var(--happy-repository-step), var(--happy-repository-step))
+        scale(calc(0.8 - var(--happy-repository-slot) * 0.1));
     transform-origin: 0 0;
     transition: transform var(--happy-repository-glide);
 }
@@ -55,34 +54,35 @@
     box-shadow: 0 0 0 2px var(--surface);
 }
 
-/* Rested on, the pile fans apart along its diagonal, about its own centre. */
+/* Rested on, the pile fans apart along its diagonal: the front lifts to the
+   top-left and the one behind drops to the bottom-right. */
 .happy-repository-stack:hover > .happy-repository-stack__tile,
 .happy-repository-stack[data-open] > .happy-repository-stack__tile {
     transform: translate(
-            calc(var(--happy-repository-slot) * 10px - 2px),
-            calc((1 - var(--happy-repository-slot)) * 10px - 2px)
+            calc(var(--happy-repository-step) + var(--happy-repository-slot) * 4px - 2px),
+            calc(var(--happy-repository-step) + var(--happy-repository-slot) * 4px - 2px)
         )
-        scale(0.7);
+        scale(calc(0.8 - var(--happy-repository-slot) * 0.1));
 }
 
-/* Past two: the first photo at 16px in the lane's bottom-left, and a pill
-   counting the rest over its top-right corner. The photo keeps most of its
-   face; the pill's 8px figures fit `+99` inside the lane. */
+/* Past two: the first photo at 16px in the lane's centre, and a pill counting
+   the rest on its bottom-right corner. The photo keeps most of its face; the
+   pill's 8px figures fit `+99` inside the lane. */
 .happy-repository-stack__lead {
     position: absolute;
-    bottom: 0;
+    top: 0;
     left: 0;
     display: flex;
-    transform: scale(0.8);
-    transform-origin: 0 100%;
+    transform: translate(2px, 2px) scale(0.8);
+    transform-origin: 0 0;
     transition: transform var(--happy-repository-glide);
 }
 
 .happy-repository-stack__more {
     position: absolute;
     z-index: 1;
-    top: 0;
-    right: 0;
+    right: -4px;
+    bottom: -3px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -108,12 +108,12 @@
 
 .happy-repository-stack:hover > .happy-repository-stack__lead,
 .happy-repository-stack[data-open] > .happy-repository-stack__lead {
-    transform: translate(-2px, 2px) scale(0.8);
+    transform: translate(1px, 1px) scale(0.8);
 }
 
 .happy-repository-stack:hover > .happy-repository-stack__more,
 .happy-repository-stack[data-open] > .happy-repository-stack__more {
-    transform: translate(3px, -3px);
+    transform: translate(2px, 2px);
 }
 
 /* ---- The list ---- */
