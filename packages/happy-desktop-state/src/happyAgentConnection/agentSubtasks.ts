@@ -39,12 +39,16 @@ export function agentTreeUpdate(root: Agent, agent: Agent): Agent {
 /**
  * Whether `incoming` is a newer copy of a resource than `held`. Versions are UUIDv7, so the
  * greater is the newer; a version equal to the ID marks a copy made here before the server had
- * one. An equal version is the copy already held, redelivered.
+ * one, which every server copy replaces and which replaces none. An equal version is the copy
+ * already held, redelivered.
+ *
+ * `proofs/HappyDesktop/AgentStore.lean` models this as `newer`.
  */
 export function versionNewer(
-    incoming: { readonly version: string },
+    incoming: { readonly id: string; readonly version: string },
     held: { readonly id: string; readonly version: string },
 ): boolean {
+    if (incoming.version === incoming.id) return false;
     return held.version === held.id || incoming.version.localeCompare(held.version) > 0;
 }
 
