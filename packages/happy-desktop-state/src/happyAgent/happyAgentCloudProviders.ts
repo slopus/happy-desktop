@@ -60,18 +60,15 @@ export interface HappyAgentCloudConnectionChange {
 }
 
 /**
- * What a conversation runs on in Happy Cloud: Happy (free), one of the team's
- * containers, or the reader's own. Its `id` is sent as the conversation's
- * provider exactly as listed.
+ * A team or personal connection a Happy Cloud conversation can run on.
+ * Its `id` is sent as the conversation's provider exactly as listed.
  */
 export interface HappyAgentCloudConnection {
-    /** `operator:<vendor>`, a team vendor ID, `private`, or a named `p…` container. */
+    /** A team vendor ID, `private`, or a named `p…` container. */
     readonly id: string;
     /** The server's name for it; see `happyAgentCloudConnectionName` for what to show. */
     readonly name: string;
     readonly scope: HappyAgentCloudScope;
-    /** `operator` for Happy (free); `tenant` for everything the team or reader added. */
-    readonly source: "operator" | "tenant";
     /** The credential vendors that can serve right now. */
     readonly vendors: readonly string[];
     /** The model IDs to offer with it. */
@@ -263,13 +260,19 @@ function headersOf(headers: readonly HappyAgentCloudHeader[]): Record<string, st
     return Object.fromEntries(headers.map((header) => [header.name, header.value]));
 }
 
+/** The retired operator IDs are still recorded in existing conversations. */
+export function happyAgentCloudOperatorProvider(providerId: string): boolean {
+    return providerId.startsWith("operator:");
+}
+
 function connectionRead(value: unknown): HappyAgentCloudConnection | undefined {
     const entry = recordOf(value);
     if (
         !entry ||
         typeof entry.id !== "string" ||
         (entry.scope !== "team" && entry.scope !== "private") ||
-        (entry.source !== "operator" && entry.source !== "tenant")
+        entry.source === "operator" ||
+        happyAgentCloudOperatorProvider(entry.id)
     )
         return undefined;
     const vendors = stringsOf(entry.vendors);
@@ -283,7 +286,6 @@ function connectionRead(value: unknown): HappyAgentCloudConnection | undefined {
         id: entry.id,
         name: typeof entry.name === "string" ? entry.name : entry.id,
         scope: entry.scope,
-        source: entry.source,
         vendors,
         models: stringsOf(entry.models),
         // A server before the explicit field lists only the vendors that can serve.
@@ -494,7 +496,7 @@ const DEFAULT_CONNECTION_IDS: ReadonlySet<string> = new Set([
 
 /** Whether a connection is a named one someone created, which alone may be renamed. */
 export function happyAgentCloudConnectionNamed(connection: HappyAgentCloudConnection): boolean {
-    return connection.source === "tenant" && !DEFAULT_CONNECTION_IDS.has(connection.id);
+    return !DEFAULT_CONNECTION_IDS.has(connection.id);
 }
 
 /** Whether a credential's secret can be typed again to replace it: a key or a setup token. */
@@ -520,9 +522,8 @@ export function happyAgentCloudCredentialEndpointVendor(
     return vendor === "openai" || vendor === "anthropic" || vendor === "grok" ? vendor : undefined;
 }
 
-/** What a connection is called on screen: Happy (free), My account, or its own name. */
+/** What a connection is called on screen: My account or its own name. */
 export function happyAgentCloudConnectionName(connection: HappyAgentCloudConnection): string {
-    if (connection.source === "operator") return "Happy (free)";
     if (connection.id === "private") return "My account";
     return connection.name;
 }
@@ -533,14 +534,13 @@ export function happyAgentCloudConnectionName(connection: HappyAgentCloudConnect
  */
 function connectionType(connection: HappyAgentCloudConnection): string {
     if (connection.vendors.length === 1) return connection.vendors[0]!;
-    if (connection.source === "operator") return connection.id.replace(/^operator:/u, "");
     return "happy-cloud";
 }
 
 /**
  * The model catalog with Happy Cloud's connections as its providers, so a
- * picker offers exactly what the server lists and a conversation is sent the
- * connection's own ID. Each model keeps what the configuration says about it.
+ * picker offers those connections and a conversation is sent the connection's
+ * own ID. The defaults remain the configuration's, not the list's order.
  */
 export function happyAgentCloudConnectionsCatalogProject(
     catalog: HappyAgentModelCatalog,
@@ -567,32 +567,5 @@ export function happyAgentCloudConnectionsCatalogProject(
                   : {}),
         };
     });
-    // A bare vendor ID means the team's own container when the team has one,
-    // and Happy (free) otherwise; older conversations still carry it.
-    for (const connection of connections) {
-        if (connection.source !== "operator") continue;
-        const vendor = connection.id.replace(/^operator:/u, "");
-        if (vendor === connection.id || providers.some((provider) => provider.id === vendor))
-            continue;
-        const target = providers.find((provider) => provider.id === connection.id)!;
-        providers.push({ ...target, id: vendor, hidden: true, aliasOf: connection.id });
-    }
-    const serving = providers.filter(
-        (provider) => provider.disabledReason === undefined && provider.aliasOf === undefined,
-    );
-    const defaultProvider =
-        serving.find((provider) => provider.id === catalog.defaultProviderId) ??
-        serving.find((provider) =>
-            provider.models.some((model) => model.id === catalog.defaultModelId),
-        ) ??
-        serving[0];
-    const defaultModel =
-        defaultProvider?.models.find((model) => model.id === catalog.defaultModelId) ??
-        defaultProvider?.models[0];
-    return {
-        ...catalog,
-        defaultProviderId: defaultProvider?.id ?? catalog.defaultProviderId,
-        defaultModelId: defaultModel?.id ?? catalog.defaultModelId,
-        providers,
-    };
+    return { ...catalog, providers };
 }

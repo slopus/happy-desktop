@@ -747,11 +747,6 @@ function HappyAgentProviderKeyList(props: {
             className="happy-agent-provider__keys"
             data-happy-desktop-ui="happy-agent-provider-keys"
         >
-            {props.keys.source === "operator" && props.keys.list.length === 0 ? (
-                <span className="happy-agent-provider__keys-note">
-                    Happy Cloud provides this one. Add a team key to use your own account.
-                </span>
-            ) : null}
             {props.keys.list.map((key) => (
                 <Box
                     className="happy-agent-provider__key"

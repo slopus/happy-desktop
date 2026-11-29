@@ -48,8 +48,6 @@ export type HappyAgentOnboardingGate = HappyAgentOnboardingGateCommon &
               readonly kind: "inference";
               /** The connections the team or reader already has, by provider. */
               readonly connected: readonly string[];
-              /** Whether conversations already run on the operator's free model. */
-              readonly freeModel: boolean;
           }
         | {
               readonly kind: "plugins";
@@ -162,9 +160,10 @@ function gateRead(value: unknown): HappyAgentOnboardingGate | undefined {
         case "inference":
             return {
                 ...common,
+                // A skip recorded while AI was optional is not a sign-in.
+                blocking: requirement === "required" && status !== "done" ? true : common.blocking,
                 kind: "inference",
                 connected: textsOf(data.connected),
-                freeModel: data.freeModel === true,
             };
         case "plugins":
             return {
@@ -423,18 +422,19 @@ export function happyAgentOnboardingFlowDerive(input: {
 }): HappyAgentOnboardingFlow {
     const { gates } = input;
     const pinned = gates.find((gate) => gate.id === input.pinned);
-    // A server that says nothing is left shows nothing new; the gate on
-    // screen still stays until the reader leaves it.
+    const blocker = gates.find((gate) => gate.blocking);
+    // A server that says nothing is left shows nothing new unless a gate
+    // still blocks; the gate on screen stays until the reader leaves it.
     const current =
         pinned ??
         (input.finished === true
-            ? undefined
+            ? blocker
             : (gates.find(
                   (gate) => happyAgentOnboardingGateWalked(gate) && !input.passed.has(gate.id),
               ) ??
               // A gate that blocks is shown whether or not it was passed: the server
               // decides, and passing it here was only this client's guess.
-              gates.find((gate) => gate.blocking)));
+              blocker));
     // The gate on screen is always a step, even one the server stopped offering under it.
     const sequence = gates
         .filter((gate) => happyAgentOnboardingGateStop(gate) || gate.id === current?.id)
@@ -444,7 +444,7 @@ export function happyAgentOnboardingFlowDerive(input: {
         gates,
         sequence,
         owners: input.owners ?? [],
-        blocked: gates.some((gate) => gate.blocking),
+        blocked: blocker !== undefined,
         remaining: gates.filter(happyAgentOnboardingGateShown).length,
         ...(current
             ? {

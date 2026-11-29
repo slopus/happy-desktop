@@ -159,7 +159,7 @@ export function happyAgentServiceName(type: string): string {
 }
 
 /**
- * The service to name beside an account, as in "OpenAI · Happy (free)", or
+ * The service to name beside an account, as in "OpenAI · My account", or
  * nothing when the account's own name already says it, so no label ever
  * reads "Grok · Grok".
  */
