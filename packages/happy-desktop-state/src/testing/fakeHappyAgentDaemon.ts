@@ -249,6 +249,12 @@ export interface FakeHappyAgentDaemon {
      * old cursor, and health reports `version` when one is given.
      */
     daemonReplace(options?: { version?: string }): void;
+    /**
+     * Start the event journal over in a new store, as a cutover to one does: every live stream
+     * ends, every cursor handed out from now on sorts below every earlier one, and a stream
+     * resumed from an earlier cursor is answered with a gap, since the store does not name it.
+     */
+    journalRestart(): void;
 }
 
 export interface FakeDaemonCall {
@@ -398,7 +404,12 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
     let cursorCounter = 0;
     let versionCounter = 0;
     let idCounter = 0;
-    const cursorOf = (value: number): string => `cursor-${String(value).padStart(12, "0")}`;
+    // Each restarted journal's cursors sort below the last one's: "cursoq-…" before "cursor-…".
+    let journalEra = 0;
+    const cursorPrefix = (): string =>
+        `curso${String.fromCharCode("r".charCodeAt(0) - journalEra)}-`;
+    const cursorOf = (value: number): string =>
+        `${cursorPrefix()}${String(value).padStart(12, "0")}`;
     const versionOf = (value: number): string => `version-${String(value).padStart(12, "0")}`;
     let latestCursor = cursorOf((cursorCounter += 1));
 
@@ -1129,9 +1140,9 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
             const opening = gates.get("streamEvents");
             if (opening !== undefined) await opening;
             if (streamRefusal !== undefined) throw streamRefusal;
-            const gap = nextStreamGap;
-            nextStreamGap = false;
             const after = options.after ?? options.lastEventId;
+            const gap = nextStreamGap || (after !== undefined && !after.startsWith(cursorPrefix()));
+            nextStreamGap = false;
             const frames: EventStreamFrame[] =
                 !gap && after !== undefined
                     ? journal
@@ -1727,6 +1738,12 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
             daemonGeneration += 1;
             journal = [];
             if (options.version !== undefined) daemonVersion = options.version;
+            for (const stream of streams) stream.end();
+        },
+        journalRestart() {
+            journalEra += 1;
+            journal = [];
+            latestCursor = cursorOf((cursorCounter += 1));
             for (const stream of streams) stream.end();
         },
     };

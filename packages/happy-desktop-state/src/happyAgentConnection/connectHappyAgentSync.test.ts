@@ -1520,6 +1520,42 @@ it("keeps the newer agent when its agent.created arrives again after an update",
     expect(title()).toBe("Renamed");
 });
 
+it("resumes from the snapshot's cursor after a gap, even one that sorts below the cursor held", async () => {
+    const { connection, daemon } = harnessOpen();
+    const project = daemon.projectSeed({ id: "project-a" });
+    const agent = daemon.agentSeed(project.id, { id: "agent-a", title: "First" });
+    const groups = groupsWatch(connection);
+    const title = () => groups.projects[0]?.sessions.find(({ id }) => id === agent.id)?.title;
+    await vi.waitFor(() => expect(title()).toBe("First"));
+    daemon.eventEmit("agent.updated", {
+        agentId: agent.id,
+        previousVersion: agent.version,
+        version: daemon.versionNext(),
+        changes: { title: "Before the cutover", updatedAt: 2 },
+    });
+    await vi.waitFor(() => expect(title()).toBe("Before the cutover"));
+    const held = daemon.cursorLatest();
+    const bootstraps = daemon.callCount("getDesktopBootstrap");
+
+    // A new event store: its head sorts below every cursor this connection has seen.
+    daemon.journalRestart();
+    await vi.waitFor(() =>
+        expect(daemon.callCount("getDesktopBootstrap")).toBeGreaterThan(bootstraps),
+    );
+    await vi.waitFor(() => expect(daemon.streamLiveCount()).toBe(1));
+    const resumed = daemon.streamOpens.at(-1)!;
+    expect(resumed.localeCompare(held)).toBeLessThan(0);
+    daemon.eventEmit("agent.updated", {
+        agentId: agent.id,
+        previousVersion: daemon.agentGet(agent.id).version,
+        version: daemon.versionNext(),
+        changes: { title: "After the cutover", updatedAt: 3 },
+    });
+    await vi.waitFor(() => expect(title()).toBe("After the cutover"));
+    // One gap, one snapshot: the feed is not answered with the gap again.
+    expect(daemon.callCount("getDesktopBootstrap")).toBe(bootstraps + 1);
+});
+
 it("drops an event replayed from before the bootstrap cursor", async () => {
     const daemon = fakeHappyAgentDaemonCreate();
     const project = daemon.projectSeed({ id: "project-a" });

@@ -2566,7 +2566,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             // Neither the first paint nor the update feed waits for the watch: its scans land
             // whenever they do, and anything it notices later arrives as `git.updated`.
             gitWatchStart(gitWatchSelectNow(bootstrap.projects, bootstrap.workspaces));
-            advanceCursor(bootstrap.cursor);
+            // A snapshot's cursor is where the feed resumes, even one that sorts below the cursor
+            // held: after a gap or a replaced process the server may hand out cursors that do,
+            // and resuming from the old one would only be answered with the gap again. Cursor
+            // order holds only within one unbroken feed.
+            cursor = bootstrap.cursor;
             // After a lost journal or a replaced process, the events remembered
             // so far belong to an interval this snapshot supersedes, and their
             // cursors need not even be comparable with the new ones. A session
@@ -2818,10 +2822,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 if (entry.hydrating) entry.broadcastMissed = true;
         }
         applyEventNow(event);
-    };
-
-    const advanceCursor = (next: string): void => {
-        if (cursor === undefined || cursor.localeCompare(next) < 0) cursor = next;
     };
 
     // A broken resource version chain is local to that resource. Its focused
@@ -4464,6 +4464,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 
     const runUpdates = async (): Promise<void> => {
         let reconnectMs = INITIAL_RECONNECT_MS;
+        // Journal gaps reported since the feed last delivered an event. A gap is answered at
+        // once; one that follows it with nothing in between waits out the reconnect backoff,
+        // so a server that cannot resume its own cursor is not asked again in a tight loop.
+        let gapStreak = 0;
         // Startup reads the bootstrap beside the feed until the daemon turns out to need the
         // step-by-step start: it speaks another protocol, or a member owes a profile. From
         // then on startup gates on health and onboarding, as it always did.
@@ -4570,6 +4574,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     daemonVerify = false;
                 }
                 let reopen = false;
+                let gapped = false;
                 // A fresh stream's hello names the journal's head when it opened. Only the
                 // first one of a feed opened beside the bootstrap needs comparing with it.
                 let floorHelloPending = besideFeed !== undefined;
@@ -4664,6 +4669,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         // verified before it is reconciled.
                         daemonVerify = true;
                         reopen = true;
+                        gapped = true;
+                        gapStreak += 1;
                         break;
                     } else if (update.kind === "daemon_started") {
                         // Each `updates()` iterator only compares against the
@@ -4771,15 +4778,21 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                                 );
                             }
                         }
-                        advanceCursor(update.cursor);
+                        // `updates()` hands its events over in cursor order within the feed.
+                        cursor = update.cursor;
                         // A hello alone can be followed by an immediate drop. Only
                         // accepted work proves that this attempt made progress.
                         reconnectMs = INITIAL_RECONNECT_MS;
+                        gapStreak = 0;
                     }
                     if (updateSliceSpent()) await updateSliceYield();
                 }
                 if (reopen) {
                     retryRequested = false;
+                    if (gapped && gapStreak > 1) {
+                        await reconnectPause(reconnectMs);
+                        reconnectMs = reconnectMsNext(reconnectMs);
+                    }
                     continue;
                 }
                 if (!rootController.signal.aborted) {
