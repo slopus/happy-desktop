@@ -331,6 +331,18 @@ export function happyAgentOnboardingGateShown(gate: HappyAgentOnboardingGate): b
     return happyAgentOnboardingGateStop(gate) && (gate.blocking || gate.status === "open");
 }
 
+/**
+ * Whether the flow stops on this gate for the reader walking it, though it
+ * may be done: their profile, which a server can already hold from another of
+ * their devices, leads every walk of the flow, prefilled, so they see how the
+ * team will see them before going on. Every other gate as
+ * `happyAgentOnboardingGateShown`.
+ */
+function happyAgentOnboardingGateWalked(gate: HappyAgentOnboardingGate): boolean {
+    if (gate.kind === "profile") return happyAgentOnboardingGateStop(gate);
+    return happyAgentOnboardingGateShown(gate);
+}
+
 /** What the reader can do about the gate on screen. */
 export type HappyAgentOnboardingGateStance =
     /** Act on it. */
@@ -412,7 +424,7 @@ export function happyAgentOnboardingFlowDerive(input: {
         (input.finished === true
             ? undefined
             : (gates.find(
-                  (gate) => happyAgentOnboardingGateShown(gate) && !input.passed.has(gate.id),
+                  (gate) => happyAgentOnboardingGateWalked(gate) && !input.passed.has(gate.id),
               ) ??
               // A gate that blocks is shown whether or not it was passed: the server
               // decides, and passing it here was only this client's guess.

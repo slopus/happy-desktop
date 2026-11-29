@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { CloudConnectScreen, type CloudConnectView } from "../../src/CloudConnectScreen";
+import type { CloudOnboardingStep } from "../../src/CloudOnboardingScreen";
+import type { PictureChoice } from "../../src/PicturePicker";
 import { CloudWebSignInScreen } from "../../src/CloudWebSignInScreen";
 import { ThemeScope } from "../../src/ThemeScope";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
@@ -38,6 +40,22 @@ const GUILD = {
     displayName: "Design Guild",
     name: "design-guild",
 };
+const CREATE_PICTURE: PictureChoice = {
+    opening: false,
+    onChoose: noop,
+    onCropCancel: noop,
+    onCropConfirm: noop,
+};
+const CREATE_STEPS: readonly CloudOnboardingStep[] = [
+    { id: "server", label: "Server", done: false },
+    ...["Profile", "AI", "Tools", "Computer", "Team", "Phone"].map((label) => ({
+        id: label.toLowerCase(),
+        label,
+        done: false,
+    })),
+];
+/** The create step's random pick, fixed here so every specimen wears the same one. */
+const CREATE_SEED = "0193f2a4-7c1e-7d3b-9a52-3e8f1c6b2d40";
 
 const SPECIMENS: readonly {
     readonly label: string;
@@ -179,17 +197,35 @@ const SPECIMENS: readonly {
     {
         label: "Create first",
         detail: "no servers yet, so create leads",
-        view: { kind: "create", name: "", availability: "idle", back: false },
+        view: {
+            kind: "create",
+            name: "",
+            placeholderSeed: CREATE_SEED,
+            availability: "idle",
+            back: false,
+        },
     },
     {
         label: "Create available",
         detail: "the accounts service said the name is free",
-        view: { kind: "create", name: "acme-labs", availability: "available", back: true },
+        view: {
+            kind: "create",
+            name: "acme-labs",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: true,
+        },
     },
     {
         label: "Create taken",
         detail: "the name belongs to another server",
-        view: { kind: "create", name: "acme", availability: "taken", back: true },
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "taken",
+            back: true,
+        },
     },
     {
         label: "Create busy",
@@ -197,6 +233,7 @@ const SPECIMENS: readonly {
         view: {
             kind: "create",
             name: "acme-labs",
+            placeholderSeed: CREATE_SEED,
             availability: "available",
             back: true,
             busy: true,
@@ -269,6 +306,11 @@ export function CloudConnectScreenPage() {
                                     onServerOpen={noop}
                                     onServersContinue={noop}
                                     view={specimen.view}
+                                    // The create step as the app draws it: a picture
+                                    // to choose and step 0 of the server's setup.
+                                    {...(specimen.view.kind === "create"
+                                        ? { picture: CREATE_PICTURE, createSteps: CREATE_STEPS }
+                                        : {})}
                                 />
                             </ThemeScope>,
                         )}

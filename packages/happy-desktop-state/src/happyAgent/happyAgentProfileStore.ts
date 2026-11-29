@@ -21,6 +21,12 @@ export interface HappyAgentProfile {
     readonly name: string;
     readonly updatedAt: number;
     readonly photo?: HappyAgentProfilePhoto;
+    /**
+     * Never saved: a Happy Cloud server answers a member it has no profile
+     * for with the name and email their sign-in gave it, to prefill the
+     * profile step, and keeps nothing until the first save.
+     */
+    readonly unsaved?: true;
 }
 
 /**
@@ -205,7 +211,7 @@ export function happyAgentProfileStoreCreate(
             ? { email: profile?.email ?? "", name: profile?.name ?? "" }
             : { email: current.email, name: current.name };
         const dirty = dirtyAgainst(profile, fields);
-        const saved = profile !== undefined && profile.name !== "";
+        const saved = profile !== undefined && profile.name !== "" && profile.unsaved !== true;
         const photo = photoEqual(current.photo, profile?.photo) ? current.photo : profile?.photo;
         if (
             fields.email === current.email &&

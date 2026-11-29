@@ -135,6 +135,7 @@ export {
     AVATAR_PLACEHOLDER_COUNT,
     AvatarPlaceholder,
     avatarPlaceholderIndex,
+    avatarPlaceholderStillUrl,
     AvatarsAnimatedContext,
     type AvatarPlaceholderProps,
 } from "./AvatarPlaceholder";

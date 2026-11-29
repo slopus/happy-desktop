@@ -208,6 +208,13 @@ function Hint(props: {
     );
 }
 
+/**
+ * Said on the steps that name the server and the reader: nothing chosen there
+ * is final, and the person's own assistant can change it for them.
+ */
+export const CLOUD_ONBOARDING_CHANGE_LATER =
+    "You can always ask your assistant Joy to change this later.";
+
 function page(
     view: CloudOnboardingView,
     serverLabel: string | undefined,
@@ -218,12 +225,12 @@ function page(
             return view.ask === "photo"
                 ? {
                       title: "Add a photo",
-                      copy: "So your team can tell you apart at a glance.",
+                      copy: `So your team can tell you apart at a glance. ${CLOUD_ONBOARDING_CHANGE_LATER}`,
                       body: <ProfileSetupForm {...view} nameHidden />,
                   }
                 : {
                       title: "Create your profile",
-                      copy: `This is how your team and agents see you on ${server}.`,
+                      copy: `This is how your team and agents see you on ${server}. ${CLOUD_ONBOARDING_CHANGE_LATER}`,
                       body: <ProfileSetupForm {...view} />,
                   };
         case "inference":

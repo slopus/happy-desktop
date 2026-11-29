@@ -62,6 +62,9 @@ export function happyAgentProfileSourceCreate(
             email: profile.email ?? "",
             name: profile.name ?? "",
             updatedAt: profile.updatedAt,
+            // A profile never saved has never been updated: its fields are
+            // what the server suggests from the sign-in.
+            ...(profile.updatedAt === 0 ? { unsaved: true as const } : {}),
             ...(profile.photo === null
                 ? {}
                 : {

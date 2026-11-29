@@ -24,6 +24,10 @@ const stills = import.meta.glob<string>("./assets/avatar-placeholders/*.webp", {
 
 const numbered = (index: number) => String(index + 1).padStart(3, "0");
 
+/** The still of placeholder `index`. */
+const stillOf = (index: number): string =>
+    stills[`./assets/avatar-placeholders/avatar-placeholder-${numbered(index)}.webp`];
+
 const encoder = new TextEncoder();
 
 /**
@@ -45,6 +49,11 @@ export function avatarPlaceholderHash(seed: string): number {
 /** Which placeholder `seed` wears. */
 export function avatarPlaceholderIndex(seed: string): number {
     return avatarPlaceholderHash(seed) % AVATAR_PLACEHOLDER_COUNT;
+}
+
+/** The address of the still `seed` picks, for a host that gives it to something as its picture. */
+export function avatarPlaceholderStillUrl(seed: string): string {
+    return stillOf(avatarPlaceholderIndex(seed));
 }
 
 /**
@@ -106,7 +115,7 @@ export function AvatarPlaceholder(props: AvatarPlaceholderProps) {
             data-placeholder-index={index}
             decoding="async"
             draggable={false}
-            src={stills[`./assets/avatar-placeholders/avatar-placeholder-${numbered(index)}.webp`]}
+            src={stillOf(index)}
             style={style}
         />
     );

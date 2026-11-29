@@ -53,7 +53,7 @@ const STEP_LABELS: Readonly<Record<HappyAgentOnboardingGate["kind"], string>> = 
 const SERVER_STEP = { id: "server", label: "Server" } as const;
 
 /**
- * The steps a server about to be bootstrapped is drawn with on step 0, before
+ * The steps a server about to be created is drawn with on step 0, before
  * it exists to say its own; the one place they are listed.
  */
 const SERVER_STEPS_EXPECTED: readonly HappyAgentOnboardingGate["kind"][] = [

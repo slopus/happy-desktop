@@ -1,5 +1,6 @@
 import {
     happyAgentPicturePickStoreCreate,
+    happyAgentProfilePhotoRead,
     type HappyAgentAvatarImage,
     type HappyAgentChiefOfStaffRequest,
     type HappyAgentPicturePickStore,
@@ -98,6 +99,21 @@ export interface DesktopCloudConnectStore {
     emailChangeOpen(): void;
 }
 
+/**
+ * A bundled asset's bytes. The bundler inlines a small one as a `data:` URL,
+ * which the window's content policy keeps `fetch` from reading, so that one is
+ * decoded here.
+ */
+async function assetRead(url: string): Promise<Blob | undefined> {
+    const inlined = /^data:([^;,]+);base64,(.*)$/.exec(url);
+    if (inlined)
+        return new Blob([Uint8Array.from(atob(inlined[2]), (c) => c.charCodeAt(0))], {
+            type: inlined[1],
+        });
+    const response = await fetch(url);
+    return response.ok ? response.blob() : undefined;
+}
+
 /** Presses on the logo, all within the window, that reveal test sign-in. */
 const LOGO_PRESSES = 10;
 const LOGO_WINDOW_MS = 4000;
@@ -128,6 +144,11 @@ export function desktopCloudConnectStoreCreate(input: {
     >;
     /** Decodes and crops the picture the create step is given. */
     readonly photoCodec?: HappyAgentProfilePhotoCodec;
+    /**
+     * The address of the placeholder still a seed picks: what a new server is
+     * given when no picture was chosen for it. Absent, it is given none.
+     */
+    readonly placeholderStillUrl?: (seed: string) => string;
     /**
      * `created` marks a server the create step just made, with its picture,
      * which the server is given once its creator's profile is saved.
@@ -335,12 +356,27 @@ export function desktopCloudConnectStoreCreate(input: {
     };
 
     /**
-     * A server just created: Bootstrap stays busy until its first step is
+     * The picture a new server is given: the one chosen on the create step,
+     * else the placeholder the step showed. Without a way to choose pictures
+     * the step showed none, and the server is given none.
+     */
+    const pictureOf = async (
+        placeholderSeed: string,
+    ): Promise<HappyAgentAvatarImage | undefined> => {
+        if (!picture) return undefined;
+        const chosen = await picture.pictureTake();
+        if (chosen || !input.placeholderStillUrl) return chosen;
+        const still = await assetRead(input.placeholderStillUrl(placeholderSeed));
+        return still ? happyAgentProfilePhotoRead(still) : undefined;
+    };
+
+    /**
+     * A server just created: Create stays busy until its first step is
      * drawn behind the screen, then the screen goes and that step is there.
      */
-    const connect = async (server: HappyCloudServer): Promise<void> => {
+    const connect = async (server: HappyCloudServer, placeholderSeed: string): Promise<void> => {
         const asked = generation;
-        const image = await picture?.pictureTake().catch(() => undefined);
+        const image = await pictureOf(placeholderSeed).catch(() => undefined);
         const answer = await enter(server, image ? { picture: image } : {}).catch(() => ({
             ok: false as const,
             message: "Happy Cloud isn't reachable right now.",
@@ -618,6 +654,8 @@ export function desktopCloudConnectStoreCreate(input: {
             set({
                 kind: "create",
                 name: "",
+                // Picked once here, so typing the name never changes it.
+                placeholderSeed: crypto.randomUUID(),
                 availability: "idle",
                 back: servers.length > 0,
             });
@@ -705,13 +743,13 @@ export function desktopCloudConnectStoreCreate(input: {
         },
         serverCreate() {
             if (view?.kind !== "create" || view.busy || view.availability !== "available") return;
-            const name = view.name;
+            const { name, placeholderSeed } = view;
             const asked = generation;
             set({ ...view, busy: true, error: undefined });
             void cloud.serverCreate(name).then((answer) => {
                 if (!current(asked)) return;
                 if (!answer.ok) refused(answer);
-                else void connect(answer.value);
+                else void connect(answer.value, placeholderSeed);
             });
         },
         logoPress() {

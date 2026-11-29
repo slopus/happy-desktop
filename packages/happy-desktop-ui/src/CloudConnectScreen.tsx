@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
-import { cloudOnboardingStepsBar, type CloudOnboardingStep } from "./CloudOnboardingScreen";
+import {
+    CLOUD_ONBOARDING_CHANGE_LATER,
+    cloudOnboardingStepsBar,
+    type CloudOnboardingStep,
+} from "./CloudOnboardingScreen";
 import { OnboardingHelp } from "./OnboardingHelp";
 import { PicturePicker, type PictureChoice } from "./PicturePicker";
 import { SetupDrift } from "./SetupDrift";
@@ -125,6 +129,12 @@ export type CloudConnectView = (
     | {
           readonly kind: "create";
           readonly name: string;
+          /**
+           * Picked at random when the step opened and kept while it is open,
+           * whatever is typed: the placeholder the new server is given as its
+           * picture unless another is chosen.
+           */
+          readonly placeholderSeed: string;
           readonly availability: CloudConnectAvailability;
           /** The account already has servers; otherwise this is its first. Back lists them either way. */
           readonly back: boolean;
@@ -908,17 +918,17 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     action={{
                                         busy: view.busy,
                                         disabled: view.availability !== "available",
-                                        label: "Bootstrap",
+                                        label: "Create",
                                         onSelect: props.onCreate,
                                     }}
                                     back={back(view.busy)}
                                     // Its bar is drawn as the server's setup draws it.
                                     className="happy-cloud-connect happy-cloud-onboarding"
-                                    copy={
+                                    copy={`${
                                         view.back
-                                            ? "Name your team’s new server. You can change it later."
+                                            ? "Name your team’s new server."
                                             : "Name your team’s first server."
-                                    }
+                                    } ${CLOUD_ONBOARDING_CHANGE_LATER}`}
                                     help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
                                     placement="top"
                                     {...(props.createSteps
@@ -929,7 +939,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                               ),
                                           }
                                         : {})}
-                                    title="Bootstrap a server"
+                                    title="Create your server"
                                 >
                                     <div className="happy-cloud-connect__column">
                                         {picture ? (
@@ -949,11 +959,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                 placeholder={
                                                     <Avatar
                                                         className="happy-picture-picker__image"
-                                                        initials={view.name
-                                                            .slice(0, 1)
-                                                            .toUpperCase()}
-                                                        // The placeholder the server will wear in the rail.
-                                                        placeholderSeed={view.name}
+                                                        initials=""
+                                                        // The picture the server is given unless another is chosen.
+                                                        placeholderSeed={view.placeholderSeed}
                                                         size="lg"
                                                         style={{
                                                             width: CREATE_PICTURE_SIDE,

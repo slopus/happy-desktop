@@ -97,6 +97,7 @@ import {
     type HappyAgentSessionId,
 } from "happy-desktop-state";
 import {
+    avatarPlaceholderStillUrl,
     CodeHighlightWorkers,
     LocalOnboardingScreen,
     localOnboardingStage,
@@ -2020,6 +2021,7 @@ if (mediaPreviewBridge) {
                       bridge: desktopBridge,
                       chiefOfStaffAsk,
                       photoCodec: { open: imageCropOpen },
+                      placeholderStillUrl: avatarPlaceholderStillUrl,
                       inApp: cloudServerInApp,
                       open: cloudServerOpen,
                       connect: cloudServerConnect(cloudConnectAction),
