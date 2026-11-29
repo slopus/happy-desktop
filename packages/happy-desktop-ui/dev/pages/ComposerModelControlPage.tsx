@@ -919,6 +919,26 @@ export function ComposerModelControlPage() {
                 />
             </Specimen>
             <Specimen
+                number="21a"
+                label="Retired provider selected"
+                detail="The conversation keeps its original provider. The warning explains that it is no longer available, and the picker still offers connected accounts."
+                stage="surface"
+            >
+                <Anchor height={200}>
+                    <Picker
+                        accountNotice={{
+                            kind: "retired",
+                            explanation:
+                                "The AI provider Happy Cloud supplied for this chat is no longer available. Choose a model from a connected provider to continue.",
+                        }}
+                        preview={{ accountNoticeOpen: true }}
+                        selection={{ ...ON_UNAVAILABLE, account: "operator:openai" }}
+                        selectionModel={{ ...GROK_MODELS[0]!, disabled: true }}
+                        services={HIDDEN_SERVICES}
+                    />
+                </Anchor>
+            </Specimen>
+            <Specimen
                 number="22"
                 label="Usage freshness"
                 detail="Each account's row shows how much of its week is left beside a small ring. Under the list, the hovered account's week and session, each with its local reset time, then a quiet line saying how long ago the account was read. It counts on while the menu stays open; opening the menu asks for a fresh reading of every account it lists."

@@ -866,7 +866,6 @@ export function happyAgentCloudProvidersStoreCreate(
     const manageable = (connection: HappyAgentCloudConnection): boolean => {
         const { teamAllowed, privateAllowed } = store.getState();
         return (
-            connection.source === "tenant" &&
             connection.credentials !== undefined &&
             (connection.scope === "team" ? teamAllowed : privateAllowed)
         );

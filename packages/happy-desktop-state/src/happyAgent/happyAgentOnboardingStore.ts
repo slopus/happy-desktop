@@ -604,11 +604,11 @@ export function happyAgentOnboardingStoreCreate(
     async function gateLeaveOrSkip(gateId: string, signal: AbortSignal): Promise<void> {
         const gate = snapshot.flow?.current;
         if (!gate || gate.id !== gateId) return;
-        if (gate.status === "done" || gate.status === "skipped") {
+        if (!gate.blocking && (gate.status === "done" || gate.status === "skipped")) {
             gateLeave(gateId);
             return;
         }
-        if (!gate.blocking && gate.kind !== "unknown") {
+        if (!gate.blocking && gate.requirement === "optional" && gate.kind !== "unknown") {
             const state = await cloud()(
                 "POST",
                 `v0/onboarding/gates/${encodeURIComponent(gateId)}/skip`,
@@ -616,6 +616,7 @@ export function happyAgentOnboardingStoreCreate(
             );
             if (signal.aborted) return;
             publish({ ...snapshot, state: state as HappyAgentOnboardingState, available: true });
+            if (snapshot.flow?.current?.blocking) return;
             gateLeave(gateId);
             return;
         }

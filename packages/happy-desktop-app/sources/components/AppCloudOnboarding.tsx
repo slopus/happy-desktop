@@ -184,9 +184,7 @@ function providerRows(
     custom: HappyAgentProvidersSnapshot | undefined,
     customCreate: (() => void) | undefined,
 ): readonly CloudOnboardingProviderRow[] {
-    const connections = (providers?.connections ?? []).filter(
-        (connection) => connection.source === "tenant",
-    );
+    const connections = providers?.connections ?? [];
     const accounts = (vendors: readonly string[]): number =>
         connections.reduce(
             (count, connection) =>
@@ -442,7 +440,7 @@ export function AppCloudOnboarding(props: {
     );
     const { store, profile, profileSnapshot } = props;
     const pending = flow.pending === gate.id;
-    const done = gate.status === "done" || gate.status === "skipped";
+    const done = !gate.blocking && (gate.status === "done" || gate.status === "skipped");
     const proceed = {
         label: "Continue",
         busy: pending,
@@ -450,7 +448,10 @@ export function AppCloudOnboarding(props: {
         onSelect: () => store.gateContinue(gate.id),
     };
     const skip =
-        gate.requirement === "optional" && gate.status === "open" && gate.canComplete
+        gate.requirement === "optional" &&
+        !gate.blocking &&
+        gate.status === "open" &&
+        gate.canComplete
             ? { disabled: flow.pending !== undefined, onSelect: () => store.gateContinue(gate.id) }
             : undefined;
     const open = (url: string) =>
@@ -589,7 +590,9 @@ export function AppCloudOnboarding(props: {
                     },
                     action: proceed,
                     ...(skip ? { skip } : {}),
-                    footnote: "Connect one to continue.",
+                    ...(!done && gate.requirement === "required"
+                        ? { footnote: "Connect one to continue." }
+                        : {}),
                 };
             case "plugins":
                 return {
@@ -761,7 +764,9 @@ export function AppCloudOnboarding(props: {
                         return {
                             id,
                             label: STEP_LABELS[entry?.kind ?? "unknown"],
-                            done: entry?.status === "done" || entry?.status === "skipped",
+                            done:
+                                !entry?.blocking &&
+                                (entry?.status === "done" || entry?.status === "skipped"),
                         };
                     }),
                 ]}

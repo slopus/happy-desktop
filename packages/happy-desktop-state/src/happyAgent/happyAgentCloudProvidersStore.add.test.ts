@@ -25,7 +25,6 @@ function connection(
         id,
         name,
         scope,
-        source: "tenant",
         vendors: [],
         models: [],
         enabled: false,

@@ -1114,9 +1114,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                   : "stopped",
     };
     const catalog = models.type === "ready" ? models.catalog : undefined;
-    // What a new session starts on: the default model and effort, on the provider
-    // picked last. The pill lists each model at its own default effort rather than
-    // the one last used with it, because a new session ignores that memory.
+    // What a new session starts on. Only Local Happy lets the person change
+    // these model defaults here; Happy Cloud picks them on the server.
     const selection = models.type === "ready" ? models.defaultSelection : undefined;
     const defaultMenus =
         catalog && selection
@@ -2120,7 +2119,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                           }
                         : {})}
                     appearance={appearance.mode}
-                    {...(defaultMenus
+                    {...(!happyCloud && defaultMenus
                         ? {
                               defaultModel: {
                                   ...happyAgentComposerModelControlProps(defaultMenus, {
@@ -2144,9 +2143,14 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                           }
                         : {})}
                     newSessionStart={settings.newSessionStart}
-                    onNewSessionStartChange={(start) => {
-                        if (happyAgentOnline()) props.settings.newSessionStartUpdate(start);
-                    }}
+                    {...(!happyCloud
+                        ? {
+                              onNewSessionStartChange: (start) => {
+                                  if (happyAgentOnline())
+                                      props.settings.newSessionStartUpdate(start);
+                              },
+                          }
+                        : {})}
                     error={models.type === "error" ? models.error.message : undefined}
                     {...(props.usageAnalytics
                         ? {
@@ -2874,18 +2878,12 @@ function cloudProviderRow(connection: HappyAgentCloudConnection): HappyAgentAiPr
     };
 }
 
-/**
- * The providers of the scope the list shows: only what the team or reader
- * added. Happy's own included ones are not added by anyone and stay out.
- */
+/** The connected providers of the scope the list shows. */
 function cloudProviderRows(
     snapshot: HappyAgentCloudProvidersSnapshot,
 ): readonly HappyAgentAiProviderRow[] {
     return snapshot.connections
-        .filter(
-            (connection) =>
-                connection.source === "tenant" && connection.scope === snapshot.listScope,
-        )
+        .filter((connection) => connection.scope === snapshot.listScope)
         .map(cloudProviderRow);
 }
 
@@ -2922,8 +2920,7 @@ function providerDetailProps(
         : undefined;
     if (!detail || !connection) return undefined;
     const allowed = connection.scope === "team" ? snapshot.teamAllowed : snapshot.privateAllowed;
-    const editable =
-        allowed && connection.source === "tenant" && connection.credentials !== undefined;
+    const editable = allowed && connection.credentials !== undefined;
     const add = snapshot.add?.anchor?.connectionId === connection.id ? snapshot.add : undefined;
     return {
         name: connection.name,
