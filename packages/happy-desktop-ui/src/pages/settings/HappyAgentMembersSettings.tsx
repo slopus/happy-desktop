@@ -1,24 +1,29 @@
 import { useState } from "react";
+import { Avatar } from "../../Avatar";
+import { CountBadge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { CopyButton } from "../../CopyButton";
+import { Icon } from "../../Icon";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
 import { useGlide } from "../../useGlide";
-import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
+import { HappyAgentSettingsGroup } from "./HappyAgentSettingsShell";
 import {
-    HappyAgentTeamsChoiceDialog,
+    HappyAgentTeamsChoiceFields,
     type HappyAgentTeamChoiceRow,
 } from "./HappyAgentTeamsSettings";
 
 export interface HappyAgentMemberRow {
     readonly id: string;
-    /** Their user, whose profile the name opens; absent before they sign in. */
+    /** Their user, whose profile the row opens; absent before they sign in. */
     readonly userId?: string;
     readonly name: string;
+    /** Their photo; without one the avatar wears the placeholder their ID picks. */
+    readonly imageUrl?: string;
     /** The custom teams they are directly in. */
     readonly teams: readonly string[];
     readonly owner: boolean;
@@ -56,9 +61,9 @@ export interface HappyAgentInviteRow {
 }
 
 /**
- * What the invite area says about the last invite change: a link just made,
- * shown this once; an email just made and whether it went; or why a create,
- * resend or revoke was refused.
+ * What the invites dialog says about the last invite change: a link just
+ * made, shown this once; an email just made and whether it went; or why a
+ * create, resend or revoke was refused.
  */
 export type HappyAgentInviteNoticeView =
     | {
@@ -83,11 +88,14 @@ export type HappyAgentInviteNoticeView =
  * Wide enough for each label with the spinner beside it, so a button keeps its
  * box while it works and nothing next to it moves.
  */
-const INVITE_EMAIL_BUTTON_WIDTH = 132;
-/** What `choosing` holds while the invite's teams are being chosen rather than someone's. */
-const INVITE_CHOICE = "invite";
+const INVITE_SEND_BUTTON_WIDTH = 112;
 const INVITE_LINK_BUTTON_WIDTH = 108;
 const RESEND_BUTTON_WIDTH = 92;
+
+/** The tallest view the invites dialog shows, so its top holds while it changes. */
+const INVITES_ANCHOR_HEIGHT = 640;
+/** The tallest view the member dialog shows: someone's teams on a server with several. */
+const MEMBER_ANCHOR_HEIGHT = 560;
 
 const INVITE_STATUS_LABELS: Record<HappyAgentInviteStatus, string> = {
     pending: "Pending",
@@ -117,11 +125,13 @@ export interface HappyAgentMembersSettingsProps {
     /** Which kind of invite is being made. */
     readonly inviteCreating?: "link" | "email";
     readonly inviteNotice?: HappyAgentInviteNoticeView;
-    /** Whether past invites start unfolded; they start folded otherwise. */
-    readonly defaultHistoryOpen?: boolean;
+    /** Whether the invites dialog starts open; it starts shut otherwise. */
+    readonly defaultInvitesOpen?: boolean;
+    /** The member whose dialog starts open, by ID. */
+    readonly defaultMemberOpen?: string;
     /** Opens a member's profile; absent where there are no profiles. */
     onProfileOpen?: (userId: string) => void;
-    /** Sets someone's custom teams and owner flag, as their teams modal saved them. */
+    /** Sets someone's custom teams and owner flag, as their dialog saved them. */
     onTeamsChange: (memberId: string, teams: readonly string[], owner: boolean) => void;
     onRemove: (memberId: string) => void;
     onInviteEmailChange: (value: string) => void;
@@ -135,7 +145,7 @@ export interface HappyAgentMembersSettingsProps {
     onLeave: () => Promise<void>;
 }
 
-/** "Owner · Design, Finance", or "Member" for someone in no team of the server's own. */
+/** "Owner · Design, Finance", "Design", or "Member" for someone in no team of the server's own. */
 function standingText(
     teams: readonly HappyAgentTeamChoiceRow[],
     grant: HappyAgentInviteGrantView,
@@ -147,30 +157,37 @@ function standingText(
     ].join(" · ");
 }
 
+/** By name, whatever its case; people who haven't signed in yet go last. */
+function membersSorted(members: readonly HappyAgentMemberRow[]): HappyAgentMemberRow[] {
+    return [...members].sort(
+        (left, right) =>
+            Number(left.userId === undefined) - Number(right.userId === undefined) ||
+            left.name.localeCompare(right.name, undefined, { sensitivity: "base" }) ||
+            left.id.localeCompare(right.id),
+    );
+}
+
+function initialOf(name: string): string {
+    return name.slice(0, 1).toUpperCase();
+}
+
 const GRANT_MEMBER: HappyAgentInviteGrantView = { teams: [], owner: false };
 
 /**
- * Settings › Members on a Happy Cloud server: who is on it with their teams
- * and owner flag, invites by email or link into chosen teams with their
- * history, and leaving the server. Deleting it lives on Settings › Danger.
+ * Settings › Members on a Happy Cloud server: who is on it, as one list of
+ * people with their avatar, name and role. A person's teams and owner flag,
+ * and removing them, open from their row in a dialog; invites live behind the
+ * Invites button in a dialog of their own. Leaving the server sits under the
+ * list. Deleting it lives on Settings › Danger.
  */
 export function HappyAgentMembersSettings(props: HappyAgentMembersSettingsProps) {
     const [inviteGrant, setInviteGrant] = useState(GRANT_MEMBER);
-    const [choosing, setChoosing] = useState<string | undefined>();
-    const [historyOpen, setHistoryOpen] = useState(props.defaultHistoryOpen ?? false);
+    const [invitesOpen, setInvitesOpen] = useState(props.defaultInvitesOpen ?? false);
+    const [memberOpen, setMemberOpen] = useState(props.defaultMemberOpen);
     const [leaving, setLeaving] = useState(false);
-    // Oldest first, so a new invite lands at the end and no pending row moves.
-    const pending = props.invites.filter((invite) => invite.status === "pending").reverse();
-    const history = props.invites.filter((invite) => invite.status !== "pending");
+    const members = membersSorted(props.members);
     // What rows are on the page; when it changes, everything that moved glides.
-    const rootRef = useGlide(
-        [
-            props.members.map((member) => member.id).join(),
-            pending.map((invite) => invite.id).join(),
-            history.length > 0 ? "history" : "",
-            historyOpen ? history.map((invite) => invite.id).join() : "",
-        ].join("|"),
-    );
+    const rootRef = useGlide(members.map((member) => member.id).join());
     if (props.error)
         return (
             <Banner tone="danger" title="Members unavailable">
@@ -184,226 +201,90 @@ export function HappyAgentMembersSettings(props: HappyAgentMembersSettingsProps)
                 <span>Reading the members…</span>
             </Box>
         );
-    // Teams change with `teams.manage`, the owner flag only for an owner.
-    const changeable = props.manageTeams || props.owner;
-    const chosen = props.members.find((member) => member.id === choosing);
-    const inviteOwnerLocked = props.owner ? undefined : "Only an owner invites an owner.";
+    // Teams change with `teams.manage`, the owner flag only for an owner, and
+    // removing someone with `members.manage`.
+    const changeable = props.manage || props.manageTeams || props.owner;
+    const pending = props.invites.filter((invite) => invite.status === "pending").length;
+    const opened = members.find((member) => member.id === memberOpen);
+    const count = `${String(members.length)} ${members.length === 1 ? "person" : "people"}`;
     return (
         <div className="happy-agent-members" ref={rootRef}>
-            <HappyAgentSettingsSection
-                description="Everyone who can use this server, with the teams that decide what they may do."
-                title="Members"
-            >
-                <Box
-                    className="happy-agent-members__list"
-                    data-happy-desktop-ui="happy-agent-members-list"
-                >
-                    {props.members.map((member) => (
-                        <Box
-                            className="happy-agent-members__row"
-                            data-glide-key={`member:${member.id}`}
-                            data-happy-desktop-ui="happy-agent-member"
-                            key={member.id}
-                        >
-                            <Box className="happy-agent-members__text">
-                                {member.userId !== undefined && props.onProfileOpen ? (
-                                    <button
-                                        className="happy-agent-members__name happy-agent-members__profile"
-                                        data-happy-desktop-ui="happy-agent-member-profile"
-                                        onClick={() => props.onProfileOpen?.(member.userId!)}
-                                        type="button"
-                                    >
-                                        {member.self ? `${member.name} (you)` : member.name}
-                                    </button>
-                                ) : (
-                                    <span className="happy-agent-members__name">
-                                        {member.self ? `${member.name} (you)` : member.name}
-                                    </span>
-                                )}
-                                {/* A refusal takes the line under the name, so nothing moves to make room. */}
-                                {member.refusal === undefined ? (
-                                    <span className="happy-agent-members__meta">
-                                        {member.joined}
-                                    </span>
-                                ) : (
-                                    <span
-                                        className="happy-agent-members__meta"
-                                        data-tone="danger"
-                                        title={member.refusal}
-                                    >
-                                        {member.refusal}
-                                    </span>
-                                )}
-                            </Box>
-                            {member.saving ? <Spinner size={16} /> : null}
-                            <span
-                                className="happy-agent-members__role"
-                                title={standingText(props.teams, member)}
-                            >
-                                {standingText(props.teams, member)}
-                            </span>
-                            {changeable && !member.self ? (
-                                <Button
-                                    aria-label={`${member.name}'s teams`}
-                                    disabled={member.saving}
-                                    onClick={() => setChoosing(member.id)}
-                                    size="small"
-                                    variant="ghost"
-                                >
-                                    Teams…
-                                </Button>
-                            ) : null}
-                            {props.manage && !member.self ? (
-                                <Button
-                                    aria-label={`Remove ${member.name}`}
-                                    disabled={member.saving}
-                                    icon="trash"
-                                    iconOnly
-                                    onClick={() => props.onRemove(member.id)}
-                                    size="small"
-                                    variant="ghost"
-                                />
-                            ) : null}
-                        </Box>
-                    ))}
-                </Box>
-            </HappyAgentSettingsSection>
-            {props.manage ? (
-                <Box data-glide-key="invites">
-                    <HappyAgentSettingsSection
-                        description="Invite someone by email, or make a link anyone holding it can join with. A link is shown once, so copy it before you close it."
-                        title="Invites"
-                    >
-                        <HappyAgentInviteNotice
-                            idle={`New people join as ${standingText(props.teams, inviteGrant)}. Invite someone by email or create a link.`}
-                            {...(props.inviteNotice ? { notice: props.inviteNotice } : {})}
-                            onDismiss={props.onInviteNoticeDismiss}
-                            onResend={props.onInviteResend}
-                        />
-                        <Box className="happy-agent-members__actions happy-agent-members__invite">
-                            <Button
-                                aria-label="Teams for the invite"
-                                icon="users"
-                                onClick={() => setChoosing(INVITE_CHOICE)}
-                                size="small"
-                                variant="secondary"
-                            >
-                                Teams…
-                            </Button>
-                            <Box className="happy-agent-members__email">
-                                <TextField
-                                    aria-label="Email address to invite"
-                                    autoComplete="off"
-                                    disabled={props.inviteCreating !== undefined}
-                                    fullWidth
-                                    inputMode="email"
-                                    onSubmit={() => {
-                                        if (props.inviteEmail.trim() !== "")
-                                            props.onInviteEmailCreate(inviteGrant);
-                                    }}
-                                    onValueChange={props.onInviteEmailChange}
-                                    placeholder="name@example.com"
-                                    size="small"
-                                    type="email"
-                                    value={props.inviteEmail}
-                                />
-                            </Box>
-                            <Button
-                                disabled={
-                                    props.inviteEmail.trim() === "" ||
-                                    props.inviteCreating === "link"
-                                }
-                                loading={props.inviteCreating === "email"}
-                                onClick={() => props.onInviteEmailCreate(inviteGrant)}
-                                size="small"
-                                variant="secondary"
-                                width={INVITE_EMAIL_BUTTON_WIDTH}
-                            >
-                                Invite by email
-                            </Button>
-                            <Button
-                                disabled={props.inviteCreating === "email"}
-                                loading={props.inviteCreating === "link"}
-                                onClick={() => props.onInviteLinkCreate(inviteGrant)}
-                                size="small"
-                                variant="secondary"
-                                width={INVITE_LINK_BUTTON_WIDTH}
-                            >
-                                Create link
-                            </Button>
-                        </Box>
-                        {pending.map((invite) => (
-                            <HappyAgentInviteRowView
-                                invite={invite}
-                                key={invite.id}
-                                onResend={props.onInviteResend}
-                                onRevoke={props.onInviteRevoke}
-                            />
-                        ))}
-                        {history.length > 0 ? (
-                            <Box className="happy-agent-members__actions" data-glide-key="history">
-                                <Button
-                                    aria-expanded={historyOpen}
-                                    icon={historyOpen ? "chevron-down" : "chevron-right"}
-                                    onClick={() => setHistoryOpen(!historyOpen)}
-                                    size="small"
-                                    variant="ghost"
-                                >
-                                    {history.length === 1
-                                        ? "1 past invite"
-                                        : `${String(history.length)} past invites`}
-                                </Button>
-                            </Box>
-                        ) : null}
-                        {historyOpen
-                            ? history.map((invite) => (
-                                  <HappyAgentInviteRowView
-                                      invite={invite}
-                                      key={invite.id}
-                                      onResend={props.onInviteResend}
-                                      onRevoke={props.onInviteRevoke}
-                                  />
-                              ))
-                            : null}
-                    </HappyAgentSettingsSection>
-                </Box>
-            ) : null}
-            <Box data-glide-key="leave">
-                <HappyAgentSettingsSection title="Leave">
-                    <Box className="happy-agent-members__actions">
-                        <Button onClick={() => setLeaving(true)} size="small" variant="secondary">
-                            Leave this server
-                        </Button>
+            <section className="happy-agent-settings__section">
+                <Box className="happy-agent-members__heading">
+                    {/* The window's header already says Members; the list's own heading counts them. */}
+                    <Box className="happy-agent-settings__section-heading happy-agent-members__title">
+                        <h2 className="happy-agent-settings__section-title">{count}</h2>
                     </Box>
-                </HappyAgentSettingsSection>
+                    {props.manage ? (
+                        <Button
+                            aria-label={
+                                pending === 0 ? "Invites" : `Invites, ${String(pending)} pending`
+                            }
+                            className="happy-agent-members__invites"
+                            data-happy-desktop-ui="happy-agent-members-invites"
+                            onClick={() => setInvitesOpen(true)}
+                            size="small"
+                            variant="secondary"
+                        >
+                            Invites
+                            {pending === 0 ? null : <CountBadge count={pending} tone="neutral" />}
+                        </Button>
+                    ) : null}
+                </Box>
+                <HappyAgentSettingsGroup>
+                    <Box
+                        className="happy-agent-members__list"
+                        data-happy-desktop-ui="happy-agent-members-list"
+                    >
+                        {members.map((member) => {
+                            const manageable = changeable && !member.self;
+                            const profile =
+                                member.userId !== undefined && props.onProfileOpen
+                                    ? member.userId
+                                    : undefined;
+                            return (
+                                <HappyAgentMemberItem
+                                    key={member.id}
+                                    member={member}
+                                    standing={standingText(props.teams, member)}
+                                    {...(manageable
+                                        ? { onOpen: () => setMemberOpen(member.id) }
+                                        : profile !== undefined
+                                          ? { onOpen: () => props.onProfileOpen?.(profile) }
+                                          : {})}
+                                />
+                            );
+                        })}
+                    </Box>
+                </HappyAgentSettingsGroup>
+            </section>
+            <Box className="happy-agent-members__leave" data-glide-key="leave">
+                <Button onClick={() => setLeaving(true)} size="small" variant="ghost">
+                    Leave this server
+                </Button>
             </Box>
-            {choosing === INVITE_CHOICE ? (
-                <HappyAgentTeamsChoiceDialog
-                    confirm="Use these"
-                    initialOwner={inviteGrant.owner}
-                    initialTeams={inviteGrant.teams}
-                    onClose={() => setChoosing(undefined)}
-                    onSave={(teams, owner) => {
-                        setInviteGrant({ teams, owner });
-                        setChoosing(undefined);
-                    }}
-                    {...(inviteOwnerLocked === undefined ? {} : { ownerLocked: inviteOwnerLocked })}
-                    teams={props.teams}
-                    title="Invite into"
-                />
-            ) : chosen ? (
-                <HappyAgentTeamsChoiceDialog
-                    confirm="Save"
-                    initialOwner={chosen.owner}
-                    initialTeams={chosen.teams}
-                    onClose={() => setChoosing(undefined)}
-                    onSave={(teams, owner) => {
-                        props.onTeamsChange(chosen.id, teams, owner);
-                        setChoosing(undefined);
-                    }}
-                    {...(chosen.ownerLocked === undefined
-                        ? {}
-                        : { ownerLocked: chosen.ownerLocked })}
+            {opened ? (
+                <HappyAgentMemberDialog
+                    key={opened.id}
+                    member={opened}
+                    onClose={() => setMemberOpen(undefined)}
+                    {...(opened.userId !== undefined && props.onProfileOpen
+                        ? {
+                              onProfileOpen: () => {
+                                  setMemberOpen(undefined);
+                                  props.onProfileOpen?.(opened.userId!);
+                              },
+                          }
+                        : {})}
+                    onRemove={() => props.onRemove(opened.id)}
+                    onSave={(teams, owner) => props.onTeamsChange(opened.id, teams, owner)}
+                    {...(props.owner
+                        ? opened.ownerLocked === undefined
+                            ? {}
+                            : { ownerLocked: opened.ownerLocked }
+                        : { ownerLocked: "Only an owner gives or takes the owner flag." })}
+                    removable={props.manage}
+                    standing={standingText(props.teams, opened)}
                     teams={
                         props.manageTeams
                             ? props.teams
@@ -412,7 +293,25 @@ export function HappyAgentMembersSettings(props: HappyAgentMembersSettingsProps)
                                   locked: "Only people whose teams may manage teams change these.",
                               }))
                     }
-                    title={`Teams for ${chosen.name}`}
+                />
+            ) : null}
+            {invitesOpen ? (
+                <HappyAgentInvitesDialog
+                    grant={inviteGrant}
+                    inviteEmail={props.inviteEmail}
+                    {...(props.inviteCreating ? { inviteCreating: props.inviteCreating } : {})}
+                    {...(props.inviteNotice ? { inviteNotice: props.inviteNotice } : {})}
+                    invites={props.invites}
+                    onClose={() => setInvitesOpen(false)}
+                    onGrantChange={setInviteGrant}
+                    onInviteEmailChange={props.onInviteEmailChange}
+                    onInviteEmailCreate={props.onInviteEmailCreate}
+                    onInviteLinkCreate={props.onInviteLinkCreate}
+                    onInviteNoticeDismiss={props.onInviteNoticeDismiss}
+                    onInviteResend={props.onInviteResend}
+                    onInviteRevoke={props.onInviteRevoke}
+                    {...(props.owner ? {} : { ownerLocked: "Only an owner invites an owner." })}
+                    teams={props.teams}
                 />
             ) : null}
             {leaving ? (
@@ -427,12 +326,463 @@ export function HappyAgentMembersSettings(props: HappyAgentMembersSettingsProps)
 }
 
 /**
- * The invite area's one line of news, always in place at one height: a hint
- * while nothing has happened, then the link to copy, where an email went, or
- * why a change was refused. Whatever it says, nothing below it moves.
+ * One person: avatar, name and role. The whole row is the control when it
+ * opens something, with a chevron saying so; a change on its way takes the
+ * chevron's place, and a refusal takes the role's line, so nothing moves.
+ */
+function HappyAgentMemberItem(props: {
+    readonly member: HappyAgentMemberRow;
+    readonly standing: string;
+    onOpen?: () => void;
+}) {
+    const member = props.member;
+    const content = (
+        <>
+            <Avatar
+                initials={initialOf(member.name)}
+                placeholderSeed={member.id}
+                size="md"
+                {...(member.imageUrl ? { imageUrl: member.imageUrl } : {})}
+            />
+            <span className="happy-agent-members__text">
+                <span className="happy-agent-members__name">
+                    {member.self ? `${member.name} (you)` : member.name}
+                </span>
+                {member.refusal === undefined ? (
+                    <span className="happy-agent-members__meta" title={props.standing}>
+                        {props.standing}
+                    </span>
+                ) : (
+                    <span
+                        className="happy-agent-members__meta"
+                        data-tone="danger"
+                        title={member.refusal}
+                    >
+                        {member.refusal}
+                    </span>
+                )}
+            </span>
+            <span aria-hidden="true" className="happy-agent-members__trailing">
+                {member.saving ? (
+                    <Spinner size={16} />
+                ) : props.onOpen ? (
+                    <Icon name="chevron-right" size={16} />
+                ) : null}
+            </span>
+        </>
+    );
+    return props.onOpen ? (
+        <button
+            className="happy-agent-members__row"
+            data-glide-key={`member:${member.id}`}
+            data-happy-desktop-ui="happy-agent-member"
+            onClick={props.onOpen}
+            type="button"
+        >
+            {content}
+        </button>
+    ) : (
+        <Box
+            className="happy-agent-members__row"
+            data-glide-key={`member:${member.id}`}
+            data-happy-desktop-ui="happy-agent-member"
+        >
+            {content}
+        </Box>
+    );
+}
+
+export interface HappyAgentMemberDialogProps {
+    readonly member: HappyAgentMemberRow;
+    /** Their role, worded as their row words it: "Owner · Finance", "Design" or "Member". */
+    readonly standing: string;
+    readonly teams: readonly HappyAgentTeamChoiceRow[];
+    /** Why the reader can't change their owner flag; absent when they can. */
+    readonly ownerLocked?: string;
+    /** Whether the reader may remove them from the server. */
+    readonly removable: boolean;
+    /** Sets their custom teams and owner flag as chosen. */
+    onSave: (teams: readonly string[], owner: boolean) => void;
+    onRemove: () => void;
+    /** Opens their profile; absent before they sign in or where there are none. */
+    onProfileOpen?: () => void;
+    onClose: () => void;
+    /** The step it opens on: their teams, or confirming their removal. */
+    readonly initialStep?: "member" | "remove";
+}
+
+/**
+ * One person on the server, opened from their row: their owner flag and
+ * teams, saved together, and removing them from the server, confirmed on a
+ * second step of the same dialog.
+ */
+export function HappyAgentMemberDialog(props: HappyAgentMemberDialogProps) {
+    const member = props.member;
+    const [chosen, setChosen] = useState<readonly string[]>(member.teams);
+    const [owner, setOwner] = useState(member.owner);
+    const [removing, setRemoving] = useState(props.initialStep === "remove");
+    const teamsLocked = props.teams.every((team) => team.locked !== undefined);
+    const editable = props.ownerLocked === undefined || !teamsLocked;
+    const edited =
+        owner !== member.owner ||
+        chosen.length !== member.teams.length ||
+        chosen.some((id) => !member.teams.includes(id));
+    const avatar = (
+        <Avatar
+            initials={initialOf(member.name)}
+            placeholderSeed={member.id}
+            size="sm"
+            {...(member.imageUrl ? { imageUrl: member.imageUrl } : {})}
+        />
+    );
+    return (
+        <ModalOverlay onDismiss={props.onClose}>
+            <Modal
+                anchorHeight={MEMBER_ANCHOR_HEIGHT}
+                footer={
+                    removing ? (
+                        <Button
+                            onClick={() => {
+                                props.onRemove();
+                                props.onClose();
+                            }}
+                            variant="danger"
+                        >
+                            Remove
+                        </Button>
+                    ) : (
+                        <>
+                            {props.onProfileOpen ? (
+                                <Button onClick={props.onProfileOpen} variant="secondary">
+                                    View profile
+                                </Button>
+                            ) : null}
+                            {editable ? (
+                                <Button
+                                    disabled={!edited || member.saving}
+                                    onClick={() => {
+                                        props.onSave(chosen, owner);
+                                        props.onClose();
+                                    }}
+                                >
+                                    Save
+                                </Button>
+                            ) : null}
+                        </>
+                    )
+                }
+                frame="anchored"
+                onClose={props.onClose}
+                size="medium"
+                {...(removing
+                    ? {
+                          backLabel: `Back to ${member.name}`,
+                          onBack: () => setRemoving(false),
+                          title: `Remove ${member.name}?`,
+                          tone: "danger" as const,
+                      }
+                    : { leading: avatar, title: member.name })}
+            >
+                {removing ? (
+                    <Box
+                        className="happy-agent-members__confirm"
+                        data-happy-desktop-ui="happy-agent-member-remove"
+                    >
+                        <p>They lose access to this server until someone invites them again.</p>
+                    </Box>
+                ) : (
+                    <Box
+                        className="happy-agent-members__dialog"
+                        data-happy-desktop-ui="happy-agent-member-dialog"
+                    >
+                        <span className="happy-agent-members__meta">
+                            {props.standing} · {member.joined}
+                        </span>
+                        {member.refusal ? (
+                            <Banner tone="danger" title="Not saved">
+                                {member.refusal}
+                            </Banner>
+                        ) : null}
+                        <HappyAgentTeamsChoiceFields
+                            chosen={chosen}
+                            disabled={member.saving}
+                            onChosenChange={setChosen}
+                            onOwnerChange={setOwner}
+                            owner={owner}
+                            {...(props.ownerLocked === undefined
+                                ? {}
+                                : { ownerLocked: props.ownerLocked })}
+                            teams={props.teams}
+                        />
+                        {props.removable ? (
+                            <Box className="happy-agent-zones__danger">
+                                <span className="happy-agent-zones__text">
+                                    <span className="happy-agent-zones__field-label">
+                                        Remove from server
+                                    </span>
+                                    <span className="happy-agent-zones__note">
+                                        They lose access until someone invites them again.
+                                    </span>
+                                </span>
+                                <Button
+                                    disabled={member.saving}
+                                    onClick={() => setRemoving(true)}
+                                    size="small"
+                                    variant="danger"
+                                >
+                                    Remove…
+                                </Button>
+                            </Box>
+                        ) : null}
+                    </Box>
+                )}
+            </Modal>
+        </ModalOverlay>
+    );
+}
+
+export interface HappyAgentInvitesDialogProps {
+    readonly invites: readonly HappyAgentInviteRow[];
+    /** The server's own teams, each locked where the reader may not give it. */
+    readonly teams: readonly HappyAgentTeamChoiceRow[];
+    /** What the next invite gives. */
+    readonly grant: HappyAgentInviteGrantView;
+    /** Why the reader can't make an owner invitation; absent when they can. */
+    readonly ownerLocked?: string;
+    /** The address typed for the next email invite. */
+    readonly inviteEmail: string;
+    /** Which kind of invite is being made. */
+    readonly inviteCreating?: "link" | "email";
+    readonly inviteNotice?: HappyAgentInviteNoticeView;
+    onGrantChange: (grant: HappyAgentInviteGrantView) => void;
+    onInviteEmailChange: (value: string) => void;
+    onInviteEmailCreate: (grant: HappyAgentInviteGrantView) => void;
+    onInviteLinkCreate: (grant: HappyAgentInviteGrantView) => void;
+    onInviteNoticeDismiss: () => void;
+    onInviteResend: (inviteId: string) => void;
+    onInviteRevoke: (inviteId: string) => void;
+    onClose: () => void;
+    /** The step it opens on; the invites otherwise. */
+    readonly initialStep?: HappyAgentInvitesStep;
+}
+
+/** Which view the invites dialog shows: the invites, what the next one gives, or a revoke to confirm. */
+export type HappyAgentInvitesStep =
+    | { readonly kind: "list" }
+    | {
+          readonly kind: "teams";
+          readonly chosen: readonly string[];
+          readonly owner: boolean;
+      }
+    | { readonly kind: "revoke"; readonly inviteId: string };
+
+/**
+ * Everything about invites, in one dialog opened from Members: inviting
+ * someone by email or making a link, with what they join as; then the
+ * pending invites to resend or revoke, and the past ones with how each ended.
+ * Choosing what the next invite gives and confirming a revoke are steps of
+ * the same dialog.
+ */
+export function HappyAgentInvitesDialog(props: HappyAgentInvitesDialogProps) {
+    const [step, setStep] = useState<HappyAgentInvitesStep>(props.initialStep ?? { kind: "list" });
+    // Oldest first, so a new invite lands at the end and no pending row moves.
+    const pending = props.invites.filter((invite) => invite.status === "pending").reverse();
+    const past = props.invites.filter((invite) => invite.status !== "pending");
+    const revoking =
+        step.kind === "revoke"
+            ? props.invites.find((invite) => invite.id === step.inviteId)
+            : undefined;
+    const standing = standingText(props.teams, props.grant);
+    const footer =
+        step.kind === "teams" ? (
+            <Button
+                onClick={() => {
+                    props.onGrantChange({ teams: step.chosen, owner: step.owner });
+                    setStep({ kind: "list" });
+                }}
+            >
+                Use these
+            </Button>
+        ) : step.kind === "revoke" ? (
+            <Button
+                onClick={() => {
+                    props.onInviteRevoke(step.inviteId);
+                    setStep({ kind: "list" });
+                }}
+                variant="danger"
+            >
+                Revoke
+            </Button>
+        ) : undefined;
+    return (
+        <ModalOverlay onDismiss={props.onClose}>
+            <Modal
+                anchorHeight={INVITES_ANCHOR_HEIGHT}
+                {...(footer ? { footer } : {})}
+                frame="anchored"
+                onClose={props.onClose}
+                size="medium"
+                {...(step.kind === "teams"
+                    ? {
+                          backLabel: "Back to invites",
+                          onBack: () => setStep({ kind: "list" }),
+                          title: "Invite into",
+                      }
+                    : step.kind === "revoke"
+                      ? {
+                            backLabel: "Back to invites",
+                            onBack: () => setStep({ kind: "list" }),
+                            title: "Revoke this invite?",
+                            tone: "danger" as const,
+                        }
+                      : { icon: "users" as const, title: "Invites" })}
+            >
+                {step.kind === "teams" ? (
+                    <HappyAgentTeamsChoiceFields
+                        chosen={step.chosen}
+                        onChosenChange={(chosen) => setStep({ ...step, chosen })}
+                        onOwnerChange={(owner) => setStep({ ...step, owner })}
+                        owner={step.owner}
+                        {...(props.ownerLocked === undefined
+                            ? {}
+                            : { ownerLocked: props.ownerLocked })}
+                        teams={props.teams}
+                    />
+                ) : step.kind === "revoke" ? (
+                    <Box
+                        className="happy-agent-members__confirm"
+                        data-happy-desktop-ui="happy-agent-invite-revoke"
+                    >
+                        <p>
+                            {revoking?.email ?? "The link"} stops working. You can invite them again
+                            later.
+                        </p>
+                    </Box>
+                ) : (
+                    <Box
+                        className="happy-agent-invites"
+                        data-happy-desktop-ui="happy-agent-invites"
+                    >
+                        <Box className="happy-agent-invites__form">
+                            <Box className="happy-agent-invites__send">
+                                <Box className="happy-agent-members__email">
+                                    <TextField
+                                        aria-label="Email address to invite"
+                                        autoComplete="off"
+                                        disabled={props.inviteCreating !== undefined}
+                                        fullWidth
+                                        inputMode="email"
+                                        onSubmit={() => {
+                                            if (props.inviteEmail.trim() !== "")
+                                                props.onInviteEmailCreate(props.grant);
+                                        }}
+                                        onValueChange={props.onInviteEmailChange}
+                                        placeholder="name@example.com"
+                                        size="medium"
+                                        type="email"
+                                        value={props.inviteEmail}
+                                    />
+                                </Box>
+                                <Button
+                                    disabled={
+                                        props.inviteEmail.trim() === "" ||
+                                        props.inviteCreating === "link"
+                                    }
+                                    loading={props.inviteCreating === "email"}
+                                    onClick={() => props.onInviteEmailCreate(props.grant)}
+                                    width={INVITE_SEND_BUTTON_WIDTH}
+                                >
+                                    Send invite
+                                </Button>
+                            </Box>
+                            <Box className="happy-agent-invites__grant">
+                                <span className="happy-agent-invites__joins" title={standing}>
+                                    Joins as <strong>{standing}</strong>
+                                </span>
+                                <Button
+                                    aria-label="Change what the invite gives"
+                                    onClick={() =>
+                                        setStep({
+                                            kind: "teams",
+                                            chosen: props.grant.teams,
+                                            owner: props.grant.owner,
+                                        })
+                                    }
+                                    size="small"
+                                    variant="ghost"
+                                >
+                                    Change
+                                </Button>
+                                <Button
+                                    disabled={props.inviteCreating === "email"}
+                                    loading={props.inviteCreating === "link"}
+                                    onClick={() => props.onInviteLinkCreate(props.grant)}
+                                    size="small"
+                                    variant="secondary"
+                                    width={INVITE_LINK_BUTTON_WIDTH}
+                                >
+                                    Create link
+                                </Button>
+                            </Box>
+                        </Box>
+                        <HappyAgentInviteNotice
+                            idle="Anyone holding a link can join with it. A link is shown once, so copy it before you close it."
+                            {...(props.inviteNotice ? { notice: props.inviteNotice } : {})}
+                            onDismiss={props.onInviteNoticeDismiss}
+                            onResend={props.onInviteResend}
+                        />
+                        <Box className="happy-agent-invites__section">
+                            <h3 className="happy-agent-invites__heading">Pending</h3>
+                            {pending.length === 0 ? (
+                                <span className="happy-agent-invites__none">
+                                    No pending invites.
+                                </span>
+                            ) : (
+                                <Box className="happy-agent-invites__rows">
+                                    {pending.map((invite) => (
+                                        <HappyAgentInviteRowView
+                                            invite={invite}
+                                            key={invite.id}
+                                            onResend={props.onInviteResend}
+                                            onRevoke={(inviteId) =>
+                                                setStep({ kind: "revoke", inviteId })
+                                            }
+                                        />
+                                    ))}
+                                </Box>
+                            )}
+                        </Box>
+                        {past.length === 0 ? null : (
+                            <Box className="happy-agent-invites__section">
+                                <h3 className="happy-agent-invites__heading">Past</h3>
+                                <Box className="happy-agent-invites__rows">
+                                    {past.map((invite) => (
+                                        <HappyAgentInviteRowView
+                                            invite={invite}
+                                            key={invite.id}
+                                            onResend={props.onInviteResend}
+                                            onRevoke={(inviteId) =>
+                                                setStep({ kind: "revoke", inviteId })
+                                            }
+                                        />
+                                    ))}
+                                </Box>
+                            </Box>
+                        )}
+                    </Box>
+                )}
+            </Modal>
+        </ModalOverlay>
+    );
+}
+
+/**
+ * The invites dialog's one line of news, always in place at one height: a
+ * hint while nothing has happened, then the link to copy, where an email
+ * went, or why a change was refused. Whatever it says, nothing below it moves.
  */
 function HappyAgentInviteNotice(props: {
-    /** What it says while nothing has happened: what the next invite gives. */
+    /** What it says while nothing has happened. */
     readonly idle: string;
     readonly notice?: HappyAgentInviteNoticeView;
     onDismiss: () => void;
@@ -446,9 +796,11 @@ function HappyAgentInviteNotice(props: {
             data-kind={notice?.type ?? "idle"}
         >
             {notice === undefined ? (
-                <span className="happy-agent-members__meta" title={props.idle}>
-                    {props.idle}
-                </span>
+                <Box className="happy-agent-members__text">
+                    <span className="happy-agent-members__refused" title={props.idle}>
+                        {props.idle}
+                    </span>
+                </Box>
             ) : notice.type === "link" ? (
                 <Box className="happy-agent-members__email">
                     <TextField
@@ -517,30 +869,39 @@ function HappyAgentInviteRowView(props: {
 }) {
     const invite = props.invite;
     const pending = invite.status === "pending";
+    const delivery = !pending
+        ? undefined
+        : invite.delivery === "failed"
+          ? "Email failed"
+          : invite.delivery === "sending"
+            ? "Sending…"
+            : undefined;
     return (
         <Box
             className="happy-agent-members__row"
-            data-glide-key={`invite:${invite.id}`}
             data-happy-desktop-ui="happy-agent-invite"
             data-status={invite.status}
         >
             <Box className="happy-agent-members__text">
                 <span className="happy-agent-members__name">{invite.email ?? "Link"}</span>
-                <span className="happy-agent-members__meta" title={invite.detail}>
+                {/* How its email went leads the line, so the row's end holds only its actions. */}
+                <span
+                    className="happy-agent-members__meta"
+                    title={delivery ? `${delivery} · ${invite.detail}` : invite.detail}
+                >
+                    {delivery ? (
+                        <span data-tone={invite.delivery === "failed" ? "danger" : undefined}>
+                            {delivery} ·{" "}
+                        </span>
+                    ) : null}
                     {invite.detail}
                 </span>
             </Box>
-            {pending && invite.delivery === "failed" ? (
-                <span className="happy-agent-members__role" data-tone="danger">
-                    Email failed
-                </span>
-            ) : pending && invite.delivery === "sending" ? (
-                <span className="happy-agent-members__role">Sending…</span>
-            ) : !pending ? (
+            {pending ? null : (
                 <span className="happy-agent-members__role">
                     {INVITE_STATUS_LABELS[invite.status]}
                 </span>
-            ) : null}
+            )}
             {pending && invite.email !== undefined ? (
                 <Button
                     disabled={invite.saving || invite.resendWaiting}
@@ -558,6 +919,7 @@ function HappyAgentInviteRowView(props: {
             ) : null}
             {pending ? (
                 <Button
+                    aria-label={`Revoke the invite${invite.email ? ` to ${invite.email}` : " link"}`}
                     disabled={invite.saving}
                     onClick={() => props.onRevoke(invite.id)}
                     size="small"

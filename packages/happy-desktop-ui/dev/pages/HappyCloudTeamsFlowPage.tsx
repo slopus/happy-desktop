@@ -1,30 +1,25 @@
 import type { ReactNode } from "react";
 import {
-    HappyAgentMembersSettings,
-    HappyAgentSettingsShell,
     HappyAgentTeamDeleteDialog,
     HappyAgentTeamDetailsDialog,
     HappyAgentTeamPage,
     HappyAgentTeamPickDialog,
-    HappyAgentTeamsChoiceDialog,
     HappyAgentTeamsSettings,
-    type HappyAgentMemberRow,
     type HappyAgentTeamCandidateRow,
-    type HappyAgentTeamChoiceRow,
     type HappyAgentTeamDetailsDialogProps,
     type HappyAgentTeamPageProps,
     type HappyAgentTeamPermissionRow,
     type HappyAgentTeamPersonRow,
     type HappyAgentTeamRow,
 } from "../../src";
-import { ComponentPage, FullScreenSpecimen } from "../kit";
-import { HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES } from "./happyAgentSettingsFixtures";
+import { ComponentPage } from "../kit";
+import {
+    HappyCloudSettingsScreen,
+    type HappyCloudSettingsHeading,
+} from "./happyCloudSettingsScreen";
 
 /** The component plan this page documents. */
 export const componentNumber = "P-063";
-
-/** The settings categories a Happy Cloud server lists. */
-const categories = HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES;
 
 const noop = () => undefined;
 
@@ -185,63 +180,32 @@ const PEOPLE: Readonly<Record<string, readonly HappyAgentTeamPersonRow[]>> = {
     ],
 };
 
-/** A team page heading, in place of the Teams one, with a way back. */
-interface Heading {
-    readonly title: string;
-    readonly description: string;
-}
-
-const TEAM_HEADING: Heading = {
+const TEAM_HEADING: HappyCloudSettingsHeading = {
     title: "Teams",
     description: "A team: what it holds, and who is in it",
 };
 
-/** The window Happy opens at, and its minimum. */
-const WINDOWS = [
-    { width: 1100, height: 760 },
-    { width: 720, height: 640 },
-] as const;
-
-/** One screen of the settings window on Teams or Members, at both review window sizes. */
+/** One screen of Settings › Teams, at the desktop window and at a phone's width. */
 function Screen(props: {
     number: string;
     screen: string;
     detail: string;
-    heading?: Heading;
-    /** Members instead of Teams. */
-    members?: boolean;
+    heading?: HappyCloudSettingsHeading;
     children: ReactNode;
 }) {
-    return WINDOWS.map((window) => (
-        <FullScreenSpecimen
+    return (
+        <HappyCloudSettingsScreen
+            category="teams"
+            description="Who holds which permissions on this server"
             detail={props.detail}
-            key={window.width}
-            label={`Settings — ${props.members ? "Members" : "Teams"}, ${String(window.width)} × ${String(window.height)}`}
             number={props.number}
-            screen={`${props.screen}-${String(window.width)}x${String(window.height)}`}
-            window={window}
+            screen={props.screen}
+            title="Teams"
+            {...(props.heading ? { heading: props.heading } : {})}
         >
-            {/* The overlay is fixed; the transform keeps a dialog inside its screen. */}
-            <div style={{ display: "flex", transform: "translateZ(0)" }}>
-                <HappyAgentSettingsShell
-                    activeCategoryId={props.members ? "members" : "teams"}
-                    categories={categories}
-                    description={
-                        props.heading?.description ??
-                        (props.members
-                            ? "Who is on this server, and their teams"
-                            : "Who holds which permissions on this server")
-                    }
-                    onCategorySelect={noop}
-                    onClose={noop}
-                    title={props.heading?.title ?? (props.members ? "Members" : "Teams")}
-                    {...(props.heading ? { onBack: noop } : {})}
-                >
-                    {props.children}
-                </HappyAgentSettingsShell>
-            </div>
-        </FullScreenSpecimen>
-    ));
+            {props.children}
+        </HappyCloudSettingsScreen>
+    );
 }
 
 function List(props: { manage: boolean }) {
@@ -372,111 +336,11 @@ const cycleCandidates: readonly HappyAgentTeamCandidateRow[] = [
     { id: "members", name: "Members", color: "gray", detail: "Everyone on the server" },
 ];
 
-/** The server's own teams, as Members puts people in them. */
-const memberTeams: readonly HappyAgentTeamChoiceRow[] = [
-    { id: "admins", name: "Admins", color: "blue", detail: teamOf("admins").description },
-    { id: "contractors", name: "Contractors", color: "teal" },
-    { id: "design", name: "Design", color: "pink", imageUrl: DESIGN_IMAGE },
-    { id: "finance", name: "Finance", color: "green", detail: teamOf("finance").description },
-];
-
-const members: readonly HappyAgentMemberRow[] = [
-    {
-        id: "a-steve",
-        userId: "u-steve",
-        name: "Steve Korshakov",
-        teams: [],
-        owner: true,
-        joined: "Joined Oct 2",
-        self: true,
-        saving: false,
-    },
-    {
-        id: "a-kirill",
-        userId: "u-kirill",
-        name: "Kirill",
-        teams: ["finance"],
-        owner: true,
-        joined: "Joined Oct 2",
-        self: false,
-        saving: false,
-    },
-    {
-        id: "a-ana",
-        userId: "u-ana",
-        name: "Ana Lima",
-        teams: ["design"],
-        owner: false,
-        joined: "Joined Oct 9",
-        self: false,
-        saving: false,
-    },
-    {
-        id: "a-mia",
-        userId: "u-mia",
-        name: "Mia Chen",
-        teams: ["contractors", "design"],
-        owner: false,
-        joined: "Joined Nov 3",
-        self: false,
-        saving: false,
-    },
-    {
-        id: "a-priya",
-        userId: "u-priya",
-        name: "Priya Shah",
-        teams: ["admins", "finance"],
-        owner: false,
-        joined: "Joined Nov 4",
-        self: false,
-        saving: false,
-    },
-];
-
-function Members(props: { children?: ReactNode }) {
-    return (
-        <>
-            <HappyAgentMembersSettings
-                inviteEmail=""
-                invites={[
-                    {
-                        id: "i-lena",
-                        email: "lena@example.com",
-                        status: "pending",
-                        delivery: "sent",
-                        detail: "Contractors · Sent yesterday · Expires in 6 days",
-                        resendWaiting: false,
-                        saving: false,
-                    },
-                ]}
-                loading={false}
-                manage
-                manageTeams
-                members={members}
-                onInviteEmailChange={noop}
-                onInviteEmailCreate={noop}
-                onInviteLinkCreate={noop}
-                onInviteNoticeDismiss={noop}
-                onInviteResend={noop}
-                onInviteRevoke={noop}
-                onLeave={() => Promise.resolve()}
-                onProfileOpen={noop}
-                onRemove={noop}
-                onTeamsChange={noop}
-                owner
-                serverName="acme"
-                teams={memberTeams}
-            />
-            {props.children}
-        </>
-    );
-}
-
 export function HappyCloudTeamsFlowPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Settings › Teams on a Happy Cloud server: who holds which permissions. Owners and Members come first; the server keeps them in step with its people, so nobody adds or removes anyone there. Owners hold every permission. Members' permissions are everyone's and may be changed. A custom team holds permissions, people, and other teams, Owners and Members included, and its page changes each, saved at once, bounded by what the reader holds. Its picture, name, colour and description live in its details modal with Delete. Settings › Members shows each person's teams and owner flag and sets them in one modal, and invites pick teams and the owner flag the same way."
+            summary="Settings › Teams on a Happy Cloud server: who holds which permissions. Owners and Members come first; the server keeps them in step with its people, so nobody adds or removes anyone there. Owners hold every permission. Members' permissions are everyone's and may be changed. A custom team holds permissions, people, and other teams, Owners and Members included, and its page changes each, saved at once, bounded by what the reader holds. Its picture, name, colour and description live in its details modal with Delete. Each screen is shown at the desktop window and at a phone's width, where every dialog is a sheet. Settings › Members has its own flow page."
             title="Happy Cloud teams flow"
         >
             <Screen detail="teams, for someone who may manage them" number="01" screen="01-list">
@@ -642,74 +506,6 @@ export function HappyCloudTeamsFlowPage() {
                     onClose={noop}
                     onDelete={noop}
                 />
-            </Screen>
-            <Screen
-                detail="Members: each person's teams and owner flag"
-                members
-                number="18"
-                screen="18-members"
-            >
-                <Members />
-            </Screen>
-            <Screen
-                detail="someone's teams and owner flag, set in one modal"
-                members
-                number="19"
-                screen="19-member-teams"
-            >
-                <Members>
-                    <HappyAgentTeamsChoiceDialog
-                        confirm="Save"
-                        initialOwner={false}
-                        initialTeams={["contractors", "design"]}
-                        onClose={noop}
-                        onSave={noop}
-                        teams={memberTeams}
-                        title="Mia Chen's teams"
-                    />
-                </Members>
-            </Screen>
-            <Screen
-                detail="the last owner's flag can't be taken"
-                members
-                number="20"
-                screen="20-last-owner"
-            >
-                <Members>
-                    <HappyAgentTeamsChoiceDialog
-                        confirm="Save"
-                        initialOwner
-                        initialTeams={[]}
-                        onClose={noop}
-                        onSave={noop}
-                        ownerLocked="The server needs another owner first."
-                        teams={memberTeams}
-                        title="Steve Korshakov's teams"
-                    />
-                </Members>
-            </Screen>
-            <Screen
-                detail="an invite's teams, picked by an admin: Finance gives what they don't hold, and only an owner invites an owner"
-                members
-                number="21"
-                screen="21-invite-teams"
-            >
-                <Members>
-                    <HappyAgentTeamsChoiceDialog
-                        confirm="Use these"
-                        initialOwner={false}
-                        initialTeams={["contractors"]}
-                        onClose={noop}
-                        onSave={noop}
-                        ownerLocked="Only an owner invites an owner."
-                        teams={memberTeams.map((team) =>
-                            team.id === "finance"
-                                ? { ...team, locked: "It gives what you don't hold." }
-                                : team,
-                        )}
-                        title="Invite into"
-                    />
-                </Members>
             </Screen>
         </ComponentPage>
     );

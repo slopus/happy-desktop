@@ -1,5 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { UserError } from "../types.js";
+import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 import {
@@ -15,6 +16,8 @@ export interface HappyAgentMember {
     /** Their user, which their profile is addressed by; `null` until they sign in. */
     readonly userId: string | null;
     readonly name: string | null;
+    /** Their profile photo; `null` without one, or before they sign in. */
+    readonly photo: HappyAgentMemberPhoto | null;
     /** The custom teams they are directly in; everyone is in `members` too. */
     readonly teams: readonly string[];
     /** Whether they are an owner, and in `owners`. */
@@ -27,6 +30,12 @@ export interface HappyAgentMember {
     readonly saving: boolean;
     /** Why the last change or removal was refused; cleared by the next attempt. */
     readonly refusal?: UserError;
+}
+
+/** A member's profile photo, addressed by its content. */
+export interface HappyAgentMemberPhoto {
+    readonly url: string;
+    readonly thumbhash: string;
 }
 
 /** What an invite gives whoever joins with it: custom teams, and the owner flag. */
@@ -169,7 +178,7 @@ export interface HappyAgentMembersStoreDeps {
     readonly serverName: string;
     /** The server's own routes, over the connection's transport. */
     readonly request: HappyCloudRequest;
-    /** Where the server serves team pictures from. */
+    /** Where the server serves team pictures and profile photos from. */
     readonly endpoint: string;
     /** The reader's user ID on this server, which picks them out of the list. */
     readonly selfUserId: () => Promise<string | null>;
@@ -185,6 +194,7 @@ interface MembersRead {
         readonly id: string;
         readonly userId: string | null;
         readonly name: string | null;
+        readonly photo: HappyAgentMemberPhoto | null;
         readonly teams: readonly string[];
         readonly owner: boolean;
         readonly joinedAt: number;
@@ -342,6 +352,7 @@ export function happyAgentMembersStoreCreate(
                     id: member.id,
                     userId: member.userId,
                     name: member.name,
+                    photo: member.photo,
                     teams: member.teams,
                     owner: member.owner,
                     joinedAt: member.joinedAt,
@@ -383,6 +394,43 @@ export function happyAgentMembersStoreCreate(
         );
     };
 
+    /**
+     * The photos of the people with these users, by user. `v0/users` names
+     * at most 100 people a request; a batch that fails leaves its people on
+     * their placeholders rather than failing the list.
+     */
+    const photosRead = async (
+        userIds: readonly string[],
+    ): Promise<ReadonlyMap<string, HappyAgentMemberPhoto>> => {
+        const batches = await Promise.all(
+            Array.from({ length: Math.ceil(userIds.length / 100) }, (_, index) =>
+                deps
+                    .request(
+                        "GET",
+                        `v0/users?ids=${userIds
+                            .slice(index * 100, index * 100 + 100)
+                            .map(encodeURIComponent)
+                            .join(",")}`,
+                    )
+                    .catch(() => undefined),
+            ),
+        );
+        const photos = new Map<string, HappyAgentMemberPhoto>();
+        for (const user of batches.flatMap((answer) => listOf(answer, "users"))) {
+            const photo = recordOf(user.photo);
+            if (typeof user.id !== "string" || typeof photo?.thumbhash !== "string") continue;
+            photos.set(user.id, {
+                url: happyAgentImageUrl(
+                    deps.endpoint,
+                    `/v0/users/${encodeURIComponent(user.id)}/photo`,
+                    photo.thumbhash,
+                ),
+                thumbhash: photo.thumbhash,
+            });
+        }
+        return photos;
+    };
+
     const fetchAll = async (): Promise<MembersRead> => {
         selfUserId ??= deps.selfUserId().catch(() => {
             selfUserId = undefined;
@@ -398,17 +446,27 @@ export function happyAgentMembersStoreCreate(
         const owner = answer?.owner === true;
         const granted = stringsOf(answer?.granted);
         const manage = owner || granted.includes("members.manage");
-        const invites = manage ? await deps.request("GET", "v0/invites") : undefined;
+        const listed = listOf(members, "members");
+        const [invites, photos] = await Promise.all([
+            manage ? deps.request("GET", "v0/invites") : undefined,
+            photosRead(
+                listed.flatMap((member) =>
+                    typeof member.userId === "string" ? [member.userId] : [],
+                ),
+            ),
+        ]);
         return {
             owner,
             granted,
             manage,
             manageTeams: owner || granted.includes("teams.manage"),
             selfUserId: self,
-            members: listOf(members, "members").map((member) => ({
+            members: listed.map((member) => ({
                 id: String(member.accountId),
                 userId: typeof member.userId === "string" ? member.userId : null,
                 name: typeof member.name === "string" ? member.name : null,
+                photo:
+                    typeof member.userId === "string" ? (photos.get(member.userId) ?? null) : null,
                 ...grantOf(member),
                 joinedAt: timeOf(member.joinedAt),
             })),

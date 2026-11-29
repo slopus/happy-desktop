@@ -42,6 +42,13 @@ export type HappyAgentSettingsShellProps = {
      */
     onBack?: () => void;
     title: string;
+    /**
+     * `hidden` draws the open category's page alone, without the category
+     * column beside it, as a phone-sized screen shows one settings page at a
+     * time and reaches the categories from a page of their own. Absent shows
+     * the column.
+     */
+    column?: "shown" | "hidden";
     /** Native macOS window chrome, matching the workspace shell it replaces. */
     windowControls?: boolean;
     windowFullScreen?: boolean;
@@ -63,23 +70,8 @@ export type HappyAgentSettingsShellProps = {
  * as the workspace's own toggle and clear of the native traffic lights.
  */
 export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
-    return (
-        <AppShell
-            windowControls={props.windowControls}
-            windowFullScreen={props.windowFullScreen}
-            windowTrafficLights={props.windowTrafficLights}
-            connectionRail={props.connectionRail}
-            sidebarDefaultWidth={props.sidebarWidth ?? APP_SHELL_SIDEBAR_DEFAULT_WIDTH}
-            sidebar={
-                <Sidebar
-                    activeItemId={props.activeCategoryId}
-                    onBack={props.onClose}
-                    onItemSelect={props.onCategorySelect}
-                    sections={categorySections(props.categories)}
-                    title="Settings"
-                />
-            }
-        >
+    const page = (
+        <>
             <PanelHeader className="happy-agent-settings__header">
                 {props.onBack ? (
                     <button
@@ -133,6 +125,35 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
                     <Box className="happy-agent-settings__content">{props.children}</Box>
                 </ScrollArea>
             )}
+        </>
+    );
+    if (props.column === "hidden")
+        return (
+            <Box
+                className="happy-agent-settings__page"
+                data-happy-desktop-ui="happy-agent-settings-page"
+            >
+                {page}
+            </Box>
+        );
+    return (
+        <AppShell
+            windowControls={props.windowControls}
+            windowFullScreen={props.windowFullScreen}
+            windowTrafficLights={props.windowTrafficLights}
+            connectionRail={props.connectionRail}
+            sidebarDefaultWidth={props.sidebarWidth ?? APP_SHELL_SIDEBAR_DEFAULT_WIDTH}
+            sidebar={
+                <Sidebar
+                    activeItemId={props.activeCategoryId}
+                    onBack={props.onClose}
+                    onItemSelect={props.onCategorySelect}
+                    sections={categorySections(props.categories)}
+                    title="Settings"
+                />
+            }
+        >
+            {page}
         </AppShell>
     );
 }

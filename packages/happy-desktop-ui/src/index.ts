@@ -1282,8 +1282,13 @@ export {
     type HappyAgentDangerSettingsProps,
 } from "./pages/settings/HappyAgentDangerSettings";
 export {
+    HappyAgentInvitesDialog,
+    HappyAgentMemberDialog,
     HappyAgentMembersSettings,
     type HappyAgentInviteGrantView,
+    type HappyAgentInvitesDialogProps,
+    type HappyAgentInvitesStep,
+    type HappyAgentMemberDialogProps,
     type HappyAgentInviteNoticeView,
     type HappyAgentInviteRow,
     type HappyAgentInviteStatus,
@@ -1296,7 +1301,7 @@ export {
     HappyAgentTeamDetailsDialog,
     HappyAgentTeamPage,
     HappyAgentTeamPickDialog,
-    HappyAgentTeamsChoiceDialog,
+    HappyAgentTeamsChoiceFields,
     HappyAgentTeamsSettings,
     type HappyAgentTeamCandidateRow,
     type HappyAgentTeamChoiceRow,
@@ -1310,7 +1315,7 @@ export {
     type HappyAgentTeamPersonRow,
     type HappyAgentTeamPickDialogProps,
     type HappyAgentTeamRow,
-    type HappyAgentTeamsChoiceDialogProps,
+    type HappyAgentTeamsChoiceFieldsProps,
     type HappyAgentTeamsSettingsProps,
 } from "./pages/settings/HappyAgentTeamsSettings";
 export {
