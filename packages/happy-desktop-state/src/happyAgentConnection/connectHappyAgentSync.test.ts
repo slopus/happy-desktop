@@ -1499,6 +1499,27 @@ it("reads the session at once when the run finishes before a skipped delta is me
     expect(daemon.callCount("getMessages")).toBe(loads + 1);
 });
 
+it("keeps the newer agent when its agent.created arrives again after an update", async () => {
+    const { connection, daemon } = harnessOpen();
+    const project = daemon.projectSeed({ id: "project-a" });
+    const created = daemon.agentSeed(project.id, { id: "agent-a", title: "First" });
+    const groups = groupsWatch(connection);
+    const title = () => groups.projects[0]?.sessions.find(({ id }) => id === created.id)?.title;
+    await vi.waitFor(() => expect(title()).toBe("First"));
+    daemon.eventEmit("agent.updated", {
+        agentId: created.id,
+        previousVersion: created.version,
+        version: daemon.versionNext(),
+        changes: { title: "Renamed", updatedAt: 42_000 },
+    });
+    await vi.waitFor(() => expect(title()).toBe("Renamed"));
+
+    // A relay that sends a batch again gives it new cursors, so only the version tells it apart.
+    daemon.eventEmit("agent.created", { agent: created });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(title()).toBe("Renamed");
+});
+
 it("drops an event replayed from before the bootstrap cursor", async () => {
     const daemon = fakeHappyAgentDaemonCreate();
     const project = daemon.projectSeed({ id: "project-a" });

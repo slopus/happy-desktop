@@ -1270,3 +1270,42 @@ it("still shows a standalone task's agent mark as unread", async () => {
         expect(taskIn(watch.tasks, "task_mine")?.session.unread).toMatchObject({ since: 3 }),
     );
 });
+
+it("keeps a subtask's newer version when its parent is read again carrying an older copy", async () => {
+    const daemon = fakeHappyAgentDaemonCreate();
+    const task = daemon.taskSeed({ id: "task_a", joinedKey: "5" });
+    const child = daemon.agentSeed(task.workspaceId, {
+        id: "child_a",
+        parentAgentId: task.agent.id,
+        subtask: true,
+        title: "Child",
+    });
+    const parent = { ...task.agent, subtasks: [child] };
+    daemon.agentReplace(parent);
+    daemon.taskReplace({ ...task, agent: parent });
+    const { watch } = harnessOpen(daemon);
+    const childTitle = () => taskIn(watch.tasks, task.id)?.subtasks[0]?.session.title;
+    await vi.waitFor(() => expect(childTitle()).toBe("Child"));
+
+    daemon.eventEmit("agent.updated", {
+        agentId: child.id,
+        previousVersion: child.version,
+        version: daemon.versionNext(),
+        changes: { title: "Child, renamed", updatedAt: 2 },
+    });
+    await vi.waitFor(() => expect(childTitle()).toBe("Child, renamed"));
+
+    // The parent's own version moves on, but the copy of the child it carries was read before
+    // the child's update: the parent's version does not cover its subtasks.
+    daemon.agentReplace({ ...parent, title: "Parent, renamed", version: daemon.versionNext() });
+    daemon.eventEmit("agent.updated", {
+        agentId: parent.id,
+        previousVersion: "version-missed",
+        version: daemon.versionNext(),
+        changes: { title: "Parent, renamed", updatedAt: 3 },
+    });
+    await vi.waitFor(() =>
+        expect(taskIn(watch.tasks, task.id)?.session.title).toBe("Parent, renamed"),
+    );
+    expect(childTitle()).toBe("Child, renamed");
+});

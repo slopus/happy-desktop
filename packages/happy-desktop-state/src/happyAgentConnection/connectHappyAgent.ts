@@ -6,6 +6,7 @@ import {
     type AgentCatalogIndex,
     type AgentCatalogOwners,
 } from "./agentCatalogIndex.js";
+import { agentNewest, agentSubtasksNewest, versionNewer } from "./agentSubtasks.js";
 import {
     HappyAgentClient,
     HappyAgentApiError,
@@ -1454,13 +1455,17 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         current.version.localeCompare(updated.version) <= 0;
 
     const replaceAgent = (agent: Agent): void => {
-        storeAgent(agent);
-        announceAgent(agent);
+        announceAgent(storeAgent(agent));
         publishGroups();
     };
 
-    /** Keeps one agent version everywhere this connection holds it, without telling anyone. */
-    const storeAgent = (agent: Agent): void => {
+    /**
+     * Keeps one agent version everywhere this connection holds it, without telling anyone, and
+     * returns it. Its subtasks keep whichever copy of each is newer, the one it carries or the
+     * one already held, since its own version does not cover theirs.
+     */
+    const storeAgent = (carried: Agent): Agent => {
+        const agent = agentSubtasksNewest(carried, agentOf);
         const index = agentIndexCurrent();
         const held = index.catalog;
         const tracked =
@@ -1486,6 +1491,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             entry.workspace = workspaceOf(agent.workspaceId);
         }
         gitWatchReach(agent);
+        return agent;
     };
 
     /**
@@ -3026,13 +3032,20 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             if (event.type !== "agent.updated") return;
         }
         switch (event.type) {
-            case "project.created":
+            case "project.created": {
+                const { project } = event.payload;
+                const held = groupsStore.getState().projects.find(({ id }) => id === project.id);
+                if (held !== undefined && !versionNewer(project, held)) return;
                 groupsStore.setState((state) => ({
-                    projects: replaceResource(state.projects, event.payload.project),
+                    projects: replaceResource(state.projects, {
+                        ...project,
+                        agents: project.agents.map((agent) => agentNewest(agent, agentOf)),
+                    }),
                 }));
-                publishGroups([{ type: "project_added", projectId: event.payload.project.id }]);
+                publishGroups([{ type: "project_added", projectId: project.id }]);
                 background(renewGitWatch());
                 return;
+            }
             case "project.updated": {
                 const current = groupsStore
                     .getState()
@@ -3056,8 +3069,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             }
             case "workspace.created": {
                 const created = event.payload.workspace;
+                const held = workspaceOf(created.id);
+                if (held !== undefined && !versionNewer(created, held)) return;
                 groupsStore.setState((state) => ({
-                    workspaces: replaceResource(state.workspaces, created),
+                    workspaces: replaceResource(state.workspaces, {
+                        ...created,
+                        agents: created.agents.map((agent) => agentNewest(agent, agentOf)),
+                    }),
                 }));
                 // A bot's workspace is announced by `bot.created`, which carries
                 // the bot the row is actually made of. There is no project for
@@ -3076,18 +3094,19 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 background(renewGitWatch());
                 return;
             }
-            case "bot.created":
+            case "bot.created": {
+                const { bot } = event.payload;
+                const held = botOf(bot.id);
+                if (held !== undefined && !versionNewer(bot, held)) return;
                 groupsStore.setState((state) => ({
-                    bots: replaceResource(state.bots, event.payload.bot),
+                    bots: replaceResource(state.bots, {
+                        ...bot,
+                        agent: agentNewest(bot.agent, agentOf),
+                    }),
                 }));
-                publishGroups([
-                    {
-                        type: "bot_added",
-                        botId: event.payload.bot.id,
-                        workspaceId: event.payload.bot.workspaceId,
-                    },
-                ]);
+                publishGroups([{ type: "bot_added", botId: bot.id, workspaceId: bot.workspaceId }]);
                 return;
+            }
             case "bot.updated": {
                 const current = botOf(event.payload.botId);
                 // The bot is not held yet, so there is no version chain to
@@ -3113,27 +3132,33 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 publishGroups();
                 return;
             }
-            case "task.created":
+            case "task.created": {
+                const held = taskOf(event.payload.task.id);
+                if (held !== undefined && !versionNewer(event.payload.task, held)) {
+                    // The copy held is as new; only the caller's own answers are still unread.
+                    taskRefetch(held.id);
+                    return;
+                }
+                const task = {
+                    ...event.payload.task,
+                    agent: agentNewest(event.payload.task.agent, agentOf),
+                };
                 // The event carries no `canArchive`: that answer is the caller's
                 // own and only the task route states it. The task is listed at
                 // once and read whole for the rest.
-                groupsStore.setState((state) => {
-                    const known = state.tasks.find(
-                        (candidate) => candidate.id === event.payload.task.id,
-                    )?.canArchive;
-                    return {
-                        tasks: replaceResource(
-                            state.tasks,
-                            known === undefined
-                                ? event.payload.task
-                                : { ...event.payload.task, canArchive: known },
-                        ),
-                    };
-                });
-                taskOwnersEnsure([event.payload.task]);
+                groupsStore.setState((state) => ({
+                    tasks: replaceResource(
+                        state.tasks,
+                        held?.canArchive === undefined
+                            ? task
+                            : { ...task, canArchive: held.canArchive },
+                    ),
+                }));
+                taskOwnersEnsure([task]);
                 publishGroups();
-                taskRefetch(event.payload.task.id);
+                taskRefetch(task.id);
                 return;
+            }
             case "task.updated": {
                 const current = taskOf(event.payload.taskId);
                 if (current === undefined || current.version !== event.payload.previousVersion) {
@@ -3206,10 +3231,15 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 gitWatchReadyRenew(current, workspace);
                 return;
             }
-            case "agent.created":
-                replaceAgent(event.payload.agent);
-                publishGroups([{ type: "session_added", sessionId: event.payload.agent.id }]);
+            case "agent.created": {
+                const { agent } = event.payload;
+                // A creation is a whole copy, and a redelivered one is as old as it ever was.
+                const held = agentOf(agent.id);
+                if (held !== undefined && !versionNewer(agent, held)) return;
+                replaceAgent(agent);
+                publishGroups([{ type: "session_added", sessionId: agent.id }]);
                 return;
+            }
             case "agent.updated": {
                 const current = agentOf(event.payload.agentId);
                 if (current === undefined) {
