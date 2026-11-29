@@ -13,9 +13,10 @@ const noop = () => undefined;
 
 const steps: readonly HappyAgentOnboardingStepRow[] = [
     {
-        id: "avatar",
-        label: "Photo",
-        description: "Each person adds a profile picture.",
+        id: "computer",
+        label: "Computer",
+        description:
+            "Each person adds a computer of their own, and only their agents work on it. Required also stops anyone who only has a Windows PC, which can’t run work yet.",
         requirement: "optional",
         editable: true,
         saving: false,

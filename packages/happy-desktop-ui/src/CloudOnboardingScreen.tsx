@@ -56,11 +56,7 @@ export interface CloudOnboardingAmount {
 }
 
 export type CloudOnboardingView =
-    | ({
-          readonly kind: "profile";
-          /** `photo` asks only for the picture, from someone who already has a name. */
-          readonly ask: "profile" | "photo";
-      } & ProfileSetupFormProps)
+    | ({ readonly kind: "profile" } & ProfileSetupFormProps)
     | {
           readonly kind: "inference";
           /** One row per provider, plans first. */
@@ -222,17 +218,11 @@ function page(
     const server = serverLabel ?? "your server";
     switch (view.kind) {
         case "profile":
-            return view.ask === "photo"
-                ? {
-                      title: "Add a photo",
-                      copy: `So your team can tell you apart at a glance. ${CLOUD_ONBOARDING_CHANGE_LATER}`,
-                      body: <ProfileSetupForm {...view} nameHidden />,
-                  }
-                : {
-                      title: "Create your profile",
-                      copy: `This is how your team and agents see you on ${server}. ${CLOUD_ONBOARDING_CHANGE_LATER}`,
-                      body: <ProfileSetupForm {...view} />,
-                  };
+            return {
+                title: "Create your profile",
+                copy: `This is how your team and agents see you on ${server}. ${CLOUD_ONBOARDING_CHANGE_LATER}`,
+                body: <ProfileSetupForm {...view} />,
+            };
         case "inference":
             return {
                 title: "Connect your AI",

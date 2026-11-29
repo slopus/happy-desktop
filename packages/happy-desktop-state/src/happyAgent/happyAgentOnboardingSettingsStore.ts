@@ -2,6 +2,7 @@ import { createStore } from "zustand/vanilla";
 import type { UserError } from "../types.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
+import { happyAgentOnboardingGateRetired } from "./happyAgentOnboardingGates.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 
 /** Whether a gate is left out, offered, or required before the reader may start. */
@@ -100,10 +101,12 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
             // `per-tenant` and `global` gates are the operator's alone.
             if (!key.startsWith(GATE_PREFIX) || recordOf(layer)?.scope !== "tenant-editable")
                 continue;
+            const id = key.slice(GATE_PREFIX.length);
+            if (happyAgentOnboardingGateRetired(id)) continue;
             const requirement = requirementOf(valueOf(key));
             if (!requirement) continue;
             gates.push({
-                id: key.slice(GATE_PREFIX.length),
+                id,
                 requirement,
                 editable: recordOf(layer)?.editable === true,
                 saving: pending.has(key),

@@ -432,14 +432,6 @@ export function happyAgentProfileSourceCreate(
             photoRemove() {
                 return photoChange((version) => client.deleteProfilePhoto({ ifMatch: version }));
             },
-            suggestedPhotoUse() {
-                return photoChange((version) =>
-                    profileUpdate(
-                        { mutationId: crypto.randomUUID(), useSuggestedPhoto: true },
-                        version,
-                    ),
-                );
-            },
         },
         source: {
             subscribe(listener, onError) {

@@ -62,8 +62,6 @@ export interface HappyAgentProfileActions {
         /** Stores the suggested photo along with the name. */
         readonly suggestedPhotoUse?: boolean;
     }): Promise<HappyAgentProfile>;
-    /** Stores the suggested photo as the person's photo; the source reports the profile that results. */
-    suggestedPhotoUse(): Promise<void>;
     /** Replaces the stored photo; the source reports the profile that results. */
     photoUpload(image: HappyAgentAvatarImage): Promise<void>;
     /** Removes the stored photo; the source reports the profile that results. */
@@ -140,8 +138,6 @@ export interface HappyAgentProfileStore {
     /** Closes the crop without sending anything. */
     photoCropCancel(): void;
     photoRemove(): Promise<void>;
-    /** Stores the suggested photo as the person's own. */
-    suggestedPhotoSave(): Promise<void>;
     /** Declines the suggested photo: the person wears none until they pick one. */
     suggestedPhotoRemove(): void;
     /** Drops the photo held for a profile not yet created. */
@@ -527,16 +523,6 @@ export function happyAgentProfileStoreCreate(
                 return Promise.resolve();
             return photoSend("removing", () => deps.actions.photoRemove());
         },
-        suggestedPhotoSave() {
-            const current = store.getState();
-            if (
-                current.suggestedPhoto === undefined ||
-                current.photoActivity !== undefined ||
-                current.photoCrop !== undefined
-            )
-                return Promise.resolve();
-            return photoSend("uploading", () => deps.actions.suggestedPhotoUse());
-        },
         suggestedPhotoRemove() {
             suggestionDecline();
         },
@@ -622,7 +608,6 @@ export const happyAgentProfileStoreNoop: HappyAgentProfileStore = {
     photoCropConfirm: () => Promise.resolve(),
     photoCropCancel: () => undefined,
     photoRemove: () => Promise.resolve(),
-    suggestedPhotoSave: () => Promise.resolve(),
     suggestedPhotoRemove: () => undefined,
     photoStagedRemove: () => undefined,
     photoStageChoose: () => Promise.resolve(),

@@ -281,7 +281,6 @@ const cases: readonly BenchmarkCase[] = [
                     }),
                     photoUpload: async () => undefined,
                     photoRemove: async () => undefined,
-                    suggestedPhotoUse: async () => undefined,
                 },
                 photoCodec: {
                     open: () => Promise.reject(new Error("The benchmark never opens a picture.")),

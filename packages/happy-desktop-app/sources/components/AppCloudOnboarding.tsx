@@ -38,7 +38,6 @@ import { cloudOnboardingToolsDialog, cloudOnboardingToolsView } from "./AppCloud
 
 const STEP_LABELS: Readonly<Record<HappyAgentOnboardingGate["kind"], string>> = {
     profile: "Profile",
-    avatar: "Photo",
     inference: "AI",
     plugins: "Tools",
     computer: "Computer",
@@ -524,7 +523,6 @@ export function AppCloudOnboarding(props: {
                 return {
                     view: {
                         kind: "profile",
-                        ask: "profile",
                         ...photo,
                         ...(profileSnapshot.photoStaged
                             ? {
@@ -545,37 +543,6 @@ export function AppCloudOnboarding(props: {
                         onSelect: () => void create(),
                     },
                     footnote: "Add your name to continue.",
-                };
-            }
-            case "avatar": {
-                const uploading = profileSnapshot.photoActivity === "uploading";
-                // The suggested photo is stored only once the reader continues with it.
-                const suggested = profileSnapshot.suggestedPhoto !== undefined;
-                const save = async () => {
-                    await profile.suggestedPhotoSave();
-                    if (!profile.get().photoError) store.gateContinue(gate.id);
-                };
-                return {
-                    view: {
-                        kind: "profile",
-                        ask: "photo",
-                        ...photo,
-                        busy: uploading,
-                        ...shownPhoto,
-                        ...(flow.error ? { message: flow.error } : {}),
-                        onSubmit: () => (suggested ? void save() : store.gateContinue(gate.id)),
-                        onPhotoChoose: (file: File) => void profile.photoChoose(file),
-                    },
-                    action: suggested
-                        ? {
-                              label: "Continue",
-                              busy: uploading || pending,
-                              disabled: false,
-                              onSelect: () => void save(),
-                          }
-                        : proceed,
-                    ...(skip ? { skip } : {}),
-                    footnote: "Add a photo to continue.",
                 };
             }
             case "inference":

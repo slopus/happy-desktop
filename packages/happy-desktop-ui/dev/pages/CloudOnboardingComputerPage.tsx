@@ -552,14 +552,6 @@ const shots: readonly Shot[] = [
                         onStepRequirementChange={noop}
                         steps={[
                             {
-                                id: "avatar",
-                                label: "Photo",
-                                description: "Each person adds a profile picture.",
-                                requirement: "optional",
-                                editable: true,
-                                saving: false,
-                            },
-                            {
                                 id: "computer",
                                 label: "Computer",
                                 description:

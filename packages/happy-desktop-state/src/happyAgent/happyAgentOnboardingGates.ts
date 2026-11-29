@@ -44,7 +44,6 @@ export interface HappyAgentOnboardingComputer {
 export type HappyAgentOnboardingGate = HappyAgentOnboardingGateCommon &
     (
         | { readonly kind: "profile" }
-        | { readonly kind: "avatar" }
         | {
               readonly kind: "inference";
               /** The connections the team or reader already has, by provider. */
@@ -87,6 +86,17 @@ export type HappyAgentOnboardingGate = HappyAgentOnboardingGateCommon &
 
 export type HappyAgentOnboardingGateKind = HappyAgentOnboardingGate["kind"];
 
+/**
+ * Gates the server no longer has, which one deployed before their removal
+ * still sends: no step, no setting. `avatar`: the photo is an optional field
+ * of the profile step, never a step of its own.
+ */
+export type HappyAgentOnboardingGateRetired = "avatar";
+
+export function happyAgentOnboardingGateRetired(id: string): id is HappyAgentOnboardingGateRetired {
+    return id === "avatar";
+}
+
 function recordOf(value: unknown): Record<string, unknown> | undefined {
     return typeof value === "object" && value !== null && !Array.isArray(value)
         ? (value as Record<string, unknown>)
@@ -128,7 +138,7 @@ const COMPUTER_STATUSES: readonly HappyAgentOnboardingComputerStatus[] = [
 function gateRead(value: unknown): HappyAgentOnboardingGate | undefined {
     const gate = recordOf(value);
     const id = textOf(gate?.id);
-    if (!gate || id === "") return undefined;
+    if (!gate || id === "" || happyAgentOnboardingGateRetired(id)) return undefined;
     // `off` gates are omitted by the server; anything else unrecognised is the stricter reading.
     const requirement = gate.requirement === "optional" ? "optional" : "required";
     const status = STATUSES.find((status) => status === gate.status) ?? "open";
@@ -146,7 +156,6 @@ function gateRead(value: unknown): HappyAgentOnboardingGate | undefined {
     const data = recordOf(gate.data) ?? {};
     switch (id) {
         case "profile":
-        case "avatar":
         case "paymentMethod":
         case "payment":
             return { ...common, kind: id };
@@ -316,9 +325,6 @@ export function happyAgentOnboardingServerGateWalked(
 export function happyAgentOnboardingGateStop(gate: HappyAgentOnboardingGate): boolean {
     if (gate.blocking) return true;
     if (gate.kind === "unknown") return false;
-    // An optional photo is asked for on the profile page. Only a required one
-    // is a page of its own, for a reader who has a name and no photo.
-    if (gate.kind === "avatar" && gate.requirement === "optional") return false;
     return gate.canComplete && gate.status !== "unavailable";
 }
 
