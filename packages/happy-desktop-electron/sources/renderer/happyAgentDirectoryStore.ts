@@ -51,6 +51,7 @@ import { desktopCredentialImportHostCreate } from "./desktopCredentialImportHost
 
 export const LOCAL_HAPPY_AGENT_ID = "local";
 const CONNECTIONS_KEY = "happy.happy-agent.connections.v1";
+const CLOUD_ORDER_KEY = "happy.happy-cloud.order.v1";
 
 /**
  * The remote connections the local daemon last listed, kept in this window's storage so the
@@ -82,6 +83,29 @@ const connectionsPersistence: HappyAgentConnectionsPersistence = {
             );
         } catch {
             // Storage-denied windows wait for the daemon's list on every start.
+        }
+    },
+};
+/**
+ * The order the person put Happy Cloud's servers in, by connection ID. No host keeps
+ * them, so this window's storage does; read each time, so every window follows it.
+ */
+const cloudOrderPersistence = {
+    read(): readonly string[] {
+        try {
+            const value: unknown = JSON.parse(localStorage.getItem(CLOUD_ORDER_KEY) ?? "null");
+            return Array.isArray(value)
+                ? value.filter((id: unknown): id is string => typeof id === "string")
+                : [];
+        } catch {
+            return [];
+        }
+    },
+    write(ids: readonly string[]): void {
+        try {
+            localStorage.setItem(CLOUD_ORDER_KEY, JSON.stringify(ids));
+        } catch {
+            // Storage-denied windows keep the shell's order on the next start.
         }
     },
 };
@@ -536,21 +560,34 @@ export function happyAgentDirectoryStoreCreate(
     let roster: HappyAgentConnectionsStore | undefined;
     // Happy Cloud was asked for in this window, before the shell has listed it.
     let cloudWanted: ReadonlySet<string> = new Set();
-    /** Happy Cloud's servers as connections, in the order the shell reported them. */
-    const cloudItems = (connectionIds: Iterable<string>): HappyAgentConnectionItem[] =>
-        [...new Set(connectionIds)].flatMap((connectionId) => {
-            const name = happyCloudServerNameOf(connectionId);
-            return name === undefined
-                ? []
-                : [
-                      {
-                          id: `connection:${connectionId}`,
-                          remoteId: connectionId,
-                          name: `@${name}`,
-                          url: happyCloudServerUrl(name),
-                      },
-                  ];
-        });
+    /**
+     * Happy Cloud's servers as connections, in the order the person put them,
+     * then any not yet placed in the order the shell reported them.
+     */
+    const cloudItems = (connectionIds: Iterable<string>): HappyAgentConnectionItem[] => {
+        const order = cloudOrderPersistence.read();
+        const rank = (connectionId: string) => {
+            const index = order.indexOf(connectionId);
+            return index < 0 ? order.length : index;
+        };
+        return [...new Set(connectionIds)]
+            .sort((a, b) => rank(a) - rank(b))
+            .flatMap((connectionId) => {
+                const name = happyCloudServerNameOf(connectionId);
+                return name === undefined
+                    ? []
+                    : [
+                          {
+                              id: `connection:${connectionId}`,
+                              remoteId: connectionId,
+                              name: `@${name}`,
+                              url: happyCloudServerUrl(name),
+                          },
+                      ];
+            });
+    };
+    // Happy Cloud's servers as the roster was last told them.
+    let cloudShown: readonly HappyAgentConnectionItem[] = [];
     let rosterUnsubscribe: (() => void) | undefined;
     let sessionsUnsubscribe: (() => void) | undefined;
     /**
@@ -769,8 +806,10 @@ export function happyAgentDirectoryStoreCreate(
     const sessionsReconcile = (): void => {
         const sessions = deps.serverSessions?.get();
         if (!sessions?.loaded) return;
-        if (deps.cloud)
-            roster?.connectionsDirectSet(cloudItems([...sessions.sessions.keys(), ...cloudWanted]));
+        if (deps.cloud) {
+            cloudShown = cloudItems([...sessions.sessions.keys(), ...cloudWanted]);
+            roster?.connectionsDirectSet(cloudShown);
+        }
         for (const remote of remotes.values()) {
             if (remote.entry.serverUrl === undefined || remote.entry.remoteId === undefined)
                 continue;
@@ -1408,7 +1447,31 @@ export function happyAgentDirectoryStoreCreate(
             publish();
         },
         happyAgentReorder(id, afterId) {
-            roster?.connectionReorder(id, afterId);
+            if (!roster) return;
+            const cloud = cloudShown.map((item) => item.id);
+            const moved = cloudShown.find((item) => item.id === id);
+            if (moved) {
+                // Happy Cloud's servers stay after the host's, in the order kept
+                // here: one dropped among the host's leads them.
+                const order = cloudShown.filter((item) => item !== moved);
+                order.splice(order.findIndex((item) => item.id === afterId) + 1, 0, moved);
+                cloudOrderPersistence.write(order.map((item) => item.remoteId!));
+                sessionsReconcile();
+                return;
+            }
+            // A host connection dropped among Happy Cloud's stays last of the host's.
+            if (afterId !== null && cloud.includes(afterId))
+                afterId =
+                    roster
+                        .get()
+                        .items.filter(
+                            (item) =>
+                                item.remoteId !== undefined &&
+                                item.id !== id &&
+                                !cloud.includes(item.id),
+                        )
+                        .at(-1)?.id ?? null;
+            roster.connectionReorder(id, afterId);
         },
         happyAgentReset(id) {
             const remote = remotes.get(id);

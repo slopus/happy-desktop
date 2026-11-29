@@ -39,7 +39,7 @@ export interface HappyAgentConnectionsStore {
     /**
      * Connections this app reaches itself, not through the host, listed after
      * the host's in the given order: Happy Cloud's servers. Their owner says
-     * which there are.
+     * which there are and keeps their order.
      */
     connectionsDirectSet(items: readonly HappyAgentConnectionItem[]): void;
     [Symbol.dispose](): void;
@@ -320,9 +320,9 @@ export function happyAgentConnectionsStoreCreate(
 /**
  * The connections of a computer that runs no Happy Agent: only the direct
  * ones, Happy Cloud's servers, after the place this computer's own would take.
- * Nothing is read and nothing can be reordered, because no host keeps a
- * roster. Until the person picks one, the first direct connection is shown,
- * since this computer has no work of its own to show.
+ * Nothing is read, because no host keeps a roster; their owner orders them.
+ * Until the person picks one, the first direct connection is shown, since this
+ * computer has no work of its own to show.
  */
 export function happyAgentConnectionsDirectStoreCreate(): HappyAgentConnectionsStore {
     const local: HappyAgentConnectionItem = { id: "local", name: "This Mac" };

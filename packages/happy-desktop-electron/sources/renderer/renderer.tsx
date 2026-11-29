@@ -998,14 +998,7 @@ function DesktopScreens(props: DesktopRendererProps) {
                         });
                     }
                 }}
-                onReorder={
-                    directory.happyAgents.some(
-                        (entry) =>
-                            entry.id === LOCAL_HAPPY_AGENT_ID && entry.status === "connected",
-                    )
-                        ? props.happyAgents.happyAgentReorder
-                        : undefined
-                }
+                onReorder={props.happyAgents.happyAgentReorder}
                 reordering={directory.reordering}
                 reorderError={directory.reorderError}
                 windowControls={props.platform === "desktop"}
