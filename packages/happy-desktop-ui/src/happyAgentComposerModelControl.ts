@@ -1,5 +1,6 @@
 import {
     happyAgentChiefOfStaffRequestText,
+    happyAgentCloudOperatorProvider,
     happyAgentServiceName,
     type HappyAgentChiefOfStaffRequest,
     type HappyAgentMenusSnapshot,
@@ -47,6 +48,15 @@ function accountNoticeOf(
     ask: ((request: HappyAgentChiefOfStaffRequest) => Promise<void>) | undefined,
 ): ComposerModelAccountNotice | undefined {
     if (menus.currentAccount === "hidden") return { kind: "hidden" };
+    if (
+        menus.currentAccount === "missing" &&
+        happyAgentCloudOperatorProvider(menus.currentProviderId)
+    )
+        return {
+            kind: "retired",
+            explanation:
+                "The AI provider Happy Cloud supplied for this chat is no longer available. Choose a model from a connected provider to continue.",
+        };
     if (menus.currentAccount === "available" || ask === undefined) return undefined;
     const request: HappyAgentChiefOfStaffRequest = {
         kind: "accountUnavailable",

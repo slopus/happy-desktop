@@ -437,16 +437,10 @@
     color: var(--text-secondary);
 }
 
-.happy-agent-provider__key-meta,
-.happy-agent-provider__keys-note {
+.happy-agent-provider__key-meta {
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 16px;
-}
-
-.happy-agent-provider__keys-note {
-    padding: 8px 0;
-    border-top: 1px solid var(--divider);
 }
 
 .happy-agent-provider__key-add {

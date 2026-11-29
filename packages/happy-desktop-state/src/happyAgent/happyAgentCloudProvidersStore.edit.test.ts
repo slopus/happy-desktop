@@ -23,7 +23,6 @@ const TEAM: HappyAgentCloudConnection = {
     id: "p-acme",
     name: "Acme",
     scope: "team",
-    source: "tenant",
     vendors: ["openai"],
     models: ["gpt-5"],
     enabled: true,
@@ -61,22 +60,11 @@ const OPENAI: HappyAgentCloudConnection = {
     credentials: [TEAM.credentials![0]!],
 };
 
-const OPERATOR: HappyAgentCloudConnection = {
-    id: "operator:openai",
-    name: "Happy",
-    scope: "team",
-    source: "operator",
-    vendors: ["openai"],
-    models: ["gpt-5"],
-    enabled: true,
-    credentialCount: 0,
-};
-
 function apiCreate(overrides: Partial<HappyAgentCloudProvidersApi> = {}) {
     const calls: string[] = [];
     const api: HappyAgentCloudProvidersApi = {
-        connectionsRead: async () => [TEAM, OPENAI, OPERATOR],
-        providersRead: vi.fn(async () => ({ connections: [TEAM, OPENAI, OPERATOR] })),
+        connectionsRead: async () => [TEAM, OPENAI],
+        providersRead: vi.fn(async () => ({ connections: [TEAM, OPENAI] })),
         credentialAdd: async (connectionId, input) => {
             calls.push(
                 `add ${connectionId} ${input.vendor} ${input.kind} ${input.label}${input.baseUrl ? ` ${input.baseUrl}` : ""}`,
@@ -421,18 +409,12 @@ it("keeps a sign-in run again open under its token while it waits", async () => 
 it("acts only where the reader may, and renames only a named provider", async () => {
     const { api, calls } = apiCreate();
     const { store } = await storeRead(api);
-    store.detailOpen("operator:openai");
-    store.credentialRenameOpen("c-key");
-    store.credentialAddOpen();
-    expect(store.get().detail).toEqual(closed("operator:openai"));
-    expect(store.get().add).toBeUndefined();
-    store.detailOpen("missing");
-    expect(store.get().detail?.connectionId).toBe("operator:openai");
-
     // Happy Cloud keeps the team's OpenAI connection itself: it is never renamed.
     store.detailOpen("openai");
     store.connectionRenameOpen();
     expect(store.get().detail).toEqual(closed("openai"));
+    store.detailOpen("missing");
+    expect(store.get().detail?.connectionId).toBe("openai");
 
     store.detailOpen("p-acme");
     store.connectionRenameOpen();
