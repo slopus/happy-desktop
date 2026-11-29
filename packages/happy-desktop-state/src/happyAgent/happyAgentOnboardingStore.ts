@@ -15,11 +15,11 @@ import {
     happyAgentOnboardingFlowDerive,
     happyAgentOnboardingChiefOfStaffRead,
     happyAgentOnboardingGatesRead,
-    happyAgentOnboardingLandsInChiefOfStaff,
-    happyAgentOnboardingServerGateWalked,
+    happyAgentOnboardingLanding,
     happyAgentOnboardingSummaryRead,
     type HappyAgentOnboardingFlow,
     type HappyAgentOnboardingGate,
+    type HappyAgentOnboardingLanding,
 } from "./happyAgentOnboardingGates.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import { HAPPY_AGENT_PLUGIN_GITHUB, type HappyAgentPluginJob } from "./happyAgentPluginJobs.js";
@@ -346,11 +346,15 @@ export function happyAgentOnboardingStoreCreate(
         /** The reader left setup for later, or came back to it. */
         readonly onAwayChange?: (away: boolean) => void;
         /**
-         * The reader finished a flow that showed them at least one of the
-         * server's own gates, may talk to the Chief of Staff, and the server
-         * took the completion: its first conversation, which greets them, opens.
+         * Whether the reader created this server, here or on an earlier run
+         * of this window: read when they finish, for where they land.
          */
-        readonly onFinished?: () => void;
+        readonly creator?: () => boolean;
+        /**
+         * The reader walked the steps and the server took the completion:
+         * the conversation `happyAgentOnboardingLanding` chose opens.
+         */
+        readonly onFinished?: (landing: HappyAgentOnboardingLanding) => void;
     } = {},
 ): HappyAgentOnboardingStore {
     let snapshot: HappyAgentOnboardingSnapshot = {
@@ -422,7 +426,7 @@ export function happyAgentOnboardingStoreCreate(
             finishedAway = true;
             awaySet(undefined);
         }
-        return flow;
+        return options.creator?.() === true ? { ...flow, creator: true } : flow;
     };
     function awaySet(next: "now" | undefined): void {
         if (away === next) return;
@@ -505,7 +509,7 @@ export function happyAgentOnboardingStoreCreate(
     /**
      * Once no gate is left to show, the server is told the reader finished.
      * The call is idempotent, so a reader who had nothing to do sends it too;
-     * where they go after is `happyAgentOnboardingLandsInChiefOfStaff`.
+     * where they go after is `happyAgentOnboardingLanding`.
      */
     function gatesSynchronize(): void {
         const flow = snapshot.flow;
@@ -521,15 +525,12 @@ export function happyAgentOnboardingStoreCreate(
             .completeOnboarding({ signal: active.signal })
             .then(() => {
                 gatesCompleted = true;
-                const serverGateWalked = happyAgentOnboardingServerGateWalked(flow);
-                if (
-                    happyAgentOnboardingLandsInChiefOfStaff({
-                        walked,
-                        serverGateWalked,
-                        chiefOfStaff: happyAgentOnboardingChiefOfStaffRead(snapshot.state),
-                    })
-                )
-                    options.onFinished?.();
+                const landing = happyAgentOnboardingLanding({
+                    walked,
+                    creator: options.creator?.() === true,
+                    chiefOfStaff: happyAgentOnboardingChiefOfStaffRead(snapshot.state),
+                });
+                if (landing) options.onFinished?.(landing);
             })
             .catch(() => {
                 // Nothing blocks the reader any more, so they are already in;

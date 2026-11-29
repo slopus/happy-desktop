@@ -11,7 +11,6 @@ import {
     type HappyAgentProvidersSnapshot,
     type HappyAgentProvidersStore,
     happyAgentMoneyExponent,
-    happyAgentOnboardingServerGateWalked,
     type HappyAgentPluginsStore,
     type HappyAgentProfileSnapshot,
     type HappyAgentProfileStore,
@@ -721,11 +720,10 @@ export function AppCloudOnboarding(props: {
                 appearance={props.appearance}
                 currentStep={gate.id}
                 steps={[
-                    // Someone setting the server up created it at step 0,
-                    // so their bar always leads with that step, done.
-                    ...(happyAgentOnboardingServerGateWalked(flow)
-                        ? [{ ...SERVER_STEP, done: true }]
-                        : []),
+                    // Whoever created the server did so at step 0, so their
+                    // bar always leads with that step, done. An owner who
+                    // joined walks the server's steps without it.
+                    ...(flow.creator ? [{ ...SERVER_STEP, done: true }] : []),
                     ...flow.sequence.map((id) => {
                         const entry = flow.gates.find((entry) => entry.id === id);
                         return {

@@ -48,6 +48,7 @@ import {
 import type { DesktopRuntimeStore } from "./runtimeStore";
 import { desktopComputerJoinHostCreate } from "./desktopComputerJoinHost";
 import { desktopCredentialImportHostCreate } from "./desktopCredentialImportHost";
+import { desktopCloudServerCreatedUpdate } from "./desktopCloudServerCreated";
 
 export const LOCAL_HAPPY_AGENT_ID = "local";
 const CONNECTIONS_KEY = "happy.happy-agent.connections.v1";
@@ -1521,6 +1522,9 @@ export function happyAgentDirectoryStoreCreate(
                                         ok: false,
                                         message: "That server isn't on Happy Cloud.",
                                     };
+                                // Its creator's setup ends in the Chief of
+                                // Staff's conversation, even after a restart.
+                                if (created) desktopCloudServerCreatedUpdate(item.id, true);
                                 cloudWanted = new Set([...cloudWanted, connectionId]);
                                 sessionsReconcile();
                                 const deadline = Date.now() + CLOUD_SIGNED_IN_WAIT_MS;

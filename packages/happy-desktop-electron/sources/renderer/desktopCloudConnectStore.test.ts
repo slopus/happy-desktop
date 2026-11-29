@@ -322,3 +322,25 @@ it("lands a signed-in account from the start page on its servers", async () => {
     store.welcomeConnectOpen();
     await vi.waitFor(() => expect(store.get()).toEqual({ ...NO_SERVERS, start: true }));
 });
+
+/*
+ * The choice between Local Happy and Happy Cloud belongs to the first launch
+ * alone. The sidebar's "+" goes straight to Happy Cloud: the account's
+ * servers, or its sign-in when the account is signed out.
+ */
+it("opens the sidebar's + on Happy Cloud itself, never on a choice", async () => {
+    const cloud = cloudCreate(async () => ({ ok: true, value: undefined }));
+    const store = desktopCloudConnectStoreCreate({
+        cloud,
+        bridge: {},
+        chiefOfStaffAsk: async () => undefined,
+        connect: async () => ({ ok: true }),
+    });
+    store.connectOpen();
+    expect(store.get()?.kind).toBe("servers");
+    await vi.waitFor(() => expect(store.get()).toEqual({ kind: "welcome" }));
+    store.connectCancel();
+    cloud.account.signedIn = true;
+    store.connectOpen();
+    await vi.waitFor(() => expect(store.get()).toEqual(NO_SERVERS));
+});

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { happyAgentSyncCreate } from "../happyAgentConnection/happyAgentSync.js";
+import type { HappyAgentOnboardingLanding } from "./happyAgentOnboardingGates.js";
 import { happyAgentOnboardingStoreCreate } from "./happyAgentOnboardingStore.js";
 
 /* A Happy Cloud server deployed before onboarding gates sends no `gates`. The
@@ -12,7 +13,11 @@ const steps = {
     providers: { done: true, signedIn: [] },
 };
 
-function storeCreate(onboarding: object, onFinished?: () => void) {
+function storeCreate(
+    onboarding: object,
+    onFinished?: (landing: HappyAgentOnboardingLanding) => void,
+    creator = false,
+) {
     const calls: string[] = [];
     const client = {
         endpoint: "https://srv.example/",
@@ -28,6 +33,7 @@ function storeCreate(onboarding: object, onFinished?: () => void) {
     const { source, writer } = happyAgentSyncCreate();
     const store = happyAgentOnboardingStoreCreate(client, source, {
         setupActive: true,
+        creator: () => creator,
         ...(onFinished ? { onFinished } : {}),
         cloudRequest: async (method, path) => {
             calls.push(`${method} ${path}`);
@@ -152,52 +158,71 @@ it("shows nothing once the server says finished", async () => {
     unsubscribe();
 });
 
-/* Server gates are sent only to owners. A member who walks through their own
- * gates is sent home, never into the Chief of Staff's greeting to someone
- * else, and is not told why. */
+/* Only whoever created the server lands in the Chief of Staff's greeting.
+ * Everyone who joined it lands in their own Joy, an owner walking the
+ * server's unfinished gates as much as a member walking only their own. */
 
-it("sends a reader who walked no server gate home once they finish", async () => {
-    let finished = 0;
+const chiefSteps = {
+    ...steps,
+    chiefOfStaff: { done: false, name: "Chief", botId: "bot", agentId: "agent", canTalk: true },
+};
+
+it("lands a member who joined in their Joy once they finish", async () => {
+    const landings: HappyAgentOnboardingLanding[] = [];
     const { store, calls, unsubscribe } = storeCreate(
         { finished: false, completed: false, blocking: [], gates: [mobileOpen], steps },
-        () => finished++,
+        (landing) => landings.push(landing),
     );
     await settle();
     store.gateContinue("mobileApp");
     await settle();
     expect(calls).toContain("POST v0/onboarding/gates/mobileApp/skip");
     expect(calls).toContain("POST v0/onboarding/complete");
-    expect(finished).toBe(0);
+    expect(landings).toEqual(["joy"]);
     unsubscribe();
 });
 
-it("takes a reader who walked a server gate and may talk to the Chief of Staff to it", async () => {
-    let finished = 0;
+it("lands an owner who joined in their Joy, though they walked a server gate", async () => {
+    const landings: HappyAgentOnboardingLanding[] = [];
     const { store, unsubscribe } = storeCreate(
         {
             finished: false,
             completed: false,
             blocking: [],
             gates: [mobileOpen, teammatesOpen],
-            steps: {
-                ...steps,
-                chiefOfStaff: {
-                    done: false,
-                    name: "Chief",
-                    botId: "bot",
-                    agentId: "agent",
-                    canTalk: true,
-                },
-            },
+            steps: chiefSteps,
         },
-        () => finished++,
+        (landing) => landings.push(landing),
     );
     await settle();
     store.gateContinue("mobileApp");
     await settle();
     store.gateContinue("teammates");
     await settle();
-    expect(finished).toBe(1);
+    expect(landings).toEqual(["joy"]);
+    unsubscribe();
+});
+
+it("takes the reader who created the server to the Chief of Staff, last", async () => {
+    const landings: HappyAgentOnboardingLanding[] = [];
+    const { store, unsubscribe } = storeCreate(
+        {
+            finished: false,
+            completed: false,
+            blocking: [],
+            gates: [teammatesOpen, mobileOpen],
+            steps: chiefSteps,
+        },
+        (landing) => landings.push(landing),
+        true,
+    );
+    await settle();
+    store.gateContinue("teammates");
+    await settle();
+    expect(landings).toEqual([]);
+    store.gateContinue("mobileApp");
+    await settle();
+    expect(landings).toEqual(["chiefOfStaff"]);
     unsubscribe();
 });
 
