@@ -122,7 +122,7 @@ export type ComposerModelSelection = {
  * Why the selected account is shown beside the pill although it is not one of
  * the choices. A `hidden` account still works and stays selected; it is only
  * kept out of the lists. An `unavailable` one no longer serves the
- * conversation, and comes with a prepared request for help.
+ * conversation, and can come with a prepared request for help.
  */
 export type ComposerModelAccountNotice =
     | { kind: "hidden" }
@@ -134,7 +134,8 @@ export type ComposerModelAccountNotice =
           request: string;
           /** Asks for help. A rejection's message is shown beside the button. */
           onAsk(): Promise<void>;
-      };
+      }
+    | { kind: "retired"; explanation: string };
 /**
  * Live account usage for the pill and its menu, and for a failure card's
  * switch, which read it the same way through `useComposerModelUsage`. Each
@@ -963,6 +964,9 @@ function AccountNotice(props: {
                 </span>
             </Tooltip>
         );
+    const onAsk = notice.kind === "unavailable" ? notice.onAsk : undefined;
+    const label =
+        notice.kind === "retired" ? "Provider no longer available" : "Account unavailable";
     return (
         <div
             className="happy-composer-model-control__notice-anchor"
@@ -973,11 +977,11 @@ function AccountNotice(props: {
                 setOpen(false);
             }}
         >
-            <Tooltip label="Account unavailable">
+            <Tooltip label={label}>
                 <button
                     aria-expanded={open}
                     aria-haspopup="dialog"
-                    aria-label="Account unavailable"
+                    aria-label={label}
                     className="happy-composer-model-control__notice"
                     data-happy-desktop-ui="composer-model-control-notice"
                     data-kind="unavailable"
@@ -999,7 +1003,7 @@ function AccountNotice(props: {
                         type="button"
                     />
                     <div
-                        aria-label="Account unavailable"
+                        aria-label={label}
                         className="happy-composer-model-control__notice-popover"
                         data-happy-desktop-ui="composer-model-control-notice-popover"
                         role="dialog"
@@ -1007,46 +1011,50 @@ function AccountNotice(props: {
                         <p className="happy-composer-model-control__notice-explanation">
                             {notice.explanation}
                         </p>
-                        <div
-                            className="happy-composer-model-control__notice-request"
-                            data-happy-desktop-ui="composer-model-control-notice-request"
-                        >
-                            {notice.request}
-                        </div>
-                        <div className="happy-composer-model-control__notice-actions">
-                            <Button
-                                loading={ask.pending}
-                                onClick={() => {
-                                    setAsk({ pending: true });
-                                    notice.onAsk().then(
-                                        () => {
-                                            setAsk({ pending: false });
-                                            setOpen(false);
-                                        },
-                                        (error: unknown) =>
-                                            setAsk({
-                                                pending: false,
-                                                error: failureMessage(
-                                                    error,
-                                                    `Could not ask ${props.chiefOfStaffName}.`,
-                                                ),
-                                            }),
-                                    );
-                                }}
-                                size="small"
-                                variant="primary"
-                            >
-                                Ask {props.chiefOfStaffName}
-                            </Button>
-                            {ask.error ? (
-                                <span
-                                    className="happy-composer-model-control__notice-error"
-                                    role="alert"
+                        {notice.kind === "unavailable" && onAsk ? (
+                            <>
+                                <div
+                                    className="happy-composer-model-control__notice-request"
+                                    data-happy-desktop-ui="composer-model-control-notice-request"
                                 >
-                                    {ask.error}
-                                </span>
-                            ) : null}
-                        </div>
+                                    {notice.request}
+                                </div>
+                                <div className="happy-composer-model-control__notice-actions">
+                                    <Button
+                                        loading={ask.pending}
+                                        onClick={() => {
+                                            setAsk({ pending: true });
+                                            onAsk().then(
+                                                () => {
+                                                    setAsk({ pending: false });
+                                                    setOpen(false);
+                                                },
+                                                (error: unknown) =>
+                                                    setAsk({
+                                                        pending: false,
+                                                        error: failureMessage(
+                                                            error,
+                                                            `Could not ask ${props.chiefOfStaffName}.`,
+                                                        ),
+                                                    }),
+                                            );
+                                        }}
+                                        size="small"
+                                        variant="primary"
+                                    >
+                                        Ask {props.chiefOfStaffName}
+                                    </Button>
+                                    {ask.error ? (
+                                        <span
+                                            className="happy-composer-model-control__notice-error"
+                                            role="alert"
+                                        >
+                                            {ask.error}
+                                        </span>
+                                    ) : null}
+                                </div>
+                            </>
+                        ) : null}
                     </div>
                 </>
             ) : null}

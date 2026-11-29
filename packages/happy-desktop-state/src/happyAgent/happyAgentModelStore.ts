@@ -2,6 +2,7 @@ import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import {
     happyAgentCloudConnectionsCatalogProject,
+    happyAgentCloudOperatorProvider,
     type HappyAgentCloudConnection,
 } from "./happyAgentCloudProviders.js";
 import { happyAgentMenusDerive } from "./happyAgentMenusStore.js";
@@ -206,6 +207,7 @@ export function happyAgentModelStoreCreate(
     let preferences = document.preferences;
     let preferenceUnsubscribe: (() => void) | undefined;
     let writingPreferences = false;
+    const cloud = options.connectionsRead !== undefined;
     const effortRemembered = (providerId: string, modelId: string) =>
         preferences[providerId]?.[modelId]?.effort ?? undefined;
 
@@ -224,7 +226,7 @@ export function happyAgentModelStoreCreate(
     /** Re-derives what a new session starts on after the preference document changed. */
     const defaultsPublish = (): void => {
         if (snapshot.type !== "ready") return;
-        const defaultSelection = defaultSelectionResolve(snapshot.catalog, document);
+        const defaultSelection = defaultSelectionResolve(snapshot.catalog, document, cloud);
         publish({
             ...snapshot,
             defaultSelection,
@@ -259,9 +261,16 @@ export function happyAgentModelStoreCreate(
         configured = configuredCatalog;
         const catalog = connections
             ? happyAgentCloudConnectionsCatalogProject(configuredCatalog, connections)
-            : configuredCatalog;
+            : cloud
+              ? {
+                    ...configuredCatalog,
+                    providers: configuredCatalog.providers.filter(
+                        (provider) => !happyAgentCloudOperatorProvider(provider.id),
+                    ),
+                }
+              : configuredCatalog;
         if (snapshot.type === "ready" && deepEqual(snapshot.catalog, catalog)) return snapshot;
-        const defaultSelection = defaultSelectionResolve(catalog, document);
+        const defaultSelection = defaultSelectionResolve(catalog, document, cloud);
         const ready: HappyAgentModelStoreReadySnapshot = {
             type: "ready",
             catalog,
@@ -534,7 +543,21 @@ function preferencesUsed(
 function defaultSelectionResolve(
     catalog: HappyAgentModelCatalog,
     document: HappyAgentModelPreferenceDocument,
+    cloud: boolean,
 ): HappyAgentSelection {
+    // Happy Cloud picks the route for this member. Neither the last-used model
+    // nor the first picker row is a substitute for the server's answer.
+    if (cloud) {
+        const permissionMode = document.defaultPermissionMode ?? "auto";
+        if (happyAgentCloudOperatorProvider(catalog.defaultProviderId))
+            return { providerId: "", modelId: "", permissionMode };
+        return {
+            providerId: catalog.defaultProviderId,
+            modelId: catalog.defaultModelId,
+            ...(catalog.defaultEffort === undefined ? {} : { effort: catalog.defaultEffort }),
+            permissionMode,
+        };
+    }
     const catalogDefault = happyAgentSessionSelectionDefault(catalog);
     const permissionMode = document.defaultPermissionMode ?? catalogDefault.permissionMode;
     for (const modelId of [document.defaultModelId, catalogDefault.modelId]) {

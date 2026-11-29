@@ -39,7 +39,8 @@ export type HappyAgentGeneralSettingsProps = {
     defaultModel?: ComposerModelControlProps;
     /** Whether a new session follows the last one started or stays on the default model. */
     newSessionStart: HappyAgentNewSessionStart;
-    onNewSessionStartChange: (start: HappyAgentNewSessionStart) => void;
+    /** Absent when the server chooses the model for new sessions. */
+    onNewSessionStartChange?: (start: HappyAgentNewSessionStart) => void;
     /**
      * The default model's menus, whose access list the composer's own access
      * picker shows; absent until the catalog is read.
@@ -388,52 +389,58 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                 description="Saved to your account, so they follow you across devices."
                 title="New sessions"
             >
-                <FormRow
-                    control={
-                        <SegmentedControl
-                            aria-label="New sessions start on"
-                            data-testid="happy-agent-settings-new-session-start"
-                            disabled={props.unavailable !== undefined}
-                            onChange={(value) =>
-                                props.onNewSessionStartChange(value as HappyAgentNewSessionStart)
+                {props.onNewSessionStartChange ? (
+                    <>
+                        <FormRow
+                            control={
+                                <SegmentedControl
+                                    aria-label="New sessions start on"
+                                    data-testid="happy-agent-settings-new-session-start"
+                                    disabled={props.unavailable !== undefined}
+                                    onChange={(value) =>
+                                        props.onNewSessionStartChange?.(
+                                            value as HappyAgentNewSessionStart,
+                                        )
+                                    }
+                                    segments={newSessionStartSegments}
+                                    size="small"
+                                    value={props.newSessionStart}
+                                />
                             }
-                            segments={newSessionStartSegments}
-                            size="small"
-                            value={props.newSessionStart}
+                            description={
+                                props.newSessionStart === "lastStarted"
+                                    ? "The model and effort of the last session you started"
+                                    : "The model and effort chosen below"
+                            }
+                            label="New sessions start on"
                         />
-                    }
-                    description={
-                        props.newSessionStart === "lastStarted"
-                            ? "The model and effort of the last session you started"
-                            : "The model and effort chosen below"
-                    }
-                    label="New sessions start on"
-                />
-                <FormRow
-                    control={
-                        props.loading ? (
-                            <Box className="happy-agent-settings__pending">
-                                <Spinner size={16} />
-                                <span>Reading the model catalog…</span>
-                            </Box>
-                        ) : props.defaultModel ? (
-                            <ComposerModelControl
-                                {...props.defaultModel}
-                                data-testid="happy-agent-settings-default-model"
-                                disabled={
-                                    props.defaultModel.disabled === true ||
-                                    props.unavailable !== undefined
-                                }
-                            />
-                        ) : null
-                    }
-                    description={
-                        props.newSessionStart === "lastStarted"
-                            ? "Follows the last session you started, on the account you last picked"
-                            : "Runs on the account you last picked in a chat"
-                    }
-                    label="Default model"
-                />
+                        <FormRow
+                            control={
+                                props.loading ? (
+                                    <Box className="happy-agent-settings__pending">
+                                        <Spinner size={16} />
+                                        <span>Reading the model catalog…</span>
+                                    </Box>
+                                ) : props.defaultModel ? (
+                                    <ComposerModelControl
+                                        {...props.defaultModel}
+                                        data-testid="happy-agent-settings-default-model"
+                                        disabled={
+                                            props.defaultModel.disabled === true ||
+                                            props.unavailable !== undefined
+                                        }
+                                    />
+                                ) : null
+                            }
+                            description={
+                                props.newSessionStart === "lastStarted"
+                                    ? "Follows the last session you started, on the account you last picked"
+                                    : "Runs on the account you last picked in a chat"
+                            }
+                            label="Default model"
+                        />
+                    </>
+                ) : null}
                 <FormRow
                     control={
                         <HappyAgentSessionControls
