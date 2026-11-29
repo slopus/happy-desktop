@@ -206,6 +206,15 @@ export function HappyAgentMembersSettings(props: HappyAgentMembersSettingsProps)
     const changeable = props.manage || props.manageTeams || props.owner;
     const pending = props.invites.filter((invite) => invite.status === "pending").length;
     const opened = members.find((member) => member.id === memberOpen);
+    // Someone who left, or was removed, while their dialog was open: it closes.
+    if (memberOpen !== undefined && opened === undefined) setMemberOpen(undefined);
+    // What the next invite gives, kept to what the reader may still give.
+    const grant: HappyAgentInviteGrantView = {
+        owner: props.owner && inviteGrant.owner,
+        teams: inviteGrant.teams.filter((id) =>
+            props.teams.some((team) => team.id === id && team.locked === undefined),
+        ),
+    };
     const count = `${String(members.length)} ${members.length === 1 ? "person" : "people"}`;
     return (
         <div className="happy-agent-members" ref={rootRef}>
@@ -283,7 +292,7 @@ export function HappyAgentMembersSettings(props: HappyAgentMembersSettingsProps)
                             ? {}
                             : { ownerLocked: opened.ownerLocked }
                         : { ownerLocked: "Only an owner gives or takes the owner flag." })}
-                    removable={props.manage}
+                    removable={props.manage && (props.owner || !opened.owner)}
                     standing={standingText(props.teams, opened)}
                     teams={
                         props.manageTeams
@@ -295,9 +304,9 @@ export function HappyAgentMembersSettings(props: HappyAgentMembersSettingsProps)
                     }
                 />
             ) : null}
-            {invitesOpen ? (
+            {invitesOpen && props.manage ? (
                 <HappyAgentInvitesDialog
-                    grant={inviteGrant}
+                    grant={grant}
                     inviteEmail={props.inviteEmail}
                     {...(props.inviteCreating ? { inviteCreating: props.inviteCreating } : {})}
                     {...(props.inviteNotice ? { inviteNotice: props.inviteNotice } : {})}
@@ -418,15 +427,20 @@ export interface HappyAgentMemberDialogProps {
  */
 export function HappyAgentMemberDialog(props: HappyAgentMemberDialogProps) {
     const member = props.member;
-    const [chosen, setChosen] = useState<readonly string[]>(member.teams);
-    const [owner, setOwner] = useState(member.owner);
-    const [removing, setRemoving] = useState(props.initialStep === "remove");
+    // Only what the reader changed is theirs; everything else follows the
+    // member as the server has them now, so a refresh never turns into a save.
+    const [teamsChosen, setTeamsChosen] = useState<readonly string[] | undefined>();
+    const [ownerChosen, setOwnerChosen] = useState<boolean | undefined>();
+    const [removeAsked, setRemoving] = useState(props.initialStep === "remove");
+    const chosen = teamsChosen ?? member.teams;
+    const owner = props.ownerLocked === undefined ? (ownerChosen ?? member.owner) : member.owner;
     const teamsLocked = props.teams.every((team) => team.locked !== undefined);
     const editable = props.ownerLocked === undefined || !teamsLocked;
-    const edited =
-        owner !== member.owner ||
-        chosen.length !== member.teams.length ||
-        chosen.some((id) => !member.teams.includes(id));
+    const teamsEdited =
+        chosen.length !== member.teams.length || chosen.some((id) => !member.teams.includes(id));
+    const edited = owner !== member.owner || teamsEdited;
+    // Confirming a removal the reader may no longer make goes back to the member.
+    const removing = removeAsked && props.removable;
     const avatar = (
         <Avatar
             initials={initialOf(member.name)}
@@ -442,6 +456,7 @@ export function HappyAgentMemberDialog(props: HappyAgentMemberDialogProps) {
                 footer={
                     removing ? (
                         <Button
+                            disabled={member.saving}
                             onClick={() => {
                                 props.onRemove();
                                 props.onClose();
@@ -461,7 +476,7 @@ export function HappyAgentMemberDialog(props: HappyAgentMemberDialogProps) {
                                 <Button
                                     disabled={!edited || member.saving}
                                     onClick={() => {
-                                        props.onSave(chosen, owner);
+                                        props.onSave(teamsEdited ? chosen : member.teams, owner);
                                         props.onClose();
                                     }}
                                 >
@@ -506,8 +521,8 @@ export function HappyAgentMemberDialog(props: HappyAgentMemberDialogProps) {
                         <HappyAgentTeamsChoiceFields
                             chosen={chosen}
                             disabled={member.saving}
-                            onChosenChange={setChosen}
-                            onOwnerChange={setOwner}
+                            onChosenChange={setTeamsChosen}
+                            onOwnerChange={setOwnerChosen}
                             owner={owner}
                             {...(props.ownerLocked === undefined
                                 ? {}
@@ -584,7 +599,16 @@ export type HappyAgentInvitesStep =
  * the same dialog.
  */
 export function HappyAgentInvitesDialog(props: HappyAgentInvitesDialogProps) {
-    const [step, setStep] = useState<HappyAgentInvitesStep>(props.initialStep ?? { kind: "list" });
+    const [chosenStep, setStep] = useState<HappyAgentInvitesStep>(
+        props.initialStep ?? { kind: "list" },
+    );
+    // An invite revoked, accepted or expired elsewhere while its revoke was
+    // being confirmed has nothing left to revoke: the dialog is back on its list.
+    const step: HappyAgentInvitesStep =
+        chosenStep.kind === "revoke" &&
+        props.invites.find((invite) => invite.id === chosenStep.inviteId)?.status !== "pending"
+            ? { kind: "list" }
+            : chosenStep;
     // Oldest first, so a new invite lands at the end and no pending row moves.
     const pending = props.invites.filter((invite) => invite.status === "pending").reverse();
     const past = props.invites.filter((invite) => invite.status !== "pending");

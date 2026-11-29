@@ -651,7 +651,7 @@
  * puts its button on a line of its own under the words, and every button is
  * a 44px touch target. Touch screens of any width get the same targets.
  */
-@container happy-agent-settings-content (max-width: 599px) {
+@media (max-width: 599px) {
     .happy-agent-zones__header {
         flex-wrap: wrap;
     }
@@ -664,6 +664,11 @@
     .happy-agent-zones__actions .happy-button,
     .happy-agent-zones__entry .happy-button {
         min-height: 44px;
+    }
+
+    .happy-agent-zones__swatch {
+        width: 44px;
+        height: 44px;
     }
 }
 

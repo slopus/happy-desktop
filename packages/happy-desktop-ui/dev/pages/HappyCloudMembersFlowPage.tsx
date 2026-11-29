@@ -250,6 +250,17 @@ export function HappyCloudMembersFlowPage() {
             summary="Settings › Members on a Happy Cloud server: one list of who is on the server, each person with their avatar, name and role, sorted by name. Tapping someone opens their owner flag, teams and removal in a dialog, for a reader who may change them, and their profile otherwise. Invites sit behind the Invites button, which counts the pending ones: one dialog invites by email or link, says what the newcomer joins as, and lists pending invites to resend or revoke and past ones with how each ended. Every screen is shown at the desktop window and at a phone's width, where each dialog is a sheet risen from the bottom."
             title="Happy Cloud members flow"
         >
+            <HappyCloudSettingsScreen
+                categoriesShown
+                category="members"
+                description="Who is on this server"
+                detail="on a phone, settings shows one pane at a time: the categories, and each page leads back to them"
+                number="00"
+                screen="00-categories"
+                title="Members"
+            >
+                <Members />
+            </HappyCloudSettingsScreen>
             <Screen
                 detail="the list, as an owner sees it: Invites counts three pending"
                 number="01"

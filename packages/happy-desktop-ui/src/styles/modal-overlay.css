@@ -21,11 +21,10 @@
     box-sizing: border-box;
     padding: 24px;
     background: var(--overlay-backdrop);
-    /* The window's size, which a card's narrow layout answers to (below). */
-    container: happy-modal-overlay / size;
 }
 
 .happy-modal-overlay[data-placement="top"] {
+    container-type: size;
     align-items: flex-start;
     padding: 0;
 }
@@ -130,15 +129,18 @@
 }
 
 /*
- * A window as narrow as a phone. A hosted Modal card is a sheet: as wide as the
+ * A page as narrow as a phone. A centred Modal card is a sheet: as wide as the
  * window, its top corners rounded and its other edges on the window's, risen
  * from the bottom with only a 24px strip of the dim above it at most. A card
  * as tall as its content stands on the bottom edge; a framed card, whose
  * content changes while it is open, takes the whole height so its header
- * never moves. Desktop windows never reach this width (760px minimum).
+ * never moves. It answers to the page's own width, never to the box an
+ * overlay is hosted in, and leaves the `top` and `fill` placements alone. The
+ * desktop window is at least 760px wide, so only page zoom past 125% brings a
+ * desktop window here.
  */
-@container happy-modal-overlay (max-width: 599px) {
-    .happy-modal-overlay > .happy-modal > .happy-modal__dialog {
+@media (max-width: 599px) {
+    .happy-modal-overlay:not([data-placement]) > .happy-modal > .happy-modal__dialog {
         /* Pinned to the window's bottom and side edges, outside the overlay's
            24px gutter, which the flex box it sits in cannot place it across. */
         position: absolute;
@@ -152,8 +154,10 @@
         border-radius: var(--happy-radius-shell) var(--happy-radius-shell) 0 0;
     }
 
-    .happy-modal-overlay > .happy-modal[data-frame] > .happy-modal__dialog,
-    .happy-modal-overlay > .happy-modal > .happy-modal__dialog[data-size="sheet"] {
+    .happy-modal-overlay:not([data-placement]) > .happy-modal[data-frame] > .happy-modal__dialog,
+    .happy-modal-overlay:not([data-placement])
+        > .happy-modal
+        > .happy-modal__dialog[data-size="sheet"] {
         top: 24px;
         height: auto;
         max-height: none;

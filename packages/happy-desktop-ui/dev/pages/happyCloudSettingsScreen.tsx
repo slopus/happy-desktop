@@ -12,9 +12,8 @@ export interface HappyCloudSettingsHeading {
 }
 
 /**
- * The window Happy opens at, and a phone. The phone shows the page alone,
- * without the category column, as a narrow screen shows one settings page at
- * a time.
+ * The window Happy opens at, and a phone. The phone shows one pane at a
+ * time: the page, whose header leads back to the categories, or that list.
  */
 export const HAPPY_CLOUD_SETTINGS_WINDOWS = [
     { width: 1100, height: 760 },
@@ -34,6 +33,8 @@ export function HappyCloudSettingsScreen(props: {
     readonly title: string;
     readonly description: string;
     readonly heading?: HappyCloudSettingsHeading;
+    /** On a phone, the list of categories instead of the page; the desktop is unchanged. */
+    readonly categoriesShown?: boolean;
     readonly children: ReactNode;
 }) {
     return HAPPY_CLOUD_SETTINGS_WINDOWS.map((window) => (
@@ -57,7 +58,12 @@ export function HappyCloudSettingsScreen(props: {
                 <HappyAgentSettingsShell
                     activeCategoryId={props.category}
                     categories={HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES}
-                    column={window.width < 600 ? "hidden" : "shown"}
+                    {...(window.width < 600
+                        ? {
+                              panes: "single" as const,
+                              defaultCategoriesShown: props.categoriesShown === true,
+                          }
+                        : {})}
                     description={props.heading?.description ?? props.description}
                     onCategorySelect={noop}
                     onClose={noop}

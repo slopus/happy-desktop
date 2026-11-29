@@ -32,6 +32,12 @@ export interface HappyAgentMember {
     readonly refusal?: UserError;
 }
 
+/** What one change to a member sets; a field left out stays as it is. */
+export interface HappyAgentMemberUpdate {
+    readonly teams?: readonly string[];
+    readonly owner?: boolean;
+}
+
 /** A member's profile photo, addressed by its content. */
 export interface HappyAgentMemberPhoto {
     readonly url: string;
@@ -152,10 +158,12 @@ export interface HappyAgentMembersSnapshot {
 export interface HappyAgentMembersStore {
     get(): HappyAgentMembersSnapshot;
     subscribe(listener: () => void): () => void;
-    /** Sets the custom teams someone is directly in, all at once. */
-    memberTeamsUpdate(memberId: string, teams: readonly string[]): void;
-    /** Gives or takes someone's owner flag; only an owner may, never from the last one. */
-    memberOwnerUpdate(memberId: string, owner: boolean): void;
+    /**
+     * Sets the custom teams someone is directly in, all at once, and gives or
+     * takes their owner flag (only an owner may, never from the last one):
+     * whichever of the two is given, one after the other as one change.
+     */
+    memberUpdate(memberId: string, update: HappyAgentMemberUpdate): void;
     memberRemove(memberId: string): void;
     inviteEmailUpdate(value: string): void;
     /** Emails an invite giving `grant` to the address typed in. */
@@ -187,6 +195,8 @@ export interface HappyAgentMembersStoreDeps {
 }
 
 const MEMBERS_POLL_INTERVAL_MS = 4_000;
+/** How long a read of everyone's photos stands before the next read asks again. */
+const PHOTOS_REFRESH_MS = 60_000;
 const NO_INVITES: readonly HappyAgentInvite[] = [];
 
 interface MembersRead {
@@ -194,7 +204,6 @@ interface MembersRead {
         readonly id: string;
         readonly userId: string | null;
         readonly name: string | null;
-        readonly photo: HappyAgentMemberPhoto | null;
         readonly teams: readonly string[];
         readonly owner: boolean;
         readonly joinedAt: number;
@@ -336,6 +345,12 @@ export function happyAgentMembersStoreCreate(
     /** Why each member's last change was refused. */
     const refusals = new Map<string, UserError>();
     let last: MembersRead | undefined;
+    /** Photos by user, kept across reads and through a failed one. */
+    const photos = new Map<string, HappyAgentMemberPhoto>();
+    /** The users whose photos have been asked for, and when everyone's last were. */
+    const photosAsked = new Set<string>();
+    let photosReadAt = 0;
+    let photosReading = false;
     let selfUserId: Promise<string | null> | undefined;
     let disposed = false;
     let reading = false;
@@ -352,7 +367,7 @@ export function happyAgentMembersStoreCreate(
                     id: member.id,
                     userId: member.userId,
                     name: member.name,
-                    photo: member.photo,
+                    photo: member.userId === null ? null : (photos.get(member.userId) ?? null),
                     teams: member.teams,
                     owner: member.owner,
                     joinedAt: member.joinedAt,
@@ -395,31 +410,34 @@ export function happyAgentMembersStoreCreate(
     };
 
     /**
-     * The photos of the people with these users, by user. `v0/users` names
-     * at most 100 people a request; a batch that fails leaves its people on
-     * their placeholders rather than failing the list.
+     * The photos of the people with these users, by user; `undefined` when
+     * any read failed, so the photos already known stand. `v0/users` names at
+     * most 100 people a request.
      */
     const photosRead = async (
         userIds: readonly string[],
-    ): Promise<ReadonlyMap<string, HappyAgentMemberPhoto>> => {
-        const batches = await Promise.all(
-            Array.from({ length: Math.ceil(userIds.length / 100) }, (_, index) =>
-                deps
-                    .request(
+    ): Promise<ReadonlyMap<string, HappyAgentMemberPhoto> | undefined> => {
+        let batches: unknown[];
+        try {
+            batches = await Promise.all(
+                Array.from({ length: Math.ceil(userIds.length / 100) }, (_, index) =>
+                    deps.request(
                         "GET",
                         `v0/users?ids=${userIds
                             .slice(index * 100, index * 100 + 100)
                             .map(encodeURIComponent)
                             .join(",")}`,
-                    )
-                    .catch(() => undefined),
-            ),
-        );
-        const photos = new Map<string, HappyAgentMemberPhoto>();
+                    ),
+                ),
+            );
+        } catch {
+            return undefined;
+        }
+        const read = new Map<string, HappyAgentMemberPhoto>();
         for (const user of batches.flatMap((answer) => listOf(answer, "users"))) {
             const photo = recordOf(user.photo);
             if (typeof user.id !== "string" || typeof photo?.thumbhash !== "string") continue;
-            photos.set(user.id, {
+            read.set(user.id, {
                 url: happyAgentImageUrl(
                     deps.endpoint,
                     `/v0/users/${encodeURIComponent(user.id)}/photo`,
@@ -428,7 +446,36 @@ export function happyAgentMembersStoreCreate(
                 thumbhash: photo.thumbhash,
             });
         }
-        return photos;
+        return read;
+    };
+
+    /**
+     * Reads the photos the list doesn't hold yet, and everyone's once the last
+     * read of them is a minute old, apart from the list itself: a slow or
+     * failed read never holds the members back, and a failed one keeps the
+     * photos already known.
+     */
+    const photosRefresh = (read: MembersRead): void => {
+        if (photosReading || disposed) return;
+        const userIds = read.members.flatMap((member) =>
+            member.userId === null ? [] : [member.userId],
+        );
+        const stale = Date.now() - photosReadAt >= PHOTOS_REFRESH_MS;
+        const asked = stale ? userIds : userIds.filter((id) => !photosAsked.has(id));
+        if (asked.length === 0) return;
+        photosReading = true;
+        void photosRead(asked).then((answered) => {
+            photosReading = false;
+            if (disposed || answered === undefined) return;
+            if (stale) photosReadAt = Date.now();
+            for (const id of asked) {
+                photosAsked.add(id);
+                const photo = answered.get(id);
+                if (photo) photos.set(id, photo);
+                else photos.delete(id);
+            }
+            publish();
+        });
     };
 
     const fetchAll = async (): Promise<MembersRead> => {
@@ -447,14 +494,7 @@ export function happyAgentMembersStoreCreate(
         const granted = stringsOf(answer?.granted);
         const manage = owner || granted.includes("members.manage");
         const listed = listOf(members, "members");
-        const [invites, photos] = await Promise.all([
-            manage ? deps.request("GET", "v0/invites") : undefined,
-            photosRead(
-                listed.flatMap((member) =>
-                    typeof member.userId === "string" ? [member.userId] : [],
-                ),
-            ),
-        ]);
+        const invites = manage ? await deps.request("GET", "v0/invites") : undefined;
         return {
             owner,
             granted,
@@ -465,8 +505,6 @@ export function happyAgentMembersStoreCreate(
                 id: String(member.accountId),
                 userId: typeof member.userId === "string" ? member.userId : null,
                 name: typeof member.name === "string" ? member.name : null,
-                photo:
-                    typeof member.userId === "string" ? (photos.get(member.userId) ?? null) : null,
                 ...grantOf(member),
                 joinedAt: timeOf(member.joinedAt),
             })),
@@ -504,6 +542,7 @@ export function happyAgentMembersStoreCreate(
                 if (disposed) return;
                 last = read;
                 publish();
+                photosRefresh(read);
                 schedule();
             },
             (error: unknown) => {
@@ -652,20 +691,30 @@ export function happyAgentMembersStoreCreate(
                 if (listeners.size === 0) timerCancel();
             };
         },
-        memberTeamsUpdate(memberId, teams) {
-            change(memberId, () =>
-                deps.request("PUT", `v0/members/${encodeURIComponent(memberId)}/teams`, {
-                    teams,
-                    mutationId: crypto.randomUUID(),
-                }),
-            );
-        },
-        memberOwnerUpdate(memberId, owner) {
-            change(memberId, () =>
-                deps.request("PATCH", `v0/members/${encodeURIComponent(memberId)}`, {
-                    owner,
-                    mutationId: crypto.randomUUID(),
-                }),
+        memberUpdate(memberId, update) {
+            if (update.teams === undefined && update.owner === undefined) return;
+            const path = `v0/members/${encodeURIComponent(memberId)}`;
+            change(
+                memberId,
+                async () => {
+                    if (update.teams !== undefined)
+                        await deps.request("PUT", `${path}/teams`, {
+                            teams: update.teams,
+                            mutationId: crypto.randomUUID(),
+                        });
+                    if (update.owner !== undefined)
+                        await deps.request("PATCH", path, {
+                            owner: update.owner,
+                            mutationId: crypto.randomUUID(),
+                        });
+                },
+                (error) => {
+                    // The teams may have gone through before the owner flag was
+                    // refused, so the list is read again either way.
+                    refusals.set(memberId, happyCloudTeamRefusal(error));
+                    publish();
+                    reread();
+                },
             );
         },
         memberRemove(memberId) {
@@ -767,8 +816,7 @@ const INERT_SNAPSHOT: HappyAgentMembersSnapshot = {
 export const happyAgentMembersStoreNoop: HappyAgentMembersStore = {
     get: () => INERT_SNAPSHOT,
     subscribe: () => () => undefined,
-    memberTeamsUpdate: () => undefined,
-    memberOwnerUpdate: () => undefined,
+    memberUpdate: () => undefined,
     memberRemove: () => undefined,
     inviteEmailUpdate: () => undefined,
     inviteEmailCreate: () => undefined,

@@ -133,8 +133,6 @@
     max-width: var(--happy-content-measure);
     margin-inline: auto;
     padding: 8px var(--happy-content-gutter) 48px;
-    /* The column's width, which a page's narrow layout answers to. */
-    container: happy-agent-settings-content / inline-size;
 }
 
 .happy-agent-settings__section {
@@ -784,7 +782,6 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-    container: happy-agent-members / inline-size;
 }
 
 /* The section's words, and the Invites button level with them at its end. */
@@ -806,6 +803,16 @@
 .happy-agent-members__list {
     display: flex;
     flex-direction: column;
+}
+
+/* The avatar sits 12px from the card's edge on every side it meets. */
+.happy-agent-members .happy-agent-settings__group {
+    padding-inline: 12px;
+}
+
+.happy-agent-members__list > .happy-agent-members__row {
+    min-height: 60px;
+    padding-block: 12px;
 }
 
 /* One person, or one invite: a 56px row whose whole width is the control when
@@ -1046,25 +1053,32 @@ button.happy-agent-members__row:focus-visible {
     }
 }
 
-@container happy-modal-overlay (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) {
+    .happy-agent-members .happy-button,
     .happy-agent-invites .happy-button,
     .happy-agent-members__dialog .happy-button,
     .happy-modal__footer .happy-button {
         min-height: 44px;
     }
-}
 
-@container happy-agent-members (max-width: 599px) {
-    .happy-agent-members .happy-button {
-        min-height: 44px;
+    /*
+     * The small controls keep how they look and take a 44px hit box around
+     * it: a dialog's close and back, a switch, and Copy link.
+     */
+    .happy-modal__header .happy-button[data-icon-only],
+    .happy-agent-zones__form .happy-switch,
+    .happy-agent-zones__entry .happy-switch,
+    .happy-agent-members__notice .happy-copy-button {
+        position: relative;
     }
-}
 
-@media (pointer: coarse) {
-    .happy-agent-members .happy-button,
-    .happy-agent-invites .happy-button,
-    .happy-agent-members__dialog .happy-button {
-        min-height: 44px;
+    .happy-modal__header .happy-button[data-icon-only]::after,
+    .happy-agent-zones__form .happy-switch::after,
+    .happy-agent-zones__entry .happy-switch::after,
+    .happy-agent-members__notice .happy-copy-button::after {
+        position: absolute;
+        inset: min(0px, calc((100% - 44px) / 2));
+        content: "";
     }
 }
 
@@ -2446,4 +2460,10 @@ button.happy-agent-members__row:focus-visible {
     background: var(--groupped-background);
     color: var(--text);
     font-family: var(--happy-font-ui);
+}
+
+/* The categories, as a phone shows them: the column takes the whole pane. */
+.happy-agent-settings__page[data-pane="categories"] > .happy-sidebar {
+    flex: 1 1 auto;
+    width: 100%;
 }

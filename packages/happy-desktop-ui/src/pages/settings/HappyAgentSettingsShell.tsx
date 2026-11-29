@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { APP_SHELL_SIDEBAR_DEFAULT_WIDTH, AppShell } from "../../AppShell";
 import { Box } from "../../Box";
 import { Icon, type IconName } from "../../Icon";
@@ -43,12 +43,16 @@ export type HappyAgentSettingsShellProps = {
     onBack?: () => void;
     title: string;
     /**
-     * `hidden` draws the open category's page alone, without the category
-     * column beside it, as a phone-sized screen shows one settings page at a
-     * time and reaches the categories from a page of their own. Absent shows
-     * the column.
+     * `single` shows one pane at a time, as a phone does: the open category's
+     * page, whose header leads back to the list of categories, or that list.
+     * `auto`, the default, is `single` on a page narrower than 600px without
+     * native window controls, as a phone's browser shows it, and the two panes
+     * side by side otherwise. The desktop window keeps both panes at any zoom,
+     * since its traffic lights need the column's lane.
      */
-    column?: "shown" | "hidden";
+    panes?: "auto" | "single";
+    /** In a single pane, whether the list of categories shows first. */
+    defaultCategoriesShown?: boolean;
     /** Native macOS window chrome, matching the workspace shell it replaces. */
     windowControls?: boolean;
     windowFullScreen?: boolean;
@@ -70,22 +74,40 @@ export type HappyAgentSettingsShellProps = {
  * as the workspace's own toggle and clear of the native traffic lights.
  */
 export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
+    const narrow = useSyncExternalStore(narrowSubscribe, narrowRead, narrowServer);
+    const single = props.panes === "single" || (narrow && props.windowControls !== true);
+    const [categoriesShown, setCategoriesShown] = useState(props.defaultCategoriesShown ?? false);
+    // A single pane leads back to the categories from a category's own page.
+    const back = props.onBack ?? (single ? (): void => setCategoriesShown(true) : undefined);
+    const backLabel = props.onBack ? `Back to ${categoryLabel(props)}` : "Back to settings";
+    const sidebar = (
+        <Sidebar
+            activeItemId={props.activeCategoryId}
+            onBack={props.onClose}
+            onItemSelect={(id) => {
+                setCategoriesShown(false);
+                props.onCategorySelect(id);
+            }}
+            sections={categorySections(props.categories)}
+            title="Settings"
+        />
+    );
     const page = (
         <>
             <PanelHeader className="happy-agent-settings__header">
-                {props.onBack ? (
+                {back ? (
                     <button
-                        aria-label={`Back to ${categoryLabel(props)}`}
+                        aria-label={backLabel}
                         className="happy-agent-settings__back"
                         data-happy-desktop-ui="happy-agent-settings-back"
-                        onClick={props.onBack}
+                        onClick={back}
                         type="button"
                     >
                         <Icon name="chevron-right" size={16} />
                     </button>
                 ) : null}
                 <Box className="happy-agent-settings__heading">
-                    {props.onBack ? null : (
+                    {back ? null : (
                         <IconTile
                             className="happy-agent-settings__heading-tile"
                             icon={activeCategory(props)?.icon ?? "settings"}
@@ -127,13 +149,14 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
             )}
         </>
     );
-    if (props.column === "hidden")
+    if (single)
         return (
             <Box
                 className="happy-agent-settings__page"
                 data-happy-desktop-ui="happy-agent-settings-page"
+                data-pane={categoriesShown ? "categories" : "page"}
             >
-                {page}
+                {categoriesShown ? sidebar : page}
             </Box>
         );
     return (
@@ -143,19 +166,28 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
             windowTrafficLights={props.windowTrafficLights}
             connectionRail={props.connectionRail}
             sidebarDefaultWidth={props.sidebarWidth ?? APP_SHELL_SIDEBAR_DEFAULT_WIDTH}
-            sidebar={
-                <Sidebar
-                    activeItemId={props.activeCategoryId}
-                    onBack={props.onClose}
-                    onItemSelect={props.onCategorySelect}
-                    sections={categorySections(props.categories)}
-                    title="Settings"
-                />
-            }
+            sidebar={sidebar}
         >
             {page}
         </AppShell>
     );
+}
+
+/** A page as narrow as a phone, where settings shows one pane at a time. */
+const NARROW_QUERY = "(max-width: 599px)";
+
+function narrowSubscribe(changed: () => void): () => void {
+    const query = window.matchMedia(NARROW_QUERY);
+    query.addEventListener("change", changed);
+    return () => query.removeEventListener("change", changed);
+}
+
+function narrowRead(): boolean {
+    return window.matchMedia(NARROW_QUERY).matches;
+}
+
+function narrowServer(): boolean {
+    return false;
 }
 
 /**
