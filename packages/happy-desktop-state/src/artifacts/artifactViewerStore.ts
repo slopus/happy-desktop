@@ -565,6 +565,8 @@ export function happyAgentArtifactViewerStoreCreate(
                         artifactId: id,
                         version: number,
                         origin: version.createdBy.kind === "agent",
+                        originAgentId:
+                            version.createdBy.kind === "agent" ? version.createdBy.agentId : null,
                     },
                     render: new TextDecoder().decode(data),
                     files: new Map(

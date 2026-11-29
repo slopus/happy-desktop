@@ -1,3 +1,4 @@
+import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
 import { happyAgentPreviewResultRead } from "../happyAgent/happyAgentPreviewsStore.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
 import { gitSnapshotProject, type GitSnapshotState } from "./gitSnapshotState.js";
@@ -1836,6 +1837,10 @@ function messageElementsProject(
         const senderAgent = senderAgentOf(message, reader);
         const files = userMessageFiles(message);
         const text = messageText(message);
+        // The server's own metadata, read once here into its typed shape.
+        const genUiAction = happyAgentGenUiActionResultRead(
+            (message.metadata as Readonly<Record<string, unknown>>).genUiAction,
+        );
         return [
             {
                 ...base,
@@ -1855,6 +1860,7 @@ function messageElementsProject(
                           profile: reader.userProfiles?.get(message.metadata.userId),
                       }),
                 ...(senderAgent === undefined ? {} : { senderAgent }),
+                ...(genUiAction === undefined ? {} : { genUiAction }),
                 delivery:
                     message.status === "pending" && message.delivery === "steer"
                         ? "pending_steering"

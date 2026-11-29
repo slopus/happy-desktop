@@ -3,7 +3,12 @@ import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import { HappyCloudRequestRefusal } from "./happyAgentProviderCredentials.js";
 import { happyAgentGenUiClusterActionsCreate } from "./happyAgentGenUiActions.js";
 
-const source = { artifactId: "card" as HappyAgentArtifactId, version: 3, origin: true };
+const source = {
+    artifactId: "card" as HappyAgentArtifactId,
+    version: 3,
+    origin: true,
+    originAgentId: null,
+};
 const REQUEST_FILE = "v0/artifacts/card/versions/3/files/secret-request.json";
 const ACTIONS = "v0/artifacts/card/versions/3/actions";
 

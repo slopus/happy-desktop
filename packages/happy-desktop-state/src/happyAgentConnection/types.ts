@@ -1,4 +1,8 @@
 import type {
+    HappyAgentGenUiActionResult,
+    HappyAgentGenUiConversationActions,
+} from "../happyAgent/happyAgentGenUiActionResult.js";
+import type {
     Agent,
     AgentRetrying,
     Bot,
@@ -183,6 +187,8 @@ export interface UserMessageElement extends BaseChatElement {
     /** Files uploaded to Happy Cloud and named by this message, by attachment ID. */
     files?: readonly UserMessageFile[];
     source?: "notification";
+    /** The Gen UI action this message tells the agent about, when the server delivered one. */
+    genUiAction?: HappyAgentGenUiActionResult;
     /**
      * The agent that put this message in the user slot, when one did, and where
      * it stands relative to the agent whose transcript this is. Happy Agent
@@ -1294,6 +1300,22 @@ export interface HappyAgentConnection {
      * when it refused it. Ask in the same call stack the send started in.
      */
     sendAcceptanceWait(mutationId: MutationId): Promise<void>;
+    /**
+     * Shows a pending message the server is about to deliver under `id` in a
+     * conversation being read; its message replaces it. Sends nothing; false
+     * when nobody reads that conversation.
+     */
+    messageEchoAdd(
+        sessionId: string,
+        message: { readonly id: string; readonly text: string; readonly genUiAction: unknown },
+    ): boolean;
+    /** Takes back an echo the server has not replaced. */
+    messageEchoRemove(sessionId: string, id: string): void;
+    /** The Gen UI actions the loaded messages (echoes included) of each conversation being read tell. */
+    readonly genUiActions: {
+        get(): HappyAgentGenUiConversationActions;
+        subscribe(listener: () => void): () => void;
+    };
     /** Invokes one slash command under the session's current composer selection. */
     invokeSlashCommand(sessionId: string, name: string, argumentsValue?: string): MutationId;
     stopBackgroundProcess(sessionId: string, projectedProcessId: number): MutationId;

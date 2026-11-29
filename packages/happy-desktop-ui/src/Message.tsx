@@ -184,6 +184,8 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     body: string | MessageSegment[];
     /** Format of a string body. Human messages use plain text. */
     bodyFormat?: MessageBodyFormat;
+    /** A mark in its own column before a plain body; the row model takes its width from the measure. */
+    bodyLeading?: ReactNode;
     /** Modeled preview geometry for a submitted human message. */
     bodyFold?: {
         readonly previewHeight: number;
@@ -386,6 +388,7 @@ export function Message(props: MessageProps) {
         "body",
         "bodyFormat",
         "bodyFold",
+        "bodyLeading",
         "children",
         "className",
         "compact",
@@ -562,6 +565,16 @@ export function Message(props: MessageProps) {
     const inlineIncomingHoverMeta = showIncomingIdentity()
         ? null
         : renderIncomingHoverMeta("inline");
+    const leading = plainBody() ? local.bodyLeading : undefined;
+    const withLeading = (text: ReactNode) =>
+        leading ? (
+            <>
+                <span className="happy-message__body-leading">{leading}</span>
+                <span className="happy-message__body-text">{text}</span>
+            </>
+        ) : (
+            text
+        );
     const bodyNode =
         !local.body &&
         local.emptyText === undefined &&
@@ -588,11 +601,18 @@ export function Message(props: MessageProps) {
                         : undefined
                 }
                 data-happy-desktop-ui="message-body"
+                data-leading={leading ? "" : undefined}
                 ref={body}
             >
                 {ownAutomatedLine}
                 {typeof local.body === "string" && plainBody()
-                    ? renderMessagePlainText(local.body, inlineIncomingHoverMeta, local.references)
+                    ? withLeading(
+                          renderMessagePlainText(
+                              local.body,
+                              inlineIncomingHoverMeta,
+                              local.references,
+                          ),
+                      )
                     : typeof local.body === "string"
                       ? renderMessageMarkdown(
                             local.body,

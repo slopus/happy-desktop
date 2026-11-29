@@ -1,0 +1,300 @@
+import { createStore } from "zustand/vanilla";
+import type { HappyAgentConnection } from "../happyAgentConnection/types.js";
+import { UserError } from "../types.js";
+import { cuid2Create } from "../utils/cuid2Create.js";
+import {
+    happyAgentGenUiActionResultRead,
+    type HappyAgentGenUiActionResult as Result,
+    type HappyAgentGenUiConversationActions,
+} from "./happyAgentGenUiActionResult.js";
+import type { HappyAgentGenUiSource } from "./happyAgentGenUiActions.js";
+import {
+    happyAgentPluginsStoreNone,
+    type HappyAgentPluginsSnapshot,
+    type HappyAgentPluginsStore,
+} from "./happyAgentPluginsStore.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "./happyAgentProviderCredentials.js";
+
+/** This window's submissions in flight with no echo to show them, and its refusals. */
+export type HappyAgentGenUiLocalResults = ReadonlyMap<string, Result>;
+
+/**
+ * An element's state, by element key, for one artifact version: the newest by
+ * `at` of the actions the loaded messages of its origin conversation tell
+ * (pending echoes included) and of `local`. An unknown outcome unmarks.
+ */
+export function happyAgentGenUiElementStates(
+    source: Pick<HappyAgentGenUiSource, "artifactId" | "version" | "originAgentId">,
+    told: HappyAgentGenUiConversationActions,
+    local: HappyAgentGenUiLocalResults,
+): ReadonlyMap<string, Result> {
+    const newest = new Map<string, Result>();
+    const conversation = (source.originAgentId && told.get(source.originAgentId)) || [];
+    for (const result of [...conversation, ...local.values()]) {
+        if (result.artifactId !== source.artifactId || result.version !== source.version) continue;
+        const held = newest.get(result.element);
+        if (!held || result.at > held.at) newest.set(result.element, result);
+    }
+    for (const [element, result] of newest)
+        if (result.outcome.type === "unknown") newest.delete(element);
+    return newest;
+}
+
+/**
+ * Submits plugin and secret elements to their version's actions route. Each
+ * shows at once as an echo in the origin agent's conversation where it is
+ * read, else as a local entry. A plugin is submitted once after a tap, when
+ * its page first shows an active installation of it.
+ */
+export interface HappyAgentGenUiActionResultsStore {
+    get(): HappyAgentGenUiLocalResults;
+    subscribe(listener: () => void): () => void;
+    readonly conversations: HappyAgentConnection["genUiActions"];
+    pluginSetupWatch(source: HappyAgentGenUiSource, element: string, pluginId: string): void;
+    pluginPageShow(pluginId: string): void;
+    pluginPageHide(pluginId: string): void;
+    /** Saves a secret form, answering the server's answer; saving again after a lost one repeats it. */
+    secretSubmit(
+        source: HappyAgentGenUiSource,
+        element: string,
+        submission: { readonly id: string; readonly messageId: string },
+        title: string,
+        secret: unknown,
+    ): Promise<unknown>;
+    [Symbol.dispose](): void;
+}
+
+interface Submission {
+    readonly source: HappyAgentGenUiSource;
+    readonly element: string;
+    readonly kind: Result["kind"];
+    title: string;
+    readonly id: string;
+    readonly messageId: string;
+    shown: boolean;
+    /** The agent whose conversation shows the echo. */
+    echo?: string;
+}
+
+interface Watch extends Submission {
+    readonly pluginId: string;
+    sending: boolean;
+    failures: number;
+    retry?: ReturnType<typeof setTimeout>;
+    /** The installations last sent on: only a change is looked at again. */
+    sentWith?: HappyAgentPluginsSnapshot["installations"];
+}
+
+const record = (value: unknown) =>
+    typeof value === "object" && value !== null ? (value as Record<string, unknown>) : undefined;
+const retriable = (error: unknown): boolean =>
+    error instanceof HappyCloudRequestRefusal
+        ? error.status >= 500
+        : error instanceof UserError && error.code === "offline";
+const notSetUp = (error: unknown): boolean =>
+    error instanceof HappyCloudRequestRefusal && error.code === "not_set_up";
+
+export function happyAgentGenUiActionResultsStoreCreate(deps: {
+    readonly request: HappyCloudRequest;
+    readonly plugins?: HappyAgentPluginsStore;
+    readonly connection: Pick<
+        HappyAgentConnection,
+        "messageEchoAdd" | "messageEchoRemove" | "team" | "genUiActions"
+    >;
+    readonly now?: () => number;
+}): HappyAgentGenUiActionResultsStore {
+    const { connection, now = Date.now } = deps;
+    const plugins = deps.plugins ?? happyAgentPluginsStoreNone;
+    const store = createStore<HappyAgentGenUiLocalResults>()(() => new Map());
+    const idCreate = cuid2Create(now);
+    const watches = new Map<string, Watch>();
+    const pages = new Map<string, number>();
+    const unanswered = new Map<string, Submission>();
+    let unfollow: (() => void) | undefined;
+    let disposed = false;
+
+    const keyOf = (source: HappyAgentGenUiSource, element: string) =>
+        `${source.artifactId}@${String(source.version)}#${element}`;
+    const localSet = (sub: Submission, outcome?: Result["outcome"]): void => {
+        const key = keyOf(sub.source, sub.element);
+        if (!outcome && !store.getState().has(key)) return;
+        const next = new Map(store.getState());
+        if (outcome) next.set(key, resultOf(sub, outcome));
+        else next.delete(key);
+        store.setState(next, true);
+    };
+    const resultOf = (sub: Submission, outcome: Result["outcome"]): Result => ({
+        artifactId: sub.source.artifactId,
+        version: sub.source.version,
+        element: sub.element,
+        kind: sub.kind,
+        title: sub.title,
+        userId: connection.team().viewerId ?? "",
+        at: now(),
+        messageId: outcome.type === "success" ? sub.messageId : null,
+        outcome,
+    });
+    const unshow = (sub: Submission): void => {
+        if (sub.echo !== undefined) connection.messageEchoRemove(sub.echo, sub.messageId);
+        sub.echo = undefined;
+        sub.shown = false;
+        localSet(sub);
+    };
+
+    /**
+     * Posts a submission, showing it first. Taken, its state is the
+     * conversation's message, and an echo not answered under its ID is taken
+     * back; refused, it fails locally; `not_set_up` clears it; a network
+     * failure or 5xx keeps it for a retry under the same IDs.
+     */
+    const send = async (sub: Submission, body: object): Promise<unknown> => {
+        if (!sub.shown) {
+            sub.shown = true;
+            const genUiAction = resultOf(sub, { type: "success" });
+            const text = `${sub.title} is ${sub.kind === "plugin" ? "set up" : "saved"}.`;
+            const agentId = sub.source.originAgentId;
+            if (
+                agentId &&
+                connection.messageEchoAdd(agentId, { id: sub.messageId, text, genUiAction })
+            )
+                sub.echo = agentId;
+            localSet(sub, sub.echo ? undefined : { type: "success" });
+        }
+        const { artifactId, version } = sub.source;
+        const path = `v0/artifacts/${encodeURIComponent(artifactId)}/versions/${String(version)}/actions`;
+        const { id, element, messageId } = sub;
+        try {
+            const answer = await deps.request("POST", path, { id, element, messageId, ...body });
+            if (disposed) return answer;
+            const result = happyAgentGenUiActionResultRead(record(answer)?.action);
+            if (result?.messageId !== messageId) unshow(sub);
+            sub.echo = undefined;
+            localSet(sub);
+            return answer;
+        } catch (error) {
+            if (disposed || retriable(error)) throw error;
+            unshow(sub);
+            const message = error instanceof Error ? error.message : undefined;
+            const code = error instanceof UserError && error.code ? error.code : "refused";
+            if (!notSetUp(error))
+                localSet(sub, { type: "failure", code, ...(message ? { message } : {}) });
+            throw error;
+        }
+    };
+
+    const watchEnd = (key: string, watch: Watch): void => {
+        if (watch.retry !== undefined) clearTimeout(watch.retry);
+        if (watches.get(key) === watch) watches.delete(key);
+        if (watches.size > 0) return;
+        unfollow?.();
+        unfollow = undefined;
+    };
+    const watchCheck = (key: string, watch: Watch): void => {
+        const { installations } = plugins.get();
+        if (
+            watch.sending ||
+            watch.retry !== undefined ||
+            !pages.has(watch.pluginId) ||
+            installations === watch.sentWith ||
+            !installations.some((i) => i.pluginId === watch.pluginId && i.status === "active")
+        )
+            return;
+        watch.sending = true;
+        watch.sentWith = installations;
+        if (!watch.shown)
+            watch.title =
+                plugins.get().plugins.find((p) => p.id === watch.pluginId)?.name ?? watch.pluginId;
+        const retry = () => {
+            watch.retry = watch.sentWith = undefined;
+            watchCheck(key, watch);
+        };
+        send(watch, {}).then(
+            () => watchEnd(key, watch),
+            (error: unknown) => {
+                watch.sending = false;
+                if (disposed || watches.get(key) !== watch) return;
+                if (notSetUp(error) && pages.has(watch.pluginId)) watchCheck(key, watch);
+                else if (!retriable(error)) watchEnd(key, watch);
+                else
+                    watch.retry = setTimeout(
+                        retry,
+                        Math.min(30_000, 1_000 * 2 ** watch.failures++),
+                    );
+            },
+        );
+    };
+    const watchAll = (pluginId?: string): void => {
+        for (const [key, watch] of watches)
+            if (pluginId === undefined || watch.pluginId === pluginId) watchCheck(key, watch);
+    };
+
+    return {
+        get: () => store.getState(),
+        subscribe: (listener) => store.subscribe(listener),
+        conversations: connection.genUiActions,
+        pluginSetupWatch(source, element, pluginId) {
+            if (disposed || !source.origin) return;
+            const key = keyOf(source, element);
+            const watch: Watch = watches.get(key) ?? {
+                source,
+                element,
+                pluginId,
+                kind: "plugin",
+                title: pluginId,
+                id: idCreate(),
+                messageId: idCreate(),
+                shown: false,
+                sending: false,
+                failures: 0,
+            };
+            watches.set(key, watch);
+            unfollow ??= plugins.subscribe(() => watchAll());
+            watchCheck(key, watch);
+        },
+        pluginPageShow(pluginId) {
+            pages.set(pluginId, (pages.get(pluginId) ?? 0) + 1);
+            watchAll(pluginId);
+        },
+        pluginPageHide(pluginId) {
+            const shown = (pages.get(pluginId) ?? 0) - 1;
+            if (shown > 0) return void pages.set(pluginId, shown);
+            pages.delete(pluginId);
+            // A page detached and attached again in one commit has not closed;
+            // a closed one ends the taps still waiting for it.
+            queueMicrotask(() => {
+                if (pages.has(pluginId)) return;
+                for (const [key, watch] of watches)
+                    if (watch.pluginId === pluginId && !watch.sending && watch.retry === undefined)
+                        watchEnd(key, watch);
+            });
+        },
+        async secretSubmit(source, element, opened, title, secret) {
+            if (disposed) throw new UserError("This Happy Cloud connection is closed.");
+            const key = keyOf(source, element);
+            const sub: Submission = unanswered.get(key) ?? {
+                source,
+                element,
+                kind: "cluster_secret",
+                title,
+                ...opened,
+                shown: false,
+            };
+            unanswered.set(key, sub);
+            try {
+                const answer = await send(sub, { secret, grant: true });
+                unanswered.delete(key);
+                return answer;
+            } catch (error) {
+                if (!retriable(error)) unanswered.delete(key);
+                throw error;
+            }
+        },
+        [Symbol.dispose]() {
+            disposed = true;
+            for (const [key, watch] of watches) watchEnd(key, watch);
+        },
+    };
+}

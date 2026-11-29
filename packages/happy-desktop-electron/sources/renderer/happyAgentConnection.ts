@@ -205,6 +205,9 @@ export interface HappyAgentSession {
         | undefined;
     readonly plugins: () => import("happy-desktop-state").HappyAgentPluginsStore | undefined;
     readonly genUiActions: () => import("happy-desktop-state").HappyAgentGenUiActions | undefined;
+    readonly genUiActionResults: () =>
+        | import("happy-desktop-state").HappyAgentGenUiActionResultsStore
+        | undefined;
     readonly dailyUsage: () => import("happy-desktop-state").HappyAgentDailyUsageStore | undefined;
     readonly cloudProviders: () =>
         | import("happy-desktop-state").HappyAgentCloudProvidersStore
@@ -807,6 +810,7 @@ export function happyAgentConnectionOpen(input: {
                     payments: () => client.payments(),
                     plugins: () => client.plugins(),
                     genUiActions: () => client.genUiActions(),
+                    genUiActionResults: () => client.genUiActionResults(),
                     dailyUsage: () => client.dailyUsage(),
                     members: () => client.members(),
                     userProfile: (userId) => client.userProfile(userId),

@@ -34,6 +34,9 @@ import {
     type GptLiveVoiceFocus,
     type HappyAgentSidebarProject,
     type HappyShareLinkRole,
+    happyAgentGenUiElementStates,
+    type HappyAgentGenUiActionResultsStore,
+    type HappyAgentGenUiSource,
 } from "happy-desktop-state";
 import { AppGptLiveCallBar, AppGptLivePhone } from "./gptLive/AppGptLivePhone";
 import { artifactBesideOpen } from "./artifactOpen";
@@ -372,6 +375,7 @@ import {
     happyAgentComposerModelUsageWatch,
     sidebarReorderMove,
     type GenUiClusterSecretHost,
+    type GenUiPluginHost,
     type GenUiSecretHost,
     type IconName,
     type MenuItem,
@@ -836,6 +840,10 @@ export interface AppHappyAgentSession {
     ) => import("happy-desktop-state").HappyAgentCheckoutsStore | undefined;
     /** The Gen UI actions a Happy Cloud server runs, such as secret forms; absent or undefined elsewhere. */
     readonly genUiActions?: () => import("happy-desktop-state").HappyAgentGenUiActions | undefined;
+    /** Submits Gen UI plugin and secret results on Happy Cloud; absent or undefined elsewhere. */
+    readonly genUiActionResults?: () =>
+        | import("happy-desktop-state").HappyAgentGenUiActionResultsStore
+        | undefined;
     /** Settings › Administration, on a Happy Cloud server; absent or undefined elsewhere. */
     readonly onboardingSettings?: () =>
         | import("happy-desktop-state").HappyAgentOnboardingSettingsStore
@@ -5374,6 +5382,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // A `plugin` button and the secret forms are offered only where the
     // machine's health says it serves them, known from when it connected.
     const genUiActions = active?.session?.genUiActions?.();
+    const genUiActionResults = active?.session?.genUiActionResults?.();
     const genUiMachine: GenUiMachineHost = active
         ? {
               ...(props.onPluginOpen && active.session?.plugins?.()
@@ -5381,6 +5390,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         pluginOpen: (pluginId: string) => props.onPluginOpen?.(pluginId),
                     }
                   : {}),
+              ...(genUiActionResults ? { results: genUiActionResults } : {}),
               ...(genUiActions ? genUiSecretHostsCreate(genUiActions) : {}),
           }
         : {};
@@ -7185,6 +7195,8 @@ function HappyAgentTodoSurface(props: { store: HappyAgentTodoListStore; focusOnT
  */
 interface GenUiMachineHost {
     readonly pluginOpen?: (pluginId: string) => void;
+    /** Submits plugin taps and secret saves; absent, a tap only opens the page. */
+    readonly results?: HappyAgentGenUiActionResultsStore;
     readonly secrets?: GenUiSecretHost;
     readonly clusterSecrets?: GenUiClusterSecretHost;
 }
@@ -7262,9 +7274,40 @@ function artifactEditorOf(
     }
 }
 
+const GEN_UI_NONE_MAP = new Map<string, never>();
+const GEN_UI_NONE = { get: () => GEN_UI_NONE_MAP, subscribe: () => () => undefined };
+
+/**
+ * The machine's Gen UI reach for one surface. A `plugin` tap opens its page and
+ * starts watching for its setup; an element's state is joined from the loaded
+ * messages of its version's origin conversation and this window's submissions.
+ */
+function useGenUiMachine() {
+    const { results: resultsStore, ...machine } = use(GenUiMachineContext);
+    const store = resultsStore ?? GEN_UI_NONE;
+    const toldStore = resultsStore?.conversations ?? GEN_UI_NONE;
+    const local = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const told = useSyncExternalStore(toldStore.subscribe, toldStore.get, toldStore.get);
+    if (!resultsStore) return machine;
+    const results = (source: HappyAgentGenUiSource) =>
+        happyAgentGenUiElementStates(source, told, local);
+    const pluginOpen = machine.pluginOpen;
+    const plugins: GenUiPluginHost | undefined = pluginOpen
+        ? {
+              open: (pluginId, tap) => {
+                  // A plugin already set up here only opens its page.
+                  if (tap && results(tap.source).get(tap.element)?.outcome.type !== "success")
+                      resultsStore.pluginSetupWatch(tap.source, tap.element, pluginId);
+                  pluginOpen(pluginId);
+              },
+          }
+        : undefined;
+    return { ...machine, results, ...(plugins ? { plugins } : {}) };
+}
+
 /** The Gen UI host of an artifact viewer, which has no conversation to send to. */
 function useGenUiViewerHost() {
-    return genUiInlineHostCreate({ ...use(GenUiMachineContext), linkOpen: openExternalLink });
+    return genUiInlineHostCreate({ ...useGenUiMachine(), linkOpen: openExternalLink });
 }
 
 function HappyAgentArtifactPanelViewerSurface(props: {
@@ -10922,8 +10965,8 @@ function HappyAgentConversationSurface(props: {
     viewerId: string;
     workspace: HappyAgentWorkspaceStore;
 }) {
-    const genUiMachine = use(GenUiMachineContext);
     const { conversation, workspace } = props;
+    const genUiMachine = useGenUiMachine();
     const previewBindings = useConversationPreviews({
         workspace,
         entries: conversation.entries,
@@ -11106,6 +11149,7 @@ function HappyAgentConversationSurface(props: {
                     props.restarting !== true,
                 online: props.happyAgentOnline,
                 linkOpen: (url) => props.onLinkOpen(url, props.linkOpenDefault),
+                ...(genUiMachine.pluginOpen ? { pluginOpen: genUiMachine.pluginOpen } : {}),
             })}
             {...(inlinePages ? { inlinePages } : {})}
             emptyContent={props.emptyContent}

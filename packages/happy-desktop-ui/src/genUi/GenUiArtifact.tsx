@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { HappyAgentGenUiSource } from "happy-desktop-state";
+import type { HappyAgentGenUiActionResult, HappyAgentGenUiSource } from "happy-desktop-state";
 import { WindowOverlay } from "../WindowOverlay";
 import { genUiRenderParseText, type GenUiAction, type GenUiActionType } from "./genUiRender";
 import {
@@ -20,6 +20,14 @@ export type {
     GenUiSecretForm,
     GenUiSecretHost,
 } from "./GenUiSecretForms";
+
+/** Opens a `plugin` element's page; a tap from a version with an origin agent names its element. */
+export interface GenUiPluginHost {
+    open(
+        pluginId: string,
+        tap: { readonly source: HappyAgentGenUiSource; readonly element: string } | undefined,
+    ): void;
+}
 
 /* An address that never loads: a picture the version does not hold shows the
    failed placeholder rather than asking the app's own origin for the path. */
@@ -55,11 +63,22 @@ export function GenUiArtifact(props: {
     readonly secrets?: GenUiSecretHost;
     /** Opens and saves `cluster_secret` forms; without it they are not served. */
     readonly clusterSecrets?: GenUiClusterSecretHost;
+    /** Opens a `plugin` element's page and submits its setup; without it the action goes to `onAction`. */
+    readonly plugins?: GenUiPluginHost;
+    /**
+     * A version's element states by key, where the server answers actions with
+     * results. Given, they are the only done mark, and a saved secret's form
+     * reopens on that secret.
+     */
+    readonly results?: (
+        source: HappyAgentGenUiSource,
+    ) => ReadonlyMap<string, HappyAgentGenUiActionResult>;
 }) {
     const document = genUiRenderParseText(props.render);
     const [form, setForm] = useState<GenUiSecretFormOpen | null>(null);
     const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
-    const { source, secrets, clusterSecrets } = props;
+    const { source, secrets, clusterSecrets, plugins } = props;
+    const results = source && props.results?.(source);
     const supported =
         props.actionsSupported &&
         new Set(
@@ -82,7 +101,8 @@ export function GenUiArtifact(props: {
                     reject(new Error("The secret form was closed."));
                     return;
                 }
-                setSettled((current) => new Set([...current, elementKey]));
+                // Where the server answers with results, its message is the mark.
+                if (!results) setSettled((current) => new Set([...current, elementKey]));
                 resolve();
             });
         });
@@ -107,8 +127,10 @@ export function GenUiArtifact(props: {
         if (action.type === "cluster_secret") {
             if (!clusterSecrets || !source) return;
             const prefill = action.secret;
+            const saved = results?.get(elementKey)?.outcome;
+            const secretId = (saved?.type === "success" && saved.secret?.id) || prefill.id;
             return formRun(elementKey, (finish) => {
-                clusterSecrets.formOpen(source, elementKey, prefill.id).then(
+                clusterSecrets.formOpen(source, elementKey, secretId).then(
                     (opened) =>
                         setForm({
                             type: "cluster_secret",
@@ -126,6 +148,13 @@ export function GenUiArtifact(props: {
                 );
             });
         }
+        if (action.type === "plugin" && plugins) {
+            plugins.open(
+                action.plugin.id,
+                source?.origin === true ? { source, element: elementKey } : undefined,
+            );
+            return;
+        }
         return props.onAction?.(elementKey, action);
     };
     return (
@@ -135,6 +164,7 @@ export function GenUiArtifact(props: {
                 document={document}
                 fileUrl={(path) => props.files.get(path) ?? MISSING_FILE}
                 onAction={act}
+                {...(results ? { results } : {})}
                 settled={settled}
             />
             {form ? (

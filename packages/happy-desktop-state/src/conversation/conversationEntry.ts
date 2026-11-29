@@ -1,3 +1,4 @@
+import type { HappyAgentGenUiActionResult } from "../happyAgent/happyAgentGenUiActionResult.js";
 import type { MessageBlock } from "@slopus/happy-agent-client";
 import type {
     HappyAgentArtifactDisplay,
@@ -664,6 +665,11 @@ export interface ConversationMessageEntry {
     readonly messageId?: string;
     /** The run that produced it, when the Happy Agent served it. */
     readonly runId?: string;
+    /**
+     * The Gen UI action this message tells the agent about: drawn as its
+     * outcome rather than its text, and read by the card it names.
+     */
+    readonly genUiAction?: HappyAgentGenUiActionResult;
 }
 
 export interface ConversationActivityEntry {

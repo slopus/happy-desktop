@@ -158,6 +158,10 @@ import {
     happyAgentGenUiDaemonActionsCreate,
     type HappyAgentGenUiActions,
 } from "./happyAgentGenUiActions.js";
+import {
+    happyAgentGenUiActionResultsStoreCreate,
+    type HappyAgentGenUiActionResultsStore,
+} from "./happyAgentGenUiActionResultsStore.js";
 import { happyAgentDaemonPluginsStoreCreate } from "./happyAgentDaemonPluginsStore.js";
 import {
     happyAgentPluginsStoreCreate,
@@ -359,6 +363,8 @@ export interface HappyAgentWorkspaceClient {
      * such as secret forms. Undefined while its health does not say it serves them.
      */
     genUiActions(): HappyAgentGenUiActions | undefined;
+    /** Submits Gen UI plugin and secret results; undefined but on Happy Cloud with `artifactActionResults`. */
+    genUiActionResults(): HappyAgentGenUiActionResultsStore | undefined;
     /** Settings › Compute on Happy Cloud: its machines and join requests; undefined anywhere else. */
     compute(): HappyAgentComputeStore | undefined;
     /**
@@ -925,6 +931,7 @@ export function happyAgentWorkspaceClientCreate(
     let paymentsStore: HappyAgentPaymentsStore | undefined;
     let pluginsStore: HappyAgentPluginsStore | undefined;
     let genUiActions: HappyAgentGenUiActions | undefined;
+    let genUiActionResults: HappyAgentGenUiActionResultsStore | undefined;
     let computeStore: HappyAgentComputeStore | undefined;
     const computerMonitors = new Map<string, HappyAgentSystemMonitorStore>();
     let featureAvailability:
@@ -1466,10 +1473,25 @@ export function happyAgentWorkspaceClientCreate(
             if (!happyAgentHealthCapability(deps.connection.sync.health(), "artifactSecretActions"))
                 return undefined;
             const request = deps.cloudRequest;
+            const results = request ? workspace.genUiActionResults() : undefined;
             genUiActions ??= request
-                ? happyAgentGenUiClusterActionsCreate({ request })
+                ? happyAgentGenUiClusterActionsCreate({ request, ...(results ? { results } : {}) })
                 : happyAgentGenUiDaemonActionsCreate({ client: deps.client });
             return genUiActions;
+        },
+        genUiActionResults() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            if (!happyAgentHealthCapability(deps.connection.sync.health(), "artifactActionResults"))
+                return undefined;
+            const plugins = workspace.plugins();
+            genUiActionResults ??= happyAgentGenUiActionResultsStoreCreate({
+                request,
+                ...(plugins ? { plugins } : {}),
+                connection: deps.connection,
+            });
+            return genUiActionResults;
         },
         compute() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -1912,6 +1934,8 @@ export function happyAgentWorkspaceClientCreate(
             onboardingSettingsStore = undefined;
             paymentsStore?.[Symbol.dispose]();
             paymentsStore = undefined;
+            genUiActionResults?.[Symbol.dispose]();
+            genUiActionResults = undefined;
             pluginsStore?.[Symbol.dispose]();
             pluginsStore = undefined;
             computeStore?.[Symbol.dispose]();

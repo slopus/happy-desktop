@@ -31,6 +31,7 @@ import type { MessageInlineLayouts } from "./conversationInlineLayouts";
 import { ConversationMedia } from "./ConversationMedia";
 import type { InlinePageProps } from "./InlinePage";
 import { ConversationComputeEvent } from "./ConversationComputeEvent";
+import { conversationMessageOutcome, GenUiActionOutcomeGlyph } from "./genUi/genUiActionOutcome";
 import { ConversationErrorCard } from "./ConversationErrorCard";
 import {
     ConversationFailureCard,
@@ -629,6 +630,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const message = entry.message;
     const author = message.sender;
     const own = author !== undefined && author.id === props.viewerId;
+    /* A message reporting a Gen UI action reads as its outcome, the same for
+       the copy shown before the server answers and the server's own. */
+    const outcome = conversationMessageOutcome(entry);
     const images = imagesOf(message.attachments);
     const linked = message.attachments.filter(
         (attachment): attachment is ConversationLinkedAttachment =>
@@ -662,9 +666,12 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             agent={author?.kind === "agent"}
             author={author?.displayName ?? "Unknown"}
             {...(author ? authorAvatar(author) : {})}
-            body={props.messageLayouts?.text ?? message.text}
-            bodyFormat={messageBodyFormat(author)}
-            {...(compact
+            body={outcome ? outcome.text : (props.messageLayouts?.text ?? message.text)}
+            bodyFormat={outcome ? "plain" : messageBodyFormat(author)}
+            {...(outcome
+                ? { bodyLeading: <GenUiActionOutcomeGlyph failed={outcome.failed} /> }
+                : {})}
+            {...(compact && !outcome
                 ? {
                       bodyFold: {
                           ...compact,
@@ -673,7 +680,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                       },
                   }
                 : {})}
-            {...(props.messageLayouts
+            {...(props.messageLayouts && !outcome
                 ? { layoutRender: messageLayoutRender(props.messageLayouts, props.onToolMediaOpen) }
                 : {})}
             className={props.className}

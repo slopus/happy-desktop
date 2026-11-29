@@ -1,5 +1,7 @@
 import {
     happyAgentArtifactReferenceResolve,
+    type HappyAgentGenUiActionResult,
+    type HappyAgentGenUiSource,
     type HappyAgentArtifactType,
     type HappyAgentInlineArtifactContent,
 } from "happy-desktop-state";
@@ -7,6 +9,7 @@ import { ConversationMedia } from "../../ConversationMedia";
 import {
     GenUiArtifact,
     type GenUiClusterSecretHost,
+    type GenUiPluginHost,
     type GenUiSecretHost,
 } from "../../genUi/GenUiArtifact";
 import type { GenUiActionType } from "../../genUi/genUiRender";
@@ -36,6 +39,12 @@ export interface GenUiInlineHost {
     readonly secrets?: GenUiSecretHost;
     /** Opens and saves `cluster_secret` forms, on a Happy Cloud server. */
     readonly clusterSecrets?: GenUiClusterSecretHost;
+    /** Opens `plugin` elements' pages and submits their setup to the agent that asked. */
+    readonly plugins?: GenUiPluginHost;
+    /** A version's element states, where the server answers actions with results. */
+    readonly results?: (
+        source: HappyAgentGenUiSource,
+    ) => ReadonlyMap<string, HappyAgentGenUiActionResult>;
 }
 
 /**
@@ -115,5 +124,7 @@ export function genUiArtifactHost(host: GenUiInlineHost) {
         onAction: host.onAction,
         ...(host.secrets ? { secrets: host.secrets } : {}),
         ...(host.clusterSecrets ? { clusterSecrets: host.clusterSecrets } : {}),
+        ...(host.plugins ? { plugins: host.plugins } : {}),
+        ...(host.results ? { results: host.results } : {}),
     };
 }
