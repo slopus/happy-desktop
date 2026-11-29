@@ -76,6 +76,8 @@ export interface HappyAgentComputeSettingsProps {
     readonly actionError?: string;
     onMachineAdd: () => void;
     onMachineOpen: (machineId: string) => void;
+    /** Opens a machine's live system monitor; offered on every row where given. */
+    onMachineMonitorOpen?: (machineId: string) => void;
     onRequestAnswer: (key: string, approve: boolean) => void;
 }
 
@@ -240,7 +242,9 @@ function HappyAgentComputeTags(props: { readonly machine: HappyAgentComputeMachi
 function HappyAgentComputeMachineItem(props: {
     readonly machine: HappyAgentComputeMachineRow;
     onOpen: (machineId: string) => void;
+    onMonitorOpen?: (machineId: string) => void;
 }) {
+    const onMonitorOpen = props.onMonitorOpen;
     const machine = props.machine;
     return (
         <Box className="happy-agent-compute__row" data-happy-desktop-ui="compute-machine">
@@ -270,6 +274,11 @@ function HappyAgentComputeMachineItem(props: {
                 ) : null}
             </span>
             <span className="happy-agent-compute__row-actions">
+                {onMonitorOpen ? (
+                    <Button onClick={() => onMonitorOpen(machine.id)} size="small" variant="ghost">
+                        Monitor
+                    </Button>
+                ) : null}
                 <Button onClick={() => props.onOpen(machine.id)} size="small" variant="ghost">
                     {machine.manageable ? "Manage" : "Details"}
                 </Button>
@@ -403,6 +412,9 @@ export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps)
                                 key={machine.id}
                                 machine={machine}
                                 onOpen={props.onMachineOpen}
+                                {...(props.onMachineMonitorOpen
+                                    ? { onMonitorOpen: props.onMachineMonitorOpen }
+                                    : {})}
                             />
                         ))
                     )}

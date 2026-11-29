@@ -15,6 +15,7 @@ import { ThemeScope } from "../../src/ThemeScope";
 import { HappyAgentSystemMonitorSurfacePage } from "../../src/pages/surfaces/HappyAgentSystemMonitorSurfacePage";
 import { HappyAgentSettingsShell } from "../../src/pages/settings/HappyAgentSettingsShell";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
+import { HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES } from "./happyAgentSettingsFixtures";
 
 export const componentNumber = "P-022";
 const GB = 1024 ** 3;
@@ -250,6 +251,7 @@ const unavailable = {
 function MonitorFixture(props: {
     monitor: HappyAgentSystemMonitorSnapshot;
     processesOnly?: boolean;
+    subject?: "happyAgent" | "computer";
 }) {
     const [filter, setFilter] = useState(props.monitor.processFilter);
     const [sort, setSort] = useState<HappyAgentSystemMonitorProcessSort>(props.monitor.processSort);
@@ -307,6 +309,7 @@ function MonitorFixture(props: {
             monitor={monitor}
             onProcessFilterChange={setFilter}
             onProcessSortChange={onSort}
+            {...(props.subject ? { subject: props.subject } : {})}
         />
     );
 }
@@ -317,7 +320,7 @@ export function SystemMonitorPage() {
             contract="Props only"
             number={componentNumber}
             title="System Monitor"
-            summary="Live machine telemetry, resource history, per-core activity, and storage capacity, as Settings › System monitor shows the connected Happy Agent's machine. Fixtures cover both appearances, the minimum desktop window, initial loading, unavailable hardware, and reconnecting."
+            summary="Live machine telemetry, resource history, per-core activity, and storage capacity, as Settings › System monitor shows the connected Happy Agent's machine and Settings › Compute shows a Happy Cloud computer. Fixtures cover both appearances, the minimum desktop window, initial loading, unavailable hardware, reconnecting, and a computer that is offline, too old, or gone."
         >
             <FullScreenSpecimen
                 label="In Settings"
@@ -480,6 +483,57 @@ export function SystemMonitorPage() {
                     window={{ width: 1100, height: 760 }}
                 >
                     <MonitorFixture monitor={monitor} processesOnly />
+                </FullScreenSpecimen>
+            ))}
+            {(
+                [
+                    { label: "Computer, live", monitor: ready },
+                    {
+                        label: "Computer, offline",
+                        monitor: { ...ready, status: "offline", error: null },
+                    },
+                    {
+                        label: "Computer, offline before a sample",
+                        monitor: { ...INITIAL, status: "offline", sample: null, error: null },
+                    },
+                    {
+                        label: "Computer, reconnecting",
+                        monitor: {
+                            ...ready,
+                            status: "reconnecting",
+                            error: "The computer could not be reached. Connection retries automatically.",
+                        },
+                    },
+                    {
+                        label: "Computer, needs an update",
+                        monitor: { ...INITIAL, status: "unsupported", sample: null, error: null },
+                    },
+                    {
+                        label: "Computer, gone",
+                        monitor: { ...INITIAL, status: "missing", sample: null, error: null },
+                    },
+                ] satisfies { label: string; monitor: HappyAgentSystemMonitorSnapshot }[]
+            ).map(({ label, monitor }) => (
+                <FullScreenSpecimen
+                    key={label}
+                    label={label}
+                    number="06"
+                    screen={`${label.toLowerCase().replaceAll(",", "").replaceAll(" ", "-")}-1100x760`}
+                    window={{ width: 1100, height: 760 }}
+                    detail="A Happy Cloud computer's monitor, opened from its row in Settings › Compute: the computer's name heads the page and Back returns to the list."
+                >
+                    <HappyAgentSettingsShell
+                        activeCategoryId="compute"
+                        body="fill"
+                        categories={HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES}
+                        description="System monitor · build-01.acme.internal"
+                        onBack={() => undefined}
+                        onCategorySelect={() => undefined}
+                        onClose={() => undefined}
+                        title="build-01"
+                    >
+                        <MonitorFixture monitor={monitor} subject="computer" />
+                    </HappyAgentSettingsShell>
                 </FullScreenSpecimen>
             ))}
         </ComponentPage>

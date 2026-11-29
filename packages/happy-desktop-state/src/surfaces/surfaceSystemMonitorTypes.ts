@@ -99,8 +99,18 @@ export interface HappyAgentSystemMonitorSample {
 }
 
 export interface HappyAgentSystemMonitorSnapshot {
-    /** `absent`: a machine monitor whose Happy Agent lists no System Monitor to read through. */
-    readonly status: "loading" | "ready" | "reconnecting" | "missing" | "unsupported" | "absent";
+    /**
+     * `absent`: a machine monitor whose Happy Agent lists no System Monitor to
+     * read through. `offline`: a Happy Cloud computer that is not connected now.
+     */
+    readonly status:
+        | "loading"
+        | "ready"
+        | "reconnecting"
+        | "offline"
+        | "missing"
+        | "unsupported"
+        | "absent";
     /** Retained through outages so the last known values remain readable. */
     readonly sample: HappyAgentSystemMonitorSample | null;
     readonly error: string | null;

@@ -22,6 +22,11 @@ export interface HappyAgentSystemMonitorSurfacePageProps {
     monitor: HappyAgentSystemMonitorSnapshot;
     onProcessFilterChange: (value: string) => void;
     onProcessSortChange: (column: HappyAgentSystemMonitorProcessColumn) => void;
+    /**
+     * Whose telemetry this is, for how its states are worded: a Happy Agent's
+     * own machine (the default), or a Happy Cloud computer.
+     */
+    subject?: "happyAgent" | "computer";
     className?: string;
     style?: CSSProperties;
 }
@@ -95,12 +100,20 @@ export function HappyAgentSystemMonitorSurfacePage(props: HappyAgentSystemMonito
     const gpuUsage = gpuValues.length ? Math.max(...gpuValues) : null;
     const diskTotal = sample?.disks.reduce((sum, disk) => sum + disk.totalBytes, 0) ?? 0;
     const diskUsed = sample?.disks.reduce((sum, disk) => sum + disk.usedBytes, 0) ?? 0;
-    const notices = {
-        loading: "Connecting to this machine…",
+    const computer = props.subject === "computer";
+    const notices: Record<HappyAgentSystemMonitorSnapshot["status"], string> = {
+        loading: computer ? "Connecting to this computer…" : "Connecting to this machine…",
         ready: "Live",
         reconnecting: "Reconnecting · showing last sample",
-        missing: "This System Monitor is no longer available.",
-        unsupported: "This Happy Agent does not support System Monitor yet.",
+        offline: sample
+            ? "Offline · showing last sample"
+            : "This computer is offline. Its monitor returns when it reconnects.",
+        missing: computer
+            ? "This computer is no longer available."
+            : "This System Monitor is no longer available.",
+        unsupported: computer
+            ? "Update this computer to see its monitor."
+            : "This Happy Agent does not support System Monitor yet.",
         absent: "This Happy Agent has no System Monitor to read yet.",
     };
     return (

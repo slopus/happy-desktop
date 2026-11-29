@@ -19,6 +19,8 @@ import {
 export function AppComputeSettings(props: {
     readonly snapshot: HappyAgentComputeSnapshot;
     readonly store: HappyAgentComputeStore;
+    /** Opens a computer's system monitor inside Compute. */
+    readonly onMachineMonitorOpen?: (machineId: string) => void;
 }) {
     const { snapshot, store } = props;
     const add = snapshot.machineAdd;
@@ -43,6 +45,9 @@ export function AppComputeSettings(props: {
                 loading={snapshot.loading}
                 machines={snapshot.machines.map(machineRow)}
                 onMachineAdd={() => store.machineAddOpen()}
+                {...(props.onMachineMonitorOpen
+                    ? { onMachineMonitorOpen: props.onMachineMonitorOpen }
+                    : {})}
                 onMachineOpen={(machineId) => store.machineDetailOpen(machineId)}
                 onRequestAnswer={(key, approve) =>
                     store.approvalAnswer(key, approve ? "approve" : "deny")
