@@ -8,6 +8,12 @@ import {
 } from "./agentCatalogIndex.js";
 import { agentNewest, agentSubtasksNewest, versionNewer } from "./agentSubtasks.js";
 import {
+    agentScopeNewest,
+    agentScopeRepositoryId,
+    repositoryShownFold,
+    type RepositoryShown,
+} from "./agentScope.js";
+import {
     HappyAgentClient,
     HappyAgentApiError,
     MESSAGE_PARTIAL_GRACE_MS,
@@ -1459,13 +1465,38 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         publishGroups();
     };
 
+    /** Each repository's name and photo as the `repository.updated` events followed left them. */
+    const repositoriesShown = new Map<string, RepositoryShown>();
+
+    /** `agent`, a copy carried by something else, no older than what this connection holds. */
+    const agentCarriedNewest = (agent: Agent): Agent =>
+        agentScopeNewest(agentNewest(agent, agentOf), repositoriesShown);
+
+    /** Shows a repository's new name or photo on every agent scoped to it that is older. */
+    const repositoryUpdated = (payload: unknown): void => {
+        const folded = repositoryShownFold(repositoriesShown, payload);
+        if (folded === undefined) return;
+        repositoriesShown.set(folded.repositoryId, folded.shown);
+        const scoped = [...agentIndexCurrent().found.values()]
+            .map(({ agent }) => agent)
+            .filter((agent) => agentScopeRepositoryId(agent) === folded.repositoryId);
+        let changed = false;
+        for (const agent of scoped) {
+            const current = agentOf(agent.id) ?? agent;
+            if (agentScopeNewest(current, repositoriesShown) === current) continue;
+            storeAgent(current);
+            changed = true;
+        }
+        if (changed) publishGroups();
+    };
+
     /**
      * Keeps one agent version everywhere this connection holds it, without telling anyone, and
      * returns it. Its subtasks keep whichever copy of each is newer, the one it carries or the
      * one already held, since its own version does not cover theirs.
      */
     const storeAgent = (carried: Agent): Agent => {
-        const agent = agentSubtasksNewest(carried, agentOf);
+        const agent = agentScopeNewest(agentSubtasksNewest(carried, agentOf), repositoriesShown);
         const index = agentIndexCurrent();
         const held = index.catalog;
         const tracked =
@@ -3022,6 +3053,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         publishDefer(() => applyEventPayload(event));
 
     const applyEventPayload = (event: HappyAgentEvent): void => {
+        // Happy Cloud's repository events are not in the protocol package's union.
+        const cloudEvent = event as unknown as { readonly type: string; readonly payload: unknown };
+        if (cloudEvent.type === "repository.updated") {
+            repositoryUpdated(cloudEvent.payload);
+            return;
+        }
         const eventAgentId = agentIdOfEvent(event);
         const hydratingEntry = eventAgentId === undefined ? undefined : sessions.get(eventAgentId);
         if (hydratingEntry?.hydrating === true) {
@@ -3039,7 +3076,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 groupsStore.setState((state) => ({
                     projects: replaceResource(state.projects, {
                         ...project,
-                        agents: project.agents.map((agent) => agentNewest(agent, agentOf)),
+                        agents: project.agents.map(agentCarriedNewest),
                     }),
                 }));
                 publishGroups([{ type: "project_added", projectId: project.id }]);
@@ -3074,7 +3111,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 groupsStore.setState((state) => ({
                     workspaces: replaceResource(state.workspaces, {
                         ...created,
-                        agents: created.agents.map((agent) => agentNewest(agent, agentOf)),
+                        agents: created.agents.map(agentCarriedNewest),
                     }),
                 }));
                 // A bot's workspace is announced by `bot.created`, which carries
@@ -3101,7 +3138,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 groupsStore.setState((state) => ({
                     bots: replaceResource(state.bots, {
                         ...bot,
-                        agent: agentNewest(bot.agent, agentOf),
+                        agent: agentCarriedNewest(bot.agent),
                     }),
                 }));
                 publishGroups([{ type: "bot_added", botId: bot.id, workspaceId: bot.workspaceId }]);
@@ -3141,7 +3178,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 }
                 const task = {
                     ...event.payload.task,
-                    agent: agentNewest(event.payload.task.agent, agentOf),
+                    agent: agentCarriedNewest(event.payload.task.agent),
                 };
                 // The event carries no `canArchive`: that answer is the caller's
                 // own and only the task route states it. The task is listed at

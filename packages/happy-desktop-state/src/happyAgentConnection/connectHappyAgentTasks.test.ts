@@ -1309,3 +1309,66 @@ it("keeps a subtask's newer version when its parent is read again carrying an ol
     );
     expect(childTitle()).toBe("Child, renamed");
 });
+
+it("names a scoped subtask's repository by whichever is newer, its scope or repository.updated", async () => {
+    const daemon = fakeHappyAgentDaemonCreate();
+    const task = daemon.taskSeed({ id: "task_a", joinedKey: "5" });
+    const scope = (repositoryVersion: string, name: string) => ({
+        repositoryId: "repo_a",
+        folder: "app",
+        computerId: "computer_a",
+        repositoryVersion,
+        name,
+        avatar: null,
+        avatarUrl: null,
+    });
+    const child = {
+        ...daemon.agentSeed(task.workspaceId, {
+            id: "child_a",
+            parentAgentId: task.agent.id,
+            subtask: true,
+        }),
+        scope: scope("repo-version-1", "app"),
+    };
+    daemon.agentReplace(child);
+    const parent = { ...task.agent, subtasks: [child] };
+    daemon.agentReplace(parent);
+    daemon.taskReplace({ ...task, agent: parent });
+    const { watch } = harnessOpen(daemon);
+    const repositoryName = () => taskIn(watch.tasks, task.id)?.subtasks[0]?.scope?.name;
+    await vi.waitFor(() => expect(repositoryName()).toBe("app"));
+
+    // A rename is announced once, by the repository; the scoped agent takes no new version.
+    const emit = daemon.eventEmit as (type: string, payload: unknown) => unknown;
+    emit("repository.updated", {
+        repositoryId: "repo_a",
+        previousVersion: "repo-version-1",
+        version: "repo-version-2",
+        changes: { name: "billing", updatedAt: 2 },
+    });
+    await vi.waitFor(() => expect(repositoryName()).toBe("billing"));
+
+    // A newer copy of the child, read at the older repository version, keeps the rename.
+    daemon.agentReplace({ ...child, title: "Child, renamed", version: daemon.versionNext() });
+    daemon.eventEmit("agent.updated", {
+        agentId: child.id,
+        previousVersion: "version-missed",
+        version: daemon.versionNext(),
+        changes: { title: "Child, renamed", updatedAt: 3 },
+    });
+    await vi.waitFor(() =>
+        expect(taskIn(watch.tasks, task.id)?.subtasks[0]?.session.title).toBe("Child, renamed"),
+    );
+    expect(repositoryName()).toBe("billing");
+
+    // One read at a newer repository version than the event names the repository as it read it.
+    const reread = { ...child, scope: scope("repo-version-3", "payments") };
+    daemon.agentReplace({ ...reread, version: daemon.versionNext() });
+    daemon.eventEmit("agent.updated", {
+        agentId: child.id,
+        previousVersion: "version-missed",
+        version: daemon.versionNext(),
+        changes: { updatedAt: 4 },
+    });
+    await vi.waitFor(() => expect(repositoryName()).toBe("payments"));
+});
