@@ -50,7 +50,7 @@ const STEP_LABELS: Readonly<Record<HappyAgentOnboardingGate["kind"], string>> = 
 };
 
 /** Creating the server: step 0, before the server has steps of its own. */
-const SERVER_STEP = { id: "server", label: "Server" } as const;
+const SERVER_STEP = { id: "server", label: "Create your server" } as const;
 
 /**
  * The steps a server about to be created is drawn with on step 0, before

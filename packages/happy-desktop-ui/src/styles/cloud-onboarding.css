@@ -93,6 +93,20 @@
     opacity: 1;
 }
 
+/* A name longer than its track, as "Create your server" is in a narrow
+   window, takes a second line under the bar rather than an ellipsis. The bar
+   floats over the page, so nothing under it moves. */
+.happy-cloud-onboarding
+    .happy-segmented-progress[data-mode="steps"]
+    .happy-segmented-progress__label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    text-wrap: balance;
+}
+
 .happy-cloud-onboarding
     .happy-segmented-progress__segment[data-state="pending"]
     .happy-segmented-progress__label {

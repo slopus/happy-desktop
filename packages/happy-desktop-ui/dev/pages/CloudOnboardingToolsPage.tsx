@@ -412,7 +412,7 @@ const JOBS: readonly {
 
 /** The owner's steps as the round 4 flow has them. */
 const STEPS = [
-    { id: "server", label: "Server" },
+    { id: "server", label: "Create your server" },
     { id: "profile", label: "Profile" },
     { id: "inference", label: "AI" },
     { id: "plugins", label: "Tools" },

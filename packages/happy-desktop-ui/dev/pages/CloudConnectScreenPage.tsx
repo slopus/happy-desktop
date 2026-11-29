@@ -47,7 +47,7 @@ const CREATE_PICTURE: PictureChoice = {
     onCropConfirm: noop,
 };
 const CREATE_STEPS: readonly CloudOnboardingStep[] = [
-    { id: "server", label: "Server", done: false },
+    { id: "server", label: "Create your server", done: false },
     ...["Profile", "AI", "Tools", "Computer", "Team", "Phone"].map((label) => ({
         id: label.toLowerCase(),
         label,

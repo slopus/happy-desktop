@@ -25,7 +25,7 @@ const WINDOWS = [
 type Window = (typeof WINDOWS)[number];
 
 const STEPS = [
-    { id: "server", label: "Server", done: true },
+    { id: "server", label: "Create your server", done: true },
     { id: "profile", label: "Profile", done: true },
     { id: "inference", label: "AI", done: false },
     { id: "plugins", label: "Tools", done: false },

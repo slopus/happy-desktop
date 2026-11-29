@@ -157,7 +157,7 @@ function Window(props: { readonly chrome?: Chrome; readonly children: ReactNode 
 
 /** An admin's bar leads with the step that created the server. */
 const OWNER_STEPS = [
-    { id: "server", label: "Server" },
+    { id: "server", label: "Create your server" },
     { id: "profile", label: "Profile" },
     { id: "inference", label: "AI" },
     { id: "plugins", label: "Tools" },
