@@ -2,7 +2,10 @@ import { createStore } from "zustand/vanilla";
 import type { UserError } from "../types.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
-import { happyAgentOnboardingGateRetired } from "./happyAgentOnboardingGates.js";
+import {
+    happyAgentOnboardingGatePayment,
+    happyAgentOnboardingGateRetired,
+} from "./happyAgentOnboardingGates.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 
 /** Whether a gate is left out, offered, or required before the reader may start. */
@@ -102,7 +105,8 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
             if (!key.startsWith(GATE_PREFIX) || recordOf(layer)?.scope !== "tenant-editable")
                 continue;
             const id = key.slice(GATE_PREFIX.length);
-            if (happyAgentOnboardingGateRetired(id)) continue;
+            if (happyAgentOnboardingGateRetired(id) || happyAgentOnboardingGatePayment(id))
+                continue;
             const requirement = requirementOf(valueOf(key));
             if (!requirement) continue;
             gates.push({

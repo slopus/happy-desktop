@@ -126,43 +126,76 @@ export interface ProfileSetupFormProps {
  * any setup page that asks for a profile draws them.
  */
 export function ProfileSetupForm(props: ProfileSetupFormProps) {
+    return (
+        <div className="happy-profile-setup__form" data-happy-desktop-ui="profile-setup">
+            <ProfileSetupPhoto {...props} side={AVATAR_SIDE} />
+            <ProfileSetupName {...props} />
+        </div>
+    );
+}
+
+/**
+ * The avatar that picks a photo, alone: for a page that draws it above its
+ * title, with `ProfileSetupFields` as its body.
+ */
+export function ProfileSetupPhoto(
+    props: ProfileSetupFormProps & {
+        /** The avatar's side in CSS pixels. */
+        readonly side: number;
+    },
+) {
     const blocked = props.busy || props.loading === true;
-    const hint = props.message ?? props.photoError;
     const initials = initialsOf(props.name);
     const photoUrl =
         props.photoUrl ??
         (props.photoThumbhash === undefined ? undefined : thumbhashDataUrl(props.photoThumbhash));
     return (
+        <PicturePicker
+            {...(props.photoCrop ? { crop: props.photoCrop } : {})}
+            data-testid="profile-setup-photo"
+            disabled={blocked}
+            layout="column"
+            noun="photo"
+            onChoose={props.onPhotoChoose}
+            onCropCancel={props.onPhotoCropCancel}
+            onCropConfirm={props.onPhotoCropConfirm}
+            {...(props.photoOpening === undefined ? {} : { opening: props.photoOpening })}
+            {...(photoUrl === undefined ? {} : { pictureUrl: photoUrl })}
+            {...(props.onPhotoRemove ? { onRemove: props.onPhotoRemove } : {})}
+            placeholder={
+                // The picture the app gives anyone without a photo, with
+                // the initials over it once the name has a letter.
+                <span className="happy-picture-picker__image happy-profile-setup__picture">
+                    <AvatarPlaceholder
+                        className="happy-profile-setup__placeholder"
+                        seed={props.placeholderSeed}
+                        side={props.side}
+                    />
+                    {initials ? (
+                        <span className="happy-profile-setup__initials">{initials}</span>
+                    ) : null}
+                </span>
+            }
+            shape="circle"
+            side={props.side}
+        />
+    );
+}
+
+/** The name field and the line under it, for a page whose photo is above its title. */
+export function ProfileSetupFields(props: ProfileSetupFormProps) {
+    return (
         <div className="happy-profile-setup__form" data-happy-desktop-ui="profile-setup">
-            <PicturePicker
-                {...(props.photoCrop ? { crop: props.photoCrop } : {})}
-                data-testid="profile-setup-photo"
-                disabled={blocked}
-                layout="column"
-                noun="photo"
-                onChoose={props.onPhotoChoose}
-                onCropCancel={props.onPhotoCropCancel}
-                onCropConfirm={props.onPhotoCropConfirm}
-                {...(props.photoOpening === undefined ? {} : { opening: props.photoOpening })}
-                {...(photoUrl === undefined ? {} : { pictureUrl: photoUrl })}
-                {...(props.onPhotoRemove ? { onRemove: props.onPhotoRemove } : {})}
-                placeholder={
-                    // The picture the app gives anyone without a photo, with
-                    // the initials over it once the name has a letter.
-                    <span className="happy-picture-picker__image happy-profile-setup__picture">
-                        <AvatarPlaceholder
-                            className="happy-profile-setup__placeholder"
-                            seed={props.placeholderSeed}
-                            side={AVATAR_SIDE}
-                        />
-                        {initials ? (
-                            <span className="happy-profile-setup__initials">{initials}</span>
-                        ) : null}
-                    </span>
-                }
-                shape="circle"
-                side={AVATAR_SIDE}
-            />
+            <ProfileSetupName {...props} />
+        </div>
+    );
+}
+
+/** The name field and the line under it, kept whether or not it says anything. */
+function ProfileSetupName(props: ProfileSetupFormProps) {
+    const hint = props.message ?? props.photoError;
+    return (
+        <>
             <TextField
                 aria-label="Name"
                 autoFocus
@@ -182,6 +215,6 @@ export function ProfileSetupForm(props: ProfileSetupFormProps) {
             >
                 {hint}
             </p>
-        </div>
+        </>
     );
 }

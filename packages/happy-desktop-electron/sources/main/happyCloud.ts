@@ -10,6 +10,7 @@ import {
     type HappyCloudServer,
 } from "../shared/happyCloud";
 import type {
+    DesktopHappyCloudAccount,
     DesktopHappyCloudAvailability,
     DesktopHappyCloudEmailCodeResult,
     DesktopServerSignInResult,
@@ -27,6 +28,8 @@ import type { HappyCloudVault } from "./happyCloudVault";
 export interface HappyCloud {
     /** What the sign-ins hold for Happy Cloud: the added servers and the account. */
     readonly direct: NonNullable<ServerSessionsDeps["direct"]>;
+    /** Who the signed-in account is: `GET /v1/me`, read with the account's session. */
+    accountRead(): Promise<DesktopServerSignInResult<DesktopHappyCloudAccount>>;
     serversList(): Promise<DesktopServerSignInResult<readonly HappyCloudServer[]>>;
     availability(name: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
     serverCreate(name: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
@@ -85,6 +88,15 @@ const UNREACHABLE: Failure = {
     code: "remote_unavailable",
 };
 
+const TIMED_OUT: Failure = {
+    ok: false,
+    message: "Happy Cloud didn't answer in time. Try again.",
+    code: "timed_out",
+};
+
+/** How long accepting an invitation may take before the window is told it didn't. */
+const INVITE_ACCEPT_TIMEOUT_MS = 30_000;
+
 /**
  * Happy Cloud as main holds it. The account's token stays in the sign-ins'
  * memory and is sent only to the account API from here; the window gets the
@@ -109,10 +121,13 @@ export function happyCloudCreate(input: {
         path: string,
         body: unknown,
         read: (status: number, json: Record<string, unknown>) => T | Failure,
+        /** How long to wait for the answer before giving up on it. */
+        timeoutMs?: number,
     ): Promise<T | Failure> => {
         const sessions = input.sessions();
         const credential = sessions.credential(HAPPY_CLOUD_ACCOUNT_ID);
         if (!credential) return SIGN_IN_REQUIRED;
+        const deadline = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);
         let response: Response;
         try {
             response = await input.fetch(new URL(path, HAPPY_CLOUD_API_URL), {
@@ -123,10 +138,11 @@ export function happyCloudCreate(input: {
                     ...(body === undefined ? {} : { "content-type": "application/json" }),
                 },
                 ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+                ...(deadline ? { signal: deadline } : {}),
                 redirect: "error",
             });
         } catch {
-            return UNREACHABLE;
+            return deadline?.aborted ? TIMED_OUT : UNREACHABLE;
         }
         const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
         // The account's session is never refreshed: a refused one ends it,
@@ -335,6 +351,25 @@ export function happyCloudCreate(input: {
                     }),
             },
         },
+        async accountRead() {
+            return result(
+                await accountsCall("GET", "v1/me", undefined, (status, json) => {
+                    const account =
+                        typeof json.account === "object" && json.account !== null
+                            ? (json.account as Record<string, unknown>)
+                            : undefined;
+                    const email = typeof account?.email === "string" ? account.email : "";
+                    if (status !== 200 || email === "")
+                        return failure(json, "Your account couldn't be read.");
+                    return {
+                        email,
+                        ...(typeof account?.name === "string" && account.name !== ""
+                            ? { name: account.name }
+                            : {}),
+                    };
+                }),
+            );
+        },
         async serversList() {
             return result(
                 await accountsCall("GET", "v1/servers", undefined, (status, json) => {
@@ -536,6 +571,7 @@ export function happyCloudCreate(input: {
                                 : "Happy Cloud couldn't accept this invitation.",
                     };
                 },
+                INVITE_ACCEPT_TIMEOUT_MS,
             );
             if (!("ok" in answer)) return answer;
             return answer.code === SIGN_IN_REQUIRED.code

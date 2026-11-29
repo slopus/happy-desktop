@@ -8,6 +8,7 @@ import {
     type OAuthSignIn,
 } from "@slopus/happy-agent-client";
 import { serverOAuthRedirectUri } from "../shared/cloudAuthConfig";
+import type { DesktopHappyCloudSignInProvider } from "../shared/desktopContract";
 import {
     serverUrlNormalize,
     type ServerRemoteCredential,
@@ -110,6 +111,8 @@ export interface ServerSessions extends HappyAgentRemoteAuthorization {
     /** Reads the server's discovery, opens its sign-in page, and names the attempt. */
     signInBegin(
         connectionId: string,
+        /** Happy Cloud's account only: the way in its sign-in page opens on. */
+        provider?: DesktopHappyCloudSignInProvider,
     ): Promise<{ readonly attemptId: string; readonly host: string }>;
     /** Settles once the attempt's callback arrived and its tokens were issued. */
     signInFinish(attemptId: string): Promise<void>;
@@ -617,7 +620,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             if (sessions.get(connectionId)?.credential.accessToken !== rejected) return;
             sessionEnd(connectionId, "This server asked you to sign in again.");
         },
-        async signInBegin(connectionId) {
+        async signInBegin(connectionId, provider) {
             if (closed) throw new ServerSessionError("Happy is closing.", "closed");
             const url = (await rosterRead(connectionId)).get(connectionId);
             if (url === undefined)
@@ -751,8 +754,15 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             };
             attempts.set(id, attempt);
             rosterWatch();
+            // Happy Cloud's page goes straight to the way in chosen in the app.
+            let opened = signIn.url;
+            if (provider !== undefined && direct?.account.connectionId === connectionId) {
+                const url = new URL(signIn.url);
+                url.searchParams.set("provider", provider);
+                opened = url.href;
+            }
             try {
-                await deps.browserOpen(signIn.url);
+                await deps.browserOpen(opened);
             } catch {
                 attempt.fail(
                     new ServerSessionError("Happy couldn't open your browser.", "browser"),

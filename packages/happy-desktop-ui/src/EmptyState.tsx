@@ -4,15 +4,14 @@ import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
 import { LottieScene, type LottieSceneName, type LottieScenePlay } from "./LottieScene";
 import { EmptyStateVideo } from "./emptyState/EmptyStateVideo";
-import chiefOfStaffVideo from "./assets/animations/chief-of-staff.mp4?url";
-import chiefOfStaffPoster from "./assets/animations/chief-of-staff.png?url";
+import chiefOfStaffPicture from "./assets/animations/chief-of-staff.webp?url";
 import { thumbHashToDataURL } from "thumbhash";
 
-// Generated from the bundled chief-of-staff.png poster at 100 × 100 RGBA.
+// Generated from the bundled chief-of-staff.webp at 100 × 100 RGBA.
 const chiefOfStaffPreview = thumbHashToDataURL(
     new Uint8Array([
-        28, 8, 6, 95, 16, 85, 106, 230, 144, 72, 166, 86, 152, 217, 138, 22, 104, 102, 134, 48, 40,
-        9, 131, 2,
+        163, 200, 9, 103, 24, 231, 185, 152, 127, 120, 150, 124, 117, 167, 106, 135, 120, 103, 135,
+        64, 72, 8, 131, 3,
     ]),
 );
 export type EmptyStateSize = "panel" | "inline";
@@ -42,7 +41,7 @@ export type EmptyStateProps = {
      * chosen for what it says, not for decoration. See `LottieScene` for what
      * each name means.
      *
-     * The Chief of Staff scene uses a rounded silent MP4 with a still poster.
+     * The Chief of Staff scene is its picture, the one Happy Cloud gives the bot.
      * Other scenes use Lottie. The glyph stays required and is drawn until Lottie
      * paints: it is what the reader sees while the runtime loads, and what they
      * keep if it cannot load at all.
@@ -106,10 +105,9 @@ export function EmptyState(props: EmptyStateProps) {
             {local.animation === "chief-of-staff" ? (
                 <EmptyStateVideo
                     play={local.animationPlay ?? "on-appear"}
-                    poster={chiefOfStaffPoster}
+                    poster={chiefOfStaffPicture}
                     preview={chiefOfStaffPreview}
                     size={sceneSize[size()]}
-                    src={chiefOfStaffVideo}
                 />
             ) : local.animation === undefined ? (
                 <span

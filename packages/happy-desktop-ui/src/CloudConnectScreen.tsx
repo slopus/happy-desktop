@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import {
-    CLOUD_ONBOARDING_CHANGE_LATER,
+    CLOUD_ONBOARDING_PICTURE_SIDE,
+    cloudOnboardingChangeLaterCopy,
     cloudOnboardingStepsBar,
     type CloudOnboardingStep,
 } from "./CloudOnboardingScreen";
@@ -13,10 +14,9 @@ import { SetupPage, type SetupPageProps } from "./SetupPage";
 import { TextField } from "./TextField";
 import type { ThemeMode } from "./ThemeScope";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
-import { LottieScene, type LottieSceneName } from "./LottieScene";
-import { Ionicon } from "./vectorIcons/VectorIcon";
 import type { WelcomeSlide } from "./WelcomeDeck";
 import { WelcomeScreen } from "./WelcomeScreen";
+import { Ionicon } from "./vectorIcons/VectorIcon";
 import { WindowOverlayHostContext } from "./WindowOverlay";
 
 /** One Happy Cloud server the person belongs to. */
@@ -50,29 +50,29 @@ export interface CloudConnectAccount {
     readonly name?: string;
 }
 
+/** A way to sign in to Happy Cloud from the welcome. */
+export type CloudConnectSignInMethod = "apple" | "github" | "email";
+
+/**
+ * The last sign-in on this device, kept until Forget: the account's email and
+ * the way it was made, so the welcome can mark that way "Last used" and fill
+ * in the address. A label only; the session is never kept with it.
+ */
+export interface CloudConnectRemembered {
+    readonly email?: string;
+    readonly method?: CloudConnectSignInMethod;
+}
+
 /** Where joining one of the account's servers stands: on its row's button. */
 export type CloudConnectJoin = "joining" | "joined";
 
-/** Another Happy Agent of the reader's own, which the Chief of Staff sets up. */
-export type CloudConnectAgentAudience = "personal" | "team";
-
 export type CloudConnectView = (
-/**
- * What to add: a Happy Agent of their own, one their small team shares,
- * or Happy Cloud. The first two are drafted to the Chief of Staff.
- */
-| {
-          readonly kind: "choose";
-          /** Whose request is being written into the Chief of Staff's draft. */
-          readonly asking?: CloudConnectAgentAudience;
-          /** It is in the draft: the sheet leaves, onto that conversation. */
-          readonly asked?: true;
-          readonly error?: string;
-      }
     | {
           readonly kind: "welcome";
           /** The shell can sign in by a code sent to the person's email: offered under the deck. */
           readonly emailSignIn?: true;
+          /** The last sign-in on this device, until Forget. */
+          readonly remembered?: CloudConnectRemembered;
           /**
            * Test-account sign-in, revealed by pressing the logo ten times
            * in a row. Absent, nothing of it is drawn or announced.
@@ -172,14 +172,16 @@ export interface CloudConnectScreenProps {
     onExternalOpen?(url: string): void;
     /** The close button, Esc, and Cancel: back to the app. */
     onClose(): void;
-    /** A Happy Agent of the reader's own, or their team's: drafted to the Chief of Staff. */
-    onAgentAdd(audience: CloudConnectAgentAudience): void;
-    /** Happy Cloud's own steps, from its welcome. */
-    onCloudOpen(): void;
-    /** Welcome's Continue, and Try again after a failure. */
+    /** Try again after a failure. */
     onContinue(): void;
+    /** The welcome's Sign in with Apple or GitHub, in the browser. */
+    onSignIn(method: Exclude<CloudConnectSignInMethod, "email">): void;
+    /** Drops the last sign-in's label from this device. */
+    onForget(): void;
     /** A server row's Join. */
     onServerPick(id: string): void;
+    /** Try again, when the account's servers could not be read. */
+    onServersRetry(): void;
     /** A server row's Open, for a server already in this app. */
     onServerOpen(id: string): void;
     /** Continue, once a server is joined: into the app. */
@@ -241,9 +243,6 @@ function availabilityHint(
     }
 }
 
-/** The new server's picture on the create step, as large as its tile on the servers step. */
-const CREATE_PICTURE_SIDE = 72;
-
 function CloudConnectServerImage(props: {
     readonly server: CloudConnectServer;
     readonly size: 44 | 72;
@@ -277,73 +276,90 @@ function CloudConnectServerImage(props: {
     );
 }
 
+/** The welcome's ways to sign in, in the order the phones draw them on a Mac. */
+const SIGN_IN_WAYS = [
+    { method: "apple", label: "Sign in with Apple", mark: "logo-apple" },
+    { method: "github", label: "Sign in with GitHub", mark: "logo-github" },
+    { method: "email", label: "Continue with email", mark: "mail-outline" },
+] as const;
+
 /**
- * The three ways to add to Happy, side by side like plans: who each is for,
- * what it is, what it comes with, and the one button that starts it, in the
- * order they grow: just you, a small team, an organization.
+ * The welcome's ways to sign in, the accounts service's own sign-in page's,
+ * as the phones draw them: one pill each, as wide as each other, every mark
+ * in one column. The way the last sign-in was made wears "Last used" on its
+ * top edge, and under them its email sits with Forget. That line is kept
+ * whether or not there is anything to show, and the badge hangs over the
+ * pill's edge, so forgetting moves nothing.
  */
-const PLANS: readonly {
-    readonly id: CloudConnectAgentAudience | "cloud";
-    /** Grows from card to card: a seedling, a sprig, a tree. */
-    readonly scene: LottieSceneName;
-    /**
-     * Each drawing sits differently in its square, so this moves it sideways
-     * until its ink, not its box, starts on the card's text edge.
-     */
-    readonly sceneInset: number;
-    /** The plan the row recommends: its button is the one filled in. */
-    readonly recommended?: true;
-    readonly audience: string;
-    readonly title: string;
-    readonly detail: string;
-    readonly features: readonly string[];
-    readonly action: string;
-}[] = [
-    {
-        id: "personal",
-        scene: "seedling",
-        sceneInset: 0,
-        audience: "For you",
-        title: "Solo",
-        detail: "Your own Happy Agent on a machine you run.",
-        features: [
-            "Self-hosted on a server or an always-on computer",
-            "Keeps working while this computer is off",
-            "Just you, nobody else",
-        ],
-        action: "Set up via Chief of Staff",
-    },
-    {
-        id: "team",
-        scene: "sprig",
-        sceneInset: 10,
-        audience: "For people you trust",
-        title: "Shared",
-        detail: "Like Solo, shared with your team.",
-        features: [
-            "Everyone gets full access, so there's nothing to configure",
-            "You host it and you manage it",
-            "Sign in with your own auth, or with WorkOS",
-        ],
-        action: "Set up via Chief of Staff",
-    },
-    {
-        id: "cloud",
-        scene: "tree",
-        sceneInset: -3,
-        audience: "For lots of agents",
-        title: "Cloud",
-        detail: "A hardened, high-performance control plane, hosted by Happy.",
-        features: [
-            "Built for many agents at once, and the people running them",
-            "Run on our compute, or bring your own",
-            "Use our models, or your own inference",
-            "Programmable permissions for every agent",
-        ],
-        action: "Continue",
-        recommended: true,
-    },
-];
+function CloudSignInWays(props: {
+    readonly autoFocus: boolean;
+    readonly disabled?: boolean;
+    /** Email sign-in is offered. */
+    readonly email?: true;
+    readonly remembered?: CloudConnectRemembered;
+    onSignIn(method: Exclude<CloudConnectSignInMethod, "email">): void;
+    onEmailOpen(): void;
+    onForget(): void;
+}) {
+    const remembered = props.remembered;
+    return (
+        <>
+            {SIGN_IN_WAYS.map((way, index) => {
+                if (way.method === "email" && !props.email) return null;
+                const lastUsed = remembered?.method === way.method;
+                return (
+                    <div className="happy-cloud-connect__way" key={way.method}>
+                        <Button
+                            aria-description={lastUsed ? "Last used" : undefined}
+                            // eslint-disable-next-line jsx-a11y/no-autofocus -- the welcome asks one thing: how to sign in
+                            autoFocus={props.autoFocus && index === 0}
+                            className="happy-cloud-connect__way-button"
+                            data-method={way.method}
+                            disabled={props.disabled}
+                            onClick={() =>
+                                way.method === "email"
+                                    ? props.onEmailOpen()
+                                    : props.onSignIn(way.method)
+                            }
+                            size="large"
+                            variant="secondary"
+                        >
+                            <span aria-hidden="true" className="happy-cloud-connect__way-mark">
+                                <Ionicon name={way.mark} size={18} />
+                            </span>
+                            {way.label}
+                        </Button>
+                        {lastUsed ? (
+                            <span aria-hidden="true" className="happy-cloud-connect__last-used">
+                                Last used
+                            </span>
+                        ) : null}
+                    </div>
+                );
+            })}
+            <div className="happy-cloud-connect__remembered">
+                {remembered ? (
+                    <>
+                        {remembered.email ? (
+                            <span className="happy-cloud-connect__remembered-email">
+                                {remembered.email}
+                            </span>
+                        ) : null}
+                        <Button
+                            aria-label={remembered.email ? `Forget ${remembered.email}` : "Forget"}
+                            disabled={props.disabled}
+                            onClick={props.onForget}
+                            size="small"
+                            variant="ghost"
+                        >
+                            Forget
+                        </Button>
+                    </>
+                ) : null}
+            </div>
+        </>
+    );
+}
 
 /**
  * Happy Cloud introducing itself, the way the first launch introduces Happy:
@@ -395,12 +411,12 @@ const CLOUD_DRIFT = [
 
 /**
  * C-336 CloudConnectScreen — the sidebar's "+", full window on the onboarding
- * sky. It opens on what to add: a personal remote agent or a shared team agent,
- * which it hands to the Chief of Staff to set up, or Happy Cloud: welcome, account sign-in in the browser, the account's
- * servers, join or create one, then signing in to it, after which the app is
- * simply there with the new server open. Each state is one
- * `SetupPage`, so titles, content and actions keep their places as it moves,
- * except the welcome: that is a `WelcomeScreen` deck, like the first launch.
+ * sky: Happy Cloud's welcome with the ways to sign in, account sign-in in the
+ * browser or by an emailed code, the account's servers, join or create one,
+ * then signing in to it, after which the app is simply there with the new
+ * server open. Each state is one `SetupPage`, so titles, content and actions
+ * keep their places as it moves, except the welcome: that is a
+ * `WelcomeScreen` deck, like the first launch.
  * Esc and the close button in the top-right corner return to the app from
  * every state. The screen rises from the bottom when it opens and
  * sinks back before `onClose` is called; that passing motion is its only state.
@@ -412,8 +428,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
     // The sheet is drawn over the app, outside its shell, so what it opens (the
     // picture's crop) hangs here rather than inside the page that opened it.
     const [overlays, overlaysSet] = useState<HTMLElement | null>(null);
-    // A choice drafted to the Chief of Staff leaves the same way, onto it.
-    const closing = dismissed || (view.kind === "choose" && view.asked === true);
+    const closing = dismissed;
     const dismiss = () => dismissedSet(true);
     const frame = {
         backdrop: { appearance: props.appearance, kind: "sky" },
@@ -459,94 +474,27 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
             <WindowOverlayHostContext value={overlays}>
                 {(() => {
                     switch (view.kind) {
-                        case "choose":
-                            return (
-                                <SetupPage
-                                    {...frame}
-                                    className="happy-cloud-connect happy-cloud-connect--plans"
-                                    copy="Run agents somewhere other than this computer."
-                                    placement="centered"
-                                    {...(view.error ? { status: { label: view.error } } : {})}
-                                    title="Add to Happy"
-                                >
-                                    <div className="happy-cloud-connect__plans">
-                                        {PLANS.map((plan) => (
-                                            <article
-                                                className="happy-cloud-connect__plan"
-                                                data-happy-desktop-ui="cloud-connect-plan"
-                                                key={plan.id}
-                                            >
-                                                <LottieScene
-                                                    className="happy-cloud-connect__plan-scene"
-                                                    name={plan.scene}
-                                                    replayLabel={plan.title}
-                                                    size={64}
-                                                    style={{
-                                                        marginInlineStart: plan.sceneInset - 4,
-                                                    }}
-                                                />
-                                                <span className="happy-cloud-connect__plan-audience">
-                                                    {plan.audience}
-                                                </span>
-                                                <h2 className="happy-cloud-connect__plan-title">
-                                                    {plan.title}
-                                                </h2>
-                                                <p className="happy-cloud-connect__plan-detail">
-                                                    {plan.detail}
-                                                </p>
-                                                <ul className="happy-cloud-connect__plan-features">
-                                                    {plan.features.map((feature) => (
-                                                        <li key={feature}>
-                                                            <Ionicon name="checkmark" size={14} />
-                                                            <span>{feature}</span>
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                                <Button
-                                                    className="happy-cloud-connect__plan-action"
-                                                    disabled={
-                                                        view.asking !== undefined &&
-                                                        view.asking !== plan.id
-                                                    }
-                                                    loading={view.asking === plan.id}
-                                                    variant={
-                                                        plan.recommended ? "primary" : "secondary"
-                                                    }
-                                                    onClick={() =>
-                                                        plan.id === "cloud"
-                                                            ? props.onCloudOpen()
-                                                            : props.onAgentAdd(plan.id)
-                                                    }
-                                                >
-                                                    {plan.action}
-                                                </Button>
-                                            </article>
-                                        ))}
-                                    </div>
-                                </SetupPage>
-                            );
                         case "welcome": {
                             const test = view.testSignIn;
                             return (
                                 <WelcomeScreen
-                                    actionAutoFocus={!test}
-                                    actionDisabled={test?.busy}
-                                    actionLabel="Continue"
+                                    actions={
+                                        <CloudSignInWays
+                                            autoFocus={!test}
+                                            disabled={test?.busy}
+                                            email={view.emailSignIn && !test ? true : undefined}
+                                            onEmailOpen={props.onEmailOpen}
+                                            onForget={props.onForget}
+                                            onSignIn={props.onSignIn}
+                                            remembered={view.remembered}
+                                        />
+                                    }
                                     appearance={props.appearance}
                                     backdrop={{ kind: "sky" }}
                                     decoration={<SetupDrift scenes={CLOUD_DRIFT} />}
                                     className="happy-cloud-connect happy-cloud-connect--welcome"
                                     data-testid="cloud-connect"
-                                    onAction={props.onContinue}
                                     onArtPress={props.onLogoPress}
-                                    {...(view.emailSignIn && !test
-                                        ? {
-                                              alternateAction: {
-                                                  label: "Continue with email",
-                                                  onAction: props.onEmailOpen,
-                                              },
-                                          }
-                                        : {})}
                                     secondaryAction={{
                                         label: "Back",
                                         // The welcome is the first step: Back sinks the
@@ -630,7 +578,8 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         onSelect: props.onEmailCodeSend,
                                     }}
                                     copy="Enter your email and we’ll send you a code to sign in."
-                                    placement="centered"
+                                    // Every step of signing in wears the lock, its title on one line.
+                                    scene="closed-lock"
                                     secondary={back(view.busy)}
                                     title="Continue with email"
                                 >
@@ -680,7 +629,8 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                             .
                                         </>
                                     }
-                                    placement="centered"
+                                    // Every step of signing in wears the lock, its title on one line.
+                                    scene="closed-lock"
                                     secondary={back(view.busy)}
                                     title="Check your email"
                                 >
@@ -760,7 +710,15 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                   onSelect: props.onServersContinue,
                                               },
                                           }
-                                        : {})}
+                                        : view.servers.status === "error"
+                                          ? {
+                                                action: {
+                                                    autoFocus: true,
+                                                    label: "Try again",
+                                                    onSelect: props.onServersRetry,
+                                                },
+                                            }
+                                          : {})}
                                     // In a page's place, Back returns to that page;
                                     // over the app, the close button leaves.
                                     {...(view.start
@@ -924,11 +882,50 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     back={back(view.busy)}
                                     // Its bar is drawn as the server's setup draws it.
                                     className="happy-cloud-connect happy-cloud-onboarding"
-                                    copy={`${
+                                    {...(picture
+                                        ? {
+                                              art: (
+                                                  <PicturePicker
+                                                      {...(picture.crop
+                                                          ? { crop: picture.crop }
+                                                          : {})}
+                                                      data-testid="cloud-connect-picture"
+                                                      disabled={view.busy === true}
+                                                      layout="column"
+                                                      noun="picture"
+                                                      onChoose={picture.onChoose}
+                                                      onCropCancel={picture.onCropCancel}
+                                                      onCropConfirm={picture.onCropConfirm}
+                                                      opening={picture.opening}
+                                                      {...(picture.url
+                                                          ? { pictureUrl: picture.url }
+                                                          : {})}
+                                                      placeholder={
+                                                          <Avatar
+                                                              className="happy-picture-picker__image"
+                                                              initials=""
+                                                              // The picture the server is given unless another is chosen.
+                                                              placeholderSeed={view.placeholderSeed}
+                                                              size="lg"
+                                                              style={{
+                                                                  width: CLOUD_ONBOARDING_PICTURE_SIDE,
+                                                                  height: CLOUD_ONBOARDING_PICTURE_SIDE,
+                                                                  borderRadius: "25%",
+                                                              }}
+                                                              type="agent"
+                                                          />
+                                                      }
+                                                      shape="rounded"
+                                                      side={CLOUD_ONBOARDING_PICTURE_SIDE}
+                                                  />
+                                              ),
+                                          }
+                                        : {})}
+                                    copy={cloudOnboardingChangeLaterCopy(
                                         view.back
                                             ? "Name your team’s new server."
-                                            : "Name your team’s first server."
-                                    } ${CLOUD_ONBOARDING_CHANGE_LATER}`}
+                                            : "Name your team’s first server.",
+                                    )}
                                     help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
                                     placement="top"
                                     {...(props.createSteps
@@ -942,39 +939,6 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     title="Create your server"
                                 >
                                     <div className="happy-cloud-connect__column">
-                                        {picture ? (
-                                            <PicturePicker
-                                                {...(picture.crop ? { crop: picture.crop } : {})}
-                                                data-testid="cloud-connect-picture"
-                                                disabled={view.busy === true}
-                                                layout="column"
-                                                noun="picture"
-                                                onChoose={picture.onChoose}
-                                                onCropCancel={picture.onCropCancel}
-                                                onCropConfirm={picture.onCropConfirm}
-                                                opening={picture.opening}
-                                                {...(picture.url
-                                                    ? { pictureUrl: picture.url }
-                                                    : {})}
-                                                placeholder={
-                                                    <Avatar
-                                                        className="happy-picture-picker__image"
-                                                        initials=""
-                                                        // The picture the server is given unless another is chosen.
-                                                        placeholderSeed={view.placeholderSeed}
-                                                        size="lg"
-                                                        style={{
-                                                            width: CREATE_PICTURE_SIDE,
-                                                            height: CREATE_PICTURE_SIDE,
-                                                            borderRadius: "25%",
-                                                        }}
-                                                        type="agent"
-                                                    />
-                                                }
-                                                shape="rounded"
-                                                side={CREATE_PICTURE_SIDE}
-                                            />
-                                        ) : null}
                                         <TextField
                                             aria-label="Server name"
                                             autoFocus

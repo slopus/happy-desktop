@@ -718,8 +718,9 @@ export {
     CloudConnectScreen,
     type CloudConnectAvailability,
     type CloudConnectJoin,
+    type CloudConnectRemembered,
     type CloudConnectScreenProps,
-    type CloudConnectAgentAudience,
+    type CloudConnectSignInMethod,
     type CloudConnectServer,
     type CloudConnectView,
 } from "./CloudConnectScreen";

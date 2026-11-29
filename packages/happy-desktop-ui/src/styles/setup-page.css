@@ -242,6 +242,30 @@
     height: 24px;
 }
 
+/* A top page with a picture of its own: the picture, then the title and two
+   lines of subtitle, at the same heights on every such page. It starts lower
+   than a page without one would put its title, clear of the step bar. */
+.happy-setup-page[data-placement="top"][data-art] .happy-setup-page__header {
+    padding-top: clamp(120px, 50cqh - 260px, 220px);
+}
+
+.happy-setup-page[data-placement="top"][data-art] .happy-setup-page__copy {
+    height: 48px;
+}
+
+.happy-setup-page__art {
+    position: relative;
+    display: flex;
+    flex: none;
+    justify-content: center;
+    margin-bottom: 8px;
+}
+
+.happy-setup-page__art > .happy-setup-page__swap {
+    display: flex;
+    justify-content: center;
+}
+
 .happy-setup-page[data-placement="top"] .happy-setup-page__core {
     flex: 1 1 0;
     align-items: stretch;

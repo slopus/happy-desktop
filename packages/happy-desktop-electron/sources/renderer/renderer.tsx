@@ -70,10 +70,8 @@ import {
     parseHappyUrl,
     serverSessionsStoreCreate,
     serverSourceHostCreate,
-    UserError,
     happyAgentMobileConnectorStoreUnfollowed,
     type AppearanceStore,
-    type HappyAgentChiefOfStaffRequest,
     type HappyAgentClockStore,
     type HappyAgentAvatarImage,
     type HappyCloudInviteStore,
@@ -185,6 +183,7 @@ import {
     desktopCloudConnectStoreCreate,
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
+import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
 import {
     desktopCloudInviteStoreCreate,
     desktopCloudServerLeft,
@@ -1490,11 +1489,11 @@ function DesktopCloudConnect(props: {
                       },
                   }
                 : {})}
-            onAgentAdd={props.store.agentAdd}
             onBack={props.store.back}
             onClose={props.store.connectCancel}
-            onCloudOpen={props.store.cloudOpen}
             onContinue={props.store.connectConfirm}
+            onSignIn={props.store.signInStart}
+            onForget={props.store.signInForget}
             onCreate={props.store.serverCreate}
             onCreateNameChange={props.store.createNameUpdate}
             onCreateOpen={props.store.createOpen}
@@ -1512,6 +1511,7 @@ function DesktopCloudConnect(props: {
             onServerPick={props.store.serverPick}
             onServerOpen={props.store.serverOpen}
             onServersContinue={props.store.serversContinue}
+            onServersRetry={props.store.serversRetry}
             view={view}
         />
     );
@@ -1969,19 +1969,6 @@ if (mediaPreviewBridge) {
                 );
             },
         });
-        // Written into This Mac's Chief of Staff draft, whose conversation
-        // then opens; nothing is sent for the reader.
-        const chiefOfStaffAsk = async (request: HappyAgentChiefOfStaffRequest) => {
-            const workspace = happyAgents
-                .get()
-                .happyAgents.find((entry) => entry.id === LOCAL_HAPPY_AGENT_ID)?.session?.workspace;
-            if (!workspace)
-                throw new UserError(
-                    "The Happy Agent on this computer isn't connected. Try again once it is.",
-                );
-            await workspace.chiefOfStaffDraftAppend(request);
-            happyAgents.happyAgentActivate(LOCAL_HAPPY_AGENT_ID);
-        };
         const cloudConnectAction = happyAgents.happyAgentCloudConnect;
         const cloudServerInApp = (connectionId: string): boolean =>
             happyAgents.get().happyAgents.some((entry) => entry.remoteId === connectionId);
@@ -2019,7 +2006,7 @@ if (mediaPreviewBridge) {
                 ? desktopCloudConnectStoreCreate({
                       cloud: desktopBridge.happyCloud,
                       bridge: desktopBridge,
-                      chiefOfStaffAsk,
+                      memory: desktopCloudSignInMemoryCreate(window.localStorage),
                       photoCodec: { open: imageCropOpen },
                       placeholderStillUrl: avatarPlaceholderStillUrl,
                       inApp: cloudServerInApp,

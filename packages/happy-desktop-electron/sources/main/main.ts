@@ -81,6 +81,7 @@ import {
     type DesktopPreviewNavigationStep,
     type DesktopAppearanceMode,
     type DesktopCredentialImportItem,
+    desktopHappyCloudSignInProviderIs,
 } from "../shared/desktopContract";
 import { rendererUtilityOriginArgument } from "../shared/happyAgentRendererUtilityContract";
 import {
@@ -2091,12 +2092,17 @@ void app
             desktopDaemonSenderRequire(event.sender);
             return cloudAuthCallbacks.shift();
         });
-        ipcMain.handle(desktopIpc.serverSignInBegin, (event, connectionId: unknown) => {
-            desktopDaemonSenderRequire(event.sender);
-            if (typeof connectionId !== "string")
-                throw new Error("Happy asked to sign in to an invalid server.");
-            return serverSignInResult(serverSessions.signInBegin(connectionId));
-        });
+        ipcMain.handle(
+            desktopIpc.serverSignInBegin,
+            (event, connectionId: unknown, provider: unknown) => {
+                desktopDaemonSenderRequire(event.sender);
+                if (typeof connectionId !== "string")
+                    throw new Error("Happy asked to sign in to an invalid server.");
+                if (provider !== undefined && !desktopHappyCloudSignInProviderIs(provider))
+                    throw new Error("Happy asked to sign in an invalid way.");
+                return serverSignInResult(serverSessions.signInBegin(connectionId, provider));
+            },
+        );
         ipcMain.handle(desktopIpc.serverSignInFinish, (event, attemptId: unknown) => {
             desktopDaemonSenderRequire(event.sender);
             if (typeof attemptId !== "string")
@@ -2117,6 +2123,10 @@ void app
                     throw new Error("Happy asked about an invalid server name.");
                 return value;
             };
+            ipcMain.handle(desktopIpc.happyCloudAccountRead, (event) => {
+                desktopDaemonSenderRequire(event.sender);
+                return cloud.accountRead();
+            });
             ipcMain.handle(desktopIpc.happyCloudServersList, (event) => {
                 desktopDaemonSenderRequire(event.sender);
                 return cloud.serversList();

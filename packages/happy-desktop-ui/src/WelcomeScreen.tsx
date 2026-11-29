@@ -41,7 +41,13 @@ export interface WelcomeScreenProps {
     readonly backdrop?: WelcomeScreenBackdrop;
     /** Ambient pictures between the backdrop and the deck, never information. */
     readonly decoration?: ReactNode;
-    onAction(): void;
+    /** The primary action. Absent when `actions` draws the flow's own. */
+    onAction?(): void;
+    /**
+     * The flow's own ways forward in place of the primary and alternate
+     * actions, such as the ways to sign in; the secondary action follows them.
+     */
+    readonly actions?: ReactNode;
     /**
      * Another way forward, under the primary action and as large, in the
      * secondary style. The secondary action follows it at the same spacing.
@@ -133,6 +139,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
         "backdrop",
         "decoration",
         "onAction",
+        "actions",
         "alternateAction",
         "secondaryAction",
         "children",
@@ -184,17 +191,20 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                     {local.children}
 
                     <div className="happy-welcome-screen__actions">
-                        <Button
-                            // eslint-disable-next-line jsx-a11y/no-autofocus -- a screen that asks one thing starts the keyboard there
-                            autoFocus={local.actionAutoFocus}
-                            className="happy-welcome-screen__action"
-                            disabled={local.actionDisabled}
-                            onClick={local.onAction}
-                            size="large"
-                        >
-                            {local.actionLabel ?? "Go Happy"}
-                        </Button>
-                        {local.alternateAction ? (
+                        {local.actions}
+                        {local.onAction && !local.actions ? (
+                            <Button
+                                // eslint-disable-next-line jsx-a11y/no-autofocus -- a screen that asks one thing starts the keyboard there
+                                autoFocus={local.actionAutoFocus}
+                                className="happy-welcome-screen__action"
+                                disabled={local.actionDisabled}
+                                onClick={local.onAction}
+                                size="large"
+                            >
+                                {local.actionLabel ?? "Go Happy"}
+                            </Button>
+                        ) : null}
+                        {local.alternateAction && !local.actions ? (
                             <Button
                                 className="happy-welcome-screen__alternate"
                                 disabled={local.alternateAction.disabled}

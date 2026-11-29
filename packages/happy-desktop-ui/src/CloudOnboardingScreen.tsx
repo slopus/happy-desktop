@@ -13,7 +13,11 @@ import { QRCode } from "./QRCode";
 import { ScrollArea } from "./Scrollbar";
 import { Spinner } from "./Spinner";
 import { OnboardingHelp } from "./OnboardingHelp";
-import { ProfileSetupForm, type ProfileSetupFormProps } from "./ProfileSetupScreen";
+import {
+    ProfileSetupFields,
+    ProfileSetupPhoto,
+    type ProfileSetupFormProps,
+} from "./ProfileSetupScreen";
 import { SegmentedProgress } from "./SegmentedProgress";
 import {
     CloudOnboardingProviderRows,
@@ -211,17 +215,43 @@ function Hint(props: {
 export const CLOUD_ONBOARDING_CHANGE_LATER =
     "You can always ask your assistant Joy to change this later.";
 
+/** The picture a step that asks for one draws above its title: a server's or a person's. */
+export const CLOUD_ONBOARDING_PICTURE_SIDE = 96;
+
+/** A subtitle of two lines: what the step asks, then that Joy can change it later. */
+export function cloudOnboardingChangeLaterCopy(lead: ReactNode): ReactNode {
+    return (
+        <>
+            <span className="happy-cloud-onboarding__copy-line">{lead}</span>
+            <span className="happy-cloud-onboarding__copy-line">
+                {CLOUD_ONBOARDING_CHANGE_LATER}
+            </span>
+        </>
+    );
+}
+
 function page(
     view: CloudOnboardingView,
     serverLabel: string | undefined,
-): { readonly title: string; readonly copy: string; readonly body: ReactNode } {
+): {
+    readonly title: string;
+    readonly copy: ReactNode;
+    readonly body: ReactNode;
+    /** The picture the step asks for, above its title. */
+    readonly art?: ReactNode;
+} {
     const server = serverLabel ?? "your server";
     switch (view.kind) {
         case "profile":
             return {
                 title: "Create your profile",
-                copy: `This is how your team and agents see you on ${server}. ${CLOUD_ONBOARDING_CHANGE_LATER}`,
-                body: <ProfileSetupForm {...view} />,
+                copy: cloudOnboardingChangeLaterCopy(
+                    <>
+                        How your team sees you on <strong>{server}</strong>.
+                    </>,
+                ),
+                art: <ProfileSetupPhoto {...view} side={CLOUD_ONBOARDING_PICTURE_SIDE} />,
+                body: <ProfileSetupFields {...view} />,
             };
         case "inference":
             return {
@@ -636,6 +666,7 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                     ? "happy-cloud-onboarding happy-cloud-onboarding--wide"
                     : "happy-cloud-onboarding"
             }
+            {...(current.art === undefined ? {} : { art: current.art })}
             copy={current.copy}
             data-testid="cloud-onboarding-screen"
             help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}

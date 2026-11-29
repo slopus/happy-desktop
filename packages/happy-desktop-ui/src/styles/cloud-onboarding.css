@@ -484,3 +484,17 @@
     line-height: 20px;
     text-align: center;
 }
+
+/* A subtitle of two lines, each its own: what the step asks, then that Joy can change it. */
+.happy-cloud-onboarding__copy-line {
+    display: block;
+}
+
+.happy-cloud-onboarding__copy-line strong {
+    font-weight: 700;
+}
+
+/* Under a picture above the title, the name field opens the body. */
+.happy-setup-page[data-art] .happy-profile-setup__name {
+    margin-top: 0;
+}

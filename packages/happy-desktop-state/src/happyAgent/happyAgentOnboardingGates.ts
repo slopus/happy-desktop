@@ -95,6 +95,15 @@ export function happyAgentOnboardingGateRetired(id: string): id is HappyAgentOnb
     return id === "avatar";
 }
 
+/**
+ * Payment steps a server may still name. Onboarding collects no payment, so
+ * they are no step and no setting here; their screens stay in the code for
+ * when it does.
+ */
+export function happyAgentOnboardingGatePayment(id: string): boolean {
+    return id === "paymentMethod" || id === "payment";
+}
+
 function recordOf(value: unknown): Record<string, unknown> | undefined {
     return typeof value === "object" && value !== null && !Array.isArray(value)
         ? (value as Record<string, unknown>)
@@ -137,6 +146,7 @@ function gateRead(value: unknown): HappyAgentOnboardingGate | undefined {
     const gate = recordOf(value);
     const id = textOf(gate?.id);
     if (!gate || id === "" || happyAgentOnboardingGateRetired(id)) return undefined;
+    if (happyAgentOnboardingGatePayment(id)) return undefined;
     // `off` gates are omitted by the server; anything else unrecognised is the stricter reading.
     const requirement = gate.requirement === "optional" ? "optional" : "required";
     const status = STATUSES.find((status) => status === gate.status) ?? "open";

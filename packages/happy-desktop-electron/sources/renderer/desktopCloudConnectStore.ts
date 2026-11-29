@@ -2,18 +2,18 @@ import {
     happyAgentPicturePickStoreCreate,
     happyAgentProfilePhotoRead,
     type HappyAgentAvatarImage,
-    type HappyAgentChiefOfStaffRequest,
     type HappyAgentPicturePickStore,
     type HappyAgentProfilePhotoCodec,
 } from "happy-desktop-state";
 import type {
-    CloudConnectAgentAudience,
     CloudConnectAvailability,
     CloudConnectJoin,
     CloudConnectServer,
+    CloudConnectSignInMethod,
     CloudConnectView,
 } from "happy-desktop-ui";
 import type { DesktopHappyCloud, HappyDesktopBridge } from "../shared/desktopContract";
+import type { DesktopCloudSignInMemory } from "./desktopCloudSignInMemory";
 import {
     HAPPY_CLOUD_ACCOUNT_ID,
     happyCloudConnectionId,
@@ -37,10 +37,9 @@ export interface DesktopCloudConnectStore {
      */
     connectOpen(): void;
     /**
-     * The start page's way to Happy Cloud. The start page already made the
-     * case for it, so this goes straight to signing in, or to the account's
-     * servers when it is signed in; leaving the sign-in returns to the start
-     * page.
+     * The start page's way to Happy Cloud, in the start page's place: the
+     * account's servers, or the welcome's ways to sign in when it is not
+     * signed in, whose Back returns to the start page.
      */
     welcomeConnectOpen(): void;
     /**
@@ -49,20 +48,22 @@ export interface DesktopCloudConnectStore {
      * stay as they are; opening it again resumes the setup.
      */
     setupServersOpen(): void;
-    /** Drafts setting up a personal or team Happy Agent to the Chief of Staff. */
-    agentAdd(audience: CloudConnectAgentAudience): void;
-    /** Happy Cloud, from the choices: its welcome. */
-    cloudOpen(): void;
     /** The close button, Esc and Cancel. */
     connectCancel(): void;
-    /** Signs in to the account if it needs to, then lists its servers. */
+    /** Try again after a failure: signs in the way last chosen, then lists the servers. */
     connectConfirm(): void;
+    /** The welcome's Sign in with Apple or GitHub: that provider's sign-in in the browser. */
+    signInStart(method: Exclude<CloudConnectSignInMethod, "email">): void;
+    /** The welcome's Forget: drops the last sign-in's label from this device. */
+    signInForget(): void;
     /** Joins one of the account's servers on its row; several can be joined. */
     serverPick(id: string): void;
     /** A server already in this app, from its row: the screen goes, onto it. */
     serverOpen(id: string): void;
     /** Into the app, once at least one server is joined. */
     serversContinue(): void;
+    /** Reads the account's servers again after they could not be read. */
+    serversRetry(): void;
     createOpen(): void;
     back(): void;
     createNameUpdate(name: string): void;
@@ -142,6 +143,11 @@ export function desktopCloudConnectStoreCreate(input: {
         HappyDesktopBridge,
         "serverSignInBegin" | "serverSignInFinish" | "serverSignInCancel"
     >;
+    /**
+     * The label kept of the last sign-in, its email and way, for the
+     * welcome. Absent, nothing is remembered.
+     */
+    readonly memory?: DesktopCloudSignInMemory;
     /** Decodes and crops the picture the create step is given. */
     readonly photoCodec?: HappyAgentProfilePhotoCodec;
     /**
@@ -157,11 +163,6 @@ export function desktopCloudConnectStoreCreate(input: {
         connectionId: string,
         created?: { readonly picture?: HappyAgentAvatarImage },
     ) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
-    /**
-     * Writes the request into This Mac's Chief of Staff draft and opens that
-     * conversation; nothing is sent. Rejects with a displayable `UserError`.
-     */
-    readonly chiefOfStaffAsk: (request: HappyAgentChiefOfStaffRequest) => Promise<void>;
     /** Whether a server, by its connection ID, is already in this app. */
     readonly inApp?: (connectionId: string) => boolean;
     /** Shows a server already in this app, by its connection ID. */
@@ -170,7 +171,7 @@ export function desktopCloudConnectStoreCreate(input: {
 }): DesktopCloudConnectStore {
     const now = input.now ?? Date.now;
     let logoPresses: number[] = [];
-    const { cloud, bridge } = input;
+    const { cloud, bridge, memory } = input;
     const { emailCodeStart, emailCodeVerify } = cloud;
     const emailSignIn =
         emailCodeStart !== undefined && emailCodeVerify !== undefined
@@ -184,16 +185,19 @@ export function desktopCloudConnectStoreCreate(input: {
     // Opened in a page's place, the start page's or a setup's first step's,
     // rather than over the app from the sidebar's "+".
     let fromStart = false;
-    // Opened by the start page's Happy Cloud card, which stands in for the
-    // welcome: stepping back from the sign-in leaves rather than showing it.
-    let welcomeSkipped = false;
     const welcome = (
         testSignIn?: Extract<CloudConnectView, { kind: "welcome" }>["testSignIn"],
-    ): CloudConnectView => ({
-        kind: "welcome",
-        ...(emailSignIn ? { emailSignIn: true } : {}),
-        ...(testSignIn ? { testSignIn } : {}),
-    });
+    ): CloudConnectView => {
+        const remembered = memory?.get();
+        return {
+            kind: "welcome",
+            ...(emailSignIn ? { emailSignIn: true } : {}),
+            ...(remembered ? { remembered } : {}),
+            ...(testSignIn ? { testSignIn } : {}),
+        };
+    };
+    // The provider chosen on the welcome, which Try again signs in with again.
+    let provider: Exclude<CloudConnectSignInMethod, "email"> | undefined;
     // Each opening of the screen; an answer for an earlier one changes nothing.
     let generation = 0;
     let attemptId: string | undefined;
@@ -212,13 +216,11 @@ export function desktopCloudConnectStoreCreate(input: {
     // Leaving the account for the welcome; the next sign-in starts after it.
     let signedOut: Promise<void> | undefined;
     // The address the account signed in with, where this window was given it:
-    // only email-code sign-in is. The shell does not say who signed in otherwise.
+    // by email-code sign-in, or read from the account after any other.
     let accountEmail: string | undefined;
 
     // Every screen opened from the start page says so, so it keeps the page's place.
     const set = (next: CloudConnectView | undefined): void => {
-        // Once the welcome is on screen, as after "Use another account", it is the step back again.
-        if (next?.kind === "welcome") welcomeSkipped = false;
         view = next && fromStart ? { ...next, start: true } : next;
         for (const listener of listeners) listener();
     };
@@ -288,9 +290,29 @@ export function desktopCloudConnectStoreCreate(input: {
         return "done";
     };
 
+    /**
+     * Keeps the label of a sign-in just made: the account's email, read from
+     * it unless it is already known, and the way, where that is known.
+     */
+    const signedInRemember = async (method?: CloudConnectSignInMethod): Promise<void> => {
+        if (accountEmail === undefined) {
+            const answer = await cloud.accountRead?.().catch(() => undefined);
+            if (answer?.ok) accountEmail = answer.value.email;
+        }
+        memory?.remember({
+            ...(accountEmail === undefined ? {} : { email: accountEmail }),
+            ...(method ? { method } : {}),
+        });
+    };
+
     const signIn = async (asked: number): Promise<boolean> => {
         if (!bridge.serverSignInBegin || !bridge.serverSignInFinish) return false;
-        const begun = await bridge.serverSignInBegin(HAPPY_CLOUD_ACCOUNT_ID);
+        // Without a way chosen, as when a pass expires, the way last used.
+        const remembered = memory?.get()?.method;
+        const way =
+            provider ??
+            (remembered === "apple" || remembered === "github" ? remembered : undefined);
+        const begun = await bridge.serverSignInBegin(HAPPY_CLOUD_ACCOUNT_ID, way);
         if (!current(asked)) return false;
         if (!begun.ok) {
             set({ kind: "failed", message: begun.message });
@@ -306,7 +328,8 @@ export function desktopCloudConnectStoreCreate(input: {
             set({ kind: "failed", message: finished.message });
             return false;
         }
-        return true;
+        await signedInRemember(way);
+        return current(asked);
     };
 
     const open = async (asked: number): Promise<void> => {
@@ -520,7 +543,6 @@ export function desktopCloudConnectStoreCreate(input: {
      */
     const serversOpen = (inPlace = false): void => {
         fromStart = inPlace;
-        welcomeSkipped = false;
         generation += 1;
         const asked = generation;
         logoPresses = [];
@@ -551,48 +573,7 @@ export function desktopCloudConnectStoreCreate(input: {
             if (view === undefined) serversOpen(true);
         },
         welcomeConnectOpen() {
-            if (view !== undefined) return;
-            fromStart = true;
-            welcomeSkipped = true;
-            generation += 1;
-            const asked = generation;
-            logoPresses = [];
-            images.clear();
-            servers = [];
-            joins = new Map();
-            set({ kind: "signingIn" });
-            void open(asked).catch(() => {
-                if (current(asked))
-                    set({ kind: "failed", message: "Happy Cloud isn't reachable right now." });
-            });
-        },
-        agentAdd(audience) {
-            if (view?.kind !== "choose" || view.asking) return;
-            generation += 1;
-            const asked = generation;
-            set({ kind: "choose", asking: audience });
-            input.chiefOfStaffAsk({ kind: "happyAgentAdd", audience }).then(
-                () => {
-                    // In the draft, its conversation already behind the sheet,
-                    // which leaves onto it and then closes.
-                    if (current(asked)) set({ kind: "choose", asking: audience, asked: true });
-                },
-                (error: unknown) => {
-                    if (!current(asked)) return;
-                    set({
-                        kind: "choose",
-                        error:
-                            error instanceof Error && error.message
-                                ? error.message
-                                : "Happy couldn't reach your Chief of Staff. Try again.",
-                    });
-                },
-            );
-        },
-        cloudOpen() {
-            if (view?.kind !== "choose" || view.asking) return;
-            logoPresses = [];
-            set(welcome());
+            if (view === undefined) serversOpen(true);
         },
         connectCancel() {
             generation += 1;
@@ -603,7 +584,7 @@ export function desktopCloudConnectStoreCreate(input: {
             set(undefined);
         },
         connectConfirm() {
-            if (view?.kind !== "welcome" && view?.kind !== "failed") return;
+            if (view?.kind !== "failed") return;
             generation += 1;
             const asked = generation;
             set({ kind: "signingIn" });
@@ -611,6 +592,21 @@ export function desktopCloudConnectStoreCreate(input: {
                 if (current(asked))
                     set({ kind: "failed", message: "Happy Cloud isn't reachable right now." });
             });
+        },
+        signInStart(method) {
+            if (view?.kind !== "welcome" || view.testSignIn?.busy) return;
+            provider = method;
+            generation += 1;
+            const asked = generation;
+            set({ kind: "signingIn" });
+            void open(asked).catch(() => {
+                if (current(asked))
+                    set({ kind: "failed", message: "Happy Cloud isn't reachable right now." });
+            });
+        },
+        signInForget() {
+            memory?.forget();
+            if (view?.kind === "welcome") set(welcome(view.testSignIn));
         },
         serverPick(id) {
             const server = servers.find((entry) => entry.id === id);
@@ -649,6 +645,18 @@ export function desktopCloudConnectStoreCreate(input: {
             // and its first screen drawn there: a row says joined only then.
             generation += 1;
             set(undefined);
+        },
+        serversRetry() {
+            if (view?.kind !== "servers" || view.servers.status !== "error") return;
+            generation += 1;
+            const asked = generation;
+            set({ ...view, servers: { status: "loading" } });
+            void (async () => {
+                if ((await list(asked)) === "signInRequired" && current(asked)) signInAgain();
+            })().catch(() => {
+                if (current(asked))
+                    set({ kind: "failed", message: "Happy Cloud isn't reachable right now." });
+            });
         },
         serversRefresh,
         serversShow() {
@@ -691,8 +699,7 @@ export function desktopCloudConnectStoreCreate(input: {
                 attemptId = undefined;
                 if (availabilityTimer) clearTimeout(availabilityTimer);
                 logoPresses = [];
-                // The start page made the case; there is no welcome behind this step.
-                set(welcomeSkipped ? undefined : welcome());
+                set(welcome());
                 return;
             }
             // The servers belong to the account; "Use another account" signs
@@ -799,8 +806,13 @@ export function desktopCloudConnectStoreCreate(input: {
                         return;
                     }
                     accountEmail = undefined;
-                    if ((await list(asked)) === "signInRequired" && current(asked))
-                        set(welcome({ login, password: "", error: "Signing in didn't work." }));
+                    if ((await list(asked)) === "signInRequired") {
+                        if (current(asked))
+                            set(welcome({ login, password: "", error: "Signing in didn't work." }));
+                        return;
+                    }
+                    // A test account's way is not one of the welcome's: its email alone.
+                    await signedInRemember();
                 })
                 .catch(() => {
                     if (current(asked))
@@ -815,7 +827,7 @@ export function desktopCloudConnectStoreCreate(input: {
         },
         emailOpen() {
             if (!emailSignIn || view?.kind !== "welcome" || view.testSignIn?.busy) return;
-            emailSet({ kind: "email", email: "" });
+            emailSet({ kind: "email", email: memory?.get()?.email ?? "" });
         },
         emailUpdate(email) {
             if (view?.kind !== "email" || view.busy) return;
@@ -851,6 +863,7 @@ export function desktopCloudConnectStoreCreate(input: {
                     }
                     countdownStop();
                     accountEmail = email;
+                    void signedInRemember("email");
                     if ((await list(asked)) === "signInRequired" && current(asked))
                         emailSet({
                             kind: "emailCode",

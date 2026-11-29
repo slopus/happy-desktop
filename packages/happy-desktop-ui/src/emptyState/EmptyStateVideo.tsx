@@ -1,9 +1,12 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { reducedMotionGet, reducedMotionSubscribe } from "../lottie/dotLottieRuntime";
 
-/** A silent, rounded illustration with the same play-once/replay behavior as Lottie scenes. */
+/**
+ * A silent, rounded illustration with the same play-once/replay behavior as
+ * Lottie scenes. Without `src` it is its still picture alone.
+ */
 export function EmptyStateVideo(props: {
-    src: string;
+    src?: string;
     poster: string;
     preview: string;
     size: number;
@@ -23,7 +26,7 @@ export function EmptyStateVideo(props: {
     // eslint-disable-next-line happy-react/no-layout-effect -- The video player, intersection observer, and document visibility listener share one imperative lifetime with complete cleanup.
     useLayoutEffect(() => {
         const element = video.current;
-        if (!element || reducedMotion || failed) return;
+        if (!element || reducedMotion || failed || props.src === undefined) return;
         const document = element.ownerDocument;
         const view = document.defaultView;
         if (!view) return;
@@ -84,7 +87,7 @@ export function EmptyStateVideo(props: {
                 ready && !failed && !reducedMotion ? "video" : posterReady ? "poster" : "thumbhash"
             }
             data-poster-ready={posterReady ? "true" : "false"}
-            disabled={reducedMotion || failed}
+            disabled={reducedMotion || failed || props.src === undefined}
             onClick={() => replay.current()}
             onPointerEnter={() => replay.current()}
             style={{
@@ -101,21 +104,23 @@ export function EmptyStateVideo(props: {
                 onLoad={() => setPosterReady(true)}
                 src={props.poster}
             />
-            <video
-                aria-hidden="true"
-                className="happy-empty-state-video__clip"
-                disablePictureInPicture
-                loop={false}
-                muted
-                onCanPlay={() => setReady(true)}
-                onError={() => setFailed(true)}
-                playsInline
-                poster={props.poster}
-                preload="none"
-                ref={video}
-                src={reducedMotion || failed ? undefined : props.src}
-                tabIndex={-1}
-            />
+            {props.src === undefined ? null : (
+                <video
+                    aria-hidden="true"
+                    className="happy-empty-state-video__clip"
+                    disablePictureInPicture
+                    loop={false}
+                    muted
+                    onCanPlay={() => setReady(true)}
+                    onError={() => setFailed(true)}
+                    playsInline
+                    poster={props.poster}
+                    preload="none"
+                    ref={video}
+                    src={reducedMotion || failed ? undefined : props.src}
+                    tabIndex={-1}
+                />
+            )}
         </button>
     );
 }

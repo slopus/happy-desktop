@@ -64,19 +64,18 @@ const SPECIMENS: readonly {
     readonly window?: { readonly width: number; readonly height: number };
 }[] = [
     {
-        label: "Choose",
-        detail: "the sidebar's + · three plans side by side",
-        view: { kind: "choose" },
-    },
-    {
-        label: "Choose asking",
-        detail: "the personal agent being drafted to the Chief of Staff",
-        view: { kind: "choose", asking: "personal" },
-    },
-    {
         label: "Welcome",
-        detail: "Happy Cloud slides, like the first launch · Continue or Back",
+        detail: "Happy Cloud slides, like the first launch · Sign in with Apple or GitHub, or Back",
         view: { kind: "welcome" },
+    },
+    {
+        label: "Welcome remembered",
+        detail: "the last sign-in on this device · Last used on its way, its email with Forget",
+        view: {
+            kind: "welcome",
+            emailSignIn: true,
+            remembered: { email: "steve@example.com", method: "github" },
+        },
     },
     {
         label: "Welcome from start",
@@ -102,7 +101,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Welcome with email",
-        detail: "the shell can sign in by emailed code · Continue with email under the deck",
+        detail: "the shell can sign in by emailed code · Continue with email under the others",
         view: { kind: "welcome", emailSignIn: true },
     },
     {
@@ -283,11 +282,11 @@ export function CloudConnectScreenPage() {
                             <ThemeScope mode={specimen.mode}>
                                 <CloudConnectScreen
                                     appearance={specimen.mode}
-                                    onAgentAdd={noop}
                                     onBack={noop}
-                                    onCloudOpen={noop}
                                     onClose={noop}
                                     onContinue={noop}
+                                    onSignIn={noop}
+                                    onForget={noop}
                                     onCreate={noop}
                                     onCreateNameChange={noop}
                                     onCreateOpen={noop}
@@ -305,6 +304,7 @@ export function CloudConnectScreenPage() {
                                     onServerPick={noop}
                                     onServerOpen={noop}
                                     onServersContinue={noop}
+                                    onServersRetry={noop}
                                     view={specimen.view}
                                     // The create step as the app draws it: a picture
                                     // to choose and step 0 of the server's setup.

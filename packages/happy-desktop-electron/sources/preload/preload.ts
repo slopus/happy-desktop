@@ -80,6 +80,7 @@ const bridge: HappyDesktopBridge = {
     ...(process.argv.includes(happyCloudArgument)
         ? {
               happyCloud: {
+                  accountRead: () => ipcRenderer.invoke(desktopIpc.happyCloudAccountRead),
                   serversList: () => ipcRenderer.invoke(desktopIpc.happyCloudServersList),
                   availability: (name: string) =>
                       ipcRenderer.invoke(desktopIpc.happyCloudAvailability, name),
@@ -220,8 +221,8 @@ const bridge: HappyDesktopBridge = {
     cloudAuthCallbackTake: () => ipcRenderer.invoke(desktopIpc.cloudAuthCallbackTake),
     cloudAuthConfigurationGet: () => ipcRenderer.invoke(desktopIpc.cloudAuthConfigurationGet),
     cloudAuthOpen: (url) => ipcRenderer.invoke(desktopIpc.cloudAuthOpen, url),
-    serverSignInBegin: (connectionId) =>
-        ipcRenderer.invoke(desktopIpc.serverSignInBegin, connectionId),
+    serverSignInBegin: (connectionId, provider) =>
+        ipcRenderer.invoke(desktopIpc.serverSignInBegin, connectionId, provider),
     serverSignInFinish: (attemptId) => ipcRenderer.invoke(desktopIpc.serverSignInFinish, attemptId),
     serverSignInCancel: (attemptId) => ipcRenderer.invoke(desktopIpc.serverSignInCancel, attemptId),
     serverSessionsGet: () => ipcRenderer.invoke(desktopIpc.serverSessionsGet),

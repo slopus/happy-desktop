@@ -52,7 +52,6 @@ async function storeCreate(cloud: DesktopHappyCloud) {
     const store = desktopCloudConnectStoreCreate({
         cloud,
         bridge: {},
-        chiefOfStaffAsk: async () => undefined,
         connect: async () => ({ ok: true }),
         now: () => clock,
     });
@@ -149,7 +148,6 @@ async function emailStoreCreate(cloud: DesktopHappyCloud) {
     const store = desktopCloudConnectStoreCreate({
         cloud,
         bridge: {},
-        chiefOfStaffAsk: async () => undefined,
         connect: async () => ({ ok: true }),
         now: () => Date.now(),
     });
@@ -285,7 +283,7 @@ it("counts down after too many tries and holds Send until it is over", async () 
  * browser sign-in, not on another welcome, and leaving the sign-in returns to
  * the start page.
  */
-it("opens the start page's way in on the sign-in, and Cancel goes back to the start page", async () => {
+it("opens the start page's way in on the welcome, signs in the way chosen, and Cancel goes back to it", async () => {
     const cloud = cloudCreate(async () => ({ ok: true, value: undefined }));
     const bridge = {
         serverSignInBegin: vi.fn(async () => ({
@@ -299,14 +297,16 @@ it("opens the start page's way in on the sign-in, and Cancel goes back to the st
     const store = desktopCloudConnectStoreCreate({
         cloud,
         bridge,
-        chiefOfStaffAsk: async () => undefined,
         connect: async () => ({ ok: true }),
     });
     store.welcomeConnectOpen();
+    await vi.waitFor(() => expect(store.get()).toEqual({ kind: "welcome", start: true }));
+    store.signInStart("github");
     expect(store.get()).toEqual({ kind: "signingIn", start: true });
     await vi.waitFor(() => expect(bridge.serverSignInFinish).toHaveBeenCalledWith("a1"));
+    expect(bridge.serverSignInBegin).toHaveBeenCalledWith("happy-cloud-account", "github");
     store.back();
-    expect(store.get()).toBeUndefined();
+    expect(store.get()).toEqual({ kind: "welcome", start: true });
     expect(bridge.serverSignInCancel).toHaveBeenCalledWith("a1");
 });
 
@@ -316,7 +316,6 @@ it("lands a signed-in account from the start page on its servers", async () => {
     const store = desktopCloudConnectStoreCreate({
         cloud,
         bridge: {},
-        chiefOfStaffAsk: async () => undefined,
         connect: async () => ({ ok: true }),
     });
     store.welcomeConnectOpen();

@@ -149,7 +149,27 @@ export type DesktopComputeJoinState =
       };
 
 /** The accounts API, asked by the shell with the account's token. */
+/** A way into Happy Cloud that its sign-in page can open on directly. */
+export type DesktopHappyCloudSignInProvider = "apple" | "github" | "google";
+
+export function desktopHappyCloudSignInProviderIs(
+    value: unknown,
+): value is DesktopHappyCloudSignInProvider {
+    return value === "apple" || value === "github" || value === "google";
+}
+
+/** Who the account signed in is, as `GET /v1/me` says. */
+export interface DesktopHappyCloudAccount {
+    readonly email: string;
+    readonly name?: string;
+}
+
 export interface DesktopHappyCloud {
+    /**
+     * Who the signed-in account is. Absent on a shell from before it could
+     * say; the window then knows the address only from email sign-in.
+     */
+    accountRead?(): Promise<DesktopServerSignInResult<DesktopHappyCloudAccount>>;
     serversList(): Promise<DesktopServerSignInResult<readonly HappyCloudServer[]>>;
     availability(name: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
     serverCreate(name: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
@@ -1199,6 +1219,8 @@ export interface HappyDesktopBridge {
      */
     serverSignInBegin?(
         connectionId: string,
+        /** Happy Cloud's own sign-in only: the way in the person chose, which its page opens on. */
+        provider?: DesktopHappyCloudSignInProvider,
     ): Promise<DesktopServerSignInResult<{ readonly attemptId: string; readonly host: string }>>;
     /** Settles once the attempt's sign-in finished in the browser, or failed. */
     serverSignInFinish?(attemptId: string): Promise<DesktopServerSignInResult<null>>;
@@ -1397,6 +1419,7 @@ export const desktopIpc = {
     serverSignInFinish: "happy:server-sign-in:finish",
     serverSignInCancel: "happy:server-sign-in:cancel",
     serverSessionsGet: "happy:server-sessions:get",
+    happyCloudAccountRead: "happy:happy-cloud:account-read",
     happyCloudServersList: "happy:happy-cloud:servers-list",
     happyCloudAvailability: "happy:happy-cloud:availability",
     happyCloudServerCreate: "happy:happy-cloud:server-create",

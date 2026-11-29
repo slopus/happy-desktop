@@ -132,6 +132,9 @@ export interface SetupPageProps {
      * A picture of the page's own in the scene's square, in place of an
      * animation: whose page this is, such as the server an invitation is to.
      * It takes the same reserved square, so the title does not move for it.
+     * On a `top` page it is the picture the page asks for, such as a profile
+     * photo, above the title: every such page holds its picture, title and
+     * two lines of subtitle at the same heights, lower than a page without.
      */
     readonly art?: ReactNode;
     /**
@@ -257,6 +260,7 @@ export function SetupPage(props: SetupPageProps) {
     // content below start at one height. A centred or top page carries it in
     // the header, with the title, above its content.
     const headed = centered || top;
+    const topArt = top && local.art !== undefined;
     const lead = (
         <div className="happy-setup-page__lead">
             <p className="happy-setup-page__copy" data-happy-desktop-ui="setup-page-copy">
@@ -298,6 +302,7 @@ export function SetupPage(props: SetupPageProps) {
             data-steps={local.steps ? "true" : undefined}
             data-identity={local.identity ? "true" : undefined}
             data-placement={headed ? local.placement : undefined}
+            data-art={topArt ? "" : undefined}
             data-caption={captionTrailing ? "trailing" : undefined}
             style={local.style}
         >
@@ -323,6 +328,16 @@ export function SetupPage(props: SetupPageProps) {
                         className="happy-setup-page__header"
                         data-happy-desktop-ui="setup-page-header"
                     >
+                        {topArt ? (
+                            <div
+                                className="happy-setup-page__art"
+                                data-happy-desktop-ui="setup-page-art"
+                            >
+                                <SetupPageSwap swapKey={local.transitionKey}>
+                                    {local.art}
+                                </SetupPageSwap>
+                            </div>
+                        ) : null}
                         {headed ? null : (
                             /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a hidden, pointer-only gesture by design */
                             <span

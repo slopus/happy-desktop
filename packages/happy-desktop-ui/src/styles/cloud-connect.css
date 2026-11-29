@@ -212,109 +212,10 @@
     text-align: left;
 }
 
-/*
- * What to add, as three plans side by side: equal columns, each a card on the
- * sky with who it is for, what it is, what it comes with, and its button
- * pinned to the card's foot so the three buttons share one line.
- */
 /* Every Happy Cloud page is as wide as first-run setup's machine pages
    (960px), so its words keep the same measure and the subtitle one line. */
 .happy-cloud-connect .happy-setup-page__body {
     max-width: 960px;
-}
-
-.happy-cloud-connect__plans {
-    display: flex;
-    align-items: stretch;
-    gap: 16px;
-    width: 100%;
-}
-
-.happy-cloud-connect__plan {
-    display: flex;
-    flex: 1 1 0;
-    flex-direction: column;
-    align-items: flex-start;
-    min-width: 0;
-    padding: 24px;
-    border: 1px solid color-mix(in srgb, var(--onboarding-foreground) 18%, transparent);
-    border-radius: 16px;
-    background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
-    color: var(--onboarding-foreground);
-    text-align: start;
-}
-
-.happy-cloud-connect__plan-scene {
-    flex: none;
-    margin-top: -4px;
-    margin-bottom: 12px;
-}
-
-.happy-cloud-connect__plan-audience {
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 16px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    opacity: 0.6;
-}
-
-.happy-cloud-connect__plan-title {
-    margin: 4px 0 0;
-    font-size: 20px;
-    font-weight: 700;
-    line-height: 28px;
-    letter-spacing: -0.01em;
-}
-
-.happy-cloud-connect__plan-detail {
-    min-height: 40px;
-    margin: 4px 0 0;
-    font-size: 14px;
-    line-height: 20px;
-    opacity: 0.72;
-}
-
-.happy-cloud-connect__plan-features {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    gap: 8px;
-    margin: 16px 0 24px;
-    padding: 16px 0 0;
-    border-top: 1px solid color-mix(in srgb, var(--onboarding-foreground) 14%, transparent);
-    list-style: none;
-    font-size: 13px;
-    line-height: 18px;
-}
-
-.happy-cloud-connect__plan-features > li {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-}
-
-.happy-cloud-connect__plan-features > li > :first-child {
-    flex: none;
-    margin-top: 2px;
-    opacity: 0.7;
-}
-
-/* The plans not recommended get an outlined button on the sky, so only Pro's
-   is filled and the row has one obvious way forward. */
-.happy-cloud-connect__plan-action.happy-button[data-variant="secondary"] {
-    border-color: color-mix(in srgb, var(--onboarding-foreground) 32%, transparent);
-    background: transparent;
-    color: var(--onboarding-foreground);
-}
-
-.happy-cloud-connect__plan-action.happy-button[data-variant="secondary"]:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--onboarding-foreground) 10%, transparent);
-}
-
-.happy-cloud-connect__plan-action.happy-button {
-    align-self: stretch;
-    margin-top: auto;
 }
 
 .happy-cloud-connect__server-text {
@@ -426,4 +327,98 @@
 .happy-cloud-connect__hint[data-tone="attention"] {
     color: var(--onboarding-foreground);
     font-weight: 600;
+}
+
+/*
+ * The welcome's ways to sign in: one pill each, 280 wide, the marks in one
+ * column and the words starting at one x, the lot centred on the widest
+ * label ("Continue with email"). Sign in with Apple is white with black
+ * words in both appearances, as Apple asks of its button.
+ */
+.happy-cloud-connect__way {
+    position: relative;
+    display: flex;
+    flex: none;
+}
+
+.happy-cloud-connect__way-button.happy-button[data-size="large"] {
+    justify-content: flex-start;
+    width: 280px;
+    padding-left: 56px;
+}
+
+.happy-cloud-connect__way-button .happy-button__label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.happy-cloud-connect__way-mark {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    width: 18px;
+}
+
+.happy-welcome-screen[data-backdrop="sky"] .happy-cloud-connect__way-button {
+    border-color: color-mix(in srgb, var(--onboarding-foreground) 16%, transparent);
+    background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
+    color: var(--onboarding-foreground);
+}
+
+.happy-welcome-screen[data-backdrop="sky"] .happy-cloud-connect__way-button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
+}
+
+.happy-welcome-screen[data-backdrop="sky"] .happy-cloud-connect__way-button[data-method="apple"] {
+    border-color: color-mix(in srgb, #000 12%, transparent);
+    background: #fff;
+    color: #000;
+}
+
+.happy-welcome-screen[data-backdrop="sky"]
+    .happy-cloud-connect__way-button[data-method="apple"]:hover:not(:disabled) {
+    background: #f2f2f2;
+}
+
+/* Last used: a small capsule over the pill's top edge, toward its end; it takes no room. */
+.happy-cloud-connect__last-used {
+    position: absolute;
+    top: -8px;
+    right: 20px;
+    padding: 0 8px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--onboarding-foreground);
+    color: var(--onboarding-action-label);
+    font-family: var(--happy-font-ui);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 16px;
+    pointer-events: none;
+}
+
+/* The last sign-in's email and Forget: its line is kept when empty, so Forget moves nothing. */
+.happy-cloud-connect__remembered {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 280px;
+    height: 28px;
+}
+
+.happy-cloud-connect__remembered-email {
+    overflow: hidden;
+    min-width: 0;
+    color: color-mix(in srgb, var(--onboarding-foreground) 64%, transparent);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-cloud-connect__remembered .happy-button[data-variant="ghost"] {
+    color: var(--onboarding-foreground);
 }
