@@ -1941,7 +1941,7 @@ it("keeps one tool row while its arguments stream and shows it finished at the e
     expect(agentTexts(chat.elements).map((element) => element.text)).toEqual(["Running it"]);
 });
 
-it("ignores a stale in-flight snapshot instead of appending a duplicate segment", async () => {
+it("shows a message.updated wholesale, never merged with the copy it replaces", async () => {
     const { daemon, chat, sessionId } = await liveHarness();
     daemon.eventEmit("run.started", {
         agentId: sessionId,
@@ -1968,8 +1968,7 @@ it("ignores a stale in-flight snapshot instead of appending a duplicate segment"
     });
     await vi.waitFor(() => expect(agentTexts(chat.elements)).toHaveLength(1));
 
-    // A snapshot generated before the completion but delivered after it: its
-    // text is shorter and its tool call is still running.
+    // A whole copy is the message as the daemon holds it now, whatever the copy before it held.
     daemon.eventEmit("message.updated", {
         agentId: sessionId,
         runId: "r1",
@@ -1987,14 +1986,15 @@ it("ignores a stale in-flight snapshot instead of appending a duplicate segment"
             ],
         }),
     });
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(agentTexts(chat.elements).map((element) => element.text)).toEqual(["Hello world"]);
+    await vi.waitFor(() =>
+        expect(agentTexts(chat.elements).map((element) => element.text)).toEqual(["Hello wor"]),
+    );
     const tools = chat.elements.filter((element) => element.kind === "tool_call");
     expect(tools).toHaveLength(1);
-    expect(tools[0]?.status).toBe("succeeded");
+    expect(tools[0]?.status).toBe("running");
 });
 
-it("keeps streamed reasoning when a snapshot trims it while adding a tool call", async () => {
+it("takes a whole copy's reasoning over what streamed before it", async () => {
     const { daemon, chat, sessionId } = await liveHarness();
     daemon.eventEmit("run.started", {
         agentId: sessionId,
@@ -2014,8 +2014,7 @@ it("keeps streamed reasoning when a snapshot trims it while adding a tool call",
         offset: 2,
         append: "inking",
     });
-    // The next snapshot carries an empty reasoning block — providers trim the
-    // thinking text they already streamed — plus the tool call that follows it.
+    // The next whole copy is the message as the daemon holds it, its tool call included.
     daemon.eventEmit("message.updated", {
         agentId: sessionId,
         runId: "r1",
@@ -2039,7 +2038,7 @@ it("keeps streamed reasoning when a snapshot trims it while adding a tool call",
     );
     const thinking = chat.elements.filter((element) => element.kind === "thinking");
     expect(thinking).toHaveLength(1);
-    expect(thinking[0]?.kind === "thinking" && thinking[0].text).toBe("thinking");
+    expect(thinking[0]?.kind === "thinking" && thinking[0].text).toBe("");
 });
 
 it("adds a second same-named tool call as its own row without disturbing the first", async () => {
@@ -2089,7 +2088,7 @@ it("adds a second same-named tool call as its own row without disturbing the fir
     expect(tools[1]?.status).toBe("running");
 });
 
-it("appends a genuinely new provider segment after a tool result", async () => {
+it("shows a later provider segment from the whole copy that carries every segment", async () => {
     const { daemon, chat, sessionId } = await liveHarness();
     daemon.eventEmit("run.started", {
         agentId: sessionId,
@@ -2102,11 +2101,17 @@ it("appends a genuinely new provider segment after a tool result", async () => {
         runId: "r1",
     });
     await vi.waitFor(() => expect(agentTexts(chat.elements)).toHaveLength(1));
-    // The model moved on: the next live snapshot carries only the new segment.
+    // The model moved on: the message accumulates its segments, so the copy carries both.
     daemon.eventEmit("message.updated", {
         agentId: sessionId,
         runId: "r1",
-        message: fakeAgentMessage({ id: "a1", content: [{ type: "text", text: "After" }] }),
+        message: fakeAgentMessage({
+            id: "a1",
+            content: [
+                { type: "text", text: "Before" },
+                { type: "text", text: "After" },
+            ],
+        }),
     });
     await vi.waitFor(() => expect(agentTexts(chat.elements)).toHaveLength(2));
     expect(agentTexts(chat.elements).map((element) => element.text)).toEqual(["Before", "After"]);
@@ -2972,7 +2977,7 @@ it("buffers events during a resync and drops the ones the bootstrap already cove
     expect(userMessages(chat.elements)[0]?.text).toBe("covered");
 });
 
-it("does not duplicate a streaming segment when a stale snapshot buffers during hydration", async () => {
+it("lays a whole copy that buffers during hydration over the history read before it", async () => {
     const daemon = fakeHappyAgentDaemonCreate();
     const project = daemon.projectSeed({ id: "project-a" });
     const agent = daemon.agentSeed(project.id, { id: "agent-a", status: "working" });
@@ -2984,12 +2989,12 @@ it("does not duplicate a streaming segment when a stale snapshot buffers during 
                 fakeAgentMessage({
                     id: "a1",
                     content: [
-                        { type: "text", text: "Hello world" },
+                        { type: "text", text: "Hello wor" },
                         {
                             type: "tool_call",
                             id: "tool-a1-1",
                             name: "Bash",
-                            status: "completed",
+                            status: "running",
                             arguments: {},
                         },
                     ],
@@ -3001,10 +3006,8 @@ it("does not duplicate a streaming segment when a stale snapshot buffers during 
     const groups = groupsWatch(connection);
     await vi.waitFor(() => expect(groups.state.connection).toBe("live"));
 
-    // Open the chat mid-run and stall its history load; a live snapshot of the
-    // same still-streaming segment arrives meanwhile and buffers. It is older
-    // than the history the load returns: its text is a shorter prefix and its
-    // tool call is still running.
+    // Open the chat mid-run and stall its history load; a whole copy of the same message arrives
+    // meanwhile and buffers. It comes after the read's cursor, so it is laid over the history.
     const release = daemon.pause("getMessages");
     const chat = sessionWatch(connection, agent.id);
     await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(1));
@@ -3014,12 +3017,12 @@ it("does not duplicate a streaming segment when a stale snapshot buffers during 
         message: fakeAgentMessage({
             id: "a1",
             content: [
-                { type: "text", text: "Hello wor" },
+                { type: "text", text: "Hello world" },
                 {
                     type: "tool_call",
                     id: "tool-a1-1",
                     name: "Bash",
-                    status: "running",
+                    status: "completed",
                     arguments: {},
                 },
             ],
@@ -3028,9 +3031,9 @@ it("does not duplicate a streaming segment when a stale snapshot buffers during 
     daemon.agentReplace({ ...daemon.agentGet(agent.id), lastCursor: daemon.cursorLatest() });
     release();
 
-    await vi.waitFor(() => expect(agentTexts(chat.elements).length).toBeGreaterThan(0));
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(agentTexts(chat.elements).map((element) => element.text)).toEqual(["Hello world"]);
+    await vi.waitFor(() =>
+        expect(agentTexts(chat.elements).map((element) => element.text)).toEqual(["Hello world"]),
+    );
     expect(chat.elements.filter((element) => element.kind === "tool_call")).toHaveLength(1);
 });
 

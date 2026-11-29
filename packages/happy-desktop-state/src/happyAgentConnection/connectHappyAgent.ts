@@ -27,6 +27,7 @@ import {
     type MessageBlock,
     type MessageMode,
     type MessageStream,
+    type MessageStreamEvent,
     type Profile,
     type Project,
     type Question,
@@ -41,6 +42,11 @@ import {
     type MessageMetadata,
 } from "@slopus/happy-agent-client";
 import { createStore } from "zustand/vanilla";
+import {
+    agentMessageFollow,
+    agentMessageStreamsAfterRead,
+    type AgentMessageFollowed,
+} from "./agentMessageFollow.js";
 import { happyAgentServiceTierToWire } from "../happyAgentServiceTier.js";
 import { updateBotRequestOf } from "./clusterBot.js";
 import { ChatStore } from "./ChatStore.js";
@@ -279,12 +285,11 @@ interface SessionEntry {
      */
     invalidMessages: Map<string, TranscriptInvalidMessage>;
     userIds: Set<string>;
-    /** Cumulative block offset of the provider segment currently streaming per agent message. */
-    messageBlockOffsets: Map<string, number>;
     /**
      * Each agent message's stream as `reduceMessageStream` follows it: the `seq` its copy holds,
      * and the deltas held behind a gap until a whole copy mends it. Its copy is the one in
-     * `messages`. A message without one starts from the copy shown; a history read clears them.
+     * `messages`. A message without one starts from the copy shown; a history read keeps only
+     * the deletions of messages it does not hold.
      */
     messageStreams: Map<string, MessageStream>;
     runs: Map<string, Run>;
@@ -489,7 +494,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             entry.messages.delete(id);
             if (replaced.pendingSend) sendConfirm(id);
         }
-        entry.messageBlockOffsets.delete(id);
         entry.messageStreams.delete(id);
         entry.deltaGapMessageIds.delete(id);
         return undefined;
@@ -2149,12 +2153,14 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     if (invalid.runId === null || !keptRunIds.has(invalid.runId))
                         entry.invalidMessages.delete(id);
                 clearUserIndex(entry);
-                entry.messageBlockOffsets.clear();
                 entry.runs.clear();
                 entry.runsOrdered = undefined;
-                entry.messageStreams.clear();
                 if (kept !== undefined) ingestSessionHistory(entry, kept.runs, []);
                 ingestSessionHistory(entry, history.runs, bootstrap.pending);
+                entry.messageStreams = agentMessageStreamsAfterRead(
+                    entry.messageStreams,
+                    new Set(entry.messages.keys()),
+                );
                 captureLatestIdleRunFinalContext(entry);
                 for (const message of pendingSends) {
                     if (
@@ -2422,7 +2428,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             messages: new Map(),
             invalidMessages: new Map(),
             userIds: new Set(),
-            messageBlockOffsets: new Map(),
             messageStreams: new Map(),
             runs: new Map(),
             runFinalContextTokens: new Map(),
@@ -3302,7 +3307,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     for (const message of entry.messages.values())
                         indexMessageUser(entry, message.message);
                 }
-                entry?.messageBlockOffsets.delete(event.payload.messageId);
                 // Its stream takes nothing more until a `message.created` starts it again.
                 entry?.messageStreams.set(event.payload.messageId, { status: "deleted" });
                 entry?.deltaGapMessageIds.delete(event.payload.messageId);
@@ -3454,7 +3458,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             if (message.runId === null || !dropped.has(message.runId)) continue;
             entry.messages.delete(id);
             knownUserMessageIds.delete(id);
-            entry.messageBlockOffsets.delete(id);
             entry.messageStreams.delete(id);
             entry.deltaGapMessageIds.delete(id);
         }
@@ -3739,74 +3742,54 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         updateMessage(agentId, message, entry.messages.get(message.id)?.runId ?? null);
     };
 
-    /**
-     * A message's stream, begun from the copy shown when this connection followed none of it: a
-     * copy whose `seq` is unknown, settled already when its run has finished.
-     */
-    const messageStreamOf = (entry: SessionEntry, messageId: string): MessageStream | undefined => {
-        const held = entry.messages.get(messageId);
-        const stream = entry.messageStreams.get(messageId);
-        if (stream !== undefined) {
-            // A reply beside the stream replaced the copy shown; the stream counts on from it.
-            if (
-                stream.status === "deleted" ||
-                held === undefined ||
-                stream.message === held.message
-            )
-                return stream;
-            return { ...stream, message: held.message };
-        }
-        if (held === undefined) return undefined;
-        const copy = reduceMessageStream(
-            undefined,
-            {
-                type: "message.updated",
-                payload: { agentId: entry.id, runId: held.runId ?? "", message: held.message },
-            },
-            now(),
-        );
-        const run = held.runId === null ? undefined : entry.runs.get(held.runId);
-        return run === undefined || run.status === "running"
-            ? copy
-            : reduceMessageStream(copy, { type: "run.finished" }, now());
+    /** What `entry` holds of one agent message, as `agentMessageFollow` follows it. */
+    const agentMessageOf = (entry: SessionEntry, messageId: string): AgentMessageFollowed => ({
+        shown: entry.messages.get(messageId)?.message,
+        stream: entry.messageStreams.get(messageId),
+    });
+
+    /** Whether the run of the copy shown has finished, so its stream takes nothing more. */
+    const agentMessageRunFinished = (entry: SessionEntry, messageId: string): boolean => {
+        const runId = entry.messages.get(messageId)?.runId;
+        const run = runId == null ? undefined : entry.runs.get(runId);
+        return run !== undefined && run.status !== "running";
     };
 
     /**
-     * A whole copy of an agent message as the transcript holds it. The API gives every provider
-     * segment in a run one assistant-message identity. A live copy contains the current segment,
-     * while history contains their cumulative content. Replace the matching live suffix when this
-     * segment evolved; append it when the model moved on to a new segment after a tool result. A
-     * message no provider produced, such as Happy Agent's own, has no provider segments: its copy
-     * is the whole message, even when the daemon rewrote it in place.
+     * Follows one event of an agent message's stream and shows the copy it leaves. `false` when
+     * the event changed nothing.
      */
-    const messageCopyLaid = (
-        entry: SessionEntry,
-        message: Message,
-    ): { message: Message; offset: number } => {
-        const current = entry.messages.get(message.id)?.message;
-        if (current?.role !== "agent" || message.metadata.providerId === undefined)
-            return { message, offset: 0 };
-        const merged = liveMessageContentMerge(current.content, message.content);
-        return { message: { ...message, content: merged.content }, offset: merged.offset };
-    };
-
-    /** Shows the copy a whole copy left in a message's stream, its held deltas applied. */
-    const messageStreamCopyAdopt = (
+    const agentMessageFollowNow = (
         entry: SessionEntry,
         agentId: string,
-        laid: { message: Message; offset: number },
-        next: MessageStream,
-        runId: string,
-    ): void => {
-        const { id } = laid.message;
-        entry.messageStreams.set(id, next);
-        if (next.status === "deleted") return;
-        entry.messageBlockOffsets.set(id, laid.offset);
-        if (next.status === "settled" || next.dirtySince === null)
-            entry.deltaGapMessageIds.delete(id);
-        updateMessage(agentId, next.message ?? laid.message, runId);
+        messageId: string,
+        runId: string | null,
+        event: MessageStreamEvent,
+    ): boolean => {
+        const followed = agentMessageOf(entry, messageId);
+        const next = agentMessageFollow(
+            followed,
+            agentMessageRunFinished(entry, messageId),
+            event,
+            now(),
+        );
+        if (next === followed) return false;
+        if (next.stream === undefined) entry.messageStreams.delete(messageId);
+        else entry.messageStreams.set(messageId, next.stream);
+        if (next.stream?.status !== "live" || next.stream.dirtySince === null)
+            entry.deltaGapMessageIds.delete(messageId);
+        if (next.shown !== undefined && next.shown !== followed.shown) {
+            const held = entry.messages.get(messageId);
+            // A delta only continues the copy; anything else is a copy the server sent.
+            if (event.type === "message.delta" && held !== undefined) {
+                entry.messages.set(messageId, { ...held, message: next.shown });
+                publishSession(entry);
+            } else updateMessage(agentId, next.shown, runId ?? held?.runId ?? null);
+        }
+        return true;
     };
 
+    /** A whole copy of a message: an agent's replaces its copy wholesale, whatever its `seq`. */
     const updateMessageSnapshot = (
         agentId: string,
         message: Message,
@@ -3814,38 +3797,15 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         seq: number | undefined,
     ): void => {
         const entry = sessions.get(agentId);
-        const current = entry?.messages.get(message.id);
-        if (
-            current?.message.role === "agent" &&
-            message.role === "agent" &&
-            message.content.length === 0
-        ) {
-            return;
-        }
         if (entry === undefined || message.role !== "agent") {
-            if (entry !== undefined) {
-                entry.messageBlockOffsets.delete(message.id);
-                entry.deltaGapMessageIds.delete(message.id);
-            }
+            entry?.deltaGapMessageIds.delete(message.id);
             updateMessage(agentId, message, runId);
             return;
         }
-        // A whole copy always wins over what streamed, whatever its `seq`.
-        const laid = messageCopyLaid(entry, message);
-        const next = reduceMessageStream(
-            messageStreamOf(entry, message.id),
-            {
-                type: "message.updated",
-                payload: {
-                    agentId,
-                    runId,
-                    message: laid.message,
-                    ...(seq === undefined ? {} : { seq }),
-                },
-            },
-            now(),
-        );
-        messageStreamCopyAdopt(entry, agentId, laid, next, runId);
+        agentMessageFollowNow(entry, agentId, message.id, runId, {
+            type: "message.updated",
+            payload: { agentId, runId, message, ...(seq === undefined ? {} : { seq }) },
+        });
     };
 
     /**
@@ -3860,15 +3820,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     ): void => {
         const entry = sessions.get(agentId);
         if (entry === undefined || message.role !== "agent") return;
-        const stream = messageStreamOf(entry, message.id);
-        const laid = messageCopyLaid(entry, message);
-        const next = reduceMessageStream(
-            stream,
-            { type: "message.partial", payload: { agentId, runId, message: laid.message, seq } },
-            now(),
-        );
-        if (next === stream) return;
-        messageStreamCopyAdopt(entry, agentId, laid, next, runId);
+        agentMessageFollowNow(entry, agentId, message.id, runId, {
+            type: "message.partial",
+            payload: { agentId, runId, message, seq },
+        });
     };
 
     const createMessage = (agentId: string, message: Message, runId: string | null): void => {
@@ -3876,10 +3831,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const current = entry?.messages.get(message.id);
         if (current !== undefined) {
             /*
-             * Happy Agent reuses one assistant-message identity across its
-             * provider segments, and hydration can replay a creation already
-             * represented by newer history. Only a locally pending user send
-             * needs the durable creation to replace it.
+             * Hydration can replay a creation already represented by newer history. Only a
+             * locally pending user send needs the durable creation to replace it.
              */
             if (current.pendingSend && message.role === "user") {
                 updateMessage(agentId, message, runId);
@@ -3889,19 +3842,14 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             }
             return;
         }
-        if (entry !== undefined) {
-            entry.messageBlockOffsets.set(message.id, 0);
-            if (message.role === "agent")
-                entry.messageStreams.set(
-                    message.id,
-                    reduceMessageStream(
-                        entry.messageStreams.get(message.id),
-                        { type: "message.created", payload: { agentId, runId, message } },
-                        now(),
-                    ),
-                );
+        if (entry === undefined || message.role !== "agent") {
+            updateMessage(agentId, message, runId);
+            return;
         }
-        updateMessage(agentId, message, runId);
+        agentMessageFollowNow(entry, agentId, message.id, runId, {
+            type: "message.created",
+            payload: { agentId, runId, message },
+        });
     };
 
     const acceptMessages = (
@@ -3950,34 +3898,20 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         // at once instead of waiting on a full history read.
         // A placeholder takes no text; the message's next snapshot is checked whole.
         if (entry.invalidMessages.has(payload.messageId)) return;
-        const blockIndex =
-            (entry.messageBlockOffsets.get(payload.messageId) ?? 0) + payload.blockIndex;
-        const stream = messageStreamOf(entry, payload.messageId);
-        const next = reduceMessageStream(
-            stream,
-            { type: "message.delta", payload: { ...payload, blockIndex } },
-            now(),
-        );
-        if (next === stream) return;
-        entry.messageStreams.set(payload.messageId, next);
-        if (next.status !== "live") return;
-        const current = entry.messages.get(payload.messageId);
+        const before = entry.messageStreams.get(payload.messageId);
+        const wasDirty = before?.status === "live" && before.dirtySince !== null;
         if (
-            current !== undefined &&
-            next.message !== undefined &&
-            next.message !== current.message
-        ) {
-            entry.messages.set(payload.messageId, { ...current, message: next.message });
-            publishSession(entry);
-        }
-        if (next.dirtySince === null) {
-            entry.deltaGapMessageIds.delete(payload.messageId);
+            !agentMessageFollowNow(entry, payload.agentId, payload.messageId, payload.runId, {
+                type: "message.delta",
+                payload,
+            })
+        )
             return;
-        }
-        if (stream?.status === "live" && stream.dirtySince !== null) return;
+        const next = entry.messageStreams.get(payload.messageId);
+        if (next?.status !== "live" || next.dirtySince === null || wasDirty) return;
         reportDebug({
             detail: debugDetail({
-                blockIndex,
+                blockIndex: payload.blockIndex,
                 messageId: payload.messageId,
                 offset: payload.offset,
                 seq: payload.seq,
@@ -7264,110 +7198,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 function messageStreamDirty(stream: MessageStream | undefined): boolean {
     if (stream?.status === "settled") return stream.dirty;
     return stream?.status === "live" && stream.dirtySince !== null;
-}
-
-function liveMessageContentMerge(
-    current: readonly MessageBlock[],
-    snapshot: readonly MessageBlock[],
-): { content: MessageBlock[]; offset: number } {
-    // Align the snapshot against the current tail by block identity, tolerant
-    // in both directions: the snapshot may be ahead of the assembled content
-    // (arguments and text still streaming) or behind it (a stale in-flight
-    // snapshot, or one whose reasoning text the provider trimmed). Demanding
-    // that the snapshot strictly extend the current blocks made every stale or
-    // trimmed snapshot fail alignment and fall through to the append below,
-    // which is what duplicated whole segments — the appended copies then never
-    // finished, because later snapshots kept aligning with the newest copy.
-    const maximumOverlap = Math.min(current.length, snapshot.length);
-    for (let overlap = maximumOverlap; overlap > 0; overlap -= 1) {
-        const offset = current.length - overlap;
-        let matches = true;
-        for (let index = 0; index < overlap; index += 1) {
-            if (!messageBlockSame(current[offset + index]!, snapshot[index]!)) {
-                matches = false;
-                break;
-            }
-        }
-        if (!matches) continue;
-        const content = current.slice(0, offset);
-        for (let index = 0; index < overlap; index += 1) {
-            content.push(messageBlockMerge(current[offset + index]!, snapshot[index]!));
-        }
-        content.push(...snapshot.slice(overlap));
-        return { content, offset };
-    }
-    return { content: [...current, ...snapshot], offset: current.length };
-}
-
-/** Whether two live projections describe the same provider block. */
-function messageBlockSame(previous: MessageBlock, next: MessageBlock): boolean {
-    if (previous.type !== next.type) return false;
-    switch (previous.type) {
-        case "text":
-            return (
-                next.type === "text" &&
-                (next.text.startsWith(previous.text) || previous.text.startsWith(next.text))
-            );
-        case "reasoning":
-            return (
-                next.type === "reasoning" &&
-                (next.text.startsWith(previous.text) || previous.text.startsWith(next.text))
-            );
-        case "image":
-            return (
-                next.type === "image" &&
-                previous.mimeType === next.mimeType &&
-                previous.data === next.data
-            );
-        case "tool_call":
-            return next.type === "tool_call" && previous.id === next.id;
-        case "tool_call_request":
-            return (
-                next.type === "tool_call_request" &&
-                previous.name === next.name &&
-                deepEqual(previous.arguments, next.arguments)
-            );
-        case "compaction":
-            return (
-                next.type === "compaction" &&
-                previous.startedAt === next.startedAt &&
-                previous.trigger === next.trigger
-            );
-        case "configuration":
-            return (
-                next.type === "configuration" &&
-                previous.beforeMessageId === next.beforeMessageId &&
-                deepEqual(previous.before, next.before) &&
-                deepEqual(previous.after, next.after)
-            );
-        default:
-            return deepEqual(previous, next);
-    }
-}
-
-/** The richer of two projections of one block; a stale side never wins. */
-function messageBlockMerge(previous: MessageBlock, next: MessageBlock): MessageBlock {
-    if (previous.type === "text" && next.type === "text") {
-        return next.text.startsWith(previous.text) ? next : previous;
-    }
-    if (previous.type === "reasoning" && next.type === "reasoning") {
-        return next.text.startsWith(previous.text) ? next : previous;
-    }
-    if (previous.type === "tool_call" && next.type === "tool_call") {
-        // A finished call never goes back to running, and a result already
-        // received never disappears.
-        if (previous.status !== "running" && next.status === "running") return previous;
-        if (
-            previous.status !== "running" &&
-            next.status !== "running" &&
-            next.result === undefined &&
-            previous.result !== undefined
-        ) {
-            return previous;
-        }
-        return next;
-    }
-    return next;
 }
 
 /** Mechanical migration name for the former package entry point. */
