@@ -15,6 +15,10 @@ import {
     DesktopStartupScreen,
     useAppMobilePairingOptions,
     happyAgentHistoryCreate,
+    happyAgentWelcomeChoiceCloud,
+    happyAgentWelcomeChoiceCopy,
+    happyAgentWelcomeChoiceLocal,
+    happyAgentWelcomeChoiceTitle,
     happyAgentWelcomeSlides,
     happyAgentRouterConversationOpen,
     happyAgentRouterGroupOpen,
@@ -100,6 +104,7 @@ import {
     SetupPage,
     ThemeScope,
     CloudWebSignInScreen,
+    WelcomeChoice,
     WelcomeScreen,
     WindowZoomProvider,
     ZoomIndicator,
@@ -809,33 +814,47 @@ function DesktopRenderer(props: DesktopRendererProps) {
     // machine, so it is not held behind the boot cover while the main process
     // works out what this machine still owes. Entering setup acknowledges it and
     // enables the renderer-owned automatic download and launch.
-    if (!welcome.welcomeAcknowledged)
+    if (!welcome.welcomeAcknowledged) {
+        const localBegin = () => {
+            desktopBootSkip();
+            props.onboarding.agentSetupBegin();
+            props.welcome.welcomeAcknowledge();
+        };
+        const cloudConnect = props.cloudConnect;
+        // Where the shell reaches Happy Cloud (development, Nightly, previews)
+        // there are two ways in, side by side. Someone who only uses Happy
+        // Cloud goes straight to signing in, and this computer is never set up
+        // to run a Happy Agent; the start page stays behind the sheet until a
+        // team is connected, so Cancel lands on it again.
+        if (cloudConnect)
+            return (
+                <WelcomeChoice
+                    appearance={appearance.mode}
+                    cloud={{
+                        ...happyAgentWelcomeChoiceCloud,
+                        onAction: () => cloudConnect.welcomeConnectOpen(),
+                    }}
+                    copy={happyAgentWelcomeChoiceCopy}
+                    local={{ ...happyAgentWelcomeChoiceLocal, onAction: localBegin }}
+                    onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
+                    onExternalOpen={
+                        props.platform === "desktop"
+                            ? desktopExternalLinkOpen(props.bridge)
+                            : (url) => window.open(url, "_blank", "noopener,noreferrer")
+                    }
+                    title={happyAgentWelcomeChoiceTitle}
+                />
+            );
         return (
             <WelcomeScreen
                 appearance={appearance.mode}
                 backdrop={{ kind: "sky" }}
-                onAction={() => {
-                    desktopBootSkip();
-                    props.onboarding.agentSetupBegin();
-                    props.welcome.welcomeAcknowledge();
-                }}
+                onAction={localBegin}
                 onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
-                // Someone who only uses Happy Cloud goes straight there and
-                // this computer is never set up to run a Happy Agent. The start
-                // page stays behind the sheet until a team is connected, so
-                // Back lands on it again.
-                {...(props.cloudConnect
-                    ? {
-                          secondaryAction: {
-                              label: "Connect to Happy Cloud",
-                              tag: "Beta",
-                              onAction: () => props.cloudConnect?.welcomeConnectOpen(),
-                          },
-                      }
-                    : {})}
                 slides={happyAgentWelcomeSlides}
             />
         );
+    }
     return (
         // Outside every screen below, so one mark spans the whole run-up to a
         // workspace instead of being unmounted and remounted as the window moves

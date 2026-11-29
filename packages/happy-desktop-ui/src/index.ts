@@ -828,10 +828,17 @@ export {
 } from "./AgentUpdateCard";
 export { SidebarAgentUpdate, type SidebarAgentUpdateProps } from "./SidebarAgentUpdate";
 export {
+    WelcomeAppearanceButton,
     WelcomeScreen,
     type WelcomeScreenBackdrop,
     type WelcomeScreenProps,
 } from "./WelcomeScreen";
+export {
+    WelcomeChoice,
+    type WelcomeChoicePoint,
+    type WelcomeChoiceProps,
+    type WelcomeChoiceWay,
+} from "./WelcomeChoice";
 export { LiquidMetalMark, type LiquidMetalMarkProps } from "./LiquidMetalMark";
 export {
     WelcomeDeck,

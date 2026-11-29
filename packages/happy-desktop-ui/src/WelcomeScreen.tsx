@@ -231,21 +231,40 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                 corner of the window rather than the last item of a column, and
                 it has to stay in that corner while a short window scrolls. */}
             {local.onAppearanceChange ? (
-                <Button
-                    aria-label={APPEARANCE_CYCLE[local.appearance].label}
+                <WelcomeAppearanceButton
+                    appearance={local.appearance}
                     className="happy-welcome-screen__appearance"
-                    data-appearance={local.appearance}
-                    iconOnly
-                    onClick={() =>
-                        local.onAppearanceChange?.(APPEARANCE_CYCLE[local.appearance].next)
-                    }
+                    onAppearanceChange={local.onAppearanceChange}
                     size="small"
-                    variant="ghost"
-                >
-                    {appearanceGlyph(local.appearance)}
-                </Button>
+                />
             ) : null}
         </div>
+    );
+}
+
+/**
+ * The welcome's one appearance control: a ghost icon button that shows the
+ * appearance the window is on and, pressed, moves to the next one. Shared with
+ * C-358 WelcomeChoice, which stands it beside the help button.
+ */
+export function WelcomeAppearanceButton(props: {
+    readonly appearance: HappyAgentAppearanceChoice;
+    readonly className?: string;
+    readonly size: "small" | "medium";
+    onAppearanceChange(appearance: HappyAgentAppearanceChoice): void;
+}) {
+    return (
+        <Button
+            aria-label={APPEARANCE_CYCLE[props.appearance].label}
+            className={props.className}
+            data-appearance={props.appearance}
+            iconOnly
+            onClick={() => props.onAppearanceChange(APPEARANCE_CYCLE[props.appearance].next)}
+            size={props.size}
+            variant="ghost"
+        >
+            {appearanceGlyph(props.appearance)}
+        </Button>
     );
 }
 

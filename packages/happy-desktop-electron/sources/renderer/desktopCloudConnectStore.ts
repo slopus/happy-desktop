@@ -36,8 +36,10 @@ export interface DesktopCloudConnectStore {
      */
     connectOpen(): void;
     /**
-     * The start page's way to Happy Cloud: straight to its welcome, whose Back
-     * returns to the start page.
+     * The start page's way to Happy Cloud. The start page already made the
+     * case for it, so this goes straight to signing in, or to the account's
+     * servers when it is signed in; leaving the sign-in returns to the start
+     * page.
      */
     welcomeConnectOpen(): void;
     /**
@@ -160,6 +162,9 @@ export function desktopCloudConnectStoreCreate(input: {
     // Opened in a page's place, the start page's or a setup's first step's,
     // rather than over the app from the sidebar's "+".
     let fromStart = false;
+    // Opened by the start page's Happy Cloud card, which stands in for the
+    // welcome: stepping back from the sign-in leaves rather than showing it.
+    let welcomeSkipped = false;
     const welcome = (
         testSignIn?: Extract<CloudConnectView, { kind: "welcome" }>["testSignIn"],
     ): CloudConnectView => ({
@@ -190,6 +195,8 @@ export function desktopCloudConnectStoreCreate(input: {
 
     // Every screen opened from the start page says so, so it keeps the page's place.
     const set = (next: CloudConnectView | undefined): void => {
+        // Once the welcome is on screen, as after "Use another account", it is the step back again.
+        if (next?.kind === "welcome") welcomeSkipped = false;
         view = next && fromStart ? { ...next, start: true } : next;
         for (const listener of listeners) listener();
     };
@@ -469,6 +476,7 @@ export function desktopCloudConnectStoreCreate(input: {
      */
     const serversOpen = (inPlace = false): void => {
         fromStart = inPlace;
+        welcomeSkipped = false;
         generation += 1;
         const asked = generation;
         logoPresses = [];
@@ -501,12 +509,18 @@ export function desktopCloudConnectStoreCreate(input: {
         welcomeConnectOpen() {
             if (view !== undefined) return;
             fromStart = true;
+            welcomeSkipped = true;
             generation += 1;
+            const asked = generation;
             logoPresses = [];
             images.clear();
             servers = [];
             joins = new Map();
-            set(welcome());
+            set({ kind: "signingIn" });
+            void open(asked).catch(() => {
+                if (current(asked))
+                    set({ kind: "failed", message: "Happy Cloud isn't reachable right now." });
+            });
         },
         agentAdd(audience) {
             if (view?.kind !== "choose" || view.asking) return;
@@ -631,7 +645,8 @@ export function desktopCloudConnectStoreCreate(input: {
                 attemptId = undefined;
                 if (availabilityTimer) clearTimeout(availabilityTimer);
                 logoPresses = [];
-                set(welcome());
+                // The start page made the case; there is no welcome behind this step.
+                set(welcomeSkipped ? undefined : welcome());
                 return;
             }
             // The servers belong to the account; "Use another account" signs

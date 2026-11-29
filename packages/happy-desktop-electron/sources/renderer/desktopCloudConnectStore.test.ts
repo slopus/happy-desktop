@@ -279,3 +279,46 @@ it("counts down after too many tries and holds Send until it is over", async () 
     store.emailCodeSend();
     expect(cloud.emailCodeStart).toHaveBeenCalledTimes(2);
 });
+
+/*
+ * The start page's Happy Cloud card already made the case, so it opens on the
+ * browser sign-in, not on another welcome, and leaving the sign-in returns to
+ * the start page.
+ */
+it("opens the start page's way in on the sign-in, and Cancel goes back to the start page", async () => {
+    const cloud = cloudCreate(async () => ({ ok: true, value: undefined }));
+    const bridge = {
+        serverSignInBegin: vi.fn(async () => ({
+            ok: true as const,
+            value: { attemptId: "a1", host: "cloud.happy.engineering" },
+        })),
+        // The browser never answers: the person changes their mind first.
+        serverSignInFinish: vi.fn(() => new Promise<never>(() => undefined)),
+        serverSignInCancel: vi.fn(async () => undefined),
+    };
+    const store = desktopCloudConnectStoreCreate({
+        cloud,
+        bridge,
+        chiefOfStaffAsk: async () => undefined,
+        connect: async () => ({ ok: true }),
+    });
+    store.welcomeConnectOpen();
+    expect(store.get()).toEqual({ kind: "signingIn", start: true });
+    await vi.waitFor(() => expect(bridge.serverSignInFinish).toHaveBeenCalledWith("a1"));
+    store.back();
+    expect(store.get()).toBeUndefined();
+    expect(bridge.serverSignInCancel).toHaveBeenCalledWith("a1");
+});
+
+it("lands a signed-in account from the start page on its servers", async () => {
+    const cloud = cloudCreate(async () => ({ ok: true, value: undefined }));
+    cloud.account.signedIn = true;
+    const store = desktopCloudConnectStoreCreate({
+        cloud,
+        bridge: {},
+        chiefOfStaffAsk: async () => undefined,
+        connect: async () => ({ ok: true }),
+    });
+    store.welcomeConnectOpen();
+    await vi.waitFor(() => expect(store.get()).toEqual({ ...NO_SERVERS, start: true }));
+});

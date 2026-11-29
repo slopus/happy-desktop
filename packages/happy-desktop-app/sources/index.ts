@@ -78,6 +78,12 @@ export {
 export { terminalDriverCreate } from "./terminalDriver";
 export { ghosttyEmulatorCreate, type TerminalEmulator } from "./ghosttyTerminal";
 export { happyAgentWelcomeSlides } from "./onboarding/happyAgentWelcomeSlides";
+export {
+    happyAgentWelcomeChoiceCloud,
+    happyAgentWelcomeChoiceCopy,
+    happyAgentWelcomeChoiceLocal,
+    happyAgentWelcomeChoiceTitle,
+} from "./onboarding/happyAgentWelcomeChoice";
 export { appCloudServerCreateSteps } from "./components/AppCloudOnboarding";
 export { AppGptLiveCallBar, AppGptLivePhone } from "./gptLive/AppGptLivePhone";
 export { gptLiveDropSoundConnect } from "./gptLive/gptLiveDropSound";
