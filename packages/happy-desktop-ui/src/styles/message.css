@@ -404,6 +404,30 @@
     overflow-wrap: break-word;
 }
 
+/* A leading mark keeps its own column; the text wraps beside it at the width
+   the row model gives it (GEN_UI_ACTION_OUTCOME_LEADING_WIDTH). */
+.happy-message__body[data-leading] {
+    display: flex;
+    gap: 4px;
+}
+
+.happy-message__body-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.happy-message__body-leading {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 1lh;
+    color: var(--success);
+}
+
+.happy-message__body-leading:has([data-failed]) {
+    color: var(--text-destructive);
+}
+
 .happy-message__mention {
     background: color-mix(in srgb, var(--radio-active) 14%, transparent);
     color: var(--radio-active);

@@ -6,6 +6,7 @@ import {
 } from "@slopus/happy-agent-client";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import { UserError } from "../types.js";
+import type { HappyAgentGenUiActionResultsStore } from "./happyAgentGenUiActionResultsStore.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import type {
     HappyAgentClusterSecret,
@@ -29,6 +30,8 @@ export interface HappyAgentGenUiSource {
     readonly artifactId: HappyAgentArtifactId;
     readonly version: number;
     readonly origin: boolean;
+    /** The agent that wrote the version, whose conversation its actions are told in. */
+    readonly originAgentId: string | null;
 }
 
 /** What saving a secret form did: the secret, and whether the origin agent may now use it. */
@@ -157,6 +160,8 @@ function savedRead(answer: unknown): HappyAgentGenUiSecretSaved {
  */
 export function happyAgentGenUiClusterActionsCreate(deps: {
     readonly request: HappyCloudRequest;
+    /** Where the server answers actions with results, a save is submitted through it. */
+    readonly results?: HappyAgentGenUiActionResultsStore;
     readonly now?: () => number;
 }): HappyAgentGenUiClusterActions {
     const clickId = cuid2Create(deps.now ?? Date.now);
@@ -205,10 +210,25 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
                 secretId === undefined ? temporaryRead(source) : undefined,
             ]);
             const id = clickId();
+            const messageId = clickId();
             const path = `v0/artifacts/${encodeURIComponent(source.artifactId)}/versions/${String(source.version)}/actions`;
-            const send = async (body: unknown) =>
+            const results = deps.results;
+            const send = async (body: unknown, title: string) =>
                 savedRead(
-                    await deps.request("POST", path, { id, element, secret: body, grant: true }),
+                    results
+                        ? await results.secretSubmit(
+                              source,
+                              element,
+                              { id, messageId },
+                              title,
+                              body,
+                          )
+                        : await deps.request("POST", path, {
+                              id,
+                              element,
+                              secret: body,
+                              grant: true,
+                          }),
                 );
             return {
                 owners: happyAgentClusterSecretOwnersRead(permissions),
@@ -219,8 +239,10 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
                         temporary
                             ? { ...input, scope: "agent", expiresIn: temporary.expiresIn }
                             : input,
+                        input.name,
                     ),
-                update: (version, input) => send({ ...input, version }),
+                update: (version, input) =>
+                    send({ ...input, version }, input.name ?? secret?.name ?? ""),
             };
         },
     };

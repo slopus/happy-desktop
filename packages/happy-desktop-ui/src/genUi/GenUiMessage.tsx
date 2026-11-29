@@ -4,13 +4,13 @@ import type { GenUiActionType } from "./genUiRender";
 import { genUiMessageDocumentParse, genUiMessageLinkSafe } from "./genUiMessageDocument";
 import { GenUiRenderView, type GenUiActionHandler } from "./GenUiRenderView";
 
-/** Direct-message actions need no artifact authority or privileged form bridge. */
+/** Direct-message actions need no artifact authority or privileged form bridge; a `plugin` only opens its page. */
 export interface GenUiMessageHost {
     readonly actionsSupported: ReadonlySet<GenUiActionType>;
     readonly onAction: GenUiActionHandler;
 }
 
-const ACTIONS: ReadonlySet<GenUiActionType> = new Set(["message", "open", "copy"]);
+const ACTIONS: ReadonlySet<GenUiActionType> = new Set(["message", "open", "copy", "plugin"]);
 const NO_ACTIONS: ReadonlySet<GenUiActionType> = new Set();
 /* This presentation has no file namespace. Never resolve a document's paths or URLs. */
 const noFile = () => "data:,";

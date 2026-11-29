@@ -9,8 +9,10 @@ import { genUiGridExtents, genUiGridTemplate, type GenUiGridExtents } from "./ge
 import { GenUiIcon } from "./GenUiIcon";
 import { genUiFill, genUiInk, genUiMarkerTones, genUiText } from "./genUiTheme";
 import { GenUiPlot } from "./GenUiPlot";
+import type { HappyAgentGenUiActionResult } from "happy-desktop-state";
 import type {
     GenUiAction,
+    GenUiIconName,
     GenUiActionType,
     GenUiBox,
     GenUiButton,
@@ -56,6 +58,8 @@ export type GenUiRenderViewProps = {
      * form that was saved: drawn done and never offered again.
      */
     readonly settled?: ReadonlySet<string>;
+    /** Elements' action results by key: drawn done or failed, and still acting. */
+    readonly results?: ReadonlyMap<string, HappyAgentGenUiActionResult>;
     /** The address of one of the artifact's files, through the host's file route. */
     readonly fileUrl: (path: string) => string;
     /**
@@ -92,6 +96,7 @@ type Host = {
     readonly picked: ReadonlyMap<string, string>;
     readonly pick: (group: string, elementKey: string) => void;
     readonly settled: ReadonlySet<string>;
+    readonly results: ReadonlyMap<string, HappyAgentGenUiActionResult>;
 };
 
 const HostContext = createContext<Host>({
@@ -104,6 +109,7 @@ const HostContext = createContext<Host>({
     picked: new Map(),
     pick: () => {},
     settled: new Set(),
+    results: new Map(),
 });
 
 /** Whether a box is inside a card, so a nested card drops its frame. */
@@ -137,7 +143,14 @@ function keyRow(node: GenUiBox): boolean {
 }
 
 const NOT_SUPPORTED = "Not supported yet";
+/** The mark a plugin or secret button leads with, so its outcome takes the same slot. */
+const ACTION_GLYPHS: Partial<Record<GenUiActionType, GenUiIconName>> = {
+    plugin: "link",
+    secret: "lock",
+    cluster_secret: "lock",
+};
 const NONE_SETTLED: ReadonlySet<string> = new Set();
+const NO_RESULTS: ReadonlyMap<string, HappyAgentGenUiActionResult> = new Map();
 
 /* ---- Pressed state ---------------------------------------------------------- */
 
@@ -162,8 +175,12 @@ function useActivation(
     const picked = group === undefined ? undefined : host.picked.get(group);
     const chosen = (picked !== undefined && picked === elementKey) || host.settled.has(elementKey);
     const disabled = !supported || (picked !== undefined && !chosen);
+    const result = host.results.get(elementKey)?.outcome;
+    const failure = result?.type === "failure" ? result : undefined;
     const run = () => {
-        if (!action || disabled || press !== "idle" || chosen) return;
+        // A plugin element or one with a result still acts; every other choice is made once.
+        const made = chosen && action?.type !== "plugin" && result === undefined;
+        if (!action || disabled || press !== "idle" || made) return;
         if (group !== undefined) host.pick(group, elementKey);
         setPress("pending");
         host.act(elementKey, action).then(
@@ -174,7 +191,7 @@ function useActivation(
             () => setPress("idle"),
         );
     };
-    return { press, run, disabled, chosen, supported };
+    return { press, run, disabled, chosen, supported, result, failure };
 }
 
 /* ---- Text ------------------------------------------------------------------ */
@@ -536,13 +553,19 @@ const buttonVariants = {
 
 function ButtonView(props: { node: GenUiButton }) {
     const { node } = props;
-    const { press, run, disabled, chosen, supported } = useActivation(
+    const { press, run, disabled, chosen, supported, result, failure } = useActivation(
         node.key,
         node.action,
         node.group,
     );
     const chip = node.variant === "chip";
-    const glyph = press === "done" || chosen ? "check" : node.icon;
+    const failed = failure && press === "idle";
+    const done = press === "done" || chosen || (result?.type === "success" && press === "idle");
+    const glyph = failed
+        ? "x"
+        : done
+          ? "check"
+          : (node.icon ?? (node.action && ACTION_GLYPHS[node.action.type]));
     return (
         <Button
             aria-pressed={chosen || press !== "idle" ? true : undefined}
@@ -552,6 +575,7 @@ function ButtonView(props: { node: GenUiButton }) {
             data-gen-ui-key={node.key}
             data-picked={chosen ? "" : undefined}
             data-press={press}
+            aria-label={failed ? `${node.label}, failed` : undefined}
             disabled={disabled || press !== "idle"}
             onClick={run}
             size={chip ? "small" : "medium"}
@@ -562,7 +586,7 @@ function ButtonView(props: { node: GenUiButton }) {
                       ? { backgroundColor: genUiInk(node.tone) }
                       : { color: genUiText(node.tone) }
             }
-            title={supported ? undefined : NOT_SUPPORTED}
+            title={supported ? (failed ? failure.message : undefined) : NOT_SUPPORTED}
             variant={buttonVariants[node.variant]}
             working={press === "pending"}
         >
@@ -572,9 +596,11 @@ function ButtonView(props: { node: GenUiButton }) {
                     name={glyph}
                     size={chip ? 14 : 16}
                     style={
-                        node.tone === "neutral" || node.variant === "primary"
-                            ? undefined
-                            : { color: genUiInk(node.tone) }
+                        failed
+                            ? { color: genUiInk("danger") }
+                            : node.tone === "neutral" || node.variant === "primary"
+                              ? undefined
+                              : { color: genUiInk(node.tone) }
                     }
                 />
             ) : null}
@@ -598,7 +624,7 @@ function PressView(props: { node: GenUiPress }) {
 
 function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
     const { node } = props;
-    const { press, run, disabled, chosen, supported } = useActivation(
+    const { press, run, disabled, chosen, supported, result, failure } = useActivation(
         node.key,
         props.action,
         node.group,
@@ -608,17 +634,19 @@ function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
             aria-pressed={node.group === undefined ? undefined : chosen}
             className="gen-ui-press"
             data-gen-ui-key={node.key}
-            data-picked={chosen ? "" : undefined}
+            data-picked={chosen || result?.type === "success" ? "" : undefined}
+            data-failed={failure ? "" : undefined}
             data-role={node.role}
             data-press={press}
             disabled={disabled}
             onClick={run}
-            title={supported ? undefined : NOT_SUPPORTED}
+            title={supported ? failure?.message : NOT_SUPPORTED}
             type="button"
         >
             {node.children.map((child) => (
                 <Node key={child.key} node={child} />
             ))}
+            {failure ? <span className="happy-visually-hidden">Failed</span> : null}
         </button>
     );
 }
@@ -820,6 +848,7 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
             setPicked(new Map([...picked, [group, elementKey]]));
         },
         settled: props.settled ?? NONE_SETTLED,
+        results: props.results ?? NO_RESULTS,
     };
     const shown = viewing ? viewing.items[viewing.index] : undefined;
     const step = (direction: 1 | -1) => {

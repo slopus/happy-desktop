@@ -35,6 +35,7 @@ import {
     type TaskMembership,
     type UsageBreakdown,
     type Workspace,
+    type MessageMetadata,
 } from "@slopus/happy-agent-client";
 import { createStore } from "zustand/vanilla";
 import { happyAgentServiceTierToWire } from "../happyAgentServiceTier.js";
@@ -85,6 +86,7 @@ import { messageAdmission, messageProblem } from "./messageValidate.js";
 import { happyAgentProfileRead } from "../happyAgent/happyAgentProfileContract.js";
 import type {
     BotGroup,
+    ChatElement,
     ConnectHappyAgentOptions,
     CreateSessionInput,
     CreateTaskMode,
@@ -105,6 +107,7 @@ import type {
     TaskGroup,
 } from "./types.js";
 import { sidebarReadAheadOrder, type SidebarReadAheadRows } from "./types.js";
+import type { HappyAgentGenUiConversationActions } from "../happyAgent/happyAgentGenUiActionResult.js";
 
 const INITIAL_RECONNECT_MS = 250;
 const MAXIMUM_RECONNECT_MS = 5_000;
@@ -843,6 +846,22 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     let publishDeferred = 0;
     /** Sessions waiting to be published, and whether any of their publications was forced. */
     const sessionsUnpublished = new Map<SessionEntry, boolean>();
+
+    /** The Gen UI actions the loaded messages of the conversations being read tell. */
+    let genUiActionsTold: HappyAgentGenUiConversationActions = new Map();
+    const genUiActionsListeners = new Set<() => void>();
+    const genUiActionsToldUpdate = (sessionId: string, elements: readonly ChatElement[] = []) => {
+        const actions = elements.flatMap((element) =>
+            element.kind === "user_message" && element.genUiAction ? [element.genUiAction] : [],
+        );
+        const held = genUiActionsTold.get(sessionId) ?? [];
+        if (JSON.stringify(actions) === JSON.stringify(held)) return;
+        const next = new Map(genUiActionsTold);
+        if (actions.length === 0) next.delete(sessionId);
+        else next.set(sessionId, actions);
+        genUiActionsTold = next;
+        for (const listener of genUiActionsListeners) listener();
+    };
     let groupsUnpublished = false;
     const groupDeltasUnpublished: GroupDelta[] = [];
     let publishScheduled = false;
@@ -1238,6 +1257,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             subscriber.onChange(elements, session);
             for (const delta of deltas) subscriber.onDelta?.(delta);
         }
+        genUiActionsToldUpdate(entry.id, entry.subscribers.size > 0 ? elements : []);
     };
 
     /** Ownership is scoped to this authenticated connection, never the host's account. */
@@ -5332,6 +5352,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 sessionPublishNow(entry, true);
             } else {
                 subscriber.onChange(entry.store.elements(), entry.store.session());
+                genUiActionsToldUpdate(entry.id, entry.store.elements());
             }
             void ensureSessionLoaded(entry);
             const connectedEntry = entry;
@@ -5357,6 +5378,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     // held is applied now and marks it to reconcile once it lands.
                     if (connectedEntry.hydrating) drainHydrationBroadcastEvents();
                     settleSessionIfIdle(connectedEntry);
+                    if (connectedEntry.subscribers.size === 0)
+                        genUiActionsToldUpdate(connectedEntry.id);
                     if (
                         connectedEntry.subscribers.size === 0 &&
                         sessions.get(connectedEntry.id) === connectedEntry
@@ -5871,6 +5894,49 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 // Each send starts independently, including while another send
                 // retries. Its mode is captured above and retries reuse its ID.
             );
+        },
+        messageEchoAdd(sessionId, message) {
+            const entry = sessions.get(sessionId);
+            if (entry === undefined || entry.subscribers.size === 0 || config === undefined)
+                return false;
+            if (entry.messages.has(message.id)) return true;
+            rememberUserMessageId(message.id);
+            entry.messages.set(message.id, {
+                message: {
+                    id: message.id,
+                    role: "user",
+                    createdAt: now(),
+                    content: [{ type: "text", text: message.text }],
+                    // The pointer to the card rides in the metadata the server's copy carries too.
+                    metadata: { genUiAction: message.genUiAction } as MessageMetadata,
+                    status: "pending",
+                    delivery: "steer",
+                    mode: modeOf(
+                        config,
+                        agentDrafts.get(sessionId),
+                        agentModes.get(sessionId),
+                        intendedModes.get(sessionId),
+                    ),
+                    runId: null,
+                },
+                runId: null,
+                pendingSend: true,
+            });
+            publishSession(entry);
+            return true;
+        },
+        genUiActions: {
+            get: () => genUiActionsTold,
+            subscribe(listener) {
+                genUiActionsListeners.add(listener);
+                return () => void genUiActionsListeners.delete(listener);
+            },
+        },
+        messageEchoRemove(sessionId, id) {
+            const entry = sessions.get(sessionId);
+            if (entry?.messages.get(id)?.pendingSend !== true) return;
+            entry.messages.delete(id);
+            publishSession(entry);
         },
         sendMessageConfirmed(sessionId, message, prepared) {
             const id = this.sendMessage(sessionId, message, prepared);

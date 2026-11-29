@@ -960,6 +960,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     // Compute is on screen.
     const computeShown = section === "compute" ? computeStore : undefined;
     const pluginsShown = section === "plugins" ? pluginsStore : undefined;
+    const genUiActionResults = pluginsShown ? host?.session?.genUiActionResults?.() : undefined;
     const plugins = useSyncExternalStore(
         (pluginsShown ?? happyAgentPluginsStoreNone).subscribe,
         (pluginsShown ?? happyAgentPluginsStoreNone).get,
@@ -1894,6 +1895,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         onPluginOpen={(pluginId) => props.onPluginOpen?.(pluginId)}
                         onPluginsOpen={() => props.onCategorySelect("plugins")}
                         {...(pluginOpen === undefined ? {} : { pluginId: pluginOpen })}
+                        {...(genUiActionResults ? { genUiActionResults } : {})}
                         store={pluginsShown}
                     />
                 ) : null

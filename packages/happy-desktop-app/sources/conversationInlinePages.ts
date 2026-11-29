@@ -9,6 +9,7 @@ import type {
     GenUiAction,
     GenUiClusterSecretHost,
     GenUiInlineHost,
+    GenUiPluginHost,
     GenUiSecretHost,
     ArtifactLiveRenderer,
     BrowserContentRenderer,
@@ -162,6 +163,8 @@ export function genUiInlineHostCreate(input: {
     readonly messageSend?: (text: string) => Promise<void>;
     readonly linkOpen: (url: string) => void;
     readonly pluginOpen?: (pluginId: string) => void;
+    readonly plugins?: GenUiPluginHost;
+    readonly results?: GenUiInlineHost["results"];
     readonly secrets?: GenUiSecretHost;
     readonly clusterSecrets?: GenUiClusterSecretHost;
 }): GenUiInlineHost {
@@ -175,6 +178,8 @@ export function genUiInlineHostCreate(input: {
         actionsSupported: new Set(supported),
         ...(input.secrets ? { secrets: input.secrets } : {}),
         ...(input.clusterSecrets ? { clusterSecrets: input.clusterSecrets } : {}),
+        ...(input.pluginOpen && input.plugins ? { plugins: input.plugins } : {}),
+        ...(input.results ? { results: input.results } : {}),
         onAction: async (_elementKey, action) => {
             switch (action.type) {
                 case "message":

@@ -1,4 +1,8 @@
 import {
+    conversationMessageOutcome,
+    GEN_UI_ACTION_OUTCOME_LEADING_WIDTH,
+} from "./genUi/genUiActionOutcome";
+import {
     entryKey,
     type AgentTurnTraceSummary,
     type ConversationEntry,
@@ -717,6 +721,8 @@ type MessageRowHeightInput = {
     readonly width: number;
     /** The layouts the body's placeholders stand for. */
     readonly layouts?: MessageInlineLayouts;
+    /** What a leading mark beside a plain body takes from its measure. */
+    readonly leadingWidth?: number;
 };
 const MESSAGE_PREVIEW_HEIGHT = 10 * MESSAGE_PLAIN_LINE_HEIGHT;
 // Existing trace metadata control: 16px plus the plain body's 8px sibling gap.
@@ -724,7 +730,8 @@ const MESSAGE_FOLD_CONTROL_HEIGHT = 24;
 function messagePlainBodyHeight(input: MessageRowHeightInput): number {
     return plainTextHeight(
         messageReferencesPlainText(input.body, input.references),
-        messageBodyMeasure(input.width, input.treatment, input.time, input.textCache),
+        messageBodyMeasure(input.width, input.treatment, input.time, input.textCache) -
+            (input.leadingWidth ?? 0),
         input.textCache,
         input.trailingExtraWidth,
     );
@@ -823,13 +830,18 @@ function conversationMessageHeightInput(
         trace.entryCount > 0;
     const time = messageTimeSample(message.createdAt);
     const layouts = context.messageLayouts;
+    // A message reporting a Gen UI action is drawn as its outcome's one line.
+    const outcome = conversationMessageOutcome(entry);
     return {
-        body: layouts?.text ?? message.text,
-        bodyFormat: messageBodyFormat(message.sender),
-        ...(message.sender?.kind === "human" && context.messageExpanded !== undefined
-            ? { bodyExpanded: context.messageExpanded }
-            : {}),
+        body: outcome?.text ?? layouts?.text ?? message.text,
+        bodyFormat: outcome ? "plain" : messageBodyFormat(message.sender),
+        ...(outcome
+            ? { leadingWidth: GEN_UI_ACTION_OUTCOME_LEADING_WIDTH }
+            : message.sender?.kind === "human" && context.messageExpanded !== undefined
+              ? { bodyExpanded: context.messageExpanded }
+              : {}),
         bodyVisible:
+            outcome !== undefined ||
             (agent ? message.text.trim().length > 0 : message.text.length > 0) ||
             message.generationStatus !== undefined ||
             traceCollapsible,
@@ -846,7 +858,7 @@ function conversationMessageHeightInput(
                 : 0,
         treatment: agent ? "agent" : own ? "own" : "incoming",
         width: contentWidth(context.width),
-        ...(layouts ? { layouts } : {}),
+        ...(layouts && !outcome ? { layouts } : {}),
     };
 }
 

@@ -139,7 +139,12 @@ const inline: HappyAgentInlineArtifactsSnapshot = new Map([
             content: {
                 type: "gen_ui",
                 version: 1,
-                source: { artifactId: RELEASE_ID, version: 1, origin: true },
+                source: {
+                    artifactId: RELEASE_ID,
+                    version: 1,
+                    origin: true,
+                    originAgentId: null,
+                },
                 render: releaseRender,
                 files,
             },
@@ -209,7 +214,7 @@ function genUiViewer(
         files: [{ file: entry, url: "https://happy-agent.invalid/gallery/index.genui.json" }],
         content: {
             type: "gen_ui",
-            source: { artifactId: id, version: 1, origin: true },
+            source: { artifactId: id, version: 1, origin: true, originAgentId: null },
             render: renderText,
             files,
         },
