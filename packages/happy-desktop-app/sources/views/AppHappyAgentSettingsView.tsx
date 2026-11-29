@@ -66,6 +66,7 @@ import {
     happyAgentRepositoriesStoreNoop,
     happyAgentPluginsStoreNone,
     happyAgentComputeStoreNoop,
+    type HappyAgentComputeSnapshot,
     happyAgentZonesStoreNoop,
     happyAgentOnboardingSettingsStoreNoop,
     happyAgentPaymentsStoreNoop,
@@ -79,6 +80,7 @@ import {
     happyAgentCloudCredentialEndpointVendor,
     happyAgentCloudCredentialReplaceable,
     happyAgentProviderAddLinkParse,
+    happyAgentComputerMonitorLinkParse,
     type HappyAgentCloudProvidersStore,
     HAPPY_AGENT_INVITE_RESEND_COOLDOWN_MS,
     happyAgentMembersStoreNoop,
@@ -267,7 +269,9 @@ export function happyAgentSettingsSectionOf(page: string): string | undefined {
     const section =
         page === "providers/import" || happyAgentProviderAddLinkParse(page) !== undefined
             ? "providers"
-            : page;
+            : happyAgentComputerMonitorLinkParse(page) !== undefined
+              ? "compute"
+              : page;
     return happyAgentSettingsCategoryExists(section) ? section : undefined;
 }
 
@@ -526,6 +530,21 @@ function pluginHeadingOf(
     };
 }
 
+/** A computer's monitor page, headed by the computer's name as Compute lists it. */
+function computerMonitorHeadingOf(
+    compute: HappyAgentComputeSnapshot,
+    computerId: string,
+): { readonly title: string; readonly description: string } {
+    const machine = compute.machines.find((entry) => entry.id === computerId);
+    return {
+        title: machine?.name ?? "Computer",
+        description:
+            machine?.hostname && machine.hostname !== machine.name
+                ? `System monitor · ${machine.hostname}`
+                : "System monitor",
+    };
+}
+
 /** Stands in where the host cannot hold the machine awake, keeping hook order fixed. */
 const keepAwakeStoreNone = keepAwakeStoreCreate({ mode: "off" });
 
@@ -596,6 +615,10 @@ export interface AppHappyAgentSettingsViewProps {
     handbookItemId?: string;
     /** The plugin open inside Plugins, when the address names one. */
     pluginId?: string;
+    /** Opens one Happy Cloud computer's system monitor inside Settings › Compute. */
+    onComputerMonitorOpen?(computerId: string): void;
+    /** The computer whose system monitor is open inside Compute, when the address names one. */
+    computerMonitorId?: string;
     platform?: "desktop" | "web";
     section: string;
     settings: HappyAgentSettingsStore;
@@ -1129,13 +1152,26 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         pluginsShown !== undefined && props.pluginId !== undefined ? props.pluginId : undefined;
     const pluginHeading =
         pluginOpen === undefined ? undefined : pluginHeadingOf(plugins, pluginOpen);
-    const subpageHeading = mobileLinkHeading ?? zoneHeading ?? teamHeading ?? pluginHeading;
+    // A computer's monitor is a page inside Compute, its header leading back to the list.
+    const computerMonitorStore =
+        computeShown !== undefined && props.computerMonitorId !== undefined
+            ? host?.session?.computerMonitor?.(props.computerMonitorId)
+            : undefined;
+    const computerMonitorHeading =
+        computerMonitorStore === undefined || props.computerMonitorId === undefined
+            ? undefined
+            : computerMonitorHeadingOf(compute, props.computerMonitorId);
+    const subpageHeading =
+        mobileLinkHeading ?? zoneHeading ?? teamHeading ?? pluginHeading ?? computerMonitorHeading;
     const content = (
         <HappyAgentSettingsShell
             activeCategoryId={section}
             // The memory graph is a canvas and the handbook a page tree beside its
             // editor; each takes the lane rather than the column.
-            {...(section === "memory" || section === "handbook" || section === "system-monitor"
+            {...(section === "memory" ||
+            section === "handbook" ||
+            section === "system-monitor" ||
+            computerMonitorStore !== undefined
                 ? { body: "fill" as const }
                 : {})}
             categories={categories}
@@ -1158,7 +1194,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     ? { onBack: teamHeading.onBack }
                     : pluginHeading
                       ? { onBack: () => props.onCategorySelect("plugins") }
-                      : {})}
+                      : computerMonitorHeading
+                        ? { onBack: () => props.onCategorySelect("compute") }
+                        : {})}
             title={
                 subpageHeading?.title ??
                 categories.find((category) => category.id === section)?.label ??
@@ -1887,8 +1925,16 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     />
                 ) : null
             ) : section === "compute" ? (
-                computeShown ? (
-                    <AppComputeSettings snapshot={compute} store={computeShown} />
+                computerMonitorStore ? (
+                    <AppSystemMonitorSettings store={computerMonitorStore} subject="computer" />
+                ) : computeShown ? (
+                    <AppComputeSettings
+                        {...(props.onComputerMonitorOpen && host?.session?.computerMonitor
+                            ? { onMachineMonitorOpen: props.onComputerMonitorOpen }
+                            : {})}
+                        snapshot={compute}
+                        store={computeShown}
+                    />
                 ) : null
             ) : section === "permissions" ? (
                 zonesShown ? (

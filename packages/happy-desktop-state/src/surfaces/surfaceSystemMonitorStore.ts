@@ -146,9 +146,128 @@ function sampleProject(wire: SystemMonitorSnapshot): HappyAgentSystemMonitorSamp
     };
 }
 
+/** What one read of a monitor's source found, and when to read again. */
+export type HappyAgentSystemMonitorRead =
+    | { readonly kind: "sample"; readonly sample: HappyAgentSystemMonitorSample }
+    | {
+          readonly kind: "unavailable";
+          /** Null keeps the status shown, as while a catalog is still being read. */
+          readonly status: Exclude<
+              HappyAgentSystemMonitorSnapshot["status"],
+              "loading" | "ready"
+          > | null;
+          readonly error: string | null;
+          /**
+           * `timer` reads again after `ms`, `watch` once the source says it may
+           * have changed, and `stop` not again while the monitor stays subscribed.
+           */
+          readonly next:
+              | { readonly kind: "timer"; readonly ms: number }
+              | { readonly kind: "watch" }
+              | { readonly kind: "stop" };
+      };
+
+/** Where a monitor store reads its samples, independently of how it ranks them. */
+export interface HappyAgentSystemMonitorReader {
+    /** Reads one sample, or says why there is none; it never throws. */
+    read(signal: AbortSignal): Promise<HappyAgentSystemMonitorRead>;
+    /** Calls `changed` when a read that answered `watch` may now find more; returns its release. */
+    watch?(changed: () => void): () => void;
+}
+
+/** How long a read waits before it counts as a lost connection. */
+export const HAPPY_AGENT_SYSTEM_MONITOR_READ_TIMEOUT_MS = 10_000;
+
+const RECONNECT_DELAY_MS = 5000;
+
+/** Reads a monitor through one Happy Agent's own System Monitor Surfaces. */
+function happyAgentSystemMonitorReaderCreate(
+    deps: HappyAgentSystemMonitorDeps,
+): HappyAgentSystemMonitorReader {
+    const source = deps.source;
+    return {
+        async read(signal) {
+            try {
+                let surfaceId: HappyAgentSurfaceId;
+                if (source.kind === "surface") {
+                    await source.surfaceCreated;
+                    surfaceId = source.surfaceId;
+                } else {
+                    const found = machineSurfaceOf(source.catalog);
+                    if (found === "unsupported")
+                        return {
+                            kind: "unavailable",
+                            status: "unsupported",
+                            error: null,
+                            next: { kind: "stop" },
+                        };
+                    // Read again as soon as the catalog changes.
+                    if (found === "checking")
+                        return {
+                            kind: "unavailable",
+                            status: null,
+                            error: null,
+                            next: { kind: "watch" },
+                        };
+                    if (found === "none")
+                        return {
+                            kind: "unavailable",
+                            status: "absent",
+                            error: null,
+                            next: { kind: "watch" },
+                        };
+                    surfaceId = found;
+                }
+                const wire = await deps.client.getSystemMonitor(surfaceId, {
+                    signal: AbortSignal.any([
+                        signal,
+                        AbortSignal.timeout(HAPPY_AGENT_SYSTEM_MONITOR_READ_TIMEOUT_MS),
+                    ]),
+                });
+                return { kind: "sample", sample: sampleProject(wire) };
+            } catch (error) {
+                const status = error instanceof HappyAgentApiError ? error.status : undefined;
+                if (status === 404 || status === 410)
+                    return {
+                        kind: "unavailable",
+                        status: "missing",
+                        error: null,
+                        next: { kind: "stop" },
+                    };
+                if (status === 501 || status === 405)
+                    return {
+                        kind: "unavailable",
+                        status: "unsupported",
+                        error: null,
+                        next: { kind: "stop" },
+                    };
+                return {
+                    kind: "unavailable",
+                    status: "reconnecting",
+                    error: "The machine could not be reached. Connection retries automatically.",
+                    next: { kind: "timer", ms: RECONNECT_DELAY_MS },
+                };
+            }
+        },
+        ...(source.kind === "machine"
+            ? { watch: (changed: () => void) => source.catalog.subscribe(changed) }
+            : {}),
+    };
+}
+
 /** Polls only while subscribed. Browser visibility is handled by the framework binding. */
 export function happyAgentSystemMonitorStoreCreate(
     deps: HappyAgentSystemMonitorDeps,
+): HappyAgentSystemMonitorStore {
+    return happyAgentSystemMonitorReaderStoreCreate(happyAgentSystemMonitorReaderCreate(deps));
+}
+
+/**
+ * The monitor every source shares: it reads while subscribed, keeps the last
+ * sample through outages, and ranks process rows in five-second windows.
+ */
+export function happyAgentSystemMonitorReaderStoreCreate(
+    reader: HappyAgentSystemMonitorReader,
 ): HappyAgentSystemMonitorStore {
     let snapshot: HappyAgentSystemMonitorSnapshot = {
         status: "loading",
@@ -162,119 +281,88 @@ export function happyAgentSystemMonitorStoreCreate(
     let active: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
-    /** Holds the catalog open while subscribed, for a machine monitor to find its Surface. */
-    let catalogRelease: (() => void) | undefined;
-    /** Set while a machine monitor waits for the catalog to list a Surface. */
-    let surfaceAwaited = false;
+    /** Holds the source's watch open while subscribed. */
+    let watchRelease: (() => void) | undefined;
+    /** Set while the last read waits for the source to change. */
+    let watching = false;
     let processRows: readonly HappyAgentSystemMonitorProcessRow[] = [];
     let lastRankedAt = 0;
     const set = (next: HappyAgentSystemMonitorSnapshot): void => {
         snapshot = next;
         for (const listener of listeners) listener();
     };
-    const read = async (signal: AbortSignal): Promise<void> => {
-        let delay = 5000;
-        try {
-            const source = deps.source;
-            let surfaceId: HappyAgentSurfaceId;
-            if (source.kind === "surface") {
-                await source.surfaceCreated;
-                surfaceId = source.surfaceId;
-            } else {
-                const found = machineSurfaceOf(source.catalog);
-                if (found === "unsupported") {
-                    set({ ...snapshot, status: "unsupported", error: null });
-                    return;
-                }
-                if (found === "checking" || found === "none") {
-                    // Read again as soon as the catalog changes.
-                    surfaceAwaited = true;
-                    if (found === "none") set({ ...snapshot, status: "absent", error: null });
-                    return;
-                }
-                surfaceAwaited = false;
-                surfaceId = found;
-            }
-            if (signal.aborted) return;
-            const wire = await deps.client.getSystemMonitor(surfaceId, {
-                signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
-            });
-            if (signal.aborted) return;
-            const sample = sampleProject(wire);
-            const needsInitialRanking = processRows.length === 0;
-            const previous = new Map(processRows.map((row) => [row.process.pid, row]));
-            const next = new Map(
-                (sample.processes?.items ?? []).map((process) => {
-                    const before = previous.get(process.pid);
-                    const same =
-                        before?.process.startedAt === process.startedAt &&
-                        before?.process.name === process.name;
-                    const row: HappyAgentSystemMonitorProcessRow = {
-                        process,
-                        cpuHistory: [...(same ? before.cpuHistory : []), process.cpuPercent].slice(
-                            -60,
-                        ),
-                    };
-                    return [process.pid, row] as const;
-                }),
-            );
-            // Hold row positions between five-second ranking windows. Values and
-            // tiny histories still update every sample; explicit sorting is immediate.
-            const retained = processRows.flatMap((row) => {
-                const current = next.get(row.process.pid);
-                return current ? [current] : [];
-            });
-            processRows = [
-                ...retained,
-                ...[...next.values()].filter((row) => !previous.has(row.process.pid)),
-            ];
-            const now = Date.now();
-            if (needsInitialRanking || lastRankedAt === 0 || now - lastRankedAt >= 5_000) {
-                processRows = happyAgentSystemMonitorProcessesSort(
-                    processRows,
-                    snapshot.processSort,
-                );
-                lastRankedAt = now;
-            }
-            set({
-                ...snapshot,
-                status: "ready",
-                sample,
-                error: null,
-                processRows: happyAgentSystemMonitorProcessesFilter(
-                    processRows,
-                    snapshot.processFilter,
-                ),
-            });
-            delay = Math.max(1000, sample.intervalMs);
-        } catch (error) {
-            if (signal.aborted) return;
-            const status = error instanceof HappyAgentApiError ? error.status : undefined;
-            if (status === 404 || status === 410) {
-                set({ ...snapshot, status: "missing", error: null });
-                return;
-            }
-            if (status === 501 || status === 405) {
-                set({ ...snapshot, status: "unsupported", error: null });
-                return;
-            }
-            set({
-                ...snapshot,
-                status: "reconnecting",
-                error: "The machine could not be reached. Connection retries automatically.",
-            });
+    const sampleShow = (sample: HappyAgentSystemMonitorSample): void => {
+        const needsInitialRanking = processRows.length === 0;
+        const previous = new Map(processRows.map((row) => [row.process.pid, row]));
+        const next = new Map(
+            (sample.processes?.items ?? []).map((process) => {
+                const before = previous.get(process.pid);
+                const same =
+                    before?.process.startedAt === process.startedAt &&
+                    before?.process.name === process.name;
+                const row: HappyAgentSystemMonitorProcessRow = {
+                    process,
+                    cpuHistory: [...(same ? before.cpuHistory : []), process.cpuPercent].slice(-60),
+                };
+                return [process.pid, row] as const;
+            }),
+        );
+        // Hold row positions between five-second ranking windows. Values and
+        // tiny histories still update every sample; explicit sorting is immediate.
+        const retained = processRows.flatMap((row) => {
+            const current = next.get(row.process.pid);
+            return current ? [current] : [];
+        });
+        processRows = [
+            ...retained,
+            ...[...next.values()].filter((row) => !previous.has(row.process.pid)),
+        ];
+        const now = Date.now();
+        if (needsInitialRanking || lastRankedAt === 0 || now - lastRankedAt >= 5_000) {
+            processRows = happyAgentSystemMonitorProcessesSort(processRows, snapshot.processSort);
+            lastRankedAt = now;
         }
-        if (!signal.aborted)
-            timer = setTimeout(() => {
-                void read(signal);
-            }, delay);
+        set({
+            ...snapshot,
+            status: "ready",
+            sample,
+            error: null,
+            processRows: happyAgentSystemMonitorProcessesFilter(
+                processRows,
+                snapshot.processFilter,
+            ),
+        });
+    };
+    const read = async (signal: AbortSignal): Promise<void> => {
+        watching = false;
+        const found: HappyAgentSystemMonitorRead = await reader.read(signal).catch(() => ({
+            kind: "unavailable",
+            status: "reconnecting",
+            error: "The machine could not be reached. Connection retries automatically.",
+            next: { kind: "timer", ms: RECONNECT_DELAY_MS },
+        }));
+        if (signal.aborted) return;
+        let delay: number;
+        if (found.kind === "sample") {
+            sampleShow(found.sample);
+            delay = Math.max(1000, found.sample.intervalMs);
+        } else {
+            if (found.status !== null)
+                set({ ...snapshot, status: found.status, error: found.error });
+            if (found.next.kind === "watch") watching = true;
+            if (found.next.kind !== "timer") return;
+            delay = found.next.ms;
+        }
+        timer = setTimeout(() => {
+            void read(signal);
+        }, delay);
     };
     const stop = (): void => {
         active?.abort();
         active = undefined;
-        catalogRelease?.();
-        catalogRelease = undefined;
-        surfaceAwaited = false;
+        watchRelease?.();
+        watchRelease = undefined;
+        watching = false;
         if (timer !== undefined) clearTimeout(timer);
         timer = undefined;
         lastRankedAt = 0;
@@ -318,13 +406,10 @@ export function happyAgentSystemMonitorStoreCreate(
             if (!active) {
                 const controller = new AbortController();
                 active = controller;
-                const source = deps.source;
-                if (source.kind === "machine")
-                    catalogRelease = source.catalog.subscribe(() => {
-                        if (!surfaceAwaited || controller.signal.aborted) return;
-                        surfaceAwaited = false;
-                        void read(controller.signal);
-                    });
+                watchRelease = reader.watch?.(() => {
+                    if (!watching || controller.signal.aborted) return;
+                    void read(controller.signal);
+                });
                 void read(controller.signal);
             }
             return () => {

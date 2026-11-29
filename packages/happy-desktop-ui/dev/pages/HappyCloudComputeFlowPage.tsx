@@ -166,6 +166,7 @@ function List(props: {
             loading={false}
             machines={shown.filter((machine) => machine.id !== props.without)}
             onMachineAdd={noop}
+            onMachineMonitorOpen={noop}
             onMachineOpen={noop}
             onRequestAnswer={noop}
             requests={props.requests ?? []}

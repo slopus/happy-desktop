@@ -73,6 +73,8 @@ export type HappyAgentRoute =
     | { readonly kind: "settingsPlugin"; readonly pluginId: string }
     /** One page of the server's handbook, open inside Settings › Handbook. */
     | { readonly kind: "settingsHandbookItem"; readonly itemId: string }
+    /** One Happy Cloud computer's system monitor, open inside Settings › Compute. */
+    | { readonly kind: "settingsComputerMonitor"; readonly computerId: string }
     /**
      * One shared Surface on one machine, such as a todo list — with its shared
      * chat open beside it when `chat` names the conversation the chat is.
@@ -149,6 +151,8 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
             return `/settings/plugins/${part(route.pluginId)}`;
         case "settingsHandbookItem":
             return `/settings/handbook/${part(route.itemId)}`;
+        case "settingsComputerMonitor":
+            return `/settings/compute/${part(route.computerId)}/monitor`;
         case "surface": {
             const chat = route.chat
                 ? `/chat/${part(route.chat.groupId)}/${part(route.chat.chatId)}`
@@ -278,6 +282,13 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
                 return { kind: "settingsPlugin", pluginId: second };
             if (first === "handbook" && second !== undefined && segments.length === 3)
                 return { kind: "settingsHandbookItem", itemId: second };
+            if (
+                first === "compute" &&
+                second !== undefined &&
+                third === "monitor" &&
+                segments.length === 4
+            )
+                return { kind: "settingsComputerMonitor", computerId: second };
             return segments.length === 2 ? { kind: "settingsSection", section: first } : undefined;
         case "surfaces":
             if (first === undefined || second === undefined) return undefined;
@@ -430,6 +441,10 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
         case "settingsHandbookItem": {
             const itemId = fieldOf(record, "itemId");
             return itemId ? { kind: "settingsHandbookItem", itemId } : undefined;
+        }
+        case "settingsComputerMonitor": {
+            const computerId = fieldOf(record, "computerId");
+            return computerId ? { kind: "settingsComputerMonitor", computerId } : undefined;
         }
         case "surface": {
             const happyAgentId = fieldOf(record, "happyAgentId");

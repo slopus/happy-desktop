@@ -26,6 +26,7 @@ import {
     happyExternalLinkFormat,
     happyShareLinkFormat,
     isHappyUrl,
+    happyAgentComputerMonitorLinkParse,
     happyAgentClockStoreCreate,
     happyAgentSidebarTree,
     happyAgentTabsOrdered,
@@ -843,6 +844,10 @@ export interface AppHappyAgentSession {
     readonly payments?: () => import("happy-desktop-state").HappyAgentPaymentsStore | undefined;
     /** Settings › Compute, on a Happy Cloud server; absent or undefined elsewhere. */
     readonly compute?: () => import("happy-desktop-state").HappyAgentComputeStore | undefined;
+    /** One Happy Cloud computer's live system monitor, opened from Settings › Compute. */
+    readonly computerMonitor?: (
+        computerId: string,
+    ) => import("happy-desktop-state").HappyAgentSystemMonitorStore | undefined;
     /** Settings › Zones, on a Happy Cloud server; absent or undefined elsewhere. */
     readonly zones?: () => import("happy-desktop-state").HappyAgentZonesStore | undefined;
     /** Settings › Teams, on a Happy Cloud server; absent or undefined elsewhere. */
@@ -1142,6 +1147,8 @@ export interface AppHappyAgentViewProps {
      * them. Absent in a host whose settings surface has no sections of its own.
      */
     onSettingsSectionOpen?(section: string): void;
+    /** Opens one Happy Cloud computer's system monitor inside Settings › Compute. */
+    onComputerMonitorOpen?(computerId: string): void;
     /** Whether the URL addresses the naming surface for a new bot. */
     botCreateOpen?: boolean;
     /** Addresses that surface on one machine. Absent in a host with nowhere to put it. */
@@ -5354,6 +5361,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
               open: (page) => {
                   const section = happyAgentSettingsSectionOf(page);
                   if (section === undefined) return;
+                  const computerId = happyAgentComputerMonitorLinkParse(page);
+                  if (computerId !== undefined && props.onComputerMonitorOpen) {
+                      props.onComputerMonitorOpen(computerId);
+                      return;
+                  }
                   onSettingsSectionOpen(section);
                   happyAgentSettingsPageOpen(active?.session, page);
               },

@@ -12,6 +12,7 @@ import {
     happyShareLinksRewrite,
     HAPPY_SHARE_LINK_ORIGIN,
     happyAgentProviderAddPageOf,
+    happyAgentComputerMonitorPageOf,
     happyAgentHandbookLinkFormat,
     happyAgentHandbookLinkParse,
     replaceHappyLinks,
@@ -277,21 +278,29 @@ export function messageSettingsPageFromHref(
     const here = messageHrefHere(href, references);
     if (here === undefined) return undefined;
     const link = parseHappyUrl(here);
-    if (link === undefined) return happyAgentProviderAddPageOf(here);
+    if (link === undefined)
+        return happyAgentProviderAddPageOf(here) ?? happyAgentComputerMonitorPageOf(here);
     return link.type === "settings" && linkHere(link, references) ? link.page : undefined;
 }
 
 /**
- * A provider add link as written, `[label](happy://settings/providers/add… "button")`,
- * which happy-agent-client does not read yet. It stays a link, as any settings link does.
+ * A settings link happy-agent-client does not read yet, as written: a provider
+ * add link, `[label](happy://settings/providers/add… "button")`, or a
+ * computer's monitor, `[label](happy://settings/compute/<id>/monitor)`. It
+ * stays a link, as any settings link does.
  */
-const PROVIDER_ADD_LINK =
-    /^\[(?:[^\]\\]|\\.)*\]\((happy:\/\/settings\/providers\/add[^\s)]*)(?:\s+"button")?\)$/u;
+const UNLISTED_SETTINGS_LINK =
+    /^\[(?:[^\]\\]|\\.)*\]\((happy:\/\/settings\/[^\s)]*)(?:\s+"button")?\)$/u;
 
-function providerAddLink(match: HappyLinkMatch): string | undefined {
+function unlistedSettingsLink(match: HappyLinkMatch): string | undefined {
     if (match.syntax !== "link" || match.image) return undefined;
-    const href = PROVIDER_ADD_LINK.exec(match.source)?.[1];
-    if (href === undefined || happyAgentProviderAddPageOf(href) === undefined) return undefined;
+    const href = UNLISTED_SETTINGS_LINK.exec(match.source)?.[1];
+    if (
+        href === undefined ||
+        (happyAgentProviderAddPageOf(href) === undefined &&
+            happyAgentComputerMonitorPageOf(href) === undefined)
+    )
+        return undefined;
     const label = labelEscape(match.label) || "Settings";
     return match.display === "button" ? `[${label}](${href} "button")` : `[${label}](${href})`;
 }
@@ -310,7 +319,12 @@ export function messageLinkWords(
     const handbookItemId = happyAgentHandbookLinkParse(href);
     if (handbookItemId !== undefined) return handbookWords(handbookItemId, references);
     const shared = happyShareLinkParse(href) !== undefined;
-    if (!shared && (!isHappyUrl(href) || happyAgentProviderAddPageOf(href) !== undefined))
+    if (
+        !shared &&
+        (!isHappyUrl(href) ||
+            happyAgentProviderAddPageOf(href) !== undefined ||
+            happyAgentComputerMonitorPageOf(href) !== undefined)
+    )
         return undefined;
     const link = shared ? shareLinkParse(href) : parseHappyUrl(href);
     if (link?.type === "file" || link?.type === "settings") return undefined;
@@ -428,7 +442,7 @@ export function messageReferencesResolve(
             const link = match.link;
             if (link === undefined)
                 return (
-                    providerAddLink(match) ??
+                    unlistedSettingsLink(match) ??
                     handbookLink(match, references) ??
                     labelEscape(linkWords(link, "", references))
                 );
@@ -560,7 +574,7 @@ export function messagePlainTextSegments(
             segment.link?.type === "reference"
                 ? linkHref(segment, segment.link.reference)
                 : undefined,
-            providerAddLink(segment) !== undefined
+            unlistedSettingsLink(segment) !== undefined
                 ? labelPlain(segment.label) || "Settings"
                 : handbook !== undefined
                   ? handbookWords(handbook.id, references)

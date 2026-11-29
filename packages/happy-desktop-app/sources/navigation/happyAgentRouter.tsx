@@ -20,6 +20,8 @@ import {
     happyAgentBotAttention,
     happyAgentFileLinkParse,
     happyAgentProviderAddPageOf,
+    happyAgentComputerMonitorLinkParse,
+    happyAgentComputerMonitorPageOf,
     happyAgentHandbookLinkParse,
     happyAgentSurfaceCatalogStoreNoop,
     parseHappyUrl,
@@ -740,6 +742,13 @@ const settingsHandbookItemRoute = createRoute({
     path: "/settings/handbook/$itemId",
 });
 
+/** One Happy Cloud computer's live system monitor, open inside Settings › Compute. */
+const settingsComputerMonitorRoute = createRoute({
+    component: HappyAgentSettingsRoute,
+    getParentRoute: () => rootRoute,
+    path: "/settings/compute/$computerId/monitor",
+});
+
 const routeTree = rootRoute.addChildren([
     indexRoute,
     chatsRootRoute,
@@ -767,6 +776,7 @@ const routeTree = rootRoute.addChildren([
     settingsSectionRoute,
     settingsPluginRoute,
     settingsHandbookItemRoute,
+    settingsComputerMonitorRoute,
     pluginsRoute,
     pluginRoute,
     handbookRoute,
@@ -911,6 +921,9 @@ function HappyAgentWorkspaceLayout() {
                 void navigate({ params: { pluginId }, to: "/settings/plugins/$pluginId" })
             }
             onHandbookOpen={(itemId) => void navigate(settingsHandbookTo(itemId))}
+            onComputerMonitorOpen={(computerId) =>
+                void navigate(settingsComputerMonitorTo(computerId))
+            }
             pipelinesOpen={shows.pipelines}
             {...(shows.pipelines && params.pipelineId !== undefined
                 ? { pipelineId: params.pipelineId }
@@ -1104,6 +1117,11 @@ function HappyAgentWorkspaceLayout() {
     );
 }
 
+/** Where Settings › Compute opens one computer's system monitor. */
+function settingsComputerMonitorTo(computerId: string) {
+    return { params: { computerId }, to: "/settings/compute/$computerId/monitor" } as const;
+}
+
 /** Where Settings › Handbook opens one page, or its home for none. */
 function settingsHandbookTo(itemId: string | undefined) {
     return itemId === undefined
@@ -1155,16 +1173,22 @@ function HappyAgentSettingsRoute() {
                 })
             }
             onHandbookItemOpen={(itemId) => void navigate(settingsHandbookTo(itemId))}
+            onComputerMonitorOpen={(computerId) =>
+                void navigate(settingsComputerMonitorTo(computerId))
+            }
             happyAgents={context.happyAgents}
             platform={context.platform}
             {...(params.pluginId === undefined ? {} : { pluginId: params.pluginId })}
             {...(params.itemId === undefined ? {} : { handbookItemId: params.itemId })}
+            {...(params.computerId === undefined ? {} : { computerMonitorId: params.computerId })}
             section={
                 params.pluginId !== undefined
                     ? "plugins"
                     : params.itemId !== undefined
                       ? "handbook"
-                      : (params.section ?? HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY)
+                      : params.computerId !== undefined
+                        ? "compute"
+                        : (params.section ?? HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY)
             }
             settings={context.settings}
             {...(context.titleShimmer ? { titleShimmer: context.titleShimmer } : {})}
@@ -1372,12 +1396,13 @@ export function happyAgentRouterHappyLinkOpen(
         void router.navigate(settingsHandbookTo(handbookItemId));
         return;
     }
-    // A provider add link is a settings page happy-agent-client doesn't read yet.
-    const providerAddPage = happyAgentProviderAddPageOf(url);
+    // A provider add link and a computer's monitor are settings pages
+    // happy-agent-client doesn't read yet.
+    const unlistedPage = happyAgentProviderAddPageOf(url) ?? happyAgentComputerMonitorPageOf(url);
     const link =
-        providerAddPage === undefined
+        unlistedPage === undefined
             ? parseHappyUrl(url)
-            : { type: "settings" as const, page: providerAddPage, instanceId: undefined };
+            : { type: "settings" as const, page: unlistedPage, instanceId: undefined };
     if (link === undefined) return;
     if (link.instanceId !== undefined && link.instanceId !== target?.instanceId) return;
     if (link.type === "file") {
@@ -1388,6 +1413,12 @@ export function happyAgentRouterHappyLinkOpen(
     if (link.type === "settings") {
         const section = happyAgentSettingsSectionOf(link.page);
         if (section === undefined) return;
+        const computerId = happyAgentComputerMonitorLinkParse(link.page);
+        if (computerId !== undefined) {
+            if (session.computerMonitor?.(computerId) === undefined) return;
+            void router.navigate(settingsComputerMonitorTo(computerId));
+            return;
+        }
         void router.navigate({ params: { section }, to: "/settings/$section" });
         happyAgentSettingsPageOpen(session, link.page);
         return;
