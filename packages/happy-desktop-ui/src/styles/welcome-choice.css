@@ -1,7 +1,12 @@
 /*
- * C-358 WelcomeChoice — two ways in, side by side: a square picture each, with
- * a strip along its foot that slides up over the picture while the pointer is
- * on the card.
+ * C-358 WelcomeChoice — two ways in, side by side: a picture each, with a strip
+ * along its foot that slides up over the picture while the pointer is on the
+ * card.
+ *
+ * Two layouts and no third. Larger: the name and the button share the strip's
+ * one row, and a point is its title and its sentence. Smaller, where that row
+ * no longer fits on one line: the button takes its own row, and a point is its
+ * title alone.
  *
  * It paints the same onboarding sky as the welcome and every setup step, from
  * the same component, so arriving at the next screen changes what is in the
@@ -23,7 +28,7 @@
 /* Sized by the window it fills, so it measures itself the same in the app and
    in a fixture frame: the cards are sized in its container units. */
 .happy-welcome-choice {
-    container-type: size;
+    container: happy-welcome-choice / size;
     position: relative;
     display: flex;
     flex-direction: column;
@@ -84,22 +89,25 @@
 }
 
 /*
- * Square, as large as the window allows up to 600px. In a narrow window a card
- * keeps 400px of height, so its raised strip does not swallow the picture, and
- * the picture is cropped at its sides instead.
+ * As wide as the window allows up to 600px, and square while the window is tall
+ * enough for that; a short window makes them wider than tall rather than
+ * narrower, so the strip's one row still fits.
  */
 .happy-welcome-choice__cards {
-    --happy-welcome-choice-width: min(600px, calc((100cqw - 136px) / 2), calc(100cqh - 240px));
-    --happy-welcome-choice-height: max(
+    --happy-welcome-choice-width: min(600px, calc((100cqw - 136px) / 2));
+    --happy-welcome-choice-room: calc(100cqh - 216px);
+    --happy-welcome-choice-height: min(
         var(--happy-welcome-choice-width),
-        min(400px, calc(100cqh - 240px))
+        var(--happy-welcome-choice-room)
     );
     display: flex;
     gap: 24px;
 }
 
 .happy-welcome-choice__card {
-    container-type: inline-size;
+    /* The resting strip's height: what the picture's floor is placed against. */
+    --happy-welcome-choice-strip: 84px;
+    container-type: size;
     position: relative;
     flex: none;
     width: var(--happy-welcome-choice-width);
@@ -112,16 +120,18 @@
         0 24px 60px var(--shadow-rail);
 }
 
-/* The picture's lower fifth is plain floor: what the resting strip stands on.
-   It gives way a little as the strip comes up, so more of the people stay clear. */
+/* A square as wide as the card, never cropped at its sides. Its lower fifth is
+   plain floor, and it is placed so the resting strip's top edge meets that
+   floor (78% down the picture): everything drawn stays in view, the cat too.
+   Where the card is as tall as the picture it simply fills the card. It gives
+   way a little as the strip comes up, so more of the people stay clear. */
 .happy-welcome-choice__picture {
     position: absolute;
-    inset: 0;
+    bottom: max(var(--happy-welcome-choice-strip) - 22cqw, 100cqh - 100cqw);
+    left: 0;
     display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: 50% 100%;
+    width: 100cqw;
+    height: 100cqw;
     transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -141,18 +151,19 @@
     box-shadow: 0 -1px 0 color-mix(in srgb, var(--onboarding-foreground) 10%, transparent);
 }
 
-/* The name shares its row with the button while the strip is down; the inset
-   on the right is the button's width and its gap. */
+/* The name shares its row with the button while the strip is down: the row is
+   the button's 44px, so mark, name and button sit on one centre line. The inset
+   on the right is the button's width and 12px clear of it. */
 .happy-welcome-choice__who {
     display: flex;
     align-items: center;
     gap: 10px;
-    min-height: 44px;
-    padding-right: 204px;
+    height: 44px;
+    padding-right: 212px;
 }
 
 .happy-welcome-choice__card[data-side="local"] .happy-welcome-choice__who {
-    padding-right: 172px;
+    padding-right: 176px;
 }
 
 .happy-welcome-choice__app-icon {
@@ -215,8 +226,9 @@
     transition: opacity 280ms ease 120ms;
 }
 
-/* Every point in one cell: the strip is as tall as its longest point and never
-   moves when it turns. */
+/* Every point in one cell, the other card's among them unseen: the strip is as
+   tall as the longest point on either card, so both rise to one level and
+   neither moves when a point turns. */
 .happy-welcome-choice__points {
     /* eslint-disable-next-line happy-layout/use-flex-layout -- one-cell stack: every point shares grid-area 1/1 so the strip is as tall as the longest point and never moves when it turns */
     display: grid;
@@ -327,38 +339,39 @@
     background: color-mix(in srgb, var(--onboarding-action-label) 8%, var(--onboarding-foreground));
 }
 
-/* Where the longer subtitle wraps, both strips keep the same two-line height,
-   and a point is its title alone so the strip stops well short of half. */
-@container (min-width: 480px) and (max-width: 559px) {
-    .happy-welcome-choice__who {
-        min-height: 60px;
+/*
+ * Smaller: a card under 572px. Below 560px "Happy Cloud", its line and its
+ * button stop fitting on one row, and up to 572px the longest point's sentence
+ * runs to a third line and the raised strip past 40% of the card. Asked of the
+ * window (two cards, their gap and the margins) so the cards' own height can
+ * follow. The button takes its own row under the name, the strip keeps a
+ * two-line subtitle's height on both cards so their names line up, and a point
+ * is its title alone. The card is as tall as its picture down to the floor
+ * plus the strip, and at least 400px.
+ */
+@container happy-welcome-choice (max-width: 1279px) {
+    .happy-welcome-choice__cards {
+        --happy-welcome-choice-height: min(
+            var(--happy-welcome-choice-room),
+            max(400px, calc(var(--happy-welcome-choice-width) * 0.78 + 152px))
+        );
     }
 
-    .happy-welcome-choice__point p {
-        display: none;
+    .happy-welcome-choice__card {
+        --happy-welcome-choice-strip: 152px;
     }
 
-    .happy-welcome-choice__point h3 {
-        margin: 0;
-    }
-}
-
-/* A narrow card: the button takes its own row under the name, the marks and the
-   subtitle step back, and a point is its title alone. */
-@container (max-width: 479px) {
     .happy-welcome-choice__strip {
         padding: 16px 20px 76px;
     }
 
     .happy-welcome-choice__who,
     .happy-welcome-choice__card[data-side="local"] .happy-welcome-choice__who {
-        min-height: 0;
+        align-items: flex-start;
+        height: 60px;
         padding-right: 0;
     }
 
-    .happy-welcome-choice__app-icon,
-    .happy-welcome-choice__cloud-mark,
-    .happy-welcome-choice__name p,
     .happy-welcome-choice__point p {
         display: none;
     }

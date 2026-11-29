@@ -4,7 +4,7 @@ import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { LiquidMetalMark } from "./LiquidMetalMark";
 import { OnboardingHelp } from "./OnboardingHelp";
-import { OnboardingSky } from "./OnboardingSky";
+import { OnboardingSky, useOnboardingAppearance } from "./OnboardingSky";
 import type { HappyAgentAppearanceChoice } from "./pages/settings/HappyAgentGeneralSettings";
 import { reducedMotionGet } from "./lottie/dotLottieRuntime";
 import { WindowDragRegion } from "./TitleBar";
@@ -12,6 +12,8 @@ import { WelcomeAppearanceButton } from "./WelcomeScreen";
 import appIconUrl from "./assets/brand/app-icon.webp?url";
 import localPictureUrl from "./assets/onboarding/welcome-local.webp?url";
 import cloudPictureUrl from "./assets/onboarding/welcome-cloud.webp?url";
+import localNightPictureUrl from "./assets/onboarding/welcome-local-dark.webp?url";
+import cloudNightPictureUrl from "./assets/onboarding/welcome-cloud-dark.webp?url";
 
 /** One reason to take a way in: a short title and the sentence that says what it changes. */
 export interface WelcomeChoicePoint {
@@ -20,7 +22,7 @@ export interface WelcomeChoicePoint {
     readonly copy: string;
 }
 
-/** One of the two ways in, in the app's words; the picture is the component's own. */
+/** One of the two ways in, in the app's words; the pictures are the component's own. */
 export interface WelcomeChoiceWay {
     readonly title: string;
     readonly subtitle: string;
@@ -62,9 +64,9 @@ const TURN_MS = 7000;
 
 /**
  * C-358 WelcomeChoice — the first screen when there are two ways in: Happy on
- * this computer, or Happy Cloud with a team. Two square pictures side by side,
- * each with a strip along its foot that holds the way's name and its button,
- * on the same onboarding sky as every step after it.
+ * this computer, or Happy Cloud with a team. Two pictures side by side, each
+ * with a strip along its foot that holds the way's mark, name and button, on
+ * the same onboarding sky as every step after it.
  *
  * Resting, the strips are all there is to read. With the pointer on a card, or
  * the keyboard inside it, that card's strip slides up over the lower part of
@@ -72,7 +74,15 @@ const TURN_MS = 7000;
  * point. A card's point changes for three reasons only: the pointer resting on
  * that card (one step every seven seconds), a press on the point, a press on a
  * dot. Away from the cards nothing moves. The button is pinned to the card's
- * corner, so it is in the same place whether the strip is down or up.
+ * corner, so it is in the same place whether the strip is down or up. Both
+ * strips rise to the same height, that of the longest point on either card.
+ *
+ * There are two layouts. Larger: name and button on one row, and a point is
+ * its title and its sentence. Smaller, where that row no longer fits: the
+ * button on its own row, and a point is its title alone.
+ *
+ * Each picture comes in day and night: the same room, lit for the sky's
+ * light or dark appearance.
  *
  * The theme button and the help button share the window's bottom-right corner,
  * where every setup step keeps its help.
@@ -93,6 +103,7 @@ export function WelcomeChoice(props: WelcomeChoiceProps) {
         "onExternalOpen",
         "raised",
     ]);
+    const night = useOnboardingAppearance(local.appearance) === "dark";
     return (
         <div
             className={["happy-welcome-choice", local.className].filter(Boolean).join(" ")}
@@ -118,9 +129,10 @@ export function WelcomeChoice(props: WelcomeChoiceProps) {
                                 src={appIconUrl}
                             />
                         }
-                        picture={localPictureUrl}
+                        picture={night ? localNightPictureUrl : localPictureUrl}
                         raised={local.raised === "local" || local.raised === "both"}
                         side="local"
+                        sizers={local.cloud.points}
                         way={local.local}
                     />
                     <WelcomeChoiceCard
@@ -131,9 +143,10 @@ export function WelcomeChoice(props: WelcomeChoiceProps) {
                                 size={44}
                             />
                         }
-                        picture={cloudPictureUrl}
+                        picture={night ? cloudNightPictureUrl : cloudPictureUrl}
                         raised={local.raised === "cloud" || local.raised === "both"}
                         side="cloud"
+                        sizers={local.local.points}
                         way={local.cloud}
                     />
                 </div>
@@ -158,6 +171,8 @@ export function WelcomeChoice(props: WelcomeChoiceProps) {
 function WelcomeChoiceCard(props: {
     readonly side: "local" | "cloud";
     readonly way: WelcomeChoiceWay;
+    /** The other card's points, laid out unseen so both strips rise to one height. */
+    readonly sizers: readonly WelcomeChoicePoint[];
     readonly picture: string;
     readonly mark: ReactNode;
     readonly raised: boolean;
@@ -252,6 +267,16 @@ function WelcomeChoiceCard(props: {
                                     className="happy-welcome-choice__point"
                                     data-active={position === active ? "" : undefined}
                                     data-happy-desktop-ui="welcome-choice-point"
+                                >
+                                    <h3>{point.title}</h3>
+                                    <p>{point.copy}</p>
+                                </div>
+                            ))}
+                            {props.sizers.map((point) => (
+                                <div
+                                    key={`sizer-${point.id}`}
+                                    aria-hidden="true"
+                                    className="happy-welcome-choice__point"
                                 >
                                     <h3>{point.title}</h3>
                                     <p>{point.copy}</p>

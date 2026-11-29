@@ -11,6 +11,20 @@ const systemDarkSubscribe = (listener: () => void) => {
     return () => query.removeEventListener("change", listener);
 };
 
+/**
+ * Whether the onboarding sky is light or dark: the theme scope's, else the
+ * one asked for, with midnight and custom drawn dark and system following
+ * the machine. Pictures that sit on the sky follow it with this too.
+ */
+export function useOnboardingAppearance(requested: ThemeMode): "light" | "dark" {
+    const scopeAppearance = useContext(ThemeAppearanceContext);
+    const requestedAppearance =
+        scopeAppearance ??
+        (requested === "midnight" || requested === "custom" ? "dark" : requested);
+    const systemDark = useSyncExternalStore(systemDarkSubscribe, systemDarkGet, () => false);
+    return requestedAppearance === "system" ? (systemDark ? "dark" : "light") : requestedAppearance;
+}
+
 interface OnboardingSkyProps {
     readonly appearance: ThemeMode;
     readonly className?: string;
@@ -30,15 +44,7 @@ interface OnboardingSkyProps {
  * unavailable or lost.
  */
 export function OnboardingSky(props: OnboardingSkyProps) {
-    const scopeAppearance = useContext(ThemeAppearanceContext);
-    const requestedAppearance =
-        scopeAppearance ??
-        (props.appearance === "midnight" || props.appearance === "custom"
-            ? "dark"
-            : props.appearance);
-    const systemDark = useSyncExternalStore(systemDarkSubscribe, systemDarkGet, () => false);
-    const appearance =
-        requestedAppearance === "system" ? (systemDark ? "dark" : "light") : requestedAppearance;
+    const appearance = useOnboardingAppearance(props.appearance);
     const reducedMotion = useSyncExternalStore(
         reducedMotionSubscribe,
         reducedMotionGet,

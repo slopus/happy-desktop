@@ -111,7 +111,7 @@ export function WelcomeChoicePage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="The first screen where there are two ways in: Happy on this computer or Happy Cloud. Two square pictures on the onboarding sky, each with a strip that slides up on hover to show one point at a time; theme and help share the bottom-right corner."
+            summary="The first screen where there are two ways in: Happy on this computer or Happy Cloud. Two pictures on the onboarding sky, day or night with the appearance, each with a strip that slides up on hover to show one point at a time; a narrow window moves the button to its own row and shows a point as its title alone; theme and help share the bottom-right corner."
             title="WelcomeChoice"
         >
             {specimens.map((specimen, index) => {
