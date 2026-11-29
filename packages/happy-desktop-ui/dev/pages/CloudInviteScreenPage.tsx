@@ -155,6 +155,11 @@ const SPECIMENS: readonly {
         view: { kind: "failed", message: "Happy Cloud isn’t reachable right now." },
     },
     {
+        label: "Failed joining timed out",
+        detail: "accepting took over 30 seconds · Try again, or Not now",
+        view: { kind: "failed", message: "Happy Cloud didn't answer in time. Try again." },
+    },
+    {
         label: "Unavailable",
         detail: "a shell from before invitations opened in the app",
         view: { kind: "unavailable" },

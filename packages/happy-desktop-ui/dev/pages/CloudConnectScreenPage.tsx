@@ -182,6 +182,16 @@ const SPECIMENS: readonly {
         },
     },
     {
+        label: "Servers error",
+        detail: "the account's servers could not be read · Try again reads them again",
+        view: {
+            kind: "servers",
+            servers: { status: "error", message: "Happy Cloud isn't reachable right now." },
+            joins: new Map(),
+            account: { email: "steve@example.com" },
+        },
+    },
+    {
         label: "Servers joining",
         detail: "one joined, so Continue shows; another still joining on its button",
         view: {
