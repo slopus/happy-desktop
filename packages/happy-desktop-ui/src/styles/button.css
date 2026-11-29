@@ -155,6 +155,37 @@
 }
 
 /*
+ * A trailing glyph (`trailingIcon`, `open-external` on a button that leaves
+ * the app) is a mark on the words, not the button's own icon, so it lines up
+ * with the words: its ink is centred on the label's capitals, cap height to
+ * baseline, where a slot centred on the button left the ink 0.25–1.5px low
+ * (the label's correction and Figtree's high cap band both lift the words
+ * above the button's centre). It moves by the same exact 0.5px transform
+ * steps as the label, measured per engine below at true 2× against the ink of
+ * a capitals-only label; each engine rounds the glyph's ink to that step, so
+ * the residual is at most a quarter pixel.
+ *
+ * The glyph leaves about a pixel of its box unpainted at each side, where the
+ * label's ink starts at its box. The end padding gives that pixel back, so
+ * the glyph's ink sits as far from the end as the words do from the start.
+ */
+.happy-button__icon--trailing {
+    transform: translateY(var(--happy-button-trailing-icon-y, 0px));
+}
+
+.happy-button[data-trailing-icon][data-size="small"] {
+    padding-right: 9px;
+}
+
+.happy-button[data-trailing-icon][data-size="medium"] {
+    padding-right: 13px;
+}
+
+.happy-button[data-trailing-icon][data-size="large"] {
+    padding-right: 17px;
+}
+
+/*
  * The label optical correction is a translateY: every engine rasterizes the
  * label's vertical ink position in whole device pixels (0.5px steps at 2×),
  * and Blink/Gecko additionally snap margin offsets to whole CSS pixels, so a
@@ -177,19 +208,24 @@
  * within ±0.27px; descender/ascender-skewed words stay within ±0.64px, and
  * that remaining spread (~0.85px between extremes) is inherent to word ink,
  * not a layout defect. The label is corrected independently of the icon: raw
- * icon glyph centroids measure |dy| ≤ 0.09px in all engines, so icons get no
- * correction and a shared content-span nudge would only knock them off-center.
+ * icon glyph centroids measure |dy| ≤ 0.09px in all engines, so a leading
+ * icon gets no correction and a shared content-span nudge would only knock it
+ * off-center. A trailing glyph is instead set on the label's cap band
+ * (above), centred on it to within 0.25px at every size in every engine.
  */
 .happy-button[data-size="small"] {
     --happy-button-label-y: -0.5px;
+    --happy-button-trailing-icon-y: -0.5px;
 }
 
 .happy-button[data-size="medium"] {
     --happy-button-label-y: 0px;
+    --happy-button-trailing-icon-y: -0.5px;
 }
 
 .happy-button[data-size="large"] {
     --happy-button-label-y: 0px;
+    --happy-button-trailing-icon-y: -1.5px;
 }
 
 /*
@@ -208,6 +244,7 @@
 
     .happy-button[data-size="large"] {
         --happy-button-label-y: -1px;
+        --happy-button-trailing-icon-y: -1px;
     }
 }
 
@@ -223,5 +260,6 @@
 
     .happy-button[data-size="large"] {
         --happy-button-label-y: 0px;
+        --happy-button-trailing-icon-y: -1px;
     }
 }

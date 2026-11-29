@@ -256,7 +256,11 @@ export function happyAgentProviderSignInStep(
                     Submit code
                 </Button>
             ) : (
-                <Button icon="open-external" onClick={() => open(flow.url)} variant="primary">
+                <Button
+                    onClick={() => open(flow.url)}
+                    trailingIcon="open-external"
+                    variant="primary"
+                >
                     Open {vendor}
                 </Button>
             )
@@ -354,9 +358,9 @@ export function happyAgentProviderSignInStep(
                             </span>
                             <Box className="happy-agent-provider-sign-in__line">
                                 <Button
-                                    icon="open-external"
                                     onClick={() => open(flow.url)}
                                     size="small"
+                                    trailingIcon="open-external"
                                     variant="secondary"
                                 >
                                     Open {vendor}

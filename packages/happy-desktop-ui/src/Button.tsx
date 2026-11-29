@@ -34,9 +34,13 @@ export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style">
     style?: CSSProperties;
     /**
      * A glyph after the label, in the same 6px gap: `open-external` on a
-     * button that leaves the app. A spinner from `loading` or `working` takes
-     * this glyph's place and box when the button has no leading `icon`, so
-     * the label and the button's width hold still while it works.
+     * button that leaves the app. It is a mark on the words, so its ink is
+     * centred on the label's capitals rather than on the button, and the
+     * button's end padding gives back the glyph's unpainted side so its ink
+     * sits as far from the end as the words do from the start (button.css).
+     * A spinner from `loading` or `working` takes this glyph's place and box
+     * when the button has no leading `icon`, so the label and the button's
+     * width hold still while it works.
      */
     trailingIcon?: IconName;
     variant?: ButtonVariant;
@@ -74,7 +78,11 @@ export function Button(props: ButtonProps) {
     const spinnerHoldsIcon = local.icon !== undefined || spinnerTrails;
     const spinner = busy ? (
         <span
-            className="happy-button__icon"
+            className={
+                spinnerTrails
+                    ? "happy-button__icon happy-button__icon--trailing"
+                    : "happy-button__icon"
+            }
             data-happy-desktop-ui="button-icon"
             style={
                 spinnerHoldsIcon
@@ -98,6 +106,9 @@ export function Button(props: ButtonProps) {
             data-loading={local.loading ? "" : undefined}
             data-working={local.working && !local.loading ? "" : undefined}
             data-shortcut-hint={local.shortcut ? "" : undefined}
+            data-trailing-icon={
+                local.trailingIcon !== undefined && !local.iconOnly ? "" : undefined
+            }
             disabled={rest.disabled === true || local.loading === true}
             data-size={size()}
             data-variant={variant()}
@@ -135,7 +146,7 @@ export function Button(props: ButtonProps) {
                     : local.trailingIcon && !local.iconOnly
                       ? ((name) => (
                             <span
-                                className="happy-button__icon"
+                                className="happy-button__icon happy-button__icon--trailing"
                                 data-happy-desktop-ui="button-icon"
                             >
                                 <Icon name={name} size={iconSizes[size()]} />
