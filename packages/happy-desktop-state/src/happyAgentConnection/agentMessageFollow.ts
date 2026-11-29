@@ -67,6 +67,19 @@ export function agentMessageFollow(
 }
 
 /**
+ * A message whose run finished: its stream takes no more deltas or partials. Only a stream this
+ * connection follows settles here; one begun later from the copy shown starts settled.
+ */
+export function agentMessageSettle(
+    followed: AgentMessageFollowed,
+    now: number,
+): AgentMessageFollowed {
+    const { shown, stream } = followed;
+    if (shown === undefined || stream?.status !== "live") return followed;
+    return { shown, stream: reduceMessageStream(stream, { type: "run.finished" }, now) };
+}
+
+/**
  * The streams a history read keeps: only the deletions of messages it does not hold, so a stale
  * delta or partial that arrives after the read cannot bring a deleted message back. Every other
  * message starts again from the copy the read shows.

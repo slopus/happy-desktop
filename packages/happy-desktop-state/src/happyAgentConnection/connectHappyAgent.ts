@@ -51,6 +51,7 @@ import {
 import { createStore } from "zustand/vanilla";
 import {
     agentMessageFollow,
+    agentMessageSettle,
     agentMessageStreamsAfterRead,
     type AgentMessageFollowed,
 } from "./agentMessageFollow.js";
@@ -4045,7 +4046,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         for (const [messageId, stream] of entry.messageStreams) {
             if (stream.status !== "live" || entry.messages.get(messageId)?.runId !== runId)
                 continue;
-            const settled = reduceMessageStream(stream, { type: "run.finished" }, now());
+            const settled = agentMessageSettle(agentMessageOf(entry, messageId), now()).stream!;
             entry.messageStreams.set(messageId, settled);
             if (messageStreamRereadDue(settled, now())) due = true;
         }
