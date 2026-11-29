@@ -12,6 +12,8 @@ export interface ConnectionShellItem {
     readonly id: string;
     readonly label: string;
     readonly local: boolean;
+    /** A Happy Cloud server: the rail sets them apart after the remote Happy Agents. */
+    readonly cloud?: boolean;
     readonly status: "connecting" | "connected" | "disconnected" | "error";
     /** Unread conversations on this connection, independent of selection and connectivity. */
     readonly unread?: boolean;
@@ -114,6 +116,9 @@ export function ConnectionShell(props: {
     const local = props.items.filter((item) => item.local);
     const remotes = props.items.filter((item) => !item.local);
     const items = [...local, ...remotes];
+    // A hairline divides each group from the next: this computer, its remote
+    // Happy Agents, Happy Cloud's servers. A group with nothing in it draws none.
+    const group = (item: ConnectionShellItem) => (item.local ? 0 : item.cloud ? 2 : 1);
     const reorderable = props.onReorder !== undefined && !props.reordering;
     const {
         railRef,
@@ -153,7 +158,7 @@ export function ConnectionShell(props: {
                             ref={railRef}
                             data-reordering={dragging || undefined}
                         >
-                            {items.map((item) => (
+                            {items.map((item, index) => (
                                 <Fragment key={item.id}>
                                     <button
                                         className="happy-connections__item"
@@ -247,7 +252,8 @@ export function ConnectionShell(props: {
                                             </span>
                                         ) : null}
                                     </button>
-                                    {item === local.at(-1) && remotes.length > 0 ? (
+                                    {index + 1 < items.length &&
+                                    group(item) !== group(items[index + 1]!) ? (
                                         <div
                                             className="happy-connections__separator"
                                             role="separator"

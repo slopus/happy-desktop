@@ -28,6 +28,14 @@ const items: readonly ConnectionShellItem[] = [
     { id: "offline", label: "Offline server", local: false, status: "disconnected", unread: true },
     { id: "starting", label: "Starting", local: false, status: "connecting" },
     { id: "failed", label: "Unavailable", local: false, status: "error" },
+    {
+        id: "cloud",
+        label: "@acme",
+        local: false,
+        cloud: true,
+        status: "connected",
+        placeholderSeed: "acme",
+    },
 ];
 const workingItems: readonly ConnectionShellItem[] = [
     { ...items[0]!, working: true },

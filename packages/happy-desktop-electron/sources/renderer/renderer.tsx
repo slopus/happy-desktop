@@ -952,7 +952,9 @@ function DesktopScreens(props: DesktopRendererProps) {
                     const cloudName = cloudServerNameOf(entry.id);
                     return {
                         id: entry.id,
-                        ...(cloudName === undefined ? {} : { placeholderSeed: cloudName }),
+                        ...(cloudName === undefined
+                            ? {}
+                            : { cloud: true, placeholderSeed: cloudName }),
                         // The rail names a machine the way its own daemon does. The
                         // host's roster name stands in until that daemon has answered.
                         label: entry.node?.name ?? entry.label,
