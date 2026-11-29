@@ -286,33 +286,26 @@ export function happyAgentOnboardingChiefOfStaffRead(onboarding: unknown): {
 }
 
 /**
- * Where a reader who finished goes: into the Chief of Staff's conversation,
- * whose greeting is sent once, to whoever set the server up, or home. Only a
- * reader who walked the steps, walked at least one of the server's own among
- * them, and may talk to the bot is taken there.
+ * The conversation a finished setup opens: the Chief of Staff's, whose
+ * greeting is sent once, or the reader's own Joy.
  */
-export function happyAgentOnboardingLandsInChiefOfStaff(input: {
-    readonly walked: boolean;
-    readonly serverGateWalked: boolean;
-    readonly chiefOfStaff: { readonly canTalk: boolean; readonly agentId: string };
-}): boolean {
-    return (
-        input.walked &&
-        input.serverGateWalked &&
-        input.chiefOfStaff.canTalk &&
-        input.chiefOfStaff.agentId !== ""
-    );
-}
+export type HappyAgentOnboardingLanding = "chiefOfStaff" | "joy";
 
 /**
- * Whether the flow walks any of the server's own steps, not only the
- * reader's: the setup of someone setting the server up, who created it at
- * step 0 before these.
+ * Where a reader who walked the steps goes once they finish: whoever created
+ * the server, and may talk to the Chief of Staff, into its conversation;
+ * everyone who joined, an admin as much as a member, into their own Joy. A
+ * reader who did not walk them is already at work and stays where they are.
  */
-export function happyAgentOnboardingServerGateWalked(
-    flow: Pick<HappyAgentOnboardingFlow, "gates" | "sequence">,
-): boolean {
-    return flow.gates.some((gate) => gate.scope === "server" && flow.sequence.includes(gate.id));
+export function happyAgentOnboardingLanding(input: {
+    readonly walked: boolean;
+    readonly creator: boolean;
+    readonly chiefOfStaff: { readonly canTalk: boolean; readonly agentId: string };
+}): HappyAgentOnboardingLanding | undefined {
+    if (!input.walked) return undefined;
+    return input.creator && input.chiefOfStaff.canTalk && input.chiefOfStaff.agentId !== ""
+        ? "chiefOfStaff"
+        : "joy";
 }
 
 /**
@@ -395,6 +388,11 @@ export interface HappyAgentOnboardingFlow {
     readonly stance?: HappyAgentOnboardingGateStance;
     /** The owners' names, for a reader waiting on one of them. */
     readonly owners: readonly string[];
+    /**
+     * The reader created this server, at step 0 before these: their bar leads
+     * with that step, and their setup ends in the Chief of Staff's conversation.
+     */
+    readonly creator?: true;
     /** Whether Continue may leave the current gate: it is done, or it is optional. */
     readonly continuable: boolean;
     /** The gate whose skip, rename or continue the server has not answered yet. */

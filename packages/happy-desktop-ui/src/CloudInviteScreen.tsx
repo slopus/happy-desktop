@@ -282,6 +282,8 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
                                           }
                                         : { autoFocus: true, label: "Done", onSelect: dismiss }
                                 }
+                                // Its server can be opened, or left for later.
+                                {...(view.server && !view.opening ? { secondary: leave } : {})}
                                 copy={view.detail}
                                 scene="tickets"
                                 title={CLOSED_TITLES[view.code]}

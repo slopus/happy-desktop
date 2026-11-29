@@ -73,6 +73,10 @@ import {
     desktopCloudOnboardingAwayUpdate,
 } from "./desktopCloudOnboardingAway";
 import {
+    desktopCloudServerCreated,
+    desktopCloudServerCreatedUpdate,
+} from "./desktopCloudServerCreated";
+import {
     desktopHappyMobileOnboardingSkip,
     desktopHappyMobileOnboardingSkipped,
 } from "./desktopHappyMobileOnboarding";
@@ -574,9 +578,15 @@ export function happyAgentConnectionOpen(input: {
                   onAwayChange: (away) =>
                       desktopCloudOnboardingAwayUpdate(input.happyAgentId, away),
                   plugins: () => client.plugins(),
-                  // Whoever set the server up, and may talk to the Chief of
-                  // Staff, goes on into its first conversation, which greets them.
-                  onFinished: () => workspace?.chiefOfStaffOpen(),
+                  creator: () => desktopCloudServerCreated(input.happyAgentId),
+                  // Whoever created the server goes on into the Chief of
+                  // Staff's first conversation, which greets them; whoever
+                  // joined it, into their own Joy.
+                  onFinished: (landing) => {
+                      desktopCloudServerCreatedUpdate(input.happyAgentId, false);
+                      if (landing === "chiefOfStaff") workspace?.chiefOfStaffOpen();
+                      else workspace?.joyOpen();
+                  },
               }
             : {}),
     });

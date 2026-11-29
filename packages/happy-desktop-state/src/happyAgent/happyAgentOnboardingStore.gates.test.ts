@@ -152,11 +152,10 @@ it("shows nothing once the server says finished", async () => {
     unsubscribe();
 });
 
-/* Server gates are sent only to owners. A member who walks through their own
- * gates is sent home, never into the Chief of Staff's greeting to someone
- * else, and is not told why. */
+/* Only whoever created the server lands in the Chief of Staff's greeting;
+ * everyone who joined it, member or owner, lands in their own Joy. */
 
-it("sends a reader who walked no server gate home once they finish", async () => {
+it("lands a reader who joined in their Joy once they finish", async () => {
     let finished = 0;
     const { store, calls, unsubscribe } = storeCreate(
         { finished: false, completed: false, blocking: [], gates: [mobileOpen], steps },
@@ -167,11 +166,11 @@ it("sends a reader who walked no server gate home once they finish", async () =>
     await settle();
     expect(calls).toContain("POST v0/onboarding/gates/mobileApp/skip");
     expect(calls).toContain("POST v0/onboarding/complete");
-    expect(finished).toBe(0);
+    expect(finished).toBe(1);
     unsubscribe();
 });
 
-it("takes a reader who walked a server gate and may talk to the Chief of Staff to it", async () => {
+it("lands an owner who joined and walked a server gate in their Joy too", async () => {
     let finished = 0;
     const { store, unsubscribe } = storeCreate(
         {

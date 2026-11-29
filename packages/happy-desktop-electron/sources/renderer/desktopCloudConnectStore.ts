@@ -384,7 +384,14 @@ export function desktopCloudConnectStoreCreate(input: {
         if (!current(asked)) return;
         if (!answer.ok) {
             if ("code" in answer && answer.code === "sign_in_required") signInAgain();
-            else failed(answer.message);
+            else if (view?.kind === "create") {
+                // The server exists, so its name is taken now: it waits on
+                // the account's servers, saying why, to be joined from its row.
+                if (!servers.some((entry) => entry.id === server.id))
+                    servers = [...servers, server];
+                set(serversView(answer.message));
+                imagesRead(asked);
+            }
             return;
         }
         generation += 1;
@@ -723,22 +730,26 @@ export function desktopCloudConnectStoreCreate(input: {
             if (availability !== "checking") return;
             const asked = generation;
             availabilityTimer = setTimeout(() => {
-                void cloud.availability(name).then((answer) => {
-                    if (!current(asked) || view?.kind !== "create" || view.name !== name) return;
-                    if (!answer.ok && answer.code === "sign_in_required") {
-                        signInAgain();
-                        return;
-                    }
-                    set({
-                        ...view,
-                        availability: !answer.ok
-                            ? "idle"
-                            : answer.value.available
-                              ? "available"
-                              : answer.value.reason,
-                        ...(answer.ok ? {} : { error: answer.message }),
+                void cloud
+                    .availability(name)
+                    .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }))
+                    .then((answer) => {
+                        if (!current(asked) || view?.kind !== "create" || view.name !== name)
+                            return;
+                        if (!answer.ok && answer.code === "sign_in_required") {
+                            signInAgain();
+                            return;
+                        }
+                        set({
+                            ...view,
+                            availability: !answer.ok
+                                ? "idle"
+                                : answer.value.available
+                                  ? "available"
+                                  : answer.value.reason,
+                            ...(answer.ok ? {} : { error: answer.message }),
+                        });
                     });
-                });
             }, AVAILABILITY_DELAY_MS);
         },
         serverCreate() {
@@ -746,11 +757,14 @@ export function desktopCloudConnectStoreCreate(input: {
             const { name, placeholderSeed } = view;
             const asked = generation;
             set({ ...view, busy: true, error: undefined });
-            void cloud.serverCreate(name).then((answer) => {
-                if (!current(asked)) return;
-                if (!answer.ok) refused(answer);
-                else void connect(answer.value, placeholderSeed);
-            });
+            void cloud
+                .serverCreate(name)
+                .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }))
+                .then((answer) => {
+                    if (!current(asked)) return;
+                    if (!answer.ok) refused(answer);
+                    else void connect(answer.value, placeholderSeed);
+                });
         },
         logoPress() {
             if (view?.kind !== "welcome" || view.testSignIn) return;

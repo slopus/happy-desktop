@@ -1663,6 +1663,11 @@ export interface HappyAgentWorkspaceStore {
      * when it is not yet: the first one after onboarding is the bot's own.
      */
     chiefOfStaffOpen(): void;
+    /**
+     * Opens the reader's own conversation with Joy, as soon as its bot is
+     * listed when it is not yet: where someone who joined lands after setup.
+     */
+    joyOpen(): void;
     /** Replaces one explicitly addressed conversation's composer draft. */
     draftUpdate(sessionId: HappyAgentSessionId, message: string): Promise<void>;
     /** Adds an unsent suggestion without replacing an existing draft or duplicating an unchanged retry. */
@@ -2530,8 +2535,8 @@ export function happyAgentWorkspaceStoreCreate(
     const listeners = new Set<() => void>();
     let active = false;
     let disposed = false;
-    /** Stops waiting for the Chief of Staff to be listed. */
-    let chiefOfStaffWait: (() => void) | undefined;
+    /** Stops waiting for a system bot (the Chief of Staff, or Joy) to be listed. */
+    let systemBotWait: (() => void) | undefined;
     let unsubscribeList: (() => void) | undefined;
     let unsubscribeWorkspaceFiles: (() => void) | undefined;
     let unsubscribeComputeRunners: (() => void) | undefined;
@@ -7833,6 +7838,34 @@ export function happyAgentWorkspaceStoreCreate(
         );
     };
 
+    /**
+     * Opens the conversation of the system bot with this key, as soon as it is
+     * listed when it is not yet. A later ask replaces one still waiting.
+     */
+    const systemBotOpen = (systemKey: "chief_of_staff" | "joy"): void => {
+        systemBotWait?.();
+        systemBotWait = undefined;
+        const open = (): boolean => {
+            const bot = list.get().bots.find((entry) => entry.systemKey === systemKey);
+            if (!bot || disposed) return false;
+            output({
+                type: "conversationOpenRequested",
+                location: {
+                    sessionId: bot.conversation.id as HappyAgentSessionId,
+                    groupId: bot.workspaceId,
+                },
+            });
+            return true;
+        };
+        if (open()) return;
+        const unsubscribe = list.subscribe(() => {
+            if (!open()) return;
+            unsubscribe();
+            systemBotWait = undefined;
+        });
+        systemBotWait = unsubscribe;
+    };
+
     return {
         get: () => snapshotStore.getState(),
         previews: () => client.previews(),
@@ -8160,27 +8193,10 @@ export function happyAgentWorkspaceStoreCreate(
             if (!disposed) output({ type: "conversationOpenRequested", location });
         },
         chiefOfStaffOpen() {
-            chiefOfStaffWait?.();
-            chiefOfStaffWait = undefined;
-            const open = (): boolean => {
-                const chief = list.get().bots.find((bot) => bot.systemKey === "chief_of_staff");
-                if (!chief || disposed) return false;
-                output({
-                    type: "conversationOpenRequested",
-                    location: {
-                        sessionId: chief.conversation.id as HappyAgentSessionId,
-                        groupId: chief.workspaceId,
-                    },
-                });
-                return true;
-            };
-            if (open()) return;
-            const unsubscribe = list.subscribe(() => {
-                if (!open()) return;
-                unsubscribe();
-                chiefOfStaffWait = undefined;
-            });
-            chiefOfStaffWait = unsubscribe;
+            systemBotOpen("chief_of_staff");
+        },
+        joyOpen() {
+            systemBotOpen("joy");
         },
         async voiceSessionAcquire(sessionId) {
             const acquired = await client.chat(sessionId);
@@ -9874,8 +9890,8 @@ export function happyAgentWorkspaceStoreCreate(
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
-            chiefOfStaffWait?.();
-            chiefOfStaffWait = undefined;
+            systemBotWait?.();
+            systemBotWait = undefined;
             stop();
             botCreateRelease(true);
             for (const parked of [...createDraftsParked.values(), ...createDraftsSent])
