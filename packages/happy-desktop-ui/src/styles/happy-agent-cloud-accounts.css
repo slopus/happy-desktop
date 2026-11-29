@@ -1,0 +1,255 @@
+/* One Happy Cloud provider and its pooled accounts: a header with its one
+   menu, then one card holding the pool dial and the accounts under it. */
+.happy-agent-cloud-accounts {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-agent-cloud-accounts__header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-agent-cloud-accounts__name {
+    overflow: hidden;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-cloud-accounts__card {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-inline: 16px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-md);
+    background: var(--surface);
+}
+
+/* The pool: the dial and, beside it, what its burn means. 16px all round, so
+   the dial sits as far from the card's top as the card's side. */
+.happy-agent-cloud-accounts__pool {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding-block: 16px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-agent-cloud-accounts__facts {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.happy-agent-cloud-accounts__verdict {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-agent-cloud-accounts__verdict[data-status="warn"] {
+    color: var(--box-warning-text);
+}
+
+.happy-agent-cloud-accounts__verdict[data-status="bad"] {
+    color: var(--warning-critical);
+}
+
+.happy-agent-cloud-accounts__next {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+/* A quiet button's words line up with the facts above it, as a list row's do. */
+.happy-agent-cloud-accounts__fact-actions {
+    display: flex;
+    margin-inline-start: -8px;
+}
+
+.happy-agent-cloud-accounts__history {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-block: 16px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-agent-cloud-accounts__formula {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-cloud-accounts__list {
+    display: flex;
+    flex-direction: column;
+}
+
+/* An account owns the hairline under it; the card's edge closes the last. */
+.happy-agent-cloud-account {
+    display: flex;
+    flex-direction: column;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-agent-cloud-accounts__list > :last-child {
+    border-bottom: 0;
+}
+
+.happy-agent-cloud-account__row {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    /* Fixed: a row is one line of status whatever it says. */
+    height: 52px;
+    /* The hover reaches 6px past the text, so it stays clear of the card's
+       rounded corners (10px) rather than running inside them. */
+    margin-inline: -6px;
+    padding: 8px 6px;
+    border: 0;
+    border-radius: var(--happy-hover-radius);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-agent-cloud-account__row:hover {
+    background: var(--happy-hover-fill);
+}
+
+.happy-agent-cloud-account__row:focus-visible,
+.happy-agent-cloud-accounts__more:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 0;
+}
+
+.happy-agent-cloud-account__left {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 56px;
+    color: var(--text);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    line-height: 18px;
+}
+
+/* Holds an account's own mark, or its empty place, so names stay in one column. */
+.happy-agent-cloud-account__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+}
+
+.happy-agent-cloud-account__detail {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-block: 4px 16px;
+}
+
+/* Where rows keep a mark's place, the detail opens under the name, past it. */
+.happy-agent-cloud-account[data-tiled] .happy-agent-cloud-account__detail {
+    padding-inline-start: 32px;
+}
+
+.happy-agent-cloud-account__windows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.happy-agent-cloud-account__window {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-cloud-account__window-label {
+    flex: none;
+    width: 64px;
+}
+
+.happy-agent-cloud-account__window[data-binding] .happy-agent-cloud-account__window-label {
+    color: var(--text);
+}
+
+.happy-agent-cloud-account__window-left {
+    flex: none;
+    width: 32px;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-agent-cloud-accounts__note {
+    padding-block: 16px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-agent-cloud-account__note {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-cloud-account__actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.happy-agent-cloud-accounts__more {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    margin-inline: -6px;
+    padding-inline: 6px;
+    border: 0;
+    border-radius: var(--happy-hover-radius);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 13px;
+    line-height: 18px;
+    cursor: pointer;
+}
+
+.happy-agent-cloud-accounts__more:hover {
+    background: var(--happy-hover-fill);
+}
+
+/* Low accounts behind the fold, said on the control that shows them. */
+.happy-agent-cloud-accounts__more-low {
+    color: var(--box-warning-text);
+}

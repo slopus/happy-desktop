@@ -2,39 +2,32 @@ import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
-import { Icon } from "../../Icon";
-import { IconTile, type IconTileProps } from "../../IconTile";
 import { SegmentedControl } from "../../SegmentedControl";
 import { Spinner } from "../../Spinner";
 import {
-    HappyAgentAiProviderSheet,
-    type HappyAgentAiProviderSheetProps,
-} from "./HappyAgentAiProviderSheet";
+    HappyAgentAiProviderDialogs,
+    type HappyAgentAiProviderDialogsProps,
+} from "./HappyAgentAiProviderDialogs";
+import {
+    HappyAgentCloudAccounts,
+    type HappyAgentCloudAccountsProps,
+} from "./HappyAgentCloudAccounts";
 import {
     HappyAgentProviderAddDialog,
     type HappyAgentProviderAddDialogProps,
 } from "./HappyAgentProviderAddDialog";
-import { HappyAgentSettingsGroup, HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
+import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 /** Whose providers the list shows: the team's, or the reader's own. */
 export type HappyAgentAiProvidersScope = "team" | "private";
 
-/** One provider someone added: what conversations can run on. */
-export interface HappyAgentAiProviderRow {
-    readonly id: string;
-    readonly name: string;
-    /** Its vendor's mark, or a house glyph for a provider of several vendors. */
-    readonly tile: IconTileProps;
-    /** How many tokens it holds and whether it serves, already worded: "2 tokens". */
-    readonly meta: string;
-    /** The dot by `meta`: serving, a token needing attention, or nothing serving. */
-    readonly tone: "ok" | "warning" | "danger" | "off";
-}
+/** One provider someone added, read inline: its pool and its accounts. */
+export type HappyAgentAiProviderBlock = HappyAgentCloudAccountsProps & { readonly id: string };
 
 export interface HappyAgentAiProvidersProps {
     readonly scope: HappyAgentAiProvidersScope;
     /** The providers of `scope`, only those someone added. */
-    readonly providers: readonly HappyAgentAiProviderRow[];
+    readonly providers: readonly HappyAgentAiProviderBlock[];
     /** True until the first answer. */
     readonly loading?: boolean;
     /** Why the list could not be read. */
@@ -43,10 +36,9 @@ export interface HappyAgentAiProvidersProps {
     readonly saveError?: string;
     /** The add dialog, while it is open. */
     readonly add?: HappyAgentProviderAddDialogProps;
-    /** One provider's sheet, while it is open. */
-    readonly detail?: HappyAgentAiProviderSheetProps;
+    /** The one action open over a provider, while it is open. */
+    readonly dialogs?: HappyAgentAiProviderDialogsProps;
     onScopeChange: (scope: HappyAgentAiProvidersScope) => void;
-    onProviderOpen: (providerId: string) => void;
     /** Opens the add dialog; absent where the reader may add nothing. */
     onAdd?: () => void;
 }
@@ -62,15 +54,15 @@ const EMPTY_DESCRIPTIONS: Record<HappyAgentAiProvidersScope, string> = {
 };
 
 /**
- * Settings › Inference on Happy Cloud: a short list of the providers the
- * team or the reader added, one row each with its vendor's mark and how many
- * tokens it holds, the team's first. A row opens the provider's own sheet;
- * nothing is edited in the list.
+ * Settings › Inference on Happy Cloud: the providers the team or the reader
+ * added, the team's first, each read in place — its pool and its accounts —
+ * rather than behind a row. What changes a provider or a token opens in a
+ * dialog of its own over the page.
  */
 export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
     return (
         <HappyAgentSettingsSection
-            description="What your conversations run on. Open a provider to see its tokens."
+            description="What your conversations run on, and how much each pool of accounts has left."
             rows="cards"
             title="Providers"
         >
@@ -128,47 +120,13 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                             : {})}
                     />
                 ) : (
-                    <HappyAgentSettingsGroup>
-                        {props.providers.map((row) => (
-                            <Box
-                                className="happy-agent-provider-list__item"
-                                data-happy-desktop-ui="happy-agent-ai-provider"
-                                key={row.id}
-                            >
-                                <button
-                                    aria-label={`${row.name}, ${row.meta}`}
-                                    className="happy-agent-provider-list__row"
-                                    onClick={() => props.onProviderOpen(row.id)}
-                                    type="button"
-                                >
-                                    <IconTile {...row.tile} />
-                                    <span className="happy-agent-provider-list__text">
-                                        <span className="happy-agent-provider-list__name">
-                                            {row.name}
-                                        </span>
-                                        <span
-                                            className="happy-agent-provider-list__line"
-                                            data-tone={row.tone}
-                                        >
-                                            <span
-                                                aria-hidden="true"
-                                                className="happy-agent-provider-list__dot"
-                                                data-tone={row.tone}
-                                            />
-                                            <span className="happy-agent-provider-list__line-text">
-                                                {row.meta}
-                                            </span>
-                                        </span>
-                                    </span>
-                                    <Icon name="chevron-right" size={14} />
-                                </button>
-                            </Box>
-                        ))}
-                    </HappyAgentSettingsGroup>
+                    props.providers.map(({ id, ...provider }) => (
+                        <HappyAgentCloudAccounts key={id} {...provider} />
+                    ))
                 )}
             </Box>
             {props.add ? <HappyAgentProviderAddDialog {...props.add} /> : null}
-            {props.detail ? <HappyAgentAiProviderSheet {...props.detail} /> : null}
+            {props.dialogs ? <HappyAgentAiProviderDialogs {...props.dialogs} /> : null}
         </HappyAgentSettingsSection>
     );
 }

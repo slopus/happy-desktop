@@ -869,6 +869,8 @@ export interface AppHappyAgentSession {
     readonly cloudProviders?: () =>
         | import("happy-desktop-state").HappyAgentCloudProvidersStore
         | undefined;
+    /** What each provider's pooled accounts have left, for Settings › Inference on Happy Cloud. */
+    readonly cloudUsage?: () => import("happy-desktop-state").HappyAgentCloudUsageStore | undefined;
     /**
      * Settings › Inference › Import, which copies credentials found on this
      * computer to the server. Absent, or answering undefined, where there is

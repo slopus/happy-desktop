@@ -1,0 +1,108 @@
+/* The pool dial: a 270° gauge with its reading in the middle. The reading is a
+   centred flex box; the gauge is drawn behind it. */
+.happy-pool-dial {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+}
+
+.happy-pool-dial__gauge {
+    /* The gauge is artwork under the reading, filling the same square box. */
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: visible;
+}
+
+.happy-pool-dial__track {
+    stroke: var(--radio-inactive);
+}
+
+.happy-pool-dial__fill {
+    stroke: var(--text-secondary);
+}
+
+.happy-pool-dial__halo {
+    stroke: var(--surface);
+}
+
+/* The burn, its line and its forecast share the status colour. The pale
+   stretch is what the burn eats; the dots are what resets refill. */
+.happy-pool-dial__line,
+.happy-pool-dial__regen {
+    stroke: var(--text);
+}
+
+.happy-pool-dial__burn {
+    stroke: color-mix(in srgb, var(--text) 35%, transparent);
+}
+
+.happy-pool-dial[data-status="warn"] .happy-pool-dial__line,
+.happy-pool-dial[data-status="warn"] .happy-pool-dial__regen {
+    stroke: var(--box-warning-text);
+}
+
+.happy-pool-dial[data-status="warn"] .happy-pool-dial__burn {
+    stroke: color-mix(in srgb, var(--box-warning-text) 35%, transparent);
+}
+
+.happy-pool-dial[data-status="bad"] .happy-pool-dial__line,
+.happy-pool-dial[data-status="bad"] .happy-pool-dial__regen {
+    stroke: var(--warning-critical);
+}
+
+.happy-pool-dial[data-status="bad"] .happy-pool-dial__burn {
+    stroke: color-mix(in srgb, var(--warning-critical) 35%, transparent);
+}
+
+.happy-pool-dial__reading {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    /* Inside the line's inner end wherever the line stands. */
+    max-width: 88px;
+    font-family: var(--happy-font-ui);
+    text-align: center;
+}
+
+/* The share left and its word read as one line, on one baseline. */
+.happy-pool-dial__now {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+}
+
+.happy-pool-dial__value {
+    color: var(--text);
+    font-size: 20px;
+    font-variant-numeric: tabular-nums lining-nums;
+    font-weight: 600;
+    line-height: 24px;
+}
+
+.happy-pool-dial__caption {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-pool-dial__forecast {
+    color: var(--text);
+    font-size: 11px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+.happy-pool-dial[data-status="warn"] .happy-pool-dial__forecast {
+    color: var(--box-warning-text);
+}
+
+.happy-pool-dial[data-status="bad"] .happy-pool-dial__forecast {
+    color: var(--warning-critical);
+}

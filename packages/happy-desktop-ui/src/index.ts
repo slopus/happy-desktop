@@ -566,6 +566,15 @@ export {
     type ShimmerTextTone,
 } from "./ShimmerText";
 export { UsageRing, type UsageRingProps, type UsageRingTone, usageRingTone } from "./UsageRing";
+export { PoolDial, type PoolDialProps, type PoolDialStatus } from "./PoolDial";
+export {
+    UsageHistoryChart,
+    type UsageHistoryChartProps,
+    type UsageHistoryMarker,
+    type UsageHistoryPoint,
+    type UsageHistorySeries,
+    type UsageHistoryTone,
+} from "./UsageHistoryChart";
 export { WaitRing, type WaitRingProps, waitFinishDateLabel, waitRemainingLabel } from "./WaitRing";
 export { WorkspaceLifecycleLane, type WorkspaceLifecycleLaneProps } from "./WorkspaceLifecycleLane";
 export {
@@ -1408,17 +1417,27 @@ export {
 } from "./pages/settings/HappyAgentCredentialImport";
 export {
     HappyAgentAiProviders,
-    type HappyAgentAiProviderRow,
+    type HappyAgentAiProviderBlock,
     type HappyAgentAiProvidersProps,
     type HappyAgentAiProvidersScope,
 } from "./pages/settings/HappyAgentAiProviders";
 export {
-    HappyAgentAiProviderSheet,
+    HappyAgentCloudAccounts,
+    type HappyAgentCloudAccount,
+    type HappyAgentCloudAccountSample,
+    type HappyAgentCloudAccountsProps,
+    type HappyAgentCloudAccountWindow,
+    type HappyAgentCloudHistory,
+    type HappyAgentCloudPool,
+    type HappyAgentCloudPoolPoint,
+    type HappyAgentCloudWindowId,
+} from "./pages/settings/HappyAgentCloudAccounts";
+export {
+    HappyAgentAiProviderDialogs,
+    type HappyAgentAiProviderAction,
     type HappyAgentAiProviderCredentialRow,
-    type HappyAgentAiProviderCredentialState,
-    type HappyAgentAiProviderSheetAction,
-    type HappyAgentAiProviderSheetProps,
-} from "./pages/settings/HappyAgentAiProviderSheet";
+    type HappyAgentAiProviderDialogsProps,
+} from "./pages/settings/HappyAgentAiProviderDialogs";
 export {
     HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS,
     HappyAgentProviderAddDialog,
