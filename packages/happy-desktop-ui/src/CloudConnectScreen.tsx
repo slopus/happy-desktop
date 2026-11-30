@@ -51,7 +51,7 @@ export interface CloudConnectAccount {
 }
 
 /** A way to sign in to Happy Cloud from the welcome. */
-export type CloudConnectSignInMethod = "apple" | "github" | "email";
+export type CloudConnectSignInMethod = "apple" | "google" | "github" | "email";
 
 /**
  * The last sign-in on this device, kept until Forget: the account's email and
@@ -276,9 +276,10 @@ function CloudConnectServerImage(props: {
     );
 }
 
-/** The welcome's ways to sign in, in the order the phones draw them on a Mac. */
+/** The welcome's ways to sign in, in the order the accounts service's own page lists them. */
 const SIGN_IN_WAYS = [
     { method: "apple", label: "Sign in with Apple", mark: "logo-apple" },
+    { method: "google", label: "Continue with Google", mark: "logo-google" },
     { method: "github", label: "Sign in with GitHub", mark: "logo-github" },
     { method: "email", label: "Continue with email", mark: "mail-outline" },
 ] as const;

@@ -20,7 +20,7 @@ export interface DesktopCloudSignInMemory {
 const KEY = "happy.cloud.last-sign-in.v1";
 
 function methodIs(value: unknown): value is CloudConnectSignInMethod {
-    return value === "apple" || value === "github" || value === "email";
+    return value === "apple" || value === "google" || value === "github" || value === "email";
 }
 
 /** The label itself, without the parts that are empty; absent when nothing is left. */

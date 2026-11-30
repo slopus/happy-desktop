@@ -52,7 +52,7 @@ export interface DesktopCloudConnectStore {
     connectCancel(): void;
     /** Try again after a failure: signs in the way last chosen, then lists the servers. */
     connectConfirm(): void;
-    /** The welcome's Sign in with Apple or GitHub: that provider's sign-in in the browser. */
+    /** The welcome's Apple, Google or GitHub: that provider's sign-in in the browser. */
     signInStart(method: Exclude<CloudConnectSignInMethod, "email">): void;
     /** The welcome's Forget: drops the last sign-in's label from this device. */
     signInForget(): void;
@@ -311,7 +311,7 @@ export function desktopCloudConnectStoreCreate(input: {
         const remembered = memory?.get()?.method;
         const way =
             provider ??
-            (remembered === "apple" || remembered === "github" ? remembered : undefined);
+            (remembered === undefined || remembered === "email" ? undefined : remembered);
         const begun = await bridge.serverSignInBegin(HAPPY_CLOUD_ACCOUNT_ID, way);
         if (!current(asked)) return false;
         if (!begun.ok) {
