@@ -485,12 +485,8 @@
     text-align: center;
 }
 
-/* A subtitle of two lines, each its own: what the step asks, then that Joy can change it. */
-.happy-cloud-onboarding__copy-line {
-    display: block;
-}
-
-.happy-cloud-onboarding__copy-line strong {
+/* The server a subtitle names, set in bold within its one paragraph. */
+.happy-cloud-onboarding__copy-strong {
     font-weight: 700;
 }
 

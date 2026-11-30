@@ -218,18 +218,6 @@ export const CLOUD_ONBOARDING_CHANGE_LATER =
 /** The picture a step that asks for one draws above its title: a server's or a person's. */
 export const CLOUD_ONBOARDING_PICTURE_SIDE = 96;
 
-/** A subtitle of two lines: what the step asks, then that Joy can change it later. */
-export function cloudOnboardingChangeLaterCopy(lead: ReactNode): ReactNode {
-    return (
-        <>
-            <span className="happy-cloud-onboarding__copy-line">{lead}</span>
-            <span className="happy-cloud-onboarding__copy-line">
-                {CLOUD_ONBOARDING_CHANGE_LATER}
-            </span>
-        </>
-    );
-}
-
 function page(
     view: CloudOnboardingView,
     serverLabel: string | undefined,
@@ -245,10 +233,14 @@ function page(
         case "profile":
             return {
                 title: "Create your profile",
-                copy: cloudOnboardingChangeLaterCopy(
+                // One paragraph, as on Create your server: who sees it, then
+                // that Joy can change it.
+                copy: (
                     <>
-                        How your team sees you on <strong>{server}</strong>.
-                    </>,
+                        How your team sees you on{" "}
+                        <strong className="happy-cloud-onboarding__copy-strong">{server}</strong>.{" "}
+                        {CLOUD_ONBOARDING_CHANGE_LATER}
+                    </>
                 ),
                 art: <ProfileSetupPhoto {...view} side={CLOUD_ONBOARDING_PICTURE_SIDE} />,
                 body: <ProfileSetupFields {...view} />,
