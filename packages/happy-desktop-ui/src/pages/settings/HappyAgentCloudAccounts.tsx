@@ -85,11 +85,15 @@ export interface HappyAgentCloudAccount {
     readonly burn: number | null;
     readonly peak: number | null;
     /**
-     * How much work one percent of its week buys, against a typical account:
-     * 2.1 is a little over twice as much. Null until enough use is seen.
+     * How much one percent of its week buys against its vendor's base plan,
+     * `juiceBase`: 18 with "Pro" is eighteen Pro accounts' worth. Null, or no
+     * base, where its plan is unknown: then nothing is said of it.
      */
     readonly juice: number | null;
-    /** About what one percent of its week is worth at list prices, in US dollars; null until known. */
+    readonly juiceBase: string | null;
+    /** The multiplier is worked out from its plan rather than measured from its use. */
+    readonly juiceEstimated: boolean;
+    /** What one percent of its week costs of its subscription, in US dollars; null until known. */
     readonly costPerPercent: number | null;
     /** Short to long. */
     readonly windows: readonly HappyAgentCloudAccountWindow[];
@@ -709,13 +713,24 @@ function rowEnd(account: HappyAgentCloudAccount): {
     };
 }
 
-/** "≈2.1× a typical account · ~$4 per 1%", each half only where it is known. */
+/** "≈18× Pro (estimated) · ~$0.46 per weekly 1%", each half only where it is known. */
 function juiceWords(account: HappyAgentCloudAccount): string | undefined {
     const parts = [
-        ...(account.juice === null ? [] : [`≈${account.juice.toFixed(1)}× a typical account`]),
-        ...(account.costPerPercent === null ? [] : [`~${dollars(account.costPerPercent)} per 1%`]),
+        ...(account.juice === null || account.juiceBase === null
+            ? []
+            : [
+                  `≈${times(account.juice)}× ${account.juiceBase}${account.juiceEstimated ? " (estimated)" : ""}`,
+              ]),
+        ...(account.costPerPercent === null
+            ? []
+            : [`~${dollars(account.costPerPercent)} per weekly 1%`]),
     ];
     return parts.length > 0 ? parts.join(" · ") : undefined;
+}
+
+/** "18" from ten up, "2.1" under it. */
+function times(value: number): string {
+    return value >= 10 ? String(Math.round(value)) : value.toFixed(1).replace(/\.0$/u, "");
 }
 
 /** Whole dollars from ten up, cents under one. */

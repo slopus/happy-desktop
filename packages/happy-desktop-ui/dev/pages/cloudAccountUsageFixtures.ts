@@ -62,9 +62,9 @@ export interface AccountSpec {
     readonly invalid?: boolean;
     /** Absent for an API key: it reports no windows. */
     readonly windows?: readonly WindowSpec[];
-    /** What one percent of its week buys against a typical account, once the cluster has learnt it. */
-    readonly juice?: number;
-    /** About what one percent of its week is worth, in US dollars, once known. */
+    /** What one percent of its week buys against its vendor's base plan, and that plan's name. */
+    readonly juice?: { readonly times: number; readonly base: string; readonly measured?: boolean };
+    /** What one percent of its week costs of its subscription, in US dollars. */
     readonly costPerPercent?: number;
 }
 
@@ -383,7 +383,9 @@ function accountOf(
         utilization,
         burn,
         peak: ahead && account.counted ? peakOf(ahead).peak : null,
-        juice: spec.juice ?? null,
+        juice: spec.juice?.times ?? null,
+        juiceBase: spec.juice?.base ?? null,
+        juiceEstimated: spec.juice?.measured !== true,
         costPerPercent: spec.costPerPercent ?? null,
         windows,
         status: !metered || burn === null ? "unknown" : statusOf(burn),
@@ -423,32 +425,32 @@ export const codexScenario: ScenarioSpec = {
     accounts: [
         {
             id: "codex-maya",
-            juice: 2.1,
-            costPerPercent: 4.2,
+            juice: { times: 7.6, base: "Plus", measured: true },
+            costPerPercent: 0.46,
             label: "maya@northwind.dev",
             plan: "Pro",
             windows: windows({ rate: 1 }, { used: 40, resetAt: at(0, 9), rate: 1.6 }),
         },
         {
             id: "codex-jon",
-            juice: 1.9,
-            costPerPercent: 3.8,
+            juice: { times: 8, base: "Plus" },
+            costPerPercent: 0.46,
             label: "jon@northwind.dev",
             plan: "Pro",
             windows: windows({ rate: 1 }, { used: 55, resetAt: at(1, 15), rate: 1.4 }),
         },
         {
             id: "codex-research",
-            juice: 0.6,
-            costPerPercent: 1.2,
+            juice: { times: 1, base: "Plus" },
+            costPerPercent: 0.046,
             label: "research@northwind.dev",
             plan: "Plus",
             windows: windows({ rate: 1 }, { used: 30, resetAt: at(3, 11), rate: 1.6 }),
         },
         {
             id: "codex-ci",
-            juice: 0.5,
-            costPerPercent: 0.9,
+            juice: { times: 1.2, base: "Plus", measured: true },
+            costPerPercent: 0.046,
             label: "ci@northwind.dev",
             plan: "Plus",
             windows: windows({ rate: 4 }, { used: 20, resetAt: at(4, 8), rate: 1.05 }),
@@ -462,15 +464,16 @@ export const codexScenario: ScenarioSpec = {
         { id: "codex-key", label: "OpenAI API key", plan: "API key" },
         {
             id: "codex-sam",
-            juice: 2,
-            costPerPercent: 4,
+            juice: { times: 8, base: "Plus" },
+            costPerPercent: 0.46,
             label: "sam@northwind.dev",
             plan: "Pro",
             windows: windows({ rate: 1 }, { used: 62, resetAt: at(2, 18), rate: 1.95 }),
         },
         {
             id: "codex-anna",
-            juice: 1.8,
+            juice: { times: 8.4, base: "Plus", measured: true },
+            costPerPercent: 0.46,
             label: "anna@northwind.dev",
             plan: "Pro",
             windows: windows({ rate: 1 }, { used: 35, resetAt: at(6, 12), rate: 1.4 }),
@@ -489,40 +492,40 @@ export const claudeScenario: ScenarioSpec = {
     accounts: [
         {
             id: "claude-ops",
-            juice: 1.2,
-            costPerPercent: 7.5,
+            juice: { times: 18, base: "Pro", measured: true },
+            costPerPercent: 0.46,
             label: "ops@northwind.dev",
             plan: "Max",
             windows: windows({ rate: 1 }, { used: 60, resetAt: at(7, 9), rate: 2.45 }),
         },
         {
             id: "claude-maya",
-            juice: 1.1,
-            costPerPercent: 7,
+            juice: { times: 20, base: "Pro" },
+            costPerPercent: 0.46,
             label: "maya@northwind.dev",
             plan: "Max",
             windows: windows({ rate: 1 }, { used: 58, resetAt: at(7, 15), rate: 2.45 }),
         },
         {
             id: "claude-jon",
-            juice: 1,
-            costPerPercent: 6.4,
+            juice: { times: 5, base: "Pro" },
+            costPerPercent: 0.23,
             label: "jon@northwind.dev",
             plan: "Max",
             windows: windows({ rate: 1 }, { used: 52, resetAt: at(8, 9), rate: 2.1 }),
         },
         {
             id: "claude-research",
-            juice: 1.2,
-            costPerPercent: 7.6,
+            juice: { times: 21, base: "Pro", measured: true },
+            costPerPercent: 0.46,
             label: "research@northwind.dev",
             plan: "Max",
             windows: windows({ rate: 1 }, { used: 66, resetAt: at(8, 15), rate: 2.45 }),
         },
         {
             id: "claude-sam",
-            juice: 0.9,
-            costPerPercent: 5.8,
+            juice: { times: 5, base: "Pro" },
+            costPerPercent: 0.23,
             label: "sam@northwind.dev",
             plan: "Max",
             windows: windows({ rate: 1 }, { used: 48, resetAt: at(7, 20), rate: 2.1 }),
@@ -546,24 +549,24 @@ export const researchScenario: ScenarioSpec = {
     accounts: [
         {
             id: "research-a",
-            juice: 2.2,
-            costPerPercent: 4.4,
+            juice: { times: 8, base: "Plus" },
+            costPerPercent: 0.46,
             label: "eval-a@northwind.dev",
             plan: "Pro",
             windows: windows({ rate: 8 }, { used: 20, resetAt: at(3, 8), rate: 19.25 }),
         },
         {
             id: "research-b",
-            juice: 2.1,
-            costPerPercent: 4.1,
+            juice: { times: 8, base: "Plus" },
+            costPerPercent: 0.46,
             label: "eval-b@northwind.dev",
             plan: "Pro",
             windows: windows({ rate: 8 }, { used: 26, resetAt: at(4, 8), rate: 18.4 }),
         },
         {
             id: "research-c",
-            juice: 2.3,
-            costPerPercent: 4.6,
+            juice: { times: 8, base: "Plus" },
+            costPerPercent: 0.46,
             label: "eval-c@northwind.dev",
             plan: "Pro",
             windows: windows({ rate: 8 }, { used: 34, resetAt: at(7, 8), rate: 20.1 }),

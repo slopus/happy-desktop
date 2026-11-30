@@ -393,6 +393,15 @@ export function CloudAccountUsageFlowPage() {
             >
                 {() => <Inference connect={CONNECT} providers={[codexBlock(), claudeBlock()]} />}
             </Screens>
+            <Screens
+                detail="A Max account, opened: about twenty Pro accounts' worth, estimated from its plan until its own use is measured, and what a weekly percent of its subscription costs"
+                label="What an account is worth"
+                step="10-account-worth"
+            >
+                {() => (
+                    <Inference providers={[claudeBlock({ defaultOpenAccountId: "claude-maya" })]} />
+                )}
+            </Screens>
         </ComponentPage>
     );
 }

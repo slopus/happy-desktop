@@ -2968,6 +2968,9 @@ function cloudAccount(
         burn: read?.burn ?? null,
         peak: read?.peak ?? null,
         juice: read?.juice ?? null,
+        juiceBase: read?.juiceBase ?? null,
+        // Anything not measured from its own use is the plan's estimate.
+        juiceEstimated: read?.juiceSource !== "measured",
         costPerPercent: read?.costPerPercent ?? null,
         windows: read?.windows ?? [],
         status: read?.status ?? "unknown",

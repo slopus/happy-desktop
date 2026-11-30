@@ -36,6 +36,8 @@ function account(
         burn: utilization,
         peak: utilization,
         juice: null,
+        juiceBase: null,
+        juiceEstimated: false,
         costPerPercent: null,
         windows:
             utilization === null
@@ -277,7 +279,20 @@ it("counts each row down to its weekly reset in seven bars, and opens the accoun
         () =>
             block({
                 accounts: ACCOUNTS.map((entry) =>
-                    entry.id === "ci" ? { ...entry, juice: 2.14, costPerPercent: 4.2 } : entry,
+                    entry.id === "ci"
+                        ? {
+                              ...entry,
+                              juice: 18.4,
+                              juiceBase: "Pro",
+                              juiceEstimated: true,
+                              costPerPercent: 0.4619,
+                          }
+                        : entry.id === "maya"
+                          ? // A plan the cluster can't place: the multiplier goes unsaid.
+                            { ...entry, juice: 7.6, juiceBase: null, costPerPercent: 0.4619 }
+                          : entry.id === "design"
+                            ? { ...entry, juice: 7.64, juiceBase: "Plus", costPerPercent: 0.046 }
+                            : entry,
                 ),
                 onAccountEnabledChange: (id, enabled) => changes.push([id, enabled]),
                 accountMenu: () => [{ kind: "item", id: "rename", label: "Rename" }],
@@ -308,17 +323,31 @@ it("counts each row down to its weekly reset in seven bars, and opens the accoun
         "Week100% usedresets Sun 2:40 PM",
     ]);
     expect(ui(detail, "happy-agent-cloud-account-juice")[0]!.textContent).toBe(
-        "≈2.1× a typical account · ~$4.2 per 1%",
+        "≈18× Pro (estimated) · ~$0.46 per weekly 1%",
     );
     expect(ui(detail, "usage-history-chart")).toHaveLength(1);
 
     detail.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
     expect(changes).toEqual([["ci", false]]);
 
-    // Opening another account folds this one; one whose worth is unknown says nothing of it.
+    // Opening another account folds this one. A plan the cluster can't place
+    // says only what a percent costs; a measured multiplier is not an estimate.
     const maya = rowOf(view.container, "maya");
     maya.querySelector("button")!.click();
     await view.ready();
     expect(ui(ci, "happy-agent-cloud-account-detail")).toHaveLength(0);
-    expect(ui(maya, "happy-agent-cloud-account-juice")).toHaveLength(0);
+    expect(ui(maya, "happy-agent-cloud-account-juice")[0]!.textContent).toBe(
+        "~$0.46 per weekly 1%",
+    );
+    const design = rowOf(view.container, "design");
+    design.querySelector("button")!.click();
+    await view.ready();
+    expect(ui(design, "happy-agent-cloud-account-juice")[0]!.textContent).toBe(
+        "≈7.6× Plus · ~$0.05 per weekly 1%",
+    );
+    // Nothing known, nothing said.
+    const jon = rowOf(view.container, "jon");
+    jon.querySelector("button")!.click();
+    await view.ready();
+    expect(ui(jon, "happy-agent-cloud-account-juice")).toHaveLength(0);
 }, 120_000);

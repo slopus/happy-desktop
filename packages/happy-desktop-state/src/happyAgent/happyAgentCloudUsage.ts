@@ -10,6 +10,12 @@ export type HappyAgentCloudUsageStatus = "normal" | "warn" | "bad";
 /** The plan windows a subscription reports. */
 export type HappyAgentCloudUsageWindowId = "fiveHour" | "weekly" | "monthly" | "fableWeekly";
 
+/**
+ * Where an account's multiplier comes from: its plan's seed, a blend of seed
+ * and use, measured use, or nothing for a plan the cluster can't place.
+ */
+export type HappyAgentCloudJuiceSource = "seed" | "blended" | "measured" | "unscoped";
+
 export interface HappyAgentCloudUsageWindow {
     readonly id: HappyAgentCloudUsageWindowId;
     readonly durationMs: number;
@@ -45,12 +51,15 @@ export interface HappyAgentCloudUsageAccount {
     /** When it fills within the next 7 days. */
     readonly saturatesAt: number | null;
     /**
-     * Tokens one percent of its weekly window buys, against a typical
-     * account: 2.1 is a little over twice as much. Learnt once a day; null
-     * until there is enough clean use to trust it.
+     * How much one percent of its weekly window buys against its vendor's
+     * base plan, named by `juiceBase` ("Pro", "Plus"). Null, as is the base,
+     * where its plan is unknown.
      */
     readonly juice: number | null;
-    /** About what one percent of its weekly window is worth at list prices, in US dollars. */
+    readonly juiceBase: string | null;
+    /** Null only before the cluster has a row for it. */
+    readonly juiceSource: HappyAgentCloudJuiceSource | null;
+    /** What one percent of its weekly window costs of its subscription: plan price / 4.33 / 100, in US dollars. */
     readonly costPerPercent: number | null;
     readonly windows: readonly HappyAgentCloudUsageWindow[];
     /** The last reading the vendor gave. */
@@ -154,6 +163,7 @@ export interface HappyAgentCloudUsageApi {
 }
 
 const STATUSES: ReadonlySet<string> = new Set(["normal", "warn", "bad"]);
+const JUICE_SOURCES: ReadonlySet<string> = new Set(["seed", "blended", "measured", "unscoped"]);
 const WINDOWS: ReadonlySet<string> = new Set(["fiveHour", "weekly", "monthly", "fableWeekly"]);
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -218,6 +228,11 @@ function accountRead(value: unknown): HappyAgentCloudUsageAccount | undefined {
         peakAt: numberOrNull(entry.peakAt),
         saturatesAt: numberOrNull(entry.saturatesAt),
         juice: numberOrNull(entry.juice),
+        juiceBase:
+            typeof entry.juiceBase === "string" && entry.juiceBase !== "" ? entry.juiceBase : null,
+        juiceSource: JUICE_SOURCES.has(entry.juiceSource as string)
+            ? (entry.juiceSource as HappyAgentCloudJuiceSource)
+            : null,
         costPerPercent: numberOrNull(entry.costPerPercent),
         windows: listOf(entry.windows, windowRead),
         sampledAt: numberOrNull(entry.sampledAt),
