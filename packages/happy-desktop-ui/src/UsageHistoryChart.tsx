@@ -37,7 +37,7 @@ export interface UsageHistoryChartProps {
         readonly points: readonly UsageHistoryPoint[];
         readonly value: number;
         readonly spanMs: number;
-        /** Said at the bracket's end, such as "Burn rate 62%". */
+        /** Said in the right gutter at its height, such as "Burn rate 62%". */
         readonly label: string;
         /** How it is worked out, behind its label. */
         readonly explanation?: string;
@@ -68,8 +68,12 @@ const GUIDES = [
 const BRACKET_TICK = 4;
 /** How much of the plot's width a week's label takes at its narrowest, about two and a half days of 17. */
 const LABEL_SHARE = 0.14;
+/** How much a week's label takes on a narrow chart, where it gives way to "Now" within this share before it. */
+const NARROW_LABEL_SHARE = 0.4;
 /** How much "Now" takes. */
 const NOW_SHARE = 0.06;
+/** How far apart, in points of the axis, the burn rate's label and a guide's must be to both be read. */
+const LABEL_CLEARANCE = 12;
 
 /**
  * UsageHistoryChart — what a pool or an account used on one 0–100 axis, and
@@ -79,8 +83,9 @@ const NOW_SHARE = 0.06;
  * flat bracket spans the next seven days at the same height, so the dashed
  * forecast visibly averages to it.
  *
- * Weeks are ruled at their first moment and now once; the only guides are at
- * 75% and 90%. Readings too far apart are left unjoined rather than drawn as
+ * Weeks are ruled at their first moment and now once, named in a band above
+ * the plot so no line runs through the words; the only guides are at 75% and
+ * 90%, labelled in the right gutter with the burn rate beside them. Readings too far apart are left unjoined rather than drawn as
  * if read in between. The plot stretches to its container's width; its
  * strokes keep their size.
  */
@@ -107,10 +112,44 @@ export function UsageHistoryChart(props: UsageHistoryChartProps) {
         <figure
             aria-label={props.label}
             className={["happy-usage-history", props.className].filter(Boolean).join(" ")}
+            data-burn={props.burn ? "" : undefined}
             data-happy-desktop-ui="usage-history-chart"
             role="img"
             style={props.style}
         >
+            <div className="happy-usage-history__band" aria-hidden="true">
+                <div className="happy-usage-history__band-row">
+                    {frame.weeks.flatMap((week) =>
+                        week.label === undefined || covered(week.at)
+                            ? []
+                            : [
+                                  <span
+                                      className="happy-usage-history__label"
+                                      data-narrow-covered={
+                                          frame.now >= week.at &&
+                                          (frame.now - week.at) / span < NARROW_LABEL_SHARE
+                                              ? ""
+                                              : undefined
+                                      }
+                                      data-place="week"
+                                      key={week.at}
+                                      style={{ left: position(week.at) }}
+                                  >
+                                      {week.label}
+                                  </span>,
+                              ],
+                    )}
+                    <span
+                        className="happy-usage-history__label"
+                        data-align={crowded ? "end" : undefined}
+                        data-place="now"
+                        style={{ left: position(frame.now) }}
+                    >
+                        Now
+                    </span>
+                </div>
+                <div className="happy-usage-history__scale" />
+            </div>
             <div className="happy-usage-history__body" aria-hidden="true">
                 <div className="happy-usage-history__plot">
                     <svg
@@ -200,49 +239,14 @@ export function UsageHistoryChart(props: UsageHistoryChartProps) {
                             </g>
                         ) : null}
                     </svg>
-                    {frame.weeks.flatMap((week) =>
-                        week.label === undefined || covered(week.at)
-                            ? []
-                            : [
-                                  <span
-                                      className="happy-usage-history__label"
-                                      data-place="week"
-                                      key={week.at}
-                                      style={{ left: position(week.at) }}
-                                  >
-                                      {week.label}
-                                  </span>,
-                              ],
-                    )}
-                    <span
-                        className="happy-usage-history__label"
-                        data-align={crowded ? "end" : undefined}
-                        data-place="now"
-                        style={{ left: position(frame.now) }}
-                    >
-                        Now
-                    </span>
-                    {props.burn ? (
-                        <span
-                            className="happy-usage-history__label"
-                            data-align={(bracketEnd - frame.from) / span > 0.8 ? "end" : undefined}
-                            data-place="burn"
-                            data-tone={props.tone}
-                            style={{
-                                left: position(bracketEnd),
-                                top: `${String(y(props.burn.value))}%`,
-                            }}
-                        >
-                            <Tooltip label={props.burn.explanation} placement="top">
-                                <span data-happy-desktop-ui="usage-history-burn-label">
-                                    {props.burn.label}
-                                </span>
-                            </Tooltip>
-                        </span>
-                    ) : null}
                 </div>
                 <div className="happy-usage-history__scale">
-                    {GUIDES.map((guide) => (
+                    {GUIDES.filter(
+                        // A guide's label gives way to the burn rate's at nearly its height.
+                        (guide) =>
+                            !props.burn ||
+                            Math.abs(guide.value - props.burn.value) >= LABEL_CLEARANCE,
+                    ).map((guide) => (
                         <span
                             data-tone={guide.tone}
                             key={guide.value}
@@ -251,6 +255,19 @@ export function UsageHistoryChart(props: UsageHistoryChartProps) {
                             {`${String(guide.value)}%`}
                         </span>
                     ))}
+                    {props.burn ? (
+                        <span
+                            data-place="burn"
+                            data-tone={props.tone}
+                            style={{ top: `${String(y(props.burn.value))}%` }}
+                        >
+                            <Tooltip label={props.burn.explanation} placement="top">
+                                <span data-happy-desktop-ui="usage-history-burn-label">
+                                    {props.burn.label}
+                                </span>
+                            </Tooltip>
+                        </span>
+                    ) : null}
                 </div>
             </div>
             <div className="happy-usage-history__days" aria-hidden="true">

@@ -75,7 +75,10 @@ const ACCOUNTS: readonly HappyAgentCloudAccount[] = [
 ];
 
 const EASING: HappyAgentCloudPool = {
+    computedAt: NOW,
     accounts: 7,
+    coverage: 1,
+    partial: false,
     utilization: 47,
     burn: 28,
     peak: 49,
@@ -87,7 +90,10 @@ const EASING: HappyAgentCloudPool = {
 };
 
 const TIGHT: HappyAgentCloudPool = {
+    computedAt: NOW,
     accounts: 6,
+    coverage: 1,
+    partial: false,
     utilization: 45,
     burn: 76,
     peak: 100,
@@ -223,6 +229,16 @@ it("dials the burn rate in its tone, colours the sentence by availability, and l
             <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
                 <div data-testid="easing">{block()}</div>
                 <div data-testid="tight">{block({ pool: TIGHT })}</div>
+                <div data-testid="late">
+                    {block({
+                        pool: {
+                            ...EASING,
+                            computedAt: NOW - 3 * HOUR,
+                            coverage: 2 / 7,
+                            partial: true,
+                        },
+                    })}
+                </div>
                 <div data-testid="new">
                     {block({
                         pool: { ...EASING, burn: null, status: null, peak: null, peakAt: null },
@@ -246,11 +262,22 @@ it("dials the burn rate in its tone, colours the sentence by availability, and l
     );
     // What the burn rate and the dashed line mean, said without hovering.
     expect(ui(easing, "happy-agent-cloud-pool-legend")[0]!.textContent).toBe(
-        "Burn rate — how close this pool comes to running out in the next 7 days." +
+        "Burn rate — how full this pool is on average over the next 7 days. Near 90% you'll run out." +
             "Dashed: predicted, from your usage patterns and upcoming resets.",
     );
+    // A fresh reading on every account says nothing of either.
+    expect(ui(easing, "happy-agent-cloud-pool-basis")).toHaveLength(0);
     const chart = ui(easing, "usage-history-chart")[0]!;
-    expect(ui(chart, "usage-history-burn-label")[0]!.textContent).toBe("Burn rate 28%");
+    const burnLabel = ui(chart, "usage-history-burn-label")[0]!;
+    expect(burnLabel.textContent).toBe("Burn rate 28%");
+    // The burn rate is said in the gutter right of the plot; the weeks and
+    // now are named in a band above it, so no line runs through the words.
+    const plot = chart.querySelector(".happy-usage-history__plot")!.getBoundingClientRect();
+    expect(burnLabel.getBoundingClientRect().left).toBeGreaterThanOrEqual(plot.right);
+    const names = [...chart.querySelectorAll<HTMLElement>(".happy-usage-history__label")];
+    expect(names.map((name) => name.textContent)).toEqual(["This week", "Next week", "Now"]);
+    for (const name of names)
+        expect(name.getBoundingClientRect().bottom).toBeLessThanOrEqual(plot.top);
     // The burn's first hour is unknown: its line starts after it, never at zero.
     const burn = ui(chart, "usage-history-burn")[0]!.querySelector("path")!;
     expect(burn.getAttribute("d")!.startsWith("M0,")).toBe(false);
@@ -260,6 +287,28 @@ it("dials the burn rate in its tone, colours the sentence by availability, and l
     const verdict = ui(tight, "happy-agent-cloud-pool-verdict")[0]!;
     expect(verdict.dataset.status).toBe("warn");
     expect(verdict.textContent).toBe("Runs out Sat 1:20 PM for ~3 days");
+    // At 76%, the burn rate's label stands where 75%'s would: that one gives way.
+    const scale = ui(tight, "usage-history-chart")[0]!.querySelector(
+        ".happy-usage-history__body > .happy-usage-history__scale",
+    )!;
+    expect(
+        [...scale.children].map(
+            (label) =>
+                label.querySelector('[data-happy-desktop-ui="usage-history-burn-label"]')
+                    ?.textContent ?? label.textContent,
+        ),
+    ).toEqual(["90%", "Burn rate 76%"]);
+
+    // Three hours since the worker came round, and two of seven accounts'
+    // paces known: the dial steps back, and one line says both.
+    const late = view.$('[data-testid="late"]').element;
+    expect(ui(late, "happy-agent-cloud-pool-basis")[0]!.textContent).toBe(
+        "Updated 3 h ago · Based on 2 of 7 accounts",
+    );
+    const lateDial = ui(late, "pool-dial")[0]!;
+    expect(lateDial.parentElement!.hasAttribute("data-stale")).toBe(true);
+    expect(Number(getComputedStyle(lateDial).opacity)).toBeLessThan(1);
+    expect(ui(easing, "pool-dial")[0]!.parentElement!.hasAttribute("data-stale")).toBe(false);
 
     const unknown = view.$('[data-testid="new"]').element;
     expect(ui(unknown, "pool-dial-value")[0]!.textContent).toBe("—");
@@ -272,7 +321,7 @@ it("dials the burn rate in its tone, colours the sentence by availability, and l
     expect(ui(alone, "happy-agent-cloud-account")).toHaveLength(1);
 }, 120_000);
 
-it("opens an account's own chart and says what a weekly percent of it is worth", async () => {
+it("opens an account's own chart and says on one line what a percent of its week is worth", async () => {
     const view = createRenderer();
     const changes: [string, boolean][] = [];
     view.render(
@@ -282,6 +331,7 @@ it("opens an account's own chart and says what a weekly percent of it is worth",
                     entry.id === "ci"
                         ? {
                               ...entry,
+                              plan: "Max",
                               juice: 18.4,
                               juiceBase: "Pro",
                               juiceEstimated: true,
@@ -292,7 +342,13 @@ it("opens an account's own chart and says what a weekly percent of it is worth",
                             { ...entry, juice: 7.6, juiceBase: null, costPerPercent: 0.4619 }
                           : entry.id === "design"
                             ? { ...entry, juice: 7.64, juiceBase: "Plus", costPerPercent: 0.046 }
-                            : entry,
+                            : entry.id === "research"
+                              ? // No plan seeded: measured against a typical account.
+                                { ...entry, juice: 1.42, juiceBase: "typical" }
+                              : entry.id === "jon"
+                                ? // Tight on its forecast, but its share now is low: the row says the share.
+                                  { ...entry, status: "bad" }
+                                : entry,
                 ),
                 onAccountEnabledChange: (id, enabled) => changes.push([id, enabled]),
                 accountMenu: () => [{ kind: "item", id: "rename", label: "Rename" }],
@@ -305,6 +361,10 @@ it("opens an account's own chart and says what a weekly percent of it is worth",
     const end = ui(ci, "happy-agent-cloud-account-end")[0]!;
     expect(end.textContent).toBe("100%");
     expect(end.dataset.tone).toBe("danger");
+    // The share's colour follows the share shown, not the forecast.
+    expect(ui(rowOf(view.container, "jon"), "happy-agent-cloud-account-end")[0]!.dataset.tone).toBe(
+        "ok",
+    );
     // Nothing on the row is placed on the chart's axis.
     expect(ui(view.container, "usage-history-lane")).toHaveLength(0);
 
@@ -317,9 +377,12 @@ it("opens an account's own chart and says what a weekly percent of it is worth",
         "5 hours10% usedresets 4:40 PM",
         "Week100% usedresets Sun 2:40 PM",
     ]);
-    expect(ui(detail, "happy-agent-cloud-account-juice")[0]!.textContent).toBe(
-        "≈18× Pro (estimated) · ~$0.46 per weekly 1%",
+    const plan = ui(detail, "happy-agent-cloud-account-plan")[0]!;
+    expect(plan.textContent).toBe(
+        "Max · ≈18× Pro (estimated) · ~$0.46 per 1% of week · Resting until 4:00 PM",
     );
+    // One line, however long.
+    expect(plan.getBoundingClientRect().height).toBeCloseTo(16, 0);
     expect(ui(detail, "usage-history-chart")).toHaveLength(1);
 
     detail.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
@@ -327,24 +390,18 @@ it("opens an account's own chart and says what a weekly percent of it is worth",
 
     // Opening another account folds this one. A plan the cluster can't place
     // says only what a percent costs; a measured multiplier is not an estimate.
-    const maya = rowOf(view.container, "maya");
-    maya.querySelector("button")!.click();
-    await view.ready();
+    const planOf = async (id: string) => {
+        const row = rowOf(view.container, id);
+        row.querySelector("button")!.click();
+        await view.ready();
+        return ui(row, "happy-agent-cloud-account-plan")[0]!.textContent;
+    };
+    expect(await planOf("maya")).toBe("Pro · ~$0.46 per 1% of week");
     expect(ui(ci, "happy-agent-cloud-account-detail")).toHaveLength(0);
-    expect(ui(maya, "happy-agent-cloud-account-juice")[0]!.textContent).toBe(
-        "~$0.46 per weekly 1%",
-    );
-    const design = rowOf(view.container, "design");
-    design.querySelector("button")!.click();
-    await view.ready();
-    expect(ui(design, "happy-agent-cloud-account-juice")[0]!.textContent).toBe(
-        "≈7.6× Plus · ~$0.05 per weekly 1%",
-    );
-    // Nothing known, nothing said.
-    const jon = rowOf(view.container, "jon");
-    jon.querySelector("button")!.click();
-    await view.ready();
-    expect(ui(jon, "happy-agent-cloud-account-juice")).toHaveLength(0);
+    expect(await planOf("design")).toBe("Pro · ≈7.6× Plus · ~$0.05 per 1% of week");
+    expect(await planOf("research")).toBe("Pro · ≈1.4× typical");
+    // Nothing known but the plan, only the plan.
+    expect(await planOf("jon")).toBe("Pro");
 }, 120_000);
 
 /** An account whose week starts over `in` from now. */
@@ -394,16 +451,20 @@ it("says how long each week waits, draws only the days still to wait, and keeps 
     const track = maya.days!.getBoundingClientRect();
     const [half, , last] = mayaBars.map((bar) => bar.getBoundingClientRect());
     expect(last!.right).toBeCloseTo(track.right, 0);
-    expect(half!.height).toBeCloseTo(5, 0);
-    expect(last!.height).toBeCloseTo(10, 0);
+    expect(track.width).toBeCloseTo(60, 0);
+    expect(last!.width).toBeCloseTo(6, 0);
+    expect(half!.height).toBeCloseTo(6, 0);
+    expect(last!.height).toBeCloseTo(12, 0);
     // The four and a half days already gone are not drawn at all.
-    expect(half!.left - track.left).toBeGreaterThan(20);
+    expect(half!.left - track.left).toBeCloseTo(36, 0);
     expect(maya.days!.getAttribute("aria-label")).toBe("Week resets Sat 2:40 AM");
 
     // Under a day it says hours, and draws only part of one bar.
     const jon = wait("jon");
     expect(jon.words!.textContent).toBe("Resets in 5 h");
     expect(jon.days!.children).toHaveLength(1);
+    // A fifth of a day still reads as a bar: never under a third of one.
+    expect(jon.days!.children[0]!.getBoundingClientRect().height).toBeCloseTo(4, 0);
 
     const ci = wait("ci");
     expect(ci.words!.textContent).toBe("Resets in 4 days");
@@ -428,6 +489,9 @@ it("says how long each week waits, draws only the days still to wait, and keeps 
         end: ui(row, "happy-agent-cloud-account-end")[0]!.getBoundingClientRect().right,
     });
     const first = columns(rows[0]!);
+    // What it has used sits right after the track, not at the card's far end.
+    const firstTrack = ui(rows[0]!, "happy-agent-cloud-account-days")[0]!.getBoundingClientRect();
+    expect(first.end - firstTrack.right).toBeCloseTo(64, 0);
     for (const row of rows) {
         const at = columns(row);
         expect(at.end).toBeCloseTo(first.end, 0);

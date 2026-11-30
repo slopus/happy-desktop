@@ -1,5 +1,6 @@
-/* Used share over a frame of weeks: the plot with the guides' scale beside
-   it, and a label a day under it. The chart answers its own width: narrow, it is shorter and its days
+/* Used share over a frame of weeks: a band naming the weeks and now above
+   the plot, the plot with the guides' scale beside it, and a label a day
+   under it. The chart answers its own width: narrow, it is shorter and its days
    are single letters. */
 .happy-usage-history {
     container-type: inline-size;
@@ -11,8 +12,9 @@
     font-family: var(--happy-font-ui);
 }
 
-/* The plot and the scale beside it; the days' row repeats the scale's width
-   so both share one x-axis. */
+/* The plot and the scale beside it; the band and the days' row repeat the
+   scale's width so all three share one x-axis. */
+.happy-usage-history__band,
 .happy-usage-history__body,
 .happy-usage-history__days {
     display: flex;
@@ -107,8 +109,16 @@
     stroke: var(--warning-critical);
 }
 
+/* The weeks' and now's names, above the plot so no line crosses them. */
+.happy-usage-history__band-row {
+    position: relative;
+    flex: 1 1 0%;
+    min-width: 0;
+    height: 14px;
+}
+
 .happy-usage-history__label {
-    /* A label hangs at its moment, placed over the plot by share of its width. */
+    /* A label reads rightwards from its moment, placed by share of the band's width. */
     position: absolute;
     top: 0;
     padding-inline: 4px;
@@ -116,26 +126,6 @@
     font-size: 11px;
     line-height: 14px;
     white-space: nowrap;
-}
-
-.happy-usage-history__label[data-place="burn"] {
-    /* Just past the bracket's end, centred on its height, on the surface so
-       the forecast under it does not cross the words. */
-    border-radius: 3px;
-    background: var(--surface);
-    transform: translateY(-50%);
-}
-
-.happy-usage-history__label[data-place="burn"][data-align="end"] {
-    transform: translate(-100%, -150%);
-}
-
-.happy-usage-history__label[data-tone="warning"] {
-    color: var(--box-warning-text);
-}
-
-.happy-usage-history__label[data-tone="critical"] {
-    color: var(--warning-critical);
 }
 
 .happy-usage-history__scale {
@@ -149,10 +139,22 @@
     line-height: 14px;
 }
 
+/* With a burn rate the gutter is wide enough for "Burn rate 100%". */
+.happy-usage-history[data-burn] .happy-usage-history__scale {
+    width: 84px;
+}
+
 .happy-usage-history__scale > span {
     position: absolute;
     left: 0;
     transform: translateY(-50%);
+    white-space: nowrap;
+}
+
+/* The burn rate's label, in its tone where it has one. */
+.happy-usage-history__scale > span[data-place="burn"] {
+    color: var(--text);
+    font-weight: 600;
 }
 
 .happy-usage-history__scale > span[data-tone="warning"] {
@@ -198,6 +200,11 @@
 }
 
 @container (max-width: 560px) {
+    /* A week's name would run under "Now" just after it. */
+    .happy-usage-history__label[data-narrow-covered] {
+        display: none;
+    }
+
     .happy-usage-history__day-medium {
         display: none;
     }

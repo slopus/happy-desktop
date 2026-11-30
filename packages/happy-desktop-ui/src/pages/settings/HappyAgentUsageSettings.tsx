@@ -126,7 +126,7 @@ export function HappyAgentUsageSettings(props: HappyAgentUsageSettingsProps) {
         <>
             {pools.length > 0 ? (
                 <HappyAgentSettingsSection
-                    description="How hard each Happy Cloud pool is expected to be worked over the next 7 days."
+                    description="Burn rate — how full each Happy Cloud pool is on average over the next 7 days. Near 90% you'll run out."
                     title="Happy Cloud"
                 >
                     <div

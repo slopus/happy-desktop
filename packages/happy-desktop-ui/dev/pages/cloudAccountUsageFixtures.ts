@@ -74,6 +74,10 @@ export interface ScenarioSpec {
     readonly level: (at: number) => number;
     /** Stretches, as spans before now, when the worker did not run. */
     readonly gaps?: readonly { readonly from: number; readonly to: number }[];
+    /** How long before now the worker last came round; just now when absent. */
+    readonly computedAgo?: number;
+    /** Of the pooled accounts, how many have a known pace; all when absent. */
+    readonly known?: number;
 }
 
 export interface Scenario {
@@ -313,7 +317,10 @@ export function scenarioSimulate(spec: ScenarioSpec, now: number = NOW): Scenari
         pool:
             last && counted.length > 0
                 ? {
+                      computedAt: now - (spec.computedAgo ?? 0),
                       accounts: counted.length,
+                      coverage: (spec.known ?? counted.length) / counted.length,
+                      partial: spec.known !== undefined && spec.known < counted.length,
                       utilization: last.utilization,
                       burn: last.burn,
                       ...peakOf(poolAhead),
@@ -457,6 +464,8 @@ export const codexScenario: ScenarioSpec = {
         },
         {
             id: "codex-design",
+            // Measured against a typical account: no plan was seeded for it.
+            juice: { times: 1.4, base: "typical", measured: true },
             label: "design@northwind.dev",
             plan: "Pro",
             windows: windows({ rate: 1 }, { used: 50, resetAt: at(5, 10), rate: 1.2 }),

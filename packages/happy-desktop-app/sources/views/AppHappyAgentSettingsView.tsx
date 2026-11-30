@@ -63,6 +63,7 @@ import {
     happyAgentCredentialImportStoreNoop,
     happyAgentCloudProvidersStoreNoop,
     happyAgentCloudUsageStoreNoop,
+    type HappyAgentCloudUsage,
     type HappyAgentCloudUsageReading,
     type HappyAgentCloudUsageSnapshot,
     happyAgentRepositoriesStoreNoop,
@@ -131,6 +132,7 @@ import {
     type HappyAgentAiProviderBlock,
     type HappyAgentAiProviderDialogsProps,
     type HappyAgentCloudAccount,
+    type HappyAgentCloudPool,
     type MenuItem,
     type HappyAgentProviderAddFormProps,
     type IconTileProps,
@@ -2989,7 +2991,7 @@ function cloudUsagePools(
 ): readonly HappyAgentUsagePoolRow[] {
     return snapshot.connections.flatMap((connection) => {
         const reading = usage.readings.get(connection.id)?.usage;
-        const pool = reading?.pool;
+        const pool = cloudPoolOf(reading);
         if (!reading || !pool || pool.accounts < 2) return [];
         const now = currentTime > 0 ? currentTime : (reading.computedAt ?? 0);
         return [
@@ -3005,6 +3007,12 @@ function cloudUsagePools(
             },
         ];
     });
+}
+
+/** The pool as Inference draws it, with when the worker worked it out. */
+function cloudPoolOf(usage: HappyAgentCloudUsage | null | undefined): HappyAgentCloudPool | null {
+    if (!usage?.pool || usage.computedAt === null) return null;
+    return { ...usage.pool, computedAt: usage.computedAt };
 }
 
 /**
@@ -3048,7 +3056,7 @@ function cloudProviderBlocks(
                 tile,
                 meta,
                 now: currentTime > 0 ? currentTime : (reading?.usage?.computedAt ?? 0),
-                pool: reading?.usage?.pool ?? null,
+                pool: cloudPoolOf(reading?.usage),
                 accounts: credentials.map((credential) =>
                     cloudAccount(snapshot, tile, credential, reading?.usage),
                 ),

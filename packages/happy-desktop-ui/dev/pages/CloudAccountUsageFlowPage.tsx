@@ -56,6 +56,7 @@ const categories: readonly HappyAgentSettingsCategory[] = [
 const codex = scenarioSimulate(codexScenario);
 const codexMonday = scenarioSimulate(codexScenario, NOW_MONDAY);
 const claude = scenarioSimulate(claudeScenario);
+const claudeLate = scenarioSimulate({ ...claudeScenario, computedAgo: 3 * 3_600_000, known: 2 });
 const research = scenarioSimulate(researchScenario);
 const evals = scenarioSimulate(evalsScenario);
 const openai = scenarioSimulate(openaiScenario);
@@ -400,6 +401,24 @@ export function CloudAccountUsageFlowPage() {
             >
                 {() => (
                     <Inference providers={[claudeBlock({ defaultOpenAccountId: "claude-maya" })]} />
+                )}
+            </Screens>
+            <Screens
+                detail="The worker last came round three hours ago and knows the pace of only two of the pooled accounts: the dial steps back and one line under it says both"
+                label="Late, and partly known"
+                step="11-late-partial"
+            >
+                {() => (
+                    <Inference providers={[blockOf("claude", "Claude Code", CLAUDE, claudeLate)]} />
+                )}
+            </Screens>
+            <Screens
+                detail="design@, opened: no plan was seeded for it, so its worth is measured against a typical account"
+                label="Worth against a typical account"
+                step="12-account-typical"
+            >
+                {() => (
+                    <Inference providers={[codexBlock({ defaultOpenAccountId: "codex-design" })]} />
                 )}
             </Screens>
         </ComponentPage>
