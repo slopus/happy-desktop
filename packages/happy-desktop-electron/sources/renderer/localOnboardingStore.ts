@@ -296,6 +296,10 @@ export function localOnboardingStoreCreate(
     const installRequested = new Set<LocalProviderCliId>();
     /** The account being added, until it is done, fails, or its dialog closes. */
     let accountAdding: AccountAdding | undefined;
+    /** An account added with a Claude token, until its check passes or its dialog closes. */
+    let accountUnverified:
+        | { readonly client: HappyAgentClient; readonly providerId: string }
+        | undefined;
     let happyMobileStore: HappyMobileOnboardingStore | undefined;
     let happyMobileUnsubscribe: (() => void) | undefined;
     let happyMobileSourceUnsubscribe: (() => void) | undefined;
@@ -1234,7 +1238,15 @@ export function localOnboardingStoreCreate(
     function accountAddDone(adding: AccountAdding, type: LocalOnboardingAccountType) {
         if (accountAdding !== adding) return;
         accountAddingEnd(false);
-        accountAddPublish({ phase: "done", type });
+        // A Claude token is kept without being checked: one whose check
+        // fails is taken away again as its dialog closes.
+        if (type === "claude" && adding.providerId)
+            accountUnverified = { client: adding.client, providerId: adding.providerId };
+        accountAddPublish({
+            phase: "done",
+            ...(adding.providerId ? { providerId: adding.providerId } : {}),
+            type,
+        });
     }
 
     function accountAddFail(
@@ -1477,8 +1489,20 @@ export function localOnboardingStoreCreate(
             publish({ ...snapshot, claudeToken: { phase: "saving" } });
             api.claudeSetupTokenSave(token, crypto.randomUUID()).then(
                 () => {
+                    // Happy Agent keeps the token without asking Anthropic,
+                    // so it is checked from scratch before it counts.
                     verificationRetry.delete("claude");
-                    publish({ ...snapshot, claudeToken: { phase: "saved" } });
+                    const { claude: _reason, ...reasons } =
+                        snapshot.providerAuthentication.reasons ?? {};
+                    publish({
+                        ...snapshot,
+                        claudeToken: { phase: "saved" },
+                        providerAuthentication: {
+                            ...snapshot.providerAuthentication,
+                            claude: "checking",
+                            reasons,
+                        },
+                    });
                 },
                 (error: unknown) => {
                     publish({
@@ -1545,6 +1569,15 @@ export function localOnboardingStoreCreate(
         },
         accountAddClose() {
             accountAddingEnd(true);
+            const unverified = accountUnverified;
+            accountUnverified = undefined;
+            if (
+                unverified &&
+                snapshot.providerAuthentication.custom?.providers.find(
+                    (provider) => provider.id === unverified.providerId,
+                )?.result === "error"
+            )
+                accountRemove(unverified.client, unverified.providerId);
             if (snapshot.accountAdd) accountAddPublish(undefined);
         },
         sandboxSetup() {

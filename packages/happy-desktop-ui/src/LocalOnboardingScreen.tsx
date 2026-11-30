@@ -125,6 +125,12 @@ export type LocalOnboardingBedrock =
  */
 export interface LocalOnboardingAccountAdd {
     readonly type: LocalOnboardingAccountType;
+    /**
+     * The account Happy Agent made, once it has. A saved Claude token is not
+     * checked as it is saved, so `done` means it is connected only once this
+     * account's own check passes.
+     */
+    readonly providerId?: string;
     readonly phase: "busy" | "waiting" | "done" | "failed";
     readonly signIn?: { readonly url: string; readonly userCode?: string };
     readonly error?: string;

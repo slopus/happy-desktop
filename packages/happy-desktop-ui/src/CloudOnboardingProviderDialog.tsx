@@ -516,7 +516,14 @@ export function CloudOnboardingProviderDialog(props: CloudOnboardingProviderDial
                         placeholder="sk-ant-oat01-…"
                         type="password"
                         value={text}
-                        {...(error ? { error } : { hint: "It starts with sk-ant-oat01." })}
+                        {...(error
+                            ? { error }
+                            : {
+                                  hint:
+                                      busy && props.waiting
+                                          ? props.waiting
+                                          : "It starts with sk-ant-oat01.",
+                              })}
                     />
                 </Step>
             </Steps>

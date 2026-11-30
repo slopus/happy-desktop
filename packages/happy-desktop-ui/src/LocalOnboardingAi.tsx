@@ -241,12 +241,22 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
             (own && first(provider) && (status === "running" || status === "waiting")
                 ? "program"
                 : undefined);
-        const accountState = (): DialogState =>
-            !add
-                ? { phase: "busy" }
-                : add.phase === "failed"
-                  ? { phase: "idle", ...(add.error ? { error: add.error } : {}) }
-                  : { phase: add.phase, ...(add.signIn ? { signIn: add.signIn } : {}) };
+        const accountState = (): DialogState => {
+            if (!add) return { phase: "busy" };
+            if (add.phase === "failed")
+                return { phase: "idle", ...(add.error ? { error: add.error } : {}) };
+            if (add.phase === "done" && type === "claude" && way === "token") {
+                const made = accounts.find((account) => account.id === add.providerId);
+                if (made?.authentication === "valid") return { phase: "done" };
+                if (made?.authentication === "error")
+                    return {
+                        phase: "idle",
+                        error: made.message ?? "Anthropic didn't accept that token.",
+                    };
+                return { phase: "busy", waiting: "Checking the token with Anthropic…" };
+            }
+            return { phase: add.phase, ...(add.signIn ? { signIn: add.signIn } : {}) };
+        };
         const state: DialogState = refusal
             ? { phase: "idle", error: refusal }
             : attemptNow === "account"
@@ -369,12 +379,20 @@ function programState(own: LocalOnboardingAssistant, name: string): DialogState 
     return { phase: "busy" };
 }
 
-/** Claude's setup token, saved for Claude Code's own sign-in. */
+/**
+ * Claude's setup token, saved for Claude Code's own sign-in. Happy Agent keeps
+ * a token without asking Anthropic, so it is connected only once its check
+ * passes.
+ */
 function claudeTokenState(
     own: LocalOnboardingAssistant,
     token: LocalOnboardingClaudeToken | undefined,
 ): DialogState {
-    if (own.authentication === "valid" || token?.phase === "saved") return { phase: "done" };
+    if (own.authentication === "valid") return { phase: "done" };
+    if (token?.phase === "saved")
+        return own.authentication === "error"
+            ? { phase: "idle", error: own.message ?? "Anthropic didn't accept that token." }
+            : { phase: "busy", waiting: "Checking the token with Anthropic…" };
     if (token?.phase === "failed")
         return { phase: "idle", ...(token.error ? { error: token.error } : {}) };
     return { phase: "busy" };
