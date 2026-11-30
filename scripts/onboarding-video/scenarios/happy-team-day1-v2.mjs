@@ -54,6 +54,12 @@ async function frame(scene, name) {
     await scene.page.screenshot({ path: join(scene.directory, `${name}.png`) });
 }
 
+async function leaveSettings(scene) {
+    const back = last(scene.page.locator(part("sidebar-back")));
+    if (await back.isVisible()) await back.click();
+    await openChat(scene, "Chief of Staff");
+}
+
 async function approve(scene, { denied = false } = {}) {
     const { page } = scene;
     const { button, diff } = latestApproval(page);
@@ -73,12 +79,27 @@ async function approve(scene, { denied = false } = {}) {
         await frame(scene, "03-alex-refusal");
     } else {
         if (scene.persona.id === "steve") await frame(scene, "06-steve-approval");
-        await read(scene, action.and(page.locator('[disabled][data-press="idle"]')), 6);
+        const saved = last(page.locator(part("message-body")).getByText(/\bsaved\b/i));
+        await read(
+            scene,
+            action.and(page.locator('[disabled][data-press="idle"]')).or(saved).last(),
+            6,
+        );
     }
 }
 
 async function kirill(scene) {
     const { page } = scene;
+    if (scene.phase === "kirill-plugins") {
+        await onboarding(scene, "Kirill", "Chief of Staff");
+        await kirillPlugins(scene);
+        return;
+    }
+    if (scene.phase?.startsWith("kirill-after-cloudflare")) {
+        await onboarding(scene, "Kirill", "Chief of Staff");
+        await kirillFinish(scene, true);
+        return;
+    }
     await onboarding(scene, "Kirill", "Chief of Staff", { verifyLanding: true });
     await starter(page).waitFor();
     await frame(scene, "01-kirill-starter");
@@ -120,21 +141,50 @@ async function kirill(scene) {
     await read(scene, secret, 5);
     await frame(scene, "02-kirill-cloudflare");
     await secret.click();
+    await kirillFinish(scene, false);
+}
+
+async function kirillFinish(scene, alreadyReturned) {
+    const { page } = scene;
     const dialog = last(page.getByRole("dialog"));
     const token = last(
         dialog
             .locator(`${part("secret-value-field")}:not([data-shown])`)
             .getByPlaceholder("Enter value"),
     );
+    const pluginPage = last(page.getByRole("button", { name: "Install", exact: true }));
+    if (!alreadyReturned) await token.or(pluginPage).first().waitFor();
+    if (!(await token.isVisible())) {
+        if (!alreadyReturned) await leaveSettings(scene);
+        const ownerForm = last(
+            page.locator(`${part("gen-ui")} button`).filter({
+                hasText:
+                    /save.*token|add.*token|store.*token|save.*cloudflare|add.*cloudflare|connect.*cloudflare|add.*key|save.*key|add.*secret|save.*secret/i,
+            }),
+        );
+        if (scene.phase !== "kirill-after-cloudflare-followup")
+            await send(
+                scene,
+                "can i save the cloudflare token right here, just for owners?",
+                ownerForm,
+            );
+        await read(scene, ownerForm, 5);
+        await frame(scene, "02-kirill-cloudflare-owners-only");
+        await ownerForm.click();
+    }
     await token.fill("test_cf_deploy_token_1234567890abcdef");
     await read(scene, dialog, 6);
     await dialog.getByRole("button", { name: /^(Create secret|Save secret)$/i }).click();
     await dialog.waitFor({ state: "hidden" });
-    await read(scene, secret, 5);
+    await read(scene, undefined, 5);
     await send(scene, "can we write down basic team rules somewhere?", latestApproval(page).button);
     await approve(scene);
+    await kirillPlugins(scene);
+}
+
+async function kirillPlugins(scene) {
     await settings(scene, "Plugins");
-    const experimental = page
+    const experimental = scene.page
         .getByRole("heading", { name: "Experimental", exact: true })
         .locator("..");
     await experimental.getByText("Pipelines", { exact: true }).waitFor();
@@ -154,12 +204,20 @@ async function alex(scene) {
 
 async function mia(scene) {
     const { page } = scene;
-    await onboarding(scene, "Mia", "Joy", { verifyLanding: true });
-    await waitForWork(scene, settled(page, starter(page)), "Mia’s Joy first greeting");
-    await send(scene, "what can i do here? can kirill or steve read this?");
-    await newTask(scene);
-    const open = last(page.locator(part("inline-page-open")));
-    await send(scene, "make a quick landing page mockup for Happy", open);
+    const resume = scene.phase === "mia-preview";
+    await onboarding(scene, "Mia", "Joy", { verifyLanding: !resume });
+    if (resume) await openChat(scene, "Happy landing page mockup");
+    else {
+        await waitForWork(scene, settled(page, starter(page)), "Mia’s Joy first greeting");
+        await send(scene, "what can i do here? can kirill or steve read this?");
+        await newTask(scene);
+    }
+    const open = last(
+        page
+            .getByRole("link", { name: /happy.*landing page mockup/i })
+            .or(page.getByRole("button", { name: /open .*landing page mockup/i })),
+    );
+    if (!resume) await send(scene, "make a quick landing page mockup for Happy", open);
     await click(scene, open);
     await read(scene, last(page.locator("iframe")), 6);
     await frame(scene, "04-mia-landing-page");
@@ -171,7 +229,7 @@ async function mia(scene) {
         const asked = await turnAfter(page);
         await askOwners.click();
         await waitForWork(scene, asked, "Mia asks the owners about PostHog");
-    }
+    } else await send(scene, "can you ask kirill and steve to set it up for me?");
 }
 
 async function steve(scene) {
@@ -195,9 +253,7 @@ async function steve(scene) {
         page.getByRole("button", { name: /Cloudflare/i }).filter({ hasText: /You manage/i }),
     );
     await read(scene, secret, 6);
-    const back = last(page.locator(part("sidebar-back")));
-    if (await back.isVisible()) await back.click();
-    await openChat(scene, "Chief of Staff");
+    await leaveSettings(scene);
     await send(
         scene,
         "add a quick desktop release checklist to our team rules",

@@ -127,7 +127,8 @@ if (mode === "serve") {
                             authPort,
                         );
                     }
-                    await scenario[persona.id]({ page, director, persona, directory: act });
+                    const phase = process.env.ONBOARDING_VIDEO_PHASE;
+                    await scenario[persona.id]({ page, director, persona, directory: act, phase });
                 }
             } catch (error) {
                 await page.screenshot({ path: join(act, "interrupted.png") }).catch(() => {});
