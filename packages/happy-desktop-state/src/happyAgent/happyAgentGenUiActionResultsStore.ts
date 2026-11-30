@@ -74,6 +74,7 @@ export interface HappyAgentGenUiActionResultsStore {
         submission: { readonly id: string; readonly messageId: string },
         title: string,
         secret: unknown,
+        grant: boolean,
     ): Promise<unknown>;
     handbookPreview(
         itemId: HappyAgentHandbookItemId,
@@ -300,7 +301,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
                         watchEnd(key, watch);
             });
         },
-        async secretSubmit(source, element, opened, title, secret) {
+        async secretSubmit(source, element, opened, title, secret, grant) {
             if (disposed) throw new UserError("This Happy Cloud connection is closed.");
             const key = keyOf(source, element);
             const sub: Submission = unanswered.get(key) ?? {
@@ -313,7 +314,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
             };
             unanswered.set(key, sub);
             try {
-                const answer = await send(sub, { secret, grant: true });
+                const answer = await send(sub, { secret, grant });
                 unanswered.delete(key);
                 return answer;
             } catch (error) {

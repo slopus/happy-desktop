@@ -35,6 +35,7 @@ export interface GenUiClusterSecretHost {
 
 /** One opening of a cluster secret form; every save from it is one click. */
 export interface GenUiClusterSecretForm {
+    readonly ownersOnly?: boolean;
     readonly owners: readonly HappyAgentClusterSecretOwner[];
     /**
      * Set when the agent asked for a temporary secret of its own: what the form
@@ -168,6 +169,7 @@ function ClusterSecretForm(props: {
             }}
             owners={form.owners}
             {...(form.temporary ? { temporary: form.temporary } : {})}
+            {...(form.ownersOnly ? { ownersOnly: true } : {})}
         />
     );
 }

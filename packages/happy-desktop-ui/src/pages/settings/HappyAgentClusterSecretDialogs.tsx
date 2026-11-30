@@ -57,6 +57,8 @@ function messageOf(reason: unknown): string {
 }
 
 export interface HappyAgentClusterSecretCreateDialogProps {
+    /** The server forces owner access and does not grant this secret to the origin agent. */
+    readonly ownersOnly?: boolean;
     /** The owners the reader's role may create for; the first is chosen first. */
     readonly owners: readonly HappyAgentClusterSecretOwner[];
     /** Opens on a filled form instead of the type picker, for restored and fixture state. */
@@ -225,6 +227,11 @@ export function HappyAgentClusterSecretCreateDialog(
                                     Only the agent that asked, and the subagents it shares it with,
                                     can use it. It’s deleted after that.
                                 </Banner>
+                            ) : props.ownersOnly ? (
+                                <span className="happy-agent-cluster-secret-form__hint">
+                                    Only server owners can manage it. It won’t be granted to this
+                                    agent.
+                                </span>
                             ) : (
                                 <OwnerField
                                     disabled={disabled}

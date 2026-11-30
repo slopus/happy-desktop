@@ -49,6 +49,7 @@ export interface HappyAgentGenUiSecretSaved {
 export interface HappyAgentGenUiClusterSecretForm {
     /** The owners the reader may create a secret for; the first is chosen first. */
     readonly owners: readonly HappyAgentClusterSecretOwner[];
+    readonly ownersOnly?: boolean;
     /**
      * Set when the agent asked for a temporary secret of its own: the cluster
      * stores what the form creates for that agent alone and deletes it
@@ -72,18 +73,38 @@ export interface HappyAgentGenUiClusterSecretTemporary {
 }
 
 /**
- * The file a Happy Cloud request card's version carries when the agent asked
- * for a temporary secret of its own; a card without it asks for an ordinary one.
+ * Explicit terms attached to a Happy Cloud request card. No file means an
+ * ordinary request, which grants access to the origin agent on save.
  */
 const SECRET_REQUEST_FILE = "secret-request.json";
 
-/** `{"scope":"agent","expiresIn":<seconds>}`, at least a minute. */
-function secretRequestExpiresIn(request: unknown): number | undefined {
+type SecretRequestTerms =
+    | { readonly kind: "ordinary"; readonly grant: boolean }
+    | { readonly kind: "ownersOnly" }
+    | { readonly kind: "temporary"; readonly expiresIn: number };
+
+function secretRequestTermsRead(request: unknown): SecretRequestTerms {
     const body = recordOf(request);
     const expiresIn = body?.expiresIn;
-    return body?.scope === "agent" && Number.isInteger(expiresIn) && (expiresIn as number) >= 60
-        ? (expiresIn as number)
-        : undefined;
+    if (
+        body &&
+        (body.ownersOnly === undefined || typeof body.ownersOnly === "boolean") &&
+        (body.grant === undefined || typeof body.grant === "boolean")
+    ) {
+        if (
+            body.scope === "agent" &&
+            body.ownersOnly !== true &&
+            typeof expiresIn === "number" &&
+            Number.isSafeInteger(expiresIn) &&
+            expiresIn >= 60
+        )
+            return { kind: "temporary", expiresIn };
+        if (body.scope === undefined && expiresIn === undefined) {
+            if (body.ownersOnly === true && body.grant === false) return { kind: "ownersOnly" };
+            if (body.ownersOnly !== true) return { kind: "ordinary", grant: body.grant !== false };
+        }
+    }
+    throw new UserError("The agent's secret request couldn’t be read.");
 }
 
 /**
@@ -184,9 +205,7 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
             throw error;
         }
     };
-    const temporaryRead = async (
-        source: HappyAgentGenUiSource,
-    ): Promise<HappyAgentGenUiClusterSecretTemporary | undefined> => {
+    const termsRead = async (source: HappyAgentGenUiSource): Promise<SecretRequestTerms> => {
         let request: unknown;
         try {
             request = await deps.request(
@@ -194,22 +213,24 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
                 `v0/artifacts/${encodeURIComponent(source.artifactId)}/versions/${String(source.version)}/files/${SECRET_REQUEST_FILE}`,
             );
         } catch (error) {
-            if (error instanceof UserError && error.code === "not_found") return undefined;
+            if (error instanceof UserError && error.code === "not_found")
+                return { kind: "ordinary", grant: true };
             throw error;
         }
-        const expiresIn = secretRequestExpiresIn(request);
-        if (expiresIn === undefined)
-            throw new UserError("The agent's request for a temporary secret can't be read.");
-        return { expiresIn };
+        return secretRequestTermsRead(request);
     };
     return {
         backend: "cluster",
         async clusterSecretFormOpen(source, element, secretId) {
-            const [permissions, secret, temporary] = await Promise.all([
+            const [permissions, secret, terms] = await Promise.all([
                 deps.request("GET", "v0/permissions"),
                 secretId === undefined ? undefined : secretRead(secretId),
-                secretId === undefined ? temporaryRead(source) : undefined,
+                termsRead(source),
             ]);
+            const temporary =
+                terms.kind === "temporary" ? { expiresIn: terms.expiresIn } : undefined;
+            const grant = terms.kind === "ordinary" && terms.grant;
+            const owners = happyAgentClusterSecretOwnersRead(permissions);
             const id = clickId();
             const messageId = clickId();
             const path = `v0/artifacts/${encodeURIComponent(source.artifactId)}/versions/${String(source.version)}/actions`;
@@ -223,16 +244,21 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
                               { id, messageId },
                               title,
                               body,
+                              grant,
                           )
                         : await deps.request("POST", path, {
                               id,
                               element,
                               secret: body,
-                              grant: true,
+                              grant,
                           }),
                 );
             return {
-                owners: happyAgentClusterSecretOwnersRead(permissions),
+                owners:
+                    terms.kind === "ownersOnly"
+                        ? owners.filter((owner) => owner === "team")
+                        : owners,
+                ...(terms.kind === "ownersOnly" ? { ownersOnly: true } : {}),
                 temporary,
                 secret,
                 create: (input) =>
