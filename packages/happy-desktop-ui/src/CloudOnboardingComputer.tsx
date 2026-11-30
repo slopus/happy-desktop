@@ -50,8 +50,7 @@ export type CloudOnboardingComputerConnect =
     | { readonly kind: "idle" }
     | { readonly kind: "working" }
     | { readonly kind: "connected" }
-    /** `copyNext`: the app couldn't run the installer here, so the press copies the command. */
-    | { readonly kind: "failed"; readonly copyNext?: boolean };
+    | { readonly kind: "failed" };
 
 export interface CloudOnboardingComputerBodyProps {
     readonly reader: CloudOnboardingComputerReader;
@@ -62,7 +61,7 @@ export interface CloudOnboardingComputerBodyProps {
     readonly connect: CloudOnboardingComputerConnect;
     /** Every computer that joined or is joining, newest last, this one in its place. */
     readonly computers: readonly CloudOnboardingComputerRow[];
-    /** "Connect this Mac", and "Try again" or "Copy the command instead" after a failure. */
+    /** "Connect this Mac", or "Try again" after a failure. */
     onConnect?(): void;
     /** "Add server or sandbox". */
     onAdd?(): void;
@@ -269,11 +268,7 @@ function ConnectThis(props: {
             size="medium"
             width={232}
         >
-            {props.connect.kind !== "failed"
-                ? CONNECT_THIS[props.os]
-                : props.connect.copyNext
-                  ? "Copy the command instead"
-                  : "Try again"}
+            {props.connect.kind === "failed" ? "Try again" : CONNECT_THIS[props.os]}
         </Button>
     );
 }

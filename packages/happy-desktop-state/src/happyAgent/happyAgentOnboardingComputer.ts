@@ -18,8 +18,6 @@ export type HappyAgentOnboardingComputerCommand =
           readonly unix: string;
           /** The token the command carries, for the desktop shell's own installer run. */
           readonly token: string;
-          /** The server's own address as it answered, `https://<host>`, when it said. */
-          readonly clusterUrl?: string;
           /** In milliseconds. */
           readonly expiresAt: number;
       }
@@ -33,7 +31,8 @@ export type HappyAgentOnboardingComputerCommand =
  */
 export type HappyAgentOnboardingThisComputer =
     | { readonly step: "idle" }
-    | { readonly step: "copying" }
+    /** Getting the token ready, and copying the command when setup is manual. */
+    | { readonly step: "preparing" }
     /** The command was copied; no new computer of the reader's has shown up yet. */
     | { readonly step: "waiting" }
     /** The shell is fetching the installer. */
@@ -47,8 +46,6 @@ export type HappyAgentOnboardingThisComputer =
           readonly error: string;
           /** The reason in full: what stopped the shell, or what the installer said last. */
           readonly detail?: string;
-          /** The next press copies the command instead: the shell couldn't run it. */
-          readonly copyNext?: boolean;
       };
 
 export type HappyAgentOnboardingComputerDialog = "add" | "explainer";
@@ -107,7 +104,7 @@ export interface HappyAgentOnboardingComputerStore {
     /** Opens a dialog; "add" mints the command its rows show. */
     dialogOpen(dialog: HappyAgentOnboardingComputerDialog): void;
     dialogClose(): void;
-    /** Hands this machine's command to `target`, then waits for the computer to show up. */
+    /** Installs locally if the shell supports it; otherwise copies the command to `target`. */
     thisComputerConnect(target: HappyAgentOnboardingComputerConnectTarget): void;
 }
 
@@ -121,48 +118,21 @@ type CommandReady = Extract<HappyAgentOnboardingComputerCommand, { readonly step
 
 function commandRead(answer: unknown): CommandReady | undefined {
     if (typeof answer !== "object" || answer === null) return undefined;
-    const { commands, expiresAt, token, clusterUrl } = answer as {
-        commands?: unknown;
-        expiresAt?: unknown;
-        token?: unknown;
-        clusterUrl?: unknown;
-    };
-    const unix =
-        typeof commands === "object" && commands !== null
-            ? (commands as { unix?: unknown }).unix
-            : undefined;
+    if (!("commands" in answer && "expiresAt" in answer && "token" in answer)) return undefined;
+    const { commands, expiresAt, token } = answer;
     if (
-        typeof unix !== "string" ||
-        unix === "" ||
+        typeof commands !== "object" ||
+        commands === null ||
+        !("unix" in commands) ||
+        typeof commands.unix !== "string" ||
+        commands.unix === "" ||
         typeof token !== "string" ||
-        typeof expiresAt !== "number"
+        token === "" ||
+        typeof expiresAt !== "number" ||
+        !Number.isFinite(expiresAt)
     )
         return undefined;
-    return {
-        step: "ready",
-        unix,
-        token,
-        expiresAt,
-        ...(typeof clusterUrl === "string" ? { clusterUrl } : {}),
-    };
-}
-
-/** The shell's installer; twin of `COMPUTE_JOIN_INSTALLER` in happy-desktop-electron main/computeJoin.ts. */
-const SHELL_INSTALLER = "https://get.happy.engineering/install.sh";
-
-/**
- * Whether the server's own command is exactly the install the shell runs:
- * that installer, no sudo, and only the join address and token the answer
- * names. Settings › Compute has the person run the server's command; the
- * shell may stand in for it only when the two are the same thing.
- */
-function commandStandard(command: CommandReady): boolean {
-    if (command.clusterUrl === undefined) return false;
-    const joinUrl = `${command.clusterUrl}/v0/supervisors/join`;
-    return (
-        command.unix ===
-        `curl -fsSL ${SHELL_INSTALLER} | HAPPY_JOIN_URL='${joinUrl}' HAPPY_JOIN_TOKEN='${command.token}' sh`
-    );
+    return { step: "ready", unix: commands.unix, token, expiresAt };
 }
 
 export function happyAgentOnboardingComputerCreate(deps: {
@@ -177,6 +147,9 @@ export function happyAgentOnboardingComputerCreate(deps: {
     const listeners = new Set<() => void>();
     let disposed = false;
     let expiry: ReturnType<typeof setTimeout> | undefined;
+    let minting: Promise<CommandReady> | undefined;
+    /** A native retry can't reuse a token the installer might have spent. */
+    let handedToInstaller: CommandReady | undefined;
     /** The reader's own computers on the last gate read, by ID; absent before the first. */
     let known: ReadonlySet<string> | undefined;
     /** The reader's own computers when "Connect this Mac" was pressed. */
@@ -205,18 +178,13 @@ export function happyAgentOnboardingComputerCreate(deps: {
         if (snapshot.dialog === "add") void commandEnsure();
     };
 
-    /** The command, minted when there is none. */
-    const commandEnsure = async (): Promise<CommandReady> => {
-        const current = snapshot.command;
-        if (current.step === "ready") return current;
-        const request = deps.request;
-        if (!request) throw new UserError("This server can't add computers.");
-        set({ command: { step: "minting" } });
+    const commandMint = async (request: HappyCloudRequest): Promise<CommandReady> => {
         try {
             const command = commandRead(
                 await request("POST", "v0/computers/join-tokens", { access: "private" }),
             );
             if (!command) throw new UserError("Happy Cloud didn't send a setup command.");
+            if (command.expiresAt <= Date.now()) throw new UserError("The command expired.");
             if (disposed) return command;
             set({ command });
             if (expiry) clearTimeout(expiry);
@@ -235,8 +203,31 @@ export function happyAgentOnboardingComputerCreate(deps: {
         }
     };
 
-    const fail = (error: string, more: { detail?: string; copyNext?: boolean } = {}): void =>
-        set({ thisComputer: { step: "failed", error, ...more } });
+    /** The manual dialog and local setup share a pending token request. */
+    const commandEnsure = async (forInstaller = false): Promise<CommandReady> => {
+        const current = snapshot.command;
+        if (
+            current.step === "ready" &&
+            current.expiresAt > Date.now() &&
+            (!forInstaller || current !== handedToInstaller)
+        )
+            return current;
+        if (minting) return minting;
+        const request = deps.request;
+        if (!request) throw new UserError("This server can't add computers.");
+        if (expiry) clearTimeout(expiry);
+        expiry = undefined;
+        minting = Promise.resolve()
+            .then(() => commandMint(request))
+            .finally(() => {
+                minting = undefined;
+            });
+        set({ command: { step: "minting" } });
+        return minting;
+    };
+
+    const fail = (error: string, detail?: string): void =>
+        set({ thisComputer: { step: "failed", error, ...(detail ? { detail } : {}) } });
 
     /** The shell's word on its installer, while this machine is being set up through it. */
     const joinState = (state: HappyAgentOnboardingComputerJoinState): void => {
@@ -249,15 +240,11 @@ export function happyAgentOnboardingComputerCreate(deps: {
                 return set({ thisComputer: { step: "installing" } });
             case "exited":
                 // A clean exit waits for the server to list the computer.
-                if (state.code !== 0)
-                    fail("Setup stopped", state.lastLine ? { detail: state.lastLine } : {});
+                if (state.code !== 0) fail("Setup stopped", state.lastLine ?? undefined);
                 return;
             case "failed":
                 if (state.reason === "cancelled") return set({ thisComputer: { step: "idle" } });
-                return fail("Setup failed", {
-                    detail: JOIN_REFUSED[state.reason],
-                    copyNext: state.reason !== "busy",
-                });
+                return fail("Setup failed", JOIN_REFUSED[state.reason]);
         }
     };
 
@@ -267,11 +254,18 @@ export function happyAgentOnboardingComputerCreate(deps: {
     ): Promise<void> => {
         joinUnsubscribe ??= host.subscribe(joinState);
         before = known ?? new Set();
+        handedToInstaller = command;
         set({ thisComputer: { step: "downloading" } });
         try {
             await host.join(command.token);
         } catch {
-            fail("Setup failed", { detail: JOIN_REFUSED.launch, copyNext: true });
+            if (
+                !disposed &&
+                handedToInstaller === command &&
+                (snapshot.thisComputer.step === "downloading" ||
+                    snapshot.thisComputer.step === "installing")
+            )
+                fail("Setup failed", JOIN_REFUSED.launch);
         }
     };
 
@@ -296,14 +290,16 @@ export function happyAgentOnboardingComputerCreate(deps: {
         thisComputerConnect(target) {
             const mine = snapshot.thisComputer;
             if (disposed || (mine.step !== "idle" && mine.step !== "failed")) return;
-            const host = mine.step === "failed" && mine.copyNext ? undefined : deps.join;
-            set({ thisComputer: { step: "copying" } });
-            // Minted first, so the row says nothing of a download before the
-            // command shows the shell's install is the server's own.
-            void commandEnsure()
+            const host = deps.join;
+            set({ thisComputer: { step: "preparing" } });
+            void commandEnsure(host !== undefined)
                 .then(async (command) => {
                     if (disposed) return;
-                    if (host && commandStandard(command)) return joinStart(host, command);
+                    if (command.expiresAt <= Date.now())
+                        throw new UserError("The command expired.");
+                    // The shell owns the installer and the signed-in server address.
+                    // The server's command text is only for manual setup.
+                    if (host) return joinStart(host, command);
                     try {
                         await target.copy(command.unix);
                     } catch {

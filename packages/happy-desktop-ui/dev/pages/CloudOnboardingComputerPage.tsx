@@ -184,7 +184,6 @@ interface State {
     readonly shared?: boolean;
     readonly hostOs?: "mac" | "linux" | "windows";
     readonly connect?: "idle" | "working" | "connected" | "failed";
-    readonly copyNext?: boolean;
     readonly computers?: readonly CloudOnboardingComputerRow[];
     /** Done: a computer of the reader's is online. */
     readonly done?: boolean;
@@ -225,10 +224,7 @@ function Step(props: {
             required: state.required === true,
             shared: state.shared === true,
             hostOs: state.hostOs ?? "mac",
-            connect:
-                state.connect === "failed" && state.copyNext
-                    ? { kind: "failed", copyNext: true }
-                    : { kind: state.connect ?? "idle" },
+            connect: { kind: state.connect ?? "idle" },
             computers: state.computers ?? [],
             onConnect: noop,
             onAdd: noop,
@@ -356,7 +352,7 @@ const shots: readonly Shot[] = [
     { id: "o17-computer", label: "Owner · first seen", state: OWNER, light: true },
     {
         id: "o17a-computer-connecting",
-        label: "Owner · Connect this Mac pressed: command copied, waiting",
+        label: "Owner · manual setup where the shell isn't available: command copied, waiting",
         state: {
             ...OWNER,
             connect: "working",
@@ -370,6 +366,11 @@ const shots: readonly Shot[] = [
         state: { ...OWNER, connect: "connected", computers: [OLGA_MAC], done: true },
     },
     {
+        id: "h00-computer-preparing",
+        label: "Owner · the app sets this Mac up · preparing",
+        state: { ...OWNER, connect: "working", computers: [setup("Preparing")] },
+    },
+    {
         id: "h01-computer-downloading",
         label: "Owner · the app sets this Mac up · downloading",
         state: { ...OWNER, connect: "working", computers: [setup("Downloading")] },
@@ -381,8 +382,8 @@ const shots: readonly Shot[] = [
     },
     {
         id: "h03-computer-setup-failed",
-        label: "Owner · the app couldn't run the installer, so the press copies it",
-        state: { ...OWNER, connect: "failed", copyNext: true, computers: [SETUP_FAILED] },
+        label: "Owner · the app couldn't run the installer and offers to try again",
+        state: { ...OWNER, connect: "failed", computers: [SETUP_FAILED] },
     },
     {
         id: "h04-computer-setup-stopped",

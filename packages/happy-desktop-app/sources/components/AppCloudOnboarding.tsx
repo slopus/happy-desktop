@@ -156,7 +156,6 @@ function computerStep(
     switch (mine.step) {
         case "idle":
             return { connect: { kind: "idle" }, computers: rows };
-        case "copying":
         case "waiting":
             return {
                 connect: { kind: "working" },
@@ -167,12 +166,11 @@ function computerStep(
                         name: `Waiting for ${here}`,
                         os,
                         state: { kind: "joining" },
-                        ...(mine.step === "waiting"
-                            ? { note: `Copied. Paste in ${PASTE_INTO[os]}.` }
-                            : {}),
+                        note: `Copied. Paste in ${PASTE_INTO[os]}.`,
                     },
                 ],
             };
+        case "preparing":
         case "downloading":
         case "installing":
             return {
@@ -184,7 +182,12 @@ function computerStep(
                         name: THIS_COMPUTER_ROW[os],
                         os,
                         state: { kind: "joining" },
-                        note: mine.step === "downloading" ? "Downloading" : "Installing",
+                        note:
+                            mine.step === "preparing"
+                                ? "Preparing"
+                                : mine.step === "downloading"
+                                  ? "Downloading"
+                                  : "Installing",
                     },
                 ],
             };
@@ -201,7 +204,7 @@ function computerStep(
         }
         case "failed":
             return {
-                connect: { kind: "failed", ...(mine.copyNext ? { copyNext: true } : {}) },
+                connect: { kind: "failed" },
                 computers: [
                     ...rows,
                     {
