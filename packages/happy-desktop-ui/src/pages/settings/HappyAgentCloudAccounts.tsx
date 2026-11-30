@@ -78,6 +78,12 @@ export interface HappyAgentCloudAccount {
     readonly tile?: IconTileProps;
     /** Its plan, or what kind of token it is when no plan is known: "Pro", "API key". */
     readonly plan?: string;
+    /**
+     * Where the vendor named no plan, as for a setup token, or not its size:
+     * the plan its use says it is on, "Max 20x", said in place of `plan` as
+     * predicted.
+     */
+    readonly planPredicted?: string;
     readonly state: "ready" | "cooling" | "disabled" | "invalid";
     readonly enabled: boolean;
     /** A change to it is out and not answered yet. */
@@ -798,18 +804,20 @@ function rowEnd(account: HappyAgentCloudAccount): {
  * The plan, its worth and what it is doing on one line: "Plus · ≈1.2× ·
  * ~$0.05 per 1% of week". The plan is named once, so a multiplier against it
  * says only the number; against another base it names it: "≈18× Pro",
- * "≈1.4× typical". Each part only where it is known.
+ * "≈1.4× typical". A plan only reckoned from its use says so: "Max 20x
+ * (predicted)". Each part only where it is known.
  */
 function planWords(
     account: HappyAgentCloudAccount,
     zone: LocalTimeZone | undefined,
 ): string | undefined {
+    const plan = account.planPredicted ?? account.plan;
     const juice =
         account.juice === null || account.juiceBase === null
             ? undefined
-            : `≈${times(account.juice)}×${account.juiceBase === account.plan ? "" : ` ${account.juiceBase}`}${account.juiceEstimated ? " (estimated)" : ""}`;
+            : `≈${times(account.juice)}×${account.juiceBase === plan ? "" : ` ${account.juiceBase}`}${account.juiceEstimated ? " (estimated)" : ""}`;
     const parts = [
-        account.plan,
+        account.planPredicted === undefined ? account.plan : `${account.planPredicted} (predicted)`,
         juice,
         account.costPerPercent === null
             ? undefined

@@ -489,6 +489,11 @@ it("says how long each week waits, draws only the days still to wait, and keeps 
         end: ui(row, "happy-agent-cloud-account-end")[0]!.getBoundingClientRect().right,
     });
     const first = columns(rows[0]!);
+    // The waits start where the pool's chart does, under it.
+    const plot = view.container
+        .querySelector(".happy-usage-history__plot")!
+        .getBoundingClientRect();
+    expect(first.words).toBeCloseTo(plot.left, 0);
     // What it has used sits right after the track, not at the card's far end.
     const firstTrack = ui(rows[0]!, "happy-agent-cloud-account-days")[0]!.getBoundingClientRect();
     expect(first.end - firstTrack.right).toBeCloseTo(64, 0);

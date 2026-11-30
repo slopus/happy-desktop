@@ -3,17 +3,16 @@ import {
     ComposerModelControl,
     HappyAgentAiProviders,
     HappyAgentSettingsShell,
-    HappyAgentUsageSettings,
     happyAgentCloudPoolDetail,
     happyAgentCloudPoolNow,
     happyAgentCloudPoolSentence,
     type ComposerModelSelection,
     type ComposerModelService,
     type HappyAgentAiProviderBlock,
+    type HappyAgentAiProviderPool,
     type HappyAgentCloudAccountsProps,
     type CloudOnboardingProviderRow,
     type HappyAgentSettingsCategory,
-    type HappyAgentUsagePoolRow,
     type IconTileProps,
     type MenuItem,
 } from "../../src";
@@ -24,7 +23,6 @@ import {
     codexScenario,
     CODEX,
     evalsScenario,
-    NOW,
     NOW_MONDAY,
     openaiScenario,
     researchScenario,
@@ -153,6 +151,8 @@ function Shell(props: {
 
 function Inference(props: {
     readonly providers: readonly HappyAgentAiProviderBlock[];
+    /** Every pool at the page's head; left out where a screen is about one block. */
+    readonly pools?: readonly HappyAgentAiProviderPool[];
     /** The rows "Add provider" lists, shown open. */
     readonly connect?: readonly CloudOnboardingProviderRow[];
 }) {
@@ -166,6 +166,7 @@ function Inference(props: {
                 connectRows={props.connect ?? CONNECT}
                 defaultConnectOpen={props.connect !== undefined}
                 onScopeChange={noop}
+                pools={props.pools ?? []}
                 providers={props.providers}
                 scope="team"
             />
@@ -173,7 +174,7 @@ function Inference(props: {
     );
 }
 
-/** A pool as the picker's header and Usage read it. */
+/** A pool as the picker's header and Inference's head read it. */
 function poolRow(id: string, name: string, tile: IconTileProps, scenario: Scenario) {
     const pool = scenario.pool!;
     return {
@@ -193,7 +194,7 @@ const POOLS = [
     poolRow("research", "Research", RESEARCH_TILE, research),
 ];
 
-const USAGE_POOLS: readonly HappyAgentUsagePoolRow[] = POOLS.map((row) => ({
+const HEAD_POOLS: readonly HappyAgentAiProviderPool[] = POOLS.map((row) => ({
     id: row.id,
     name: row.name,
     tile: row.tile,
@@ -310,7 +311,7 @@ export function CloudAccountUsageFlowPage() {
                 label="Providers"
                 step="01-providers"
             >
-                {() => <Inference providers={[codexBlock(), claudeBlock()]} />}
+                {() => <Inference pools={HEAD_POOLS} providers={[codexBlock(), claudeBlock()]} />}
             </Screens>
             <Screens
                 detail="Research: every account spends a week's allowance in about a day and sits spent until its week starts over. Burn rate past 90%: red"
@@ -351,6 +352,7 @@ export function CloudAccountUsageFlowPage() {
             >
                 {() => (
                     <Inference
+                        pools={HEAD_POOLS}
                         providers={[
                             codexBlock(),
                             claudeBlock(),
@@ -369,23 +371,11 @@ export function CloudAccountUsageFlowPage() {
                 {() => <Picker />}
             </Screens>
             <Screens
-                detail="Settings › Usage leads with each pool: its dial, its sentence, what it uses now"
-                label="Usage"
-                step="08-usage"
+                detail="Inference leads with every pool, two to a line: its dial, its sentence, what it uses now; then each provider's block"
+                label="Pools at the head"
+                step="08-pools-head"
             >
-                {() => (
-                    <Shell
-                        category="usage"
-                        description="What your providers have spent, and how hard each pool is worked"
-                        title="Usage"
-                    >
-                        <HappyAgentUsageSettings
-                            currentTime={NOW}
-                            pools={USAGE_POOLS}
-                            providers={[]}
-                        />
-                    </Shell>
-                )}
+                {() => <Inference pools={HEAD_POOLS} providers={[researchBlock()]} />}
             </Screens>
             <Screens
                 detail="Add provider opens onboarding's own AI step in a dialog: the same rows, and each provider's own dialog from them"
@@ -413,9 +403,18 @@ export function CloudAccountUsageFlowPage() {
                 )}
             </Screens>
             <Screens
+                detail="A setup token, opened: the vendor names no plan, so the plan its use points to is said as predicted"
+                label="A predicted plan"
+                step="12-predicted-plan"
+            >
+                {() => (
+                    <Inference providers={[claudeBlock({ defaultOpenAccountId: "claude-ops" })]} />
+                )}
+            </Screens>
+            <Screens
                 detail="design@, opened: no plan was seeded for it, so its worth is measured against a typical account"
                 label="Worth against a typical account"
-                step="12-account-typical"
+                step="13-account-typical"
             >
                 {() => (
                     <Inference providers={[codexBlock({ defaultOpenAccountId: "codex-design" })]} />

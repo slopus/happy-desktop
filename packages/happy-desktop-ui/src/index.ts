@@ -1425,6 +1425,7 @@ export {
 export {
     HappyAgentAiProviders,
     type HappyAgentAiProviderBlock,
+    type HappyAgentAiProviderPool,
     type HappyAgentAiProvidersProps,
     type HappyAgentAiProvidersScope,
 } from "./pages/settings/HappyAgentAiProviders";
@@ -1549,7 +1550,6 @@ export {
 export {
     HappyAgentUsageSettings,
     type HappyAgentUsageSettingsProps,
-    type HappyAgentUsagePoolRow,
     type HappyAgentUsageProviderRow,
 } from "./pages/settings/HappyAgentUsageSettings";
 export {

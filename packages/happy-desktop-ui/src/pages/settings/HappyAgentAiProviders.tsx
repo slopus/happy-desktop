@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
+import { CloudPoolSummary, type CloudPoolSummaryProps } from "../../CloudPoolSummary";
 import {
     CloudOnboardingProviderDialog,
     type CloudOnboardingProviderDialogProps,
@@ -31,8 +32,16 @@ export type HappyAgentAiProvidersScope = "team" | "private";
 /** One provider someone added, read inline: its pool and its accounts. */
 export type HappyAgentAiProviderBlock = HappyAgentCloudAccountsProps & { readonly id: string };
 
+/** One Happy Cloud provider's pool as the page's head sums it up. */
+export type HappyAgentAiProviderPool = CloudPoolSummaryProps & { readonly id: string };
+
 export interface HappyAgentAiProvidersProps {
     readonly scope: HappyAgentAiProvidersScope;
+    /**
+     * Every Happy Cloud pool, whoever's, on a server that keeps them: how
+     * worried to be at a glance, at the head of the page.
+     */
+    readonly pools?: readonly HappyAgentAiProviderPool[];
     /** The providers of `scope`, only those someone added. */
     readonly providers: readonly HappyAgentAiProviderBlock[];
     /** True until the first answer. */
@@ -70,88 +79,107 @@ const EMPTY_DESCRIPTIONS: Record<HappyAgentAiProvidersScope, string> = {
 };
 
 /**
- * Settings › Inference on Happy Cloud: the providers the team or the reader
- * added, the team's first, each read in place — its pool and its accounts —
- * rather than behind a row. What changes a provider or a token opens in a
- * dialog of its own over the page.
+ * Settings › Inference on Happy Cloud: at its head every pool at a glance,
+ * two to a line; then the providers the team or the reader added, the team's
+ * first, each read in place — its pool and its accounts — rather than behind
+ * a row. What changes a provider or a token opens in a dialog of its own over
+ * the page.
  */
 export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
     const [connectOpen, setConnectOpen] = useState(props.defaultConnectOpen ?? false);
     const add = props.connectRows ? () => setConnectOpen(true) : props.onAdd;
+    const pools = props.pools ?? [];
     return (
-        <HappyAgentSettingsSection
-            description="What your conversations run on, and how much each pool of accounts has left."
-            rows="cards"
-            title="Providers"
-        >
-            <Box
-                className="happy-agent-ai-providers"
-                data-happy-desktop-ui="happy-agent-ai-providers"
-            >
-                <Box className="happy-agent-ai-providers__actions">
-                    <SegmentedControl
-                        aria-label="Whose providers"
-                        onChange={(scope) =>
-                            props.onScopeChange(scope === "private" ? "private" : "team")
-                        }
-                        segments={[
-                            { value: "team", label: "Team" },
-                            { value: "private", label: "Personal" },
-                        ]}
-                        size="small"
-                        value={props.scope}
-                    />
-                    {add ? (
-                        <Button icon="plus" onClick={add} size="small" variant="secondary">
-                            Add provider
-                        </Button>
-                    ) : null}
-                </Box>
-                {props.saveError ? (
-                    <Banner tone="danger" title="Not changed">
-                        {props.saveError}
-                    </Banner>
-                ) : null}
-                {props.error ? (
-                    <Banner tone="danger" title="Providers unavailable">
-                        {props.error}
-                    </Banner>
-                ) : props.loading ? (
-                    <Box className="happy-agent-settings__pending">
-                        <Spinner size={16} />
-                        <span>Reading the providers…</span>
-                    </Box>
-                ) : props.providers.length === 0 ? (
-                    <EmptyState
-                        description={EMPTY_DESCRIPTIONS[props.scope]}
-                        icon="spark"
-                        size="inline"
-                        title={EMPTY_TITLES[props.scope]}
-                        {...(add
-                            ? {
-                                  action: {
-                                      label: "Add provider",
-                                      icon: "plus",
-                                      onClick: add,
-                                  },
-                              }
-                            : {})}
-                    />
-                ) : (
-                    props.providers.map(({ id, ...provider }) => (
-                        <HappyAgentCloudAccounts key={id} {...provider} />
-                    ))
-                )}
-            </Box>
-            {props.add ? <HappyAgentProviderAddDialog {...props.add} /> : null}
-            {props.connectRows && connectOpen ? (
-                <HappyAgentProviderConnectDialog
-                    onClose={() => setConnectOpen(false)}
-                    rows={props.connectRows}
-                />
+        <>
+            {pools.length > 0 ? (
+                <HappyAgentSettingsSection
+                    description="Burn rate — how full each pool is on average over the next 7 days. Near 90% you'll run out."
+                    title="Usage"
+                >
+                    <div
+                        className="happy-agent-ai-providers__pools"
+                        data-happy-desktop-ui="happy-agent-ai-providers-pools"
+                    >
+                        {pools.map(({ id, ...pool }) => (
+                            <CloudPoolSummary key={id} {...pool} />
+                        ))}
+                    </div>
+                </HappyAgentSettingsSection>
             ) : null}
-            {props.provider ? <CloudOnboardingProviderDialog {...props.provider} /> : null}
-            {props.dialogs ? <HappyAgentAiProviderDialogs {...props.dialogs} /> : null}
-        </HappyAgentSettingsSection>
+            <HappyAgentSettingsSection
+                description="What your conversations run on, and how much each pool of accounts has left."
+                rows="cards"
+                title="Providers"
+            >
+                <Box
+                    className="happy-agent-ai-providers"
+                    data-happy-desktop-ui="happy-agent-ai-providers"
+                >
+                    <Box className="happy-agent-ai-providers__actions">
+                        <SegmentedControl
+                            aria-label="Whose providers"
+                            onChange={(scope) =>
+                                props.onScopeChange(scope === "private" ? "private" : "team")
+                            }
+                            segments={[
+                                { value: "team", label: "Team" },
+                                { value: "private", label: "Personal" },
+                            ]}
+                            size="small"
+                            value={props.scope}
+                        />
+                        {add ? (
+                            <Button icon="plus" onClick={add} size="small" variant="secondary">
+                                Add provider
+                            </Button>
+                        ) : null}
+                    </Box>
+                    {props.saveError ? (
+                        <Banner tone="danger" title="Not changed">
+                            {props.saveError}
+                        </Banner>
+                    ) : null}
+                    {props.error ? (
+                        <Banner tone="danger" title="Providers unavailable">
+                            {props.error}
+                        </Banner>
+                    ) : props.loading ? (
+                        <Box className="happy-agent-settings__pending">
+                            <Spinner size={16} />
+                            <span>Reading the providers…</span>
+                        </Box>
+                    ) : props.providers.length === 0 ? (
+                        <EmptyState
+                            description={EMPTY_DESCRIPTIONS[props.scope]}
+                            icon="spark"
+                            size="inline"
+                            title={EMPTY_TITLES[props.scope]}
+                            {...(add
+                                ? {
+                                      action: {
+                                          label: "Add provider",
+                                          icon: "plus",
+                                          onClick: add,
+                                      },
+                                  }
+                                : {})}
+                        />
+                    ) : (
+                        props.providers.map(({ id, ...provider }) => (
+                            <HappyAgentCloudAccounts key={id} {...provider} />
+                        ))
+                    )}
+                </Box>
+                {props.add ? <HappyAgentProviderAddDialog {...props.add} /> : null}
+                {props.connectRows && connectOpen ? (
+                    <HappyAgentProviderConnectDialog
+                        onClose={() => setConnectOpen(false)}
+                        rows={props.connectRows}
+                    />
+                ) : null}
+                {props.provider ? <CloudOnboardingProviderDialog {...props.provider} /> : null}
+                {props.dialogs ? <HappyAgentAiProviderDialogs {...props.dialogs} /> : null}
+            </HappyAgentSettingsSection>
+        </>
     );
 }

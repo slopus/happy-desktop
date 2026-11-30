@@ -88,10 +88,3 @@
     display: flex;
     padding: 12px 0;
 }
-
-/* Happy Cloud's pools, each a 40px dial with its provider and one sentence. */
-.happy-agent-usage-settings__pools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px 32px;
-}

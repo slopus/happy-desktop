@@ -1183,6 +1183,19 @@ button.happy-agent-members__row:focus-visible {
     gap: 24px;
 }
 
+/* Every pool at the page's head, two to a line: each a 40px dial with its
+   provider and one sentence. */
+.happy-agent-ai-providers__pools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 32px;
+}
+
+.happy-agent-ai-providers__pools > .happy-cloud-pool-summary {
+    /* Half the line, a lone last one too, so every dial sits in one of two columns. */
+    flex: 0 1 calc(50% - 16px);
+}
+
 /* Whose providers on the leading edge, adding one on the trailing edge. */
 .happy-agent-ai-providers__actions {
     display: flex;

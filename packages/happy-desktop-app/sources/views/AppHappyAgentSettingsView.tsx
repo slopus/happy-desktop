@@ -130,6 +130,7 @@ import {
     HappyAgentAiProviders,
     type HappyAgentAiProviderCredentialRow,
     type HappyAgentAiProviderBlock,
+    type HappyAgentAiProviderPool,
     type HappyAgentAiProviderDialogsProps,
     type HappyAgentCloudAccount,
     type HappyAgentCloudPool,
@@ -154,7 +155,6 @@ import {
     HappyAgentUsageSettings,
     happyAgentCloudPoolNow,
     happyAgentCloudPoolSentence,
-    type HappyAgentUsagePoolRow,
     providerAccountName,
     type HappyAgentProviderRow,
     type HappyAgentProviderSignInDialogProps,
@@ -1011,14 +1011,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const cloudProviderDialogs = cloudProvidersStore
         ? providerDialogsProps(cloudProviders, cloudProvidersStore, props.externalLinkOpen)
         : undefined;
-    // How hard each provider's accounts are worked, read while Providers is on
-    // screen with the charts' series, and while Usage is with its dials alone.
-    const cloudUsageStore =
-        section === "providers"
-            ? host?.session?.cloudUsage?.()
-            : section === "usage"
-              ? host?.session?.cloudUsageSummary?.()
-              : undefined;
+    // How hard each provider's accounts are worked, read with the charts'
+    // series while Providers is on screen.
+    const cloudUsageStore = section === "providers" ? host?.session?.cloudUsage?.() : undefined;
     const cloudUsage = useSyncExternalStore(
         (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).subscribe,
         (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).get,
@@ -1714,6 +1709,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 <>
                     {cloudProvidersStore ? (
                         <HappyAgentAiProviders
+                            pools={cloudUsagePools(cloudProviders, cloudUsage, currentTime)}
                             scope={cloudProviders.listScope}
                             providers={cloudProviderBlocks(
                                 cloudProviders,
@@ -2128,7 +2124,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     {...(usage.error ? { error: usage.error } : {})}
                     {...(dailyUsage.history ? { history: dailyUsage.history } : {})}
                     {...(usage.forbidden ? { forbidden: true } : {})}
-                    pools={cloudUsagePools(cloudProviders, cloudUsage, currentTime)}
                 />
             ) : (
                 <HappyAgentGeneralSettings
@@ -2961,6 +2956,8 @@ function cloudAccount(
         label: credential.label,
         ...(ownTile ? { tile: ownTile } : {}),
         plan: read?.plan ? cloudPlanName(read.plan) : CLOUD_KIND_NAMES[credential.kind],
+        // The cluster's reckoning from its use, where the vendor named no plan or not its size.
+        ...(read?.planPredicted ? { planPredicted: read.planPredicted } : {}),
         state: credential.state,
         enabled: credential.enabled,
         ...(snapshot.credentialsSaving.has(credential.id) ? { saving: true } : {}),
@@ -2980,15 +2977,15 @@ function cloudAccount(
 }
 
 /**
- * Each Happy Cloud provider's pool as Usage sums it up, in the providers
- * list's order. A provider with fewer than two metered accounts has no pool
- * to speak of, as in Inference.
+ * Each Happy Cloud provider's pool as Inference's head sums it up, in the
+ * providers list's order and whoever's it is. A provider with fewer than two
+ * metered accounts has no pool to speak of, as in its block below.
  */
 function cloudUsagePools(
     snapshot: HappyAgentCloudProvidersSnapshot,
     usage: HappyAgentCloudUsageSnapshot,
     currentTime: number,
-): readonly HappyAgentUsagePoolRow[] {
+): readonly HappyAgentAiProviderPool[] {
     return snapshot.connections.flatMap((connection) => {
         const reading = usage.readings.get(connection.id)?.usage;
         const pool = cloudPoolOf(reading);

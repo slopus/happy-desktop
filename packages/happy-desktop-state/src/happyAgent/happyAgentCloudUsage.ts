@@ -37,6 +37,13 @@ export interface HappyAgentCloudUsageAccount {
     readonly vendor: string;
     /** The vendor's plan name, such as `pro`, when it reported one. */
     readonly plan: string | null;
+    /**
+     * The plan the daily job reckons it is on from how fast it spends its
+     * week, in `juiceBase`'s names ("Max 20x"), where the vendor named no
+     * plan, as for a setup token, or not its size ("Max"); null until it has
+     * seen enough use to say.
+     */
+    readonly planPredicted: string | null;
     /** False while paused or signed out: it is not counted in the pool. */
     readonly active: boolean;
     /** False for an API key, or a subscription never read: everything below is null. */
@@ -219,6 +226,10 @@ function accountRead(value: unknown): HappyAgentCloudUsageAccount | undefined {
         label: typeof entry.label === "string" ? entry.label : entry.id,
         vendor: typeof entry.vendor === "string" ? entry.vendor : "",
         plan: typeof entry.plan === "string" && entry.plan !== "" ? entry.plan : null,
+        planPredicted:
+            typeof entry.planPredicted === "string" && entry.planPredicted !== ""
+                ? entry.planPredicted
+                : null,
         active: entry.active === true,
         metered: entry.metered === true,
         utilization: numberOrNull(entry.utilization),

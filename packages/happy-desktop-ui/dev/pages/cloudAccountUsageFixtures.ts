@@ -58,6 +58,8 @@ export interface AccountSpec {
     /** Only for an account whose vendor differs from its provider's. */
     readonly tile?: IconTileProps;
     readonly plan?: string;
+    /** The plan its use says it is on, where the vendor named none. */
+    readonly planPredicted?: string;
     readonly disabled?: boolean;
     readonly invalid?: boolean;
     /** Absent for an API key: it reports no windows. */
@@ -383,6 +385,7 @@ function accountOf(
         label: spec.label,
         ...(spec.tile ? { tile: spec.tile } : {}),
         ...(spec.plan ? { plan: spec.plan } : {}),
+        ...(spec.planPredicted ? { planPredicted: spec.planPredicted } : {}),
         state: spec.invalid ? "invalid" : spec.disabled ? "disabled" : spent ? "cooling" : "ready",
         enabled: !spec.disabled,
         ...(spent && binding ? { coolingUntil: binding.resetsAt } : {}),
@@ -500,11 +503,13 @@ export const claudeScenario: ScenarioSpec = {
     level: (moment) => 1 + Math.max(0, (moment - at(-3)) / DAY) * 0.11,
     accounts: [
         {
+            // A setup token: the vendor names neither the account nor its plan.
             id: "claude-ops",
             juice: { times: 18, base: "Pro", measured: true },
             costPerPercent: 0.46,
-            label: "ops@northwind.dev",
-            plan: "Max",
+            label: "Ops setup token",
+            plan: "Setup token",
+            planPredicted: "Max 20x",
             windows: windows({ rate: 1 }, { used: 60, resetAt: at(7, 9), rate: 2.45 }),
         },
         {

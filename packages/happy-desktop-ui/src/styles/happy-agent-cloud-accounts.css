@@ -139,12 +139,13 @@
 /* One line on the grid every row of the table shares, so the columns hold
    whatever a row says and whichever rows are shown: the name, how long until
    the week starts over, and right after it what it has used, wide enough for
-   "API key" or "Sign in" in its place. */
+   "API key" or "Sign in" in its place. The names' column is as wide as the
+   dial's above it, so the words start where the chart does. */
 .happy-agent-cloud-account__row {
     box-sizing: border-box;
     /* eslint-disable-next-line happy-layout/use-flex-layout -- the account rows are one table: every row takes the same column template so names, reset waits and ends line up down the card. */
     display: grid;
-    grid-template-columns: 200px 180px 48px;
+    grid-template-columns: 160px 180px 48px;
     align-items: center;
     column-gap: 16px;
     min-width: 0;
@@ -366,6 +367,6 @@
     }
 
     .happy-agent-cloud-account__row {
-        grid-template-columns: 140px 180px 48px;
+        grid-template-columns: 120px 180px 48px;
     }
 }
