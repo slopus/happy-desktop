@@ -141,6 +141,11 @@ import {
     type HappyAgentCloudProvidersStore,
 } from "./happyAgentCloudProvidersStore.js";
 import type { HappyAgentCloudProvidersApi } from "./happyAgentCloudProviders.js";
+import { happyAgentCloudUsageApiCreate } from "./happyAgentCloudUsage.js";
+import {
+    happyAgentCloudUsageStoreCreate,
+    type HappyAgentCloudUsageStore,
+} from "./happyAgentCloudUsageStore.js";
 import {
     happyAgentRepositoriesStoreCreate,
     type HappyAgentRepositoriesStore,
@@ -343,6 +348,13 @@ export interface HappyAgentWorkspaceClient {
      * adding keys and sign-ins to it. Undefined anywhere but Happy Cloud.
      */
     cloudProviders(): HappyAgentCloudProvidersStore | undefined;
+    /**
+     * How much the accounts behind each Happy Cloud provider have left and how
+     * fast they are spent, beside `cloudProviders`. Undefined anywhere but Happy Cloud.
+     */
+    cloudUsage(): HappyAgentCloudUsageStore | undefined;
+    /** `cloudUsage` without the series: each provider's burn rate for the model picker. */
+    cloudUsageSummary(): HappyAgentCloudUsageStore | undefined;
     /** Settings › Repositories on Happy Cloud; undefined anywhere else. */
     repositories(): HappyAgentRepositoriesStore | undefined;
     /** Settings › Administration on Happy Cloud; undefined anywhere else. */
@@ -926,6 +938,8 @@ export function happyAgentWorkspaceClientCreate(
     let providerSignInStore: HappyAgentProviderSignInStore | undefined;
     let credentialImportStore: HappyAgentCredentialImportStore | undefined;
     let cloudProvidersStore: HappyAgentCloudProvidersStore | undefined;
+    let cloudUsageStore: HappyAgentCloudUsageStore | undefined;
+    let cloudUsageSummaryStore: HappyAgentCloudUsageStore | undefined;
     let repositoriesStore: HappyAgentRepositoriesStore | undefined;
     let onboardingSettingsStore: HappyAgentOnboardingSettingsStore | undefined;
     let paymentsStore: HappyAgentPaymentsStore | undefined;
@@ -1418,6 +1432,29 @@ export function happyAgentWorkspaceClientCreate(
                 sync: deps.connection.sync,
             });
             return cloudProvidersStore;
+        },
+        cloudUsage() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            const providers = request ? workspace.cloudProviders() : undefined;
+            if (!request || !providers) return undefined;
+            cloudUsageStore ??= happyAgentCloudUsageStoreCreate({
+                api: happyAgentCloudUsageApiCreate(request),
+                providers,
+            });
+            return cloudUsageStore;
+        },
+        cloudUsageSummary() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            const providers = request ? workspace.cloudProviders() : undefined;
+            if (!request || !providers) return undefined;
+            cloudUsageSummaryStore ??= happyAgentCloudUsageStoreCreate({
+                api: happyAgentCloudUsageApiCreate(request),
+                providers,
+                series: false,
+            });
+            return cloudUsageSummaryStore;
         },
         repositories() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -1926,6 +1963,10 @@ export function happyAgentWorkspaceClientCreate(
             providerSignInStore = undefined;
             credentialImportStore?.[Symbol.dispose]();
             credentialImportStore = undefined;
+            cloudUsageStore?.[Symbol.dispose]();
+            cloudUsageStore = undefined;
+            cloudUsageSummaryStore?.[Symbol.dispose]();
+            cloudUsageSummaryStore = undefined;
             cloudProvidersStore?.[Symbol.dispose]();
             cloudProvidersStore = undefined;
             repositoriesStore?.[Symbol.dispose]();

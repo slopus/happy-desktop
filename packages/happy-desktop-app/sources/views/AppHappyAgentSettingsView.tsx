@@ -62,6 +62,9 @@ import {
     happyAgentProviderSignInStoreNoop,
     happyAgentCredentialImportStoreNoop,
     happyAgentCloudProvidersStoreNoop,
+    happyAgentCloudUsageStoreNoop,
+    type HappyAgentCloudUsageReading,
+    type HappyAgentCloudUsageSnapshot,
     happyAgentRepositoriesStoreNoop,
     happyAgentPluginsStoreNone,
     happyAgentComputeStoreNoop,
@@ -72,9 +75,6 @@ import {
     happyAgentDailyUsageStoreNoop,
     happyAgentCloudProviderAddFlows,
     happyAgentCloudProviderAddLabelDefault,
-    happyAgentCloudProviderAddNewAllowed,
-    happyAgentCloudProviderAddOptions,
-    happyAgentCloudProviderAddTeamOnly,
     happyAgentCloudConnectionNamed,
     happyAgentCloudCredentialEndpointVendor,
     happyAgentCloudCredentialReplaceable,
@@ -128,9 +128,10 @@ import {
     HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS,
     HappyAgentAiProviders,
     type HappyAgentAiProviderCredentialRow,
-    type HappyAgentAiProviderRow,
-    type HappyAgentAiProviderSheetProps,
-    type HappyAgentProviderAddDialogProps,
+    type HappyAgentAiProviderBlock,
+    type HappyAgentAiProviderDialogsProps,
+    type HappyAgentCloudAccount,
+    type MenuItem,
     type HappyAgentProviderAddFormProps,
     type IconTileProps,
     HappyAgentDangerSettings,
@@ -149,6 +150,9 @@ import {
     GptLiveSettings,
     HappyAgentStateSettings,
     HappyAgentUsageSettings,
+    happyAgentCloudPoolNow,
+    happyAgentCloudPoolSentence,
+    type HappyAgentUsagePoolRow,
     providerAccountName,
     type HappyAgentProviderRow,
     type HappyAgentProviderSignInDialogProps,
@@ -172,6 +176,10 @@ import { AppSystemMonitorSettings } from "./AppSystemMonitorSettings";
 import { HappyAgentPluginsSurface } from "./HappyAgentPluginsSurface";
 import { openExternalLink } from "../externalLink";
 import { happyAgentSettingsCategoryAvailable } from "../happyAgentSettingsCategoryAvailable";
+import {
+    appCloudProviderDialogProps,
+    appCloudProviderRows,
+} from "../components/appCloudProviderConnect";
 import {
     AppMobileDirectSection,
     appMobileDirectOff,
@@ -988,17 +996,32 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (teamsShown ?? happyCloudTeamsStoreNoop).get,
     );
     // AI providers exist only on Happy Cloud; the list is followed while
-    // Providers is on screen.
+    // Providers or Usage is on screen.
     const cloudProvidersStore =
-        section === "providers" ? host?.session?.cloudProviders?.() : undefined;
+        section === "providers" || section === "usage"
+            ? host?.session?.cloudProviders?.()
+            : undefined;
     const cloudProviders = useSyncExternalStore(
         (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).subscribe,
         (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).get,
         (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).get,
     );
-    const cloudProviderDetail = cloudProvidersStore
-        ? providerDetailProps(cloudProviders, cloudProvidersStore, props.externalLinkOpen)
+    const cloudProviderDialogs = cloudProvidersStore
+        ? providerDialogsProps(cloudProviders, cloudProvidersStore, props.externalLinkOpen)
         : undefined;
+    // How hard each provider's accounts are worked, read while Providers is on
+    // screen with the charts' series, and while Usage is with its dials alone.
+    const cloudUsageStore =
+        section === "providers"
+            ? host?.session?.cloudUsage?.()
+            : section === "usage"
+              ? host?.session?.cloudUsageSummary?.()
+              : undefined;
+    const cloudUsage = useSyncExternalStore(
+        (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).subscribe,
+        (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).get,
+        (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).get,
+    );
     const credentialImport = useSyncExternalStore(
         (credentialImportStore ?? happyAgentCredentialImportStoreNoop).subscribe,
         (credentialImportStore ?? happyAgentCredentialImportStoreNoop).get,
@@ -1690,7 +1713,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     {cloudProvidersStore ? (
                         <HappyAgentAiProviders
                             scope={cloudProviders.listScope}
-                            providers={cloudProviderRows(cloudProviders)}
+                            providers={cloudProviderBlocks(
+                                cloudProviders,
+                                cloudProvidersStore,
+                                cloudUsage,
+                                currentTime,
+                            )}
                             loading={cloudProviders.loading}
                             {...(cloudProviders.error
                                 ? { error: cloudProviders.error.message }
@@ -1698,37 +1726,35 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             {...(cloudProviders.saveError
                                 ? { saveError: cloudProviders.saveError.message }
                                 : {})}
-                            {...(cloudProviders.add && !cloudProviders.add.anchor
-                                ? {
-                                      add: {
-                                          ...providerAddProps(
-                                              cloudProviders,
-                                              cloudProvidersStore,
-                                              props.externalLinkOpen,
-                                          ),
-                                          ...(providers.customProvidersManageable
-                                              ? {
-                                                    onCustomProviderCreate: () => {
-                                                        if (!happyAgentOnline()) return;
-                                                        cloudProvidersStore.addClose();
-                                                        providersStore.customProviderCreateOpen();
-                                                    },
-                                                }
-                                              : {}),
-                                      },
-                                  }
-                                : {})}
-                            {...(cloudProviderDetail ? { detail: cloudProviderDetail } : {})}
+                            {...((dialog) => (dialog ? { provider: dialog } : {}))(
+                                appCloudProviderDialogProps(
+                                    cloudProviders,
+                                    cloudProvidersStore,
+                                    "this server",
+                                    props.externalLinkOpen,
+                                ),
+                            )}
+                            {...(cloudProviderDialogs ? { dialogs: cloudProviderDialogs } : {})}
                             onScopeChange={(scope) => cloudProvidersStore.listScopeUpdate(scope)}
-                            onProviderOpen={(connectionId) =>
-                                cloudProvidersStore.detailOpen(connectionId)
-                            }
                             {...(cloudProviders.privateAllowed || cloudProviders.teamAllowed
                                 ? {
-                                      onAdd: () =>
-                                          cloudProvidersStore.addOpen({
-                                              to: cloudProviders.listScope,
-                                          }),
+                                      // "Add provider" lists what onboarding connects AI
+                                      // with, kept where the list shows.
+                                      connectRows: appCloudProviderRows(
+                                          cloudProviders,
+                                          cloudProvidersStore,
+                                          providers,
+                                          providers.customProvidersManageable
+                                              ? () => {
+                                                    if (happyAgentOnline())
+                                                        providersStore.customProviderCreateOpen();
+                                                }
+                                              : undefined,
+                                          cloudProviders.listScope === "team" &&
+                                              cloudProviders.teamAllowed
+                                              ? "team"
+                                              : "private",
+                                      ),
                                   }
                                 : {})}
                         />
@@ -2100,6 +2126,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     {...(usage.error ? { error: usage.error } : {})}
                     {...(dailyUsage.history ? { history: dailyUsage.history } : {})}
                     {...(usage.forbidden ? { forbidden: true } : {})}
+                    pools={cloudUsagePools(cloudProviders, cloudUsage, currentTime)}
                 />
             ) : (
                 <HappyAgentGeneralSettings
@@ -2857,33 +2884,220 @@ function tokensText(count: number): string {
     return count === 1 ? "1 token" : `${String(count)} tokens`;
 }
 
-/** One provider row: how many tokens, and whether one needs attention or none serves. */
-function cloudProviderRow(connection: HappyAgentCloudConnection): HappyAgentAiProviderRow {
-    const credentials = connection.credentials ?? [];
-    const invalid = credentials.some((credential) => credential.state === "invalid");
-    const tokens = tokensText(connection.credentialCount);
+/** A vendor's plan as the account's line names it: `pro` reads "Pro". */
+function cloudPlanName(plan: string): string {
+    return plan.length === 0 ? plan : `${plan[0]!.toUpperCase()}${plan.slice(1)}`;
+}
+
+/** One token's actions, in the menu of its open detail: only those it has here. */
+function cloudAccountMenu(
+    snapshot: HappyAgentCloudProvidersSnapshot,
+    credential: HappyAgentCloudCredential,
+): readonly MenuItem[] {
+    const reauth =
+        credential.kind === "oauth" &&
+        ((credential.vendor === "codex" && snapshot.signIns.has("codex")) ||
+            (credential.vendor === "claude-code" && snapshot.signIns.has("claude")));
+    return [
+        { kind: "item", id: "rename", label: "Rename", icon: "edit" },
+        ...(happyAgentCloudCredentialReplaceable(credential)
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: "replace",
+                      label: credential.kind === "api_key" ? "Replace key" : "Replace token",
+                      icon: "lock" as const,
+                  },
+              ]
+            : []),
+        ...(cloudCredentialConnection(snapshot, credential).connection
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: "connection",
+                      label: "Connection",
+                      icon: "globe" as const,
+                  },
+              ]
+            : []),
+        ...(reauth
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: "reauth",
+                      label: "Sign in again",
+                      icon: "repeat" as const,
+                  },
+              ]
+            : []),
+        { kind: "separator" },
+        { kind: "item", id: "remove", label: "Remove", icon: "trash", danger: true },
+    ];
+}
+
+/**
+ * One token as a row: its name and state from the providers list, and what
+ * it has left from the usage the server read, where it read any. The two
+ * agree on IDs: usage accounts are the connection's credentials.
+ */
+function cloudAccount(
+    snapshot: HappyAgentCloudProvidersSnapshot,
+    connectionTile: IconTileProps,
+    credential: HappyAgentCloudCredential,
+    usage: HappyAgentCloudUsageReading["usage"],
+): HappyAgentCloudAccount {
+    const read = usage?.accounts.find((account) => account.id === credential.id);
+    const tile = CLOUD_VENDOR_TILES[credential.vendor];
+    const ownTile =
+        tile &&
+        (tile.mark ?? tile.ionicon ?? tile.icon) !==
+            (connectionTile.mark ?? connectionTile.ionicon ?? connectionTile.icon)
+            ? tile
+            : undefined;
     return {
-        id: connection.id,
-        name: connection.name,
-        tile: cloudConnectionTile(connection),
-        meta: invalid
-            ? `${tokens} · Needs attention`
-            : connection.credentialCount === 0
-              ? "No tokens yet"
-              : connection.enabled
-                ? tokens
-                : `${tokens} · Not serving`,
-        tone: invalid ? "danger" : connection.enabled ? "ok" : "off",
+        id: credential.id,
+        label: credential.label,
+        ...(ownTile ? { tile: ownTile } : {}),
+        plan: read?.plan ? cloudPlanName(read.plan) : CLOUD_KIND_NAMES[credential.kind],
+        state: credential.state,
+        enabled: credential.enabled,
+        ...(snapshot.credentialsSaving.has(credential.id) ? { saving: true } : {}),
+        ...(credential.coolingUntil === null ? {} : { coolingUntil: credential.coolingUntil }),
+        metered: read?.metered ?? false,
+        utilization: read?.utilization ?? null,
+        burn: read?.burn ?? null,
+        peak: read?.peak ?? null,
+        windows: read?.windows ?? [],
+        status: read?.status ?? "unknown",
     };
 }
 
-/** The connected providers of the scope the list shows. */
-function cloudProviderRows(
+/**
+ * Each Happy Cloud provider's pool as Usage sums it up, in the providers
+ * list's order. A provider with fewer than two metered accounts has no pool
+ * to speak of, as in Inference.
+ */
+function cloudUsagePools(
     snapshot: HappyAgentCloudProvidersSnapshot,
-): readonly HappyAgentAiProviderRow[] {
+    usage: HappyAgentCloudUsageSnapshot,
+    currentTime: number,
+): readonly HappyAgentUsagePoolRow[] {
+    return snapshot.connections.flatMap((connection) => {
+        const reading = usage.readings.get(connection.id)?.usage;
+        const pool = reading?.pool;
+        if (!reading || !pool || pool.accounts < 2) return [];
+        const now = currentTime > 0 ? currentTime : (reading.computedAt ?? 0);
+        return [
+            {
+                id: connection.id,
+                name: connection.name,
+                tile: cloudConnectionTile(connection),
+                burn: pool.burn,
+                status: pool.status ?? "normal",
+                availability: pool.availability ?? "normal",
+                sentence: happyAgentCloudPoolSentence(pool, now),
+                detail: happyAgentCloudPoolNow(pool, now),
+            },
+        ];
+    });
+}
+
+/**
+ * The connected providers of the scope the list shows, each read in place.
+ * Every action on a token opens the provider's detail in the store first, so
+ * its dialogs know which provider they act on.
+ */
+function cloudProviderBlocks(
+    snapshot: HappyAgentCloudProvidersSnapshot,
+    store: HappyAgentCloudProvidersStore,
+    usage: HappyAgentCloudUsageSnapshot,
+    currentTime: number,
+): readonly HappyAgentAiProviderBlock[] {
     return snapshot.connections
         .filter((connection) => connection.scope === snapshot.listScope)
-        .map(cloudProviderRow);
+        .map((connection) => {
+            const reading = usage.readings.get(connection.id);
+            const tile = cloudConnectionTile(connection);
+            const credentials = connection.credentials ?? [];
+            const allowed =
+                connection.scope === "team" ? snapshot.teamAllowed : snapshot.privateAllowed;
+            const editable = allowed && connection.credentials !== undefined;
+            const pooled = reading?.usage?.pool?.accounts ?? 0;
+            const history = reading?.history;
+            const invalid = credentials.some((credential) => credential.state === "invalid");
+            const meta = [
+                connection.scope === "team" ? "Team" : "Personal",
+                connection.credentialCount === 0
+                    ? "No tokens yet"
+                    : pooled >= 2
+                      ? `${tokensText(connection.credentialCount)}, ${pooled === connection.credentialCount ? "all" : String(pooled)} pooled`
+                      : tokensText(connection.credentialCount),
+                ...(invalid ? ["Needs attention"] : []),
+                ...(!connection.enabled && connection.credentialCount > 0 ? ["Not serving"] : []),
+            ].join(" · ");
+            // Opens this provider's detail, so the store's token actions act on it.
+            const open = () => store.detailOpen(connection.id);
+            return {
+                id: connection.id,
+                name: connection.name,
+                tile,
+                meta,
+                now: currentTime > 0 ? currentTime : (reading?.usage?.computedAt ?? 0),
+                pool: reading?.usage?.pool ?? null,
+                accounts: credentials.map((credential) =>
+                    cloudAccount(snapshot, tile, credential, reading?.usage),
+                ),
+                ...(connection.credentials === undefined
+                    ? {
+                          accountsHidden:
+                              "Only those who manage the server's providers see its tokens.",
+                      }
+                    : {}),
+                ...(history ? { history } : {}),
+                ...(editable && happyAgentCloudConnectionNamed(connection)
+                    ? {
+                          menu: [
+                              {
+                                  kind: "item",
+                                  id: "rename",
+                                  label: "Rename provider",
+                                  icon: "edit",
+                              },
+                          ] satisfies readonly MenuItem[],
+                          onMenuSelect: () => {
+                              open();
+                              store.connectionRenameOpen();
+                          },
+                      }
+                    : {}),
+                ...(editable
+                    ? {
+                          accountMenu: (accountId: string) => {
+                              const credential = credentials.find(
+                                  (entry) => entry.id === accountId,
+                              );
+                              return credential ? cloudAccountMenu(snapshot, credential) : [];
+                          },
+                          onAccountMenuSelect: (credentialId: string, item: string) => {
+                              open();
+                              if (item === "rename") store.credentialRenameOpen(credentialId);
+                              else if (item === "replace")
+                                  store.credentialReplaceOpen(credentialId);
+                              else if (item === "connection")
+                                  store.credentialConnectionOpen(credentialId);
+                              else if (item === "reauth") store.credentialReauthStart(credentialId);
+                              else if (item === "remove") store.credentialRemoveOpen(credentialId);
+                          },
+                          onAccountEnabledChange: (credentialId: string, enabled: boolean) =>
+                              store.credentialEnabledUpdate(connection.id, credentialId, enabled),
+                          onAccountAdd: () => {
+                              open();
+                              store.credentialAddOpen();
+                          },
+                      }
+                    : {}),
+            };
+        });
 }
 
 /**
@@ -2907,59 +3121,33 @@ function cloudCredentialConnection(
     };
 }
 
-/** The sheet of the provider that is open, while it is listed. */
-function providerDetailProps(
+/** The dialog open over the providers: one action on a provider or its token, or its add form. */
+function providerDialogsProps(
     snapshot: HappyAgentCloudProvidersSnapshot,
     store: HappyAgentCloudProvidersStore,
     externalLinkOpen: ((url: string) => void) | undefined,
-): HappyAgentAiProviderSheetProps | undefined {
+): HappyAgentAiProviderDialogsProps | undefined {
     const detail = snapshot.detail;
     const connection = detail
         ? snapshot.connections.find((candidate) => candidate.id === detail.connectionId)
         : undefined;
     if (!detail || !connection) return undefined;
-    const allowed = connection.scope === "team" ? snapshot.teamAllowed : snapshot.privateAllowed;
-    const editable = allowed && connection.credentials !== undefined;
     const add = snapshot.add?.anchor?.connectionId === connection.id ? snapshot.add : undefined;
+    if (!detail.action && !add) return undefined;
     return {
         name: connection.name,
-        tile: cloudConnectionTile(connection),
-        meta: `${connection.scope === "team" ? "Team" : "Personal"} · ${tokensText(connection.credentialCount)}`,
-        ...(connection.credentials
-            ? {
-                  credentials: connection.credentials.map((credential) => ({
-                      id: credential.id,
-                      label: credential.label,
-                      meta:
-                          credential.reason === "signin_missing"
-                              ? `${cloudVendorName(credential.vendor)} · Signed out`
-                              : `${cloudVendorName(credential.vendor)} · ${CLOUD_KIND_NAMES[credential.kind]}`,
-                      enabled: credential.enabled,
-                      state: credential.state,
-                      ...(credential.coolingUntil === null
-                          ? {}
-                          : {
-                                coolingUntil: new Date(credential.coolingUntil).toLocaleTimeString(
-                                    [],
-                                    { hour: "numeric", minute: "2-digit" },
-                                ),
-                            }),
-                      ...(snapshot.credentialsSaving.has(credential.id) ? { saving: true } : {}),
-                      ...(happyAgentCloudCredentialReplaceable(credential)
-                          ? { replaceWith: credential.kind === "api_key" ? "key" : "token" }
-                          : {}),
-                      ...cloudCredentialConnection(snapshot, credential),
-                      ...(credential.kind === "oauth" &&
-                      ((credential.vendor === "codex" && snapshot.signIns.has("codex")) ||
-                          (credential.vendor === "claude-code" && snapshot.signIns.has("claude")))
-                          ? { reauth: true }
-                          : {}),
-                  })),
-              }
-            : {
-                  credentialsHidden: "Only those who manage the server's providers see its tokens.",
-              }),
-        editable,
+        credentials: (connection.credentials ?? []).map((credential) => ({
+            id: credential.id,
+            label: credential.label,
+            meta:
+                credential.reason === "signin_missing"
+                    ? `${cloudVendorName(credential.vendor)} · Signed out`
+                    : `${cloudVendorName(credential.vendor)} · ${CLOUD_KIND_NAMES[credential.kind]}`,
+            ...(happyAgentCloudCredentialReplaceable(credential)
+                ? { replaceWith: credential.kind === "api_key" ? "key" : "token" }
+                : {}),
+            ...cloudCredentialConnection(snapshot, credential),
+        })),
         ...(detail.action ? { action: detail.action } : {}),
         ...(detail.phase === "busy" ? { busy: true } : {}),
         ...(detail.error ? { error: detail.error } : {}),
@@ -2970,27 +3158,18 @@ function providerDetailProps(
                           ? {}
                           : { credentialId: add.anchor.credentialId }),
                       form: providerAddFormProps(snapshot, store, externalLinkOpen),
-                      onClose: () => store.addClose(),
+                      onClose: () => {
+                          store.addClose();
+                          store.detailClose();
+                      },
                   },
               }
             : {}),
-        onClose: () => store.detailClose(),
-        onCredentialEnabledChange: (credentialId, enabled) =>
-            store.credentialEnabledUpdate(connection.id, credentialId, enabled),
-        onCredentialRenameOpen: (credentialId) => store.credentialRenameOpen(credentialId),
-        onCredentialReplaceOpen: (credentialId) => store.credentialReplaceOpen(credentialId),
-        onCredentialRemoveOpen: (credentialId) => store.credentialRemoveOpen(credentialId),
-        onCredentialReauth: (credentialId) => store.credentialReauthStart(credentialId),
-        onActionCancel: () => store.detailActionCancel(),
+        onActionCancel: () => store.detailClose(),
         onCredentialLabelSave: (label) => store.credentialLabelSave(label),
         onCredentialSecretSave: (secret) => store.credentialSecretSave(secret),
-        onCredentialConnectionOpen: (credentialId) => store.credentialConnectionOpen(credentialId),
         onCredentialConnectionSave: (change) => store.credentialConnectionSave(change),
         onCredentialRemove: (credentialId) => store.credentialRemove(connection.id, credentialId),
-        ...(editable ? { onAdd: () => store.credentialAddOpen() } : {}),
-        ...(editable && happyAgentCloudConnectionNamed(connection)
-            ? { onRename: () => store.connectionRenameOpen() }
-            : {}),
         onNameSave: (name) => store.connectionNameSave(name),
     };
 }
@@ -3025,38 +3204,6 @@ function providerAddFormProps(
         onSignInStart: () => store.signInStart(),
         onSignInCodeSubmit: (code) => store.signInCodeSubmit(code),
         ...(externalLinkOpen ? { onExternalOpen: externalLinkOpen } : {}),
-    };
-}
-
-/** The add dialog's props from the AI providers store. */
-export function providerAddProps(
-    snapshot: HappyAgentCloudProvidersSnapshot,
-    store: HappyAgentCloudProvidersStore,
-    externalLinkOpen: ((url: string) => void) | undefined,
-): HappyAgentProviderAddDialogProps {
-    const add = snapshot.add!;
-    return {
-        ...providerAddFormProps(snapshot, store, externalLinkOpen),
-        to: add.to,
-        scopeChoice:
-            snapshot.privateAllowed &&
-            snapshot.teamAllowed &&
-            !happyAgentCloudProviderAddTeamOnly(add.flow),
-        destinations: happyAgentCloudProviderAddOptions(snapshot.connections, add.flow, add.to).map(
-            (option) => ({ id: option.connectionId, name: option.name }),
-        ),
-        destination:
-            add.destination.kind === "new"
-                ? add.destination
-                : { kind: "existing", id: add.destination.connectionId },
-        newAllowed: happyAgentCloudProviderAddNewAllowed(add.flow),
-        teamOnly: happyAgentCloudProviderAddTeamOnly(add.flow),
-        ...(add.done === undefined ? {} : { done: add.done }),
-        onClose: () => store.addClose(),
-        onScopeChange: (to) => store.addScopeUpdate(to),
-        onDestinationSelect: (id) => store.addDestinationSelect(id),
-        onDestinationNewSelect: () => store.addDestinationNewSelect(),
-        onDestinationNameChange: (name) => store.addDestinationNameUpdate(name),
     };
 }
 

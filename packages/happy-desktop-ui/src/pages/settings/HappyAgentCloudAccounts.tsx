@@ -1,0 +1,718 @@
+import { useState } from "react";
+import { Box } from "../../Box";
+import { Icon } from "../../Icon";
+import { IconTile, type IconTileProps } from "../../IconTile";
+import {
+    localClockTime,
+    localDayAfter,
+    localDayLabel,
+    localDayTime,
+    localDaysFrom,
+    localWeekdayShort,
+    localWeekStart,
+    type LocalTimeZone,
+} from "../../localTime";
+import type { MenuItem } from "../../Menu";
+import { MenuButton } from "../../MenuButton";
+import { PoolDial, type PoolDialStatus } from "../../PoolDial";
+import { Spinner } from "../../Spinner";
+import { Switch } from "../../Switch";
+import {
+    UsageHistoryChart,
+    UsageHistoryLane,
+    type UsageHistoryFrame,
+    type UsageHistoryTone,
+} from "../../UsageHistoryChart";
+
+export type HappyAgentCloudStatus = "normal" | "warn" | "bad";
+
+/**
+ * A connection's metered accounts as one pool. Shares are 0–100 used. What
+ * hangs on the forecast is null while too little use has been seen to make
+ * one: never zero.
+ */
+export interface HappyAgentCloudPool {
+    /** Metered, active accounts counted. */
+    readonly accounts: number;
+    /** What the pool has used now: the mean of its accounts'. */
+    readonly utilization: number;
+    /** The burn rate: the forecast's mean over the next 7 days. The dial's value. */
+    readonly burn: number | null;
+    /** The forecast's highest point over the next 7 days, and when. */
+    readonly peak: number | null;
+    readonly peakAt: number | null;
+    /** From the burn: fine under 75, tight from 75, running out from 90. The dial's tone. */
+    readonly status: HappyAgentCloudStatus | null;
+    /**
+     * Whether the pool will be there when asked: `bad` when no account can
+     * take work now or that starts within a day, `warn` when it starts later
+     * in the week. The sentence's tone, never the dial's.
+     */
+    readonly availability: HappyAgentCloudStatus | null;
+    /** When no account can take work, first, within the next 7 days; now when none can already. */
+    readonly saturatesAt: number | null;
+    /** How long, over the next 7 days, no account can take work. */
+    readonly blockedHours: number | null;
+}
+
+export type HappyAgentCloudWindowId = "fiveHour" | "weekly" | "monthly" | "fableWeekly";
+
+export interface HappyAgentCloudAccountWindow {
+    readonly id: HappyAgentCloudWindowId;
+    readonly durationMs: number;
+    readonly utilization: number;
+    /** Null once its reset has passed and before the next reading. */
+    readonly resetsAt: number | null;
+}
+
+export interface HappyAgentCloudAccount {
+    readonly id: string;
+    readonly label: string;
+    /** The account's own vendor mark, only where it differs from its provider's. */
+    readonly tile?: IconTileProps;
+    /** Its plan, or what kind of token it is when no plan is known: "Pro", "API key". */
+    readonly plan?: string;
+    readonly state: "ready" | "cooling" | "disabled" | "invalid";
+    readonly enabled: boolean;
+    /** A change to it is out and not answered yet. */
+    readonly saving?: boolean;
+    /** When a cooling account is tried again. */
+    readonly coolingUntil?: number;
+    /** False for an API key or an account never read: it has no share to show. */
+    readonly metered: boolean;
+    /** The highest of its windows' used shares; null when not metered. */
+    readonly utilization: number | null;
+    readonly burn: number | null;
+    readonly peak: number | null;
+    /** Short to long. */
+    readonly windows: readonly HappyAgentCloudAccountWindow[];
+    /** From its own burn, as the pool's is. */
+    readonly status: HappyAgentCloudStatus | "unknown";
+}
+
+/** One worker run's reading: what was used, and the burn rate worked out then. */
+export interface HappyAgentCloudObserved {
+    readonly at: number;
+    readonly utilization: number;
+    /** Null where too little use had been seen to forecast. */
+    readonly burn: number | null;
+}
+
+export interface HappyAgentCloudForecast {
+    readonly at: number;
+    readonly utilization: number;
+}
+
+/** A window that started over, or is expected to. */
+export interface HappyAgentCloudReset {
+    readonly at: number;
+    readonly windowId: HappyAgentCloudWindowId;
+    readonly predicted: boolean;
+    /** How far the account's used share fell with it. */
+    readonly gained: number;
+}
+
+export interface HappyAgentCloudSeries {
+    readonly observed: readonly HappyAgentCloudObserved[];
+    /** Starts at the last observed point and runs past the frame's end. */
+    readonly forecast: readonly HappyAgentCloudForecast[];
+}
+
+export interface HappyAgentCloudAccountSeries extends HappyAgentCloudSeries {
+    readonly resets: readonly HappyAgentCloudReset[];
+}
+
+/** The series over the frame `happyAgentCloudUsageFrame` names. */
+export interface HappyAgentCloudHistory {
+    readonly pool: HappyAgentCloudSeries;
+    readonly accounts: ReadonlyMap<string, HappyAgentCloudAccountSeries>;
+}
+
+export interface HappyAgentCloudAccountsProps {
+    readonly name: string;
+    readonly tile: IconTileProps;
+    /** Whose it is and what it holds, already worded: "Team · 9 accounts, 7 pooled". */
+    readonly meta: string;
+    /** Now, in milliseconds: the frame and every reset are told from it. */
+    readonly now: number;
+    /** Null while nothing is worked out yet, or where the server keeps no usage. */
+    readonly pool: HappyAgentCloudPool | null;
+    readonly accounts: readonly HappyAgentCloudAccount[];
+    /** Why no accounts are listed, such as only managers seeing the team's. */
+    readonly accountsHidden?: string;
+    /** The series over this week's frame; absent until read. */
+    readonly history?: HappyAgentCloudHistory;
+    /** The provider's own actions, such as renaming it, in its one menu. */
+    readonly menu?: readonly MenuItem[];
+    onMenuSelect?: (id: string) => void;
+    /** One account's actions, in the menu of its open detail. */
+    readonly accountMenu?: (accountId: string) => readonly MenuItem[];
+    onAccountMenuSelect?: (accountId: string, id: string) => void;
+    /** Switches an account in or out of the pool; absent where the reader may not. */
+    onAccountEnabledChange?: (accountId: string, enabled: boolean) => void;
+    /** Adds an account to this provider; absent where the reader may not. */
+    onAccountAdd?: () => void;
+    /** Fixtures pin what starts open; in the app everything starts shut. */
+    readonly defaultExpanded?: boolean;
+    readonly defaultOpenAccountId?: string;
+    /** Whose clock days and weeks are told on; the viewer's own when absent. */
+    readonly zone?: LocalTimeZone;
+}
+
+/**
+ * What the dial and the chart call the burn rate. Still Kirill's to settle
+ * between this and "Expected load, 7 days": one word to change.
+ */
+export const HAPPY_AGENT_CLOUD_BURN_LABEL = "Burn rate";
+
+/** What the burn rate means, in plain words, under the pool's chart. */
+export const HAPPY_AGENT_CLOUD_BURN_MEANING =
+    "Burn rate — how close this pool comes to running out in the next 7 days.";
+
+/** What the dashed line is, in plain words, under the pool's chart. */
+export const HAPPY_AGENT_CLOUD_FORECAST_MEANING =
+    "Dashed: predicted, from your usage patterns and upcoming resets.";
+
+/**
+ * The pool's state in one sentence, in the availability's tone: "Fine this
+ * week", "Tight by Thu", "Runs out Thu 2 PM for ~6 h".
+ */
+export function happyAgentCloudPoolSentence(
+    pool: HappyAgentCloudPool,
+    now: number,
+    zone?: LocalTimeZone,
+): string {
+    if (pool.saturatesAt !== null) {
+        const length =
+            pool.blockedHours !== null && pool.blockedHours >= 1
+                ? ` for ~${hoursWords(pool.blockedHours)}`
+                : "";
+        return pool.saturatesAt <= now
+            ? `Out now${length}`
+            : `Runs out ${dayWord(pool.saturatesAt, now, zone)} ${localClockTime(pool.saturatesAt, zone)}${length}`;
+    }
+    if (pool.burn === null) return "Too new to forecast";
+    if (pool.status === "normal" || pool.peakAt === null) return "Fine this week";
+    return `Tight by ${dayWord(pool.peakAt, now, zone)}`;
+}
+
+/** What the pool uses now and where the forecast peaks: "54% used now, peaks 88% Thu". */
+export function happyAgentCloudPoolNow(
+    pool: HappyAgentCloudPool,
+    now: number,
+    zone?: LocalTimeZone,
+): string {
+    const peak =
+        pool.peak === null || pool.peakAt === null
+            ? ""
+            : `, peaks ${percent(pool.peak)} ${dayWord(pool.peakAt, now, zone)}`;
+    return `${percent(pool.utilization)} used now${peak}`;
+}
+
+/** The pool's burn rate and peak as one line, for a tooltip. */
+export function happyAgentCloudPoolDetail(
+    pool: HappyAgentCloudPool,
+    now: number,
+    zone?: LocalTimeZone,
+): string {
+    if (pool.burn === null)
+        return `${HAPPY_AGENT_CLOUD_BURN_LABEL}, next 7 days: not known until the pool has been used for an hour.`;
+    const peak =
+        pool.peak === null || pool.peakAt === null
+            ? ""
+            : ` Peaks ${percent(pool.peak)} ${dayWord(pool.peakAt, now, zone)}.`;
+    return `${HAPPY_AGENT_CLOUD_BURN_LABEL}, next 7 days: ${percent(pool.burn)}.${peak}`;
+}
+
+/**
+ * The 17 days a chart shows around `now`: the last three of last week, this
+ * week and next, on the viewer's calendar. It moves on at Monday midnight.
+ */
+export function happyAgentCloudUsageFrame(
+    now: number,
+    zone?: LocalTimeZone,
+): { readonly from: number; readonly to: number } {
+    const monday = localWeekStart(now, zone);
+    return { from: localDayAfter(monday, -3, zone), to: localDayAfter(monday, 14, zone) };
+}
+
+/** A reset that gave its account less than this back is not worth a tick. */
+const RESET_WORTH = 5;
+/** Accounts shown before "Show all". */
+const FOLDED_COUNT = 5;
+const DAY = 24 * 3_600_000;
+/** The span the burn rate averages the forecast over. */
+const BURN_SPAN = 7 * DAY;
+
+const WINDOW_LABELS: Record<HappyAgentCloudWindowId, string> = {
+    fiveHour: "5 hours",
+    weekly: "Week",
+    monthly: "Month",
+    fableWeekly: "Fable week",
+};
+
+const TONES: Record<PoolDialStatus, UsageHistoryTone> = {
+    normal: "neutral",
+    warn: "warning",
+    bad: "critical",
+};
+
+/**
+ * One Happy Cloud provider and the accounts it pools, read inline in
+ * Settings in two columns. On the left, the pool's dial — its burn rate, the
+ * share it is expected to use on average over the next seven days — with one
+ * sentence on it; on the right, its chart over this week, the last three days
+ * of the one before and all of the next. Under them, one single-line row per
+ * account: its name on the left, the lane of its weekly resets on the chart's
+ * own axis, and how much it has used. Five rows until "Show all"; a row opens
+ * the account's own chart under it, on the same axis.
+ *
+ * A provider with fewer than two metered accounts has no pool to speak of: its
+ * rows stand alone, without dial, chart or lanes.
+ */
+export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
+    const [expanded, setExpanded] = useState(props.defaultExpanded ?? false);
+    const [open, setOpen] = useState<string | undefined>(props.defaultOpenAccountId);
+    const foldable = props.accounts.length > FOLDED_COUNT;
+    const shown = foldable && !expanded ? props.accounts.slice(0, FOLDED_COUNT) : props.accounts;
+    const hiddenLow = foldable
+        ? props.accounts
+              .slice(FOLDED_COUNT)
+              .filter((account) => account.status === "warn" || account.status === "bad").length
+        : 0;
+    const pool = props.pool !== null && props.pool.accounts >= 2 ? props.pool : undefined;
+    const frame = pool && props.history ? frameOf(props.now, props.zone) : undefined;
+    // One account's own mark means every row keeps the mark's place, so names stay in one column.
+    const tiled = props.accounts.some((account) => account.tile !== undefined);
+    return (
+        <section
+            className="happy-agent-cloud-accounts"
+            data-happy-desktop-ui="happy-agent-cloud-accounts"
+        >
+            <Box className="happy-agent-cloud-accounts__header">
+                <IconTile {...props.tile} />
+                <span className="happy-agent-provider-list__text">
+                    <span className="happy-agent-cloud-accounts__name">{props.name}</span>
+                    <span className="happy-agent-provider-list__line">
+                        <span className="happy-agent-provider-list__line-text">{props.meta}</span>
+                    </span>
+                </span>
+                {props.menu && props.menu.length > 0 ? (
+                    <MenuButton
+                        align="end"
+                        icon="more"
+                        items={props.menu}
+                        label={`${props.name} actions`}
+                        onSelect={(id) => props.onMenuSelect?.(id)}
+                        size="small"
+                        variant="ghost"
+                    />
+                ) : null}
+            </Box>
+            <Box className="happy-agent-cloud-accounts__card">
+                {pool ? <PoolSummary frame={frame} pool={pool} props={props} /> : null}
+                <Box
+                    className="happy-agent-cloud-accounts__list"
+                    data-happy-desktop-ui="happy-agent-cloud-accounts-list"
+                    data-laned={frame ? "" : undefined}
+                >
+                    {props.accounts.length === 0 ? (
+                        <span className="happy-agent-cloud-accounts__note">
+                            {props.accountsHidden ?? "No accounts yet."}
+                        </span>
+                    ) : null}
+                    {shown.map((account) => (
+                        <AccountRow
+                            account={account}
+                            frame={frame}
+                            key={account.id}
+                            onToggle={() => setOpen(open === account.id ? undefined : account.id)}
+                            open={open === account.id}
+                            props={props}
+                            tiled={tiled}
+                        />
+                    ))}
+                    {foldable ? (
+                        <button
+                            aria-expanded={expanded}
+                            className="happy-agent-cloud-accounts__more"
+                            data-happy-desktop-ui="happy-agent-cloud-accounts-more"
+                            onClick={() => setExpanded(!expanded)}
+                            type="button"
+                        >
+                            <span>
+                                {expanded
+                                    ? "Show fewer"
+                                    : `Show all ${String(props.accounts.length)} accounts`}
+                            </span>
+                            {!expanded && hiddenLow > 0 ? (
+                                <span
+                                    className="happy-agent-cloud-accounts__more-low"
+                                    data-happy-desktop-ui="happy-agent-cloud-accounts-more-low"
+                                >
+                                    {`${String(hiddenLow)} more low`}
+                                </span>
+                            ) : null}
+                        </button>
+                    ) : null}
+                    {props.onAccountAdd ? (
+                        <button
+                            className="happy-agent-cloud-accounts__more"
+                            data-happy-desktop-ui="happy-agent-cloud-accounts-add"
+                            onClick={props.onAccountAdd}
+                            type="button"
+                        >
+                            <Icon name="plus" size={14} />
+                            <span>Add account</span>
+                        </button>
+                    ) : null}
+                </Box>
+            </Box>
+        </section>
+    );
+}
+
+/**
+ * The pool's dial and its sentence in the left column, its chart in the
+ * right: what was used, the forecast after now, and the burn rate.
+ */
+function PoolSummary(props: {
+    readonly props: HappyAgentCloudAccountsProps;
+    readonly pool: HappyAgentCloudPool;
+    readonly frame: UsageHistoryFrame | undefined;
+}) {
+    const { pool, frame } = props;
+    const { now, zone, history } = props.props;
+    const tone = pool.status ?? "normal";
+    return (
+        <Box
+            className="happy-agent-cloud-accounts__pool"
+            data-happy-desktop-ui="happy-agent-cloud-pool"
+            data-status={tone}
+        >
+            <Box className="happy-agent-cloud-accounts__aside">
+                <PoolDial
+                    caption={HAPPY_AGENT_CLOUD_BURN_LABEL}
+                    status={tone}
+                    {...(pool.burn === null ? {} : { value: pool.burn })}
+                />
+                <span
+                    className="happy-agent-cloud-accounts__verdict"
+                    data-happy-desktop-ui="happy-agent-cloud-pool-verdict"
+                    data-status={pool.availability ?? "normal"}
+                >
+                    {happyAgentCloudPoolSentence(pool, now, zone)}
+                </span>
+                <span
+                    className="happy-agent-cloud-accounts__now"
+                    data-happy-desktop-ui="happy-agent-cloud-pool-now"
+                >
+                    {happyAgentCloudPoolNow(pool, now, zone)}
+                </span>
+            </Box>
+            {frame && history ? (
+                <Box className="happy-agent-cloud-accounts__plot">
+                    <ForecastChart
+                        explanation="How close this pool comes to running out in the next 7 days: the average of its predicted usage over that week, where a pool with no account left to serve counts as full."
+                        frame={frame}
+                        label={`${props.props.name}: what the pool used, and is expected to`}
+                        series={history.pool}
+                        tone={TONES[tone]}
+                        value={pool.burn}
+                        zone={zone}
+                    />
+                    <span
+                        className="happy-agent-cloud-accounts__legend"
+                        data-happy-desktop-ui="happy-agent-cloud-pool-legend"
+                    >
+                        <span>{HAPPY_AGENT_CLOUD_BURN_MEANING}</span>
+                        <span>{HAPPY_AGENT_CLOUD_FORECAST_MEANING}</span>
+                    </span>
+                </Box>
+            ) : null}
+        </Box>
+    );
+}
+
+function ForecastChart(props: {
+    readonly label: string;
+    /** What the burn rate is, behind its label. */
+    readonly explanation: string;
+    readonly frame: UsageHistoryFrame;
+    readonly series: HappyAgentCloudSeries;
+    readonly value: number | null;
+    readonly tone: UsageHistoryTone;
+    readonly zone: LocalTimeZone | undefined;
+}) {
+    const { frame, series } = props;
+    const days = Array.from({ length: Math.round((frame.to - frame.from) / DAY) }, (_, index) => {
+        const start = localDayAfter(frame.from, index, props.zone);
+        const middle = start + DAY / 2;
+        return { at: middle, ...localDayLabel(middle, props.zone) };
+    });
+    return (
+        <UsageHistoryChart
+            className="happy-agent-cloud-accounts__chart"
+            days={days}
+            forecast={series.forecast
+                .filter((point) => point.at <= frame.to)
+                .map((point) => ({ at: point.at, value: point.utilization }))}
+            frame={frame}
+            label={props.label}
+            observed={series.observed.map((point) => ({
+                at: point.at,
+                value: point.utilization,
+            }))}
+            tone={props.tone}
+            {...(props.value === null
+                ? {}
+                : {
+                      burn: {
+                          // A step without a burn is a gap in its line.
+                          points: series.observed.flatMap((point) =>
+                              point.burn === null ? [] : [{ at: point.at, value: point.burn }],
+                          ),
+                          value: props.value,
+                          spanMs: BURN_SPAN,
+                          label: `${HAPPY_AGENT_CLOUD_BURN_LABEL} ${percent(props.value)}`,
+                          explanation: props.explanation,
+                      },
+                  })}
+        />
+    );
+}
+
+function AccountRow(props: {
+    readonly account: HappyAgentCloudAccount;
+    readonly open: boolean;
+    readonly tiled: boolean;
+    readonly frame: UsageHistoryFrame | undefined;
+    onToggle: () => void;
+    readonly props: HappyAgentCloudAccountsProps;
+}) {
+    const { account, frame } = props;
+    const { zone } = props.props;
+    const end = rowEnd(account);
+    const longest = account.windows.reduce<HappyAgentCloudAccountWindow | undefined>(
+        (best, window) =>
+            best === undefined || window.durationMs > best.durationMs ? window : best,
+        undefined,
+    )?.id;
+    const resets = props.props.history?.accounts.get(account.id)?.resets ?? [];
+    return (
+        <Box
+            className="happy-agent-cloud-account"
+            data-happy-desktop-ui="happy-agent-cloud-account"
+            data-open={props.open ? "" : undefined}
+            data-status={account.status}
+        >
+            <button
+                aria-expanded={props.open}
+                aria-label={`${account.label}, ${end.text}`}
+                className="happy-agent-cloud-account__row"
+                onClick={props.onToggle}
+                type="button"
+            >
+                <span className="happy-agent-cloud-account__name-cell">
+                    {props.tiled ? (
+                        <span className="happy-agent-cloud-account__mark">
+                            {account.tile ? <IconTile {...account.tile} size="small" /> : null}
+                        </span>
+                    ) : null}
+                    <span className="happy-agent-cloud-account__name">{account.label}</span>
+                    {account.saving ? <Spinner size={12} /> : null}
+                </span>
+                {frame ? (
+                    // Only the longest window's resets: the short ones live in the account's own chart.
+                    <UsageHistoryLane
+                        frame={frame}
+                        marks={resets
+                            .filter((reset) => reset.windowId === longest)
+                            .map((reset) => resetMark(reset, zone))}
+                    />
+                ) : null}
+                <span
+                    className="happy-agent-cloud-account__end"
+                    data-happy-desktop-ui="happy-agent-cloud-account-end"
+                    data-tone={end.tone}
+                >
+                    {end.short}
+                </span>
+            </button>
+            {props.open ? <AccountDetail account={account} props={props.props} /> : null}
+        </Box>
+    );
+}
+
+function AccountDetail(props: {
+    readonly account: HappyAgentCloudAccount;
+    readonly props: HappyAgentCloudAccountsProps;
+}) {
+    const { account } = props;
+    const { history, now, zone } = props.props;
+    const series = history?.accounts.get(account.id);
+    const menu = props.props.accountMenu?.(account.id) ?? [];
+    const frame = series ? frameOf(now, zone) : undefined;
+    return (
+        <Box
+            className="happy-agent-cloud-account__detail"
+            data-happy-desktop-ui="happy-agent-cloud-account-detail"
+        >
+            <Box className="happy-agent-cloud-accounts__aside">
+                <span className="happy-agent-cloud-account__plan">
+                    {[account.plan, stateWords(account, zone)].filter(Boolean).join(" · ")}
+                </span>
+                {account.windows.length > 0 ? (
+                    <Box className="happy-agent-cloud-account__windows">
+                        {account.windows.map((window) => (
+                            <span
+                                className="happy-agent-cloud-account__window"
+                                data-happy-desktop-ui="happy-agent-cloud-account-window"
+                                key={window.id}
+                            >
+                                <span className="happy-agent-cloud-account__window-head">
+                                    <span>{WINDOW_LABELS[window.id]}</span>
+                                    <span className="happy-agent-cloud-account__window-used">
+                                        {`${percent(window.utilization)} used`}
+                                    </span>
+                                </span>
+                                <span className="happy-agent-cloud-account__window-reset">
+                                    {window.resetsAt === null
+                                        ? "starting over"
+                                        : `resets ${localDayTime(window.resetsAt, now, zone)}`}
+                                </span>
+                            </span>
+                        ))}
+                    </Box>
+                ) : (
+                    <span className="happy-agent-cloud-account__note">
+                        It reports no plan windows, so it is not counted in the pool.
+                    </span>
+                )}
+                <Box className="happy-agent-cloud-account__actions">
+                    <Switch
+                        checked={account.enabled}
+                        disabled={!props.props.onAccountEnabledChange || account.saving === true}
+                        label="In the pool"
+                        onChange={(enabled) =>
+                            props.props.onAccountEnabledChange?.(account.id, enabled)
+                        }
+                        size="small"
+                    />
+                    {menu.length > 0 ? (
+                        <MenuButton
+                            align="end"
+                            disabled={account.saving === true}
+                            icon="more"
+                            items={menu}
+                            label={`${account.label} actions`}
+                            onSelect={(id) => props.props.onAccountMenuSelect?.(account.id, id)}
+                            size="small"
+                            variant="ghost"
+                        />
+                    ) : null}
+                </Box>
+            </Box>
+            {series && frame ? (
+                <Box className="happy-agent-cloud-account__chart">
+                    <ForecastChart
+                        explanation="How close this account comes to running out in the next 7 days: the average of its predicted usage over that week."
+                        frame={frame}
+                        label={`${account.label}: what it used, and is expected to`}
+                        series={series}
+                        tone={account.status === "unknown" ? "neutral" : TONES[account.status]}
+                        value={account.burn}
+                        zone={zone}
+                    />
+                    <Box className="happy-agent-cloud-account__lane">
+                        {/* Every window's resets that gave something worth seeing back, the short ones too. */}
+                        <UsageHistoryLane
+                            frame={frame}
+                            marks={series.resets
+                                .filter((reset) => reset.gained >= RESET_WORTH)
+                                .map((reset) => resetMark(reset, zone))}
+                        />
+                        <span className="happy-agent-cloud-account__lane-end" />
+                    </Box>
+                </Box>
+            ) : null}
+        </Box>
+    );
+}
+
+/** The frame, with this week and next ruled and named. */
+function frameOf(now: number, zone: LocalTimeZone | undefined): UsageHistoryFrame {
+    const { from, to } = happyAgentCloudUsageFrame(now, zone);
+    const monday = localWeekStart(now, zone);
+    return {
+        from,
+        to,
+        now,
+        weeks: [
+            { at: monday, label: "This week" },
+            { at: localDayAfter(monday, 7, zone), label: "Next week" },
+        ],
+    };
+}
+
+function resetMark(reset: HappyAgentCloudReset, zone: LocalTimeZone | undefined) {
+    const day = `${localWeekdayShort(reset.at, zone)} ${localClockTime(reset.at, zone)}`;
+    return {
+        id: `${reset.windowId}:${String(reset.at)}`,
+        at: reset.at,
+        predicted: reset.predicted,
+        label: `${WINDOW_LABELS[reset.windowId]} ${reset.predicted ? "resets" : "reset"} ${day}`,
+    };
+}
+
+/** What a row ends with: how much it has used, or why it has nothing to say. */
+function rowEnd(account: HappyAgentCloudAccount): {
+    readonly tone: "ok" | "warning" | "danger" | "off";
+    readonly short: string;
+    readonly text: string;
+} {
+    if (account.state === "invalid")
+        return { tone: "danger", short: "Sign in", text: "needs sign-in" };
+    if (!account.enabled || account.state === "disabled")
+        return { tone: "off", short: "Off", text: "off" };
+    if (account.utilization === null)
+        return { tone: "off", short: account.plan ?? "", text: account.plan ?? "not metered" };
+    const used = percent(account.utilization);
+    return {
+        tone: account.status === "bad" ? "danger" : account.status === "warn" ? "warning" : "ok",
+        short: used,
+        text: `${used} used`,
+    };
+}
+
+/** What the account is doing, where it is not simply ready. */
+function stateWords(
+    account: HappyAgentCloudAccount,
+    zone: LocalTimeZone | undefined,
+): string | undefined {
+    if (account.state === "invalid") return "Needs sign-in";
+    if (!account.enabled || account.state === "disabled") return "Off";
+    if (account.state === "cooling")
+        return account.coolingUntil === undefined
+            ? "Resting"
+            : `Resting until ${localClockTime(account.coolingUntil, zone)}`;
+    return undefined;
+}
+
+/** "today", "tomorrow", or the short weekday. */
+function dayWord(at: number, now: number, zone: LocalTimeZone | undefined): string {
+    const days = localDaysFrom(now, at, zone);
+    if (days === 0) return "today";
+    if (days === 1) return "tomorrow";
+    return localWeekdayShort(at, zone);
+}
+
+/** "6 h", or "2 days" past a day. */
+function hoursWords(hours: number): string {
+    if (hours < 36) return `${String(Math.round(hours))} h`;
+    return `${String(Math.round(hours / 24))} days`;
+}
+
+function percent(value: number): string {
+    return `${String(Math.round(value))}%`;
+}

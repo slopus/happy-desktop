@@ -138,6 +138,7 @@ import type {
     HappyAgentClusterSecretsStore,
     HappyAgentAvailabilitySnapshot,
     HappyAgentProviderUsageStore,
+    HappyAgentCloudUsageStore,
     HappyAgentProvidersStore,
     HappyAgentSessionLocation,
     HappyAgentVoiceSettingsStore,
@@ -868,6 +869,12 @@ export interface AppHappyAgentSession {
      */
     readonly cloudProviders?: () =>
         | import("happy-desktop-state").HappyAgentCloudProvidersStore
+        | undefined;
+    /** What each provider's pooled accounts have left, for Settings › Inference on Happy Cloud. */
+    readonly cloudUsage?: () => import("happy-desktop-state").HappyAgentCloudUsageStore | undefined;
+    /** Each provider's burn rate without the series, for the model picker on Happy Cloud. */
+    readonly cloudUsageSummary?: () =>
+        | import("happy-desktop-state").HappyAgentCloudUsageStore
         | undefined;
     /**
      * Settings › Inference › Import, which copies credentials found on this
@@ -4968,6 +4975,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     <HappyAgentCreateBotSurface
                         happyAgentOnline={activeHappyAgentOnline}
                         providerUsage={active.session.providerUsage}
+                        cloudUsage={active.session.cloudUsageSummary?.()}
                         workspace={active.session.workspace}
                         {...(activeAvailability?.refusal === undefined
                             ? {}
@@ -4985,6 +4993,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         purpose={props.bugReportCreateOpen ? "bugReport" : "task"}
                         happyAgentOnline={activeHappyAgentOnline}
                         providerUsage={active.session.providerUsage}
+                        cloudUsage={active.session.cloudUsageSummary?.()}
                         workspace={active.session.workspace}
                         {...(activeAvailability?.refusal === undefined
                             ? {}
@@ -5182,6 +5191,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             {...(session.providerUsage
                                 ? { providerUsage: session.providerUsage }
                                 : {})}
+                            cloudUsage={session.cloudUsageSummary?.()}
                             surfaceName={surfaceName}
                             {...(activeAvailability?.refusal === undefined
                                 ? {}
@@ -5307,6 +5317,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     projects={active.projects}
                     happyAgentOnline={activeHappyAgentOnline}
                     providerUsage={active.session.providerUsage}
+                    cloudUsage={active.session.cloudUsageSummary?.()}
                     titleShimmerEnabled={titleShimmerEnabled}
                     viewerId={viewerId}
                     {...(voiceFocus?.target.connectionId === active.id &&
@@ -6840,6 +6851,8 @@ function HappyAgentSurfaceChat(props: {
     artifacts?: HappyAgentArtifacts;
     clock: HappyAgentClockStore;
     providerUsage?: HappyAgentProviderUsageStore;
+    /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
+    cloudUsage?: HappyAgentCloudUsageStore | undefined;
     viewerId: string;
     happyAgentOnline: () => boolean;
     /** Why this Happy Agent cannot currently accept network actions. */
@@ -6864,7 +6877,7 @@ function HappyAgentSurfaceChat(props: {
         props.workspace.get,
     );
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
-    const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage);
+    const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
     // The address applies the conversation before this renders; one still
     // naming another is the moment between, and reads as still loading.
     const conversation =
@@ -7546,6 +7559,8 @@ interface HappyAgentWorkspaceSurfaceProps {
     onArtifactOpen?: (artifactId: string) => void;
     /** Account usage for the model picker's account submenu; read only while that submenu is open. */
     providerUsage?: HappyAgentProviderUsageStore;
+    /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
+    cloudUsage?: HappyAgentCloudUsageStore | undefined;
     /** The conversation a voice call points at in this Happy Agent, marked on its tab. */
     voiceFocusSessionId?: string;
     browserConnectionId: string | null;
@@ -7631,12 +7646,16 @@ interface HappyAgentWorkspaceSurfaceProps {
  */
 function useComposerModelUsageWatch(
     store: HappyAgentProviderUsageStore | undefined,
+    cloud: HappyAgentCloudUsageStore | undefined,
 ): ComposerModelUsageWatch | undefined {
-    return useMemo(() => (store ? happyAgentComposerModelUsageWatch(store) : undefined), [store]);
+    return useMemo(
+        () => (store ? happyAgentComposerModelUsageWatch(store, cloud) : undefined),
+        [store, cloud],
+    );
 }
 
 function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
-    const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage);
+    const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
     const checkoutsStore =
         props.chatId === undefined ? undefined : props.checkoutsOf?.(props.chatId);
     const checkouts = useSyncExternalStore(
@@ -11978,6 +11997,8 @@ function CreationTabbedPane(props: { children: ReactNode; label: string }) {
 function HappyAgentCreateBotSurface(props: {
     happyAgentOnline: () => boolean;
     providerUsage?: HappyAgentProviderUsageStore;
+    /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
+    cloudUsage?: HappyAgentCloudUsageStore | undefined;
     unavailable?: string;
     workspace: HappyAgentWorkspaceStore;
 }) {
@@ -11987,7 +12008,7 @@ function HappyAgentCreateBotSurface(props: {
         props.workspace.get,
     );
     const botCreate = snapshot.botCreate;
-    const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage);
+    const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
     if (!botCreate) return null;
     const store = props.workspace;
     const menus = botCreate.menus;
@@ -12102,6 +12123,8 @@ function HappyAgentCreateTaskSurface(props: {
     purpose: HappyAgentTaskCreatePurpose;
     happyAgentOnline: () => boolean;
     providerUsage?: HappyAgentProviderUsageStore;
+    /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
+    cloudUsage?: HappyAgentCloudUsageStore | undefined;
     unavailable?: string;
     workspace: HappyAgentWorkspaceStore;
 }) {
@@ -12111,7 +12134,7 @@ function HappyAgentCreateTaskSurface(props: {
         props.workspace.get,
     );
     const taskCreate = snapshot.taskCreate;
-    const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage);
+    const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
     if (!taskCreate || taskCreate.purpose !== props.purpose) return null;
     const store = props.workspace;
     const menus = taskCreate.menus;

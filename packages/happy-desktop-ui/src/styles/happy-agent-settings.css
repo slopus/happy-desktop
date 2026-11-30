@@ -1180,7 +1180,7 @@ button.happy-agent-members__row:focus-visible {
 .happy-agent-ai-providers {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 24px;
 }
 
 /* Whose providers on the leading edge, adding one on the trailing edge. */
@@ -1191,75 +1191,14 @@ button.happy-agent-members__row:focus-visible {
     gap: 12px;
 }
 
-.happy-agent-ai-provider-sheet {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.happy-agent-ai-provider-sheet__heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 28px;
-}
-
-.happy-agent-ai-provider-sheet__meta,
-.happy-agent-ai-provider-sheet__note {
-    color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 16px;
-}
-
-.happy-agent-ai-provider-sheet__note {
-    padding-block: 12px;
-    font-size: 13px;
-    line-height: 18px;
-}
-
-.happy-agent-ai-provider-sheet__text {
+.happy-agent-ai-provider-dialogs__text {
     color: var(--text);
     font-size: 13px;
     line-height: 18px;
 }
 
-.happy-agent-ai-provider-sheet__credentials {
-    display: flex;
-    flex-direction: column;
-}
-
-/* A token owns its hairline: its line of status, and its actions under it. */
-.happy-agent-ai-provider-sheet__credential {
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding-block: 10px;
-    border-bottom: 1px solid var(--divider);
-}
-
-.happy-agent-ai-provider-sheet__credential-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-    min-height: 36px;
-    color: var(--text-secondary);
-}
-
-/* The actions start under the token's name; a ghost button's own 8px of
-   padding is taken back so its words line up with the name. */
-.happy-agent-ai-provider-sheet__credential-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-    padding-inline-start: 18px;
-}
-
-/* An action's dialog over the sheet: its note or fields, stacked. */
-.happy-agent-ai-provider-sheet__dialog {
+/* An action's dialog over the page: its note or fields, stacked. */
+.happy-agent-ai-provider-dialogs__dialog {
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -2466,4 +2405,10 @@ button.happy-agent-members__row:focus-visible {
 .happy-agent-settings__page[data-pane="categories"] > .happy-sidebar {
     flex: 1 1 auto;
     width: 100%;
+}
+
+.happy-agent-provider-connect__copy {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
 }

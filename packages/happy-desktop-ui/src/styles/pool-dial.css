@@ -1,0 +1,67 @@
+/* The pool dial: an open 270° gauge with its reading in the middle. The
+   reading is a centred flex box; the gauge is drawn behind it. */
+.happy-pool-dial {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+}
+
+.happy-pool-dial__gauge {
+    /* The gauge is artwork under the reading, filling the same square box. */
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: visible;
+}
+
+.happy-pool-dial__track {
+    stroke: var(--radio-inactive);
+}
+
+/* One value, one tone: the whole fill turns at 75% and at 90%. */
+.happy-pool-dial__fill {
+    stroke: var(--text);
+}
+
+.happy-pool-dial[data-status="warn"] .happy-pool-dial__fill {
+    stroke: var(--box-warning-text);
+}
+
+.happy-pool-dial[data-status="bad"] .happy-pool-dial__fill {
+    stroke: var(--warning-critical);
+}
+
+.happy-pool-dial__notch {
+    stroke: var(--surface);
+}
+
+.happy-pool-dial__reading {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: var(--happy-font-ui);
+    text-align: center;
+}
+
+.happy-pool-dial__value {
+    color: var(--text);
+    font-size: 22px;
+    font-variant-numeric: tabular-nums lining-nums;
+    font-weight: 600;
+    line-height: 26px;
+}
+
+.happy-pool-dial[data-size="summary"] .happy-pool-dial__value {
+    font-size: 11px;
+    line-height: 14px;
+}
+
+.happy-pool-dial__caption {
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 14px;
+    white-space: nowrap;
+}

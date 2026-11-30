@@ -137,6 +137,9 @@
 @import "./styles/delegated-agent.css";
 @import "./styles/wait-ring.css";
 @import "./styles/usage-ring.css";
+@import "./styles/pool-dial.css";
+@import "./styles/usage-history-chart.css";
+@import "./styles/cloud-pool-summary.css";
 @import "./styles/tool-call-preview.css";
 @import "./styles/context-meter.css";
 @import "./styles/conversation.css";
@@ -145,6 +148,7 @@
 @import "./styles/happy-agent-devices.css";
 @import "./styles/happy-agent-activity.css";
 @import "./styles/happy-agent-settings.css";
+@import "./styles/happy-agent-cloud-accounts.css";
 @import "./styles/mobile-access-confirmation.css";
 @import "./styles/mobile-pairing.css";
 @import "./styles/happy-agent-mobile-link.css";

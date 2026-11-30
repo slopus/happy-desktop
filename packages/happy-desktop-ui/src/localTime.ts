@@ -129,3 +129,56 @@ export function localMoment(at: number, now: number | undefined, zone: LocalTime
     ).format(at);
     return `${date} at ${time}`;
 }
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** The local wall-clock hour, minute and second of a moment. */
+function localTimeOfDay(at: number, zone: LocalTimeZone): number {
+    const parts = format(zone, {
+        hourCycle: "h23",
+        hour: "numeric",
+        minute: "numeric",
+        second: "numeric",
+    }).formatToParts(at);
+    const part = (type: string) => Number(parts.find((entry) => entry.type === type)?.value ?? 0);
+    return ((part("hour") % 24) * 3600 + part("minute") * 60 + part("second")) * 1000 + (at % 1000);
+}
+
+/** Midnight that starts the local day holding `at`, on the viewer's clock. */
+export function localDayStart(at: number, zone: LocalTimeZone = {}): number {
+    const guess = at - localTimeOfDay(at, zone);
+    // Where the clock changed since midnight, the guess is an hour off: read it again.
+    const off = localTimeOfDay(guess, zone);
+    if (off === 0) return guess;
+    return off > 12 * HOUR_MS ? guess + (DAY_MS - off) : guess - off;
+}
+
+/** Monday 00:00 of the local week holding `at`: the week every frame of days starts from. */
+export function localWeekStart(at: number, zone: LocalTimeZone = {}): number {
+    const day = localDayStart(at, zone);
+    const weekday = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(
+        format({ ...zone, locale: "en-US" }, { weekday: "short" }).format(day + 12 * HOUR_MS),
+    );
+    // Whole days back, then midday's midnight, so a clock change in between cannot shift it.
+    return localDayStart(day - weekday * DAY_MS + 12 * HOUR_MS, zone);
+}
+
+/** The start of the local day `days` after the one holding `at`. */
+export function localDayAfter(at: number, days: number, zone: LocalTimeZone = {}): number {
+    return localDayStart(localDayStart(at, zone) + days * DAY_MS + 12 * HOUR_MS, zone);
+}
+
+/** A day as a chart labels it: "Mon 30", "M 30" with less room, "M" with least. */
+export function localDayLabel(
+    at: number,
+    zone: LocalTimeZone = {},
+): { readonly long: string; readonly medium: string; readonly short: string } {
+    const day = format(zone, { day: "numeric" }).format(at);
+    const narrow = format(zone, { weekday: "narrow" }).format(at);
+    return {
+        long: `${format(zone, { weekday: "short" }).format(at)} ${day}`,
+        medium: `${narrow} ${day}`,
+        short: narrow,
+    };
+}

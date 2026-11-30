@@ -265,6 +265,8 @@ export * from "./happyAgent/happyAgentProviderSignInStore.js";
 export * from "./happyAgent/happyAgentCredentialImportStore.js";
 export * from "./happyAgent/happyAgentCloudProviders.js";
 export * from "./happyAgent/happyAgentCloudProvidersStore.js";
+export * from "./happyAgent/happyAgentCloudUsage.js";
+export * from "./happyAgent/happyAgentCloudUsageStore.js";
 export * from "./happyAgent/happyAgentProviderAddLink.js";
 export * from "./happyAgent/happyAgentComputerMonitorLink.js";
 export * from "./happyAgent/happyAgentRepositoriesStore.js";

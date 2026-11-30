@@ -1,14 +1,11 @@
 import { useSyncExternalStore } from "react";
 import {
-    type HappyAgentCloudProviderAddFlow,
-    type HappyAgentCloudProvidersSnapshot,
     type HappyAgentOnboardingComputerSnapshot,
     type HappyAgentCloudProvidersStore,
     type HappyAgentOnboardingGate,
     type HappyAgentOnboardingSnapshot,
     type HappyAgentOnboardingStore,
     type HappyAgentPaymentsStore,
-    type HappyAgentProvidersSnapshot,
     type HappyAgentProvidersStore,
     happyAgentMoneyExponent,
     type HappyAgentPluginsStore,
@@ -24,14 +21,12 @@ import {
     type CloudOnboardingComputerOs,
     type CloudOnboardingComputerRow,
     CloudOnboardingScreen,
-    type CloudOnboardingProviderDialogProvider,
-    type CloudOnboardingProviderRow,
-    type CloudOnboardingProviderWay,
     type CloudOnboardingScreenProps,
     type CloudOnboardingStep,
     type ThemeMode,
 } from "happy-desktop-ui";
 import { AppCustomProviderDialog } from "../views/AppHappyAgentSettingsView";
+import { appCloudProviderDialogProps, appCloudProviderRows } from "./appCloudProviderConnect";
 import { methodText, moneyText, PAYMENT_PRESETS } from "../views/AppPaymentsSettings";
 import { cloudOnboardingToolsDialog, cloudOnboardingToolsView } from "./AppCloudOnboardingTools";
 
@@ -69,18 +64,6 @@ export const appCloudServerCreateSteps: readonly CloudOnboardingStep[] = [
     ...SERVER_STEPS_EXPECTED.map((kind) => ({ id: kind, label: STEP_LABELS[kind], done: false })),
 ];
 
-/**
- * The credential vendors each AI row counts as its accounts: a plan and an API
- * key of the same family are one row. A custom endpoint is counted from the
- * team's own providers instead.
- */
-const ROW_VENDORS: Readonly<Record<CloudOnboardingProviderDialogProvider, readonly string[]>> = {
-    chatgpt: ["codex", "openai"],
-    claude: ["claude-code", "anthropic"],
-    xai: ["grok"],
-    bedrock: ["bedrock"],
-};
-
 const noopSubscribe = () => () => undefined;
 const noSnapshot = () => undefined;
 
@@ -96,128 +79,6 @@ function pluginsFootnote(
             ? names[0]!
             : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
     return `Connect ${list} to continue.`;
-}
-
-/** The ways this server offers to connect a provider, plan first. */
-function providerWays(
-    provider: CloudOnboardingProviderDialogProvider,
-    providers: HappyAgentCloudProvidersSnapshot,
-): readonly CloudOnboardingProviderWay[] {
-    switch (provider) {
-        case "chatgpt":
-            return providers.signIns.has("codex") ? ["plan", "key"] : ["key"];
-        case "claude":
-            return [
-                ...(providers.signIns.has("claude") ? (["plan"] as const) : []),
-                ...(providers.setupToken ? (["token"] as const) : []),
-                "key",
-            ];
-        case "xai":
-        case "bedrock":
-            return ["key"];
-    }
-}
-
-/** The store's flow for one way of one provider. */
-function providerFlow(
-    provider: CloudOnboardingProviderDialogProvider,
-    way: CloudOnboardingProviderWay,
-): HappyAgentCloudProviderAddFlow {
-    if (way === "plan")
-        return provider === "chatgpt" ? { kind: "chatgpt" } : { kind: "claude", setupToken: false };
-    if (way === "token") return { kind: "claude", setupToken: true };
-    const vendor = (
-        { chatgpt: "openai", claude: "anthropic", xai: "grok", bedrock: "bedrock" } as const
-    )[provider];
-    return { kind: "apiKey", vendor };
-}
-
-/** The provider and way an open flow is. */
-function flowProvider(flow: HappyAgentCloudProviderAddFlow): {
-    readonly provider: CloudOnboardingProviderDialogProvider;
-    readonly way: CloudOnboardingProviderWay;
-} {
-    switch (flow.kind) {
-        case "chatgpt":
-            return { provider: "chatgpt", way: "plan" };
-        case "claude":
-            return { provider: "claude", way: flow.setupToken ? "token" : "plan" };
-        case "apiKey":
-            return {
-                provider: (
-                    {
-                        openai: "chatgpt",
-                        anthropic: "claude",
-                        grok: "xai",
-                        bedrock: "bedrock",
-                    } as const
-                )[flow.vendor],
-                way: "key",
-            };
-    }
-}
-
-/**
- * Opens one provider's dialog on a way, kept where `to` says. A plan's sign-in
- * starts at once, so its code or page is there when the dialog is.
- */
-function providerOpen(
-    store: HappyAgentCloudProvidersStore,
-    provider: CloudOnboardingProviderDialogProvider,
-    way: CloudOnboardingProviderWay,
-    to: "team" | "private",
-): void {
-    store.addOpen({ flow: providerFlow(provider, way), to });
-    if (way === "plan") store.signInStart();
-}
-
-/**
- * The AI step's rows: each provider with how many of its accounts are
- * connected, the reader's own and the team's. Bedrock's keys can only be the
- * team's, so it is offered only to a reader who may add for the team.
- */
-function providerRows(
-    providers: HappyAgentCloudProvidersSnapshot | undefined,
-    store: HappyAgentCloudProvidersStore | undefined,
-    custom: HappyAgentProvidersSnapshot | undefined,
-    customCreate: (() => void) | undefined,
-): readonly CloudOnboardingProviderRow[] {
-    const connections = providers?.connections ?? [];
-    const accounts = (vendors: readonly string[]): number =>
-        connections.reduce(
-            (count, connection) =>
-                count +
-                (connection.credentials
-                    ? connection.credentials.filter((credential) =>
-                          vendors.includes(credential.vendor),
-                      ).length
-                    : connection.vendors.some((vendor) => vendors.includes(vendor))
-                      ? 1
-                      : 0),
-            0,
-        );
-    const to = providers?.teamAllowed ? "team" : "private";
-    const row = (provider: CloudOnboardingProviderDialogProvider): CloudOnboardingProviderRow => ({
-        id: provider,
-        accounts: accounts(ROW_VENDORS[provider]),
-        ...(store && providers
-            ? {
-                  onOpen: () =>
-                      providerOpen(store, provider, providerWays(provider, providers)[0]!, to),
-              }
-            : {}),
-    });
-    return [
-        row("chatgpt"),
-        row("claude"),
-        row("xai"),
-        ...(providers?.teamAllowed ? [row("bedrock")] : []),
-        {
-            id: "custom",
-            accounts: (custom?.providers ?? []).filter((provider) => provider.custom).length,
-            ...(customCreate ? { onOpen: customCreate } : {}),
-        },
-    ];
 }
 
 type ComputerGate = Extract<HappyAgentOnboardingGate, { readonly kind: "computer" }>;
@@ -549,7 +410,7 @@ export function AppCloudOnboarding(props: {
                 return {
                     view: {
                         kind: "inference",
-                        rows: providerRows(providers, providersStore, custom, customCreate),
+                        rows: appCloudProviderRows(providers, providersStore, custom, customCreate),
                         ...((flow.error ?? providers?.error?.message)
                             ? { error: flow.error ?? providers?.error?.message }
                             : {}),
@@ -764,61 +625,15 @@ export function AppCloudOnboarding(props: {
                       open,
                   })
                 : null}
-            {providersStore && providers?.add
-                ? ((add, opened) =>
-                      opened ? (
-                          <CloudOnboardingProviderDialog
-                              onAddAnother={() =>
-                                  providerOpen(
-                                      providersStore,
-                                      opened.provider,
-                                      providerWays(opened.provider, providers)[0]!,
-                                      add.to,
-                                  )
-                              }
-                              onApiKeySubmit={(secret, region) =>
-                                  providersStore.apiKeySubmit(
-                                      secret,
-                                      region ? { region } : undefined,
-                                  )
-                              }
-                              onAwsKeysSubmit={providersStore.awsKeysSubmit}
-                              onClose={providersStore.addClose}
-                              onSaveToChange={(to) =>
-                                  // A sign-in already started was asked for the other
-                                  // place: it is let go and started again for this one.
-                                  providerOpen(providersStore, opened.provider, opened.way, to)
-                              }
-                              onSetupTokenSubmit={providersStore.setupTokenSubmit}
-                              onSignInCodeSubmit={providersStore.signInCodeSubmit}
-                              onSignInStart={providersStore.signInStart}
-                              onWaySelect={(way) =>
-                                  providerOpen(providersStore, opened.provider, way, add.to)
-                              }
-                              phase={add.phase}
-                              provider={opened.provider}
-                              regionEditable={providers.teamAllowed}
-                              saveTo={add.to}
-                              saveToSwitchable={providers.privateAllowed && providers.teamAllowed}
-                              team={props.serverLabel ?? "this server"}
-                              way={opened.way}
-                              ways={providerWays(opened.provider, providers)}
-                              {...(add.signIn
-                                  ? {
-                                        signIn: {
-                                            url: add.signIn.url,
-                                            ...(add.signIn.userCode === undefined
-                                                ? {}
-                                                : { userCode: add.signIn.userCode }),
-                                        },
-                                    }
-                                  : {})}
-                              {...(add.error ? { error: add.error.message } : {})}
-                              {...(props.onExternalOpen
-                                  ? { onExternalOpen: props.onExternalOpen }
-                                  : {})}
-                          />
-                      ) : null)(providers.add, flowProvider(providers.add.flow))
+            {providersStore && providers
+                ? ((dialog) => (dialog ? <CloudOnboardingProviderDialog {...dialog} /> : null))(
+                      appCloudProviderDialogProps(
+                          providers,
+                          providersStore,
+                          props.serverLabel ?? "this server",
+                          props.onExternalOpen,
+                      ),
+                  )
                 : null}
             {computerStore && computer?.dialog === "add" ? (
                 <CloudOnboardingComputerAddDialog
