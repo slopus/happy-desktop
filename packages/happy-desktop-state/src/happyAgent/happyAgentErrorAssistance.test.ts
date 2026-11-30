@@ -227,9 +227,9 @@ describe("Chief of Staff error handoff", () => {
                 chief: { ...chief, refusal: "The workspace is being prepared." },
             }),
         ).toEqual({ kind: "refused", reason: "The workspace is being prepared." });
+        // Without a Chief of Staff, as for a team server's member, nothing is offered.
         expect(happyAgentErrorAssistanceOffer({ sessionId: source, live: true })).toEqual({
-            kind: "refused",
-            reason: "Chief of Staff is not available on this Happy Agent.",
+            kind: "none",
         });
     });
 

@@ -13,7 +13,8 @@ export interface HappyAgentErrorDiagnostic {
 /**
  * Whether one conversation's errors can be handed to the Chief of Staff.
  * `none` offers no handoff at all: the conversation is the Chief of Staff's
- * own, where the composer already reaches it.
+ * own, where the composer already reaches it, or this person has no Chief of
+ * Staff here, as a member of a team server does not.
  */
 export type HappyAgentErrorAssistanceOffer =
     | { readonly kind: "none" }
@@ -33,8 +34,7 @@ export function happyAgentErrorAssistanceOffer(source: {
         readonly refusal: string | undefined;
     };
 }): HappyAgentErrorAssistanceOffer {
-    if (!source.chief)
-        return { kind: "refused", reason: "Chief of Staff is not available on this Happy Agent." };
+    if (!source.chief) return { kind: "none" };
     if (source.chief.sessionId === source.sessionId) return { kind: "none" };
     if (!source.live)
         return {
