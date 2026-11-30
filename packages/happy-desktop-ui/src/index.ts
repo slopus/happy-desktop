@@ -572,7 +572,9 @@ export { PoolDial, type PoolDialProps, type PoolDialSize, type PoolDialStatus } 
 export { CloudPoolSummary, type CloudPoolSummaryProps } from "./CloudPoolSummary";
 export {
     UsageHistoryChart,
+    UsageHistoryLegend,
     type UsageHistoryChartProps,
+    type UsageHistoryLegendProps,
     type UsageHistoryFrame,
     type UsageHistoryPoint,
     type UsageHistoryTone,
@@ -1436,7 +1438,6 @@ export {
     happyAgentCloudPoolNow,
     happyAgentCloudPoolSentence,
     HAPPY_AGENT_CLOUD_BURN_MEANING,
-    HAPPY_AGENT_CLOUD_FORECAST_MEANING,
     happyAgentCloudUsageFrame,
     type HappyAgentCloudAccount,
     type HappyAgentCloudAccountSeries,

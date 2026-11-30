@@ -94,6 +94,7 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
             {pools.length > 0 ? (
                 <HappyAgentSettingsSection
                     description="Burn rate — how full each pool is on average over the next 7 days. Near 90% you'll run out."
+                    rows="cards"
                     title="Usage"
                 >
                     <div

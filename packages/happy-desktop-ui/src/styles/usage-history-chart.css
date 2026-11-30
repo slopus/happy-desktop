@@ -217,3 +217,69 @@
 .happy-usage-history__label[data-place="now"][data-align="end"] {
     transform: translateX(-100%);
 }
+
+/* What each line is, under the chart: a swatch drawn as its series, then its name. */
+.happy-usage-history-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 11px;
+    line-height: 16px;
+}
+
+.happy-usage-history-legend__item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+/* A 16px stroke along the swatch's middle, as the series' own line. */
+.happy-usage-history-legend__swatch {
+    box-sizing: border-box;
+    flex: none;
+    width: 16px;
+    height: 10px;
+    border-top: 1.5px solid var(--text);
+    transform: translateY(5px);
+}
+
+.happy-usage-history-legend__swatch + .happy-usage-history-legend__swatch {
+    margin-inline-start: -2px;
+}
+
+/* Used is the line over its light area. */
+.happy-usage-history-legend__swatch[data-series="used"] {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    transform: none;
+}
+
+.happy-usage-history-legend__swatch[data-series="predicted"] {
+    border-top-style: dashed;
+}
+
+.happy-usage-history-legend__swatch[data-series="burn"] {
+    border-top-width: 2px;
+}
+
+.happy-usage-history-legend__swatch[data-series="burn"][data-tone="neutral"] {
+    border-top-color: var(--text-secondary);
+}
+
+.happy-usage-history-legend__swatch[data-series="burn"][data-tone="warning"],
+.happy-usage-history-legend__swatch[data-series="warning"] {
+    border-top-color: var(--box-warning-text);
+}
+
+.happy-usage-history-legend__swatch[data-series="burn"][data-tone="critical"],
+.happy-usage-history-legend__swatch[data-series="critical"] {
+    border-top-color: var(--warning-critical);
+}
+
+.happy-usage-history-legend__swatch[data-series="warning"],
+.happy-usage-history-legend__swatch[data-series="critical"] {
+    width: 10px;
+}

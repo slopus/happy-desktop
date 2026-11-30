@@ -5,6 +5,7 @@ import {
 import { localDayAfter, localDayLabel, localWeekStart } from "../../src/localTime";
 import {
     UsageHistoryChart,
+    UsageHistoryLegend,
     type UsageHistoryFrame,
     type UsageHistoryTone,
 } from "../../src/UsageHistoryChart";
@@ -55,7 +56,6 @@ function Chart(props: {
                               point.burn === null ? [] : [{ at: point.at, value: point.burn }],
                           ),
                           value: props.burn,
-                          spanMs: 7 * DAY,
                           label: `Burn rate ${String(Math.round(props.burn))}%`,
                           explanation: "The forecast's mean over the next 7 days.",
                       },
@@ -79,7 +79,7 @@ export function UsageHistoryChartPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Used share on one 0–100 axis over a frame of weeks: observed as a solid line over a light area, the forecast as the same line dashed after now. The burn rate runs beside it up to now in its tone, ending in a dot, and a flat bracket from the dot spans the next seven days so the forecast visibly averages to it. Weeks are ruled at Monday midnight and now once; the only guides are 75% and 90%."
+            summary="Used share on one 0–100 axis over a frame of weeks: observed as a solid line over a light area, the forecast as the same line dashed after now. The burn rate runs beside it up to now in its tone, ending in a dot, and is said in the right gutter. Weeks and now are named in a band above the plot; the only guides are 75% and 90%. Its legend names each line with a swatch drawn as the line is."
             title="Usage history chart"
         >
             <Specimen
@@ -93,13 +93,19 @@ export function UsageHistoryChartPage() {
                 </div>
             </Specimen>
             <Specimen
-                detail="The same, amber: the burn rate has crossed 75%"
+                detail="The same, amber: the burn rate has crossed 75%. Under it the legend: used, predicted, the burn rate in its tone, the guides"
                 label="Tightening"
                 number="02"
                 stage="surface"
             >
-                <div style={{ width: "760px" }}>
+                <div
+                    style={{ display: "flex", flexDirection: "column", gap: "8px", width: "760px" }}
+                >
                     <Chart burn={claude.pool!.burn} series={claude.history.pool} tone="warning" />
+                    <UsageHistoryLegend
+                        burnExplanation="How full the pool is on average over the next 7 days."
+                        burnTone="warning"
+                    />
                 </div>
             </Specimen>
             <Specimen

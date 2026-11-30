@@ -260,11 +260,18 @@ it("dials the burn rate in its tone, colours the sentence by availability, and l
     expect(ui(easing, "happy-agent-cloud-pool-now")[0]!.textContent).toBe(
         "47% used now, peaks 49% today",
     );
-    // What the burn rate and the dashed line mean, said without hovering.
-    expect(ui(easing, "happy-agent-cloud-pool-legend")[0]!.textContent).toBe(
-        "Burn rate — how full this pool is on average over the next 7 days. Near 90% you'll run out." +
-            "Dashed: predicted, from your usage patterns and upcoming resets.",
-    );
+    // Each line named under the chart by a swatch drawn as it is.
+    const legend = ui(easing, "usage-history-legend")[0]!;
+    expect(
+        [...legend.querySelectorAll(".happy-usage-history-legend__item")].map(
+            (item) => item.textContent,
+        ),
+    ).toEqual([
+        "Used",
+        "Predicted (usage patterns + resets)",
+        "Burn rate (7-day average)",
+        "Warning / Runs out",
+    ]);
     // A fresh reading on every account says nothing of either.
     expect(ui(easing, "happy-agent-cloud-pool-basis")).toHaveLength(0);
     const chart = ui(easing, "usage-history-chart")[0]!;
@@ -281,6 +288,12 @@ it("dials the burn rate in its tone, colours the sentence by availability, and l
     // The burn's first hour is unknown: its line starts after it, never at zero.
     const burn = ui(chart, "usage-history-burn")[0]!.querySelector("path")!;
     expect(burn.getAttribute("d")!.startsWith("M0,")).toBe(false);
+    // It stops at now, in its dot: nothing of it runs on into the forecast.
+    const { from, to } = happyAgentCloudUsageFrame(NOW, ZONE);
+    const nowX = ((NOW - from) / (to - from)) * 1000;
+    for (const path of ui(chart, "usage-history-burn")[0]!.querySelectorAll("path"))
+        for (const [, xs] of path.getAttribute("d")!.matchAll(/[ML]([\d.]+),/gu))
+            expect(Number(xs)).toBeLessThanOrEqual(nowX + 0.01);
 
     const tight = view.$('[data-testid="tight"]').element;
     expect(ui(tight, "pool-dial")[0]!.dataset.status).toBe("warn");

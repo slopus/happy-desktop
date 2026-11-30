@@ -28,15 +28,10 @@ export interface UsageHistoryChartProps {
     readonly observed: readonly UsageHistoryPoint[];
     /** What the forecast expects to be used, from now on. */
     readonly forecast: readonly UsageHistoryPoint[];
-    /**
-     * The burn rate as it was worked out at each moment, up to now, with its
-     * value now and the span it averages the forecast over, drawn from now
-     * as a flat bracket so the forecast can be seen to average to it.
-     */
+    /** The burn rate as it was worked out at each moment, up to now, ending in its value now. */
     readonly burn?: {
         readonly points: readonly UsageHistoryPoint[];
         readonly value: number;
-        readonly spanMs: number;
         /** Said in the right gutter at its height, such as "Burn rate 62%". */
         readonly label: string;
         /** How it is worked out, behind its label. */
@@ -64,8 +59,6 @@ const GUIDES = [
     { value: 75, tone: "warning" },
     { value: 90, tone: "critical" },
 ] as const;
-/** Half the bracket's end tick, in the plot's units. */
-const BRACKET_TICK = 4;
 /** How much of the plot's width a week's label takes at its narrowest, about two and a half days of 17. */
 const LABEL_SHARE = 0.14;
 /** How much a week's label takes on a narrow chart, where it gives way to "Now" within this share before it. */
@@ -79,15 +72,13 @@ const LABEL_CLEARANCE = 12;
  * UsageHistoryChart — what a pool or an account used on one 0–100 axis, and
  * what it is expected to use: the observed share as a solid line over a light
  * area up to now, the forecast as the same line dashed after it. The burn
- * rate runs beside it in its tone up to now, ending in a dot; from the dot a
- * flat bracket spans the next seven days at the same height, so the dashed
- * forecast visibly averages to it.
+ * rate runs beside it in its tone up to now, ending in a dot.
  *
  * Weeks are ruled at their first moment and now once, named in a band above
  * the plot so no line runs through the words; the only guides are at 75% and
- * 90%, labelled in the right gutter with the burn rate beside them. Readings too far apart are left unjoined rather than drawn as
- * if read in between. The plot stretches to its container's width; its
- * strokes keep their size.
+ * 90%, labelled in the right gutter with the burn rate beside them. Readings
+ * too far apart are left unjoined rather than drawn as if read in between.
+ * The plot stretches to its container's width; its strokes keep their size.
  */
 export function UsageHistoryChart(props: UsageHistoryChartProps) {
     const { frame } = props;
@@ -98,7 +89,6 @@ export function UsageHistoryChart(props: UsageHistoryChartProps) {
     const position = (at: number) => `${String(((at - frame.from) / span) * 100)}%`;
     const observed = runs(props.observed, gap);
     const burnRuns = props.burn ? runs(props.burn.points, gap) : [];
-    const bracketEnd = props.burn ? Math.min(frame.to, frame.now + props.burn.spanMs) : 0;
     /** Labels read rightwards from their rule; a week's would run under "Now" just after it, so it gives way. */
     const covered = (at: number) => frame.now >= at && (frame.now - at) / span < LABEL_SHARE;
     /** "Now" just before a labelled week reads leftwards instead, clear of that week's label. */
@@ -222,11 +212,6 @@ export function UsageHistoryChart(props: UsageHistoryChartProps) {
                                         vectorEffect="non-scaling-stroke"
                                     />
                                 ))}
-                                <path
-                                    d={`M${String(x(frame.now))},${String(y(props.burn.value))} L${String(x(bracketEnd))},${String(y(props.burn.value))} M${String(x(bracketEnd))},${String(y(props.burn.value) - BRACKET_TICK)} L${String(x(bracketEnd))},${String(y(props.burn.value) + BRACKET_TICK)}`}
-                                    data-happy-desktop-ui="usage-history-bracket"
-                                    vectorEffect="non-scaling-stroke"
-                                />
                                 {/* A zero-length round-capped stroke: a dot that keeps its size however the plot stretches. */}
                                 <line
                                     className="happy-usage-history__dot"
@@ -283,6 +268,57 @@ export function UsageHistoryChart(props: UsageHistoryChartProps) {
                 <div className="happy-usage-history__scale" />
             </div>
         </figure>
+    );
+}
+
+export interface UsageHistoryLegendProps {
+    /** The burn rate's tone, as its line is drawn; absent where the chart draws no burn rate. */
+    readonly burnTone?: UsageHistoryTone;
+    /** How the burn rate is worked out, behind its item. */
+    readonly burnExplanation?: string;
+    readonly className?: string;
+}
+
+/**
+ * UsageHistoryLegend — what each of the chart's lines is, on one wrapping
+ * line under it: a swatch drawn as the series is, then a short name. Used,
+ * predicted, the burn rate in its tone, and the two guides.
+ */
+export function UsageHistoryLegend(props: UsageHistoryLegendProps) {
+    return (
+        <div
+            className={["happy-usage-history-legend", props.className].filter(Boolean).join(" ")}
+            data-happy-desktop-ui="usage-history-legend"
+        >
+            <span className="happy-usage-history-legend__item">
+                <span className="happy-usage-history-legend__swatch" data-series="used" />
+                Used
+            </span>
+            <span className="happy-usage-history-legend__item">
+                <span className="happy-usage-history-legend__swatch" data-series="predicted" />
+                Predicted (usage patterns + resets)
+            </span>
+            {props.burnTone ? (
+                <Tooltip label={props.burnExplanation} placement="top">
+                    <span
+                        className="happy-usage-history-legend__item"
+                        data-happy-desktop-ui="usage-history-legend-burn"
+                    >
+                        <span
+                            className="happy-usage-history-legend__swatch"
+                            data-series="burn"
+                            data-tone={props.burnTone}
+                        />
+                        Burn rate (7-day average)
+                    </span>
+                </Tooltip>
+            ) : null}
+            <span className="happy-usage-history-legend__item">
+                <span className="happy-usage-history-legend__swatch" data-series="warning" />
+                <span className="happy-usage-history-legend__swatch" data-series="critical" />
+                Warning / Runs out
+            </span>
+        </div>
     );
 }
 

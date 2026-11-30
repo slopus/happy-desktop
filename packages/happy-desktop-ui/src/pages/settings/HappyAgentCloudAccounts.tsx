@@ -20,6 +20,7 @@ import { Switch } from "../../Switch";
 import { Tooltip } from "../../Tooltip";
 import {
     UsageHistoryChart,
+    UsageHistoryLegend,
     type UsageHistoryFrame,
     type UsageHistoryTone,
 } from "../../UsageHistoryChart";
@@ -189,13 +190,9 @@ export interface HappyAgentCloudAccountsProps {
  */
 export const HAPPY_AGENT_CLOUD_BURN_LABEL = "Burn rate";
 
-/** What the burn rate means, in plain words, under the pool's chart and behind its label. */
+/** What the burn rate means, in plain words, behind its label and its legend item. */
 export const HAPPY_AGENT_CLOUD_BURN_MEANING =
     "Burn rate — how full this pool is on average over the next 7 days. Near 90% you'll run out.";
-
-/** What the dashed line is, in plain words, under the pool's chart. */
-export const HAPPY_AGENT_CLOUD_FORECAST_MEANING =
-    "Dashed: predicted, from your usage patterns and upcoming resets.";
 
 /**
  * The pool's state in one sentence, in the availability's tone: "Fine this
@@ -288,8 +285,6 @@ const FOLDED_COUNT = 5;
 const DAY = 24 * 3_600_000;
 const WEEK_DAYS = 7;
 const WEEK = WEEK_DAYS * DAY;
-/** The span the burn rate averages the forecast over. */
-const BURN_SPAN = 7 * DAY;
 /** The worker comes round every ten minutes; past this it has not for a while. */
 const STALE_MS = 30 * 60_000;
 
@@ -488,13 +483,10 @@ function PoolSummary(props: {
                         value={pool.burn}
                         zone={zone}
                     />
-                    <span
-                        className="happy-agent-cloud-accounts__legend"
-                        data-happy-desktop-ui="happy-agent-cloud-pool-legend"
-                    >
-                        <span>{HAPPY_AGENT_CLOUD_BURN_MEANING}</span>
-                        <span>{HAPPY_AGENT_CLOUD_FORECAST_MEANING}</span>
-                    </span>
+                    <UsageHistoryLegend
+                        burnExplanation={HAPPY_AGENT_CLOUD_BURN_MEANING}
+                        {...(pool.burn === null ? {} : { burnTone: TONES[tone] })}
+                    />
                 </Box>
             ) : null}
         </Box>
@@ -540,7 +532,6 @@ function ForecastChart(props: {
                               point.burn === null ? [] : [{ at: point.at, value: point.burn }],
                           ),
                           value: props.value,
-                          spanMs: BURN_SPAN,
                           label: `${HAPPY_AGENT_CLOUD_BURN_LABEL} ${percent(props.value)}`,
                           explanation: props.explanation,
                       },

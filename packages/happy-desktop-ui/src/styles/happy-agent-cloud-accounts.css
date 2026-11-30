@@ -78,15 +78,6 @@
     flex: none;
 }
 
-.happy-agent-cloud-accounts__legend {
-    /* What the burn rate and the dashed line mean, one plain line each. */
-    display: flex;
-    flex-direction: column;
-    color: var(--text-secondary);
-    font-size: 11px;
-    line-height: 16px;
-}
-
 .happy-agent-cloud-accounts__verdict {
     color: var(--text);
     font-size: 13px;
