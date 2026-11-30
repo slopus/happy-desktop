@@ -47,6 +47,11 @@ const WINDOW = { width: 1440, height: 1000 } as const;
 const handbookBefore = "# Release checklist\n\nRun the smoke test.";
 const handbookAfter =
     "# Release checklist\n\nRun the smoke test and record the result in the release notes.";
+const handbookComparison = { before: handbookBefore, after: handbookAfter };
+const handbookPreviewFixture = {
+    get: () => handbookComparison,
+    subscribe: () => noop,
+};
 const handbookRender = JSON.stringify({
     genui: 1,
     root: "review",
@@ -515,7 +520,7 @@ export function GenUiArtifactDesktopPage() {
                         }}
                         actionsSupported={new Set(["handbook_apply"])}
                         handbook={{
-                            preview: async () => ({ before: handbookBefore, after: handbookAfter }),
+                            preview: () => handbookPreviewFixture,
                             apply: async () => {},
                         }}
                     />

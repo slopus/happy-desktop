@@ -48,8 +48,7 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
     );
     const rowInstalled = (plugin: HappyAgentPlugin) =>
         plugin.installed ?? installedIds.has(plugin.id);
-    const experimental = (plugin: HappyAgentPlugin) =>
-        plugin.experimental === true || (plugin.kind === "feature" && !rowInstalled(plugin));
+    const experimental = (plugin: HappyAgentPlugin) => plugin.experimental === true;
     const groups = [
         { title: "Available", plugins: snapshot.plugins.filter((plugin) => !experimental(plugin)) },
         { title: "Experimental", plugins: snapshot.plugins.filter(experimental) },

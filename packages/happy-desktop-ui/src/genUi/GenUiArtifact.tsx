@@ -1,5 +1,9 @@
-import { useState } from "react";
-import type { HappyAgentGenUiActionResult, HappyAgentGenUiSource } from "happy-desktop-state";
+import { useState, useSyncExternalStore } from "react";
+import type {
+    HappyAgentGenUiActionResult,
+    HappyAgentGenUiHandbookPreview,
+    HappyAgentGenUiSource,
+} from "happy-desktop-state";
 import { WindowOverlay } from "../WindowOverlay";
 import { HandbookComparison } from "../pages/handbook/HandbookComparison";
 import {
@@ -37,10 +41,7 @@ export interface GenUiPluginHost {
 }
 
 export interface GenUiHandbookHost {
-    preview(
-        approval: GenUiHandbookApproval,
-        base: number | null,
-    ): Promise<{ readonly before: string; readonly after: string }>;
+    preview(approval: GenUiHandbookApproval, base: number | null): HappyAgentGenUiHandbookPreview;
     apply(source: HappyAgentGenUiSource, element: string, title: string): Promise<void>;
 }
 
@@ -59,6 +60,10 @@ function handbookApproval(node: GenUiRenderNode | undefined): GenUiHandbookAppro
 /* An address that never loads: a picture the version does not hold shows the
    failed placeholder rather than asking the app's own origin for the path. */
 const MISSING_FILE = "data:,";
+const NO_HANDBOOK_PREVIEW: HappyAgentGenUiHandbookPreview = {
+    get: () => undefined,
+    subscribe: () => () => undefined,
+};
 
 /* What only the agent that wrote a version can be sent; without one they never run. */
 const ORIGIN_BOUND: ReadonlySet<GenUiActionType> = new Set([
@@ -110,16 +115,17 @@ export function GenUiArtifact(props: {
     const document = genUiRenderParseText(props.render);
     const [form, setForm] = useState<GenUiSecretFormOpen | null>(null);
     const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
-    const [preview, setPreview] = useState<{
-        readonly key: string;
-        readonly before: string;
-        readonly after: string;
-    }>();
     const { source, secrets, clusterSecrets, plugins, handbook } = props;
     const approval = source?.origin && handbook ? handbookApproval(document.root) : undefined;
     const base = source?.reviewedBaseRevision;
-    const previewKey =
-        approval && base !== undefined ? `${approval.itemId}:${approval.seq}:${base}` : undefined;
+    const previewStore =
+        (approval && base !== undefined ? handbook?.preview(approval, base) : undefined) ??
+        NO_HANDBOOK_PREVIEW;
+    const preview = useSyncExternalStore(
+        previewStore.subscribe,
+        previewStore.get,
+        previewStore.get,
+    );
     const results = source && props.results?.(source);
     const supported =
         props.actionsSupported &&
@@ -151,7 +157,8 @@ export function GenUiArtifact(props: {
         });
     const act = (elementKey: string, action: GenUiAction) => {
         if (action.type === "handbook_apply") {
-            if (!source?.origin || !handbook) return;
+            if (!source?.origin || !handbook)
+                return Promise.reject(new Error("This approval is unavailable."));
             return handbook.apply(source, elementKey, action.handbook.title);
         }
         if (action.type === "secret") {
@@ -214,7 +221,7 @@ export function GenUiArtifact(props: {
                 {...(results ? { results } : {})}
                 settled={settled}
                 handbookPreview={
-                    preview && preview.key === previewKey ? (
+                    preview ? (
                         <HandbookComparison
                             comparison={{
                                 kind: "ready",
@@ -225,30 +232,6 @@ export function GenUiArtifact(props: {
                     ) : undefined
                 }
             />
-            {approval &&
-            handbook &&
-            base !== undefined &&
-            previewKey !== undefined &&
-            preview?.key !== previewKey ? (
-                <span
-                    hidden
-                    ref={(element) => {
-                        if (!element) return;
-                        let mounted = true;
-                        void handbook.preview(approval, base).then(
-                            (text) => {
-                                if (mounted) setPreview({ key: previewKey, ...text });
-                            },
-                            () => {
-                                /* Keep the server's fallback preview. */
-                            },
-                        );
-                        return () => {
-                            mounted = false;
-                        };
-                    }}
-                />
-            ) : null}
             {form ? (
                 <WindowOverlay>
                     <GenUiSecretFormView open={form} />

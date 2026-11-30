@@ -3,7 +3,6 @@ import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { HandbookComparison } from "./HandbookComparison";
 import { Modal } from "../../Modal";
-import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
 import {
     HandbookFaces,

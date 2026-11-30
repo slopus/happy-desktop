@@ -3,9 +3,7 @@ import { Button } from "../Button";
 import { CodeBlock } from "../CodeBlock";
 import { CopyButton } from "../CopyButton";
 import { Lightbox } from "../Lightbox";
-import { MessageSettingsLinksContext } from "../MessageMarkdown";
 import { ModalOverlay } from "../ModalOverlay";
-import { messageSettingsPageFromHref } from "../messageReferences";
 import { thumbhashDataUrl } from "../thumbhashDataUrl";
 import { genUiGridExtents, genUiGridTemplate, type GenUiGridExtents } from "./genUiGridColumns";
 import { GenUiIcon } from "./GenUiIcon";
@@ -86,7 +84,6 @@ const ALL_ACTIONS: ReadonlySet<GenUiActionType> = new Set([
     "secret",
     "cluster_secret",
     "plugin",
-    "handbook_apply",
 ]);
 
 type Host = {

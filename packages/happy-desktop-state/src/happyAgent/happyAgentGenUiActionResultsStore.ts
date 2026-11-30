@@ -26,6 +26,12 @@ import {
 /** This window's submissions in flight with no echo to show them, and its refusals. */
 export type HappyAgentGenUiLocalResults = ReadonlyMap<string, Result>;
 
+/** One immutable draft/base comparison, read when its card is shown. */
+export interface HappyAgentGenUiHandbookPreview {
+    get(): HappyAgentHandbookComparison | undefined;
+    subscribe(listener: () => void): () => void;
+}
+
 /**
  * An element's state, by element key, for one artifact version: the newest by
  * `at` of the actions the loaded messages of its origin conversation tell
@@ -73,7 +79,7 @@ export interface HappyAgentGenUiActionResultsStore {
         itemId: HappyAgentHandbookItemId,
         seq: number,
         base: number | null,
-    ): Promise<HappyAgentHandbookComparison>;
+    ): HappyAgentGenUiHandbookPreview;
     handbookApply(source: HappyAgentGenUiSource, element: string, title: string): Promise<void>;
     [Symbol.dispose](): void;
 }
@@ -122,6 +128,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
     const store = createStore<HappyAgentGenUiLocalResults>()(() => new Map());
     const idCreate = cuid2Create(now);
     const watches = new Map<string, Watch>();
+    const handbookPreviews = new Map<string, HappyAgentGenUiHandbookPreview>();
     const pages = new Map<string, number>();
     const unanswered = new Map<string, Submission>();
     let unfollow: (() => void) | undefined;
@@ -314,13 +321,43 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
                 throw error;
             }
         },
-        async handbookPreview(itemId, seq, base) {
-            return handbookComparisonRead(
-                deps.request,
-                itemId,
-                base === null ? { seq: 0 } : { revision: base },
-                { seq },
-            );
+        handbookPreview(itemId, seq, base) {
+            const key = JSON.stringify([itemId, seq, base]);
+            const held = handbookPreviews.get(key);
+            if (held) return held;
+            let reading = false;
+            let comparison: HappyAgentHandbookComparison | undefined;
+            const listeners = new Set<() => void>();
+            const preview: HappyAgentGenUiHandbookPreview = {
+                get: () => comparison,
+                subscribe(listener) {
+                    listeners.add(listener);
+                    if (!disposed && !reading && comparison === undefined) {
+                        reading = true;
+                        void handbookComparisonRead(
+                            deps.request,
+                            itemId,
+                            base === null ? { seq: 0 } : { revision: base },
+                            { seq },
+                        ).then(
+                            (value) => {
+                                if (disposed) return;
+                                comparison = value;
+                                for (const notify of listeners) notify();
+                            },
+                            () => {
+                                // The card already carries a fallback preview.
+                                reading = false;
+                            },
+                        );
+                    }
+                    return () => {
+                        listeners.delete(listener);
+                    };
+                },
+            };
+            handbookPreviews.set(key, preview);
+            return preview;
         },
         async handbookApply(source, element, title) {
             if (disposed || !source.origin) throw new UserError("This approval is unavailable.");
@@ -353,6 +390,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
         },
         [Symbol.dispose]() {
             disposed = true;
+            handbookPreviews.clear();
             for (const [key, watch] of watches) watchEnd(key, watch);
         },
     };

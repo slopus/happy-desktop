@@ -131,6 +131,7 @@ const retired: HappyAgentPluginInstallation = {
 const pipelines: HappyAgentPlugin = {
     id: "pipelines",
     kind: "feature",
+    experimental: true,
     name: "Pipelines",
     description: "Pipelines in the sidebar, and the tools agents use to build and run them.",
     version: "1.0.0",
@@ -517,7 +518,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="After uninstalling Pipelines: the feature appears under Experimental, with Install available to any member."
+                detail="Pipelines stays under Experimental after uninstalling it. Any member can install it again."
                 label="Catalog, feature uninstalled"
                 number="12"
                 screen="12-catalog-feature-uninstalled-1100x760"
