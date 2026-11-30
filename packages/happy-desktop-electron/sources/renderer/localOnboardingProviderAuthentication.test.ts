@@ -318,7 +318,8 @@ it("asks for the install, not a sign-in, when an assistant that is not here fail
     });
     const claude = cardFind(screenRender(view as LocalOnboardingView), "Claude Code");
     // Claude's row opens its dialog; the row itself never shows a command.
-    expect(rowLine(claude)).toBe("Your Claude plan, or an Anthropic API key");
+    // Keys need the accounts API, which this Happy Agent does not report.
+    expect(rowLine(claude)).toBe("Your Claude plan");
     expect(claude?.textContent).not.toContain("curl");
     expect(claude?.textContent).not.toContain("claude auth login");
 });
@@ -429,7 +430,7 @@ it.each(["error", "invalid"] as const)(
 
         // The words above the rows hold still: the rows say how each went.
         expect(root.textContent).toContain("Connect your AI");
-        expect(root.textContent).toContain("Use a plan you already pay for, or an API key.");
+        expect(root.textContent).toContain("Use a plan you already pay for.");
         // A failed CLI still offers connecting, on its row, never as a command to run.
         const claude = cardFind(root, "Claude Code");
         expect(rowLine(claude)).toBe("Couldn't verify. Sign in again.");

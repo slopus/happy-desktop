@@ -75,10 +75,7 @@ interface AccountAdding {
 
 /** Why an account was not added, as the dialog says it. */
 function accountAddErrorMessage(error: unknown): string {
-    if (error instanceof HappyAgentApiError)
-        return error.status === 404
-            ? "This version of Happy Agent can't add another account yet. Update Happy, then try again."
-            : error.message;
+    if (error instanceof HappyAgentApiError) return error.message;
     // `fetch` itself refusing is the connection to Happy Agent.
     if (error instanceof TypeError) return "Happy couldn't reach Happy Agent. Try again.";
     return errorMessage(error) || "Happy couldn't add that account. Try again.";
@@ -137,6 +134,11 @@ export interface LocalOnboardingViewSnapshot {
     readonly claudeToken?: LocalOnboardingClaudeToken;
     /** One more account being added through Happy Agent; absent until one is. */
     readonly accountAdd?: LocalOnboardingAccountAdd;
+    /**
+     * Whether this Happy Agent can add accounts of its own (`POST /v0/providers`),
+     * as its health says, read once per connection. Absent until read.
+     */
+    readonly providerAccounts?: boolean;
 }
 
 export interface LocalOnboardingStore {
@@ -294,6 +296,8 @@ export function localOnboardingStoreCreate(
     const signInRequested = new Set<LocalProviderCliId>();
     /** Installs this window asked for: connecting goes on into the sign-in once one is done. */
     const installRequested = new Set<LocalProviderCliId>();
+    /** The runtime connection whose account support has been asked. */
+    let providerAccountsReadFor: number | undefined;
     /** The account being added, until it is done, fails, or its dialog closes. */
     let accountAdding: AccountAdding | undefined;
     /** An account added with a Claude token, until its check passes or its dialog closes. */
@@ -1071,6 +1075,42 @@ export function localOnboardingStoreCreate(
         providerClisPollSynchronize();
     }
 
+    /**
+     * Asks Happy Agent once per connection whether it can add accounts of its
+     * own. One that cannot keeps API keys, Bedrock and "Add another" off the
+     * screen; a newer Happy Agent is a new connection, and brings them back.
+     */
+    function providerAccountsSynchronize() {
+        const runtime = snapshot.runtime;
+        if (
+            runtime?.phase !== "ready" ||
+            runtime.mode !== "local" ||
+            !providerAuthenticationLive() ||
+            providerAccountsReadFor === runtime.connectionId
+        )
+            return;
+        const connectionId = runtime.connectionId;
+        providerAccountsReadFor = connectionId;
+        const client = new HappyAgentClient({
+            endpoint: runtime.activeTarget.happyAgentHttpUrl,
+            token: "happy-local-capability",
+        });
+        void Promise.resolve()
+            .then(() =>
+                client.getHealth({ signal: AbortSignal.timeout(providerDiscoveryTimeoutMs) }),
+            )
+            .then(
+                (health) => health.capabilities?.providerAccounts === true,
+                () => false,
+            )
+            .then((providerAccounts) => {
+                if (snapshot.runtime?.phase !== "ready") return;
+                if (snapshot.runtime.connectionId !== connectionId) return;
+                if (snapshot.providerAccounts !== providerAccounts)
+                    publish({ ...snapshot, providerAccounts });
+            });
+    }
+
     /** Reads every assistant once per connection, as Subscriptions opens. */
     function providerClisSynchronize() {
         const runtime = snapshot.runtime;
@@ -1144,6 +1184,7 @@ export function localOnboardingStoreCreate(
     function providerAuthenticationSynchronize() {
         const live = providerAuthenticationLive();
         providerClisSynchronize();
+        providerAccountsSynchronize();
         if (!live) {
             providerRecheckStop();
             accountAddingEnd(true);
@@ -1256,6 +1297,13 @@ export function localOnboardingStoreCreate(
     ) {
         if (accountAdding !== adding) return;
         accountAddingEnd(true);
+        // The route missing means this Happy Agent cannot add accounts at
+        // all, whatever it said: the ways that need it leave the screen.
+        if (error instanceof HappyAgentApiError && error.status === 404) {
+            const { accountAdd: _gone, ...rest } = snapshot;
+            publish({ ...rest, providerAccounts: false });
+            return;
+        }
         accountAddPublish({ error: accountAddErrorMessage(error), phase: "failed", type });
     }
 
@@ -1661,6 +1709,7 @@ export function localOnboardingView(
                 ),
                 ...(snapshot.claudeToken ? { claudeToken: snapshot.claudeToken } : {}),
                 ...(snapshot.accountAdd ? { accountAdd: snapshot.accountAdd } : {}),
+                accountsAddable: snapshot.providerAccounts === true,
                 custom: customProject(snapshot),
                 kind: "provider-authentication",
                 installShell: onboarding.installShell ?? rendererInstallShell(),

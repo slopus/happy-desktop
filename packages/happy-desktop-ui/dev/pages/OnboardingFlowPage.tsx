@@ -528,6 +528,11 @@ const screens: readonly {
         render: () => onboarding(mixedSubscriptions),
     },
     {
+        id: "subscriptions-mixed-accounts",
+        label: "Subscriptions · every card state, on a Happy Agent with accounts: keys and Add another",
+        render: () => onboarding({ ...mixedSubscriptions, accountsAddable: true }),
+    },
+    {
         appearance: "light",
         id: "subscriptions-mixed-light",
         label: "Subscriptions · every card state, light appearance",

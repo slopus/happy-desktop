@@ -38,6 +38,11 @@ export interface LocalOnboardingAiProps {
     readonly custom?: LocalOnboardingCustom;
     readonly claudeToken?: LocalOnboardingClaudeToken;
     readonly accountAdd?: LocalOnboardingAccountAdd;
+    /**
+     * Happy Agent can add accounts of its own. Without it a provider offers
+     * only its program's own sign-in, once, and Bedrock is not listed.
+     */
+    readonly accountsAddable?: boolean;
     /** The one prompt the custom setup's dialog offers to paste into a coding agent. */
     readonly prompt: string;
     /** A dialog open with the page, for the Blueprint. */
@@ -93,6 +98,14 @@ const OFFER: Readonly<Partial<Record<CloudOnboardingProviderDialogProvider, stri
     xai: "Your Grok plan, or an xAI API key",
 };
 
+/** What a row offers where Happy Agent cannot add accounts of its own: no API keys. */
+const OFFER_PROGRAM: Readonly<Record<CloudOnboardingProviderDialogProvider, string>> = {
+    chatgpt: "Your ChatGPT plan",
+    claude: "Your Claude plan",
+    xai: "Your Grok plan",
+    bedrock: "AWS keys, set up by your coding agent",
+};
+
 const ROWS: readonly CloudOnboardingProviderDialogProvider[] = [
     "chatgpt",
     "claude",
@@ -140,10 +153,19 @@ interface DialogState {
  * set up by the coding agent already on the machine, from one prompt.
  */
 export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
-    const [open, openSet] = useState<LocalOnboardingAiDialog | undefined>(props.initialDialog);
+    const addable = props.accountsAddable === true;
+    // Without Happy Agent's own accounts a key cannot be added here, and
+    // Bedrock, which is only ever keys, is set up by the coding agent instead.
+    const ways = (provider: CloudOnboardingProviderDialogProvider) =>
+        addable ? WAYS[provider] : WAYS[provider].filter((each) => each !== "key");
+    const dialogFor = (id: LocalOnboardingAiDialog): LocalOnboardingAiDialog =>
+        id !== "custom" && ways(id).length === 0 ? "custom" : id;
+    const [open, openSet] = useState<LocalOnboardingAiDialog | undefined>(
+        props.initialDialog && dialogFor(props.initialDialog),
+    );
     const [way, waySet] = useState<CloudOnboardingProviderWay>(
         props.initialDialog && props.initialDialog !== "custom"
-            ? WAYS[props.initialDialog][0]!
+            ? (ways(props.initialDialog)[0] ?? "plan")
             : "plan",
     );
     const [attempt, attemptSet] = useState<Attempt | undefined>(undefined);
@@ -168,8 +190,9 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
     };
     const dialogOpen = (id: LocalOnboardingAiDialog) => {
         reset();
-        openSet(id);
-        if (id !== "custom") waySet(WAYS[id][0]!);
+        const shown = dialogFor(id);
+        openSet(shown);
+        if (shown !== "custom") waySet(ways(shown)[0]!);
     };
     const close = () => {
         if (open !== undefined && open !== "custom" && attempt === "program") {
@@ -197,11 +220,15 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
                           ? programOffer(own, PROGRAM[provider]!.name)
                           : added.some((account) => account.authentication === "error")
                             ? "Couldn't verify. Open to add it again."
-                            : undefined) ?? OFFER[provider]);
+                            : undefined) ?? (addable ? OFFER[provider] : OFFER_PROGRAM[provider]));
+            // Another account needs Happy Agent's own accounts; without them
+            // a row opens only while its program's sign-in is still to do,
+            // or, for Bedrock, the coding agent's setup.
+            const opens = addable || count === 0 || first(provider) || !PROGRAM[provider];
             return {
                 id: provider,
                 accounts: count,
-                onOpen: () => dialogOpen(provider),
+                ...(opens ? { onOpen: () => dialogOpen(provider) } : {}),
                 ...(offer ? { offer } : {}),
             };
         }),
@@ -282,7 +309,7 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
         return (
             <CloudOnboardingProviderDialog
                 {...state}
-                onAddAnother={reset}
+                {...(addable ? { onAddAnother: reset } : {})}
                 onApiKeySubmit={(secret, region) => {
                     refusalSet(undefined);
                     const key = secret.trim();
@@ -340,7 +367,7 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
                 saveToSwitchable={false}
                 team=""
                 way={way}
-                ways={WAYS[provider]}
+                ways={ways(provider)}
             />
         );
     })();

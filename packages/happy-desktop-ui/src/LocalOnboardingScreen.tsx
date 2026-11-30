@@ -195,6 +195,12 @@ export type LocalOnboardingView =
           readonly claudeToken?: LocalOnboardingClaudeToken;
           /** An account being added from a provider's dialog. */
           readonly accountAdd?: LocalOnboardingAccountAdd;
+          /**
+           * This Happy Agent can add accounts of its own: API keys, Bedrock,
+           * and another account beside a program's sign-in. Without it only
+           * the programs' own sign-ins and the custom setup are offered.
+           */
+          readonly accountsAddable?: boolean;
       }
     | {
           /**
@@ -430,6 +436,8 @@ const SETUP_COPY = "One-time download for this machine.";
  */
 const AI_TITLE = "Connect your AI";
 const AI_COPY = "Use a plan you already pay for, or an API key.";
+/** The same words on a Happy Agent that cannot add keys yet. */
+const AI_COPY_PLANS = "Use a plan you already pay for.";
 
 function machineSetupProject(view: LocalOnboardingView): MachineSetupProjection | undefined {
     if (view.kind === "agent-setup")
@@ -558,7 +566,10 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                     // top, the rows hanging under them.
                     className:
                         "happy-local-onboarding__ai happy-cloud-onboarding happy-cloud-onboarding--wide",
-                    copy: AI_COPY,
+                    copy:
+                        view.kind === "provider-authentication" && view.accountsAddable === true
+                            ? AI_COPY
+                            : AI_COPY_PLANS,
                     "data-testid": "local-onboarding-screen",
                     placement: "top",
                     title: AI_TITLE,
@@ -578,6 +589,9 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                 {...(view.kind === "provider-authentication" && view.accountAdd
                     ? { accountAdd: view.accountAdd }
                     : {})}
+                accountsAddable={
+                    view.kind === "provider-authentication" && view.accountsAddable === true
+                }
                 prompt={AGENT_PROMPT}
                 {...(props.onAssistantSignIn ? { onSignIn: props.onAssistantSignIn } : {})}
                 {...(props.onAssistantInstall ? { onInstall: props.onAssistantInstall } : {})}
