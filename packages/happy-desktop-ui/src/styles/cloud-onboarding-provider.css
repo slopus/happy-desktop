@@ -420,3 +420,35 @@
     font-weight: 500;
     line-height: 18px;
 }
+
+/* ---- Local setup's custom dialog -------------------------------------------- */
+
+/* What is configured on this computer, one line each: its name, then its check. */
+.happy-local-ai__providers {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.happy-local-ai__provider {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.happy-local-ai__provider-name {
+    overflow: hidden;
+    min-width: 0;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A prompt is named in words, not shown as code: its text goes to the clipboard. */
+.happy-local-ai__prompt-label {
+    font-family: var(--happy-font-ui);
+    font-weight: 600;
+}

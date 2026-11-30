@@ -436,7 +436,7 @@ export function SetupAssistants(props: SetupAssistantsProps) {
  * names and environment variables between backticks, which are set as code.
  * An unmatched backtick is left as it is.
  */
-function SetupAssistantsReason(props: { readonly text: string }) {
+export function SetupAssistantsReason(props: { readonly text: string }) {
     const parts = props.text.split(/`([^`\n]+)`/);
     return (
         <>

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { type AssistantMarkName } from "./AssistantMark";
 import {
     desktopMobileSetupPage,
@@ -7,17 +6,10 @@ import {
     type DesktopMobilePairingOptions,
     type DesktopMobileSetupStep,
 } from "./DesktopMobileSetup";
-import { ClaudeSetupTokenDialog } from "./ClaudeSetupTokenDialog";
 import { OnboardingHelp } from "./OnboardingHelp";
 import { OnboardingNode, type OnboardingNodeIdentity } from "./OnboardingNode";
 import { OnboardingSteps, type OnboardingStage } from "./OnboardingSteps";
-import {
-    SetupAssistants,
-    type SetupAssistantAction,
-    type SetupAssistantEntry,
-    type SetupAssistantsAside,
-    type SetupAssistantsProvider,
-} from "./SetupAssistants";
+import { LocalOnboardingAi } from "./LocalOnboardingAi";
 import { SetupPage, type SetupPageProgress, type SetupPageStatus } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
 import { windowsSandboxSetupPage, type WindowsSandboxSetupState } from "./WindowsSandboxSetup";
@@ -200,9 +192,9 @@ export type LocalOnboardingView =
 
 export interface LocalOnboardingScreenProps {
     readonly showSteps?: boolean;
-    /** Opens the custom column's prompts with the page, for the Blueprint. */
+    /** Opens the custom setup's dialog with the page, for the Blueprint. */
     readonly agentPromptsOpen?: boolean;
-    /** Opens the Claude setup token dialog with the page, for the Blueprint. */
+    /** Opens Claude's dialog with the page, for the Blueprint. */
     readonly claudeDialogOpen?: boolean;
     readonly appearance: ThemeMode;
     readonly view: LocalOnboardingView;
@@ -370,114 +362,6 @@ export function localOnboardingInstallCommand(
     return ASSISTANTS[assistant].install[shell];
 }
 
-/** What a Subscriptions card can ask the host to do. */
-interface AssistantCardHandlers {
-    readonly onCommandCopy?: (copy: LocalOnboardingCommandCopy) => void;
-    readonly onSignIn?: (assistant: LocalOnboardingAssistantId) => void;
-    readonly onInstall?: (assistant: LocalOnboardingAssistantId) => void;
-    readonly onCancel?: (assistant: LocalOnboardingAssistantId) => void;
-    readonly onExternalOpen?: (url: string) => void;
-    /** Opens the Claude setup token dialog. */
-    readonly onClaudeConnect?: () => void;
-}
-
-/**
- * Connected, or still being checked: the card asks for nothing. A card being
- * checked holds its button's place empty, and the answer fades in there.
- */
-function assistantSettledAction(
-    assistant: LocalOnboardingAssistant,
-): SetupAssistantAction | undefined {
-    if (assistant.authentication === "valid") return { kind: "done", label: "Connected" };
-    if (assistant.authentication === "checking") return { kind: "pending" };
-    return undefined;
-}
-
-/**
- * Every card is one button: Claude opens the dialog that explains its setup
- * token, and Codex and Grok install and sign in through Happy Agent with the
- * vendor's own page. The button is the card's status as well as its action:
- * what it says is where the assistant stands, and a connected one keeps its
- * place, so the row never loses a member. A card never sends anyone to a
- * terminal: there are no commands to copy.
- */
-function assistantConnectProject(
-    assistant: LocalOnboardingAssistant,
-    handlers: AssistantCardHandlers,
-): SetupAssistantAction {
-    const { onSignIn, onInstall, onCancel, onClaudeConnect } = handlers;
-    const retry = assistant.authentication === "error";
-    const settled = assistantSettledAction(assistant);
-    if (settled) return settled;
-    if (assistant.id === "claude")
-        return {
-            kind: "button",
-            label: retry ? "Connect again" : "Connect",
-            ...(onClaudeConnect ? { onSelect: onClaudeConnect } : {}),
-        };
-    const id = assistant.id;
-    const connect = assistant.connect;
-    const operation = connect.operation;
-    if (operation?.status === "running")
-        return {
-            busy: true,
-            kind: "button",
-            label: operation.kind === "install" ? "Installing" : "Opening",
-        };
-    if (operation?.status === "waiting")
-        return {
-            kind: "waiting",
-            label: "In your browser",
-            onCancel: () => onCancel?.(id),
-            onOpen: () => handlers.onExternalOpen?.(operation.url),
-            ...(operation.userCode === undefined ? {} : { userCode: operation.userCode }),
-        };
-    if (!connect.installed)
-        return {
-            kind: "button",
-            label: operation?.status === "failed" ? "Try again" : "Install",
-            // One Happy Agent cannot install keeps its button, not offered.
-            ...(onInstall && connect.installable ? { onSelect: () => onInstall(id) } : {}),
-        };
-    return {
-        kind: "button",
-        label: operation?.status === "failed" ? "Try again" : retry ? "Sign in again" : "Sign in",
-        ...(onSignIn ? { onSelect: () => onSignIn(id) } : {}),
-    };
-}
-
-/** The card's button, with why its check failed under it when the check said. */
-function assistantActionProject(
-    assistant: LocalOnboardingAssistant,
-    handlers: AssistantCardHandlers,
-): SetupAssistantAction {
-    const action = assistantConnectProject(assistant, handlers);
-    return action.kind === "button" && assistant.authentication === "error" && assistant.message
-        ? { ...action, note: assistant.message }
-        : action;
-}
-
-function assistantAuthenticationEntry(
-    assistant: LocalOnboardingAssistant,
-    handlers: AssistantCardHandlers,
-): SetupAssistantEntry {
-    const vendor = ASSISTANTS[assistant.id];
-    return {
-        action: assistantActionProject(assistant, handlers),
-        id: assistant.id,
-        mark: vendor.mark,
-        name: vendor.name,
-        status:
-            assistant.authentication === "valid"
-                ? "found"
-                : assistant.authentication === "invalid" || assistant.authentication === "error"
-                  ? "signed-out"
-                  : assistant.authentication === "unavailable"
-                    ? "missing"
-                    : "checking",
-    };
-}
-
 const HAPPY_DOCS = "~/.happy/docs";
 
 /**
@@ -497,142 +381,33 @@ const AGENT_PROMPTS = [
     },
 ] as const;
 
-/**
- * Model access set up some other way, as one quiet line under the three
- * cards rather than a card of its own: the prompts for the coding agent
- * already on the machine. Each configured provider says how its own check
- * went in its row above this line, so the line says nothing of them. Access
- * that is configured but failed its check gets the same prompts: a base URL
- * or proxy the daemon could not reach is fixed the same way it is set up.
- * While it is still being checked the line is held empty.
- */
-function customAside(
-    custom: LocalOnboardingCustom,
-    promptsOpen = false,
-    onCommandCopy?: (copy: LocalOnboardingCommandCopy) => void,
-): SetupAssistantsAside {
-    const prompts = (label: string): Extract<SetupAssistantAction, { kind: "prompts" }> => ({
-        ...(promptsOpen ? { defaultOpen: true } : {}),
-        kind: "prompts",
-        label,
-        ...(onCommandCopy
-            ? { onCopy: () => onCommandCopy({ assistant: "custom", kind: "agent-prompt" }) }
-            : {}),
-        prompts: AGENT_PROMPTS,
-        title: "Paste one into the coding agent you already use",
-    });
-    // The line is held, empty, while anything is checked, so nothing above it moves.
-    if (custom.authentication === "invalid")
-        return { action: prompts("Use an API key or another provider") };
-    if (custom.providers.length === 0)
-        return custom.authentication === "error"
-            ? {
-                  action: prompts("Fix with your agent"),
-                  detail: custom.message ?? "Couldn't verify your custom setup.",
-              }
-            : {};
-    // One that works is enough to go on; one that does not still has its fix.
-    return custom.authentication === "error" ||
-        custom.providers.some((provider) => provider.authentication === "error")
-        ? { action: prompts("Fix with your agent") }
-        : {};
-}
-
-/** Each configured provider as its own row: its name, then what its check found. */
-function customProvidersProject(custom: LocalOnboardingCustom): readonly SetupAssistantsProvider[] {
-    return custom.providers.map((provider) => {
-        switch (provider.authentication) {
-            case "checking":
-                return {
-                    detail: `Checking ${provider.kind}…`,
-                    id: provider.id,
-                    name: provider.name,
-                    status: "checking",
-                };
-            case "valid":
-                return { detail: "Ready", id: provider.id, name: provider.name, status: "found" };
-            case "error":
-                return {
-                    detail: provider.message ?? "Couldn't verify",
-                    id: provider.id,
-                    name: provider.name,
-                    status: "failed",
-                };
-        }
-    });
-}
-
-/** The row shown before authentication resolves: the cards, their buttons held. */
-const CHECKING_ASSISTANTS: readonly SetupAssistantEntry[] = Object.entries(ASSISTANTS).map(
-    ([id, assistant]): SetupAssistantEntry => ({
-        action: { kind: "pending" },
-        id,
-        mark: assistant.mark,
-        name: assistant.name,
-        status: "checking",
-    }),
-);
-
 interface MachineSetupProjection {
-    readonly assistants?: readonly SetupAssistantEntry[];
-    readonly aside?: SetupAssistantsAside;
-    readonly providers?: readonly SetupAssistantsProvider[];
     readonly copy?: string;
-    /** Whether anything found on this machine can actually be used to work. */
-    readonly hasValidAuthentication: boolean;
     readonly status?: SetupPageStatus;
     readonly title: string;
 }
 
 const SETUP_COPY = "One-time download for this machine.";
 /**
- * Subscriptions says one thing from the moment it opens: the cards are where
- * it stands, so the words above them never change while checks come back.
+ * Connect your AI says one thing from the moment it opens, in Happy Cloud's
+ * words: the rows are where it stands, so the words above them never change
+ * while checks come back.
  */
-const SUBSCRIPTIONS_TITLE = "Connect your AI";
-const SUBSCRIPTIONS_COPY = "Sign in to one you already use to get started. You can add more later.";
+const AI_TITLE = "Connect your AI";
+const AI_COPY = "Use a plan you already pay for, or an API key.";
 
-function machineSetupProject(
-    view: LocalOnboardingView,
-    promptsOpen: boolean,
-    handlers: AssistantCardHandlers,
-): MachineSetupProjection | undefined {
+function machineSetupProject(view: LocalOnboardingView): MachineSetupProjection | undefined {
     if (view.kind === "agent-setup")
         return {
             copy: SETUP_COPY,
-            hasValidAuthentication: false,
             status: agentSetupStatus(view.phase),
             title: "Setting up",
         };
     if (view.kind === "connecting")
         return {
             copy: SETUP_COPY,
-            hasValidAuthentication: false,
             status: { label: "Starting…", progress: { kind: "waiting" } },
             title: "Setting up",
-        };
-    // While anything is checked its card holds its button's place empty; there
-    // is no status line to appear and go again under the subtitle.
-    if (view.kind === "examining")
-        return {
-            assistants: CHECKING_ASSISTANTS,
-            aside: {},
-            copy: SUBSCRIPTIONS_COPY,
-            hasValidAuthentication: false,
-            title: SUBSCRIPTIONS_TITLE,
-        };
-    if (view.kind === "provider-authentication")
-        return {
-            assistants: view.assistants.map((assistant) =>
-                assistantAuthenticationEntry(assistant, handlers),
-            ),
-            aside: customAside(view.custom, promptsOpen, handlers.onCommandCopy),
-            copy: SUBSCRIPTIONS_COPY,
-            providers: customProvidersProject(view.custom),
-            hasValidAuthentication:
-                view.custom.authentication === "valid" ||
-                view.assistants.some((assistant) => assistant.authentication === "valid"),
-            title: SUBSCRIPTIONS_TITLE,
         };
     return undefined;
 }
@@ -655,9 +430,6 @@ function machineSetupProject(
  */
 export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
     const { view } = props;
-    // Whether the Claude dialog is open is this screen's own passing state;
-    // what saving the token does belongs to setup.
-    const [claudeOpen, claudeOpenSet] = useState(props.claudeDialogOpen === true);
     const identity = props.node ? <OnboardingNode node={props.node} /> : undefined;
     // Every step is drawn by this one `SetupPage`, never by a component of its
     // own: a different component here would remount the sky and the step bar,
@@ -719,92 +491,72 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
             />
         ) : undefined,
     } as const;
-    const claudeToken = view.kind === "provider-authentication" ? view.claudeToken : undefined;
-    const machineSetup = machineSetupProject(view, props.agentPromptsOpen === true, {
-        ...(props.onCommandCopy ? { onCommandCopy: props.onCommandCopy } : {}),
-        ...(props.onAssistantSignIn ? { onSignIn: props.onAssistantSignIn } : {}),
-        ...(props.onAssistantInstall ? { onInstall: props.onAssistantInstall } : {}),
-        ...(props.onAssistantConnectCancel ? { onCancel: props.onAssistantConnectCancel } : {}),
-        ...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {}),
-        ...(props.onClaudeTokenSubmit
-            ? {
-                  onClaudeConnect: () => {
-                      props.onClaudeTokenReset?.();
-                      claudeOpenSet(true);
-                  },
-              }
-            : {}),
-    });
-    const claude =
-        view.kind === "provider-authentication"
-            ? view.assistants.find((assistant) => assistant.id === "claude")
-            : undefined;
-    // Saved, or Claude already works: the dialog has nothing left to ask.
-    const claudeDialog =
-        claudeOpen &&
-        claude !== undefined &&
-        claude.authentication !== "valid" &&
-        claudeToken?.phase !== "saved" &&
-        props.onClaudeTokenSubmit !== undefined &&
-        view.kind === "provider-authentication" ? (
-            <ClaudeSetupTokenDialog
-                shell={view.installShell}
-                {...((claude.connect?.installed ?? claude.status === "found")
-                    ? {}
-                    : { installCommand: ASSISTANTS.claude.install[view.installShell] })}
-                phase={
-                    claudeToken?.phase === "saving" || claudeToken?.phase === "failed"
-                        ? claudeToken.phase
-                        : "idle"
-                }
-                {...(claudeToken?.error ? { error: claudeToken.error } : {})}
-                onClose={() => claudeOpenSet(false)}
-                onTokenSubmit={props.onClaudeTokenSubmit}
-            />
-        ) : null;
-
+    const machineSetup = machineSetupProject(view);
     if (machineSetup)
         return (
-            <>
-                <SetupPage
-                    {...frame}
-                    {...(machineSetup.assistants
-                        ? {
-                              action: {
-                                  disabled: !machineSetup.hasValidAuthentication,
-                                  label: "Continue",
-                                  onSelect: props.onAssistantsContinue,
-                              },
-                          }
-                        : {})}
-                    className="happy-local-onboarding__machine-setup"
-                    {...(machineSetup.copy ? { copy: machineSetup.copy } : {})}
-                    data-testid="local-onboarding-screen"
-                    // Subscriptions is a choice, not a report: no picture, and the
-                    // choices centred in the window. Setup keeps its owl on the line.
-                    {...(machineSetup.assistants
-                        ? { placement: "centered" as const }
-                        : { scene: "owl" as const })}
-                    {...(machineSetup.status ? { status: machineSetup.status } : {})}
-                    title={machineSetup.title}
-                >
-                    {machineSetup.assistants ? (
-                        <SetupAssistants
-                            assistants={machineSetup.assistants}
-                            {...(machineSetup.aside ? { aside: machineSetup.aside } : {})}
-                            data-testid="local-onboarding-assistants"
-                            {...(machineSetup.providers
-                                ? { providers: machineSetup.providers }
-                                : {})}
-                            onExternalOpen={props.onExternalOpen}
-                        />
-                    ) : undefined}
-                </SetupPage>
-                {/* Beside the page, not inside its scroll area: in there the dim would
-                paint under the page's pinned corners, the node and Ask a question. */}
-                {claudeDialog}
-            </>
+            <SetupPage
+                {...frame}
+                className="happy-local-onboarding__machine-setup"
+                {...(machineSetup.copy ? { copy: machineSetup.copy } : {})}
+                data-testid="local-onboarding-screen"
+                scene="owl"
+                {...(machineSetup.status ? { status: machineSetup.status } : {})}
+                title={machineSetup.title}
+            />
         );
+
+    if (view.kind === "examining" || view.kind === "provider-authentication") {
+        const ready =
+            view.kind === "provider-authentication" &&
+            (view.custom.authentication === "valid" ||
+                view.assistants.some((assistant) => assistant.authentication === "valid"));
+        return (
+            <LocalOnboardingAi
+                page={{
+                    ...frame,
+                    action: {
+                        disabled: !ready,
+                        label: "Continue",
+                        onSelect: props.onAssistantsContinue,
+                    },
+                    // Happy Cloud's AI step, in its frame: the words near the
+                    // top, the rows hanging under them.
+                    className:
+                        "happy-local-onboarding__ai happy-cloud-onboarding happy-cloud-onboarding--wide",
+                    copy: AI_COPY,
+                    "data-testid": "local-onboarding-screen",
+                    placement: "top",
+                    title: AI_TITLE,
+                }}
+                {...(view.kind === "provider-authentication"
+                    ? {
+                          assistants: view.assistants,
+                          custom: view.custom,
+                          ...(view.claudeToken ? { claudeToken: view.claudeToken } : {}),
+                      }
+                    : {})}
+                {...(props.claudeDialogOpen
+                    ? { initialDialog: "claude" as const }
+                    : props.agentPromptsOpen
+                      ? { initialDialog: "custom" as const }
+                      : {})}
+                prompts={AGENT_PROMPTS}
+                {...(props.onAssistantSignIn ? { onSignIn: props.onAssistantSignIn } : {})}
+                {...(props.onAssistantInstall ? { onInstall: props.onAssistantInstall } : {})}
+                {...(props.onAssistantConnectCancel
+                    ? { onCancel: props.onAssistantConnectCancel }
+                    : {})}
+                {...(props.onClaudeTokenSubmit
+                    ? { onClaudeTokenSubmit: props.onClaudeTokenSubmit }
+                    : {})}
+                {...(props.onClaudeTokenReset
+                    ? { onClaudeTokenReset: props.onClaudeTokenReset }
+                    : {})}
+                {...(props.onCommandCopy ? { onCommandCopy: props.onCommandCopy } : {})}
+                {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
+            />
+        );
+    }
 
     if (view.kind === "windows-sandbox")
         return (

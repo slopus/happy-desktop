@@ -13,6 +13,10 @@ export interface CloudOnboardingProviderRow {
     readonly accounts: number;
     /** Opens the provider's dialog. The row and its "Add another" open the same form. */
     readonly onOpen?: () => void;
+    /** What the row says while nothing is connected, in place of the provider's own offer. */
+    readonly offer?: string;
+    /** There is only ever one account of it, as a computer's own sign-in: no "Add another". */
+    readonly single?: true;
 }
 
 const ROWS: Readonly<
@@ -102,13 +106,13 @@ export function CloudOnboardingProviderRows(props: {
                                     </span>
                                 ) : (
                                     <span className="happy-cloud-provider-row__line">
-                                        {known.offer}
+                                        {row.offer ?? known.offer}
                                     </span>
                                 )}
                             </span>
                         </button>
                         <span className="happy-cloud-provider-row__slot">
-                            {connected && row.onOpen ? (
+                            {connected && row.onOpen && !row.single ? (
                                 <Button
                                     data-happy-desktop-ui="cloud-onboarding-provider-add-another"
                                     icon="plus"

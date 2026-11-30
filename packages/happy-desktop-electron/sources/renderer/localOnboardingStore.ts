@@ -249,6 +249,8 @@ export function localOnboardingStoreCreate(
     let providerClisReading = false;
     /** Sign-ins this window asked for, whose page it opens once it exists. */
     const signInRequested = new Set<LocalProviderCliId>();
+    /** Installs this window asked for: connecting goes on into the sign-in once one is done. */
+    const installRequested = new Set<LocalProviderCliId>();
     let happyMobileStore: HappyMobileOnboardingStore | undefined;
     let happyMobileUnsubscribe: (() => void) | undefined;
     let happyMobileSourceUnsubscribe: (() => void) | undefined;
@@ -1003,6 +1005,17 @@ export function localOnboardingStoreCreate(
             options.externalOpen?.(operation.authorization.url);
         if (operation && operation.status !== "running" && operation.status !== "waiting")
             signInRequested.delete(cli.id);
+        // An install asked for here is the first half of connecting: the
+        // sign-in follows as soon as the program is on the machine.
+        if (
+            operation?.kind === "install" &&
+            operation.status !== "running" &&
+            operation.status !== "waiting" &&
+            installRequested.delete(cli.id) &&
+            operation.status === "succeeded" &&
+            cli.installed
+        )
+            signInStart(cli.id);
         // A sign-in that just worked is checked at once, not after a backoff
         // an earlier failed check started.
         if (operation?.status === "succeeded") verificationRetry.delete(cli.id);
@@ -1045,6 +1058,14 @@ export function localOnboardingStoreCreate(
     }
 
     /** One install, sign-in, or cancel; a refusal still carries the object as it is. */
+    function signInStart(id: LocalProviderCliId) {
+        signInRequested.add(id);
+        providerCliAttempt(
+            (api) => api.signIn(id, crypto.randomUUID()),
+            "Happy could not start that sign-in.",
+        );
+    }
+
     function providerCliAttempt(
         request: (
             api: NonNullable<ReturnType<typeof providerClisApi>>,
@@ -1189,6 +1210,7 @@ export function localOnboardingStoreCreate(
                 providerClisPollStop();
                 providerClisReadFor = undefined;
                 signInRequested.clear();
+                installRequested.clear();
                 verificationAbort?.abort();
                 verificationAbort = undefined;
                 verificationGeneration += 1;
@@ -1233,13 +1255,10 @@ export function localOnboardingStoreCreate(
             attempt(bridge.onboardingStepBack(step), "Happy could not go back to that step.");
         },
         assistantSignIn(id) {
-            signInRequested.add(id);
-            providerCliAttempt(
-                (api) => api.signIn(id, crypto.randomUUID()),
-                "Happy could not start that sign-in.",
-            );
+            signInStart(id);
         },
         assistantInstall(id) {
+            installRequested.add(id);
             providerCliAttempt(
                 (api) => api.install(id, crypto.randomUUID()),
                 "Happy could not start that install.",
@@ -1247,6 +1266,7 @@ export function localOnboardingStoreCreate(
         },
         assistantConnectCancel(id) {
             signInRequested.delete(id);
+            installRequested.delete(id);
             providerCliAttempt(
                 (api) => api.cancel(id, crypto.randomUUID()),
                 "Happy could not stop that.",

@@ -26,8 +26,11 @@ export interface CloudOnboardingProviderDialogProps {
     readonly way: CloudOnboardingProviderWay;
     /** The server, as the save line names it: "Saved in Acme for everyone to use." */
     readonly team: string;
-    /** Where the account is kept. */
-    readonly saveTo: "team" | "private";
+    /**
+     * Where the account is kept: for the team, for the reader alone, or on
+     * this computer, for its own Happy Agent, where nobody else shares it.
+     */
+    readonly saveTo: "team" | "private" | "computer";
     /** Whether the reader may change where it is kept: they may add both for the team and for themselves. */
     readonly saveToSwitchable: boolean;
     /**
@@ -39,6 +42,15 @@ export interface CloudOnboardingProviderDialogProps {
     readonly phase: "idle" | "busy" | "waiting" | "done";
     /** The sign-in the plan way started, once the server has its page. */
     readonly signIn?: { readonly url: string; readonly userCode?: string };
+    /**
+     * How the plan's sign-in finishes: `browser` is the vendor's page in the
+     * browser handing back by itself, with no code to copy, as a vendor's own
+     * program signs in on this computer. Absent, the provider's own way on a
+     * server: ChatGPT's code, Claude's code pasted back.
+     */
+    readonly planSignIn?: "browser";
+    /** What the plan's wait says while something before the sign-in runs, such as an install. */
+    readonly waiting?: string;
     /** Why the last attempt failed, said where it happened. */
     readonly error?: string;
     /** Whether the reader may set the region every team Bedrock key routes to. */
@@ -46,8 +58,8 @@ export interface CloudOnboardingProviderDialogProps {
     onWaySelect(way: CloudOnboardingProviderWay): void;
     onSaveToChange(to: "team" | "private"): void;
     onClose(): void;
-    /** The same form again, for one more account. */
-    onAddAnother(): void;
+    /** The same form again, for one more account. Absent where there is only ever one. */
+    onAddAnother?(): void;
     /** Starts the plan's sign-in again after it failed. */
     onSignInStart(): void;
     onSignInCodeSubmit(code: string): void;
@@ -65,6 +77,8 @@ export interface CloudOnboardingProviderDialogProps {
 
 interface Vendor {
     readonly name: string;
+    /** Whose page a plan's sign-in is on. */
+    readonly site: string;
     /** Who bills a key, and where to make one. */
     readonly keyVendor: string;
     readonly keyLabel: string;
@@ -82,6 +96,7 @@ interface Vendor {
 const VENDORS: Readonly<Record<CloudOnboardingProviderDialogProvider, Vendor>> = {
     chatgpt: {
         name: "ChatGPT",
+        site: "OpenAI",
         keyVendor: "OpenAI",
         keyLabel: "OpenAI API key",
         keyPlaceholder: "sk-…",
@@ -91,6 +106,7 @@ const VENDORS: Readonly<Record<CloudOnboardingProviderDialogProvider, Vendor>> =
     },
     claude: {
         name: "Claude",
+        site: "Claude",
         keyVendor: "Anthropic",
         keyLabel: "Anthropic API key",
         keyPlaceholder: "sk-ant-…",
@@ -100,14 +116,17 @@ const VENDORS: Readonly<Record<CloudOnboardingProviderDialogProvider, Vendor>> =
     },
     xai: {
         name: "xAI",
+        site: "xAI",
         keyVendor: "xAI",
         keyLabel: "xAI API key",
         keyPlaceholder: "xai-…",
         keysUrl: "https://console.x.ai",
+        planLabel: "Grok plan",
         tallest: 362,
     },
     bedrock: {
         name: "Amazon Bedrock",
+        site: "AWS",
         keyVendor: "AWS",
         keyLabel: "Bedrock API key",
         keyPlaceholder: "ABSK…",
@@ -177,7 +196,7 @@ function Step(props: {
  */
 function SaveLine(props: {
     readonly team: string;
-    readonly saveTo: "team" | "private";
+    readonly saveTo: "team" | "private" | "computer";
     readonly teamOnly: boolean;
     /** Offered: the reader may keep it either way, and nothing is saved yet. */
     readonly switchable: boolean;
@@ -185,6 +204,20 @@ function SaveLine(props: {
     onChange(to: "team" | "private"): void;
 }) {
     const team = props.saveTo === "team" || props.teamOnly;
+    if (props.saveTo === "computer")
+        return (
+            <div
+                className="happy-cloud-provider-save"
+                data-happy-desktop-ui="cloud-onboarding-provider-save"
+            >
+                <span className="happy-cloud-provider-save__icon">
+                    <Ionicon name="laptop-outline" size={14} />
+                </span>
+                <span className="happy-cloud-provider-save__text">
+                    Saved on this computer, for Happy to use.
+                </span>
+            </div>
+        );
     return (
         <div
             className="happy-cloud-provider-save"
@@ -297,14 +330,61 @@ export function CloudOnboardingProviderDialog(props: CloudOnboardingProviderDial
                 </span>
                 <span className="happy-cloud-provider-success__detail">
                     {`${wayLabel(props.provider, way)}. ${
-                        props.saveTo === "team" || props.provider === "bedrock"
-                            ? `Everyone on ${props.team} can use it now.`
-                            : "Only you can use it."
+                        props.saveTo === "computer"
+                            ? "Happy can use it on this computer now."
+                            : props.saveTo === "team" || props.provider === "bedrock"
+                              ? `Everyone on ${props.team} can use it now.`
+                              : "Only you can use it."
                     }`}
                 </span>
             </div>
         );
-    else if (way === "plan" && props.provider === "chatgpt") {
+    else if (way === "plan" && props.planSignIn === "browser") {
+        const code = props.signIn?.userCode;
+        body = (
+            <Steps>
+                <Step n={1} title={`Sign in at ${vendor.site}`}>
+                    <div className="happy-cloud-provider-line">
+                        <Button
+                            disabled={!props.signIn}
+                            loading={busy && !props.signIn}
+                            onClick={() => {
+                                if (props.signIn) open(props.signIn.url);
+                            }}
+                            size="small"
+                            trailingIcon="open-external"
+                        >
+                            {`Open ${vendor.site}`}
+                        </Button>
+                    </div>
+                </Step>
+                <Step n={2} title="Come back here">
+                    <div
+                        className="happy-cloud-provider-wait"
+                        data-tone={error ? "attention" : undefined}
+                        role="status"
+                    >
+                        {error ? <Icon name="alert" size={14} /> : <Spinner size={14} />}
+                        <span>
+                            {error ??
+                                (props.signIn
+                                    ? `Waiting for ${vendor.site}${
+                                          code ? `: enter ${code} there` : ""
+                                      }. This finishes by itself.`
+                                    : (props.waiting ?? `Opening ${vendor.site}…`))}
+                        </span>
+                    </div>
+                    {props.phase === "idle" ? (
+                        <div className="happy-cloud-provider-line">
+                            <Button onClick={props.onSignInStart} size="small" variant="secondary">
+                                Try again
+                            </Button>
+                        </div>
+                    ) : null}
+                </Step>
+            </Steps>
+        );
+    } else if (way === "plan" && props.provider === "chatgpt") {
         const code = props.signIn?.userCode;
         body = (
             <Steps>
@@ -600,16 +680,18 @@ export function CloudOnboardingProviderDialog(props: CloudOnboardingProviderDial
                     ? {
                           footer: (
                               <>
-                                  <Button
-                                      onClick={() => {
-                                          forget();
-                                          props.onAddAnother();
-                                      }}
-                                      variant="secondary"
-                                      width={128}
-                                  >
-                                      Add another
-                                  </Button>
+                                  {props.onAddAnother ? (
+                                      <Button
+                                          onClick={() => {
+                                              forget();
+                                              props.onAddAnother?.();
+                                          }}
+                                          variant="secondary"
+                                          width={128}
+                                      >
+                                          Add another
+                                      </Button>
+                                  ) : null}
                                   <Button onClick={props.onClose} width={128}>
                                       Done
                                   </Button>

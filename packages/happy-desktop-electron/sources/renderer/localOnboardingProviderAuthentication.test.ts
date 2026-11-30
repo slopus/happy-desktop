@@ -317,9 +317,8 @@ it("asks for the install, not a sign-in, when an assistant that is not here fail
         assistants: [{ authentication: "unavailable", id: "claude", status: "missing" }, {}, {}],
     });
     const claude = cardFind(screenRender(view as LocalOnboardingView), "Claude Code");
-    // Claude's one button opens the dialog that installs it first; the card
-    // itself never shows a command.
-    expect(claude?.querySelector("button")?.textContent).toBe("Connect");
+    // Claude's row opens its setup-token dialog; the row itself never shows a command.
+    expect(rowLine(claude)).toBe("Your Claude plan, with a setup token");
     expect(claude?.textContent).not.toContain("curl");
     expect(claude?.textContent).not.toContain("claude auth login");
 });
@@ -370,44 +369,40 @@ function screenRender(view: LocalOnboardingView, claudeDialogOpen = false): HTML
     return root;
 }
 
-it.each(["powershell", "posix"] as const)(
-    "passes the %s shell and installer into the Claude token dialog",
-    (installShell) => {
-        const root = screenRender(
-            {
-                kind: "provider-authentication",
-                assistants: [
-                    {
-                        id: "claude",
-                        status: "missing",
-                        authentication: "invalid",
-                        connect: { installed: false, installable: true },
-                    },
-                ],
-                custom: { authentication: "invalid", providers: [] },
-                installShell,
-            },
-            true,
-        );
-        const dialog = root.querySelector('[data-testid="claude-setup-token-dialog"]');
-        const terminal = installShell === "powershell" ? "PowerShell" : "Terminal";
-        const command =
-            installShell === "powershell"
-                ? "irm https://claude.ai/install.ps1 | iex"
-                : "curl -fsSL https://claude.ai/install.sh | bash";
-        expect(dialog?.textContent).toContain(`Install Claude Code. In ${terminal}, run:`);
-        expect(
-            dialog?.querySelector('[aria-label="Claude Code install command"]')?.textContent,
-        ).toBe(command);
-    },
-);
-
-function cardFind(root: HTMLElement, name: string): Element | undefined {
-    return [...root.querySelectorAll('[data-happy-desktop-ui="setup-assistants-item"]')].find(
-        (item) =>
-            item.querySelector('[data-happy-desktop-ui="setup-assistants-name"]')?.textContent ===
-            name,
+it("opens Claude's dialog on its setup token, kept on this computer", () => {
+    const root = screenRender(
+        {
+            kind: "provider-authentication",
+            assistants: [
+                {
+                    id: "claude",
+                    status: "missing",
+                    authentication: "invalid",
+                    connect: { installed: false, installable: true },
+                },
+            ],
+            custom: { authentication: "invalid", providers: [] },
+            installShell: "posix",
+        },
+        true,
     );
+    const dialog = root.querySelector('[data-happy-desktop-ui="modal-dialog"]');
+    expect(dialog?.textContent).toContain("claude setup-token");
+    expect(dialog?.textContent).toContain("Saved on this computer, for Happy to use.");
+});
+
+/** A program's row in Connect your AI, by the program's name. */
+function cardFind(root: HTMLElement, name: string): Element | undefined {
+    const provider = { "Claude Code": "claude", Codex: "chatgpt", Grok: "xai" }[name];
+    return (
+        root.querySelector(
+            `[data-happy-desktop-ui="cloud-onboarding-provider-row"][data-provider="${provider}"]`,
+        ) ?? undefined
+    );
+}
+
+function rowLine(row: Element | undefined): string | null | undefined {
+    return row?.querySelector(".happy-cloud-provider-row__line")?.textContent;
 }
 
 it.each(["error", "invalid"] as const)(
@@ -453,34 +448,30 @@ it.each(["error", "invalid"] as const)(
             installShell: "posix",
         });
 
-        // The words above the cards hold still: the cards say how each went.
+        // The words above the rows hold still: the rows say how each went.
         expect(root.textContent).toContain("Connect your AI");
-        expect(root.textContent).toContain(
-            "Sign in to one you already use to get started. You can add more later.",
-        );
-        // Connecting is the main way in, so a failed CLI still offers it, as
-        // its one button and never as a command to run.
+        expect(root.textContent).toContain("Use a plan you already pay for, or an API key.");
+        // A failed CLI still offers connecting, on its row, never as a command to run.
         const claude = cardFind(root, "Claude Code");
-        expect(claude?.querySelector("button")?.textContent).toBe("Connect again");
-        expect(
-            claude?.querySelector('[data-happy-desktop-ui="setup-assistants-detail"]'),
-        ).toBeNull();
+        expect(rowLine(claude)).toBe("Couldn't verify. Sign in again.");
         expect(root.querySelector('[data-happy-desktop-ui="setup-command"]')).toBeNull();
         expect(root.textContent).not.toContain("claude auth login");
         expect(root.textContent).not.toContain("curl");
-        expect(claude?.querySelector(".happy-setup-assistants__prompts")).toBeNull();
-        // A custom endpoint or proxy belongs to the custom line under the
-        // cards, custom setup first.
-        const aside = root.querySelector('[data-happy-desktop-ui="setup-assistants-aside"]');
-        expect(
-            aside?.querySelector('[data-happy-desktop-ui="setup-assistants-link"]')?.textContent,
-        ).toBe(custom === "error" ? "Fix with your agent" : "Use an API key or another provider");
-        const prompts = [...(aside?.querySelectorAll(".happy-setup-assistants__prompt") ?? [])].map(
-            (prompt) => prompt.textContent,
+        // A custom endpoint or proxy belongs to the custom row and its dialog,
+        // custom setup first.
+        const customRow = root.querySelector(
+            '[data-happy-desktop-ui="cloud-onboarding-provider-row"][data-provider="custom"]',
         );
+        expect(rowLine(customRow ?? undefined)).toBe(
+            custom === "error"
+                ? "Couldn't verify. Fix it with your coding agent."
+                : "An API key, Bedrock, a gateway or a proxy",
+        );
+        const prompts = [
+            ...root.querySelectorAll('[data-happy-desktop-ui="local-onboarding-ai-prompt"]'),
+        ].map((prompt) => prompt.textContent);
         expect(prompts).toHaveLength(2);
         expect(prompts[0]).toContain("My setup is custom");
-        expect(prompts[0]).toContain("~/.claude/settings.json");
         expect(prompts[1]).toContain("Sign me in");
         // Nothing on the settled screen says it is still busy.
         expect(root.textContent).not.toContain("retrying");
@@ -639,10 +630,12 @@ it("checks each custom provider on its own and says why each one failed", async 
     // One provider that works is enough to go on; the failed ones keep their fix.
     expect(continueButton(settled)?.hasAttribute("disabled")).toBe(false);
     expect(
-        settled.querySelector(
-            '[data-happy-desktop-ui="setup-assistants-aside"] [data-happy-desktop-ui="setup-assistants-link"]',
-        )?.textContent,
-    ).toBe("Fix with your agent");
+        rowLine(
+            settled.querySelector(
+                '[data-happy-desktop-ui="cloud-onboarding-provider-row"][data-provider="custom"]',
+            ) ?? undefined,
+        ),
+    ).toContain("1 account");
 });
 
 it("says why a sign-in could not be verified under its button", async () => {
@@ -678,10 +671,7 @@ it("says why a sign-in could not be verified under its button", async () => {
         screenRender(localOnboardingView(store.get()) as LocalOnboardingView),
         "Claude Code",
     );
-    expect(claude?.querySelector("button")?.textContent).toBe("Connect again");
-    expect(
-        claude?.querySelector('[data-happy-desktop-ui="setup-assistants-reason"]')?.textContent,
-    ).toBe("Claude rejected the saved sign-in: OAuth token has expired.");
+    expect(rowLine(claude)).toBe("Claude rejected the saved sign-in: OAuth token has expired.");
 });
 
 it("says the configuration could not be read when Happy Agent does not give it", async () => {
@@ -700,7 +690,7 @@ it("says the configuration could not be read when Happy Agent does not give it",
     );
     const aside = screenRender(
         localOnboardingView(store.get()) as LocalOnboardingView,
-    ).querySelector('[data-happy-desktop-ui="setup-assistants-aside"]');
+    ).querySelector('[data-happy-desktop-ui="local-onboarding-ai-custom-error"]');
     expect(aside?.textContent).toContain(
         "Couldn't read your provider configuration: Couldn't reach Happy Agent",
     );
@@ -708,9 +698,11 @@ it("says the configuration could not be read when Happy Agent does not give it",
 
 /** Each custom provider row as `name|detail`, in order. */
 function providerRows(root: HTMLElement): readonly string[] {
-    return [...root.querySelectorAll('[data-happy-desktop-ui="setup-assistants-provider"]')].map(
+    return [
+        ...root.querySelectorAll('[data-happy-desktop-ui="local-onboarding-ai-provider"]'),
+    ].map(
         (row) =>
-            `${row.querySelector('[data-happy-desktop-ui="setup-assistants-provider-name"]')?.textContent}|${row.querySelector('[data-happy-desktop-ui="setup-assistants-provider-detail"]')?.textContent}`,
+            `${row.querySelector(".happy-local-ai__provider-name")?.textContent}|${row.querySelector('[data-happy-desktop-ui="local-onboarding-ai-provider-detail"]')?.textContent}`,
     );
 }
 
