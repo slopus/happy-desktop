@@ -1,6 +1,5 @@
 /* Used share over a frame of weeks: the plot with the guides' scale beside
-   it, and a label a day under it. A lane draws one thin row on the same
-   frame. The chart answers its own width: narrow, it is shorter and its days
+   it, and a label a day under it. The chart answers its own width: narrow, it is shorter and its days
    are single letters. */
 .happy-usage-history {
     container-type: inline-size;
@@ -13,7 +12,7 @@
 }
 
 /* The plot and the scale beside it; the days' row repeats the scale's width
-   so both share one x-axis, and a lane's row beside its own end column too. */
+   so both share one x-axis. */
 .happy-usage-history__body,
 .happy-usage-history__days {
     display: flex;
@@ -206,48 +205,6 @@
     .happy-usage-history__day-short {
         display: inline;
     }
-}
-
-/* A lane: the frame's rules and a tick at each reset, on one thin row. */
-.happy-usage-lane {
-    /* Rules and ticks are placed by their moment's share of the lane's width. */
-    position: relative;
-    flex: 1 1 0%;
-    align-self: stretch;
-    min-width: 0;
-}
-
-.happy-usage-lane__rule {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 1px;
-    background: var(--divider);
-}
-
-.happy-usage-lane__rule[data-kind="now"] {
-    background: var(--text-secondary);
-}
-
-/* The tooltip's anchor is placed at the tick's moment, centred on it. */
-.happy-usage-lane .happy-usage-lane__mark {
-    position: absolute;
-    top: 50%;
-    transform: translate(-50%, -50%);
-}
-
-.happy-usage-lane__tick {
-    display: block;
-    box-sizing: border-box;
-    width: 2px;
-    height: 8px;
-    background: var(--text-secondary);
-}
-
-.happy-usage-lane__tick[data-predicted] {
-    width: 4px;
-    border: 1px solid var(--text-secondary);
-    background: var(--surface);
 }
 
 .happy-usage-history__label[data-place="now"][data-align="end"] {

@@ -44,6 +44,14 @@ export interface HappyAgentCloudUsageAccount {
     readonly peakAt: number | null;
     /** When it fills within the next 7 days. */
     readonly saturatesAt: number | null;
+    /**
+     * Tokens one percent of its weekly window buys, against a typical
+     * account: 2.1 is a little over twice as much. Learnt once a day; null
+     * until there is enough clean use to trust it.
+     */
+    readonly juice: number | null;
+    /** About what one percent of its weekly window is worth at list prices, in US dollars. */
+    readonly costPerPercent: number | null;
     readonly windows: readonly HappyAgentCloudUsageWindow[];
     /** The last reading the vendor gave. */
     readonly sampledAt: number | null;
@@ -209,6 +217,8 @@ function accountRead(value: unknown): HappyAgentCloudUsageAccount | undefined {
         peak: numberOrNull(entry.peak),
         peakAt: numberOrNull(entry.peakAt),
         saturatesAt: numberOrNull(entry.saturatesAt),
+        juice: numberOrNull(entry.juice),
+        costPerPercent: numberOrNull(entry.costPerPercent),
         windows: listOf(entry.windows, windowRead),
         sampledAt: numberOrNull(entry.sampledAt),
     };

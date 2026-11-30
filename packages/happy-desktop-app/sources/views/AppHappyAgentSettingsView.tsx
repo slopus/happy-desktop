@@ -2967,6 +2967,8 @@ function cloudAccount(
         utilization: read?.utilization ?? null,
         burn: read?.burn ?? null,
         peak: read?.peak ?? null,
+        juice: read?.juice ?? null,
+        costPerPercent: read?.costPerPercent ?? null,
         windows: read?.windows ?? [],
         status: read?.status ?? "unknown",
     };

@@ -572,10 +572,8 @@ export { PoolDial, type PoolDialProps, type PoolDialSize, type PoolDialStatus } 
 export { CloudPoolSummary, type CloudPoolSummaryProps } from "./CloudPoolSummary";
 export {
     UsageHistoryChart,
-    UsageHistoryLane,
     type UsageHistoryChartProps,
     type UsageHistoryFrame,
-    type UsageHistoryLaneProps,
     type UsageHistoryPoint,
     type UsageHistoryTone,
 } from "./UsageHistoryChart";

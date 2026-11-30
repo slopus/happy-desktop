@@ -301,6 +301,8 @@ function accountOf(credential: CredentialFixture): HappyAgentCloudAccount {
         utilization: null,
         burn: null,
         peak: null,
+        juice: null,
+        costPerPercent: null,
         windows: [],
         status: "unknown",
     };

@@ -289,7 +289,8 @@ function Screens(props: {
 
 /**
  * Happy Cloud's pools of accounts: in Settings › Inference, each provider's
- * dial, chart and account lanes on one axis — easing, tightening and running
+ * dial and chart, and a row per account counting down to its week's reset —
+ * easing, tightening and running
  * out — an account's own chart, the frame just after Monday midnight, many
  * providers at once; then the same dial in the model picker and on Usage, and
  * Add provider as onboarding connects AI.
@@ -299,7 +300,7 @@ export function CloudAccountUsageFlowPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Happy Cloud providers and the accounts they pool. The dial is the burn rate: the forecast's mean over the next seven days, amber from 75%, red from 90%. The chart shows this week with the last three days of the one before and all of the next: used share, the forecast dashed after now, and the burn rate with its seven-day bracket. Each account's row is a lane of its weekly resets on the same axis."
+            summary="Happy Cloud providers and the accounts they pool. The dial is the burn rate: the forecast's mean over the next seven days, amber from 75%, red from 90%. The chart shows this week with the last three days of the one before and all of the next: used share, the forecast dashed after now, and the burn rate with its seven-day bracket. Each account's row counts down to its weekly reset in seven bars and says what it has used; it opens the account's own chart."
             title="Cloud account usage"
             width={WINDOWS[0].width + 96}
         >
@@ -318,14 +319,14 @@ export function CloudAccountUsageFlowPage() {
                 {() => <Inference providers={[researchBlock()]} />}
             </Screens>
             <Screens
-                detail="Show all opens the other four rows, and their lanes, in place"
+                detail="Show all opens the other four rows in place"
                 label="All accounts"
                 step="03-all-accounts"
             >
                 {() => <Inference providers={[codexBlock({ defaultExpanded: true })]} />}
             </Screens>
             <Screens
-                detail="ci@ spends its five hours flat out: its own chart and lane show every five-hour reset that gave something back, on the pool's axis"
+                detail="ci@, opened: its plan, what one percent of its week is worth against a typical account, its windows, and its own 17-day chart"
                 label="An account with many resets"
                 step="04-account-ci"
             >

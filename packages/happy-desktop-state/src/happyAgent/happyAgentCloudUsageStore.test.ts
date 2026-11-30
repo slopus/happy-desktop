@@ -53,6 +53,8 @@ const SUMMARY = {
             peak: 100.0,
             peakAt: 1764600000000,
             saturatesAt: 1764500000000,
+            juice: 2.1,
+            costPerPercent: 4.2,
             windows: [
                 {
                     id: "fiveHour",
@@ -142,7 +144,14 @@ it("reads the contract's summary and series, keeping unknowns null and leaving o
         "cred_key",
     ]);
     expect(usage.accounts[0]!.windows.map((window) => window.id)).toEqual(["fiveHour", "weekly"]);
-    expect(usage.accounts[1]).toMatchObject({ burn: null, status: null, utilization: 4 });
+    expect(usage.accounts[0]).toMatchObject({ juice: 2.1, costPerPercent: 4.2 });
+    expect(usage.accounts[1]).toMatchObject({
+        burn: null,
+        status: null,
+        utilization: 4,
+        juice: null,
+        costPerPercent: null,
+    });
     expect(usage.accounts[2]).toMatchObject({ metered: false, utilization: null, plan: null });
     expect(
         happyAgentCloudUsageRead({

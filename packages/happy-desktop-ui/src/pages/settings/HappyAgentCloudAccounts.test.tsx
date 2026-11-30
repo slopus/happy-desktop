@@ -35,6 +35,8 @@ function account(
         utilization,
         burn: utilization,
         peak: utilization,
+        juice: null,
+        costPerPercent: null,
         windows:
             utilization === null
                 ? []
@@ -264,16 +266,19 @@ it("dials the burn rate in its tone, colours the sentence by availability, and l
 
     const alone = view.$('[data-testid="alone"]').element;
     expect(ui(alone, "pool-dial")).toHaveLength(0);
-    expect(ui(alone, "usage-history-lane")).toHaveLength(0);
+    expect(ui(alone, "usage-history-chart")).toHaveLength(0);
     expect(ui(alone, "happy-agent-cloud-account")).toHaveLength(1);
 }, 120_000);
 
-it("lanes each row with its weekly resets, and opens an account's own chart with every reset worth seeing", async () => {
+it("counts each row down to its weekly reset in seven bars, and opens the account's own chart", async () => {
     const view = createRenderer();
     const changes: [string, boolean][] = [];
     view.render(
         () =>
             block({
+                accounts: ACCOUNTS.map((entry) =>
+                    entry.id === "ci" ? { ...entry, juice: 2.14, costPerPercent: 4.2 } : entry,
+                ),
                 onAccountEnabledChange: (id, enabled) => changes.push([id, enabled]),
                 accountMenu: () => [{ kind: "item", id: "rename", label: "Rename" }],
             }),
@@ -285,13 +290,13 @@ it("lanes each row with its weekly resets, and opens an account's own chart with
     const end = ui(ci, "happy-agent-cloud-account-end")[0]!;
     expect(end.textContent).toBe("100%");
     expect(end.dataset.tone).toBe("danger");
-    // The row's lane: the weekly resets only, solid once seen and hollow while expected.
-    const marks = ui(ci, "usage-history-lane-mark");
-    expect(marks.map((mark) => mark.getAttribute("aria-label"))).toEqual([
-        "Week reset Mon 2:40 PM",
-        "Week resets Mon 2:40 PM",
-    ]);
-    expect(marks.map((mark) => mark.dataset.predicted)).toEqual([undefined, ""]);
+    // Its week starts over in four days: four of seven bars lit, the moment behind them.
+    const days = ui(ci, "happy-agent-cloud-account-days")[0]!;
+    expect(days.dataset.lit).toBe("4");
+    expect(days.querySelectorAll(".happy-agent-cloud-account__day[data-lit]")).toHaveLength(4);
+    expect(days.getAttribute("aria-label")).toBe("Week resets Sun 2:40 PM");
+    // Nothing on the row is placed on the chart's axis any more.
+    expect(ui(view.container, "usage-history-lane")).toHaveLength(0);
 
     const button = ci.querySelector("button")!;
     button.click();
@@ -302,17 +307,18 @@ it("lanes each row with its weekly resets, and opens an account's own chart with
         "5 hours10% usedresets 4:40 PM",
         "Week100% usedresets Sun 2:40 PM",
     ]);
+    expect(ui(detail, "happy-agent-cloud-account-juice")[0]!.textContent).toBe(
+        "≈2.1× a typical account · ~$4.2 per 1%",
+    );
     expect(ui(detail, "usage-history-chart")).toHaveLength(1);
-    // Its own lane holds the five-hour reset that gave back 12, not the one that gave back 2.
-    expect(
-        ui(detail, "usage-history-lane-mark").map((mark) => mark.getAttribute("aria-label")),
-    ).toEqual(["Week reset Mon 2:40 PM", "5 hours reset Wed 11:40 AM", "Week resets Mon 2:40 PM"]);
 
     detail.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
     expect(changes).toEqual([["ci", false]]);
 
-    // Opening another account folds this one.
-    rowOf(view.container, "maya").querySelector("button")!.click();
+    // Opening another account folds this one; one whose worth is unknown says nothing of it.
+    const maya = rowOf(view.container, "maya");
+    maya.querySelector("button")!.click();
     await view.ready();
     expect(ui(ci, "happy-agent-cloud-account-detail")).toHaveLength(0);
+    expect(ui(maya, "happy-agent-cloud-account-juice")).toHaveLength(0);
 }, 120_000);

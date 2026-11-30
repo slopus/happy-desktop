@@ -1,6 +1,6 @@
 /* One Happy Cloud provider and its pooled accounts: a header with its one
-   menu, then one card in two columns: the dial and the account names on the
-   left, the chart and each account's lane on the right, on one x-axis. */
+   menu, then one card: the dial and the chart in two columns, then a row per
+   account. */
 .happy-agent-cloud-accounts {
     display: flex;
     flex-direction: column;
@@ -39,8 +39,7 @@
 }
 
 /* The pool: dial and sentence in the left column, the chart in the right.
-   Every row of the card uses the same columns and the same 16px between
-   them, so the chart, the lanes and an account's own chart share x. */
+   An account's own chart opens in the same two columns. */
 .happy-agent-cloud-accounts__pool {
     display: flex;
     align-items: flex-start;
@@ -127,8 +126,8 @@
     flex-direction: column;
 }
 
-/* One line: the name in the left column, the lane on the chart's axis, and
-   what it has used in the scale's column. */
+/* One line: the name, seven bars for the days to its weekly reset, and what
+   it has used. */
 .happy-agent-cloud-account__row {
     box-sizing: border-box;
     display: flex;
@@ -161,17 +160,10 @@
 
 .happy-agent-cloud-account__name-cell {
     display: flex;
-    flex: none;
+    flex: 1 1 0%;
     align-items: center;
     gap: 8px;
-    width: 160px;
     min-width: 0;
-}
-
-/* Without a pool there is no lane: the name takes the room. */
-.happy-agent-cloud-accounts__list:not([data-laned]) .happy-agent-cloud-account__name-cell {
-    flex: 1 1 0%;
-    width: auto;
 }
 
 .happy-agent-cloud-account__name {
@@ -192,12 +184,26 @@
     width: 20px;
 }
 
-.happy-agent-cloud-account__row > .happy-usage-lane {
-    /* The lane is its row's whole height, so rules run unbroken from row to
-       row; it stops 8px short of the end column, as the plot stops short of
-       its scale. */
-    height: 28px;
-    margin-inline-end: -8px;
+/* Seven 4×10 bars, 2px apart; an account without a weekly window keeps the place empty. */
+.happy-agent-cloud-account__days {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    width: 40px;
+    height: 10px;
+}
+
+.happy-agent-cloud-account__day {
+    flex: none;
+    width: 4px;
+    height: 10px;
+    border-radius: 1px;
+    background: var(--radio-inactive);
+}
+
+.happy-agent-cloud-account__day[data-lit] {
+    background: var(--text-secondary);
 }
 
 .happy-agent-cloud-account__end {
@@ -222,8 +228,8 @@
     color: var(--text-secondary);
 }
 
-/* The open account: its plan, windows and controls on the left; its own
-   chart on the right, on the same axis as the pool's. */
+/* The open account: its plan, worth, windows and controls on the left; its
+   own chart on the right, as the pool's is. */
 .happy-agent-cloud-account__detail {
     display: flex;
     align-items: flex-start;
@@ -239,18 +245,8 @@
     min-width: 0;
 }
 
-.happy-agent-cloud-account__lane {
-    display: flex;
-    gap: 8px;
-    height: 20px;
-}
-
-.happy-agent-cloud-account__lane-end {
-    flex: none;
-    width: 40px;
-}
-
 .happy-agent-cloud-account__plan,
+.happy-agent-cloud-account__juice,
 .happy-agent-cloud-account__note {
     color: var(--text-secondary);
     font-size: 12px;

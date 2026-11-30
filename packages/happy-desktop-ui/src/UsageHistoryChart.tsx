@@ -11,12 +11,12 @@ export interface UsageHistoryPoint {
     readonly value: number;
 }
 
-/** The span drawn and the moments ruled across it; the chart and its lanes share one. */
+/** The span drawn and the moments ruled across it. */
 export interface UsageHistoryFrame {
     readonly from: number;
     readonly to: number;
     readonly now: number;
-    /** The weeks' first moments, ruled through the plot and every lane; a label names the week. */
+    /** The weeks' first moments, ruled through the plot; a label names the week. */
     readonly weeks: readonly { readonly at: number; readonly label?: string }[];
 }
 
@@ -82,7 +82,7 @@ const NOW_SHARE = 0.06;
  * Weeks are ruled at their first moment and now once; the only guides are at
  * 75% and 90%. Readings too far apart are left unjoined rather than drawn as
  * if read in between. The plot stretches to its container's width; its
- * strokes keep their size. `UsageHistoryLane` draws a row on the same frame.
+ * strokes keep their size.
  */
 export function UsageHistoryChart(props: UsageHistoryChartProps) {
     const { frame } = props;
@@ -266,71 +266,6 @@ export function UsageHistoryChart(props: UsageHistoryChartProps) {
                 <div className="happy-usage-history__scale" />
             </div>
         </figure>
-    );
-}
-
-export interface UsageHistoryLaneProps {
-    readonly frame: UsageHistoryFrame;
-    /** The moments a window started over, or is expected to; the label is said behind each. */
-    readonly marks: readonly {
-        readonly id: string;
-        readonly at: number;
-        readonly predicted: boolean;
-        readonly label: string;
-    }[];
-    readonly className?: string;
-}
-
-/**
- * UsageHistoryLane — one thin row on a chart's frame: the weeks and now ruled
- * as the chart rules them, and a tick at each moment something started over,
- * solid once it has, hollow while it is only expected. Laid under the chart
- * at the same width, its moments line up with the curve above.
- */
-export function UsageHistoryLane(props: UsageHistoryLaneProps) {
-    const { frame } = props;
-    const span = Math.max(1, frame.to - frame.from);
-    const position = (at: number) => `${String(((at - frame.from) / span) * 100)}%`;
-    return (
-        <div
-            className={["happy-usage-lane", props.className].filter(Boolean).join(" ")}
-            data-happy-desktop-ui="usage-history-lane"
-        >
-            {frame.weeks.map((week) => (
-                <span
-                    aria-hidden="true"
-                    className="happy-usage-lane__rule"
-                    data-kind="week"
-                    key={week.at}
-                    style={{ left: position(week.at) }}
-                />
-            ))}
-            <span
-                aria-hidden="true"
-                className="happy-usage-lane__rule"
-                data-kind="now"
-                style={{ left: position(frame.now) }}
-            />
-            {props.marks
-                .filter((mark) => mark.at >= frame.from && mark.at <= frame.to)
-                .map((mark) => (
-                    <Tooltip
-                        className="happy-usage-lane__mark"
-                        key={mark.id}
-                        label={mark.label}
-                        placement="top"
-                        style={{ left: position(mark.at) }}
-                    >
-                        <span
-                            aria-label={mark.label}
-                            className="happy-usage-lane__tick"
-                            data-happy-desktop-ui="usage-history-lane-mark"
-                            data-predicted={mark.predicted ? "" : undefined}
-                            role="img"
-                        />
-                    </Tooltip>
-                ))}
-        </div>
     );
 }
 

@@ -17,9 +17,9 @@ import { MenuButton } from "../../MenuButton";
 import { PoolDial, type PoolDialStatus } from "../../PoolDial";
 import { Spinner } from "../../Spinner";
 import { Switch } from "../../Switch";
+import { Tooltip } from "../../Tooltip";
 import {
     UsageHistoryChart,
-    UsageHistoryLane,
     type UsageHistoryFrame,
     type UsageHistoryTone,
 } from "../../UsageHistoryChart";
@@ -84,6 +84,13 @@ export interface HappyAgentCloudAccount {
     readonly utilization: number | null;
     readonly burn: number | null;
     readonly peak: number | null;
+    /**
+     * How much work one percent of its week buys, against a typical account:
+     * 2.1 is a little over twice as much. Null until enough use is seen.
+     */
+    readonly juice: number | null;
+    /** About what one percent of its week is worth at list prices, in US dollars; null until known. */
+    readonly costPerPercent: number | null;
     /** Short to long. */
     readonly windows: readonly HappyAgentCloudAccountWindow[];
     /** From its own burn, as the pool's is. */
@@ -236,11 +243,11 @@ export function happyAgentCloudUsageFrame(
     return { from: localDayAfter(monday, -3, zone), to: localDayAfter(monday, 14, zone) };
 }
 
-/** A reset that gave its account less than this back is not worth a tick. */
-const RESET_WORTH = 5;
 /** Accounts shown before "Show all". */
 const FOLDED_COUNT = 5;
 const DAY = 24 * 3_600_000;
+const WEEK_DAYS = 7;
+const WEEK = WEEK_DAYS * DAY;
 /** The span the burn rate averages the forecast over. */
 const BURN_SPAN = 7 * DAY;
 
@@ -263,12 +270,12 @@ const TONES: Record<PoolDialStatus, UsageHistoryTone> = {
  * share it is expected to use on average over the next seven days — with one
  * sentence on it; on the right, its chart over this week, the last three days
  * of the one before and all of the next. Under them, one single-line row per
- * account: its name on the left, the lane of its weekly resets on the chart's
- * own axis, and how much it has used. Five rows until "Show all"; a row opens
- * the account's own chart under it, on the same axis.
+ * account: its name, seven small bars for the days until its week starts over,
+ * and how much it has used. Five rows until "Show all"; a row opens the
+ * account's own chart under it, with what one percent of its week is worth.
  *
  * A provider with fewer than two metered accounts has no pool to speak of: its
- * rows stand alone, without dial, chart or lanes.
+ * rows stand alone, without dial or chart.
  */
 export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
     const [expanded, setExpanded] = useState(props.defaultExpanded ?? false);
@@ -314,7 +321,6 @@ export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
                 <Box
                     className="happy-agent-cloud-accounts__list"
                     data-happy-desktop-ui="happy-agent-cloud-accounts-list"
-                    data-laned={frame ? "" : undefined}
                 >
                     {props.accounts.length === 0 ? (
                         <span className="happy-agent-cloud-accounts__note">
@@ -324,7 +330,6 @@ export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
                     {shown.map((account) => (
                         <AccountRow
                             account={account}
-                            frame={frame}
                             key={account.id}
                             onToggle={() => setOpen(open === account.id ? undefined : account.id)}
                             open={open === account.id}
@@ -486,19 +491,12 @@ function AccountRow(props: {
     readonly account: HappyAgentCloudAccount;
     readonly open: boolean;
     readonly tiled: boolean;
-    readonly frame: UsageHistoryFrame | undefined;
     onToggle: () => void;
     readonly props: HappyAgentCloudAccountsProps;
 }) {
-    const { account, frame } = props;
-    const { zone } = props.props;
+    const { account } = props;
+    const { now, zone } = props.props;
     const end = rowEnd(account);
-    const longest = account.windows.reduce<HappyAgentCloudAccountWindow | undefined>(
-        (best, window) =>
-            best === undefined || window.durationMs > best.durationMs ? window : best,
-        undefined,
-    )?.id;
-    const resets = props.props.history?.accounts.get(account.id)?.resets ?? [];
     return (
         <Box
             className="happy-agent-cloud-account"
@@ -522,15 +520,7 @@ function AccountRow(props: {
                     <span className="happy-agent-cloud-account__name">{account.label}</span>
                     {account.saving ? <Spinner size={12} /> : null}
                 </span>
-                {frame ? (
-                    // Only the longest window's resets: the short ones live in the account's own chart.
-                    <UsageHistoryLane
-                        frame={frame}
-                        marks={resets
-                            .filter((reset) => reset.windowId === longest)
-                            .map((reset) => resetMark(reset, zone))}
-                    />
-                ) : null}
+                <WeekDays now={now} week={weekOf(account)} zone={zone} />
                 <span
                     className="happy-agent-cloud-account__end"
                     data-happy-desktop-ui="happy-agent-cloud-account-end"
@@ -562,6 +552,14 @@ function AccountDetail(props: {
                 <span className="happy-agent-cloud-account__plan">
                     {[account.plan, stateWords(account, zone)].filter(Boolean).join(" · ")}
                 </span>
+                {juiceWords(account) ? (
+                    <span
+                        className="happy-agent-cloud-account__juice"
+                        data-happy-desktop-ui="happy-agent-cloud-account-juice"
+                    >
+                        {juiceWords(account)}
+                    </span>
+                ) : null}
                 {account.windows.length > 0 ? (
                     <Box className="happy-agent-cloud-account__windows">
                         {account.windows.map((window) => (
@@ -624,16 +622,6 @@ function AccountDetail(props: {
                         value={account.burn}
                         zone={zone}
                     />
-                    <Box className="happy-agent-cloud-account__lane">
-                        {/* Every window's resets that gave something worth seeing back, the short ones too. */}
-                        <UsageHistoryLane
-                            frame={frame}
-                            marks={series.resets
-                                .filter((reset) => reset.gained >= RESET_WORTH)
-                                .map((reset) => resetMark(reset, zone))}
-                        />
-                        <span className="happy-agent-cloud-account__lane-end" />
-                    </Box>
                 </Box>
             ) : null}
         </Box>
@@ -655,14 +643,50 @@ function frameOf(now: number, zone: LocalTimeZone | undefined): UsageHistoryFram
     };
 }
 
-function resetMark(reset: HappyAgentCloudReset, zone: LocalTimeZone | undefined) {
-    const day = `${localWeekdayShort(reset.at, zone)} ${localClockTime(reset.at, zone)}`;
-    return {
-        id: `${reset.windowId}:${String(reset.at)}`,
-        at: reset.at,
-        predicted: reset.predicted,
-        label: `${WINDOW_LABELS[reset.windowId]} ${reset.predicted ? "resets" : "reset"} ${day}`,
-    };
+/** The account's weekly window, the one whose reset its row counts down to. */
+function weekOf(account: HappyAgentCloudAccount): HappyAgentCloudAccountWindow | undefined {
+    return account.windows.find((window) => window.durationMs === WEEK);
+}
+
+/**
+ * Seven small bars for the days to an account's weekly reset: three lit, it
+ * starts over in three days. The exact moment is behind it. An account with
+ * no weekly window keeps the bars' place empty, so the rows' ends line up.
+ */
+function WeekDays(props: {
+    readonly week: HappyAgentCloudAccountWindow | undefined;
+    readonly now: number;
+    readonly zone: LocalTimeZone | undefined;
+}) {
+    const { week, now, zone } = props;
+    if (!week) return <span aria-hidden="true" className="happy-agent-cloud-account__days" />;
+    const lit =
+        week.resetsAt === null
+            ? 0
+            : Math.min(WEEK_DAYS, Math.max(0, Math.ceil((week.resetsAt - now) / DAY)));
+    const label =
+        week.resetsAt === null
+            ? "Week starting over"
+            : `Week resets ${localDayTime(week.resetsAt, now, zone)}`;
+    return (
+        <Tooltip label={label} placement="top">
+            <span
+                aria-label={label}
+                className="happy-agent-cloud-account__days"
+                data-happy-desktop-ui="happy-agent-cloud-account-days"
+                data-lit={lit}
+                role="img"
+            >
+                {Array.from({ length: WEEK_DAYS }, (_, index) => (
+                    <span
+                        className="happy-agent-cloud-account__day"
+                        data-lit={index < lit ? "" : undefined}
+                        key={index}
+                    />
+                ))}
+            </span>
+        </Tooltip>
+    );
 }
 
 /** What a row ends with: how much it has used, or why it has nothing to say. */
@@ -683,6 +707,21 @@ function rowEnd(account: HappyAgentCloudAccount): {
         short: used,
         text: `${used} used`,
     };
+}
+
+/** "≈2.1× a typical account · ~$4 per 1%", each half only where it is known. */
+function juiceWords(account: HappyAgentCloudAccount): string | undefined {
+    const parts = [
+        ...(account.juice === null ? [] : [`≈${account.juice.toFixed(1)}× a typical account`]),
+        ...(account.costPerPercent === null ? [] : [`~${dollars(account.costPerPercent)} per 1%`]),
+    ];
+    return parts.length > 0 ? parts.join(" · ") : undefined;
+}
+
+/** Whole dollars from ten up, cents under one. */
+function dollars(value: number): string {
+    const digits = value >= 10 ? 0 : value >= 1 ? 1 : 2;
+    return `$${value.toFixed(digits).replace(/\.0$/u, "")}`;
 }
 
 /** What the account is doing, where it is not simply ready. */
