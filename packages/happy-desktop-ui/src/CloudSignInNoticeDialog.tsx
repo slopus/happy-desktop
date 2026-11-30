@@ -29,7 +29,7 @@ export type CloudSignInNoticeFailure =
     | "unavailable"
     | "failed";
 
-/** Where this Mac's Happy account stands, which decides how a fresh sign-in is offered. */
+/** Where this computer's Happy account stands, which decides how a fresh sign-in is offered. */
 export type CloudSignInNoticeAccount =
     | { status: "signedOut" }
     | { status: "signingIn" }
@@ -64,7 +64,7 @@ export type CloudSignInNoticeChiefOfStaff = (
     | { status: "pending"; teamId?: string }
     | { status: "unavailable"; reason: string }
 ) & {
-    /** The Chief of Staff bot's live name, while This Mac's Happy Agent lists one. */
+    /** The Chief of Staff bot's live name, while This computer's Happy Agent lists one. */
     name?: string;
 };
 
@@ -446,11 +446,11 @@ function unmatched(
     const account = view.account;
     const state =
         account.status === "signedIn"
-            ? `This Mac is signed in as ${account.email}.`
+            ? `This computer is signed in as ${account.email}.`
             : account.status === "signingIn"
               ? "A sign-in from Happy is still open in your browser."
               : account.status === "unavailable"
-                ? "Happy Agent on this Mac isn’t ready to sign in."
+                ? "Happy Agent on this computer isn’t ready to sign in."
                 : undefined;
     return {
         body: (

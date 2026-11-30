@@ -48,7 +48,7 @@ const handlers = {
 
 const AVAILABLE: CloudSignInNoticeChiefOfStaff = { status: "available" };
 const UNAVAILABLE: CloudSignInNoticeChiefOfStaff = {
-    reason: "This Mac's Happy Agent isn't running a Chief of Staff.",
+    reason: "This computer's Happy Agent isn't running a Chief of Staff.",
     status: "unavailable",
 };
 const EMAIL = "ada@example.com";

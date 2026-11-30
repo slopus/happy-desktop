@@ -153,7 +153,7 @@ const unavailable: HappyAgentDeviceBridgesSnapshot = {
         localToWorkspace: { available: true },
     },
     host: { status: "ready" },
-    usb: { available: false, reason: "USB devices cannot be read on this Mac." },
+    usb: { available: false, reason: "USB devices cannot be read on this computer." },
     bridges: [],
 };
 
@@ -190,7 +190,7 @@ export function HappyAgentDevicesPanelPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="A remote workspace's Devices tab: what the workspace's machine can bridge, this Mac's USB devices and Bluetooth adapters, port forwarding in both directions, and every open bridge."
+            summary="A remote workspace's Devices tab: what the workspace's machine can bridge, this computer's USB devices and Bluetooth adapters, port forwarding in both directions, and every open bridge."
             title="HappyAgentDevicesPanel"
         >
             <Specimen
@@ -212,7 +212,7 @@ export function HappyAgentDevicesPanelPage() {
             </Specimen>
 
             <Specimen
-                detail="before Happy Agent and this Mac have answered"
+                detail="before Happy Agent and this computer have answered"
                 label="Checking"
                 number="03"
                 stage="surface"
@@ -221,7 +221,7 @@ export function HappyAgentDevicesPanelPage() {
             </Specimen>
 
             <Specimen
-                detail="the workspace's machine cannot take USB, and this Mac cannot read it"
+                detail="the workspace's machine cannot take USB, and this computer cannot read it"
                 label="Unavailable"
                 number="04"
                 stage="surface"
