@@ -48,10 +48,27 @@ const lightsFormat =
 /** The 80% size, kept even for 4:2:0. */
 const reduced = (size) => Math.round((size * 0.8) / 2) * 2;
 
+/*
+ * A keyframe every second, at the same frames in every track: a page that
+ * seeks the desktop and the phone together lands on a keyframe in both
+ * within a second, and no scene cut moves one track's keyframes off the
+ * other's.
+ */
 const codecs = {
-    av1: ["-c:v", "libsvtav1", "-preset", "5", "-crf", "30", "-g", "240"],
+    av1: (rate) => [
+        "-c:v",
+        "libsvtav1",
+        "-preset",
+        "5",
+        "-crf",
+        "30",
+        "-g",
+        String(rate),
+        "-svtav1-params",
+        "scd=0",
+    ],
     // Preset slow keeps x264 to 5 reference frames, inside level 5.1 at these sizes.
-    h264: [
+    h264: (rate) => [
         "-c:v",
         "libx264",
         "-preset",
@@ -62,6 +79,12 @@ const codecs = {
         "high",
         "-level:v",
         "5.1",
+        "-g",
+        String(rate),
+        "-keyint_min",
+        String(rate),
+        "-sc_threshold",
+        "0",
         "-movflags",
         "+faststart",
     ],
@@ -160,7 +183,7 @@ async function trackEncode({
             "-map",
             "[v]",
             ...audio,
-            ...codecs[variant.codec],
+            ...codecs[variant.codec](variant.rate),
             ...colourTags,
             "-frames:v",
             // Whole frames only, so a 30fps desktop and phone pair end together.

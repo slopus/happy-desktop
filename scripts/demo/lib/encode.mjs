@@ -40,6 +40,13 @@ export async function encode(options) {
         String(options.crf ?? 18),
         "-pix_fmt",
         "yuv420p",
+        // A keyframe every second and none elsewhere, so a seek never decodes far.
+        "-g",
+        String(options.fps),
+        "-keyint_min",
+        String(options.fps),
+        "-sc_threshold",
+        "0",
         "-frames:v",
         String(options.frames),
         ...(options.soundtrack

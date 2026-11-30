@@ -1,24 +1,26 @@
 diff --git a/packages/happy-desktop-app/sources/AppHappyAgentView.tsx b/packages/happy-desktop-app/sources/AppHappyAgentView.tsx
+index efd255b94..b4d3c6748 100644
 --- a/packages/happy-desktop-app/sources/AppHappyAgentView.tsx
 +++ b/packages/happy-desktop-app/sources/AppHappyAgentView.tsx
-@@ -4663,7 +4663,7 @@ export function AppHappyAgentView(props:
-                           }
-                         : {})}
-                     sidebarShortcut
--                    windowControls={desktop}
-+                    windowControls
-                     windowFullScreen={windowState.fullScreen}
-                     windowTrafficLights={windowState.trafficLights}
-                     connectionRail={windowState.connectionRail}
+@@ -5424,7 +5424,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
+                                       }
+                                     : {})}
+                                 sidebarShortcut
+-                                windowControls={desktop}
++                                windowControls
+                                 windowFullScreen={windowState.fullScreen}
+                                 windowTrafficLights={windowState.trafficLights}
+                                 connectionRail={windowState.connectionRail}
 diff --git a/packages/happy-desktop-electron/sources/renderer/renderer.tsx b/packages/happy-desktop-electron/sources/renderer/renderer.tsx
+index 2ec9f21fe..4c0929ff5 100644
 --- a/packages/happy-desktop-electron/sources/renderer/renderer.tsx
 +++ b/packages/happy-desktop-electron/sources/renderer/renderer.tsx
-@@ -783,7 +783,7 @@
-                 }
+@@ -1004,7 +1004,7 @@ function DesktopScreens(props: DesktopRendererProps) {
+                 onReorder={props.happyAgents.happyAgentReorder}
                  reordering={directory.reordering}
                  reorderError={directory.reorderError}
 -                windowControls={props.platform === "desktop"}
 +                windowControls
-                 collapsed={sidebarVisibility.hidden}
+                 collapsed={railHidden}
                  error={directory.error}
-             >
+                 {...(props.cloudConnect

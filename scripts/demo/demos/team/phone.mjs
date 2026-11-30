@@ -226,9 +226,11 @@ export async function phoneOpen({ output, work }) {
             // The device's window, open on the Mac's display: Simulator, which
             // Xcode 27 ships as DeviceHub.
             const developer = (await run("xcode-select", ["-p"])).trim();
-            const viewers = ["Simulator.app", "DeviceHub.app"].map((name) =>
+            // Xcode 26 keeps Simulator beside the developer tools; 27 beside Xcode's apps.
+            const viewers = ["Simulator.app", "DeviceHub.app"].flatMap((name) => [
+                join(developer, "Applications", name),
                 join(developer, "..", "Applications", name),
-            );
+            ]);
             const viewer = (
                 await Promise.all(
                     viewers.map((path) =>
@@ -276,8 +278,11 @@ export async function phoneOpen({ output, work }) {
             await driver.exit;
             return { paired: "now" };
         },
-        /** Starts the recording, then Steve's take; resolves once his sidebar is up. */
-        async start(environment) {
+        /**
+         * Starts the recording, then Steve's take, the driver test `name`;
+         * resolves once his sidebar is up.
+         */
+        async start(environment, name = "testTake") {
             const source = join(directory, "phone-source.mov");
             const requestedAtEpochMs = Date.now();
             const child = spawn(
@@ -311,7 +316,7 @@ export async function phoneOpen({ output, work }) {
                 child.stderr.on("data", receive);
             });
             recording = { child, exit, source, requestedAtEpochMs, startedAtEpochMs };
-            take = test("testTake", { ...environment, TEAM_SIGNALS: signals });
+            take = test(name, { ...environment, TEAM_SIGNALS: signals });
             take.exit.catch(() => undefined);
             await Promise.race([take.mark("ready", 180_000), take.exit]);
             // The clock mark: 9:42 for a moment, at a noted time. Steve's
@@ -438,6 +443,19 @@ export async function phoneOpen({ output, work }) {
                 firstFrameLateSeconds: (zeroEpochMs - recording.startedAtEpochMs) / 1000,
                 recordedFrames: times.length,
                 cadence,
+                // Each touch the app drew, in points and in seconds of this movie.
+                touches: (await readFile(join(signals, "touches.log"), "utf8").catch(() => ""))
+                    .split("\n")
+                    .filter(Boolean)
+                    .map((line) => {
+                        const [phase, x, y, epoch] = line.split(" ");
+                        return {
+                            phase,
+                            x: Number(x),
+                            y: Number(y),
+                            seconds: (Number(epoch) * 1000 - desktopStartedAtEpochMs) / 1000,
+                        };
+                    }),
             };
             await writeFile(join(output, "phone-capture.json"), JSON.stringify(report, null, 2));
             return { screen, report };

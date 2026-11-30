@@ -121,6 +121,55 @@ final class TeamDemoUITests: XCTestCase {
         mark("done")
     }
 
+    /// The Gen UI take. Steve's sidebar rests while Kirill's task arrives and
+    /// works; when the recorder says its card is up he opens the task, looks
+    /// at the card, and taps one of its choices, which sends its message as
+    /// him. He stays in the task, where the agent's result lands.
+    func testGenUiTake() throws {
+        let environment = ProcessInfo.processInfo.environment
+        let task = try XCTUnwrap(environment["TEAM_TASK"])
+        let question = try XCTUnwrap(environment["TEAM_QUESTION"])
+        let choice = try XCTUnwrap(environment["TEAM_CHOICE"])
+        let signals = try XCTUnwrap(environment["TEAM_SIGNALS"], "the recorder named no signals folder")
+        // His thumb shows: the demo build draws each touch, and notes when
+        // it landed and lifted for the recorder.
+        app.launchEnvironment["TEAM_SHOW_TOUCHES"] = "1"
+        app.launchEnvironment["TEAM_TOUCH_LOG"] = (signals as NSString).appendingPathComponent("touches.log")
+        app.launch()
+        XCTAssertTrue(row("Team Servers").waitForExistence(timeout: 60), "Steve's sidebar never arrived")
+        pause(1)
+        mark("ready")
+        let arrived = row(task)
+        XCTAssertTrue(arrived.waitForExistence(timeout: 900), "Kirill's task never reached the phone")
+        mark("task-arrived")
+        XCTAssertTrue(signal("open", in: signals, timeout: 300), "the recorder never said the card was up")
+        thumb(arrived)
+        mark("task-opened")
+        let reply = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", question)).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 30), "the agent's question never reached the phone")
+        let option = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", choice)).firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 30), "the card's choice never reached the phone")
+        mark("card-seen")
+        // Long enough to see the card before his thumb comes down.
+        pause(1.6)
+        thumb(option)
+        mark("tapped")
+        // The agent's result lands at the foot of the chat; the transcript
+        // does not bring it into view, so his thumb does.
+        let result = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ OR label CONTAINS %@", "Checkout p95 — fixed", "Patched and verified")).firstMatch
+        if result.waitForExistence(timeout: 120) {
+            mark("result-seen")
+            pause(0.3)
+            app.swipeUp(velocity: .slow)
+            mark("result-shown")
+        }
+        pause(Double(environment["TEAM_TAIL_SECONDS"] ?? "8") ?? 8)
+        mark("done")
+    }
+
     /// Waits for the recorder to say the moment `name` has come: a file it
     /// writes in `folder`, on the Mac the Simulator shares.
     private func signal(_ name: String, in folder: String, timeout: TimeInterval) -> Bool {
@@ -131,6 +180,11 @@ final class TeamDemoUITests: XCTestCase {
             pause(0.05)
         }
         return false
+    }
+
+    /// A tap held long enough to be seen, well short of a long press.
+    private func thumb(_ element: XCUIElement) {
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.15)
     }
 
     private func row(_ label: String) -> XCUIElement {

@@ -48,7 +48,9 @@ const workspace = resolve(import.meta.dirname, "../../..");
 // beside `server.sock`, adding 15 bytes to the directory; the repository's full
 // absolute path is already long enough that `.context/dg/hh` can exceed that
 // private socket's 103-byte Unix limit even when `server.sock` itself fits.
-const root = join(workspace, ".d");
+// A checkout whose own path is too long for those sockets names a shorter
+// root with HAPPY_DEMO_ROOT (an absolute path, such as /tmp/hd).
+const root = process.env.HAPPY_DEMO_ROOT ?? join(workspace, ".d");
 const marker = join(root, "demo-gym.json");
 /** The gym daemon's mobile connector port, beside the default 24781. */
 const mobileConnectorPort = 24963;
@@ -249,8 +251,34 @@ async function fixtureWrite(p, definition) {
             },
         });
     await git("init", "--quiet", "--initial-branch=main");
+    // A fixture with a `history` is committed release by release, each with
+    // its own message, date and tag, and its `files` last on top of them.
+    for (const entry of definition.history ?? []) {
+        for (const [file, content] of Object.entries(entry.files)) {
+            await mkdir(dirname(join(project, file)), { recursive: true });
+            await writeFile(join(project, file), content, "utf8");
+        }
+        await git("add", "--all");
+        await execFile(
+            "git",
+            ["-C", project, "commit", "--quiet", "--allow-empty", "--message", entry.message],
+            {
+                env: {
+                    ...processBaseEnvironment(p),
+                    GIT_AUTHOR_NAME: entry.author ?? "Happy Demo",
+                    GIT_AUTHOR_EMAIL: "demo@happy.engineering",
+                    GIT_COMMITTER_NAME: entry.author ?? "Happy Demo",
+                    GIT_COMMITTER_EMAIL: "demo@happy.engineering",
+                    GIT_AUTHOR_DATE: entry.date,
+                    GIT_COMMITTER_DATE: entry.date,
+                },
+            },
+        );
+        if (entry.tag) await git("tag", entry.tag);
+    }
     await git("add", "--all");
-    await git("commit", "--quiet", "--message", `Bootstrap ${definition.name}`);
+    if (!definition.history?.length)
+        await git("commit", "--quiet", "--message", `Bootstrap ${definition.name}`);
     // Happy Agent compares working trees with origin/main. The demo is fully
     // offline, so point the local tracking ref at the committed baseline — the
     // same fixture primitive the existing Electron gym uses.
