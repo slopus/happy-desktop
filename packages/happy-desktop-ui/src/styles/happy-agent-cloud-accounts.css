@@ -126,13 +126,16 @@
     flex-direction: column;
 }
 
-/* One line: the name, seven bars for the days to its weekly reset, and what
-   it has used. */
+/* One line on the grid every row of the table shares, so the columns hold
+   whatever a row says and whichever rows are shown: the name, how long until
+   the week starts over, and at the far end what it has used. */
 .happy-agent-cloud-account__row {
     box-sizing: border-box;
-    display: flex;
+    /* eslint-disable-next-line happy-layout/use-flex-layout -- the account rows are one table: every row takes the same column template so names, reset waits and ends line up down the card. */
+    display: grid;
+    grid-template-columns: 200px 160px minmax(0, 1fr) 40px;
     align-items: center;
-    gap: 16px;
+    column-gap: 16px;
     min-width: 0;
     /* Fixed: a row is one line whatever it says. */
     height: 28px;
@@ -160,7 +163,6 @@
 
 .happy-agent-cloud-account__name-cell {
     display: flex;
-    flex: 1 1 0%;
     align-items: center;
     gap: 8px;
     min-width: 0;
@@ -184,11 +186,31 @@
     width: 20px;
 }
 
-/* Seven 4×10 bars, 2px apart; an account without a weekly window keeps the place empty. */
+/* "Resets in 2.5 days", then the wait on a seven-day track drawn from its
+   right end: a 4×10 bar a day, part of one for part of a day, nothing for
+   the days already gone. Fixed widths, so every row's track lines up. */
+.happy-agent-cloud-account__reset {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 160px;
+}
+
+.happy-agent-cloud-account__reset-words {
+    flex: none;
+    width: 112px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
 .happy-agent-cloud-account__days {
     display: flex;
     flex: none;
-    align-items: center;
+    align-items: flex-end;
+    justify-content: flex-end;
     gap: 2px;
     width: 40px;
     height: 10px;
@@ -199,16 +221,16 @@
     width: 4px;
     height: 10px;
     border-radius: 1px;
-    background: var(--radio-inactive);
-}
-
-.happy-agent-cloud-account__day[data-lit] {
     background: var(--text-secondary);
 }
 
+/* Part of a day, as tall as the part; never so short it reads as nothing. */
+.happy-agent-cloud-account__day[data-part] {
+    min-height: 2px;
+}
+
 .happy-agent-cloud-account__end {
-    flex: none;
-    width: 40px;
+    grid-column: 4;
     color: var(--text);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -319,8 +341,11 @@
 }
 
 @container (max-width: 600px) {
-    .happy-agent-cloud-accounts__aside,
-    .happy-agent-cloud-account__name-cell {
+    .happy-agent-cloud-accounts__aside {
         width: 120px;
+    }
+
+    .happy-agent-cloud-account__row {
+        grid-template-columns: 140px 160px minmax(0, 1fr) 40px;
     }
 }

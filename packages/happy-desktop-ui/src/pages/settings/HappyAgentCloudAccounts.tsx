@@ -274,8 +274,8 @@ const TONES: Record<PoolDialStatus, UsageHistoryTone> = {
  * share it is expected to use on average over the next seven days — with one
  * sentence on it; on the right, its chart over this week, the last three days
  * of the one before and all of the next. Under them, one single-line row per
- * account: its name, seven small bars for the days until its week starts over,
- * and how much it has used. Five rows until "Show all"; a row opens the
+ * account on one shared grid: its name, how long until its week starts over
+ * in words and on a seven-day track, and how much it has used. Five rows until "Show all"; a row opens the
  * account's own chart under it, with what one percent of its week is worth.
  *
  * A provider with fewer than two metered accounts has no pool to speak of: its
@@ -524,7 +524,7 @@ function AccountRow(props: {
                     <span className="happy-agent-cloud-account__name">{account.label}</span>
                     {account.saving ? <Spinner size={12} /> : null}
                 </span>
-                <WeekDays now={now} week={weekOf(account)} zone={zone} />
+                <ResetWait now={now} week={weekOf(account)} zone={zone} />
                 <span
                     className="happy-agent-cloud-account__end"
                     data-happy-desktop-ui="happy-agent-cloud-account-end"
@@ -653,44 +653,66 @@ function weekOf(account: HappyAgentCloudAccount): HappyAgentCloudAccountWindow |
 }
 
 /**
- * Seven small bars for the days to an account's weekly reset: three lit, it
- * starts over in three days. The exact moment is behind it. An account with
- * no weekly window keeps the bars' place empty, so the rows' ends line up.
+ * How long an account waits for its week to start over: said in words —
+ * "Resets in 2.5 days", "Resets in 5 h" — then drawn on a seven-day track
+ * from its right end, a bar a day still to wait and part of one for part of
+ * a day. Days already gone are not drawn at all. The exact moment is behind
+ * it. An account with no weekly window keeps the place empty, so every row's
+ * columns line up.
  */
-function WeekDays(props: {
+function ResetWait(props: {
     readonly week: HappyAgentCloudAccountWindow | undefined;
     readonly now: number;
     readonly zone: LocalTimeZone | undefined;
 }) {
     const { week, now, zone } = props;
-    if (!week) return <span aria-hidden="true" className="happy-agent-cloud-account__days" />;
-    const lit =
-        week.resetsAt === null
-            ? 0
-            : Math.min(WEEK_DAYS, Math.max(0, Math.ceil((week.resetsAt - now) / DAY)));
+    if (!week) return <span aria-hidden="true" className="happy-agent-cloud-account__reset" />;
+    const left =
+        week.resetsAt === null ? 0 : Math.min(WEEK, Math.max(0, week.resetsAt - now)) / DAY;
+    // Tenths of a day, as the words say it.
+    const tenths = Math.round(left * 10);
+    const whole = Math.floor(tenths / 10);
+    const part = (tenths % 10) / 10;
     const label =
         week.resetsAt === null
             ? "Week starting over"
             : `Week resets ${localDayTime(week.resetsAt, now, zone)}`;
     return (
-        <Tooltip label={label} placement="top">
+        <Tooltip className="happy-agent-cloud-account__reset" label={label} placement="top">
+            <span
+                className="happy-agent-cloud-account__reset-words"
+                data-happy-desktop-ui="happy-agent-cloud-account-reset"
+            >
+                {week.resetsAt === null ? "Starting over" : resetWords(left)}
+            </span>
             <span
                 aria-label={label}
                 className="happy-agent-cloud-account__days"
                 data-happy-desktop-ui="happy-agent-cloud-account-days"
-                data-lit={lit}
+                data-left={tenths / 10}
                 role="img"
             >
-                {Array.from({ length: WEEK_DAYS }, (_, index) => (
+                {part > 0 ? (
                     <span
                         className="happy-agent-cloud-account__day"
-                        data-lit={index < lit ? "" : undefined}
-                        key={index}
+                        data-part=""
+                        key="part"
+                        style={{ height: `${String(part * 100)}%` }}
                     />
+                ) : null}
+                {Array.from({ length: whole }, (_, index) => (
+                    <span className="happy-agent-cloud-account__day" key={index} />
                 ))}
             </span>
         </Tooltip>
     );
+}
+
+/** "Resets in 2.5 days", "Resets in 1 day", or under a day "Resets in 5 h". */
+function resetWords(days: number): string {
+    if (days < 1) return `Resets in ${String(Math.max(1, Math.round(days * 24)))} h`;
+    const tenths = (Math.round(days * 10) / 10).toFixed(1).replace(/\.0$/u, "");
+    return `Resets in ${tenths} ${tenths === "1" ? "day" : "days"}`;
 }
 
 /** What a row ends with: how much it has used, or why it has nothing to say. */

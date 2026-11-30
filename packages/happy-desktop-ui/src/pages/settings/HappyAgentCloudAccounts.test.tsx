@@ -272,7 +272,7 @@ it("dials the burn rate in its tone, colours the sentence by availability, and l
     expect(ui(alone, "happy-agent-cloud-account")).toHaveLength(1);
 }, 120_000);
 
-it("counts each row down to its weekly reset in seven bars, and opens the account's own chart", async () => {
+it("opens an account's own chart and says what a weekly percent of it is worth", async () => {
     const view = createRenderer();
     const changes: [string, boolean][] = [];
     view.render(
@@ -305,12 +305,7 @@ it("counts each row down to its weekly reset in seven bars, and opens the accoun
     const end = ui(ci, "happy-agent-cloud-account-end")[0]!;
     expect(end.textContent).toBe("100%");
     expect(end.dataset.tone).toBe("danger");
-    // Its week starts over in four days: four of seven bars lit, the moment behind them.
-    const days = ui(ci, "happy-agent-cloud-account-days")[0]!;
-    expect(days.dataset.lit).toBe("4");
-    expect(days.querySelectorAll(".happy-agent-cloud-account__day[data-lit]")).toHaveLength(4);
-    expect(days.getAttribute("aria-label")).toBe("Week resets Sun 2:40 PM");
-    // Nothing on the row is placed on the chart's axis any more.
+    // Nothing on the row is placed on the chart's axis.
     expect(ui(view.container, "usage-history-lane")).toHaveLength(0);
 
     const button = ci.querySelector("button")!;
@@ -350,4 +345,95 @@ it("counts each row down to its weekly reset in seven bars, and opens the accoun
     jon.querySelector("button")!.click();
     await view.ready();
     expect(ui(jon, "happy-agent-cloud-account-juice")).toHaveLength(0);
+}, 120_000);
+
+/** An account whose week starts over `in` from now. */
+function resetting(entry: HappyAgentCloudAccount, inMs: number): HappyAgentCloudAccount {
+    return {
+        ...entry,
+        windows: entry.windows.map((window) =>
+            window.id === "weekly" ? { ...window, resetsAt: NOW + inMs } : window,
+        ),
+    };
+}
+
+it("says how long each week waits, draws only the days still to wait, and keeps every row on one grid", async () => {
+    const view = createRenderer();
+    view.render(
+        () =>
+            block({
+                accounts: ACCOUNTS.map((entry) =>
+                    entry.id === "maya"
+                        ? resetting(entry, 2.5 * DAY)
+                        : entry.id === "jon"
+                          ? resetting(entry, 5 * HOUR)
+                          : entry.id === "research"
+                            ? { ...entry, label: `${"a-very-long-name".repeat(4)}@northwind.dev` }
+                            : entry,
+                ),
+            }),
+        { width: 1000, height: 1400, padding: 16 },
+    );
+    await view.ready();
+
+    const wait = (id: string) => {
+        const row = rowOf(view.container, id);
+        return {
+            row,
+            words: ui(row, "happy-agent-cloud-account-reset")[0],
+            days: ui(row, "happy-agent-cloud-account-days")[0],
+        };
+    };
+
+    // Two and a half days: two whole bars at the right end and half of one before them.
+    const maya = wait("maya");
+    expect(maya.words!.textContent).toBe("Resets in 2.5 days");
+    const mayaBars = [...maya.days!.children] as HTMLElement[];
+    expect(mayaBars).toHaveLength(3);
+    expect(mayaBars[0]!.dataset.part).toBe("");
+    const track = maya.days!.getBoundingClientRect();
+    const [half, , last] = mayaBars.map((bar) => bar.getBoundingClientRect());
+    expect(last!.right).toBeCloseTo(track.right, 0);
+    expect(half!.height).toBeCloseTo(5, 0);
+    expect(last!.height).toBeCloseTo(10, 0);
+    // The four and a half days already gone are not drawn at all.
+    expect(half!.left - track.left).toBeGreaterThan(20);
+    expect(maya.days!.getAttribute("aria-label")).toBe("Week resets Sat 2:40 AM");
+
+    // Under a day it says hours, and draws only part of one bar.
+    const jon = wait("jon");
+    expect(jon.words!.textContent).toBe("Resets in 5 h");
+    expect(jon.days!.children).toHaveLength(1);
+
+    const ci = wait("ci");
+    expect(ci.words!.textContent).toBe("Resets in 4 days");
+    expect(ci.days!.children).toHaveLength(4);
+
+    // A long name is cut short inside its column rather than pushing the rest.
+    const long = ui(view.container, "happy-agent-cloud-account")[2]!;
+    const name = long.querySelector<HTMLElement>(".happy-agent-cloud-account__name")!;
+    expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+
+    // Every row's words, track and end sit in the same columns: folded,
+    // revealed by "Show all", and the open one.
+    ui(view.container, "happy-agent-cloud-accounts-more")[0]!.click();
+    await view.ready();
+    rowOf(view.container, "ci").querySelector("button")!.click();
+    await view.ready();
+    const rows = ui(view.container, "happy-agent-cloud-account");
+    expect(rows).toHaveLength(9);
+    const columns = (row: HTMLElement) => ({
+        words: ui(row, "happy-agent-cloud-account-reset")[0]?.getBoundingClientRect().left,
+        track: ui(row, "happy-agent-cloud-account-days")[0]?.getBoundingClientRect().left,
+        end: ui(row, "happy-agent-cloud-account-end")[0]!.getBoundingClientRect().right,
+    });
+    const first = columns(rows[0]!);
+    for (const row of rows) {
+        const at = columns(row);
+        expect(at.end).toBeCloseTo(first.end, 0);
+        // An API key has no week to wait for; its place stays empty.
+        if (at.words === undefined) continue;
+        expect(at.words).toBeCloseTo(first.words!, 0);
+        expect(at.track).toBeCloseTo(first.track!, 0);
+    }
 }, 120_000);
