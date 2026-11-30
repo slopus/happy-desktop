@@ -521,13 +521,25 @@ export function happyAgentOnboardingStoreCreate(
         // A reader whose last steps were finished elsewhere while they were
         // away is at work in the app, and is not taken out of it.
         const walked = passed.size > 0 && !away && !finishedAway;
+        // The creator flag is presentation-only. A co-owner who joined should
+        // land with the Chief as well, while delegated permissions do not make an owner.
+        const permissions =
+            walked && options.onFinished && options.cloudRequest
+                ? options.cloudRequest("GET", "v0/permissions").catch(() => undefined)
+                : undefined;
         void client
             .completeOnboarding({ signal: active.signal })
-            .then(() => {
+            .then(async () => {
+                const role = await permissions;
+                if (disposed || active.signal.aborted) return;
                 gatesCompleted = true;
                 const landing = happyAgentOnboardingLanding({
                     walked,
-                    creator: options.creator?.() === true,
+                    owner:
+                        typeof role === "object" &&
+                        role !== null &&
+                        "owner" in role &&
+                        role.owner === true,
                     chiefOfStaff: happyAgentOnboardingChiefOfStaffRead(snapshot.state),
                 });
                 if (landing) options.onFinished?.(landing);

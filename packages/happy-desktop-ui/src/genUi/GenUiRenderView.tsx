@@ -1,4 +1,12 @@
-import { Children, createContext, useContext, useRef, useState, type ReactNode } from "react";
+import {
+    Children,
+    createContext,
+    useContext,
+    useId,
+    useRef,
+    useState,
+    type ReactNode,
+} from "react";
 import { Button } from "../Button";
 import { CodeBlock } from "../CodeBlock";
 import { CopyButton } from "../CopyButton";
@@ -173,6 +181,7 @@ function useActivation(
 ) {
     const host = useContext(HostContext);
     const [press, setPress] = useState<Press>("idle");
+    const [refusal, setRefusal] = useState<string>();
     const supported = action !== undefined && host.supported(action);
     const picked = group === undefined ? undefined : host.picked.get(group);
     const chosen = (picked !== undefined && picked === elementKey) || host.settled.has(elementKey);
@@ -187,16 +196,23 @@ function useActivation(
         const made = chosen && action?.type !== "plugin" && result === undefined;
         if (!action || disabled || press !== "idle" || made) return;
         if (group !== undefined) host.pick(group, elementKey);
+        setRefusal(undefined);
         setPress("pending");
         host.act(elementKey, action).then(
             () => {
                 setPress("done");
                 setTimeout(() => setPress("idle"), DONE_MS);
             },
-            () => setPress("idle"),
+            (error: unknown) => {
+                if (action.type === "handbook_apply")
+                    setRefusal(
+                        error instanceof Error ? error.message : "The change couldn’t be applied.",
+                    );
+                setPress("idle");
+            },
         );
     };
-    return { press, run, disabled, chosen, supported, result, failure };
+    return { press, run, disabled, chosen, supported, result, failure, refusal };
 }
 
 /* ---- Text ------------------------------------------------------------------ */
@@ -558,21 +574,28 @@ const buttonVariants = {
 
 function ButtonView(props: { node: GenUiButton }) {
     const { node } = props;
-    const { press, run, disabled, chosen, supported, result, failure } = useActivation(
+    const { press, run, disabled, chosen, supported, result, failure, refusal } = useActivation(
         node.key,
         node.action,
         node.group,
     );
     const chip = node.variant === "chip";
-    const failed = failure && press === "idle";
+    const approval = node.action?.type === "handbook_apply";
+    const errorId = useId();
+    const error =
+        approval && press === "idle" && result?.type !== "success"
+            ? (refusal ?? (failure && (failure.message || "The change couldn’t be applied.")))
+            : undefined;
+    const failed = press === "idle" && (failure !== undefined || error !== undefined);
     const done = press === "done" || chosen || (result?.type === "success" && press === "idle");
     const glyph = failed
         ? "x"
         : done
           ? "check"
           : (node.icon ?? (node.action && ACTION_GLYPHS[node.action.type]));
-    return (
+    const button = (
         <Button
+            aria-describedby={error ? errorId : undefined}
             aria-pressed={chosen || press !== "idle" ? true : undefined}
             className="gen-ui-button"
             data-button-tone={node.tone}
@@ -591,7 +614,7 @@ function ButtonView(props: { node: GenUiButton }) {
                       ? { backgroundColor: genUiInk(node.tone) }
                       : { color: genUiText(node.tone) }
             }
-            title={supported ? (failed ? failure.message : undefined) : NOT_SUPPORTED}
+            title={!supported ? NOT_SUPPORTED : !approval && failed ? failure?.message : undefined}
             variant={buttonVariants[node.variant]}
             working={press === "pending"}
         >
@@ -611,6 +634,20 @@ function ButtonView(props: { node: GenUiButton }) {
             ) : null}
             <span className="gen-ui-button__label">{node.label}</span>
         </Button>
+    );
+    if (!approval) return button;
+    return (
+        <div className="gen-ui-approval">
+            {button}
+            <div
+                className="gen-ui-approval__error"
+                id={errorId}
+                role="alert"
+                data-happy-desktop-ui="gen-ui-approval-error"
+            >
+                {error}
+            </div>
+        </div>
     );
 }
 

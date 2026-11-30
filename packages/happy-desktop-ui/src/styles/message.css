@@ -1538,6 +1538,13 @@
     color: var(--text-secondary);
 }
 
+.happy-system-notice[data-notice-kind] .happy-system-notice__text {
+    color: var(--text);
+    text-wrap: wrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 /* ---- Engine-scoped optical corrections -------------------------------- */
 /*
  * Measured with the repo's alpha-weighted centroid probes at true 2x captures

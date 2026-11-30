@@ -501,7 +501,7 @@ export function GenUiArtifactDesktopPage() {
                 </DesktopWindow>
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="The approved draft uses the same before/after viewer as the Handbook review sheet. The fixture shows a previously applied page."
+                detail="The draft uses the same before/after viewer as Settings. Click Approve & Apply to see a member’s refusal below the control."
                 label="Handbook approval"
                 number="05"
                 screen="05-genui-handbook-approval-1440x1000"
@@ -521,7 +521,11 @@ export function GenUiArtifactDesktopPage() {
                         actionsSupported={new Set(["handbook_apply"])}
                         handbook={{
                             preview: () => handbookPreviewFixture,
-                            apply: async () => {},
+                            apply: async () => {
+                                throw new Error(
+                                    "Ask a server owner (Kirill) to approve this change.",
+                                );
+                            },
                         }}
                     />
                 </DesktopWindow>

@@ -779,7 +779,15 @@ function happyAgentConnectGroupProject(
                         : {
                               kind: "notice",
                               id: element.id,
-                              variant: "notice",
+                              variant:
+                                  structured?.kind === "greeting_starter"
+                                      ? "greetingStarter"
+                                      : structured?.kind === "owner_request"
+                                        ? "ownerRequest"
+                                        : "notice",
+                              ...(structured?.kind === "greeting_starter"
+                                  ? { working: structured.working }
+                                  : {}),
                               level: "info",
                               text: element.text,
                               sequence,

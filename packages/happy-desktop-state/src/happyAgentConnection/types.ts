@@ -228,16 +228,25 @@ export interface InboundAgentMessageElement extends BaseChatElement {
 export interface SystemNoticeElement extends BaseChatElement {
     kind: "system_notice";
     text: string;
-    structured?: {
-        kind: "compute_preparation";
-        state: "unprovisioned" | "provisioning" | "ready" | "unavailable" | "failed" | "stopped";
-        phase: string;
-        provider: string;
-        computeInstanceId: string;
-        message: string;
-        percent?: number;
-        elapsedMs?: number;
-    };
+    structured?:
+        | { readonly kind: "greeting_starter"; readonly working: boolean }
+        | { readonly kind: "owner_request" }
+        | {
+              kind: "compute_preparation";
+              state:
+                  | "unprovisioned"
+                  | "provisioning"
+                  | "ready"
+                  | "unavailable"
+                  | "failed"
+                  | "stopped";
+              phase: string;
+              provider: string;
+              computeInstanceId: string;
+              message: string;
+              percent?: number;
+              elapsedMs?: number;
+          };
 }
 
 export interface InferenceElement extends BaseChatElement {

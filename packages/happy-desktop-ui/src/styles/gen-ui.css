@@ -950,6 +950,21 @@ button.gen-ui-press[data-role="tile"]:hover:not(:disabled) .gen-ui-image {
     max-width: 100%;
 }
 
+.gen-ui-approval {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    gap: 4px;
+}
+
+.gen-ui-approval__error {
+    color: var(--text-destructive);
+    font-size: 13px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
 .gen-ui-button__label {
     overflow: hidden;
     min-width: 0;

@@ -583,9 +583,7 @@ export function happyAgentConnectionOpen(input: {
                       desktopCloudOnboardingAwayUpdate(input.happyAgentId, away),
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
-                  // Whoever created the server goes on into the Chief of
-                  // Staff's first conversation, which greets them; whoever
-                  // joined it, into their own Joy.
+                  // The onboarding store picks the destination from the reader's server role.
                   onFinished: (landing) => {
                       desktopCloudServerCreatedUpdate(input.happyAgentId, false);
                       if (landing === "chiefOfStaff") workspace?.chiefOfStaffOpen();

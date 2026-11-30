@@ -706,7 +706,9 @@ interface ConversationNoticeEntryBase {
 /** The ordinary service line and the section boundary that closes a turn. */
 export interface ConversationServiceNoticeEntry extends ConversationNoticeEntryBase {
     /** `divider` closes a section (a completed turn); `notice` is a service line. */
-    readonly variant: "notice" | "divider" | "configuration";
+    readonly variant: "notice" | "divider" | "configuration" | "greetingStarter" | "ownerRequest";
+    /** Whether the run carrying a greeting starter is still active. */
+    readonly working?: boolean;
     readonly level: "info" | "warning" | "error";
     /** Automatic recovery attempt represented by this notice. */
     readonly retry?: {
@@ -972,7 +974,7 @@ export type ConversationNoticeEntry =
 export function noticeInformational(entry: ConversationNoticeEntry): boolean {
     return entry.variant === "compute"
         ? entry.state !== "failed"
-        : entry.variant !== "configuration" && entry.level === "info";
+        : (entry.variant === "notice" || entry.variant === "divider") && entry.level === "info";
 }
 
 /**

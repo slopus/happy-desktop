@@ -1923,6 +1923,26 @@ function messageElementsProject(
                 });
             } else if (
                 message.role === "service" &&
+                message.failure === undefined &&
+                message.error === undefined &&
+                (message.notice?.kind === "owner_request" ||
+                    message.notice?.kind === "greeting_starter" ||
+                    ("greetingStarter" in message.metadata &&
+                        message.metadata.greetingStarter === true))
+            ) {
+                elements.push({
+                    ...base,
+                    id,
+                    kind: "system_notice",
+                    text: block.text,
+                    structured: {
+                        ...(message.notice?.kind === "owner_request"
+                            ? { kind: "owner_request" }
+                            : { kind: "greeting_starter", working: runStatus === "running" }),
+                    },
+                });
+            } else if (
+                message.role === "service" &&
                 (message.failure !== undefined ||
                     message.error !== undefined ||
                     runStatus === "failed")

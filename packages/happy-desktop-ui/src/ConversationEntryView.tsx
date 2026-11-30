@@ -501,9 +501,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     tone={entry.retry ? "warning" : "error"}
                 />
             ) : (
-                // The raw context belongs to the agent, not the transcript.
-                // Readers only need to know that the daemon inserted something,
-                // in the same compact one-line rhythm as a tool call.
+                // Only notices the server explicitly writes for the reader show their text.
                 <SystemNotice
                     align="start"
                     className={props.activityAuthor ? undefined : props.className}
@@ -514,8 +512,18 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     }
                     style={props.activityAuthor ? undefined : props.style}
                     text={
-                        entry.variant === "configuration" ? entry.text : SYSTEM_NOTIFICATION_LABEL
+                        entry.variant === "configuration" ||
+                        entry.variant === "greetingStarter" ||
+                        entry.variant === "ownerRequest"
+                            ? entry.text
+                            : SYSTEM_NOTIFICATION_LABEL
                     }
+                    {...(entry.variant === "greetingStarter" || entry.variant === "ownerRequest"
+                        ? { variant: entry.variant }
+                        : {})}
+                    {...(entry.variant === "greetingStarter" && entry.working
+                        ? { working: true }
+                        : {})}
                 />
             );
         /* A turn can fail before it does anything else, and then these notices

@@ -2166,6 +2166,15 @@ export function noticeTextHeight(
 ): number {
     return runHeight(text, `${NOTICE_SIZE}px ${UI_FAMILY}`, NOTICE_LINE, measure, cache);
 }
+
+/** The expanded text of a notice written for a reader in an agent turn. */
+export function conversationNoticeTextHeight(
+    text: string,
+    measure: number,
+    cache: MessageTextLayoutCache = sharedCache,
+): number {
+    return runHeight(text, `500 14px ${UI_FAMILY}`, NOTICE_LINE, measure, cache);
+}
 /**
  * Width of the 11px mono time that shares the own-message bubble line. It is
  * transparent until hover but always in flow, so it takes real measure away

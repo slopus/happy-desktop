@@ -308,18 +308,16 @@ export function happyAgentOnboardingChiefOfStaffRead(onboarding: unknown): {
 export type HappyAgentOnboardingLanding = "chiefOfStaff" | "joy";
 
 /**
- * Where a reader who walked the steps goes once they finish: whoever created
- * the server, and may talk to the Chief of Staff, into its conversation;
- * everyone who joined, an admin as much as a member, into their own Joy. A
+ * Owners who can talk to the Chief of Staff land there; members land in Joy. A
  * reader who did not walk them is already at work and stays where they are.
  */
 export function happyAgentOnboardingLanding(input: {
     readonly walked: boolean;
-    readonly creator: boolean;
+    readonly owner: boolean;
     readonly chiefOfStaff: { readonly canTalk: boolean; readonly agentId: string };
 }): HappyAgentOnboardingLanding | undefined {
     if (!input.walked) return undefined;
-    return input.creator && input.chiefOfStaff.canTalk && input.chiefOfStaff.agentId !== ""
+    return input.owner && input.chiefOfStaff.canTalk && input.chiefOfStaff.agentId !== ""
         ? "chiefOfStaff"
         : "joy";
 }

@@ -55,6 +55,7 @@ import {
 } from "./MessageMarkdown";
 import { ScrollArea } from "./Scrollbar";
 import { ShimmerText } from "./ShimmerText";
+import { Spinner } from "./Spinner";
 import { AgentTraceRow } from "./AgentTraceRow";
 import { MessageListRowWidthContext } from "./messageListRowWidth";
 export type MessageSegment =
@@ -4240,6 +4241,8 @@ export function SystemNotice(props: {
     icon?: IconName;
     style?: CSSProperties;
     text: string;
+    variant?: "greetingStarter" | "ownerRequest";
+    working?: boolean;
 }) {
     const segments = systemNoticeSegments(props.text);
     return (
@@ -4248,6 +4251,8 @@ export function SystemNotice(props: {
             className={["happy-system-notice", props.className].filter(Boolean).join(" ")}
             data-align={props.align ?? "center"}
             data-happy-desktop-ui="system-notice"
+            data-notice-kind={props.variant}
+            data-working={props.working ? "" : undefined}
             role="note"
             style={props.style}
         >
@@ -4256,7 +4261,11 @@ export function SystemNotice(props: {
                 className="happy-system-notice__icon"
                 data-happy-desktop-ui="system-notice-icon"
             >
-                <Icon name={props.icon ?? "users"} size={14} />
+                {props.working ? (
+                    <Spinner size={14} />
+                ) : (
+                    <Icon name={props.icon ?? "users"} size={14} />
+                )}
             </span>
             <span className="happy-system-notice__text" data-happy-desktop-ui="system-notice-text">
                 {segments.map((segment, index) =>

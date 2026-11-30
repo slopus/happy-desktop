@@ -38,6 +38,7 @@ import {
     monoOutputTextHeight,
     monoTextNaturalWidth,
     noticeTextHeight,
+    conversationNoticeTextHeight,
     uiTextHeight,
     uiTextNaturalWidth,
     textLayoutCssSize,
@@ -1363,6 +1364,21 @@ export function conversationRowHeight(
                         : 0),
             );
         }
+        if (entry.variant === "greetingStarter" || entry.variant === "ownerRequest")
+            return rowHeightCached(
+                cache,
+                entry,
+                `reader-notice:${String(width)}:${String(lead)}`,
+                () =>
+                    lead +
+                    SYSTEM_NOTIFICATION_HEIGHT -
+                    20 +
+                    conversationNoticeTextHeight(
+                        entry.text,
+                        width - (lead > 0 ? agentInset() : 126) - 22,
+                        cache?.text,
+                    ),
+            );
         return rowHeightCached(
             cache,
             entry,
