@@ -81,6 +81,7 @@ import {
     type DesktopPreviewNavigationStep,
     type DesktopAppearanceMode,
     type DesktopCredentialImportItem,
+    type DesktopComputeJoinState,
     desktopHappyCloudSignInProviderIs,
 } from "../shared/desktopContract";
 import { rendererUtilityOriginArgument } from "../shared/happyAgentRendererUtilityContract";
@@ -2255,36 +2256,103 @@ void app
                 ipcMain.handle(
                     desktopIpc.happyCloudComputeJoin,
                     async (event, connectionId: unknown, token: unknown) => {
-                        desktopDaemonSenderRequire(event.sender);
+                        const sender = event.sender;
+                        desktopDaemonSenderRequire(sender);
+                        if (event.senderFrame !== sender.mainFrame)
+                            throw new Error("Only Happy can set up this computer.");
                         // The server is one this shell holds a sign-in for,
                         // at the address that sign-in is bound to.
-                        const credential =
-                            typeof connectionId === "string" &&
-                            happyCloudServerNameOf(connectionId) !== undefined
-                                ? serverSessions.credential(connectionId)
-                                : undefined;
+                        if (
+                            typeof connectionId !== "string" ||
+                            happyCloudServerNameOf(connectionId) === undefined
+                        )
+                            throw new Error("Happy asked to join a server it isn't signed in to.");
+                        const credential = serverSessions.credential(connectionId);
                         if (!credential || typeof token !== "string")
                             throw new Error("Happy asked to join a server it isn't signed in to.");
-                        const sender = event.sender;
-                        // Closing the window stops its installer.
-                        sender.once("destroyed", computeJoin.cancel);
+                        const scope = { windowId: sender.id, connectionId };
+                        const owner = windowLifecycle.get();
+                        let documentActive = true;
+                        const isCurrent = (): boolean => {
+                            if (
+                                !documentActive ||
+                                sender.isDestroyed() ||
+                                windowLifecycle.get()?.webContents !== sender
+                            )
+                                return false;
+                            const signedIn = serverSessions.credential(connectionId);
+                            return (
+                                signedIn?.serverUrl === credential.serverUrl &&
+                                signedIn.accessToken === credential.accessToken
+                            );
+                        };
+                        // Neither a replacement document nor a closed window inherits the prompt.
+                        const cancel = (): void => {
+                            documentActive = false;
+                            computeJoin.cancel(scope.windowId, scope.connectionId);
+                        };
+                        const onNavigation = (
+                            details: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>,
+                        ): void => {
+                            if (details.isMainFrame && !details.isSameDocument) cancel();
+                        };
+                        sender.once("destroyed", cancel);
+                        sender.on("did-start-navigation", onNavigation);
+                        sender.on("render-process-gone", cancel);
                         try {
-                            await computeJoin.start(
-                                { serverUrl: credential.serverUrl, token },
-                                (state) => {
-                                    if (!sender.isDestroyed())
-                                        sender.send(desktopIpc.happyCloudComputeJoinChanged, state);
+                            const publish = (state: DesktopComputeJoinState): void => {
+                                if (documentActive && !sender.isDestroyed())
+                                    sender.send(
+                                        desktopIpc.happyCloudComputeJoinChanged,
+                                        state,
+                                        connectionId,
+                                    );
+                            };
+                            const result = await computeJoin.start(
+                                { ...scope, ...credential, token, isCurrent },
+                                publish,
+                                async (serverOrigin, signal) => {
+                                    if (
+                                        desktopWindowsHidden ||
+                                        signal.aborted ||
+                                        !owner ||
+                                        owner.isDestroyed() ||
+                                        !owner.isVisible() ||
+                                        !owner.isFocused()
+                                    )
+                                        return false;
+                                    const { response } = await dialog.showMessageBox(owner, {
+                                        type: "warning",
+                                        message: "Switch server?",
+                                        detail: `This computer is already linked. Re-linking will disconnect it from its current server and connect it to ${serverOrigin} as a private computer.`,
+                                        buttons: ["Cancel", "Re-link"],
+                                        defaultId: 0,
+                                        cancelId: 0,
+                                        noLink: true,
+                                        signal,
+                                    });
+                                    return response === 1;
                                 },
                             );
+                            publish(result); // Older hosted renderers receive results on this channel.
+                            return result;
                         } finally {
-                            sender.off("destroyed", computeJoin.cancel);
+                            sender.off("destroyed", cancel);
+                            sender.off("did-start-navigation", onNavigation);
+                            sender.off("render-process-gone", cancel);
                         }
                     },
                 );
-                ipcMain.handle(desktopIpc.happyCloudComputeJoinCancel, (event) => {
-                    desktopDaemonSenderRequire(event.sender);
-                    computeJoin.cancel();
-                });
+                ipcMain.handle(
+                    desktopIpc.happyCloudComputeJoinCancel,
+                    (event, connectionId: unknown) => {
+                        desktopDaemonSenderRequire(event.sender);
+                        if (event.senderFrame !== event.sender.mainFrame)
+                            throw new Error("Only Happy can cancel computer setup.");
+                        if (connectionId === undefined || typeof connectionId === "string")
+                            computeJoin.cancel(event.sender.id, connectionId);
+                    },
+                );
             }
             ipcMain.handle(desktopIpc.happyCloudServerSignOut, (event, value: unknown) => {
                 desktopDaemonSenderRequire(event.sender);

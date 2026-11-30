@@ -173,6 +173,8 @@ function computerStep(
         case "preparing":
         case "downloading":
         case "installing":
+        case "confirming":
+        case "relinking":
             return {
                 connect: { kind: "working" },
                 computers: [
@@ -187,7 +189,11 @@ function computerStep(
                                 ? "Preparing"
                                 : mine.step === "downloading"
                                   ? "Downloading"
-                                  : "Installing",
+                                  : mine.step === "confirming"
+                                    ? "Waiting for your choice"
+                                    : mine.step === "relinking"
+                                      ? "Preparing to re-link"
+                                      : "Installing",
                     },
                 ],
             };

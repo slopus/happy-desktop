@@ -121,21 +121,29 @@ const bridge: HappyDesktopBridge = {
                       ),
                   ...(process.platform === "darwin" || process.platform === "linux"
                       ? {
+                            computeJoinScoped: true,
                             computeJoin: (connectionId: string, token: string) =>
                                 ipcRenderer.invoke(
                                     desktopIpc.happyCloudComputeJoin,
                                     connectionId,
                                     token,
                                 ),
-                            computeJoinCancel: () =>
-                                ipcRenderer.invoke(desktopIpc.happyCloudComputeJoinCancel),
+                            computeJoinCancel: (connectionId?: string) =>
+                                ipcRenderer.invoke(
+                                    desktopIpc.happyCloudComputeJoinCancel,
+                                    connectionId,
+                                ),
                             computeJoinSubscribe(
-                                listener: (state: DesktopComputeJoinState) => void,
+                                listener: (
+                                    state: DesktopComputeJoinState,
+                                    connectionId?: string,
+                                ) => void,
                             ) {
                                 const receive = (
                                     _event: Electron.IpcRendererEvent,
                                     state: DesktopComputeJoinState,
-                                ) => listener(state);
+                                    connectionId?: string,
+                                ) => listener(state, connectionId);
                                 ipcRenderer.on(desktopIpc.happyCloudComputeJoinChanged, receive);
                                 return () =>
                                     ipcRenderer.removeListener(

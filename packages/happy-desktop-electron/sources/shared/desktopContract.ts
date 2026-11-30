@@ -7,6 +7,8 @@ import type {
 } from "./desktopProfiler";
 import type {
     CustomTheme,
+    HappyAgentOnboardingComputerJoinProgress,
+    HappyAgentOnboardingComputerJoinResult,
     HappyCloudInviteAcceptResult,
     HappyCloudInvitePreviewResult,
 } from "happy-desktop-state";
@@ -139,14 +141,8 @@ export type DesktopCredentialImportResult =
  * server listing the computer does.
  */
 export type DesktopComputeJoinState =
-    | { readonly kind: "downloading" }
-    | { readonly kind: "running" }
-    /** The installer's last line of output, cut short, for a failure to say what stopped it. */
-    | { readonly kind: "exited"; readonly code: number; readonly lastLine: string | null }
-    | {
-          readonly kind: "failed";
-          readonly reason: "busy" | "root" | "download" | "launch" | "cancelled";
-      };
+    | HappyAgentOnboardingComputerJoinProgress
+    | HappyAgentOnboardingComputerJoinResult;
 
 /** The accounts API, asked by the shell with the account's token. */
 /** A way into Happy Cloud that its sign-in page can open on directly. */
@@ -241,13 +237,19 @@ export interface DesktopHappyCloud {
     /**
      * Joins this computer to a Happy Cloud server the window is signed in to,
      * as one of the person's own, with a token the server minted for them.
-     * What happens next arrives through `computeJoinSubscribe`. Absent with
-     * the next two anywhere but macOS and Linux.
+     * Progress arrives through `computeJoinSubscribe`. Older hosts send the
+     * final result that way too and return void. Only scoped hosts re-link.
      */
-    computeJoin?(connectionId: string, token: string): Promise<void>;
+    computeJoin?(
+        connectionId: string,
+        token: string,
+    ): Promise<HappyAgentOnboardingComputerJoinResult | void>;
+    readonly computeJoinScoped?: true;
     /** Stops the running join's installer. */
-    computeJoinCancel?(): Promise<void>;
-    computeJoinSubscribe?(listener: (state: DesktopComputeJoinState) => void): () => void;
+    computeJoinCancel?(connectionId?: string): Promise<void>;
+    computeJoinSubscribe?(
+        listener: (state: DesktopComputeJoinState, connectionId?: string) => void,
+    ): () => void;
 }
 
 export interface DesktopCloudAuthConfiguration {

@@ -39,6 +39,10 @@ export type HappyAgentOnboardingThisComputer =
     | { readonly step: "downloading" }
     /** The shell's installer runs, or ran; no new computer of the reader's has shown up yet. */
     | { readonly step: "installing" }
+    /** The installer found an existing link and the shell is asking what to do. */
+    | { readonly step: "confirming" }
+    /** The shell is issuing a new token after the person approved the switch. */
+    | { readonly step: "relinking" }
     /** The first computer of the reader's that showed up after the press, by ID. */
     | { readonly step: "joined"; readonly computerId: string }
     | {
@@ -62,13 +66,30 @@ export interface HappyAgentOnboardingComputerConnectTarget {
 }
 
 /** What the desktop shell reports of the installer it runs. */
-export type HappyAgentOnboardingComputerJoinState =
+export type HappyAgentOnboardingComputerJoinProgress =
     | { readonly kind: "downloading" }
     | { readonly kind: "running" }
-    | { readonly kind: "exited"; readonly code: number; readonly lastLine: string | null }
+    | { readonly kind: "confirming" }
+    | { readonly kind: "relinking" };
+
+export type HappyAgentOnboardingComputerJoinResult =
+    | {
+          readonly kind: "exited";
+          readonly code: number;
+          readonly lastLine: string | null;
+          /** The fresh token's expiry, if the shell switched servers. */
+          readonly expiresAt?: number;
+      }
     | {
           readonly kind: "failed";
-          readonly reason: "busy" | "root" | "download" | "launch" | "cancelled";
+          readonly reason:
+              | "busy"
+              | "root"
+              | "download"
+              | "launch"
+              | "cancelled"
+              | "installer-outdated"
+              | "relink-refused";
       };
 
 /**
@@ -76,16 +97,16 @@ export type HappyAgentOnboardingComputerJoinState =
  * it fetches the installer itself and runs it with the token, as the person.
  */
 export interface HappyAgentOnboardingComputerJoinHost {
-    /** Starts the installer; rejects when the shell refuses the request outright. */
-    join(token: string): Promise<void>;
+    /** The shell owns any confirmation and retry needed to switch servers. */
+    join(token: string): Promise<HappyAgentOnboardingComputerJoinResult>;
     cancel(): Promise<void>;
-    subscribe(listener: (state: HappyAgentOnboardingComputerJoinState) => void): () => void;
+    subscribe(listener: (state: HappyAgentOnboardingComputerJoinProgress) => void): () => void;
 }
 
 const JOIN_REFUSED: Readonly<
     Record<
         Exclude<
-            Extract<HappyAgentOnboardingComputerJoinState, { kind: "failed" }>["reason"],
+            Extract<HappyAgentOnboardingComputerJoinResult, { kind: "failed" }>["reason"],
             "cancelled"
         >,
         string
@@ -95,6 +116,9 @@ const JOIN_REFUSED: Readonly<
     root: "Happy runs as root here, so it can't set this up.",
     download: "Happy couldn't get the installer.",
     launch: "Happy couldn't run the installer.",
+    "installer-outdated":
+        "This computer is already linked. Wait for the updated Happy installer, then try again.",
+    "relink-refused": "Happy couldn't switch servers. Start setup again to approve the switch.",
 };
 
 /** The computer gate's own actions, while it is on screen. */
@@ -147,9 +171,11 @@ export function happyAgentOnboardingComputerCreate(deps: {
     const listeners = new Set<() => void>();
     let disposed = false;
     let expiry: ReturnType<typeof setTimeout> | undefined;
+    let localExpiry: ReturnType<typeof setTimeout> | undefined;
     let minting: Promise<CommandReady> | undefined;
     /** A native retry can't reuse a token the installer might have spent. */
     let handedToInstaller: CommandReady | undefined;
+    let nativePending = false;
     /** The reader's own computers on the last gate read, by ID; absent before the first. */
     let known: ReadonlySet<string> | undefined;
     /** The reader's own computers when "Connect this Mac" was pressed. */
@@ -166,7 +192,7 @@ export function happyAgentOnboardingComputerCreate(deps: {
         if (expiry) clearTimeout(expiry);
         expiry = undefined;
         const step = snapshot.thisComputer.step;
-        const waiting = step === "waiting" || step === "downloading" || step === "installing";
+        const waiting = step === "waiting";
         set({
             command: { step: "none" },
             ...(waiting && reason === "expired"
@@ -230,21 +256,18 @@ export function happyAgentOnboardingComputerCreate(deps: {
         set({ thisComputer: { step: "failed", error, ...(detail ? { detail } : {}) } });
 
     /** The shell's word on its installer, while this machine is being set up through it. */
-    const joinState = (state: HappyAgentOnboardingComputerJoinState): void => {
+    const joinProgress = (state: HappyAgentOnboardingComputerJoinProgress): void => {
         const step = snapshot.thisComputer.step;
-        if (disposed || (step !== "downloading" && step !== "installing")) return;
+        if (disposed || !nativePending || step === "joined") return;
         switch (state.kind) {
             case "downloading":
                 return set({ thisComputer: { step: "downloading" } });
             case "running":
                 return set({ thisComputer: { step: "installing" } });
-            case "exited":
-                // A clean exit waits for the server to list the computer.
-                if (state.code !== 0) fail("Setup stopped", state.lastLine ?? undefined);
-                return;
-            case "failed":
-                if (state.reason === "cancelled") return set({ thisComputer: { step: "idle" } });
-                return fail("Setup failed", JOIN_REFUSED[state.reason]);
+            case "confirming":
+                return set({ thisComputer: { step: "confirming" } });
+            case "relinking":
+                return set({ thisComputer: { step: "relinking" } });
         }
     };
 
@@ -252,20 +275,37 @@ export function happyAgentOnboardingComputerCreate(deps: {
         host: HappyAgentOnboardingComputerJoinHost,
         command: CommandReady,
     ): Promise<void> => {
-        joinUnsubscribe ??= host.subscribe(joinState);
+        joinUnsubscribe ??= host.subscribe(joinProgress);
         before = known ?? new Set();
         handedToInstaller = command;
         set({ thisComputer: { step: "downloading" } });
+        let result: HappyAgentOnboardingComputerJoinResult;
         try {
-            await host.join(command.token);
+            result = await host.join(command.token);
         } catch {
-            if (
-                !disposed &&
-                handedToInstaller === command &&
-                (snapshot.thisComputer.step === "downloading" ||
-                    snapshot.thisComputer.step === "installing")
-            )
+            if (!disposed && snapshot.thisComputer.step !== "joined")
                 fail("Setup failed", JOIN_REFUSED.launch);
+            return;
+        }
+        if (disposed || snapshot.thisComputer.step === "joined") return;
+        switch (result.kind) {
+            case "exited":
+                if (result.code !== 0) return fail("Setup stopped", result.lastLine ?? undefined);
+                // A clean exit waits for the server to list the computer.
+                const remaining = (result.expiresAt ?? command.expiresAt) - Date.now();
+                if (remaining <= 0) return fail("The command expired.");
+                localExpiry = setTimeout(
+                    () => {
+                        localExpiry = undefined;
+                        if (!disposed && snapshot.thisComputer.step === "installing")
+                            fail("The command expired.");
+                    },
+                    Math.min(remaining, 2_147_483_647),
+                );
+                return set({ thisComputer: { step: "installing" } });
+            case "failed":
+                if (result.reason === "cancelled") return set({ thisComputer: { step: "idle" } });
+                return fail("Setup failed", JOIN_REFUSED[result.reason]);
         }
     };
 
@@ -289,8 +329,10 @@ export function happyAgentOnboardingComputerCreate(deps: {
         },
         thisComputerConnect(target) {
             const mine = snapshot.thisComputer;
-            if (disposed || (mine.step !== "idle" && mine.step !== "failed")) return;
+            if (disposed || nativePending || (mine.step !== "idle" && mine.step !== "failed"))
+                return;
             const host = deps.join;
+            nativePending = host !== undefined;
             set({ thisComputer: { step: "preparing" } });
             void commandEnsure(host !== undefined)
                 .then(async (command) => {
@@ -317,6 +359,9 @@ export function happyAgentOnboardingComputerCreate(deps: {
                                 error: happyAgentUserError(error).message,
                             },
                         });
+                })
+                .finally(() => {
+                    nativePending = false;
                 });
         },
         gateUpdate(gate) {
@@ -335,19 +380,24 @@ export function happyAgentOnboardingComputerCreate(deps: {
                 mine.step === "installing"
             ) {
                 const joined = [...own].find((id) => !before.has(id));
-                if (joined) set({ thisComputer: { step: "joined", computerId: joined } });
+                if (joined) {
+                    clearTimeout(localExpiry);
+                    localExpiry = undefined;
+                    set({ thisComputer: { step: "joined", computerId: joined } });
+                }
             } else if (mine.step === "joined" && !own.has(mine.computerId))
                 set({ thisComputer: { step: "idle" } });
             if (arrived.length > 0 && snapshot.command.step === "ready") commandDrop("spent");
         },
         [Symbol.dispose]() {
             // The connection is going away: so does the installer it started.
-            const step = snapshot.thisComputer.step;
-            if (step === "downloading" || step === "installing") void deps.join?.cancel();
+            if (nativePending) void deps.join?.cancel();
             joinUnsubscribe?.();
             disposed = true;
             if (expiry) clearTimeout(expiry);
             expiry = undefined;
+            clearTimeout(localExpiry);
+            localExpiry = undefined;
             listeners.clear();
         },
     };

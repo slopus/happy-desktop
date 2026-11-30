@@ -381,6 +381,16 @@ const shots: readonly Shot[] = [
         state: { ...OWNER, connect: "working", computers: [setup("Installing")] },
     },
     {
+        id: "h05-computer-confirming",
+        label: "Owner · waiting for the native switch server confirmation",
+        state: { ...OWNER, connect: "working", computers: [setup("Waiting for your choice")] },
+    },
+    {
+        id: "h06-computer-relinking",
+        label: "Owner · preparing to re-link after confirmation",
+        state: { ...OWNER, connect: "working", computers: [setup("Preparing to re-link")] },
+    },
+    {
         id: "h03-computer-setup-failed",
         label: "Owner · the app couldn't run the installer and offers to try again",
         state: { ...OWNER, connect: "failed", computers: [SETUP_FAILED] },
