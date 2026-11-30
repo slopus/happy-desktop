@@ -3,7 +3,9 @@ import { Button } from "../Button";
 import { CodeBlock } from "../CodeBlock";
 import { CopyButton } from "../CopyButton";
 import { Lightbox } from "../Lightbox";
+import { MessageSettingsLinksContext } from "../MessageMarkdown";
 import { ModalOverlay } from "../ModalOverlay";
+import { messageSettingsPageFromHref } from "../messageReferences";
 import { thumbhashDataUrl } from "../thumbhashDataUrl";
 import { genUiGridExtents, genUiGridTemplate, type GenUiGridExtents } from "./genUiGridColumns";
 import { GenUiIcon } from "./GenUiIcon";
@@ -60,6 +62,7 @@ export type GenUiRenderViewProps = {
     readonly settled?: ReadonlySet<string>;
     /** Elements' action results by key: drawn done or failed, and still acting. */
     readonly results?: ReadonlyMap<string, HappyAgentGenUiActionResult>;
+    readonly handbookPreview?: ReactNode;
     /** The address of one of the artifact's files, through the host's file route. */
     readonly fileUrl: (path: string) => string;
     /**
@@ -83,6 +86,7 @@ const ALL_ACTIONS: ReadonlySet<GenUiActionType> = new Set([
     "secret",
     "cluster_secret",
     "plugin",
+    "handbook_apply",
 ]);
 
 type Host = {
@@ -97,6 +101,7 @@ type Host = {
     readonly pick: (group: string, elementKey: string) => void;
     readonly settled: ReadonlySet<string>;
     readonly results: ReadonlyMap<string, HappyAgentGenUiActionResult>;
+    readonly handbookPreview?: ReactNode;
 };
 
 const HostContext = createContext<Host>({
@@ -174,8 +179,11 @@ function useActivation(
     const supported = action !== undefined && host.supported(action);
     const picked = group === undefined ? undefined : host.picked.get(group);
     const chosen = (picked !== undefined && picked === elementKey) || host.settled.has(elementKey);
-    const disabled = !supported || (picked !== undefined && !chosen);
     const result = host.results.get(elementKey)?.outcome;
+    const disabled =
+        !supported ||
+        (picked !== undefined && !chosen) ||
+        (action?.type === "handbook_apply" && result?.type === "success");
     const failure = result?.type === "failure" ? result : undefined;
     const run = () => {
         // A plugin element or one with a result still acts; every other choice is made once.
@@ -788,7 +796,9 @@ function Node(props: { node: GenUiRenderNode }): ReactNode {
         case "plot":
             return <GenUiPlot plot={node} />;
         case "code":
-            return (
+            return node.key === "handbook_preview" && host.handbookPreview ? (
+                host.handbookPreview
+            ) : (
                 <div className="gen-ui-code" data-happy-desktop-ui="gen-ui-code">
                     <div className="gen-ui-code__header">
                         <span className="gen-ui-code__title">
@@ -849,6 +859,7 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
         },
         settled: props.settled ?? NONE_SETTLED,
         results: props.results ?? NO_RESULTS,
+        ...(props.handbookPreview ? { handbookPreview: props.handbookPreview } : {}),
     };
     const shown = viewing ? viewing.items[viewing.index] : undefined;
     const step = (direction: 1 | -1) => {

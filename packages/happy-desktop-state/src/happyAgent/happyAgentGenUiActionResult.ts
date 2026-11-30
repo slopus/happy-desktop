@@ -20,7 +20,7 @@ export interface HappyAgentGenUiActionResult {
     readonly version: number;
     /** The render key of the element. */
     readonly element: string;
-    readonly kind: "plugin" | "cluster_secret";
+    readonly kind: "plugin" | "cluster_secret" | "handbook_apply";
     /** The plugin's name or the secret's; never a value. */
     readonly title: string;
     readonly userId: string;
@@ -82,7 +82,7 @@ export function happyAgentGenUiActionResultRead(
         !text(artifactId) ||
         !Number.isInteger(version) ||
         !text(element) ||
-        (kind !== "plugin" && kind !== "cluster_secret") ||
+        (kind !== "plugin" && kind !== "cluster_secret" && kind !== "handbook_apply") ||
         typeof title !== "string" ||
         !text(userId) ||
         typeof at !== "number" ||

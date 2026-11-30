@@ -59,6 +59,9 @@ export interface HappyAgentPlugin {
     /** The store's own key for it; pass it back unchanged, never read into. */
     readonly id: string;
     readonly kind: HappyAgentPluginKind;
+    readonly experimental?: boolean;
+    /** The caller's installation state, supplied for account-scoped features. */
+    readonly installed?: boolean;
     readonly name: string;
     readonly description: string;
     readonly version: string;
@@ -353,6 +356,12 @@ export function happyAgentPluginsStoreCreate(deps: {
         return {
             id,
             kind,
+            ...(typeof plugin.experimental === "boolean"
+                ? { experimental: plugin.experimental }
+                : {}),
+            ...(kind === "feature" && typeof plugin.installed === "boolean"
+                ? { installed: plugin.installed }
+                : {}),
             name: textOrNull(plugin.name) ?? id,
             description: text(plugin.description),
             version: text(plugin.version),

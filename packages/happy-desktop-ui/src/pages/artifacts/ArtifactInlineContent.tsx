@@ -9,6 +9,7 @@ import { ConversationMedia } from "../../ConversationMedia";
 import {
     GenUiArtifact,
     type GenUiClusterSecretHost,
+    type GenUiHandbookHost,
     type GenUiPluginHost,
     type GenUiSecretHost,
 } from "../../genUi/GenUiArtifact";
@@ -41,6 +42,7 @@ export interface GenUiInlineHost {
     readonly clusterSecrets?: GenUiClusterSecretHost;
     /** Opens `plugin` elements' pages and submits their setup to the agent that asked. */
     readonly plugins?: GenUiPluginHost;
+    readonly handbook?: GenUiHandbookHost;
     /** A version's element states, where the server answers actions with results. */
     readonly results?: (
         source: HappyAgentGenUiSource,
@@ -125,6 +127,7 @@ export function genUiArtifactHost(host: GenUiInlineHost) {
         ...(host.secrets ? { secrets: host.secrets } : {}),
         ...(host.clusterSecrets ? { clusterSecrets: host.clusterSecrets } : {}),
         ...(host.plugins ? { plugins: host.plugins } : {}),
+        ...(host.handbook ? { handbook: host.handbook } : {}),
         ...(host.results ? { results: host.results } : {}),
     };
 }

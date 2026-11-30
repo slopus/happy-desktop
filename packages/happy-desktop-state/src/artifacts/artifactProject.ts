@@ -100,7 +100,16 @@ export function happyAgentArtifactAuthorProject(author: ArtifactAuthor): HappyAg
     const kind = (author as { readonly kind: string }).kind;
     if (kind === "agent") {
         const agent = author as Extract<ArtifactAuthor, { kind: "agent" }>;
-        return { kind: "agent", agentId: agent.agentId, botId: agent.botId };
+        const base = "reviewedBaseRevision" in agent ? agent.reviewedBaseRevision : undefined;
+        return {
+            kind: "agent",
+            agentId: agent.agentId,
+            botId: agent.botId,
+            ...(base === null ||
+            (typeof base === "number" && Number.isSafeInteger(base) && base > 0)
+                ? { reviewedBaseRevision: base }
+                : {}),
+        };
     }
     if (kind === "user") {
         const user = author as Extract<ArtifactAuthor, { kind: "user" }>;

@@ -19,6 +19,7 @@ import type {
     HtmlPreviewRenderer,
 } from "happy-desktop-ui";
 import { clusterSecretRow } from "./views/AppClusterSecretSettings";
+import { genUiLinkOpen } from "./conversationGenUiHost";
 
 const INLINE_EMPTY: HappyAgentInlineArtifactsSnapshot = new Map();
 
@@ -152,8 +153,8 @@ export function conversationInlinePagesCreate(input: {
  * it themselves: a `message` is sent as their next message in this
  * conversation, an `open` opens an https address beside it, and a `copy` puts
  * the text on the clipboard. The model wrote these actions, so nothing runs
- * that the person could not have done with the same tap, and anything but an
- * https address is refused. A `plugin` opens that plugin's page, where the
+ * that the person could not have done with the same tap. `open` accepts safe HTTPS
+ * addresses or in-app settings pages. A `plugin` opens that plugin's page, where the
  * person may install it; the tap installs nothing. A `tool` call is shown as
  * not supported yet, and so is a `message` where there is no conversation to
  * send it to. `secret` and `cluster_secret` open the artifact's own form, each
@@ -162,11 +163,13 @@ export function conversationInlinePagesCreate(input: {
 export function genUiInlineHostCreate(input: {
     readonly messageSend?: (text: string) => Promise<void>;
     readonly linkOpen: (url: string) => void;
+    readonly settingsLinks?: Parameters<typeof genUiLinkOpen>[1];
     readonly pluginOpen?: (pluginId: string) => void;
     readonly plugins?: GenUiPluginHost;
     readonly results?: GenUiInlineHost["results"];
     readonly secrets?: GenUiSecretHost;
     readonly clusterSecrets?: GenUiClusterSecretHost;
+    readonly handbook?: GenUiInlineHost["handbook"];
 }): GenUiInlineHost {
     const messageSend = input.messageSend;
     const supported: GenUiAction["type"][] = ["open", "copy"];
@@ -174,10 +177,12 @@ export function genUiInlineHostCreate(input: {
     if (input.pluginOpen) supported.push("plugin");
     if (input.secrets) supported.push("secret");
     if (input.clusterSecrets) supported.push("cluster_secret");
+    if (input.handbook) supported.push("handbook_apply");
     return {
         actionsSupported: new Set(supported),
         ...(input.secrets ? { secrets: input.secrets } : {}),
         ...(input.clusterSecrets ? { clusterSecrets: input.clusterSecrets } : {}),
+        ...(input.handbook ? { handbook: input.handbook } : {}),
         ...(input.pluginOpen && input.plugins ? { plugins: input.plugins } : {}),
         ...(input.results ? { results: input.results } : {}),
         onAction: async (_elementKey, action) => {
@@ -185,16 +190,9 @@ export function genUiInlineHostCreate(input: {
                 case "message":
                     await messageSend?.(action.text);
                     return;
-                case "open": {
-                    let url: URL;
-                    try {
-                        url = new URL(action.url);
-                    } catch {
-                        return;
-                    }
-                    if (url.protocol === "https:") input.linkOpen(url.href);
+                case "open":
+                    genUiLinkOpen(action.url, input.settingsLinks, input.linkOpen);
                     return;
-                }
                 case "copy":
                     await navigator.clipboard.writeText(action.text);
                     return;
@@ -204,6 +202,7 @@ export function genUiInlineHostCreate(input: {
                 case "tool":
                 case "secret":
                 case "cluster_secret":
+                case "handbook_apply":
                     return;
             }
         },

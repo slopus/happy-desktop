@@ -384,6 +384,10 @@ export function happyAgentInlineArtifactsStoreCreate(
                         origin: manifest.createdBy.kind === "agent",
                         originAgentId:
                             manifest.createdBy.kind === "agent" ? manifest.createdBy.agentId : null,
+                        ...(manifest.createdBy.kind === "agent" &&
+                        manifest.createdBy.reviewedBaseRevision !== undefined
+                            ? { reviewedBaseRevision: manifest.createdBy.reviewedBaseRevision }
+                            : {}),
                     },
                     render: new TextDecoder().decode(render.data),
                     files: new Map(manifest.files.map((file) => [file.path, link(file.path)])),

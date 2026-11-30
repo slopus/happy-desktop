@@ -517,7 +517,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="After uninstalling Pipelines: a member who manages nothing still has Install on its row, since everyone installs their own features."
+                detail="After uninstalling Pipelines: the feature appears under Experimental, with Install available to any member."
                 label="Catalog, feature uninstalled"
                 number="12"
                 screen="12-catalog-feature-uninstalled-1100x760"

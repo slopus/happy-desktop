@@ -1598,11 +1598,13 @@ export {
     GenUiArtifact,
     type GenUiClusterSecretForm,
     type GenUiClusterSecretHost,
+    type GenUiHandbookHost,
     type GenUiPluginHost,
     type GenUiSecretForm,
     type GenUiSecretHost,
 } from "./genUi/GenUiArtifact";
 export type { GenUiInlineHost } from "./pages/artifacts/ArtifactInlineContent";
+export { messageSettingsPageFromHref } from "./messageReferences";
 export { GenUiMessage, type GenUiMessageHost } from "./genUi/GenUiMessage";
 export {
     HappyAgentMemorySettings,

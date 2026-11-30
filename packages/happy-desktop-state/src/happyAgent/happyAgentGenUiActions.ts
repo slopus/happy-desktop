@@ -32,6 +32,7 @@ export interface HappyAgentGenUiSource {
     readonly origin: boolean;
     /** The agent that wrote the version, whose conversation its actions are told in. */
     readonly originAgentId: string | null;
+    readonly reviewedBaseRevision?: number | null;
 }
 
 /** What saving a secret form did: the secret, and whether the origin agent may now use it. */

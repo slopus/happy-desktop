@@ -376,6 +376,7 @@ import {
     happyAgentComposerModelUsageWatch,
     sidebarReorderMove,
     type GenUiClusterSecretHost,
+    type GenUiHandbookHost,
     type GenUiPluginHost,
     type GenUiSecretHost,
     type IconName,
@@ -5396,6 +5397,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const genUiActionResults = active?.session?.genUiActionResults?.();
     const genUiMachine: GenUiMachineHost = active
         ? {
+              ...(settingsLinks ? { settingsLinks } : {}),
               ...(props.onPluginOpen && active.session?.plugins?.()
                   ? {
                         pluginOpen: (pluginId: string) => props.onPluginOpen?.(pluginId),
@@ -7208,10 +7210,12 @@ function HappyAgentTodoSurface(props: { store: HappyAgentTodoListStore; focusOnT
  */
 interface GenUiMachineHost {
     readonly pluginOpen?: (pluginId: string) => void;
+    readonly settingsLinks?: MessageSettingsLinks;
     /** Submits plugin taps and secret saves; absent, a tap only opens the page. */
     readonly results?: HappyAgentGenUiActionResultsStore;
     readonly secrets?: GenUiSecretHost;
     readonly clusterSecrets?: GenUiClusterSecretHost;
+    readonly handbook?: GenUiHandbookHost;
 }
 const GenUiMachineContext = createContext<GenUiMachineHost>({});
 
@@ -7315,7 +7319,16 @@ function useGenUiMachine() {
               },
           }
         : undefined;
-    return { ...machine, results, ...(plugins ? { plugins } : {}) };
+    const handbook: GenUiHandbookHost = {
+        preview: (approval, base) =>
+            resultsStore.handbookPreview(
+                approval.itemId as import("happy-desktop-state").HappyAgentHandbookItemId,
+                approval.seq,
+                base,
+            ),
+        apply: resultsStore.handbookApply,
+    };
+    return { ...machine, results, handbook, ...(plugins ? { plugins } : {}) };
 }
 
 /** The Gen UI host of an artifact viewer, which has no conversation to send to. */
@@ -11168,6 +11181,9 @@ function HappyAgentConversationSurface(props: {
                     props.restarting !== true,
                 online: props.happyAgentOnline,
                 linkOpen: (url) => props.onLinkOpen(url, props.linkOpenDefault),
+                ...(genUiMachine.settingsLinks
+                    ? { settingsLinks: genUiMachine.settingsLinks }
+                    : {}),
                 ...(genUiMachine.pluginOpen ? { pluginOpen: genUiMachine.pluginOpen } : {}),
             })}
             {...(inlinePages ? { inlinePages } : {})}

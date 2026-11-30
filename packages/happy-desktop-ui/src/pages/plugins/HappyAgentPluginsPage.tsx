@@ -43,6 +43,17 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
     const snapshot = props.plugins;
     const installedCount = snapshot.installations.length;
     const customCount = snapshot.customPlugins.length;
+    const installedIds = new Set(
+        snapshot.installations.map((installation) => installation.pluginId),
+    );
+    const rowInstalled = (plugin: HappyAgentPlugin) =>
+        plugin.installed ?? installedIds.has(plugin.id);
+    const experimental = (plugin: HappyAgentPlugin) =>
+        plugin.experimental === true || (plugin.kind === "feature" && !rowInstalled(plugin));
+    const groups = [
+        { title: "Available", plugins: snapshot.plugins.filter((plugin) => !experimental(plugin)) },
+        { title: "Experimental", plugins: snapshot.plugins.filter(experimental) },
+    ];
     const content = (
         <div className="happy-agent-plugins__content">
             {snapshot.error ? (
@@ -96,30 +107,34 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
                             </div>
                         </section>
                     )}
-                    <section className="happy-agent-plugins__section">
-                        <h2 className="happy-agent-plugins__heading">Available</h2>
-                        {snapshot.manage ||
-                        snapshot.plugins.every((plugin) => plugin.kind === "feature") ? null : (
-                            <p className="happy-agent-plugins__note">
-                                Only people who manage plugins can install them, except features,
-                                which everyone installs for themselves.
-                            </p>
-                        )}
-                        <div className="happy-agent-plugins__list" role="list">
-                            {snapshot.plugins.map((plugin) => (
-                                <PluginRow
-                                    installed={snapshot.installations.some(
-                                        (installation) => installation.pluginId === plugin.id,
-                                    )}
-                                    key={plugin.id}
-                                    manage={snapshot.manage}
-                                    onInstall={props.onPluginInstall}
-                                    onOpen={props.onPluginOpen}
-                                    plugin={plugin}
-                                />
-                            ))}
-                        </div>
-                    </section>
+                    {groups
+                        .filter((group) => group.plugins.length > 0)
+                        .map((group) => (
+                            <section className="happy-agent-plugins__section" key={group.title}>
+                                <h2 className="happy-agent-plugins__heading">{group.title}</h2>
+                                {snapshot.manage ||
+                                group.plugins.every(
+                                    (plugin) => plugin.kind === "feature",
+                                ) ? null : (
+                                    <p className="happy-agent-plugins__note">
+                                        Only people who manage plugins can install them, except
+                                        features, which everyone installs for themselves.
+                                    </p>
+                                )}
+                                <div className="happy-agent-plugins__list" role="list">
+                                    {group.plugins.map((plugin) => (
+                                        <PluginRow
+                                            installed={rowInstalled(plugin)}
+                                            key={plugin.id}
+                                            manage={snapshot.manage}
+                                            onInstall={props.onPluginInstall}
+                                            onOpen={props.onPluginOpen}
+                                            plugin={plugin}
+                                        />
+                                    ))}
+                                </div>
+                            </section>
+                        ))}
                 </>
             )}
         </div>

@@ -211,7 +211,16 @@ export type GenUiAction =
       }
     | { readonly type: "secret"; readonly secret: GenUiSecretPrefill }
     | { readonly type: "cluster_secret"; readonly secret: GenUiClusterSecretPrefill }
-    | { readonly type: "plugin"; readonly plugin: { readonly id: string } };
+    | { readonly type: "plugin"; readonly plugin: { readonly id: string } }
+    | { readonly type: "handbook_apply"; readonly handbook: GenUiHandbookApproval };
+
+export interface GenUiHandbookApproval {
+    readonly itemId: string;
+    readonly seq: number;
+    readonly title: string;
+    readonly description: string;
+    readonly alwaysInContext: boolean;
+}
 
 export type GenUiActionType = GenUiAction["type"];
 
@@ -534,6 +543,24 @@ function action(value: unknown): GenUiAction | undefined {
         case "plugin": {
             const id = text(record(source.plugin)?.id);
             return id ? { type: "plugin", plugin: { id } } : undefined;
+        }
+        case "handbook_apply": {
+            const handbook = record(source.handbook);
+            if (!handbook) return undefined;
+            const { itemId, seq, title, description, alwaysInContext } = handbook;
+            return typeof itemId === "string" &&
+                itemId.length > 0 &&
+                typeof seq === "number" &&
+                Number.isSafeInteger(seq) &&
+                seq > 0 &&
+                typeof title === "string" &&
+                typeof description === "string" &&
+                typeof alwaysInContext === "boolean"
+                ? {
+                      type: "handbook_apply",
+                      handbook: { itemId, seq, title, description, alwaysInContext },
+                  }
+                : undefined;
         }
         default:
             return undefined;

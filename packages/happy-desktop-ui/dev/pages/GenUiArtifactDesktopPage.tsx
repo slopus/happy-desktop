@@ -24,7 +24,11 @@ import releaseRender from "../assets/genui/11-release.render.json?raw";
 import galleryRender from "../assets/genui/05-gallery-grid.render.json?raw";
 import agentSecretRender from "../assets/genui/blueprint/agent-secret-requests.render.json?raw";
 import secretRender from "../assets/genui/blueprint/secret-requests.render.json?raw";
-import type { GenUiClusterSecretHost, GenUiSecretHost } from "../../src/genUi/GenUiArtifact";
+import {
+    GenUiArtifact,
+    type GenUiClusterSecretHost,
+    type GenUiSecretHost,
+} from "../../src/genUi/GenUiArtifact";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "P-044";
@@ -39,6 +43,34 @@ export const componentNumber = "P-044";
 
 const noop = () => undefined;
 const WINDOW = { width: 1440, height: 1000 } as const;
+
+const handbookBefore = "# Release checklist\n\nRun the smoke test.";
+const handbookAfter =
+    "# Release checklist\n\nRun the smoke test and record the result in the release notes.";
+const handbookRender = JSON.stringify({
+    genui: 1,
+    root: "review",
+    elements: {
+        review: { type: "box", children: ["handbook_preview", "approve"] },
+        handbook_preview: { type: "code", props: { text: handbookAfter, language: "markdown" } },
+        approve: {
+            type: "button",
+            props: {
+                label: "Approve & Apply",
+                action: {
+                    type: "handbook_apply",
+                    handbook: {
+                        itemId: "release-checklist",
+                        seq: 2,
+                        title: "Release checklist",
+                        description: "",
+                        alwaysInContext: false,
+                    },
+                },
+            },
+        },
+    },
+});
 
 const pictures = import.meta.glob<string>("../assets/genui/assets/*", {
     eager: true,
@@ -460,6 +492,32 @@ export function GenUiArtifactDesktopPage() {
                             "Billing test keys",
                             agentSecretRender,
                         )}
+                    />
+                </DesktopWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The approved draft uses the same before/after viewer as the Handbook review sheet. The fixture shows a previously applied page."
+                label="Handbook approval"
+                number="05"
+                screen="05-genui-handbook-approval-1440x1000"
+                window={WINDOW}
+            >
+                <DesktopWindow>
+                    <GenUiArtifact
+                        render={handbookRender}
+                        files={new Map()}
+                        source={{
+                            artifactId: SECRETS_ID,
+                            version: 1,
+                            origin: true,
+                            originAgentId: null,
+                            reviewedBaseRevision: 1,
+                        }}
+                        actionsSupported={new Set(["handbook_apply"])}
+                        handbook={{
+                            preview: async () => ({ before: handbookBefore, after: handbookAfter }),
+                            apply: async () => {},
+                        }}
                     />
                 </DesktopWindow>
             </FullScreenSpecimen>

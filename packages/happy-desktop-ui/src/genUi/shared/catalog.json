@@ -680,6 +680,24 @@
                             "required": true
                         }
                     }
+                },
+                {
+                    "object": {
+                        "type": { "type": { "const": "handbook_apply" }, "required": true },
+                        "handbook": {
+                            "type": {
+                                "object": {
+                                    "itemId": { "type": "string", "required": true },
+                                    "seq": { "type": "number", "required": true },
+                                    "title": { "type": "string", "required": true },
+                                    "description": { "type": "string", "required": true },
+                                    "alwaysInContext": { "type": "boolean", "required": true }
+                                }
+                            },
+                            "description": "Server-minted handbook approval, bound to the reviewed draft and metadata.",
+                            "required": true
+                        }
+                    }
                 }
             ],
             "description": "What happens when the user activates an interactive element. The renderer reports it; the host decides whether and how to run it, and may ask for confirmation or refuse. An action a host cannot run leaves its element disabled."

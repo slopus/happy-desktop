@@ -1,8 +1,7 @@
 import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
-import { MarkdownDiff } from "../../MarkdownDiff";
-import { markdownDiffCompute } from "../../markdownDiffModel";
+import { HandbookComparison } from "./HandbookComparison";
 import { Modal } from "../../Modal";
 import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
@@ -198,26 +197,7 @@ function ReviewItem(props: { readonly entry: HappyAgentHandbookReviewEntry }) {
             ) : entry.metadata.kind === "error" ? (
                 <Banner tone="danger">{entry.metadata.message}</Banner>
             ) : null}
-            <div className="happy-handbook-review__diff">
-                {comparison.kind === "loading" ? (
-                    <div className="happy-handbook-review__pending">
-                        <Spinner size={16} />
-                        <span>Reading the change…</span>
-                    </div>
-                ) : comparison.kind === "error" ? (
-                    <Banner tone="danger" title="The change couldn’t be read">
-                        {comparison.message}
-                    </Banner>
-                ) : comparison.before === comparison.after ? (
-                    <p className="happy-handbook-review__same">The text is unchanged.</p>
-                ) : (
-                    <MarkdownDiff
-                        diff={markdownDiffCompute(comparison.before, comparison.after)}
-                        flow="inline"
-                        unchangedContext={1}
-                    />
-                )}
-            </div>
+            <HandbookComparison comparison={comparison} />
         </section>
     );
 }

@@ -1,6 +1,11 @@
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentConnection } from "../happyAgentConnection/types.js";
 import { UserError } from "../types.js";
+import { handbookComparisonRead } from "../handbook/handbookRead.js";
+import type {
+    HappyAgentHandbookComparison,
+    HappyAgentHandbookItemId,
+} from "../handbook/handbookTypes.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import {
     happyAgentGenUiActionResultRead,
@@ -64,6 +69,12 @@ export interface HappyAgentGenUiActionResultsStore {
         title: string,
         secret: unknown,
     ): Promise<unknown>;
+    handbookPreview(
+        itemId: HappyAgentHandbookItemId,
+        seq: number,
+        base: number | null,
+    ): Promise<HappyAgentHandbookComparison>;
+    handbookApply(source: HappyAgentGenUiSource, element: string, title: string): Promise<void>;
     [Symbol.dispose](): void;
 }
 
@@ -151,7 +162,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
      * failure or 5xx keeps it for a retry under the same IDs.
      */
     const send = async (sub: Submission, body: object): Promise<unknown> => {
-        if (!sub.shown) {
+        if (!sub.shown && sub.kind !== "handbook_apply") {
             sub.shown = true;
             const genUiAction = resultOf(sub, { type: "success" });
             const text = `${sub.title} is ${sub.kind === "plugin" ? "set up" : "saved"}.`;
@@ -172,7 +183,18 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
             const result = happyAgentGenUiActionResultRead(record(answer)?.action);
             if (result?.messageId !== messageId) unshow(sub);
             sub.echo = undefined;
-            localSet(sub);
+            if (
+                sub.kind === "handbook_apply" &&
+                result?.kind === "handbook_apply" &&
+                result.outcome.type === "success"
+            ) {
+                store.setState(
+                    new Map(store.getState()).set(keyOf(sub.source, element), result),
+                    true,
+                );
+            } else {
+                localSet(sub);
+            }
             return answer;
         } catch (error) {
             if (disposed || retriable(error)) throw error;
@@ -289,6 +311,43 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
                 return answer;
             } catch (error) {
                 if (!retriable(error)) unanswered.delete(key);
+                throw error;
+            }
+        },
+        async handbookPreview(itemId, seq, base) {
+            return handbookComparisonRead(
+                deps.request,
+                itemId,
+                base === null ? { seq: 0 } : { revision: base },
+                { seq },
+            );
+        },
+        async handbookApply(source, element, title) {
+            if (disposed || !source.origin) throw new UserError("This approval is unavailable.");
+            const key = keyOf(source, element);
+            const sub: Submission = unanswered.get(key) ?? {
+                source,
+                element,
+                kind: "handbook_apply",
+                title,
+                id: idCreate(),
+                messageId: idCreate(),
+                shown: false,
+            };
+            unanswered.set(key, sub);
+            try {
+                await send(sub, {});
+                unanswered.delete(key);
+            } catch (error) {
+                if (!retriable(error)) unanswered.delete(key);
+                else {
+                    const message = error instanceof Error ? error.message : undefined;
+                    localSet(sub, {
+                        type: "failure",
+                        code: "retry",
+                        ...(message ? { message } : {}),
+                    });
+                }
                 throw error;
             }
         },

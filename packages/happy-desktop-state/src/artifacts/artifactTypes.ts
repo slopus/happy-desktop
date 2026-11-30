@@ -211,7 +211,13 @@ export type HappyAgentArtifactSourceKind = Exclude<HappyAgentArtifactSource["kin
  * standalone installation. A kind this build does not know reads as "someone".
  */
 export type HappyAgentArtifactAuthor =
-    | { readonly kind: "agent"; readonly agentId: string; readonly botId: string | null }
+    | {
+          readonly kind: "agent";
+          readonly agentId: string;
+          readonly botId: string | null;
+          /** The applied revision an approval reviewed; null for a new page. */
+          readonly reviewedBaseRevision?: number | null;
+      }
     | { readonly kind: "user"; readonly userId: string | null }
     | { readonly kind: "unknown" };
 
