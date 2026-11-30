@@ -31,14 +31,14 @@ async function signIn(page, url, persona, password, authPort) {
         throw new Error("Dev sign-in did not establish a session.");
 }
 
-const [mode, output, credentials, scenarioPath] = process.argv.slice(2);
+const [mode, output, credentials, scenarioPath, actFilter] = process.argv.slice(2);
 if (
     !output ||
     !["smoke", "serve", "record"].includes(mode) ||
     (mode === "record" && (!credentials || !scenarioPath))
 ) {
     throw new Error(
-        "Usage: record.mjs smoke OUT | serve PORT | record OUT GYM_ENV_JSON SCENARIO_MJS",
+        "Usage: record.mjs smoke OUT | serve PORT | record OUT GYM_ENV_JSON SCENARIO_MJS [PERSONA]",
     );
 }
 const port = Number(mode === "serve" ? output : (process.env.ONBOARDING_VIDEO_PORT ?? 4173));
@@ -50,7 +50,10 @@ if (mode === "serve") {
     console.log(`Happy Cloud Web: ${server.url}`);
 } else {
     const directory = resolve(output);
-    const personas = smoke ? [{ id: "smoke", badge: "Offline smoke · signed out" }] : PERSONAS;
+    const personas = smoke
+        ? [{ id: "smoke", badge: "Offline smoke · signed out" }]
+        : PERSONAS.filter(({ id }) => !actFilter || id === actFilter);
+    if (!personas.length) throw new Error(`Unknown persona: ${actFilter}`);
     const env = smoke ? undefined : JSON.parse(await readFile(credentials, "utf8"));
     const scenario = smoke
         ? undefined
@@ -74,7 +77,7 @@ if (mode === "serve") {
     try {
         browser = await browserLaunch();
         const contexts = new Map();
-        for (const [index, persona] of personas.entries()) {
+        for (const persona of personas) {
             const context = await browser.newContext({
                 viewport,
                 deviceScaleFactor: 1,
@@ -110,11 +113,14 @@ if (mode === "serve") {
             let timeline;
             try {
                 if (smoke) await director.hold(5);
-                else await scenario[persona.id]({ page, director, persona });
+                else await scenario[persona.id]({ page, director, persona, directory: act });
+            } catch (error) {
+                await page.screenshot({ path: join(act, "interrupted.png") }).catch(() => {});
+                throw error;
             } finally {
                 timeline = await capture.stop(director.cuts);
             }
-            await actEncode(act, timeline, { ...persona, number: index + 1, smoke });
+            await actEncode(act, timeline, { ...persona, number: PERSONAS.indexOf(persona) + 1, smoke });
             console.log(
                 `Recorded ${persona.id}: ${(timeline.durationMs / 1000).toFixed(1)}s raw, ${timeline.cuts.length} idle cuts.`,
             );
