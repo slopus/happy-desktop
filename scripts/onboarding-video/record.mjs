@@ -13,7 +13,6 @@ const PERSONAS = [
 ];
 
 async function signIn(page, url, persona, password, authPort) {
-    await page.goto(url);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.waitForURL(
         (address) =>
@@ -50,14 +49,14 @@ if (mode === "serve") {
     console.log(`Happy Cloud Web: ${server.url}`);
 } else {
     const directory = resolve(output);
+    const env = smoke ? undefined : JSON.parse(await readFile(credentials, "utf8"));
+    const module = smoke ? undefined : await import(pathToFileURL(resolve(scenarioPath)));
+    const scenario = module?.default;
+    const lineup = module?.lineup ?? PERSONAS;
     const personas = smoke
         ? [{ id: "smoke", badge: "Offline smoke · signed out" }]
-        : PERSONAS.filter(({ id }) => !actFilter || id === actFilter);
+        : lineup.filter(({ id }) => !actFilter || id === actFilter);
     if (!personas.length) throw new Error(`Unknown persona: ${actFilter}`);
-    const env = smoke ? undefined : JSON.parse(await readFile(credentials, "utf8"));
-    const scenario = smoke
-        ? undefined
-        : (await import(pathToFileURL(resolve(scenarioPath)))).default;
     if (
         !smoke &&
         personas.some(
@@ -97,7 +96,8 @@ if (mode === "serve") {
                 );
                 await page.goto(server.url);
                 await page.getByRole("button", { name: "Sign in", exact: true }).waitFor();
-            } else {
+            } else if (!module?.realtime) {
+                await page.goto(server.url);
                 await signIn(
                     page,
                     server.url,
@@ -105,22 +105,42 @@ if (mode === "serve") {
                     env.users[persona.id].password,
                     authPort,
                 );
+            } else {
+                await page.goto(server.url);
+                await page.getByRole("button", { name: "Sign in", exact: true }).waitFor();
             }
             await page.evaluate(() => document.fonts.ready.then(() => undefined));
             const act = join(directory, persona.id);
             const capture = await captureStart(page, act);
-            const director = directorCreate(capture);
+            const director = directorCreate(capture, { realtime: module?.realtime === true });
             let timeline;
             try {
                 if (smoke) await director.hold(5);
-                else await scenario[persona.id]({ page, director, persona, directory: act });
+                else {
+                    if (module?.realtime) {
+                        console.log(`Recording ${persona.id}`);
+                        await signIn(
+                            page,
+                            server.url,
+                            persona.id,
+                            env.users[persona.id].password,
+                            authPort,
+                        );
+                    }
+                    await scenario[persona.id]({ page, director, persona, directory: act });
+                }
             } catch (error) {
                 await page.screenshot({ path: join(act, "interrupted.png") }).catch(() => {});
                 throw error;
             } finally {
                 timeline = await capture.stop(director.cuts);
             }
-            await actEncode(act, timeline, { ...persona, number: PERSONAS.indexOf(persona) + 1, smoke });
+            await actEncode(act, timeline, {
+                ...persona,
+                number: lineup.indexOf(persona) + 1,
+                smoke,
+                realtime: module?.realtime === true,
+            });
             console.log(
                 `Recorded ${persona.id}: ${(timeline.durationMs / 1000).toFixed(1)}s raw, ${timeline.cuts.length} idle cuts.`,
             );

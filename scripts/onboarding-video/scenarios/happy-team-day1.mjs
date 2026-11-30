@@ -12,11 +12,11 @@ const progress = (page) =>
     transcript(page).locator(`${part("message-body")}, ${part("agent-trace-row-title")}`);
 const latest = (locator) => visible(locator).last();
 
-async function note(scene, label) {
+export async function note(scene, label) {
     console.log(`[${scene.persona.id}] ${label}`);
 }
 
-async function read(scene, target, seconds = 7) {
+export async function read(scene, target, seconds = 7) {
     if (target) {
         await target.waitFor({ state: "visible", timeout: 60_000 });
         await target.evaluate((node) =>
@@ -40,12 +40,12 @@ function sidebar(scene, name) {
     );
 }
 
-async function openChat(scene, name) {
+export async function openChat(scene, name) {
     await sidebar(scene, name).click();
     await composer(scene.page).waitFor();
 }
 
-async function onboarding(scene, name, destination) {
+export async function onboarding(scene, name, destination, { verifyLanding = false } = {}) {
     const { page } = scene;
     const screen = page.getByTestId("cloud-onboarding-screen");
     const title = screen.locator(part("setup-page-title"));
@@ -87,7 +87,17 @@ async function onboarding(scene, name, destination) {
         );
     }
     await ready.waitFor({ timeout: 60_000 });
-    await openChat(scene, destination);
+    if (verifyLanding) {
+        await ready
+            .locator('xpath=ancestor::*[@data-happy-desktop-ui="sidebar-item"][1]')
+            .and(page.locator("[data-active]"))
+            .waitFor();
+        await composer(page).waitFor();
+    } else await openChat(scene, destination);
+}
+
+export async function turnAfter(page) {
+    return settledAfter(page, (await progress(page).allTextContents()).join("\n"));
 }
 
 function settledAfter(page, baseline) {
@@ -105,23 +115,26 @@ function settledAfter(page, baseline) {
     };
 }
 
-async function waitForWork(scene, done) {
+export async function waitForWork(scene, done, label, startedAt) {
     await scene.director.agentWait({
         busy: busy(scene.page),
         done,
+        label,
+        startedAt,
         progress: progress(scene.page),
     });
 }
 
-async function send(scene, text, expected) {
+export async function send(scene, text, expected) {
     const { page, director } = scene;
     await jumpLatest(page);
     const sendButton = latest(page.getByRole("button", { name: /^(Send message|Create task)$/i }));
     const typed = text.replaceAll("’", "'").replaceAll("—", "-");
-    const baseline = (await progress(page).allTextContents()).join("\n");
+    const changed = await turnAfter(page);
     await director.type(composer(page), typed);
     // Keep the submitted prompt readable before the conversation moves.
     await director.hold(5);
+    const submittedAt = director.now();
     await sendButton.click();
     const marker = typed.split(/\s+/u).slice(0, 9).join(" ");
     await page
@@ -129,8 +142,14 @@ async function send(scene, text, expected) {
         .filter({ hasText: marker })
         .last()
         .waitFor({ timeout: 30_000 });
-    if (expected) await waitForWork(scene, expected);
-    else await waitForWork(scene, settledAfter(page, baseline));
+    await waitForWork(
+        scene,
+        expected
+            ? { isVisible: async () => (await expected.isVisible()) && (await changed.isVisible()) }
+            : changed,
+        text,
+        submittedAt,
+    );
 }
 
 async function jumpLatest(page) {
@@ -148,7 +167,7 @@ async function scrollChat(scene, direction = 1) {
     await read(scene, undefined, 5);
 }
 
-function latestApproval(page) {
+export function latestApproval(page) {
     const button = latest(page.getByRole("button", { name: /^Approve & Apply$/i }));
     const card = button.locator(`xpath=ancestor::*[@data-happy-desktop-ui="gen-ui"][1]`);
     return { button, diff: card.locator(".happy-markdown-diff") };
@@ -177,7 +196,7 @@ async function approve(scene, frame, refused = false) {
     }
 }
 
-async function settings(scene, category) {
+export async function settings(scene, category) {
     const { page } = scene;
     const heading = page.locator(part("happy-agent-settings-heading-title"));
     if (!(await heading.isVisible())) await latest(exact(page, "Settings")).click();
@@ -186,7 +205,7 @@ async function settings(scene, category) {
     await read(scene, heading, 6);
 }
 
-async function newTask(scene) {
+export async function newTask(scene) {
     await sidebar(scene, "New task").click();
     await composer(scene.page).waitFor();
 }
@@ -300,12 +319,21 @@ async function mia(scene) {
     await onboarding(scene, "Mia", "Joy");
     await note(scene, "Joy privacy question and landing page task");
     const existing = sidebar(scene, "Happy landing page");
-    const open = latest(page.getByRole("button", { name: /^Open Happy landing page beside the chat$/i }));
+    const open = latest(
+        page.getByRole("button", { name: /^Open Happy landing page beside the chat$/i }),
+    );
     if (await existing.isVisible()) await existing.click();
     else {
-        await send(scene, "Hey! I do growth here. What can I do in Happy, and can Steve or Kirill read this chat?");
+        await send(
+            scene,
+            "Hey! I do growth here. What can I do in Happy, and can Steve or Kirill read this chat?",
+        );
         await newTask(scene);
-        await send(scene, "Build a crisp v1 HTML landing page mockup for Happy that I can preview and share with Kirill. Publish it as an inline HTML artifact titled Happy landing page.", open);
+        await send(
+            scene,
+            "Build a crisp v1 HTML landing page mockup for Happy that I can preview and share with Kirill. Publish it as an inline HTML artifact titled Happy landing page.",
+            open,
+        );
     }
     await read(scene, open, 8);
     await open.click();

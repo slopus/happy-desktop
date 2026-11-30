@@ -76,7 +76,7 @@ export async function captureStart(page, directory) {
 }
 
 /** Director methods take Playwright locators from the real app, never mutate product state. */
-export function directorCreate(capture) {
+export function directorCreate(capture, { realtime = false } = {}) {
     const cuts = [];
     const hold = (seconds = 6) => {
         if (seconds < 4 || seconds > 8)
@@ -85,6 +85,7 @@ export function directorCreate(capture) {
     };
     return {
         cuts,
+        now: capture.now,
         hold,
         async click(control, reveal) {
             await control.click();
@@ -98,13 +99,24 @@ export function directorCreate(capture) {
         },
         // Only an explicitly idle BUSY state gets shortened. Progress should name the actual
         // streamed content (not a clock/spinner). Everything outside these waits stays real time.
-        async agentWait({ busy, done, progress, timeoutMs = 600_000 }) {
-            const deadline = capture.now() + timeoutMs;
+        async agentWait({
+            busy,
+            done,
+            progress,
+            label,
+            startedAt = capture.now(),
+            timeoutMs = 600_000,
+        }) {
+            const deadline = startedAt + timeoutMs;
             let quietFrom;
             let previous;
             while (!(await done.isVisible())) {
                 if (capture.now() >= deadline)
                     throw new Error("The agent did not reach the expected screen.");
+                if (realtime) {
+                    await delay(250);
+                    continue;
+                }
                 const value = await progress.allTextContents();
                 const signature = JSON.stringify(value);
                 const at = capture.now();
@@ -118,6 +130,15 @@ export function directorCreate(capture) {
                 await delay(250);
             }
             const at = capture.now();
+            if (label && realtime)
+                console.log(
+                    JSON.stringify({
+                        turn: label,
+                        startMs: startedAt,
+                        endMs: at,
+                        durationMs: at - startedAt,
+                    }),
+                );
             if (quietFrom !== undefined && at - quietFrom > 5_000)
                 cuts.push({ from: quietFrom, to: at - 250 });
             await hold();

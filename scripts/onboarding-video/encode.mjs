@@ -33,7 +33,12 @@ function imageList(images) {
         .join("")}`;
 }
 
-export async function actEncode(directory, timeline, { badge, chapter, number, smoke = false }) {
+export async function actEncode(
+    directory,
+    timeline,
+    { badge, chapter, number, smoke = false, realtime = false },
+) {
+    if (realtime && timeline.cuts.length) throw new Error("Real-time acts must not contain cuts.");
     const images = [];
     if (!smoke) {
         await titleFrame(directory, "chapter.jpg", `Day 1   /   Act ${number}`, chapter, badge);
@@ -63,7 +68,7 @@ export async function actEncode(directory, timeline, { badge, chapter, number, s
     drawRange(from, timeline.durationMs);
     await Promise.all([
         writeFile(join(directory, "video.ffconcat"), imageList(images)),
-        writeFile(join(directory, "badge.txt"), badge),
+        writeFile(join(directory, "badge.txt"), realtime ? `${badge}  ·  %{pts:hms}` : badge),
     ]);
     const seconds = (images.reduce((ms, image) => ms + image.duration, 0) / 1000).toFixed(3);
     await exec(
@@ -82,7 +87,7 @@ export async function actEncode(directory, timeline, { badge, chapter, number, s
             "-t",
             seconds,
             "-vf",
-            "fps=30,scale=in_range=pc:out_range=tv,format=yuv420p,setsar=1,drawtext=font=DejaVu Sans:textfile=badge.txt:expansion=none:fontsize=20:fontcolor=white:box=1:boxcolor=black@0.70:boxborderw=10:x=w-tw-28:y=26",
+            `fps=30,scale=in_range=pc:out_range=tv,format=yuv420p,setsar=1,drawtext=font=DejaVu Sans:textfile=badge.txt:expansion=${realtime ? "normal" : "none"}:fontsize=20:fontcolor=white:box=1:boxcolor=black@0.70:boxborderw=10:x=w-tw-28:y=26`,
             "-an",
             "-c:v",
             "libx264",
@@ -91,7 +96,7 @@ export async function actEncode(directory, timeline, { badge, chapter, number, s
             "-preset",
             "veryfast",
             "-crf",
-            "17",
+            realtime ? "27" : "17",
             "-pix_fmt",
             "yuv420p",
             "-color_range",
