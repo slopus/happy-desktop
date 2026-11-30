@@ -2016,6 +2016,13 @@ if (mediaPreviewBridge) {
                       placeholderStillUrl: avatarPlaceholderStillUrl,
                       inApp: cloudServerInApp,
                       open: cloudServerOpen,
+                      ...(serverHost
+                          ? {
+                                signedIn: (connectionId: string) =>
+                                    serverHost.sessions.get().sessions.get(connectionId)?.state ===
+                                    "signedIn",
+                            }
+                          : {}),
                       connect: cloudServerConnect(cloudConnectAction),
                   })
                 : undefined;

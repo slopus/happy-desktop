@@ -167,6 +167,8 @@ export function desktopCloudConnectStoreCreate(input: {
     readonly inApp?: (connectionId: string) => boolean;
     /** Shows a server already in this app, by its connection ID. */
     readonly open?: (connectionId: string) => void;
+    /** Whether this app holds a live sign-in to a server, by its connection ID. */
+    readonly signedIn?: (connectionId: string) => boolean;
     readonly now?: () => number;
 }): DesktopCloudConnectStore {
     const now = input.now ?? Date.now;
@@ -634,9 +636,38 @@ export function desktopCloudConnectStoreCreate(input: {
         serverOpen(id) {
             const server = servers.find((entry) => entry.id === id);
             if (!server || view?.kind !== "servers" || !input.open) return;
-            if (!input.inApp?.(happyCloudConnectionId(server.name))) return;
+            const connectionId = happyCloudConnectionId(server.name);
+            if (!input.inApp?.(connectionId) || joins.has(id)) return;
+            if (input.signedIn?.(connectionId) === false) {
+                // Its sign-in here ended, as it does when Happy restarts: the
+                // account signs in to it again, as joining would, and the
+                // screen goes once it is open.
+                const asked = generation;
+                joinsSet(id, "joining");
+                set(serversView());
+                void enter(server)
+                    .catch(() => ({
+                        ok: false as const,
+                        message: "Happy Cloud isn't reachable right now.",
+                    }))
+                    .then((answer) => {
+                        if (!current(asked)) return;
+                        joinsSet(id, undefined);
+                        if (answer.ok) {
+                            generation += 1;
+                            set(undefined);
+                            return;
+                        }
+                        if ("code" in answer && answer.code === "sign_in_required") {
+                            signInAgain();
+                            return;
+                        }
+                        if (view?.kind === "servers") set(serversView(answer.message));
+                    });
+                return;
+            }
             generation += 1;
-            input.open(happyCloudConnectionId(server.name));
+            input.open(connectionId);
             set(undefined);
         },
         serversContinue() {

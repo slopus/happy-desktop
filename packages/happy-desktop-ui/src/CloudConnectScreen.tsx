@@ -804,10 +804,11 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                                     @{server.name}
                                                                 </span>
                                                             </span>
-                                                            {server.inApp && join === undefined ? (
+                                                            {server.inApp && join !== "joined" ? (
                                                                 <Button
                                                                     aria-label={`Open ${server.displayName}`}
                                                                     autoFocus={index === 0}
+                                                                    loading={join === "joining"}
                                                                     onClick={() =>
                                                                         props.onServerOpen(
                                                                             server.id,
