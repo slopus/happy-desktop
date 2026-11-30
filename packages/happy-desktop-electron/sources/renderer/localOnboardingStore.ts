@@ -1,13 +1,17 @@
 import type {
+    LocalOnboardingAccountAdd,
+    LocalOnboardingAccountType,
     LocalOnboardingAssistant,
     LocalOnboardingAssistantConnect,
     LocalOnboardingAssistantOperation,
+    LocalOnboardingBedrock,
     LocalOnboardingClaudeToken,
     LocalOnboardingCustom,
     LocalOnboardingView,
     OnboardingStage,
 } from "happy-desktop-ui";
 import {
+    HappyAgentApiError,
     HappyAgentClient,
     happyAgentMobileConnectorStoreNoop,
     type HappyAgentMobileConnectorStore,
@@ -58,9 +62,33 @@ interface ProviderAuthenticationSnapshot {
     readonly reasons?: Partial<Readonly<Record<LocalAssistantState["id"], string>>>;
 }
 
+type ProviderSignIn = Awaited<ReturnType<HappyAgentClient["getProviderSignIn"]>>["providerSignIn"];
+
+/** One account being added: the client it goes through, and its sign-in once it has an ID. */
+interface AccountAdding {
+    readonly client: HappyAgentClient;
+    providerId?: string;
+    poll?: ReturnType<typeof setInterval>;
+    /** Whether the vendor's page has been opened for it. */
+    opened: boolean;
+}
+
+/** Why an account was not added, as the dialog says it. */
+function accountAddErrorMessage(error: unknown): string {
+    if (error instanceof HappyAgentApiError)
+        return error.status === 404
+            ? "This version of Happy Agent can't add another account yet. Update Happy, then try again."
+            : error.message;
+    // `fetch` itself refusing is the connection to Happy Agent.
+    if (error instanceof TypeError) return "Happy couldn't reach Happy Agent. Try again.";
+    return errorMessage(error) || "Happy couldn't add that account. Try again.";
+}
+
 /** One configured provider that is none of the three CLIs, and how its check went. */
 interface CustomProviderCheck {
     readonly id: string;
+    /** Happy Agent's type for it, such as `claude` or `openai_compatible`. */
+    readonly type: string;
     /** Its kind as a person names it, for example "Bedrock". */
     readonly kind: string;
     /** The configured display name, or its kind and ID. */
@@ -107,6 +135,8 @@ export interface LocalOnboardingViewSnapshot {
     readonly providerClis?: ReadonlyMap<LocalProviderCliId, LocalProviderCli>;
     /** Saving a pasted Claude setup token; absent until one is pasted. */
     readonly claudeToken?: LocalOnboardingClaudeToken;
+    /** One more account being added through Happy Agent; absent until one is. */
+    readonly accountAdd?: LocalOnboardingAccountAdd;
 }
 
 export interface LocalOnboardingStore {
@@ -130,6 +160,19 @@ export interface LocalOnboardingStore {
     claudeSetupTokenSave(token: string): void;
     /** Forgets how the last token save went, as the dialog opens again. */
     claudeSetupTokenReset(): void;
+    /** Adds an account Happy Agent keeps itself, from an API key it checks first. */
+    accountKeyAdd(type: "claude" | "codex" | "grok", apiKey: string): void;
+    /** Adds a Bedrock account from its region and AWS keys or Bedrock API key. */
+    accountBedrockAdd(bedrock: LocalOnboardingBedrock): void;
+    /** Adds a Codex or Grok account and runs its own sign-in, opening the vendor's page. */
+    accountSignInAdd(type: "codex" | "grok"): void;
+    /** Adds a Claude account from a pasted setup token. Never kept here. */
+    accountTokenAdd(token: string): void;
+    /**
+     * Forgets the last account added, as its dialog closes or adds another. One
+     * still signing in is stopped and removed, so nothing half-made is left.
+     */
+    accountAddClose(): void;
     /** Starts Windows sandbox setup; Windows' administrator prompt opens from here. */
     sandboxSetup(): void;
     happyMobileConnect(): void;
@@ -251,6 +294,8 @@ export function localOnboardingStoreCreate(
     const signInRequested = new Set<LocalProviderCliId>();
     /** Installs this window asked for: connecting goes on into the sign-in once one is done. */
     const installRequested = new Set<LocalProviderCliId>();
+    /** The account being added, until it is done, fails, or its dialog closes. */
+    let accountAdding: AccountAdding | undefined;
     let happyMobileStore: HappyMobileOnboardingStore | undefined;
     let happyMobileUnsubscribe: (() => void) | undefined;
     let happyMobileSourceUnsubscribe: (() => void) | undefined;
@@ -790,8 +835,8 @@ export function localOnboardingStoreCreate(
             );
             const due: { readonly id: string; readonly config: string }[] = [];
             const rows = configured.map(
-                ({ id, kind, modelsEnabled, name }): CustomProviderCheck => {
-                    const row = { id, kind, name };
+                ({ id, kind, modelsEnabled, name, type }): CustomProviderCheck => {
+                    const row = { id, kind, name, type };
                     if (!modelsEnabled)
                         return { ...row, reason: "No models are enabled", result: "error" };
                     const before = held.get(id);
@@ -828,11 +873,11 @@ export function localOnboardingStoreCreate(
                     if (!current()) return;
                     const row = rows.find((provider) => provider.id === id);
                     if (!row) return;
-                    const { id: _id, kind, name } = row;
+                    const { id: _id, kind, name, type } = row;
                     customProviderPublish(
                         outcome.passed
-                            ? { id, kind, name, result: "valid" }
-                            : { id, kind, name, reason: outcome.reason, result: "error" },
+                            ? { id, kind, name, result: "valid", type }
+                            : { id, kind, name, reason: outcome.reason, result: "error", type },
                     );
                 }),
             );
@@ -1097,6 +1142,7 @@ export function localOnboardingStoreCreate(
         providerClisSynchronize();
         if (!live) {
             providerRecheckStop();
+            accountAddingEnd(true);
             verificationAbort?.abort();
             verificationAbort = undefined;
             verificationGeneration += 1;
@@ -1118,6 +1164,159 @@ export function localOnboardingStoreCreate(
             }, providerRecheckMs);
         if (snapshot.providerAuthentication.key === live.key) return;
         providerAuthenticationRun(live.key, live.runtime);
+    }
+
+    /**
+     * Happy Agent's account routes, while the local one is connected: one more
+     * account of a provider, beside the program's own sign-in.
+     */
+    function accountClient(): HappyAgentClient | undefined {
+        const runtime = snapshot.runtime;
+        if (runtime?.phase !== "ready" || runtime.mode !== "local") return undefined;
+        return new HappyAgentClient({
+            endpoint: runtime.activeTarget.happyAgentHttpUrl,
+            token: "happy-local-capability",
+        });
+    }
+
+    function accountAddPublish(accountAdd: LocalOnboardingAccountAdd | undefined) {
+        if (accountAdd) {
+            publish({ ...snapshot, accountAdd });
+            return;
+        }
+        const { accountAdd: _gone, ...rest } = snapshot;
+        publish(rest);
+    }
+
+    /**
+     * Stops following the account being added. `remove` takes away one that
+     * never finished signing in: it was made switched off, and nobody asked
+     * for an account that does not work.
+     */
+    function accountAddingEnd(remove: boolean) {
+        const adding = accountAdding;
+        accountAdding = undefined;
+        if (!adding) return;
+        if (adding.poll) clearInterval(adding.poll);
+        if (remove && adding.providerId) accountRemove(adding.client, adding.providerId);
+    }
+
+    function accountRemove(client: HappyAgentClient, providerId: string) {
+        void client
+            .cancelProviderSignIn(providerId, { mutationId: crypto.randomUUID() })
+            .catch(() => undefined)
+            .then(() =>
+                client.deleteProviderAccount(providerId, { mutationId: crypto.randomUUID() }),
+            )
+            .catch(() => undefined);
+    }
+
+    /** Begins one account, unless one is already on its way. */
+    function accountAddStart(type: LocalOnboardingAccountType) {
+        const phase = snapshot.accountAdd?.phase;
+        if (phase === "busy" || phase === "waiting") return undefined;
+        const client = accountClient();
+        if (!client) {
+            accountAddPublish({
+                error: "Happy isn't connected to Happy Agent right now. Try again in a moment.",
+                phase: "failed",
+                type,
+            });
+            return undefined;
+        }
+        accountAddingEnd(true);
+        const adding: AccountAdding = { client, opened: false };
+        accountAdding = adding;
+        accountAddPublish({ phase: "busy", type });
+        return adding;
+    }
+
+    function accountAddDone(adding: AccountAdding, type: LocalOnboardingAccountType) {
+        if (accountAdding !== adding) return;
+        accountAddingEnd(false);
+        accountAddPublish({ phase: "done", type });
+    }
+
+    function accountAddFail(
+        adding: AccountAdding,
+        type: LocalOnboardingAccountType,
+        error: unknown,
+    ) {
+        if (accountAdding !== adding) return;
+        accountAddingEnd(true);
+        accountAddPublish({ error: accountAddErrorMessage(error), phase: "failed", type });
+    }
+
+    /**
+     * Adds an account that signs in afterwards and hands it to `signIn`. One
+     * that comes back after its dialog closed is removed at once.
+     */
+    function accountCreateThen(
+        adding: AccountAdding,
+        type: "claude" | "codex" | "grok",
+        signIn: (providerId: string) => Promise<void>,
+    ) {
+        void adding.client
+            .addProviderAccount({ mutationId: crypto.randomUUID(), type })
+            .then(async ({ providerId }) => {
+                if (accountAdding !== adding) {
+                    accountRemove(adding.client, providerId);
+                    return;
+                }
+                adding.providerId = providerId;
+                await signIn(providerId);
+            })
+            .catch((error: unknown) => accountAddFail(adding, type, error));
+    }
+
+    /**
+     * An added account's sign-in as Happy Agent reports it. It reports on its
+     * event stream, which setup does not hold, so this polls while it runs.
+     */
+    function accountSignInAdopt(
+        adding: AccountAdding,
+        type: "codex" | "grok",
+        signIn: ProviderSignIn,
+    ) {
+        if (accountAdding !== adding) return;
+        const operation = signIn.operation;
+        if (operation?.status === "succeeded") {
+            accountAddDone(adding, type);
+            return;
+        }
+        if (operation?.status === "failed" || operation?.status === "cancelled") {
+            accountAddFail(
+                adding,
+                type,
+                new Error(
+                    operation.error?.message ?? (operation.message || "The sign-in stopped."),
+                ),
+            );
+            return;
+        }
+        const authorization = operation?.authorization;
+        if (operation?.status === "waiting" && authorization) {
+            // The vendor's page opens once, unless its own program opened it.
+            if (!adding.opened && !authorization.openedByProgram)
+                options.externalOpen?.(authorization.url);
+            adding.opened = true;
+            accountAddPublish({
+                phase: "waiting",
+                signIn: {
+                    url: authorization.url,
+                    ...(authorization.userCode ? { userCode: authorization.userCode } : {}),
+                },
+                type,
+            });
+        }
+        const providerId = adding.providerId;
+        if (adding.poll || !providerId) return;
+        adding.poll = setInterval(() => {
+            void adding.client.getProviderSignIn(providerId).then(
+                (response) => accountSignInAdopt(adding, type, response.providerSignIn),
+                () => undefined,
+            );
+        }, providerClisPollMs);
     }
 
     return {
@@ -1302,6 +1501,52 @@ export function localOnboardingStoreCreate(
             if (snapshot.claudeToken?.phase === "saving") return;
             publish({ ...snapshot, claudeToken: { phase: "idle" } });
         },
+        accountKeyAdd(type, apiKey) {
+            const adding = accountAddStart(type);
+            if (!adding) return;
+            // Happy Agent checks the key with the vendor before it saves anything.
+            void adding.client
+                .addProviderAccount({ apiKey, mutationId: crypto.randomUUID(), type })
+                .then(
+                    () => accountAddDone(adding, type),
+                    (error: unknown) => accountAddFail(adding, type, error),
+                );
+        },
+        accountBedrockAdd(bedrock) {
+            const adding = accountAddStart("bedrock");
+            if (!adding) return;
+            void adding.client
+                .addProviderAccount({ bedrock, mutationId: crypto.randomUUID(), type: "bedrock" })
+                .then(
+                    () => accountAddDone(adding, "bedrock"),
+                    (error: unknown) => accountAddFail(adding, "bedrock", error),
+                );
+        },
+        accountSignInAdd(type) {
+            const adding = accountAddStart(type);
+            if (!adding) return;
+            accountCreateThen(adding, type, async (providerId) => {
+                const response = await adding.client.startProviderSignIn(providerId, {
+                    mutationId: crypto.randomUUID(),
+                });
+                accountSignInAdopt(adding, type, response.providerSignIn);
+            });
+        },
+        accountTokenAdd(token) {
+            const adding = accountAddStart("claude");
+            if (!adding) return;
+            accountCreateThen(adding, "claude", async (providerId) => {
+                await adding.client.saveProviderToken(providerId, {
+                    mutationId: crypto.randomUUID(),
+                    token,
+                });
+                accountAddDone(adding, "claude");
+            });
+        },
+        accountAddClose() {
+            accountAddingEnd(true);
+            if (snapshot.accountAdd) accountAddPublish(undefined);
+        },
         sandboxSetup() {
             attempt(bridge.onboardingSandboxSetup(), "Happy could not start sandbox setup.");
         },
@@ -1382,6 +1627,7 @@ export function localOnboardingView(
                     snapshot.providerClis,
                 ),
                 ...(snapshot.claudeToken ? { claudeToken: snapshot.claudeToken } : {}),
+                ...(snapshot.accountAdd ? { accountAdd: snapshot.accountAdd } : {}),
                 custom: customProject(snapshot),
                 kind: "provider-authentication",
                 installShell: onboarding.installShell ?? rendererInstallShell(),
@@ -1708,13 +1954,22 @@ function customProvidersFind(config: Awaited<ReturnType<HappyAgentClient["getCon
     /** Whether it has a model to check with; one without cannot work at all. */
     readonly modelsEnabled: boolean;
     readonly name: string;
+    readonly type: string;
 }[] {
     return Object.entries(config.config.providers).flatMap(([id, provider]) => {
         if (LOCAL_PROVIDER_IDS.has(id) || provider.type === "smart" || !provider.enabled) return [];
         const kind = providerKindLabel(provider.type);
         // Named by its display name, falling back to the kind and ID.
         const name = provider.name?.trim() || `${kind} · ${id}`;
-        return [{ id, kind, modelsEnabled: provider.models.some((model) => model.enabled), name }];
+        return [
+            {
+                id,
+                kind,
+                modelsEnabled: provider.models.some((model) => model.enabled),
+                name,
+                type: provider.type,
+            },
+        ];
     });
 }
 
@@ -1758,6 +2013,7 @@ function customProject(snapshot: LocalOnboardingViewSnapshot): LocalOnboardingCu
             kind: provider.kind,
             ...(provider.result === "error" && provider.reason ? { message: provider.reason } : {}),
             name: provider.name,
+            type: provider.type,
         })),
     };
 }
@@ -1771,11 +2027,12 @@ function customInitial(
 ): NonNullable<ProviderAuthenticationSnapshot["custom"]> {
     if (!previous?.read) return { providers: [], read: false, result: "checking" };
     const providers = previous.providers.map(
-        ({ id, kind, name, result }): CustomProviderCheck => ({
+        ({ id, kind, name, result, type }): CustomProviderCheck => ({
             id,
             kind,
             name,
             result: result === "valid" ? "valid" : "checking",
+            type,
         }),
     );
     // What was configured is still known, so the rows hold their places.

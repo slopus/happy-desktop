@@ -699,6 +699,11 @@ function DesktopOnboardingGate(props: {
             onAssistantConnectCancel={(id) => props.store.assistantConnectCancel(id)}
             onClaudeTokenSubmit={(token) => props.store.claudeSetupTokenSave(token)}
             onClaudeTokenReset={() => props.store.claudeSetupTokenReset()}
+            onAccountKeyAdd={(type, apiKey) => props.store.accountKeyAdd(type, apiKey)}
+            onAccountBedrockAdd={(bedrock) => props.store.accountBedrockAdd(bedrock)}
+            onAccountSignInAdd={(type) => props.store.accountSignInAdd(type)}
+            onAccountTokenAdd={(token) => props.store.accountTokenAdd(token)}
+            onAccountAddClose={() => props.store.accountAddClose()}
             onExternalOpen={
                 props.platform === "desktop"
                     ? desktopExternalLinkOpen(props.bridge)

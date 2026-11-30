@@ -427,10 +427,17 @@
 .happy-local-ai__providers {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 10px;
 }
 
+/* Its name and its state on one line; why it does not work, under them. */
 .happy-local-ai__provider {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.happy-local-ai__provider-line {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
@@ -443,12 +450,44 @@
     color: var(--text);
     font-size: 13px;
     font-weight: 600;
+    line-height: 18px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-/* A prompt is named in words, not shown as code: its text goes to the clipboard. */
-.happy-local-ai__prompt-label {
-    font-family: var(--happy-font-ui);
-    font-weight: 600;
+.happy-local-ai__provider-state {
+    flex: none;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-local-ai__provider-state[data-tone="attention"] {
+    color: var(--text-destructive);
+}
+
+/* The one prompt, in full and in words a person reads, with its copy button under it. */
+.happy-local-ai__prompt {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-sizing: border-box;
+    padding: 12px 8px 8px 12px;
+    border-radius: 10px;
+    background: var(--surface-selected);
+    box-shadow: inset 0 0 0 1px var(--divider);
+}
+
+.happy-local-ai__prompt-text {
+    margin: 0;
+    padding-inline-end: 4px;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 19px;
+    user-select: text;
+}
+
+.happy-local-ai__prompt-copy {
+    display: flex;
+    justify-content: flex-end;
 }

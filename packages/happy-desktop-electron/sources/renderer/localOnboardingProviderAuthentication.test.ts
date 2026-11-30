@@ -317,8 +317,8 @@ it("asks for the install, not a sign-in, when an assistant that is not here fail
         assistants: [{ authentication: "unavailable", id: "claude", status: "missing" }, {}, {}],
     });
     const claude = cardFind(screenRender(view as LocalOnboardingView), "Claude Code");
-    // Claude's row opens its setup-token dialog; the row itself never shows a command.
-    expect(rowLine(claude)).toBe("Your Claude plan, with a setup token");
+    // Claude's row opens its dialog; the row itself never shows a command.
+    expect(rowLine(claude)).toBe("Your Claude plan, or an Anthropic API key");
     expect(claude?.textContent).not.toContain("curl");
     expect(claude?.textContent).not.toContain("claude auth login");
 });
@@ -369,28 +369,6 @@ function screenRender(view: LocalOnboardingView, claudeDialogOpen = false): HTML
     return root;
 }
 
-it("opens Claude's dialog on its setup token, kept on this computer", () => {
-    const root = screenRender(
-        {
-            kind: "provider-authentication",
-            assistants: [
-                {
-                    id: "claude",
-                    status: "missing",
-                    authentication: "invalid",
-                    connect: { installed: false, installable: true },
-                },
-            ],
-            custom: { authentication: "invalid", providers: [] },
-            installShell: "posix",
-        },
-        true,
-    );
-    const dialog = root.querySelector('[data-happy-desktop-ui="modal-dialog"]');
-    expect(dialog?.textContent).toContain("claude setup-token");
-    expect(dialog?.textContent).toContain("Saved on this computer, for Happy to use.");
-});
-
 /** A program's row in Connect your AI, by the program's name. */
 function cardFind(root: HTMLElement, name: string): Element | undefined {
     const provider = { "Claude Code": "claude", Codex: "chatgpt", Grok: "xai" }[name];
@@ -440,6 +418,7 @@ it.each(["error", "invalid"] as const)(
                                   id: "work-proxy",
                                   kind: "Claude",
                                   name: "Claude · work-proxy",
+                                  type: "claude",
                               },
                           ]
                         : [],
@@ -464,15 +443,16 @@ it.each(["error", "invalid"] as const)(
         );
         expect(rowLine(customRow ?? undefined)).toBe(
             custom === "error"
-                ? "Couldn't verify. Fix it with your coding agent."
-                : "An API key, Bedrock, a gateway or a proxy",
+                ? "Couldn't verify. Open to fix it."
+                : "A gateway or proxy, set up by your coding agent",
         );
         const prompts = [
             ...root.querySelectorAll('[data-happy-desktop-ui="local-onboarding-ai-prompt"]'),
         ].map((prompt) => prompt.textContent);
-        expect(prompts).toHaveLength(2);
-        expect(prompts[0]).toContain("My setup is custom");
-        expect(prompts[1]).toContain("Sign me in");
+        // One prompt: the coding agent reads Happy's guide, asks, and sets it up.
+        expect(prompts).toHaveLength(1);
+        expect(prompts[0]).toContain("~/.happy/docs/configuration.md");
+        expect(prompts[0]).toContain("ask me how I reach my models");
         // Nothing on the settled screen says it is still busy.
         expect(root.textContent).not.toContain("retrying");
         expect(root.textContent).not.toContain("Checking");
@@ -567,10 +547,10 @@ it("checks each custom provider on its own and says why each one failed", async 
     });
     const checking = screenRender(localOnboardingView(store.get()) as LocalOnboardingView);
     expect(providerRows(checking)).toEqual([
-        "Bedrock · corp-sso|Checking Bedrock…",
-        "Internal gateway|Checking OpenAI-compatible…",
-        "Claude API key|Checking Claude…",
-        "OpenAI · legacy|Checking OpenAI…",
+        "Bedrock · corp-sso|Checking…",
+        "Internal gateway|Checking…",
+        "Claude API key|Checking…",
+        "OpenAI · legacy|Checking…",
         "OpenAI · empty|No models are enabled",
     ]);
 
@@ -629,13 +609,16 @@ it("checks each custom provider on its own and says why each one failed", async 
     ).toEqual(["corp-sso", "aws sso login --profile corp-sso"]);
     // One provider that works is enough to go on; the failed ones keep their fix.
     expect(continueButton(settled)?.hasAttribute("disabled")).toBe(false);
-    expect(
+    // An account is counted on its provider's row: the Claude API key on
+    // Claude's, while the custom row still has its failures to fix.
+    const settledRow = (provider: string) =>
         rowLine(
             settled.querySelector(
-                '[data-happy-desktop-ui="cloud-onboarding-provider-row"][data-provider="custom"]',
+                `[data-happy-desktop-ui="cloud-onboarding-provider-row"][data-provider="${provider}"]`,
             ) ?? undefined,
-        ),
-    ).toContain("1 account");
+        );
+    expect(settledRow("claude")).toContain("1 account");
+    expect(settledRow("custom")).toBe("Couldn't verify. Open to fix it.");
 });
 
 it("says why a sign-in could not be verified under its button", async () => {
@@ -698,11 +681,13 @@ it("says the configuration could not be read when Happy Agent does not give it",
 
 /** Each custom provider row as `name|detail`, in order. */
 function providerRows(root: HTMLElement): readonly string[] {
-    return [
-        ...root.querySelectorAll('[data-happy-desktop-ui="local-onboarding-ai-provider"]'),
-    ].map(
+    return [...root.querySelectorAll('[data-happy-desktop-ui="local-onboarding-ai-provider"]')].map(
         (row) =>
-            `${row.querySelector(".happy-local-ai__provider-name")?.textContent}|${row.querySelector('[data-happy-desktop-ui="local-onboarding-ai-provider-detail"]')?.textContent}`,
+            `${row.querySelector(".happy-local-ai__provider-name")?.textContent}|${
+                row.querySelector('[data-happy-desktop-ui="local-onboarding-ai-provider-detail"]')
+                    ?.textContent ??
+                row.querySelector(".happy-local-ai__provider-state")?.textContent
+            }`,
     );
 }
 

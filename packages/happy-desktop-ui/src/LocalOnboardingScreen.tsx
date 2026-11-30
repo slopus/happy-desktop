@@ -92,6 +92,11 @@ export interface LocalOnboardingCustom {
 /** One configured provider and how its check went. */
 export interface LocalOnboardingCustomProvider {
     readonly id: string;
+    /**
+     * Happy Agent's type for it, such as `claude`, `codex`, `grok`, `bedrock`
+     * or `openai_compatible`: a second Claude account counts on Claude's row.
+     */
+    readonly type: string;
     /** Its display name, or its kind and ID, for example "Bedrock · corp-sso". */
     readonly name: string;
     /** What kind it is, as a person names it, for example "Bedrock". */
@@ -99,6 +104,30 @@ export interface LocalOnboardingCustomProvider {
     readonly authentication: "checking" | "valid" | "error";
     /** Why it failed, when it did. */
     readonly message?: string;
+}
+
+/** An account type Connect your AI adds on this computer, as Happy Agent names it. */
+export type LocalOnboardingAccountType = "claude" | "codex" | "grok" | "bedrock";
+
+/** Bedrock's credential: AWS access keys, or a Bedrock API key. Both name a region. */
+export type LocalOnboardingBedrock =
+    | {
+          readonly region: string;
+          readonly accessKeyId: string;
+          readonly secretAccessKey: string;
+      }
+    | { readonly region: string; readonly bearerToken: string };
+
+/**
+ * An account being added from a provider's dialog, until the dialog closes:
+ * the request on its way, a sign-in waiting on the vendor's page, added, or
+ * refused with the reason.
+ */
+export interface LocalOnboardingAccountAdd {
+    readonly type: LocalOnboardingAccountType;
+    readonly phase: "busy" | "waiting" | "done" | "failed";
+    readonly signIn?: { readonly url: string; readonly userCode?: string };
+    readonly error?: string;
 }
 
 /**
@@ -158,6 +187,8 @@ export type LocalOnboardingView =
           readonly installShell: LocalOnboardingInstallShell;
           /** Saving a Claude setup token, on a Happy Agent that takes one. */
           readonly claudeToken?: LocalOnboardingClaudeToken;
+          /** An account being added from a provider's dialog. */
+          readonly accountAdd?: LocalOnboardingAccountAdd;
       }
     | {
           /**
@@ -233,6 +264,15 @@ export interface LocalOnboardingScreenProps {
     onClaudeTokenSubmit?(token: string): void;
     /** The Claude dialog opened again: forget how the last save went. */
     onClaudeTokenReset?(): void;
+    /** Adds an account with an API key; Happy Agent checks it with the vendor first. */
+    onAccountKeyAdd?(type: "claude" | "codex" | "grok", apiKey: string): void;
+    onAccountBedrockAdd?(bedrock: LocalOnboardingBedrock): void;
+    /** Adds another Codex or Grok account and signs it in in the browser. */
+    onAccountSignInAdd?(type: "codex" | "grok"): void;
+    /** Adds another Claude account with a setup token. */
+    onAccountTokenAdd?(token: string): void;
+    /** Stops an add on its way, or forgets how the last one went, as its dialog closes. */
+    onAccountAddClose?(): void;
 }
 
 /** What a reader is told to run when Happy cannot start their Happy Agent itself. */
@@ -362,24 +402,13 @@ export function localOnboardingInstallCommand(
     return ASSISTANTS[assistant].install[shell];
 }
 
-const HAPPY_DOCS = "~/.happy/docs";
-
 /**
- * What the custom column hands to the coding agent somebody already uses. The
- * custom setup comes first: this column is the only place that route lives.
+ * The one prompt the custom endpoint hands to the coding agent somebody already
+ * uses. The agent does the work: it reads Happy's guide, asks how this person
+ * reaches their models, writes the provider and reloads Happy.
  */
-const AGENT_PROMPTS = [
-    {
-        id: "custom",
-        label: "My setup is custom",
-        text: `Set up Happy Agent on this computer with my custom model access: an API key, Bedrock, a gateway, or a custom base URL or proxy for Claude Code or Codex. Read the env block in ~/.claude/settings.json and ~/.codex/config.toml, then add the matching provider to Happy's happy.toml. Guide: ${HAPPY_DOCS}/configuration.md (Providers).`,
-    },
-    {
-        id: "sign-in",
-        label: "Sign me in",
-        text: `Sign me in to Claude Code, Codex, or Grok on this computer so Happy can use it. Guide: ${HAPPY_DOCS}/configuration.md (Providers).`,
-    },
-] as const;
+const AGENT_PROMPT =
+    "Help me connect my AI to Happy on this computer. First read Happy's guide, ~/.happy/docs/configuration.md: Providers, Amazon Bedrock, OpenAI-compatible endpoints and Applying configuration changes. Then ask me how I reach my models (an API key, Amazon Bedrock, a company gateway, a proxy or a custom base URL), and look at what this computer already uses, like ~/.claude/settings.json and ~/.codex/config.toml. Add the matching provider to Happy's happy.toml, keeping keys out of the file where the guide allows, check the file is valid and reload Happy as the guide says. Tell me when it's done.";
 
 interface MachineSetupProjection {
     readonly copy?: string;
@@ -540,7 +569,10 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                     : props.agentPromptsOpen
                       ? { initialDialog: "custom" as const }
                       : {})}
-                prompts={AGENT_PROMPTS}
+                {...(view.kind === "provider-authentication" && view.accountAdd
+                    ? { accountAdd: view.accountAdd }
+                    : {})}
+                prompt={AGENT_PROMPT}
                 {...(props.onAssistantSignIn ? { onSignIn: props.onAssistantSignIn } : {})}
                 {...(props.onAssistantInstall ? { onInstall: props.onAssistantInstall } : {})}
                 {...(props.onAssistantConnectCancel
@@ -552,6 +584,15 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                 {...(props.onClaudeTokenReset
                     ? { onClaudeTokenReset: props.onClaudeTokenReset }
                     : {})}
+                {...(props.onAccountKeyAdd ? { onAccountKeyAdd: props.onAccountKeyAdd } : {})}
+                {...(props.onAccountBedrockAdd
+                    ? { onAccountBedrockAdd: props.onAccountBedrockAdd }
+                    : {})}
+                {...(props.onAccountSignInAdd
+                    ? { onAccountSignInAdd: props.onAccountSignInAdd }
+                    : {})}
+                {...(props.onAccountTokenAdd ? { onAccountTokenAdd: props.onAccountTokenAdd } : {})}
+                {...(props.onAccountAddClose ? { onAccountAddClose: props.onAccountAddClose } : {})}
                 {...(props.onCommandCopy ? { onCommandCopy: props.onCommandCopy } : {})}
                 {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
             />

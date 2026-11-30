@@ -341,15 +341,16 @@ export function CloudOnboardingProviderDialog(props: CloudOnboardingProviderDial
         );
     else if (way === "plan" && props.planSignIn === "browser") {
         const code = props.signIn?.userCode;
+        const signIn = props.signIn;
         body = (
             <Steps>
                 <Step n={1} title={`Sign in at ${vendor.site}`}>
                     <div className="happy-cloud-provider-line">
                         <Button
-                            disabled={!props.signIn}
-                            loading={busy && !props.signIn}
+                            loading={busy && !signIn}
                             onClick={() => {
-                                if (props.signIn) open(props.signIn.url);
+                                if (signIn) open(signIn.url);
+                                else props.onSignInStart();
                             }}
                             size="small"
                             trailingIcon="open-external"
@@ -364,23 +365,22 @@ export function CloudOnboardingProviderDialog(props: CloudOnboardingProviderDial
                         data-tone={error ? "attention" : undefined}
                         role="status"
                     >
-                        {error ? <Icon name="alert" size={14} /> : <Spinner size={14} />}
+                        {error ? (
+                            <Icon name="alert" size={14} />
+                        ) : busy || signIn ? (
+                            <Spinner size={14} />
+                        ) : null}
                         <span>
                             {error ??
-                                (props.signIn
+                                (signIn
                                     ? `Waiting for ${vendor.site}${
                                           code ? `: enter ${code} there` : ""
                                       }. This finishes by itself.`
-                                    : (props.waiting ?? `Opening ${vendor.site}…`))}
+                                    : busy
+                                      ? (props.waiting ?? `Opening ${vendor.site}…`)
+                                      : "This finishes by itself once you’ve signed in.")}
                         </span>
                     </div>
-                    {props.phase === "idle" ? (
-                        <div className="happy-cloud-provider-line">
-                            <Button onClick={props.onSignInStart} size="small" variant="secondary">
-                                Try again
-                            </Button>
-                        </div>
-                    ) : null}
                 </Step>
             </Steps>
         );
