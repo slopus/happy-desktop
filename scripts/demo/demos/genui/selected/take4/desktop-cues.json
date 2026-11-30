@@ -1,0 +1,64 @@
+[
+    {
+        "name": "open",
+        "seconds": 0
+    },
+    {
+        "name": "typing-started",
+        "seconds": 5.3
+    },
+    {
+        "name": "sent",
+        "seconds": 7.5
+    },
+    {
+        "name": "mention",
+        "seconds": 8.3
+    },
+    {
+        "name": "phone-forward",
+        "seconds": 10.916666666666666
+    },
+    {
+        "name": "phone-open",
+        "seconds": 12.296611328125
+    },
+    {
+        "name": "phone-card",
+        "seconds": 14.491611328125
+    },
+    {
+        "name": "steve-choice",
+        "seconds": 16.683333333333334,
+        "rect": {
+            "x": 474,
+            "y": 661,
+            "width": 149.25,
+            "height": 44
+        }
+    },
+    {
+        "name": "phone-tapped",
+        "seconds": 16.789611328125
+    },
+    {
+        "name": "phone-tuck",
+        "seconds": 18.116666666666667
+    },
+    {
+        "name": "subtask",
+        "seconds": 18.433333333333334
+    },
+    {
+        "name": "verified",
+        "seconds": 25.6
+    },
+    {
+        "name": "outro",
+        "seconds": 28.483333333333334
+    },
+    {
+        "name": "settled",
+        "seconds": 32.9
+    }
+]

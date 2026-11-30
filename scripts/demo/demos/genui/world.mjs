@@ -5,8 +5,9 @@
 // does; only the filmed task is new.
 //
 // The filmed task investigates with real tools in its own checkout (git log,
-// a read, a fixture benchmark), answers with a native Gen UI card through the
-// daemon's real `gen_ui` tool, and asks Steve by name. Steve answers by tapping
+// a read, a fixture benchmark) and answers with a native Gen UI card through
+// the daemon's real `gen_ui` tool, all before the take opens on it. On camera
+// Kirill asks it to loop Steve in, and it asks him by name. Steve answers by tapping
 // one of the card's choices on his phone, which sends its message as him. A
 // subtask in a worktree of storefront makes the fix with real Edit calls, and
 // the task shows a second card with the subtask's own counts.
@@ -204,8 +205,10 @@ export const bots = [
 
 // ------------------------------------------------------------------ the filmed task
 
-/** What Kirill types. */
+/** What Kirill asked, off camera: the take opens on the agent's answer to it. */
 export const prompt = "Checkout got slow after Friday's release. Find out why.";
+/** What Kirill types on camera, to bring Steve in. */
+export const loopIn = "Loop in Steve, he owns checkout.";
 /** The name the task gives itself from that message. */
 export const taskTitle = "Checkout latency";
 
@@ -219,10 +222,12 @@ export function steveUserIdSet(id) {
     team.steveUserIdSet(id);
 }
 export const diagnosisLead = "Friday's release added an N+1 query in loadLineItems().";
-export const diagnosisQuestion = "want me to patch it?";
+export const diagnosisQuestion = "Want me to patch it?";
+/** The agent's answer to Kirill's loop-in, which reaches Steve. */
+export const mentionLead = "the N+1 in loadLineItems() came in with v2.14.";
 const diagnosisMention = () => {
     if (!steveUserId) throw new Error("The take named no user for Steve.");
-    return `${diagnosisLead} [Steve](happy://users/${steveUserId}), ${diagnosisQuestion}`;
+    return `[Steve](happy://users/${steveUserId}), ${mentionLead} ${diagnosisQuestion}`;
 };
 
 /** The diagnosis: the regression, its two numbers, the release it came in, and what to do. */
@@ -302,7 +307,6 @@ export function verifiedCard(counts) {
         title: "Checkout p95 — fixed",
         subtitle: `storefront · ${fixSubtask.workspace}`,
         icon: "check",
-        badge: { text: "Verified", tone: "success", icon: "check" },
         children: [
             {
                 type: "row",
@@ -559,7 +563,6 @@ export async function reply(payload) {
     if (turn.text === prompt) {
         await checkoutPrepare(system);
         if (turn.answered === 0) {
-            await gate("log");
             return paced(
                 [
                     thinking("Start with what shipped Friday, then measure."),
@@ -576,11 +579,9 @@ export async function reply(payload) {
             );
         }
         if (turn.answered === 1) {
-            await gate("read");
             return paced([tool("Read", { file_path: `storefront/${ordersPath}` })]);
         }
         if (turn.answered === 2) {
-            await gate("bench");
             return paced([
                 tool("Bash", {
                     command: "sh storefront/scripts/bench.sh",
@@ -588,12 +589,15 @@ export async function reply(payload) {
                 }),
             ]);
         }
-        // The card, then its takeaway in one line, as the gen_ui tool asks:
-        // the line under the card, asking Steve by name.
+        // The card, then its takeaway in one line, as the gen_ui tool asks.
         if (turn.answered === 3) {
-            await gate("card");
             return paced([tool("gen_ui", diagnosisCard)], { toolCallDeltaDelayMs: 200 });
         }
+        return paced([text(diagnosisLead)], { textDeltaDelayMs: 300, completionDelayMs: 300 });
+    }
+
+    // Kirill brings Steve in, on camera: the agent asks him by name.
+    if (turn.text === loopIn && firstUser === prompt) {
         await gate("mention");
         return paced([text(diagnosisMention())], { textDeltaDelayMs: 500, completionDelayMs: 300 });
     }
@@ -620,7 +624,7 @@ export async function reply(payload) {
     }
 
     // The subtask's report, its last word: the task shows the result and says so.
-    if (firstUser === prompt && turn.text !== prompt && turn.text !== steveChoice) {
+    if (firstUser === prompt && ![prompt, loopIn, steveChoice].includes(turn.text)) {
         if (turn.answered === 0) {
             await gate("verified");
             if (!verifiedCounts) throw new Error("The director gave the card no counts.");

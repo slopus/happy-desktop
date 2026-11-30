@@ -1,0 +1,205 @@
+{
+  "fps": 60,
+  "frames": 2005,
+  "seconds": 33.416666666666664,
+  "desktop": {
+    "width": 2912,
+    "height": 1800
+  },
+  "phone": {
+    "width": 1206,
+    "height": 2622
+  },
+  "phonePart": [
+    10.916666666666666,
+    18.116666666666667
+  ],
+  "phoneStates": [
+    {
+      "state": "forward",
+      "from": 10.916666666666666,
+      "to": 18.116666666666667
+    },
+    {
+      "state": "tucked",
+      "from": 18.116666666666667,
+      "to": 25.133333333333333
+    },
+    {
+      "state": "forward",
+      "from": 25.133333333333333,
+      "to": 33.416666666666664
+    }
+  ],
+  "cues": [
+    {
+      "name": "open",
+      "seconds": 0
+    },
+    {
+      "name": "typing-started",
+      "seconds": 5.3
+    },
+    {
+      "name": "sent",
+      "seconds": 7.5
+    },
+    {
+      "name": "mention",
+      "seconds": 8.3
+    },
+    {
+      "name": "phone-forward",
+      "seconds": 10.916666666666666
+    },
+    {
+      "name": "phone-open",
+      "seconds": 12.3
+    },
+    {
+      "name": "phone-card",
+      "seconds": 14.483333333333333
+    },
+    {
+      "name": "steve-choice",
+      "seconds": 16.683333333333334,
+      "rect": {
+        "x": 474,
+        "y": 661,
+        "width": 149.25,
+        "height": 44
+      }
+    },
+    {
+      "name": "phone-tapped",
+      "seconds": 16.783333333333335
+    },
+    {
+      "name": "phone-tuck",
+      "seconds": 18.116666666666667
+    },
+    {
+      "name": "subtask",
+      "seconds": 18.433333333333334
+    },
+    {
+      "name": "verified",
+      "seconds": 25.133333333333333
+    },
+    {
+      "name": "outro",
+      "seconds": 28.016666666666666
+    },
+    {
+      "name": "settled",
+      "seconds": 32.2
+    }
+  ],
+  "edits": {
+    "speedUps": [],
+    "freezesCut": {
+      "count": 3,
+      "frames": 42
+    },
+    "freezesHeld": [],
+    "phoneHolds": [],
+    "loopSeconds": 0.6,
+    "staging": [
+      "The opening: Kirill's question and the agent's investigation and first card ran through the real app and daemon just before the take began, so it opens on them.",
+      "Steve's tap: his phone's UI-test driver taps the card's choice on the native app, which sends its message as Steve.",
+      "Fix checkout N+1's worktree: the desktop asks Happy Core to watch a new worktree's Git state while it is still initializing, and the daemon refuses that request. Once the worktree is ready, the director sends the same watch request the desktop's renewal sends, through Kirill's own client. The subtask's edits are real Edit calls, and every count on its row is the daemon's own Git scan.",
+      "The benchmark and test scripts are fixtures in the storefront repository: their numbers are written for the story and change with the shape of the code, not measured live.",
+      "Kirill's and Steve's feeds, and the new subtask, are marked read as they update, so no unread badge interrupts the take."
+    ]
+  },
+  "files": [
+    {
+      "file": "desktop.webm",
+      "codec": "av1",
+      "rate": 60,
+      "size": {
+        "width": 2912,
+        "height": 1800
+      },
+      "bytes": 7097156
+    },
+    {
+      "file": "desktop.mp4",
+      "codec": "h264",
+      "rate": 60,
+      "size": {
+        "width": 2912,
+        "height": 1800
+      },
+      "bytes": 7166526
+    },
+    {
+      "file": "desktop-30.webm",
+      "codec": "av1",
+      "rate": 30,
+      "size": {
+        "width": 2330,
+        "height": 1440
+      },
+      "bytes": 4782189
+    },
+    {
+      "file": "desktop-30.mp4",
+      "codec": "h264",
+      "rate": 30,
+      "size": {
+        "width": 2330,
+        "height": 1440
+      },
+      "bytes": 5668287
+    },
+    {
+      "file": "desktop-poster.webp",
+      "bytes": 136388
+    },
+    {
+      "file": "phone.webm",
+      "codec": "av1",
+      "rate": 60,
+      "size": {
+        "width": 1206,
+        "height": 2622
+      },
+      "bytes": 6068654
+    },
+    {
+      "file": "phone.mp4",
+      "codec": "h264",
+      "rate": 60,
+      "size": {
+        "width": 1206,
+        "height": 2622
+      },
+      "bytes": 8339430
+    },
+    {
+      "file": "phone-30.webm",
+      "codec": "av1",
+      "rate": 30,
+      "size": {
+        "width": 964,
+        "height": 2098
+      },
+      "bytes": 4119612
+    },
+    {
+      "file": "phone-30.mp4",
+      "codec": "h264",
+      "rate": 30,
+      "size": {
+        "width": 964,
+        "height": 2098
+      },
+      "bytes": 6892022
+    },
+    {
+      "file": "phone-poster.webp",
+      "bytes": 118170
+    }
+  ]
+}

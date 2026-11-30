@@ -843,7 +843,9 @@ export default {
         await page.waitForTimeout(1000);
         await page.screenshot({ path: join(output, "prepared-sidebar.png") });
 
-        // The new task's page, its model list opened through the real control.
+        // The task the take opens on, asked off camera through the real
+        // composer on Opus 5.5: the agent has investigated and answered with
+        // its card by the first frame.
         await page.getByRole("button", { name: "New task", exact: true }).first().click();
         const composer = page.locator('[data-happy-desktop-ui="composer-textarea"]').first();
         await composer.waitFor();
@@ -852,36 +854,48 @@ export default {
             .first();
         if (!(await trigger.innerText()).includes(world.defaultsLabel))
             throw new Error(`New work on Happy Core does not start on ${world.defaultsLabel}.`);
-        await page.waitForTimeout(600);
         await trigger.click();
-        const modelSetting = page
+        await page
             .locator('[data-happy-desktop-ui="composer-model-control-model-setting"]')
-            .first();
-        await modelSetting.click();
-        const modelRow = (label) =>
-            page
-                .locator('[data-happy-desktop-ui="composer-model-control-row"]')
-                .filter({ hasText: label })
-                .first();
-        const scanFrom = modelRow(world.onCamera.scanFrom);
-        const choice = modelRow(world.onCamera.model);
-        await scanFrom.waitFor();
-        await choice.waitFor();
+            .first()
+            .click();
+        await page
+            .locator('[data-happy-desktop-ui="composer-model-control-row"]')
+            .filter({ hasText: world.onCamera.model })
+            .first()
+            .click();
+        for (const deadline = Date.now() + 5000; !(await trigger.innerText()).includes("Opus"); ) {
+            if (Date.now() > deadline) throw new Error("The pick did not land on Opus 5.5.");
+            await page.waitForTimeout(100);
+        }
+        await composer.click();
+        await page.keyboard.type(world.prompt);
+        await page.keyboard.press("Enter");
+        await sidebarRow(page, world.taskTitle).waitFor({ timeout: 60000 });
+        await page.getByText(world.diagnosisLead).first().waitFor({ timeout: 90000 });
+        const turnRunning = page.locator(
+            '[data-happy-desktop-ui="conversation-status-line"][data-active-turn]',
+        );
+        for (const deadline = Date.now() + 30000; (await turnRunning.count()) > 0; ) {
+            if (Date.now() > deadline) throw new Error("The opening turn never finished.");
+            await page.waitForTimeout(200);
+        }
+        await page.waitForTimeout(1500);
+        filmed.diagnosisCard = (await genUiCards(page))[0];
+        if (!filmed.diagnosisCard?.whole) throw new Error("The opening card is not whole in view.");
         filmed.sidebarFit = { opening: await sidebarFit(page) };
         if (!filmed.sidebarFit.opening.fits)
             throw new Error(
                 `A sidebar name is cut short: ${JSON.stringify(filmed.sidebarFit.opening.rows)}`,
             );
         framing = await demo.framingPrepare(composer, { rawWindow: true });
-        await demo.pointerPlace({
-            ...(await modelSetting.boundingBox()),
-            offset: { x: 0.3, y: 0.5 },
-        });
+        // The card as the take opens on it, without the pointer.
+        filmed.stills = { genuiCard: await still(page, output, "genui-card", { bare: true }) };
+        const card = page.locator('[data-testid="conversation-gen-ui"]').first();
+        await demo.pointerPlace({ ...(await card.boundingBox()), offset: { x: 0.86, y: 0.3 } });
         await page.waitForTimeout(500);
         await writeFile(join(output, "framing.json"), JSON.stringify(framing, null, 2));
         await page.screenshot({ path: join(output, "opening.png") });
-        // The picker as it opens the take, before the recording starts.
-        filmed.stills = { modelPicker: await still(page, output, "model-picker", { bare: true }) };
         // The desktop's pass follows the phone's: its beats, its phone movie
         // and its phone's cues, from the phone pass's artifacts.
         const scheduleDirectory = process.env.TEAM_SCHEDULE;
@@ -918,92 +932,34 @@ export default {
         const cards = cardsFollow(page, seconds);
         cards.start();
 
-        const rowPoint = async (row) => ({
-            ...(await row.boundingBox()),
-            offset: { x: 0.3, y: 0.5 },
-        });
         try {
-            // ---- Any model, on the subscriptions you already have.
+            // ---- The workspace, already at work: the card, the sidebar, the bots.
             cue("open", demo, phone);
-            await lead(1000);
-            await beats.beat("scan");
-            await demo.moveTo(await rowPoint(scanFrom), { duration: 600 });
-            await demo.hold(150);
-            cue("model-scan", demo, phone);
-            await demo.moveTo(await rowPoint(choice), { duration: 1500 });
-            await beats.beat("model");
-            await demo.click(choice, { after: 250 });
-            cue("model-chosen", demo, phone);
-            if (!(await trigger.innerText()).includes("Opus"))
-                throw new Error("The pick did not land on Opus 5.5.");
-            await beats.beat("composer");
-            await demo.click(composer, { duration: 650, after: 150 });
+            await lead(3600);
+            // ---- Kirill brings Steve in.
+            await beats.beat("loop-in");
+            await demo.click(composer, { after: 150 });
             await demo.pointerVisible(false);
-            await beats.beat("typing");
             cue("typing-started", demo, phone);
-            await demo.type(world.prompt, { perKey: 40, after: 0 });
-            await lead(150);
-            await beats.beat("phone-enter");
-            cue("phone-enter", demo, phone);
-            await lead(900);
+            await demo.type(world.loopIn, { perKey: 45, after: 0 });
+            await lead(300);
             await beats.beat("sent");
             await demo.press("Enter", { badge: 0, before: 0, after: 150 });
             cue("sent", demo, phone);
-
-            // ---- The task exists only now, on both screens.
-            const row = sidebarRow(page, world.taskTitle);
-            await until(demo, () => row.isVisible(), "the new task's row", 20000, 50);
-            cue("task-created", demo, phone, { rect: await row.boundingBox() });
-
-            // ---- It investigates with real tools in its checkout.
-            await until(demo, () => world.hasReached("log"), "git log", 20000);
-            await lead(1200);
-            await beats.beat("log");
-            world.release("log");
-            cue("working", demo, phone);
-            await until(demo, () => world.hasReached("read"), "the read", 20000);
-            await lead(1100);
-            await beats.beat("read");
-            world.release("read");
-            await until(demo, () => world.hasReached("bench"), "the benchmark", 20000);
-            await lead(1000);
-            await beats.beat("bench");
-            world.release("bench");
-
-            // ---- Its answer: one line, and the native card under it.
-            await until(demo, () => world.hasReached("card"), "the card", 20000);
-            await lead(1100);
-            await beats.beat("card");
-            world.release("card");
-            await until(
-                demo,
-                async () => (await genUiCards(page)).length === 1,
-                "the diagnosis card",
-                20000,
-                50,
-            );
-            cue("card", demo, phone);
-            filmed.diagnosisCard = (await genUiCards(page))[0];
-            // The card alone for a moment, then its takeaway under it, asking Steve.
-            await until(demo, () => world.hasReached("mention"), "the takeaway", 20000, 50);
-            await lead(1300);
+            await until(demo, () => world.hasReached("mention"), "the mention", 20000, 50);
+            await lead(700);
             await beats.beat("mention");
             world.release("mention");
             await until(
                 demo,
-                () => page.getByText(world.diagnosisLead.slice(0, 30)).first().isVisible(),
-                "the takeaway",
+                () => page.getByText(world.mentionLead).first().isVisible(),
+                "the mention",
                 20000,
                 50,
             );
             cue("mention", demo, phone);
-            // Long enough to read the card before Steve's phone comes forward.
-            await demo.hold(2200);
+            await lead(2600);
             filmed.diagnosisCardSettled = (await genUiCards(page))[0];
-            filmed.stills.genuiCard = {
-                seconds: seconds(),
-                ...(await still(page, output, "genui-card")),
-            };
 
             // ---- Steve's phone comes forward; he opens the task and taps.
             await beats.beat("phone-forward");
@@ -1029,7 +985,7 @@ export default {
             await until(demo, () => chosen.isVisible(), "Steve's choice", 240000, 50);
             cue("steve-choice", demo, phone, { rect: await chosen.boundingBox() });
             if (phone) beats.record("steve-send", cues.at(-1).seconds - steveTripSeconds);
-            await lead(1200);
+            await lead(1400);
             await beats.beat("phone-back");
             cue("phone-tuck", demo, phone);
 
@@ -1091,7 +1047,7 @@ export default {
                 50,
             );
             cue("verified", demo, phone);
-            await lead(1400);
+            await lead(2800);
             await beats.beat("outro");
             world.release("outro");
             await until(
@@ -1103,9 +1059,9 @@ export default {
             );
             cue("outro", demo, phone);
             filmed.verifiedCard = (await genUiCards(page)).at(-1);
-            await demo.hold(2600);
+            await demo.hold(4400);
             cue("settled", demo, phone);
-            await lead(650);
+            await lead(1200);
             await beats.beat("end");
         } catch (error) {
             await page.screenshot({ path: join(output, "failed.png") }).catch(() => undefined);
@@ -1137,24 +1093,16 @@ export default {
             }));
             const at = (name) => filmed.phoneMarks.find((mark) => mark.name === name)?.seconds;
             for (const [mark, name] of [
-                ["task-arrived", "phone-task"],
                 ["task-opened", "phone-open"],
                 ["card-seen", "phone-card"],
                 ["tapped", "phone-tapped"],
             ])
                 if (at(mark) !== undefined) phoneCues.push({ name, seconds: at(mark) });
-            if (at("task-arrived") !== undefined)
-                phoneCues.push({ name: "phone-tuck", seconds: at("task-arrived") + 1.6 });
             const { report } = await phone.export({
                 desktopStartedAtEpochMs: startedAtEpochMs,
                 fps: demo.timing.fps,
                 frames: demo.timing.frames,
                 windows: [
-                    {
-                        name: "task arrives",
-                        from: at("task-arrived"),
-                        to: at("task-arrived") + 1.5,
-                    },
                     {
                         name: "Steve opens it",
                         from: at("task-opened"),

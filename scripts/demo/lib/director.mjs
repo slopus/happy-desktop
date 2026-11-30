@@ -493,39 +493,54 @@ export class Director {
         const from = { ...this.#pointer };
         const distance = Math.hypot(point.x - from.x, point.y - from.y);
         if (distance < 1.5) return point;
+        // Fitts-like: long reaches take longer, but not proportionally longer.
         const duration =
-            (options.duration ?? Math.max(350, Math.min(950, 250 + distance * 0.6))) *
-            (0.85 + this.#random() * 0.3);
-        const bow = options.straight
-            ? 0
-            : distance * (0.03 + this.#random() * 0.04) * (this.#random() < 0.5 ? -1 : 1);
-        const shape = 2.5 + this.#random() * 0.65;
-        const reachEnd = 0.95 + this.#random() * 0.05;
-        const bend = 0.1 + this.#random() * 0.65;
-        const overshoot = distance > 220 && this.#random() < 0.46 ? 6 + this.#random() * 8 : 0;
-        const jitterPhase = this.#random() * Math.PI * 2;
-        const jitterFrequency = 7 + this.#random() * 8;
-        const normal = { x: -(point.y - from.y) / distance, y: (point.x - from.x) / distance };
-        await this.#render(duration, async (progress) => {
-            // A beta-shaped velocity peaks early, then spends most of the
-            // reach approaching the target. Some reaches overshoot and correct.
-            const phase = Math.min(1, progress / reachEnd);
-            const eased = 1 - (1 - phase) ** shape * (1 + shape * phase);
-            const correction =
-                Math.sin(Math.PI * Math.max(0, (progress - 0.68) / 0.32)) * overshoot;
-            const jitter =
-                Math.sin(progress * jitterFrequency + jitterPhase) *
-                Math.sin(Math.PI * progress) ** 2 *
-                0.3;
-            const arc = Math.sin(eased * Math.PI) * bow * (1 - eased * bend) + jitter;
+            (options.duration ??
+                Math.max(320, Math.min(900, 240 + 125 * Math.log2(1 + distance / 30)))) *
+            (0.92 + this.#random() * 0.16);
+        const along = { x: (point.x - from.x) / distance, y: (point.y - from.y) / distance };
+        // A wrist pivots, so a reach bows a little, and to the same side a hand
+        // would sag: the bulge points down the screen, or right on a vertical move.
+        let normal = { x: -along.y, y: along.x };
+        if (normal.y < 0 || (Math.abs(normal.y) < 0.2 && normal.x < 0))
+            normal = { x: -normal.x, y: -normal.y };
+        const bow = options.straight ? 0 : Math.min(36, distance * (0.05 + this.#random() * 0.04));
+        // Long reaches sometimes land a few pixels past and settle back.
+        const overshoot = distance > 240 && this.#random() < 0.4 ? 3 + this.#random() * 3 : 0;
+        const land = {
+            x: point.x + along.x * overshoot,
+            y: point.y + along.y * overshoot,
+        };
+        const c1 = {
+            x: from.x + (land.x - from.x) * 0.3 + normal.x * bow,
+            y: from.y + (land.y - from.y) * 0.3 + normal.y * bow,
+        };
+        const c2 = {
+            x: from.x + (land.x - from.x) * 0.78 + normal.x * bow * 0.45,
+            y: from.y + (land.y - from.y) * 0.78 + normal.y * bow * 0.45,
+        };
+        const bezier = (t, a, b, c, d) =>
+            (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
+        // Minimum jerk, with its speed peak a little before the middle, as a
+        // hand's is: no linear slide, no tremor.
+        const minimumJerk = (t) => t ** 3 * (10 - 15 * t + 6 * t ** 2);
+        const reach = overshoot > 0 ? duration * 0.86 : duration;
+        await this.#render(reach, async (progress) => {
+            const t = minimumJerk(progress ** 0.88);
             this.#pointer.visible = true;
-            this.#pointer.x =
-                from.x + (point.x - from.x) * (eased + correction / distance) + normal.x * arc;
-            this.#pointer.y =
-                from.y + (point.y - from.y) * (eased + correction / distance) + normal.y * arc;
+            this.#pointer.x = bezier(t, from.x, c1.x, c2.x, land.x);
+            this.#pointer.y = bezier(t, from.y, c1.y, c2.y, land.y);
             this.#follow();
             await this.#page.mouse.move(this.#pointer.x, this.#pointer.y);
         });
+        if (overshoot > 0)
+            await this.#render(duration - reach, async (progress) => {
+                const t = minimumJerk(progress);
+                this.#pointer.x = land.x + (point.x - land.x) * t;
+                this.#pointer.y = land.y + (point.y - land.y) * t;
+                this.#follow();
+                await this.#page.mouse.move(this.#pointer.x, this.#pointer.y);
+            });
         return point;
     }
 

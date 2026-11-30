@@ -1,0 +1,794 @@
+{
+  "fixture": {
+    "inference": "screenplay"
+  },
+  "viewport": {
+    "width": 1456,
+    "height": 900
+  },
+  "cues": [
+    {
+      "name": "open",
+      "seconds": 0
+    },
+    {
+      "name": "typing-started",
+      "seconds": 5.3
+    },
+    {
+      "name": "sent",
+      "seconds": 7.5
+    },
+    {
+      "name": "mention",
+      "seconds": 8.3
+    },
+    {
+      "name": "phone-forward",
+      "seconds": 10.916666666666666
+    },
+    {
+      "name": "phone-open",
+      "seconds": 12.296611328125
+    },
+    {
+      "name": "phone-card",
+      "seconds": 14.491611328125
+    },
+    {
+      "name": "steve-choice",
+      "seconds": 16.683333333333334,
+      "rect": {
+        "x": 474,
+        "y": 661,
+        "width": 149.25,
+        "height": 44
+      }
+    },
+    {
+      "name": "phone-tapped",
+      "seconds": 16.789611328125
+    },
+    {
+      "name": "phone-tuck",
+      "seconds": 18.116666666666667
+    },
+    {
+      "name": "subtask",
+      "seconds": 18.433333333333334
+    },
+    {
+      "name": "verified",
+      "seconds": 25.6
+    },
+    {
+      "name": "outro",
+      "seconds": 28.483333333333334
+    },
+    {
+      "name": "settled",
+      "seconds": 32.9
+    }
+  ],
+  "filmed": {
+    "profiles": {
+      "kirill": {
+        "userId": "rcb20o4v9iq6liq45hwsdiol",
+        "name": "Kirill",
+        "email": "kirill@happy.example",
+        "role": "Founder",
+        "follows": null,
+        "photo": {
+          "thumbhash": "oTgGBwScu7WvxmZ5rLN5WTmEuj/5RpAK"
+        },
+        "version": "01a22b04-33d7-7ef7-840c-e8aca42220d1",
+        "updatedAt": 1796018025431
+      },
+      "steve": {
+        "userId": "cabnv8kmfno04ug2z5b1goom",
+        "name": "Steve",
+        "email": "steve@happy.example",
+        "role": "Founder",
+        "follows": null,
+        "photo": {
+          "thumbhash": "E2kGRxI3p4iAqFiFemeHhYmJeQSHZ4AI"
+        },
+        "version": "01a22b04-33f2-75f6-bb7f-c28a0e1acfa9",
+        "updatedAt": 1796018025458
+      }
+    },
+    "liveTaskId": "rixusysfmecpz55qe4gf350f",
+    "liveParts": {
+      "coordinator": "working",
+      "parts": {
+        "agent": "idle",
+        "desktop": "idle",
+        "ios": "working"
+      }
+    },
+    "diagnosisCard": {
+      "y": 26,
+      "height": 613,
+      "bottom": 639,
+      "whole": true
+    },
+    "sidebarFit": {
+      "opening": {
+        "sidebarWidth": 288,
+        "rows": [
+          {
+            "name": "Search",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "New task",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Activity",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Artifacts",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Chief of Staff",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Your Joy",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Disk Sweeper",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "iOS Production Train",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Product Health",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Docs rage clicks",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Checkout latency",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 126
+          },
+          {
+            "name": "Team Servers",
+            "stats": null,
+            "activity": "spinner",
+            "truncated": false,
+            "room": 136.3
+          },
+          {
+            "name": "iOS server codes",
+            "stats": "+41−841 lines added, 8 lines deleted",
+            "activity": "spinner",
+            "truncated": false,
+            "room": 42.9
+          },
+          {
+            "name": "Desktop sign-in",
+            "stats": "+251−34251 lines added, 34 lines deleted",
+            "activity": null,
+            "truncated": false,
+            "room": 57.8
+          },
+          {
+            "name": "Agent sign-in",
+            "stats": "+398−24398 lines added, 24 lines deleted",
+            "activity": null,
+            "truncated": false,
+            "room": 70.7
+          },
+          {
+            "name": "iOS Overlay Layout",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 117.3
+          },
+          {
+            "name": "iOS Send Fixes",
+            "stats": "+879−80879 lines added, 80 lines deleted",
+            "activity": null,
+            "truncated": false,
+            "room": 62.5
+          },
+          {
+            "name": "Activity Feed Design",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 108.4
+          },
+          {
+            "name": "11labs Mobile",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 153.2
+          },
+          {
+            "name": "Mobile Voice",
+            "stats": "+8k−88036 lines added, 8 lines deleted",
+            "activity": null,
+            "truncated": false,
+            "room": 87
+          },
+          {
+            "name": "Landing Page Rebrand",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 98.9
+          },
+          {
+            "name": "Landing Rebrand",
+            "stats": "+1.3k−881266 lines added, 88 lines deleted",
+            "activity": null,
+            "truncated": false,
+            "room": 44.3
+          },
+          {
+            "name": "happy",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 193.7
+          },
+          {
+            "name": "happy-desktop",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 140.8
+          },
+          {
+            "name": "happy-agent",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 154.5
+          },
+          {
+            "name": "slopus.github.io",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 138
+          },
+          {
+            "name": "storefront",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 170.5
+          }
+        ],
+        "fits": true
+      },
+      "closing": {
+        "sidebarWidth": 288,
+        "rows": [
+          {
+            "name": "Search",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "New task",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Activity",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Artifacts",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Chief of Staff",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Your Joy",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Disk Sweeper",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "iOS Production Train",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Product Health",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Docs rage clicks",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": null
+          },
+          {
+            "name": "Checkout latency",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 126
+          },
+          {
+            "name": "Fix checkout N+1",
+            "stats": "+14−2014 lines added, 20 lines deleted",
+            "activity": null,
+            "truncated": false,
+            "room": 55.2
+          },
+          {
+            "name": "Team Servers",
+            "stats": null,
+            "activity": "spinner",
+            "truncated": false,
+            "room": 136.3
+          },
+          {
+            "name": "iOS server codes",
+            "stats": "+133−8133 lines added, 8 lines deleted",
+            "activity": "spinner",
+            "truncated": false,
+            "room": 36.3
+          },
+          {
+            "name": "Desktop sign-in",
+            "stats": "+251−34251 lines added, 34 lines deleted",
+            "activity": null,
+            "truncated": false,
+            "room": 57.8
+          },
+          {
+            "name": "Agent sign-in",
+            "stats": "+398−24398 lines added, 24 lines deleted",
+            "activity": null,
+            "truncated": false,
+            "room": 70.7
+          },
+          {
+            "name": "iOS Overlay Layout",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 117.3
+          },
+          {
+            "name": "iOS Send Fixes",
+            "stats": "+879−80879 lines added, 80 lines deleted",
+            "activity": null,
+            "truncated": false,
+            "room": 62.5
+          },
+          {
+            "name": "Activity Feed Design",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 108.4
+          },
+          {
+            "name": "11labs Mobile",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 153.2
+          },
+          {
+            "name": "Mobile Voice",
+            "stats": "+8k−88036 lines added, 8 lines deleted",
+            "activity": null,
+            "truncated": false,
+            "room": 87
+          },
+          {
+            "name": "Landing Page Rebrand",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 98.9
+          },
+          {
+            "name": "Landing Rebrand",
+            "stats": "+1.3k−881266 lines added, 88 lines deleted",
+            "activity": null,
+            "truncated": false,
+            "room": 44.3
+          },
+          {
+            "name": "happy",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 193.7
+          },
+          {
+            "name": "happy-desktop",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 140.8
+          },
+          {
+            "name": "happy-agent",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 154.5
+          },
+          {
+            "name": "slopus.github.io",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 138
+          },
+          {
+            "name": "storefront",
+            "stats": null,
+            "activity": null,
+            "truncated": false,
+            "room": 170.5
+          }
+        ],
+        "fits": true
+      }
+    },
+    "stills": {
+      "genuiCard": {
+        "rect": {
+          "x": 474,
+          "y": 26,
+          "width": 844,
+          "height": 613,
+          "radius": 10
+        },
+        "parts": [
+          {
+            "x": 474,
+            "y": 26,
+            "width": 844,
+            "height": 613,
+            "radius": 10
+          }
+        ],
+        "shot": {
+          "x": 450,
+          "y": 2,
+          "width": 892,
+          "height": 661
+        }
+      },
+      "sidebarTasks": {
+        "seconds": 24.083333333333332,
+        "rect": {
+          "x": 62,
+          "y": 432,
+          "width": 274,
+          "height": 404,
+          "radius": 0
+        },
+        "shot": {
+          "x": 38,
+          "y": 408,
+          "width": 322,
+          "height": 452
+        }
+      }
+    },
+    "diagnosisCardSettled": {
+      "y": -102,
+      "height": 598,
+      "bottom": 496,
+      "whole": false
+    },
+    "gitWatchRenewed": {
+      "seconds": 19.45,
+      "workspaceId": "vtkr4r4f2pzfvkbxnf0dg4pi",
+      "workspaces": 12,
+      "snapshots": 11
+    },
+    "fixWorktree": {
+      "insertions": 14,
+      "deletions": 20
+    },
+    "verifiedCard": {
+      "y": 342,
+      "height": 297,
+      "bottom": 639,
+      "whole": true
+    },
+    "fixCounts": [
+      {
+        "seconds": 21.283,
+        "stats": "+3−63 lines added, 6 lines deleted"
+      },
+      {
+        "seconds": 22.433,
+        "stats": "+13−1313 lines added, 13 lines deleted"
+      },
+      {
+        "seconds": 23.233,
+        "stats": "+13−1913 lines added, 19 lines deleted"
+      },
+      {
+        "seconds": 24.033,
+        "stats": "+14−2014 lines added, 20 lines deleted"
+      }
+    ],
+    "cardMoves": [
+      {
+        "seconds": 0.067,
+        "cards": [
+          {
+            "y": 26,
+            "height": 613,
+            "bottom": 639,
+            "whole": true
+          }
+        ]
+      },
+      {
+        "seconds": 7.333,
+        "cards": [
+          {
+            "y": -69,
+            "height": 598,
+            "bottom": 529,
+            "whole": false
+          }
+        ]
+      },
+      {
+        "seconds": 8.233,
+        "cards": [
+          {
+            "y": -102,
+            "height": 598,
+            "bottom": 496,
+            "whole": false
+          }
+        ]
+      },
+      {
+        "seconds": 16.683,
+        "cards": [
+          {
+            "y": -251,
+            "height": 598,
+            "bottom": 347,
+            "whole": false
+          }
+        ]
+      },
+      {
+        "seconds": 18.45,
+        "cards": [
+          {
+            "y": -293,
+            "height": 598,
+            "bottom": 305,
+            "whole": false
+          }
+        ]
+      },
+      {
+        "seconds": 19,
+        "cards": [
+          {
+            "y": -325,
+            "height": 598,
+            "bottom": 273,
+            "whole": false
+          }
+        ]
+      },
+      {
+        "seconds": 24.567,
+        "cards": [
+          {
+            "y": -401,
+            "height": 598,
+            "bottom": 197,
+            "whole": false
+          }
+        ]
+      },
+      {
+        "seconds": 25.267,
+        "cards": [
+          {
+            "y": -433,
+            "height": 598,
+            "bottom": 165,
+            "whole": false
+          }
+        ]
+      },
+      {
+        "seconds": 25.617,
+        "cards": [
+          {
+            "y": -738,
+            "height": 598,
+            "bottom": -140,
+            "whole": false
+          },
+          {
+            "y": 374,
+            "height": 297,
+            "bottom": 671,
+            "whole": true
+          }
+        ]
+      },
+      {
+        "seconds": 28.433,
+        "cards": [
+          {
+            "y": -770,
+            "height": 598,
+            "bottom": -172,
+            "whole": false
+          },
+          {
+            "y": 342,
+            "height": 297,
+            "bottom": 639,
+            "whole": true
+          }
+        ]
+      }
+    ],
+    "startedAtEpochMs": 1796018054505.0195,
+    "frames": 2047,
+    "capture": {
+      "frames": 2047,
+      "freshFrames": 1976,
+      "freshFramesPerSecond": 57.91890571568148,
+      "maxRepeatedFrames": 15,
+      "frameAgeP95Ms": 13.102708333331975,
+      "speedBadgeFrames": 0
+    },
+    "sync": {
+      "phonePass": "/Users/kirilldubovitskiy/Happy/Workspaces/happy-desktop/landing-genui-video/.context/takes/take4/phone",
+      "phonePassFrames": 2046,
+      "late": {
+        "loop-in": 0.016666666666666607,
+        "sent": 0.016666666666666607,
+        "mention": 0.01666666666666572,
+        "phone-forward": 0.01666666666666572,
+        "steve-open": 0.016666666666667496,
+        "steve-send": 0.01666666666666572,
+        "phone-back": 0.01666666666666572,
+        "fix": 0.01666666666666572,
+        "fix-done": 0.016666666666669272,
+        "verified": 0.01666666666666572,
+        "outro": 0.016666666666669272,
+        "end": 0.01666666666666572
+      },
+      "worstLateSeconds": 0.016666666666669272,
+      "steveLandedSeconds": 16.683333333333334,
+      "steveLandedDifferenceSeconds": 0
+    }
+  },
+  "framing": {
+    "css": {
+      "x": 492,
+      "y": 766,
+      "width": 800,
+      "height": 22
+    },
+    "crop": {
+      "left": 1054,
+      "top": 1602,
+      "width": 1600,
+      "height": 44
+    },
+    "restCrop": {
+      "left": 70,
+      "top": 70,
+      "width": 2912,
+      "height": 1800
+    },
+    "output": {
+      "width": 2912,
+      "height": 1800
+    },
+    "deviceScaleFactor": 2
+  },
+  "edits": {
+    "speedUps": [],
+    "freezesCut": {
+      "count": 3,
+      "frames": 42
+    },
+    "freezesHeld": [],
+    "phoneHolds": [],
+    "loopSeconds": 0.6,
+    "staging": [
+      "The opening: Kirill's question and the agent's investigation and first card ran through the real app and daemon just before the take began, so it opens on them.",
+      "Steve's tap: his phone's UI-test driver taps the card's choice on the native app, which sends its message as Steve.",
+      "Fix checkout N+1's worktree: the desktop asks Happy Core to watch a new worktree's Git state while it is still initializing, and the daemon refuses that request. Once the worktree is ready, the director sends the same watch request the desktop's renewal sends, through Kirill's own client. The subtask's edits are real Edit calls, and every count on its row is the daemon's own Git scan.",
+      "The benchmark and test scripts are fixtures in the storefront repository: their numbers are written for the story and change with the shape of the code, not measured live.",
+      "Kirill's and Steve's feeds, and the new subtask, are marked read as they update, so no unread badge interrupts the take."
+    ]
+  }
+}

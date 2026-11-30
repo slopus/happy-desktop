@@ -1,0 +1,33 @@
+{
+  "fps": 60,
+  "frames": 2046,
+  "beats": {
+    "loop-in": 3.6166666666666667,
+    "sent": 7.3,
+    "mention": 8.216666666666667,
+    "phone-forward": 10.9,
+    "steve-open": 11.816666666666666,
+    "steve-send": 16.633333333333333,
+    "phone-back": 18.1,
+    "fix": 18.416666666666668,
+    "fix-done": 24.516666666666666,
+    "verified": 25.25,
+    "outro": 28.4,
+    "end": 34.1
+  },
+  "phoneCues": [
+    {
+      "name": "phone-open",
+      "seconds": 12.296611328125
+    },
+    {
+      "name": "phone-card",
+      "seconds": 14.491611328125
+    },
+    {
+      "name": "phone-tapped",
+      "seconds": 16.789611328125
+    }
+  ],
+  "steveLandedSeconds": 16.683333333333334
+}

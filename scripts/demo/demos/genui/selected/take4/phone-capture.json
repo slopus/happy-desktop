@@ -1,0 +1,66 @@
+{
+  "source": "iPhone 17 Pro Simulator (iOS 26.5) on the Mac mini, native happy-ios from happy main, recorded with simctl io recordVideo",
+  "bundleId": "com.slopus.happy.teamdemo",
+  "udid": "2F2E7965-2ECB-4CA6-B1CB-DCAE8DD1E6BD",
+  "size": {
+    "width": 1206,
+    "height": 2622
+  },
+  "trimSeconds": 7.0770556640625,
+  "firstFrameLateSeconds": 1.0133330078125,
+  "recordedFrames": 1591,
+  "cadence": [
+    {
+      "name": "Steve opens it",
+      "from": 12.296611328125,
+      "to": 13.796611328125,
+      "frames": 134,
+      "fps": 89.33333333333333
+    },
+    {
+      "name": "Steve taps",
+      "from": 16.289611328125,
+      "to": 18.289611328125,
+      "frames": 80,
+      "fps": 40
+    }
+  ],
+  "touches": [
+    {
+      "phase": "began",
+      "x": 201,
+      "y": 328,
+      "seconds": 11.941611328125
+    },
+    {
+      "phase": "ended",
+      "x": 201,
+      "y": 328,
+      "seconds": 12.087611328125
+    },
+    {
+      "phase": "began",
+      "x": 117,
+      "y": 349.3,
+      "seconds": 16.431611328125
+    },
+    {
+      "phase": "ended",
+      "x": 117,
+      "y": 349.3,
+      "seconds": 16.587611328125
+    },
+    {
+      "phase": "began",
+      "x": 201,
+      "y": 537,
+      "seconds": 26.312611328125
+    },
+    {
+      "phase": "ended",
+      "x": 201,
+      "y": 337,
+      "seconds": 26.586611328125
+    }
+  ]
+}

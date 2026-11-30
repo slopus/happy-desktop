@@ -1,0 +1,117 @@
+{
+  "desktop": "/Users/kirilldubovitskiy/Happy/Workspaces/happy-desktop/landing-genui-video/.context/takes/take4/desktop/genui.mp4",
+  "phone": "/Users/kirilldubovitskiy/Happy/Workspaces/happy-desktop/landing-genui-video/.context/takes/take4/desktop/phone-screen.mp4",
+  "cues": "/Users/kirilldubovitskiy/Happy/Workspaces/happy-desktop/landing-genui-video/.context/takes/take4/desktop/cues.json",
+  "stages": [
+    {
+      "seconds": 10.916666666666666,
+      "state": "forward"
+    },
+    {
+      "seconds": 18.116666666666667,
+      "state": "tucked"
+    },
+    {
+      "seconds": 25.6,
+      "state": "forward"
+    }
+  ],
+  "frames": 2005,
+  "seconds": 33.416666666666664,
+  "bytes": 7521425,
+  "freezes": [
+    {
+      "from": 1108,
+      "to": 1122
+    },
+    {
+      "from": 1475,
+      "to": 1489
+    },
+    {
+      "from": 1750,
+      "to": 1764
+    }
+  ],
+  "edits": {
+    "speedUps": [],
+    "freezesCut": {
+      "count": 3,
+      "frames": 42
+    },
+    "freezesHeld": [],
+    "phoneHolds": [],
+    "loopSeconds": 0.6,
+    "staging": [
+      "The opening: Kirill's question and the agent's investigation and first card ran through the real app and daemon just before the take began, so it opens on them.",
+      "Steve's tap: his phone's UI-test driver taps the card's choice on the native app, which sends its message as Steve.",
+      "Fix checkout N+1's worktree: the desktop asks Happy Core to watch a new worktree's Git state while it is still initializing, and the daemon refuses that request. Once the worktree is ready, the director sends the same watch request the desktop's renewal sends, through Kirill's own client. The subtask's edits are real Edit calls, and every count on its row is the daemon's own Git scan.",
+      "The benchmark and test scripts are fixtures in the storefront repository: their numbers are written for the story and change with the shape of the code, not measured live.",
+      "Kirill's and Steve's feeds, and the new subtask, are marked read as they update, so no unread badge interrupts the take."
+    ]
+  },
+  "cutCues": [
+    {
+      "name": "open",
+      "seconds": 0
+    },
+    {
+      "name": "typing-started",
+      "seconds": 5.3
+    },
+    {
+      "name": "sent",
+      "seconds": 7.5
+    },
+    {
+      "name": "mention",
+      "seconds": 8.3
+    },
+    {
+      "name": "phone-forward",
+      "seconds": 10.916666666666666
+    },
+    {
+      "name": "phone-open",
+      "seconds": 12.3
+    },
+    {
+      "name": "phone-card",
+      "seconds": 14.483333333333333
+    },
+    {
+      "name": "steve-choice",
+      "seconds": 16.683333333333334,
+      "rect": {
+        "x": 474,
+        "y": 661,
+        "width": 149.25,
+        "height": 44
+      }
+    },
+    {
+      "name": "phone-tapped",
+      "seconds": 16.783333333333335
+    },
+    {
+      "name": "phone-tuck",
+      "seconds": 18.116666666666667
+    },
+    {
+      "name": "subtask",
+      "seconds": 18.433333333333334
+    },
+    {
+      "name": "verified",
+      "seconds": 25.133333333333333
+    },
+    {
+      "name": "outro",
+      "seconds": 28.016666666666666
+    },
+    {
+      "name": "settled",
+      "seconds": 32.2
+    }
+  ]
+}

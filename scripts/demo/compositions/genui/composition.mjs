@@ -1,13 +1,13 @@
 /*
  * The Gen UI take: Kirill's desktop window is the stage, centred over a
- * narration band, on the README's photographic backdrop. His teammate's
- * phone rises beside it just before Kirill sends, sees the task arrive, and
- * tucks aside while the agent investigates. When the agent answers with its
- * native card and asks Steve by name, the phone comes forward: Steve opens
- * the task, sees the same card drawn natively, and taps a choice. The phone
- * tucks aside while the fix is made, and comes forward again as the second
- * card, the verified fix, lands on both screens. The cut eases back into its
- * first frame, so the homepage can loop it.
+ * narration band, on the README's photographic backdrop. It opens on work
+ * already done, the agent's native card answering why checkout got slow, so
+ * a first look takes in the whole workspace. Kirill asks the agent to loop
+ * Steve in; the agent asks him by name, and his phone comes forward: Steve
+ * opens the task, sees the same card drawn natively, and taps a choice. The
+ * phone tucks aside while the fix is made, and comes forward again as the
+ * second card, the verified fix, lands on both screens. The cut eases back
+ * into its first frame, so the homepage can loop it.
  *
  * Geometry is for the homepage player's 1618×1000 frame: the window is a
  * golden 1456×900 CSS-pixel take, tall enough for the diagnosis card whole
@@ -45,17 +45,15 @@ export default {
         label: "Your *teammate’s* phone",
         transition: { seconds: 0.7, easing: [0.22, 0.8, 0.24, 1] },
     },
-    // Forward as the task reaches Steve, tucked while the agent investigates,
-    // forward while he answers its card, tucked while the fix is made, and
+    // Forward once the agent asks Steve, tucked while the fix is made, and
     // forward again for the verified card on both screens.
     phoneStates: [
-        { from: "phone-enter", state: "forward" },
-        { from: "phone-tuck", state: "tucked" },
         { from: "phone-forward", state: "forward" },
-        { from: "phone-tuck#2", state: "tucked" },
+        { from: "phone-tuck", state: "tucked" },
         { from: "verified", state: "forward" },
     ],
     staging: [
+        "The opening: Kirill's question and the agent's investigation and first card ran through the real app and daemon just before the take began, so it opens on them.",
         "Steve's tap: his phone's UI-test driver taps the card's choice on the native app, which sends its message as Steve.",
         "Fix checkout N+1's worktree: the desktop asks Happy Core to watch a new worktree's Git state while it is still initializing, and the daemon refuses that request. Once the worktree is ready, the director sends the same watch request the desktop's renewal sends, through Kirill's own client. The subtask's edits are real Edit calls, and every count on its row is the daemon's own Git scan.",
         "The benchmark and test scripts are fixtures in the storefront repository: their numbers are written for the story and change with the shape of the code, not measured live.",
@@ -64,15 +62,15 @@ export default {
     cutFreezes: true,
     cutFreezesLongest: 0.5,
     pictures: {},
-    split: { phonePart: ["phone-enter", "phone-tuck#2"] },
+    split: { phonePart: ["phone-forward", "phone-tuck"] },
     loop: { seconds: 0.6 },
     captions: [
-        { from: 0, text: "Pick any model, on the subscriptions you already have." },
-        { from: "typing-started", text: "Describe the work and send." },
-        { from: "sent", text: "Your teammate sees the new task right away." },
-        { from: "working", text: "The agent works with real tools in your workspace." },
-        { from: "card", text: "It answers in native UI, not a wall of text." },
-        { from: "phone-forward", text: "Your teammate answers with one tap." },
+        { from: 0, text: "Every model and every teammate, in one workspace." },
+        { from: "typing-started", text: "Bring a teammate in with one message." },
+        {
+            from: "phone-forward",
+            text: "They follow along on their phone, and answer with one tap.",
+        },
         { from: "subtask", text: "The agent takes it from there." },
         { from: "verified", to: "settled", text: "Fixed and verified, on every screen." },
     ],
