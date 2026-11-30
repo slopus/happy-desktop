@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { request } from "node:http";
+import { pipeline } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { preview } from "vite";
 
@@ -54,7 +55,9 @@ function clusterForward(req, res, api, url, token) {
             const safe = { ...response.headers };
             delete safe["set-cookie"];
             res.writeHead(response.statusCode ?? 502, safe);
-            response.pipe(res);
+            // Propagate premature upstream EOF to the browser so SSE can reconnect.
+            // Pipeline also handles the normal case where the browser closes first.
+            pipeline(response, res, () => {});
         },
     );
     upstream.on("error", () => {

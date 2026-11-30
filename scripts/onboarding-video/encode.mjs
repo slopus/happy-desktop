@@ -54,7 +54,7 @@ export async function actEncode(directory, timeline, { badge, chapter, number, s
             directory,
             file,
             "Time compressed",
-            `⏳ Agent working (${Math.round((cut.to - cut.from) / 1000)}s elapsed)…`,
+            `Agent working... (${Math.round((cut.to - cut.from) / 1000)}s elapsed)`,
             "The next screen is shown at its original pace.",
         );
         images.push({ file, duration: 2_500 });
