@@ -63,7 +63,15 @@ export interface HappyAgentProvidersSnapshot {
     readonly customProviderEditor?: HappyAgentCustomProviderEditor;
     /** The account whose details are open, by id. */
     readonly providerDetail?: { readonly providerId: string };
+    /**
+     * How the request run through each of the team's own providers saved from
+     * this window went: it counts as connected only once it passes.
+     */
+    readonly customProviderChecks?: ReadonlyMap<string, HappyAgentCustomProviderCheck>;
 }
+
+/** A team's own provider's check after saving it. */
+export type HappyAgentCustomProviderCheck = "checking" | "passed" | "failed";
 
 /**
  * The Inference settings category: every provider this Happy Agent knows about
@@ -311,6 +319,33 @@ export function happyAgentProvidersStoreCreate(
         );
     }
 
+    /**
+     * Runs one request through a team's own provider just saved, so it counts
+     * once it works rather than once it is stored. A newer check of the same
+     * provider wins.
+     */
+    const customProviderCheck = (api: HappyAgentProviderCredentialsApi, providerId: string) => {
+        const checkSet = (check: HappyAgentCustomProviderCheck) => {
+            const checks = new Map(store.getState().customProviderChecks);
+            checks.set(providerId, check);
+            store.setState({ customProviderChecks: checks }, false);
+        };
+        const attempt = (customCheckAttempts.get(providerId) ?? 0) + 1;
+        customCheckAttempts.set(providerId, attempt);
+        checkSet("checking");
+        void api.customProviderVerify(providerId).then(
+            (passed) => {
+                if (disposed || customCheckAttempts.get(providerId) !== attempt) return;
+                checkSet(passed ? "passed" : "failed");
+            },
+            () => {
+                if (disposed || customCheckAttempts.get(providerId) !== attempt) return;
+                checkSet("failed");
+            },
+        );
+    };
+    const customCheckAttempts = new Map<string, number>();
+
     /** Replaces the open dialog's state, unless it has closed or moved to another provider. */
     const editorUpdate = (
         providerId: string | undefined,
@@ -463,9 +498,11 @@ export function happyAgentProvidersStoreCreate(
             const key = editor.providerId;
             editorUpdate(key, (current) => editorClean(current, { saving: true }));
             void api.customProviderSave(providerId, input).then(
-                () => {
+                (saved) => {
                     editorUpdate(key, () => undefined);
-                    if (!disposed) reread();
+                    if (disposed) return;
+                    reread();
+                    customProviderCheck(api, saved.providerId);
                 },
                 (error: unknown) =>
                     editorUpdate(key, (current) => ({

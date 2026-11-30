@@ -3243,6 +3243,7 @@ export function AppCustomProviderDialog(props: {
                         contextWindow: model.contextWindow,
                         inputTypes: model.images ? ["text", "image"] : ["text"],
                     })),
+                    ...(values.apiKey ? { apiKey: values.apiKey } : {}),
                 })
             }
             {...(providers.customProviderEditor.providerId === undefined

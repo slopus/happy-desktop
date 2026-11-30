@@ -48,6 +48,11 @@ export type HappyAgentOnboardingGate = HappyAgentOnboardingGateCommon &
               readonly kind: "inference";
               /** The connections the team or reader already has, by provider. */
               readonly connected: readonly string[];
+              /**
+               * The providers whose credential has passed a real request, built-ins
+               * first, then the team's own endpoints. Only these count.
+               */
+              readonly signedIn: readonly string[];
           }
         | {
               readonly kind: "plugins";
@@ -174,6 +179,7 @@ function gateRead(value: unknown): HappyAgentOnboardingGate | undefined {
                 blocking: requirement === "required" && status !== "done" ? true : common.blocking,
                 kind: "inference",
                 connected: textsOf(data.connected),
+                signedIn: textsOf(data.signedIn),
             };
         case "plugins":
             return {

@@ -71,8 +71,16 @@ export interface HappyAgentCustomProviderDefinition {
     readonly models: readonly HappyAgentCustomProviderModel[];
 }
 
-/** What saving a team's own provider sends; its keys are added like any team key. */
-export type HappyAgentCustomProviderInput = Omit<HappyAgentCustomProviderDefinition, "providerId">;
+/**
+ * What saving a team's own provider sends. `apiKey` replaces its key; left out,
+ * the key it has stays. A key is never read back.
+ */
+export type HappyAgentCustomProviderInput = Omit<
+    HappyAgentCustomProviderDefinition,
+    "providerId"
+> & {
+    readonly apiKey?: string;
+};
 
 /**
  * The Happy Cloud routes for a provider's team keys. The transport is the
@@ -96,6 +104,11 @@ export interface HappyAgentProviderCredentialsApi {
         input: HappyAgentCustomProviderInput,
     ): Promise<HappyAgentCustomProviderDefinition>;
     customProviderRemove(providerId: string): Promise<void>;
+    /**
+     * Runs one real request through a team's own provider with its key. Only
+     * one that passes counts as connected; the server says nothing more.
+     */
+    customProviderVerify(providerId: string): Promise<boolean>;
 }
 
 /**
@@ -364,9 +377,16 @@ export function happyAgentProviderCredentialsApiCreate(options: {
                             : { contextWindow: model.contextWindow }),
                         inputTypes: model.inputTypes,
                     })),
+                    ...(input.apiKey ? { apiKey: input.apiKey } : {}),
                 }),
             ),
         customProviderRemove: (providerId) => unit(send("DELETE", provider(providerId))),
+        customProviderVerify: async (providerId) => {
+            const answer = (await send("POST", `${provider(providerId)}/verify`, {
+                level: "inference",
+            })) as { readonly status?: unknown } | undefined;
+            return answer?.status === "passed";
+        },
         permissionsRead: async () => {
             const answer = (await send("GET", "v0/permissions")) as
                 | { readonly granted?: unknown }

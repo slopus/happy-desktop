@@ -49,6 +49,8 @@ export interface HappyAgentCustomProviderValues {
     readonly protocol: HappyAgentCustomProviderProtocolId;
     readonly promptCacheKey: boolean;
     readonly models: readonly HappyAgentCustomProviderModelValues[];
+    /** A new key for the endpoint; absent keeps the one it has. Never shown back. */
+    readonly apiKey?: string;
 }
 
 export interface HappyAgentCustomProviderDialogProps {
@@ -68,8 +70,8 @@ export interface HappyAgentCustomProviderDialogProps {
 
 /**
  * Adds or edits a provider of the team's own: an endpoint that speaks a known
- * protocol, and the models it serves. Its keys are added on its card like any
- * team key, so nothing secret passes through here.
+ * protocol, the models it serves, and the key it takes. A key is sent once and
+ * never read back; editing without one keeps the key the endpoint has.
  */
 export function HappyAgentCustomProviderDialog(props: HappyAgentCustomProviderDialogProps) {
     const busy = props.saving || props.removing;
@@ -128,6 +130,7 @@ interface Draft {
     readonly providerIdFollows: boolean;
     readonly name: string;
     readonly baseUrl: string;
+    readonly apiKey: string;
     readonly protocol: HappyAgentCustomProviderProtocolId;
     readonly promptCacheKey: boolean;
     readonly models: readonly ModelDraft[];
@@ -165,6 +168,7 @@ function draftOf(values: HappyAgentCustomProviderValues | undefined): Draft {
         providerIdFollows: values === undefined,
         name: values?.name ?? "",
         baseUrl: values?.baseUrl ?? "",
+        apiKey: "",
         protocol: values?.protocol ?? "openai_responses",
         promptCacheKey: values?.promptCacheKey ?? false,
         models,
@@ -202,6 +206,7 @@ function valuesOf(draft: Draft): HappyAgentCustomProviderValues | string {
         protocol: draft.protocol,
         promptCacheKey: draft.protocol === "anthropic_messages" ? false : draft.promptCacheKey,
         models,
+        ...(draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
     };
 }
 
@@ -331,6 +336,21 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                     onValueChange={(baseUrl) => update({ baseUrl })}
                     placeholder="https://llm.example.com/v1"
                     value={draft.baseUrl}
+                />
+                <TextField
+                    autoComplete="off"
+                    disabled={busy}
+                    fullWidth
+                    hint={
+                        editing
+                            ? "Leave it empty to keep the key it has."
+                            : "Happy sends one request with it before counting the provider."
+                    }
+                    label="API key"
+                    onValueChange={(apiKey) => update({ apiKey })}
+                    placeholder={editing ? "Unchanged" : "sk-…"}
+                    type="password"
+                    value={draft.apiKey}
                 />
                 <Select
                     disabled={busy}

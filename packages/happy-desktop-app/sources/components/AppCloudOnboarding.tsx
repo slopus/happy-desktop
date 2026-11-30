@@ -410,7 +410,23 @@ export function AppCloudOnboarding(props: {
                 return {
                     view: {
                         kind: "inference",
-                        rows: appCloudProviderRows(providers, providersStore, custom, customCreate),
+                        rows: appCloudProviderRows(
+                            providers,
+                            providersStore,
+                            custom,
+                            customCreate,
+                            undefined,
+                            {
+                                signedIn: gate.signedIn,
+                                customEdit:
+                                    customStore && custom?.customProvidersManageable
+                                        ? (providerId) => {
+                                              providersStore?.addClose();
+                                              customStore.customProviderEditOpen(providerId);
+                                          }
+                                        : undefined,
+                            },
+                        ),
                         ...((flow.error ?? providers?.error?.message)
                             ? { error: flow.error ?? providers?.error?.message }
                             : {}),

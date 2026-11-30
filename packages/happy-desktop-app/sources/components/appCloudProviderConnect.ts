@@ -113,6 +113,15 @@ export function appCloudProviderRows(
     custom: HappyAgentProvidersSnapshot | undefined,
     customCreate: (() => void) | undefined,
     to: "team" | "private" = providers?.teamAllowed ? "team" : "private",
+    /**
+     * Onboarding's AI gate: the providers whose credential has passed a real
+     * request, and how to open one that has not. A team endpoint then counts
+     * only once it works, as it does for the gate's Continue.
+     */
+    verified?: {
+        readonly signedIn: readonly string[];
+        readonly customEdit: ((providerId: string) => void) | undefined;
+    },
 ): readonly CloudOnboardingProviderRow[] {
     const connections = providers?.connections ?? [];
     const accounts = (vendors: readonly string[]): number =>
@@ -143,12 +152,55 @@ export function appCloudProviderRows(
         row("claude"),
         row("xai"),
         ...(providers?.teamAllowed ? [row("bedrock")] : []),
-        {
-            id: "custom",
-            accounts: (custom?.providers ?? []).filter((provider) => provider.custom).length,
-            ...(customCreate ? { onOpen: customCreate } : {}),
-        },
+        verified
+            ? customRowVerified(custom, customCreate, verified)
+            : {
+                  id: "custom",
+                  accounts: (custom?.providers ?? []).filter((provider) => provider.custom).length,
+                  ...(customCreate ? { onOpen: customCreate } : {}),
+              },
     ];
+}
+
+/**
+ * The custom endpoint's row while the AI gate decides Continue: only an
+ * endpoint whose request passed counts. One saved that does not work yet says
+ * so, and the row opens it to be fixed.
+ */
+function customRowVerified(
+    custom: HappyAgentProvidersSnapshot | undefined,
+    customCreate: (() => void) | undefined,
+    verified: NonNullable<Parameters<typeof appCloudProviderRows>[5]>,
+): CloudOnboardingProviderRow {
+    const own = (custom?.providers ?? []).filter((provider) => provider.custom);
+    const checks = custom?.customProviderChecks;
+    const working = own.filter(
+        (provider) =>
+            verified.signedIn.includes(provider.id) || checks?.get(provider.id) === "passed",
+    );
+    if (working.length > 0)
+        return {
+            id: "custom",
+            accounts: working.length,
+            ...(customCreate ? { onOpen: customCreate } : {}),
+        };
+    const checking = own.some((provider) => checks?.get(provider.id) === "checking");
+    const broken = own[0];
+    const edit = verified.customEdit;
+    return {
+        id: "custom",
+        accounts: 0,
+        ...(checking
+            ? { offer: "Checking it works…" }
+            : broken
+              ? { offer: `${broken.name ?? broken.id} isn’t working. Open it to fix it.` }
+              : {}),
+        ...(broken && edit
+            ? { onOpen: () => edit(broken.id) }
+            : customCreate
+              ? { onOpen: customCreate }
+              : {}),
+    };
 }
 
 /**
