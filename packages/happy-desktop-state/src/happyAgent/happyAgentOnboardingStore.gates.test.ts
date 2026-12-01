@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import { happyAgentSyncCreate } from "../happyAgentConnection/happyAgentSync.js";
-import { happyAgentOnboardingStoreCreate } from "./happyAgentOnboardingStore.js";
+import {
+    happyAgentOnboardingCovers,
+    happyAgentOnboardingStoreCreate,
+} from "./happyAgentOnboardingStore.js";
+import type { HappyAgentOnboardingLanding } from "./happyAgentOnboardingGates.js";
 
 /* A Happy Cloud server deployed before onboarding gates sends no `gates`. The
  * reader keeps the onboarding that server always had: no gate flow, and none
@@ -12,7 +16,11 @@ const steps = {
     providers: { done: true, signedIn: [] },
 };
 
-function storeCreate(onboarding: object, onFinished?: () => void) {
+function storeCreate(
+    onboarding: object,
+    onFinished?: (landing: HappyAgentOnboardingLanding) => void | Promise<void>,
+    landOn: "chief" | "joy" = "joy",
+) {
     const calls: string[] = [];
     const client = {
         endpoint: "https://srv.example/",
@@ -22,7 +30,7 @@ function storeCreate(onboarding: object, onFinished?: () => void) {
         },
         completeOnboarding: async () => {
             calls.push("POST v0/onboarding/complete");
-            return { completed: true };
+            return { completed: true, landOn, landingAgentId: `${landOn}-agent` };
         },
     } as never;
     const { source, writer } = happyAgentSyncCreate();
@@ -155,23 +163,39 @@ it("shows nothing once the server says finished", async () => {
 /* Only whoever created the server lands in the Chief of Staff's greeting;
  * everyone who joined it, member or owner, lands in their own Joy. */
 
-it("lands a reader who joined in their Joy once they finish", async () => {
-    let finished = 0;
-    const { store, calls, unsubscribe } = storeCreate(
-        { finished: false, completed: false, blocking: [], gates: [mobileOpen], steps },
-        () => finished++,
-    );
-    await settle();
-    store.gateContinue("mobileApp");
-    await settle();
-    expect(calls).toContain("POST v0/onboarding/gates/mobileApp/skip");
-    expect(calls).toContain("POST v0/onboarding/complete");
-    expect(finished).toBe(1);
-    unsubscribe();
+it("keeps the last gate visible until the server's Chief or Joy conversation opens", async () => {
+    for (const landOn of ["chief", "joy"] as const) {
+        let opened = () => {};
+        const opening = new Promise<void>((resolve) => {
+            opened = resolve;
+        });
+        const selected: HappyAgentOnboardingLanding[] = [];
+        const { store, calls, unsubscribe } = storeCreate(
+            { finished: false, completed: false, blocking: [], gates: [mobileOpen], steps },
+            (landing) => {
+                selected.push(landing);
+                return opening;
+            },
+            landOn,
+        );
+        await settle();
+        store.gateContinue("mobileApp");
+        await settle();
+        expect(calls).toContain("POST v0/onboarding/gates/mobileApp/skip");
+        expect(calls).toContain("POST v0/onboarding/complete");
+        expect(calls).not.toContain("GET v0/permissions");
+        expect(selected).toEqual([{ bot: landOn, agentId: `${landOn}-agent` }]);
+        expect(store.get().flow?.current?.id).toBe("mobileApp");
+        expect(happyAgentOnboardingCovers(store.get())).toBe(true);
+        opened();
+        await settle();
+        expect(happyAgentOnboardingCovers(store.get())).toBe(false);
+        unsubscribe();
+    }
 });
 
 it("lands an owner who joined and walked a server gate in their Joy too", async () => {
-    let finished = 0;
+    const selected: HappyAgentOnboardingLanding[] = [];
     const { store, unsubscribe } = storeCreate(
         {
             finished: false,
@@ -189,14 +213,16 @@ it("lands an owner who joined and walked a server gate in their Joy too", async 
                 },
             },
         },
-        () => finished++,
+        (landing) => {
+            selected.push(landing);
+        },
     );
     await settle();
     store.gateContinue("mobileApp");
     await settle();
     store.gateContinue("teammates");
     await settle();
-    expect(finished).toBe(1);
+    expect(selected).toEqual([{ bot: "joy", agentId: "joy-agent" }]);
     unsubscribe();
 });
 
@@ -210,7 +236,9 @@ it("leaves a reader at work when their last step is finished elsewhere while the
             gates: [mobileOpen, teammatesOpen],
             steps,
         },
-        () => finished++,
+        () => {
+            finished++;
+        },
     );
     await settle();
     store.gateContinue("mobileApp");
@@ -240,7 +268,9 @@ it("completes at once, without leaving the app, when the reader exits on a last 
     let finished = 0;
     const { store, calls, unsubscribe, writer } = storeCreate(
         { finished: false, completed: false, blocking: [], gates: [teammatesOpen], steps },
-        () => finished++,
+        () => {
+            finished++;
+        },
     );
     await settle();
     writer.onboardingReceived({

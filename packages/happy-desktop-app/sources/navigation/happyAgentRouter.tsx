@@ -1500,8 +1500,8 @@ export function happyAgentRouterConversationOpen(
     router: HappyAgentRouter,
     happyAgentId: string,
     location: HappyAgentSessionLocation,
-): void {
-    void router.navigate({
+): Promise<void> {
+    return router.navigate({
         params: { chatId: location.sessionId, groupId: location.groupId, happyAgentId },
         to: "/chats/$happyAgentId/$groupId/$chatId",
     });

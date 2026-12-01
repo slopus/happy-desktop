@@ -306,7 +306,10 @@ export interface HappyAgentDirectoryDeps {
     readonly localHappyCloud?: boolean;
     /** What this window's own Happy Agent is called, where it is not "This Mac". */
     readonly localLabel?: string;
-    readonly conversationOpen: (happyAgentId: string, location: HappyAgentSessionLocation) => void;
+    readonly conversationOpen: (
+        happyAgentId: string,
+        location: HappyAgentSessionLocation,
+    ) => Promise<void> | void;
     readonly groupOpen: (happyAgentId: string, groupId: string) => void;
     /**
      * Takes a group that stopped existing out of the window's navigation. Both

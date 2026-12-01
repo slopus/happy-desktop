@@ -262,6 +262,38 @@ const screens: readonly Screen[] = [
         },
     },
     {
+        id: "opening-conversation",
+        label: "Phone · opening conversation",
+        props: {
+            currentStep: "mobileApp",
+            serverLabel: "Acme",
+            action: { label: "Continue", busy: true, onSelect: noop },
+            footnote: "Opening your conversation…",
+            view: {
+                kind: "mobileApp",
+                appStoreUrl: APP_STORE,
+                playStoreUrl: PLAY_STORE,
+                registered: true,
+            },
+        },
+    },
+    {
+        id: "opening-conversation-failed",
+        label: "Phone · couldn’t open conversation",
+        props: {
+            currentStep: "mobileApp",
+            serverLabel: "Acme",
+            action: { label: "Try again", onSelect: noop },
+            completionError: "Happy couldn’t open your conversation.",
+            view: {
+                kind: "mobileApp",
+                appStoreUrl: APP_STORE,
+                playStoreUrl: PLAY_STORE,
+                registered: true,
+            },
+        },
+    },
+    {
         id: "payment-method",
         label: "Payment method",
         props: {
@@ -384,10 +416,14 @@ export function CloudOnboardingFlowPage() {
                                         <CloudOnboardingScreen
                                             appearance={mode}
                                             steps={stepsBefore(screen.props.currentStep)}
-                                            exit={{ onSelect: noop }}
-                                            {...(screen.props.currentStep === STEPS[0].id
+                                            {...(screen.id.startsWith("opening-conversation")
                                                 ? {}
-                                                : { back: { onSelect: noop } })}
+                                                : {
+                                                      exit: { onSelect: noop },
+                                                      ...(screen.props.currentStep === STEPS[0].id
+                                                          ? {}
+                                                          : { back: { onSelect: noop } }),
+                                                  })}
                                             {...screen.props}
                                         />
                                         {screen.dialog}

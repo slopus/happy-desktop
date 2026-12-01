@@ -286,40 +286,30 @@ export function happyAgentOnboardingSummaryRead(onboarding: unknown): {
 }
 
 /**
- * What `GET /v0/onboarding` says about the reader and the Chief of Staff, under
- * `steps.chiefOfStaff`: whether they may talk to it, and its conversation.
- * A server that predates either says neither: `false` and `""`.
- */
-export function happyAgentOnboardingChiefOfStaffRead(onboarding: unknown): {
-    readonly canTalk: boolean;
-    readonly agentId: string;
-} {
-    const chiefOfStaff = recordOf(recordOf(recordOf(onboarding)?.steps)?.chiefOfStaff);
-    return {
-        canTalk: chiefOfStaff?.canTalk === true,
-        agentId: textOf(chiefOfStaff?.agentId),
-    };
-}
-
-/**
  * The conversation a finished setup opens: the Chief of Staff's, whose
  * greeting is sent once, or the reader's own Joy.
  */
-export type HappyAgentOnboardingLanding = "chiefOfStaff" | "joy";
+export interface HappyAgentOnboardingLanding {
+    readonly bot: "chief" | "joy";
+    readonly agentId: string;
+}
 
 /**
- * Owners who can talk to the Chief of Staff land there; members land in Joy. A
- * reader who did not walk them is already at work and stays where they are.
+ * The completion response chooses the conversation, not the reader's current
+ * role. The SDK's response type predates these fields.
  */
-export function happyAgentOnboardingLanding(input: {
-    readonly walked: boolean;
-    readonly owner: boolean;
-    readonly chiefOfStaff: { readonly canTalk: boolean; readonly agentId: string };
-}): HappyAgentOnboardingLanding | undefined {
-    if (!input.walked) return undefined;
-    return input.owner && input.chiefOfStaff.canTalk && input.chiefOfStaff.agentId !== ""
-        ? "chiefOfStaff"
-        : "joy";
+export function happyAgentOnboardingLanding(
+    answer: unknown,
+): HappyAgentOnboardingLanding | undefined {
+    const body = recordOf(answer);
+    if (
+        body?.completed !== true ||
+        (body.landOn !== "chief" && body.landOn !== "joy") ||
+        typeof body.landingAgentId !== "string" ||
+        body.landingAgentId === ""
+    )
+        return undefined;
+    return { bot: body.landOn, agentId: body.landingAgentId };
 }
 
 /**
@@ -404,13 +394,15 @@ export interface HappyAgentOnboardingFlow {
     readonly owners: readonly string[];
     /**
      * The reader created this server, at step 0 before these: their bar leads
-     * with that step, and their setup ends in the Chief of Staff's conversation.
+     * with that step.
      */
     readonly creator?: true;
     /** Whether Continue may leave the current gate: it is done, or it is optional. */
     readonly continuable: boolean;
     /** The gate whose skip, rename or continue the server has not answered yet. */
     readonly pending?: string;
+    /** The final gate stays visible while the server's destination opens. */
+    readonly finishing?: true;
     /** Why the last action on the current gate was refused. */
     readonly error?: string;
 }

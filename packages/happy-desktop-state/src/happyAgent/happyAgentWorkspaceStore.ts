@@ -1596,6 +1596,12 @@ export interface HappyAgentWorkspaceStore {
      * conversation read.
      */
     conversationOpen(conversationId: HappyAgentSessionId, groupId?: HappyAgentGroupId): void;
+    /** Opens the exact bot named by onboarding and waits for its first transcript. */
+    onboardingConversationOpen(
+        agentId: string,
+        open: (location: HappyAgentSessionLocation) => Promise<void> | void,
+        signal: AbortSignal,
+    ): Promise<void>;
     /**
      * The conversations left most recently that are kept, so a window can keep
      * their views mounted out of sight and show one again at once. Opening one
@@ -7884,6 +7890,70 @@ export function happyAgentWorkspaceStoreCreate(
         },
 
         conversationPrefetch: (conversationId) => client.chatPrefetch(conversationId),
+        async onboardingConversationOpen(agentId, open, signal) {
+            const waiting = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
+            const wait = async <T>(read: () => T | undefined): Promise<T> =>
+                new Promise((resolve, reject) => {
+                    const finish = () => {
+                        unsubscribe();
+                        waiting.removeEventListener("abort", check);
+                    };
+                    const check = () => {
+                        try {
+                            if (waiting.aborted)
+                                throw new UserError("Happy couldn’t open your conversation.");
+                            const result = read();
+                            if (result === undefined) return;
+                            finish();
+                            resolve(result);
+                        } catch (error) {
+                            finish();
+                            reject(error);
+                        }
+                    };
+                    const unsubscribe = snapshotStore.subscribe(check);
+                    waiting.addEventListener("abort", check, { once: true });
+                    check();
+                });
+            const location = await wait(() => {
+                const bot = snapshotStore
+                    .getState()
+                    .list.bots.find((entry) => entry.conversation.id === agentId);
+                return (
+                    bot && {
+                        sessionId: bot.conversation.id as HappyAgentSessionId,
+                        groupId: bot.workspaceId,
+                    }
+                );
+            });
+            waiting.throwIfAborted();
+            await open(location);
+            // A previous attempt may have addressed this chat but failed to
+            // read its transcript. Navigating to the same URL need not reload it.
+            if (openId === location.sessionId) {
+                if (conversation.type === "error") acquireConversation(location.sessionId);
+                else if (
+                    conversation.type === "ready" &&
+                    conversation.value.session.type === "error"
+                )
+                    chatStore?.sessionRetry();
+            }
+            await wait(() => {
+                const { address, conversation } = snapshotStore.getState();
+                if (address.conversationId !== location.sessionId) return undefined;
+                if (conversation.type === "error") throw conversation.error;
+                if (conversation.type !== "ready") return undefined;
+                const chat = conversation.value;
+                if (chat.conversationId !== location.sessionId) return undefined;
+                return chat.ready &&
+                    chat.entries.some(
+                        (entry) =>
+                            entry.kind === "message" && entry.message.sender?.kind === "agent",
+                    )
+                    ? true
+                    : undefined;
+            });
+        },
         sidebarRowsUpdate: (rows) => client.sidebarRowsUpdate(rows),
 
         conversationsRetained,

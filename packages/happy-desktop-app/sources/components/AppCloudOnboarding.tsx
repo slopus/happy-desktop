@@ -267,6 +267,7 @@ export function AppCloudOnboarding(props: {
 }) {
     const flow = props.snapshot.flow!;
     const gate = flow.current!;
+    const finishing = flow.finishing === true;
     const providersStore = gate.kind === "inference" ? props.cloudProviders?.() : undefined;
     const providers = useSyncExternalStore(
         providersStore?.subscribe ?? noopSubscribe,
@@ -623,14 +624,14 @@ export function AppCloudOnboarding(props: {
                 ]}
                 {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
                 {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
-                {...(flow.previous !== undefined
+                {...(!finishing && flow.previous !== undefined
                     ? {
                           back: {
                               disabled: flow.pending !== undefined,
                               onSelect: store.gateBack,
                           },
                       }
-                    : props.onServersShow
+                    : !finishing && props.onServersShow
                       ? {
                             back: {
                                 disabled: flow.pending !== undefined,
@@ -638,8 +639,19 @@ export function AppCloudOnboarding(props: {
                             },
                         }
                       : {})}
-                exit={{ onSelect: store.onboardingExit }}
                 {...screen}
+                {...(finishing
+                    ? {
+                          action: {
+                              label: flow.error ? "Try again" : "Continue",
+                              busy: !flow.error,
+                              onSelect: () => store.gateContinue(gate.id),
+                          },
+                          skip: undefined,
+                          footnote: "Opening your conversation…",
+                          ...(flow.error ? { completionError: flow.error } : {}),
+                      }
+                    : { exit: { onSelect: store.onboardingExit } })}
             />
             {tools
                 ? cloudOnboardingToolsDialog({

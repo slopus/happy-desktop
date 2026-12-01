@@ -246,7 +246,7 @@ export interface HappyAgentSession {
 }
 
 export interface HappyAgentSessionDeps {
-    readonly conversationOpen: (location: HappyAgentSessionLocation) => void;
+    readonly conversationOpen: (location: HappyAgentSessionLocation) => Promise<void> | void;
     readonly groupOpen: (groupId: string) => void;
     /**
      * Takes a group gone from the host's catalog, or closed by the reader here,
@@ -583,11 +583,18 @@ export function happyAgentConnectionOpen(input: {
                       desktopCloudOnboardingAwayUpdate(input.happyAgentId, away),
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
-                  // The onboarding store picks the destination from the reader's server role.
-                  onFinished: (landing) => {
+                  onFinished: async (landing, signal) => {
+                      // The workspace and its route are published when the model
+                      // catalog loads. The last onboarding step stays visible meanwhile.
+                      await client.models.load();
+                      signal.throwIfAborted();
+                      if (!session) throw new Error("Happy couldn’t open your conversation.");
+                      await session.workspace.onboardingConversationOpen(
+                          landing.agentId,
+                          input.deps.conversationOpen,
+                          signal,
+                      );
                       desktopCloudServerCreatedUpdate(input.happyAgentId, false);
-                      if (landing === "chiefOfStaff") workspace?.chiefOfStaffOpen();
-                      else workspace?.joyOpen();
                   },
               }
             : {}),
@@ -732,7 +739,7 @@ export function happyAgentConnectionOpen(input: {
                 output: (event) => {
                     switch (event.type) {
                         case "conversationOpenRequested":
-                            input.deps.conversationOpen(event.location);
+                            void input.deps.conversationOpen(event.location);
                             return;
                         case "groupOpenRequested":
                             input.deps.groupOpen(event.groupId);
