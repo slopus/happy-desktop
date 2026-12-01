@@ -96,7 +96,7 @@ if (mode === "serve") {
                 );
                 await page.goto(server.url);
                 await page.getByRole("button", { name: "Sign in", exact: true }).waitFor();
-            } else if (!module?.realtime) {
+            } else if (!module?.realtime || module?.signInOffCamera) {
                 await page.goto(server.url);
                 await signIn(
                     page,
@@ -117,8 +117,8 @@ if (mode === "serve") {
             try {
                 if (smoke) await director.hold(5);
                 else {
-                    if (module?.realtime) {
-                        console.log(`Recording ${persona.id}`);
+                    if (module?.realtime) console.log(`Recording ${persona.id}`);
+                    if (module?.realtime && !module?.signInOffCamera) {
                         await signIn(
                             page,
                             server.url,
