@@ -31,6 +31,16 @@ export interface HappyAgentGenUiActionResult {
     readonly outcome: HappyAgentGenUiActionOutcome;
 }
 
+/** Human-facing transcript text, shared by the local echo and its server replacement. */
+export function happyAgentGenUiConfirmationText(
+    result: HappyAgentGenUiActionResult,
+): string | undefined {
+    if (result.kind === "handbook_apply" || result.outcome.type === "unknown") return undefined;
+    const title = result.title.trim() || (result.kind === "plugin" ? "Plugin" : "Secret");
+    if (result.outcome.type === "failure") return `${title} failed.`;
+    return `${title} is ${result.kind === "plugin" ? "set up" : "saved"}.`;
+}
+
 /** Each conversation being read, by agent ID, and the actions its loaded messages tell. */
 export type HappyAgentGenUiConversationActions = ReadonlyMap<
     string,

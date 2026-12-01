@@ -117,6 +117,38 @@ function store(
     return { workspace, unsubscribe };
 }
 
+it("opens the named conversation after a bounded grace even if its transcript is empty", async () => {
+    vi.useFakeTimers();
+    const { workspace, unsubscribe } = store(() => Promise.resolve());
+    try {
+        const open = vi.fn(
+            ({
+                sessionId,
+                groupId,
+            }: import("./happyAgentSessionListStore.js").HappyAgentSessionLocation) =>
+                workspace.conversationOpen(sessionId, groupId),
+        );
+        const signal = new AbortController().signal;
+        const resolved = vi.fn();
+        const opening = workspace
+            .onboardingConversationOpen(CHIEF.conversation.id, open, signal)
+            .then(resolved);
+        await vi.advanceTimersByTimeAsync(5_999);
+        expect(open).toHaveBeenCalledExactlyOnceWith({
+            sessionId: CHIEF.conversation.id,
+            groupId: CHIEF.workspaceId,
+        });
+        expect(workspace.get().conversation.type).toBe("ready");
+        expect(resolved).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        await opening;
+        expect(resolved).toHaveBeenCalledOnce();
+    } finally {
+        unsubscribe();
+        vi.useRealTimers();
+    }
+});
+
 it("opens an editable personal bot's settings with its name and instructions", () => {
     const { workspace, unsubscribe } = store(() => Promise.resolve());
     workspace.botSettingsOpen(WRITER.id);

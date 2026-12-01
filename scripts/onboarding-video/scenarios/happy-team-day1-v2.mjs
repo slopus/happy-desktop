@@ -21,7 +21,7 @@ export const lineup = [
 
 const part = (name) => `[data-happy-desktop-ui="${name}"]`;
 const last = (locator) => locator.filter({ visible: true }).last();
-const starter = (page) => last(page.locator('[data-notice-kind="greetingStarter"]'));
+const starter = (page) => last(page.locator('[data-greeting-starter="true"]'));
 const working = (page) =>
     last(page.locator(`${part("conversation-status-line")}[data-active-turn]`));
 const openLink = (page, name) =>
@@ -234,7 +234,11 @@ async function mia(scene) {
 
 async function steve(scene) {
     const { page } = scene;
-    await onboarding(scene, "Steve", "Chief of Staff", { verifyLanding: true });
+    await onboarding(scene, "Steve", "Joy", { verifyLanding: true });
+    await read(scene, starter(page), 4);
+    const chiefLink = openLink(page, "Chief of Staff");
+    await waitForWork(scene, settled(page, chiefLink), "Steve’s Joy first greeting");
+    await click(scene, chiefLink);
     const welcome = last(
         page.locator(part("message-body")).getByText(/(?:welcome|hi|hey)[^.!?]*\bsteve\b/i),
     );

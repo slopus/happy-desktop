@@ -184,7 +184,6 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     body: string | MessageSegment[];
     /** Format of a string body. Human messages use plain text. */
     bodyFormat?: MessageBodyFormat;
-    /** A mark in its own column before a plain body; the row model takes its width from the measure. */
     /** Modeled preview geometry for a submitted human message. */
     bodyFold?: {
         readonly previewHeight: number;

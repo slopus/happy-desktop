@@ -7891,17 +7891,21 @@ export function happyAgentWorkspaceStoreCreate(
 
         conversationPrefetch: (conversationId) => client.chatPrefetch(conversationId),
         async onboardingConversationOpen(agentId, open, signal) {
-            const waiting = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
-            const wait = async <T>(read: () => T | undefined): Promise<T> =>
+            const timeout = () => new UserError("Happy couldn’t open your conversation.");
+            const wait = <T>(read: () => T | undefined, ms: number, fallback?: T): Promise<T> =>
                 new Promise((resolve, reject) => {
                     const finish = () => {
                         unsubscribe();
-                        waiting.removeEventListener("abort", check);
+                        clearTimeout(timer);
+                        signal.removeEventListener("abort", abort);
+                    };
+                    const abort = () => {
+                        finish();
+                        reject(signal.reason);
                     };
                     const check = () => {
                         try {
-                            if (waiting.aborted)
-                                throw new UserError("Happy couldn’t open your conversation.");
+                            if (signal.aborted) return abort();
                             const result = read();
                             if (result === undefined) return;
                             finish();
@@ -7912,7 +7916,12 @@ export function happyAgentWorkspaceStoreCreate(
                         }
                     };
                     const unsubscribe = snapshotStore.subscribe(check);
-                    waiting.addEventListener("abort", check, { once: true });
+                    const timer = setTimeout(() => {
+                        finish();
+                        if (fallback === undefined) reject(timeout());
+                        else resolve(fallback);
+                    }, ms);
+                    signal.addEventListener("abort", abort, { once: true });
                     check();
                 });
             const location = await wait(() => {
@@ -7925,8 +7934,8 @@ export function happyAgentWorkspaceStoreCreate(
                         groupId: bot.workspaceId,
                     }
                 );
-            });
-            waiting.throwIfAborted();
+            }, 30_000);
+            signal.throwIfAborted();
             await open(location);
             // A previous attempt may have addressed this chat but failed to
             // read its transcript. Navigating to the same URL need not reload it.
@@ -7938,21 +7947,28 @@ export function happyAgentWorkspaceStoreCreate(
                 )
                     chatStore?.sessionRetry();
             }
-            await wait(() => {
+            const addressedChat = () => {
                 const { address, conversation } = snapshotStore.getState();
                 if (address.conversationId !== location.sessionId) return undefined;
                 if (conversation.type === "error") throw conversation.error;
                 if (conversation.type !== "ready") return undefined;
                 const chat = conversation.value;
-                if (chat.conversationId !== location.sessionId) return undefined;
-                return chat.ready &&
-                    chat.entries.some(
+                return chat.conversationId === location.sessionId ? chat : undefined;
+            };
+            await wait(addressedChat, 30_000);
+            // The first greeting is worth a short wait, but a bot without a
+            // provider (or still preparing its first reply) must not trap setup.
+            await wait(
+                () =>
+                    addressedChat()?.entries.some(
                         (entry) =>
                             entry.kind === "message" && entry.message.sender?.kind === "agent",
                     )
-                    ? true
-                    : undefined;
-            });
+                        ? true
+                        : undefined,
+                6_000,
+                false,
+            );
         },
         sidebarRowsUpdate: (rows) => client.sidebarRowsUpdate(rows),
 

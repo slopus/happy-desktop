@@ -681,6 +681,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             {...(props.contextNote === undefined ? {} : { contextNote: props.contextNote })}
             data-testid={props["data-testid"]}
             deliveryState={entry.delivery}
+            data-greeting-starter={entry.greetingStarter ? "true" : undefined}
             emptyText={
                 traceCollapsible && props.traceOpen !== true && message.text.trim().length === 0
                     ? "(no text)"

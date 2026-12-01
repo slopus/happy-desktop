@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { connectHappyAgent } from "../happyAgentConnection/connectHappyAgent.js";
 import type { HappyAgentConnection } from "../happyAgentConnection/types.js";
 import {
+    fakeAgentMessage,
     fakeHappyAgentDaemonCreate,
     fakeRun,
     fakeUserMessage,
@@ -55,6 +56,42 @@ async function chatOpen(
     await vi.waitFor(() => expect(store.get().ready).toBe(true));
     return { daemon, store };
 }
+
+it.each(["agent", "service"] as const)(
+    "shows a static %s greeting without leaving the model wait",
+    async (role) => {
+        const text = "Hi! I’m getting your private assistant ready for you…";
+        const starter = fakeAgentMessage({
+            id: "message-starter",
+            content: [{ type: "text", text }],
+        });
+        const metadata = { greetingStarter: true };
+        const { store } = await chatOpen((daemon) =>
+            daemon.historySet("agent-a", [
+                fakeRun({
+                    id: "run-greeting",
+                    status: "running",
+                    messages: [
+                        role === "agent"
+                            ? { ...starter, metadata: { ...starter.metadata, ...metadata } }
+                            : {
+                                  ...starter,
+                                  role,
+                                  notice: { kind: "greeting_starter" },
+                                  metadata: {},
+                              },
+                    ],
+                }),
+            ]),
+        );
+        expect(store.get().runStatus).toBe("running");
+        expect(store.get().workingPhase).toBe("waiting");
+        expect(store.get().entries.find((entry) => entry.kind === "message")).toMatchObject({
+            greetingStarter: true,
+            message: { text, generationStatus: "complete", sender: { kind: "agent" } },
+        });
+    },
+);
 
 /** Happy Cloud names an uploaded file by the SHA-256 digest of its bytes. */
 const NOTES_DIGEST = "1".repeat(64);

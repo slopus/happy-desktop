@@ -33,6 +33,7 @@ import { agentAuthor, happyAgentOwnerAuthor } from "./happyAgentConversationAuth
 import { happyAgentCompactionSubject } from "./happyAgentTokenFormat.js";
 import { happyAgentConfigurationChanges } from "./happyAgentConfigurationChanges.js";
 import { happyAgentFailureProject } from "./happyAgentFailureProject.js";
+import { happyAgentGenUiConfirmationText } from "./happyAgentGenUiActionResult.js";
 import type { HappyAgentModel, HappyAgentModelProvider } from "./happyAgentTypes.js";
 
 type HappyAgentProfile = NonNullable<Extract<ChatElement, { kind: "user_message" }>["profile"]>;
@@ -689,7 +690,10 @@ function happyAgentConnectGroupProject(
                         id: element.messageId,
                         sessionId: input.sessionId,
                         sequence,
-                        text: element.text,
+                        text:
+                            (element.genUiAction &&
+                                happyAgentGenUiConfirmationText(element.genUiAction)) ??
+                            element.text,
                         createdAt: element.createdAt,
                         author: profileAuthor(element.profile, element.identity),
                         attachments: [
@@ -815,6 +819,7 @@ function happyAgentConnectGroupProject(
                     }),
                     messageId: element.messageId,
                     runId: element.runId,
+                    ...(element.greetingStarter ? { greetingStarter: true } : {}),
                 });
                 break;
             }

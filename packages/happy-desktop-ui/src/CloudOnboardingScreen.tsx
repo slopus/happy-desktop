@@ -148,8 +148,9 @@ export interface CloudOnboardingScreenProps {
     readonly skip?: Omit<SetupPageSecondaryAction, "label">;
     /** Why the action is not available yet, said quietly under it when there is no skip. */
     readonly footnote?: string;
-    /** Explains a failed handoff while the final setup step remains on screen. */
-    readonly completionError?: string;
+    /** A message shown throughout the final handoff, independent of the gate's action. */
+    readonly completionStatus?: string;
+    readonly completionExit?: SetupPageSecondaryAction;
     /** Returns to the step before this one. Omitted on the first step. */
     readonly back?: Omit<SetupPageCornerAction, "label">;
     /** Leaves setup to finish later; what is done stays done. */
@@ -649,10 +650,9 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
         <SetupPage
             {...(props.action ? { action: props.action } : {})}
             {...(props.skip ? { secondary: { ...props.skip, label: "Skip for now" } } : {})}
-            {...(props.completionError ||
-            (props.footnote && (props.action?.disabled || props.action?.busy))
-                ? { footnote: props.completionError ?? props.footnote }
-                : {})}
+            {...(props.footnote && props.action?.disabled ? { footnote: props.footnote } : {})}
+            {...(props.completionStatus ? { status: { label: props.completionStatus } } : {})}
+            {...(props.completionExit ? { secondary: props.completionExit } : {})}
             {...(props.back ? { back: { ...props.back, label: "Back" } } : {})}
             {...(props.exit ? { exit: { ...props.exit, label: "Save and exit" } } : {})}
             backdrop={{ appearance: props.appearance, kind: "sky" }}

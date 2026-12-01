@@ -583,6 +583,11 @@ export function happyAgentConnectionOpen(input: {
                       desktopCloudOnboardingAwayUpdate(input.happyAgentId, away),
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
+                  onLegacyFinished: (bot) => {
+                      desktopCloudServerCreatedUpdate(input.happyAgentId, false);
+                      if (bot === "chief") workspace?.chiefOfStaffOpen();
+                      else workspace?.joyOpen();
+                  },
                   onFinished: async (landing, signal) => {
                       // The workspace and its route are published when the model
                       // catalog loads. The last onboarding step stays visible meanwhile.

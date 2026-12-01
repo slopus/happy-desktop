@@ -268,6 +268,7 @@ export function AppCloudOnboarding(props: {
     const flow = props.snapshot.flow!;
     const gate = flow.current!;
     const finishing = flow.finishing === true;
+    const gateError = finishing ? undefined : flow.error;
     const providersStore = gate.kind === "inference" ? props.cloudProviders?.() : undefined;
     const providers = useSyncExternalStore(
         providersStore?.subscribe ?? noopSubscribe,
@@ -401,8 +402,8 @@ export function AppCloudOnboarding(props: {
                                   onPhotoRemove: profile.photoStagedRemove,
                               }
                             : shownPhoto),
-                        ...((profileSnapshot.saveError ?? flow.error)
-                            ? { message: profileSnapshot.saveError ?? flow.error }
+                        ...((profileSnapshot.saveError ?? gateError)
+                            ? { message: profileSnapshot.saveError ?? gateError }
                             : {}),
                         onSubmit: () => void (named ? create() : undefined),
                         onPhotoChoose: (file: File) => void profile.photoStageChoose(file),
@@ -437,8 +438,8 @@ export function AppCloudOnboarding(props: {
                                         : undefined,
                             },
                         ),
-                        ...((flow.error ?? providers?.error?.message)
-                            ? { error: flow.error ?? providers?.error?.message }
+                        ...((gateError ?? providers?.error?.message)
+                            ? { error: gateError ?? providers?.error?.message }
                             : {}),
                     },
                     action: proceed,
@@ -452,8 +453,8 @@ export function AppCloudOnboarding(props: {
                     view: {
                         kind: "plugins",
                         ...tools!,
-                        ...((flow.error ?? tools?.error)
-                            ? { error: flow.error ?? tools?.error }
+                        ...((gateError ?? tools?.error)
+                            ? { error: gateError ?? tools?.error }
                             : {}),
                     },
                     action: proceed,
@@ -498,8 +499,8 @@ export function AppCloudOnboarding(props: {
                         invites: invites.sent,
                         ...(invites.link ? { link: invites.link } : {}),
                         linkBusy: invites.creating === "link",
-                        ...((invites.error ?? flow.error)
-                            ? { error: invites.error ?? flow.error }
+                        ...((invites.error ?? gateError)
+                            ? { error: invites.error ?? gateError }
                             : {}),
                         onEmailChange: store.inviteEmailUpdate,
                         onInvite: store.inviteEmailSend,
@@ -542,8 +543,7 @@ export function AppCloudOnboarding(props: {
                 const waiting =
                     !done && (payments.redirecting === kind || payments.opened === kind);
                 const target = { open };
-                const error =
-                    payments.actionError?.message ?? payments.error?.message ?? flow.error;
+                const error = payments.actionError?.message ?? payments.error?.message ?? gateError;
                 const selected =
                     payments.topUp.preset === "custom" ? undefined : payments.topUp.preset;
                 return {
@@ -648,8 +648,15 @@ export function AppCloudOnboarding(props: {
                               onSelect: () => store.gateContinue(gate.id),
                           },
                           skip: undefined,
-                          footnote: "Opening your conversation…",
-                          ...(flow.error ? { completionError: flow.error } : {}),
+                          completionStatus: flow.error ?? "Opening your conversation…",
+                          ...(flow.canFinishWithoutChat
+                              ? {
+                                    completionExit: {
+                                        label: "Continue without chat",
+                                        onSelect: store.onboardingExit,
+                                    },
+                                }
+                              : {}),
                       }
                     : { exit: { onSelect: store.onboardingExit } })}
             />

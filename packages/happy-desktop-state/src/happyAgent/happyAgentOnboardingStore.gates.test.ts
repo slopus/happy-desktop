@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { happyAgentSyncCreate } from "../happyAgentConnection/happyAgentSync.js";
 import {
     happyAgentOnboardingCovers,
@@ -18,27 +18,44 @@ const steps = {
 
 function storeCreate(
     onboarding: object,
-    onFinished?: (landing: HappyAgentOnboardingLanding) => void | Promise<void>,
+    onFinished?: (
+        landing: HappyAgentOnboardingLanding,
+        signal: AbortSignal,
+    ) => void | Promise<void>,
     landOn: "chief" | "joy" = "joy",
+    overrides: {
+        complete?: () => object | Promise<object>;
+        read?: () => object;
+        owner?: boolean;
+        legacy?: (bot: "chief" | "joy") => void;
+    } = {},
 ) {
     const calls: string[] = [];
     const client = {
         endpoint: "https://srv.example/",
         getOnboarding: async () => {
             calls.push("GET v0/onboarding");
-            return onboarding;
+            return overrides.read?.() ?? onboarding;
         },
         completeOnboarding: async () => {
             calls.push("POST v0/onboarding/complete");
-            return { completed: true, landOn, landingAgentId: `${landOn}-agent` };
+            return (
+                overrides.complete?.() ?? {
+                    completed: true,
+                    landOn,
+                    landingAgentId: `${landOn}-agent`,
+                }
+            );
         },
     } as never;
     const { source, writer } = happyAgentSyncCreate();
     const store = happyAgentOnboardingStoreCreate(client, source, {
         setupActive: true,
         ...(onFinished ? { onFinished } : {}),
+        ...(overrides.legacy ? { onLegacyFinished: overrides.legacy } : {}),
         cloudRequest: async (method, path) => {
             calls.push(`${method} ${path}`);
+            if (path === "v0/permissions") return { owner: overrides.owner };
             // A skip answers with the onboarding, that gate now skipped.
             const skipped = /^v0\/onboarding\/gates\/(.+)\/skip$/u.exec(path)?.[1];
             const { gates } = onboarding as { gates?: readonly { id: string }[] };
@@ -64,6 +81,88 @@ function storeCreate(
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+it.each([
+    { owner: true, canTalk: true, expected: "chief" },
+    { owner: true, canTalk: false, expected: "joy" },
+    { owner: false, canTalk: true, expected: "joy" },
+] as const)(
+    "leaves old gated servers via $expected (owner: $owner, canTalk: $canTalk)",
+    async ({ owner, canTalk, expected }) => {
+        const open = vi.fn();
+        const legacy = vi.fn();
+        const { store, unsubscribe } = storeCreate(
+            {
+                finished: false,
+                completed: false,
+                gates: [mobileOpen],
+                steps: { ...steps, chiefOfStaff: { canTalk } },
+            },
+            open,
+            "joy",
+            {
+                complete: () => ({ completed: true }),
+                owner,
+                legacy,
+            },
+        );
+        await vi.waitFor(() => expect(store.get().flow?.current?.id).toBe("mobileApp"));
+        store.gateContinue("mobileApp");
+        await vi.waitFor(() => expect(happyAgentOnboardingCovers(store.get())).toBe(false));
+        expect(open).not.toHaveBeenCalled();
+        expect(legacy).toHaveBeenCalledExactlyOnceWith(expected);
+        unsubscribe();
+    },
+);
+
+it("refreshes stale gates before retrying a refused completion", async () => {
+    const onboarding = { finished: false, completed: false, gates: [mobileOpen], steps };
+    const complete = vi.fn(() => {
+        throw new Error("409 onboarding_incomplete");
+    });
+    const { store, calls, unsubscribe } = storeCreate(onboarding, vi.fn(), "joy", {
+        complete,
+        read: () =>
+            complete.mock.calls.length === 0
+                ? onboarding
+                : { ...onboarding, gates: [{ ...teammatesOpen, blocking: true }] },
+    });
+    await vi.waitFor(() => expect(store.get().flow?.current?.id).toBe("mobileApp"));
+    store.gateContinue("mobileApp");
+    await vi.waitFor(() => expect(store.get().flow?.error).toContain("onboarding_incomplete"));
+    store.onboardingExit();
+    expect(happyAgentOnboardingCovers(store.get())).toBe(true);
+    store.gateContinue("mobileApp");
+    await vi.waitFor(() => expect(store.get().flow?.current?.id).toBe("teammates"));
+    expect(calls.at(-1)).toBe("GET v0/onboarding");
+    expect(complete).toHaveBeenCalledTimes(1);
+    unsubscribe();
+});
+
+it("retries only the handoff after a successful completion and can leave without chat", async () => {
+    const open = vi.fn((_landing: HappyAgentOnboardingLanding, _signal: AbortSignal) => {
+        throw new Error("Cannot open chat");
+    });
+    const { store, calls, unsubscribe } = storeCreate(
+        { finished: false, completed: false, gates: [mobileOpen], steps },
+        open,
+        "chief",
+    );
+    await vi.waitFor(() => expect(store.get().flow?.current?.id).toBe("mobileApp"));
+    store.gateContinue("mobileApp");
+    await vi.waitFor(() => expect(store.get().flow?.canFinishWithoutChat).toBe(true));
+    store.gateContinue("mobileApp");
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(store.get().flow?.canFinishWithoutChat).toBe(true));
+    expect(open.mock.calls.map(([landing]) => landing.agentId)).toEqual([
+        "chief-agent",
+        "chief-agent",
+    ]);
+    expect(calls.filter((call) => call === "POST v0/onboarding/complete")).toHaveLength(1);
+    store.onboardingExit();
+    expect(happyAgentOnboardingCovers(store.get())).toBe(false);
+    unsubscribe();
+});
 
 it("keeps a server without gates on its old onboarding", async () => {
     const { store, calls, unsubscribe } = storeCreate({ completed: false, steps });

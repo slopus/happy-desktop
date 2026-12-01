@@ -15,6 +15,7 @@ import {
     happyAgentOnboardingFlowDerive,
     happyAgentOnboardingGatesRead,
     happyAgentOnboardingLanding,
+    happyAgentOnboardingLegacyBot,
     happyAgentOnboardingSummaryRead,
     type HappyAgentOnboardingFlow,
     type HappyAgentOnboardingGate,
@@ -357,6 +358,7 @@ export function happyAgentOnboardingStoreCreate(
             landing: HappyAgentOnboardingLanding,
             signal: AbortSignal,
         ) => Promise<void> | void;
+        readonly onLegacyFinished?: (bot: HappyAgentOnboardingLanding["bot"]) => void;
     } = {},
 ): HappyAgentOnboardingStore {
     let snapshot: HappyAgentOnboardingSnapshot = {
@@ -401,13 +403,14 @@ export function happyAgentOnboardingStoreCreate(
     let gateError: { readonly gate: string; readonly message: string } | undefined;
     let gateAction: AbortController | undefined;
     let gatesCompleted = false;
-    let landing: HappyAgentOnboardingLanding | undefined;
+    let completed: { readonly landing?: HappyAgentOnboardingLanding } | undefined;
     let finishGate: HappyAgentOnboardingGate | undefined;
     let gatesCompletion: AbortController | undefined;
     let gatesRetry: ReturnType<typeof setTimeout> | undefined;
     let gatePoll: ReturnType<typeof setTimeout> | undefined;
     const flowOf = (
         state: HappyAgentOnboardingState | undefined,
+        leaving?: HappyAgentOnboardingGate,
     ): HappyAgentOnboardingFlow | undefined => {
         const gates = state ? happyAgentOnboardingGatesRead(state) : undefined;
         if (!gates) return undefined;
@@ -430,6 +433,8 @@ export function happyAgentOnboardingStoreCreate(
             finishedAway = true;
             awaySet(undefined);
         }
+        if (flow.current) finishGate = undefined;
+        else if (leaving && !away && !finishedAway && options.onFinished) finishGate = leaving;
         return {
             ...flow,
             ...(options.creator?.() === true ? { creator: true } : {}),
@@ -438,6 +443,9 @@ export function happyAgentOnboardingStoreCreate(
                       current: finishGate,
                       finishing: true,
                       ...(gateError?.gate === finishGate.id ? { error: gateError.message } : {}),
+                      ...(completed && gateError?.gate === finishGate.id
+                          ? { canFinishWithoutChat: true }
+                          : {}),
                   }
                 : {}),
         };
@@ -448,7 +456,11 @@ export function happyAgentOnboardingStoreCreate(
         options.onAwayChange?.(next !== undefined);
     }
     /** `local` says the flow's own position changed, whatever the server said. */
-    const publish = (next: HappyAgentOnboardingSnapshot, local = false): void => {
+    const publish = (
+        next: HappyAgentOnboardingSnapshot,
+        local = false,
+        leaving?: HappyAgentOnboardingGate,
+    ): void => {
         const state = onboardingStatesEqual(snapshot.state, next.state)
             ? snapshot.state
             : next.state;
@@ -460,7 +472,7 @@ export function happyAgentOnboardingStoreCreate(
             next.error === snapshot.error
         )
             return;
-        const flow = local || state !== snapshot.state ? flowOf(state) : snapshot.flow;
+        const flow = local || state !== snapshot.state ? flowOf(state, leaving) : snapshot.flow;
         const { flow: _previous, pluginDialog, ...rest } = next;
         // GitHub sent the person back connected: the dialog that sent them there is done.
         const gate = flow?.current;
@@ -525,7 +537,7 @@ export function happyAgentOnboardingStoreCreate(
      * The call is idempotent, so a reader who had nothing to do sends it too;
      * where they go after is `happyAgentOnboardingLanding`.
      */
-    function gatesSynchronize(): void {
+    function gatesSynchronize(refresh = false): void {
         const flow = snapshot.flow;
         if (disposed || !listeners.size || !flow) return;
         gatePollSchedule(flow);
@@ -544,19 +556,34 @@ export function happyAgentOnboardingStoreCreate(
         const onFinished =
             !away && !finishedAway && flow.finishing ? options.onFinished : undefined;
         void (async () => {
-            if (!landing) {
+            if (refresh && !completed) {
+                await gatesRead(active.signal);
+                if (active.signal.aborted || disposed || !snapshot.flow?.finishing) return;
+            }
+            if (!completed) {
                 const answer = await client.completeOnboarding({ signal: active.signal });
                 if (disposed || active.signal.aborted) return;
-                landing = happyAgentOnboardingLanding(answer);
+                if (answer.completed !== true)
+                    throw new UserError("The server hasn’t finished setup.");
+                const landing = happyAgentOnboardingLanding(answer);
+                completed = landing ? { landing } : {};
             }
             if (onFinished) {
-                if (!landing) throw new UserError("The server didn’t name a conversation to open.");
-                await onFinished(landing, active.signal);
+                if (completed.landing) await onFinished(completed.landing, active.signal);
+                else if (options.onLegacyFinished) {
+                    const permissions = await options
+                        .cloudRequest?.("GET", "v0/permissions")
+                        .catch(() => undefined);
+                    if (disposed || active.signal.aborted) return;
+                    // The legacy route cannot hold the cover while waiting for a bot
+                    // the server did not name.
+                    options.onLegacyFinished(
+                        happyAgentOnboardingLegacyBot(snapshot.state, permissions),
+                    );
+                }
             }
             if (disposed || active.signal.aborted) return;
-            gatesCompleted = true;
-            finishGate = undefined;
-            publish(snapshot, true);
+            gatesFinish();
         })()
             .catch((error: unknown) => {
                 if (!active.signal.aborted && !disposed && finishGate) {
@@ -577,6 +604,12 @@ export function happyAgentOnboardingStoreCreate(
             .finally(() => {
                 if (gatesCompletion === active) gatesCompletion = undefined;
             });
+    }
+    function gatesFinish(): void {
+        gatesCompleted = true;
+        finishGate = undefined;
+        gateError = undefined;
+        publish(snapshot, true);
     }
     /**
      * A gate another device or service completes, or only an admin can, has no
@@ -600,7 +633,6 @@ export function happyAgentOnboardingStoreCreate(
     }
     function gateLeave(gate: HappyAgentOnboardingGate, next = snapshot): void {
         const gateId = gate.id;
-        if (!away && !finishedAway && options.onFinished) finishGate = gate;
         passed.add(gateId);
         if (pinned === gateId) {
             const steps = snapshot.flow?.sequence ?? [];
@@ -608,7 +640,7 @@ export function happyAgentOnboardingStoreCreate(
             if (pinned === undefined || pinned === returnTo) returnTo = undefined;
         }
         gateError = undefined;
-        publish(next, true);
+        publish(next, true, gate);
         setupSynchronize();
     }
     /** Runs one action on the gate on screen, with its refusal said on that gate. */
@@ -940,7 +972,7 @@ export function happyAgentOnboardingStoreCreate(
                 if (gate?.id === gateId && flow.error && !gatesCompletion) {
                     gateError = undefined;
                     publish(snapshot, true);
-                    gatesSynchronize();
+                    gatesSynchronize(true);
                 }
                 return;
             }
@@ -963,7 +995,15 @@ export function happyAgentOnboardingStoreCreate(
             setupSynchronize();
         },
         onboardingExit() {
-            if (!snapshot.flow?.current || snapshot.flow.finishing || away) return;
+            const flow = snapshot.flow;
+            if (flow?.finishing) {
+                if (flow.canFinishWithoutChat) {
+                    gatesCompletion?.abort();
+                    gatesFinish();
+                }
+                return;
+            }
+            if (!flow?.current || away) return;
             finishGate = undefined;
             awaySet("now");
             pinned = undefined;

@@ -294,6 +294,15 @@ export interface HappyAgentOnboardingLanding {
     readonly agentId: string;
 }
 
+/** Older gated servers acknowledged completion without naming a conversation. */
+export function happyAgentOnboardingLegacyBot(
+    onboarding: unknown,
+    permissions: unknown,
+): HappyAgentOnboardingLanding["bot"] {
+    const chief = recordOf(recordOf(recordOf(onboarding)?.steps)?.chiefOfStaff);
+    return recordOf(permissions)?.owner === true && chief?.canTalk === true ? "chief" : "joy";
+}
+
 /**
  * The completion response chooses the conversation, not the reader's current
  * role. The SDK's response type predates these fields.
@@ -403,6 +412,8 @@ export interface HappyAgentOnboardingFlow {
     readonly pending?: string;
     /** The final gate stays visible while the server's destination opens. */
     readonly finishing?: true;
+    /** Completion is durable; a failed conversation handoff can be skipped. */
+    readonly canFinishWithoutChat?: true;
     /** Why the last action on the current gate was refused. */
     readonly error?: string;
 }

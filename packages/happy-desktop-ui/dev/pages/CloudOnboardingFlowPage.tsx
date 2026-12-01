@@ -268,7 +268,7 @@ const screens: readonly Screen[] = [
             currentStep: "mobileApp",
             serverLabel: "Acme",
             action: { label: "Continue", busy: true, onSelect: noop },
-            footnote: "Opening your conversation…",
+            completionStatus: "Opening your conversation…",
             view: {
                 kind: "mobileApp",
                 appStoreUrl: APP_STORE,
@@ -284,7 +284,8 @@ const screens: readonly Screen[] = [
             currentStep: "mobileApp",
             serverLabel: "Acme",
             action: { label: "Try again", onSelect: noop },
-            completionError: "Happy couldn’t open your conversation.",
+            completionStatus: "Happy couldn’t open your conversation.",
+            completionExit: { label: "Continue without chat", onSelect: noop },
             view: {
                 kind: "mobileApp",
                 appStoreUrl: APP_STORE,

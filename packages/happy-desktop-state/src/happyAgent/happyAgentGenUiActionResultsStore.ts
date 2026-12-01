@@ -9,6 +9,7 @@ import type {
 import { cuid2Create } from "../utils/cuid2Create.js";
 import {
     happyAgentGenUiActionResultRead,
+    happyAgentGenUiConfirmationText,
     type HappyAgentGenUiActionResult as Result,
     type HappyAgentGenUiConversationActions,
 } from "./happyAgentGenUiActionResult.js";
@@ -173,10 +174,11 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
         if (!sub.shown && sub.kind !== "handbook_apply") {
             sub.shown = true;
             const genUiAction = resultOf(sub, { type: "success" });
-            const text = `${sub.title} is ${sub.kind === "plugin" ? "set up" : "saved"}.`;
+            const text = happyAgentGenUiConfirmationText(genUiAction);
             const agentId = sub.source.originAgentId;
             if (
                 agentId &&
+                text !== undefined &&
                 connection.messageEchoAdd(agentId, { id: sub.messageId, text, genUiAction })
             )
                 sub.echo = agentId;

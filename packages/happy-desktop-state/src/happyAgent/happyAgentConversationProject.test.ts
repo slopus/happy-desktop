@@ -12,7 +12,74 @@ import {
     fakeAgentMessage,
     fakeHappyAgentDaemonCreate,
     fakeRun,
+    fakeUserMessage,
 } from "../testing/fakeHappyAgentDaemon.js";
+
+it.each([
+    ["cluster_secret", "Deploy key", { type: "success" }, "Deploy key is saved."],
+    ["plugin", "GitHub", { type: "success" }, "GitHub is set up."],
+    ["plugin", "GitHub", { type: "failure", code: "refused" }, "GitHub failed."],
+    [
+        "handbook_apply",
+        "Rules",
+        { type: "success" },
+        "Approved and applied handbook change: Rules.",
+    ],
+] as const)("shows a clean %s confirmation", (kind, title, outcome, expected) => {
+    const daemon = fakeHappyAgentDaemonCreate();
+    const project = daemon.projectSeed({ id: "project-actions" });
+    const agent = daemon.agentSeed(project.id, { id: "agent-actions" });
+    const run = fakeRun({ id: "run-actions", status: "completed" });
+    const raw =
+        kind === "handbook_apply"
+            ? expected
+            : "Model context: ID install_abcd, expires at 1796000000000.";
+    const message = fakeUserMessage({
+        id: "message-action",
+        status: "accepted",
+        runId: run.id,
+        content: [{ type: "text", text: raw }],
+        metadata: {
+            genUiAction: {
+                artifactId: "artifact",
+                version: 1,
+                element: "save",
+                kind,
+                title,
+                userId: "user",
+                at: 1,
+                messageId: "message-action",
+                outcome,
+            },
+        } as ReturnType<typeof fakeUserMessage>["metadata"],
+    });
+    const elements = projectElements({
+        agent,
+        config: daemon.configGet(),
+        connection: "live",
+        endpoint: "http://fake.test",
+        mediaUrl: () => "http://fake.test/media",
+        hasMore: false,
+        messages: [{ message, runId: run.id }],
+        runs: [run],
+        answeredQuestions: [],
+        slashCommands: [],
+    });
+    const rows = happyAgentConversationProject({
+        elements,
+        sessionId: agent.id,
+        showReasoning: false,
+        ephemeral: [],
+        pendingUserInputs: [],
+        answeredUserInputs: [],
+        expandedGroupIds: new Set(),
+        subagents: [],
+    });
+    expect(rows.find((entry) => entry.kind === "message")).toMatchObject({
+        kind: "message",
+        message: { text: expected },
+    });
+});
 
 function historicalElements(content: MessageBlock[]) {
     const daemon = fakeHappyAgentDaemonCreate();

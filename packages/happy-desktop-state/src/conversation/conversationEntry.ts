@@ -664,6 +664,8 @@ export interface ConversationMessageEntry {
     readonly messageId?: string;
     /** The run that produced it, when the Happy Agent served it. */
     readonly runId?: string;
+    /** The conversation’s initial, static assistant hello. */
+    readonly greetingStarter?: true;
 }
 
 export interface ConversationActivityEntry {

@@ -1913,17 +1913,23 @@ function messageElementsProject(
             ];
     }
 
+    const greetingMarker =
+        "greetingStarter" in message.metadata && message.metadata.greetingStarter === true;
     const greetingStarter =
-        message.role === "agent" &&
-        "greetingStarter" in message.metadata &&
-        message.metadata.greetingStarter === true;
+        message.role === "agent"
+            ? greetingMarker
+            : message.role === "service" &&
+              message.failure === undefined &&
+              message.error === undefined &&
+              (message.notice?.kind === "greeting_starter" ||
+                  (message.notice === undefined && greetingMarker));
     const elements: ChatElement[] = [];
     for (let index = 0; index < message.content.length; index += 1) {
         const block = message.content[index];
         if (block === undefined) continue;
         const id = `message:${elementId}:${String(index)}`;
         if (block.type === "text") {
-            if (message.role === "agent") {
+            if (message.role === "agent" || greetingStarter) {
                 elements.push({
                     ...base,
                     id,
