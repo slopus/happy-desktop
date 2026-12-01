@@ -591,12 +591,6 @@ export function MessagePage() {
                             <SystemNotice text="@ada joined #welcome" />
                             <SystemNotice
                                 align="start"
-                                variant="greetingStarter"
-                                working
-                                text="Hi! Taking a look at what you connected…"
-                            />
-                            <SystemNotice
-                                align="start"
                                 variant="ownerRequest"
                                 text="Mia asked the owners to connect PostHog for growth reporting."
                             />

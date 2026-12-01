@@ -50,7 +50,8 @@ describe("a Happy Cloud request card's secret form", () => {
         expect(wire.sent.find((sent) => sent.method === "POST")?.body).toEqual({
             id: expect.any(String),
             element: "save",
-            grant: true,
+            // The agent scope already supplies access; do not add a separate grant.
+            grant: false,
             secret: { ...input, scope: "agent", expiresIn: 7_200 },
         });
     });

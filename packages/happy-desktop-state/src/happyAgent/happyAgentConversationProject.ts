@@ -685,9 +685,6 @@ function happyAgentConnectGroupProject(
                         ? { sentHere: true }
                         : {}),
                     delivery: element.delivery,
-                    ...(element.genUiAction === undefined
-                        ? {}
-                        : { genUiAction: element.genUiAction }),
                     message: messageProject({
                         id: element.messageId,
                         sessionId: input.sessionId,
@@ -780,14 +777,7 @@ function happyAgentConnectGroupProject(
                               kind: "notice",
                               id: element.id,
                               variant:
-                                  structured?.kind === "greeting_starter"
-                                      ? "greetingStarter"
-                                      : structured?.kind === "owner_request"
-                                        ? "ownerRequest"
-                                        : "notice",
-                              ...(structured?.kind === "greeting_starter"
-                                  ? { working: structured.working }
-                                  : {}),
+                                  structured?.kind === "owner_request" ? "ownerRequest" : "notice",
                               level: "info",
                               text: element.text,
                               sequence,

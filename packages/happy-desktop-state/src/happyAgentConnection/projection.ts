@@ -598,7 +598,7 @@ function runProduced(elements: readonly ChatElement[], from: number, runId: stri
         const element = elements[index]!;
         if (
             element.runId === runId &&
-            !chatElementRequest(element) &&
+            chatElementRunOutput(element) &&
             element.kind !== "inference" &&
             element.kind !== "configuration"
         )
@@ -614,6 +614,13 @@ function runProduced(elements: readonly ChatElement[], from: number, runId: stri
  */
 export function chatElementRequest(element: ChatElement): boolean {
     return element.kind === "user_message" || element.kind === "inbound_agent_message";
+}
+
+/** A locally seeded greeting is ready to read, but doesn't count as live run output. */
+export function chatElementRunOutput(element: ChatElement): boolean {
+    return (
+        !chatElementRequest(element) && !(element.kind === "agent_text" && element.greetingStarter)
+    );
 }
 
 export function projectGroups(
@@ -1906,6 +1913,10 @@ function messageElementsProject(
             ];
     }
 
+    const greetingStarter =
+        message.role === "agent" &&
+        "greetingStarter" in message.metadata &&
+        message.metadata.greetingStarter === true;
     const elements: ChatElement[] = [];
     for (let index = 0; index < message.content.length; index += 1) {
         const block = message.content[index];
@@ -1919,27 +1930,21 @@ function messageElementsProject(
                     kind: "agent_text",
                     messageId: message.id,
                     text: block.text,
-                    complete: runStatus !== "running",
+                    complete: greetingStarter || runStatus !== "running",
+                    ...(greetingStarter ? { greetingStarter: true } : {}),
                 });
             } else if (
                 message.role === "service" &&
                 message.failure === undefined &&
                 message.error === undefined &&
-                (message.notice?.kind === "owner_request" ||
-                    message.notice?.kind === "greeting_starter" ||
-                    ("greetingStarter" in message.metadata &&
-                        message.metadata.greetingStarter === true))
+                message.notice?.kind === "owner_request"
             ) {
                 elements.push({
                     ...base,
                     id,
                     kind: "system_notice",
                     text: block.text,
-                    structured: {
-                        ...(message.notice?.kind === "owner_request"
-                            ? { kind: "owner_request" }
-                            : { kind: "greeting_starter", working: runStatus === "running" }),
-                    },
+                    structured: { kind: "owner_request" },
                 });
             } else if (
                 message.role === "service" &&

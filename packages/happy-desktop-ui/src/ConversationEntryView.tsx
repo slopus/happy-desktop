@@ -31,7 +31,6 @@ import type { MessageInlineLayouts } from "./conversationInlineLayouts";
 import { ConversationMedia } from "./ConversationMedia";
 import type { InlinePageProps } from "./InlinePage";
 import { ConversationComputeEvent } from "./ConversationComputeEvent";
-import { conversationMessageOutcome, GenUiActionOutcomeGlyph } from "./genUi/genUiActionOutcome";
 import { ConversationErrorCard } from "./ConversationErrorCard";
 import {
     ConversationFailureCard,
@@ -512,18 +511,11 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     }
                     style={props.activityAuthor ? undefined : props.style}
                     text={
-                        entry.variant === "configuration" ||
-                        entry.variant === "greetingStarter" ||
-                        entry.variant === "ownerRequest"
+                        entry.variant === "configuration" || entry.variant === "ownerRequest"
                             ? entry.text
                             : SYSTEM_NOTIFICATION_LABEL
                     }
-                    {...(entry.variant === "greetingStarter" || entry.variant === "ownerRequest"
-                        ? { variant: entry.variant }
-                        : {})}
-                    {...(entry.variant === "greetingStarter" && entry.working
-                        ? { working: true }
-                        : {})}
+                    {...(entry.variant === "ownerRequest" ? { variant: entry.variant } : {})}
                 />
             );
         /* A turn can fail before it does anything else, and then these notices
@@ -638,9 +630,6 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const message = entry.message;
     const author = message.sender;
     const own = author !== undefined && author.id === props.viewerId;
-    /* A message reporting a Gen UI action reads as its outcome, the same for
-       the copy shown before the server answers and the server's own. */
-    const outcome = conversationMessageOutcome(entry);
     const images = imagesOf(message.attachments);
     const linked = message.attachments.filter(
         (attachment): attachment is ConversationLinkedAttachment =>
@@ -674,12 +663,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             agent={author?.kind === "agent"}
             author={author?.displayName ?? "Unknown"}
             {...(author ? authorAvatar(author) : {})}
-            body={outcome ? outcome.text : (props.messageLayouts?.text ?? message.text)}
-            bodyFormat={outcome ? "plain" : messageBodyFormat(author)}
-            {...(outcome
-                ? { bodyLeading: <GenUiActionOutcomeGlyph failed={outcome.failed} /> }
-                : {})}
-            {...(compact && !outcome
+            body={props.messageLayouts?.text ?? message.text}
+            bodyFormat={messageBodyFormat(author)}
+            {...(compact
                 ? {
                       bodyFold: {
                           ...compact,
@@ -688,7 +674,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                       },
                   }
                 : {})}
-            {...(props.messageLayouts && !outcome
+            {...(props.messageLayouts
                 ? { layoutRender: messageLayoutRender(props.messageLayouts, props.onToolMediaOpen) }
                 : {})}
             className={props.className}

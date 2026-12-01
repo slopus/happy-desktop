@@ -220,7 +220,6 @@ function payloadEqual(left: ConversationEntry, right: ConversationEntry): boolea
         if (left.variant === "compute" || right.variant === "compute") return false;
         return (
             left.level === right.level &&
-            left.working === right.working &&
             left.title === right.title &&
             errorEqual(left.error, right.error) &&
             noticeFailureEqual(left.failure, right.failure) &&

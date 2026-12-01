@@ -9,7 +9,7 @@ import {
     type ConversationRequestSubmission,
 } from "../conversation/conversationEntry.js";
 import {
-    chatElementRequest,
+    chatElementRunOutput,
     MessageRefusedError,
     type ChatElement,
     type MutationRejectedDelta,
@@ -91,7 +91,7 @@ function waitingForModelProject(
     const activeGroup = session.activeGroup;
     if (activeGroup !== undefined) {
         const activeElement = elements.find(
-            (element) => element.groupId === activeGroup.groupId && !chatElementRequest(element),
+            (element) => element.groupId === activeGroup.groupId && chatElementRunOutput(element),
         );
         return activeElement?.kind === "inference";
     }
@@ -100,7 +100,7 @@ function waitingForModelProject(
     const produced = elements.some(
         (element) =>
             element.runId === activeTurn.runId &&
-            !chatElementRequest(element) &&
+            chatElementRunOutput(element) &&
             element.kind !== "inference" &&
             element.kind !== "group_end",
     );

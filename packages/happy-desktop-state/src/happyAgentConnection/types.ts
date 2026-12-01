@@ -229,7 +229,6 @@ export interface SystemNoticeElement extends BaseChatElement {
     kind: "system_notice";
     text: string;
     structured?:
-        | { readonly kind: "greeting_starter"; readonly working: boolean }
         | { readonly kind: "owner_request" }
         | {
               kind: "compute_preparation";
@@ -260,6 +259,8 @@ export interface AgentTextElement extends BaseChatElement {
     messageId: string;
     text: string;
     complete: boolean;
+    /** Static words seeded by onboarding, not output from the live model. */
+    readonly greetingStarter?: true;
 }
 
 export interface AgentAttachmentsElement extends BaseChatElement {

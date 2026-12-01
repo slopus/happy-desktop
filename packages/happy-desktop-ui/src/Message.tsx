@@ -55,7 +55,6 @@ import {
 } from "./MessageMarkdown";
 import { ScrollArea } from "./Scrollbar";
 import { ShimmerText } from "./ShimmerText";
-import { Spinner } from "./Spinner";
 import { AgentTraceRow } from "./AgentTraceRow";
 import { MessageListRowWidthContext } from "./messageListRowWidth";
 export type MessageSegment =
@@ -186,7 +185,6 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     /** Format of a string body. Human messages use plain text. */
     bodyFormat?: MessageBodyFormat;
     /** A mark in its own column before a plain body; the row model takes its width from the measure. */
-    bodyLeading?: ReactNode;
     /** Modeled preview geometry for a submitted human message. */
     bodyFold?: {
         readonly previewHeight: number;
@@ -389,7 +387,6 @@ export function Message(props: MessageProps) {
         "body",
         "bodyFormat",
         "bodyFold",
-        "bodyLeading",
         "children",
         "className",
         "compact",
@@ -566,16 +563,6 @@ export function Message(props: MessageProps) {
     const inlineIncomingHoverMeta = showIncomingIdentity()
         ? null
         : renderIncomingHoverMeta("inline");
-    const leading = plainBody() ? local.bodyLeading : undefined;
-    const withLeading = (text: ReactNode) =>
-        leading ? (
-            <>
-                <span className="happy-message__body-leading">{leading}</span>
-                <span className="happy-message__body-text">{text}</span>
-            </>
-        ) : (
-            text
-        );
     const bodyNode =
         !local.body &&
         local.emptyText === undefined &&
@@ -602,18 +589,11 @@ export function Message(props: MessageProps) {
                         : undefined
                 }
                 data-happy-desktop-ui="message-body"
-                data-leading={leading ? "" : undefined}
                 ref={body}
             >
                 {ownAutomatedLine}
                 {typeof local.body === "string" && plainBody()
-                    ? withLeading(
-                          renderMessagePlainText(
-                              local.body,
-                              inlineIncomingHoverMeta,
-                              local.references,
-                          ),
-                      )
+                    ? renderMessagePlainText(local.body, inlineIncomingHoverMeta, local.references)
                     : typeof local.body === "string"
                       ? renderMessageMarkdown(
                             local.body,
@@ -4241,8 +4221,7 @@ export function SystemNotice(props: {
     icon?: IconName;
     style?: CSSProperties;
     text: string;
-    variant?: "greetingStarter" | "ownerRequest";
-    working?: boolean;
+    variant?: "ownerRequest";
 }) {
     const segments = systemNoticeSegments(props.text);
     return (
@@ -4252,7 +4231,6 @@ export function SystemNotice(props: {
             data-align={props.align ?? "center"}
             data-happy-desktop-ui="system-notice"
             data-notice-kind={props.variant}
-            data-working={props.working ? "" : undefined}
             role="note"
             style={props.style}
         >
@@ -4261,11 +4239,7 @@ export function SystemNotice(props: {
                 className="happy-system-notice__icon"
                 data-happy-desktop-ui="system-notice-icon"
             >
-                {props.working ? (
-                    <Spinner size={14} />
-                ) : (
-                    <Icon name={props.icon ?? "users"} size={14} />
-                )}
+                <Icon name={props.icon ?? "users"} size={14} />
             </span>
             <span className="happy-system-notice__text" data-happy-desktop-ui="system-notice-text">
                 {segments.map((segment, index) =>
