@@ -162,6 +162,13 @@ export interface DesktopHappyCloudAccount {
 
 export interface DesktopHappyCloud {
     /**
+     * The build does not offer Happy Cloud by itself (a production build):
+     * the window shows its ways in only when the `happy-cloud-onboarding`
+     * flag or this machine's own switch says so. Absent where the build
+     * offers it, and from shells that gave Happy Cloud only to those builds.
+     */
+    readonly gated?: boolean;
+    /**
      * Who the signed-in account is. Absent on a shell from before it could
      * say; the window then knows the address only from email sign-in.
      */
@@ -1112,7 +1119,8 @@ export interface HappyDesktopBridge {
      * Happy Cloud, which this shell signs in to and talks to itself, without
      * the host Happy Agent. The account signs in through `serverSignInBegin`
      * with `HAPPY_CLOUD_ACCOUNT_ID`; its token never reaches the window.
-     * Absent from production builds and from shells older than this field.
+     * Absent from shells older than this field, and from production builds
+     * of shells that offered it only to the builds that are not; see `gated`.
      */
     readonly happyCloud?: DesktopHappyCloud;
     /** The machine the shell runs on. Absent from shells older than this field. */

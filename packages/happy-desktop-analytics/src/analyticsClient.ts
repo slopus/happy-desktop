@@ -7,7 +7,7 @@ import {
 } from "./analyticsCatalog";
 
 /** PostHog's US ingestion host, shared with the phones' project. */
-const POSTHOG_HOST = "https://us.i.posthog.com";
+export const POSTHOG_HOST = "https://us.i.posthog.com";
 
 /** Which client sent an event, as the shared spec names it. */
 const ANALYTICS_LIB = "happy-desktop";
@@ -76,7 +76,7 @@ function urlOf(host: string): URL | undefined {
 const LOOPBACK_HOSTNAMES: ReadonlySet<string> = new Set(["127.0.0.1", "[::1]", "::1", "localhost"]);
 
 /** An https host, or an http one on this machine, with no credentials in it. */
-function hostAllowed(host: string): boolean {
+export function analyticsHostAllowed(host: string): boolean {
     const url = urlOf(host);
     if (url === undefined || url.username !== "" || url.password !== "") return false;
     return (
@@ -86,7 +86,7 @@ function hostAllowed(host: string): boolean {
 }
 
 /** Every request: no cookie, no referrer, and no following a redirect anywhere else. */
-const REQUEST: RequestInit = {
+export const ANALYTICS_REQUEST: RequestInit = {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "omit",
@@ -139,7 +139,7 @@ export function analyticsEnvelope(
  */
 export function analyticsClientCreate(options: AnalyticsClientOptions): AnalyticsClient {
     const host = options.host ?? POSTHOG_HOST;
-    const allowed = hostAllowed(host);
+    const allowed = analyticsHostAllowed(host);
     const loopback = options.host !== undefined && analyticsHostLoopback(options.host);
     const sendable = (): string | undefined => {
         const apiKey = options.apiKey;
@@ -164,7 +164,7 @@ export function analyticsClientCreate(options: AnalyticsClientOptions): Analytic
             );
             if (!batch) return;
             void fetch(`${host}/batch/`, {
-                ...REQUEST,
+                ...ANALYTICS_REQUEST,
                 body: JSON.stringify({ api_key: apiKey, batch: [batch] }),
                 // Outlives the window it was sent from; best effort, like anything sent at close.
                 ...(trackOptions?.beacon ? { keepalive: true } : {}),

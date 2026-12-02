@@ -44,15 +44,18 @@ export function surfaceWindowStateStoreCreate(input: {
     readonly windowState: HappyAgentWindowStore;
     readonly sidebarVisibility: HappyAgentSidebarVisibilityStore;
     readonly happyAgents: HappyAgentDirectoryStore;
-    /** The rail carries an add button, so it shows beside a single Happy Agent too. */
-    readonly railAdd: boolean;
+    /** Whether the rail carries an add button, so it shows beside a single Happy Agent too. */
+    readonly railAdd: {
+        get(): boolean;
+        subscribe(listener: () => void): () => void;
+    };
 }): HappyAgentWindowStore {
     let railedFrom: HappyAgentWindowSnapshot | undefined;
     let railed: HappyAgentWindowSnapshot | undefined;
     const compute = (): HappyAgentWindowSnapshot => {
         const window = input.windowState.get();
         const rail =
-            (input.happyAgents.get().happyAgents.length > 1 || input.railAdd) &&
+            (input.happyAgents.get().happyAgents.length > 1 || input.railAdd.get()) &&
             !input.sidebarVisibility.get().hidden;
         if (!rail) return window;
         if (railedFrom !== window || !railed) {
@@ -82,6 +85,7 @@ export function surfaceWindowStateStoreCreate(input: {
                     input.windowState.subscribe(reconcile),
                     input.sidebarVisibility.subscribe(reconcile),
                     input.happyAgents.subscribe(reconcile),
+                    input.railAdd.subscribe(reconcile),
                 );
                 reconcile();
             }

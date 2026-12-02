@@ -5,14 +5,14 @@ import { happyCloudInviteLinkParse, happyShareLinkParse } from "happy-desktop-st
  * instead of the browser or a browser tab: a share link carries a Happy
  * instance link, which opens in the app on that instance. This is the one
  * door every anchor in the window passes through, a message's or an
- * artifact's alike. With `invites`, a Happy Cloud invite link is taken the
- * same way, so an invitation pressed inside the app is shown by the app and
+ * artifact's alike. While `invites` says so, a Happy Cloud invite link is
+ * taken the same way, so an invitation pressed inside the app is shown by the app and
  * never leaves for the browser. Returns the way to stop.
  */
 export function happyShareLinkClicksRoute(
     root: Document,
     receive: (url: string) => void,
-    options: { readonly invites?: boolean } = {},
+    options: { readonly invites?: () => boolean } = {},
 ): () => void {
     const click = (event: MouseEvent): void => {
         if (event.defaultPrevented) return;
@@ -22,7 +22,7 @@ export function happyShareLinkClicksRoute(
         if (!href) return;
         const taken =
             happyShareLinkParse(href) !== undefined ||
-            (options.invites === true && happyCloudInviteLinkParse(href) !== undefined);
+            (options.invites?.() === true && happyCloudInviteLinkParse(href) !== undefined);
         if (!taken) return;
         event.preventDefault();
         event.stopPropagation();

@@ -3,6 +3,7 @@ import {
     analyticsClientCreate,
     analyticsErrorCodeOfStatus,
     analyticsErrorThrottleCreate,
+    analyticsFlagsCreate,
     analyticsFailureKind,
     analyticsFlavor,
     analyticsDuration,
@@ -22,6 +23,8 @@ import {
     type AnalyticsEventName,
     type AnalyticsEvents,
     type AnalyticsFailureAction,
+    type AnalyticsFlagKey,
+    type AnalyticsFlagsReader,
     type AnalyticsMobilePairingMethod,
     type AnalyticsMobilePairingSurface,
     type AnalyticsModelProperties,
@@ -123,6 +126,13 @@ export interface DesktopAnalytics {
     agentBrokenObserve(store: DesktopAgentBrokenStore): DesktopAgentBrokenStore;
     /** Wraps the Happy Agent update card's store so a failed update it shows is counted. */
     agentUpdateObserve(store: AppHappyAgentUpdateStore): AppHappyAgentUpdateStore;
+    /**
+     * Follows one PostHog feature flag. The listener hears it turn on once
+     * PostHog says so, and off when analytics is turned off; turned back on,
+     * it is asked again for the new install ID. Off for as long as analytics
+     * is, and never asked in a window that sends nothing.
+     */
+    flagFollow(key: AnalyticsFlagKey, listener: (enabled: boolean) => void): () => void;
     /** Stops following the directory and the window's closing. */
     dispose(): void;
 }
@@ -787,6 +797,7 @@ function desktopAnalyticsDormant(preference: UsageAnalyticsStore): DesktopAnalyt
         mobilePairingMethodSelected: () => undefined,
         agentBrokenObserve: (store) => store,
         agentUpdateObserve: (store) => store,
+        flagFollow: () => () => undefined,
         dispose: () => undefined,
     };
 }
@@ -806,6 +817,8 @@ export function desktopAnalyticsCreate(options: {
     readonly doNotTrack?: boolean;
     /** Replaces the PostHog client, for tests. */
     readonly client?: AnalyticsClient;
+    /** Replaces the PostHog feature flags, for tests. */
+    readonly flags?: AnalyticsFlagsReader;
 }): DesktopAnalytics {
     const preference = usageAnalyticsStoreCreate(usageAnalyticsPersistence());
     if (options.doNotTrack === true) return desktopAnalyticsDormant(preference);
@@ -824,29 +837,33 @@ export function desktopAnalyticsCreate(options: {
         }
         return installation;
     };
-    const client: AnalyticsClient =
-        options.client ??
-        analyticsClientCreate({
-            // Development windows send nothing, except to a capture endpoint
-            // on this machine.
-            apiKey:
-                options.development &&
-                (__HAPPY_POSTHOG_HOST__ === null || !analyticsHostLoopback(__HAPPY_POSTHOG_HOST__))
-                    ? undefined
-                    : (__HAPPY_POSTHOG_API_KEY__ ?? undefined),
-            ...(__HAPPY_POSTHOG_HOST__ === null ? {} : { host: __HAPPY_POSTHOG_HOST__ }),
-            distinctId,
-            enabled: reporting,
-        });
+    // Development windows send and ask nothing, except to a capture endpoint
+    // on this machine.
+    const posthog = {
+        apiKey:
+            options.development &&
+            (__HAPPY_POSTHOG_HOST__ === null || !analyticsHostLoopback(__HAPPY_POSTHOG_HOST__))
+                ? undefined
+                : (__HAPPY_POSTHOG_API_KEY__ ?? undefined),
+        ...(__HAPPY_POSTHOG_HOST__ === null ? {} : { host: __HAPPY_POSTHOG_HOST__ }),
+        distinctId,
+        enabled: reporting,
+    };
+    const client: AnalyticsClient = options.client ?? analyticsClientCreate(posthog);
+    const flags: AnalyticsFlagsReader = options.flags ?? analyticsFlagsCreate(posthog);
+    /** Each followed flag's ask, run again whenever analytics turns on or off. */
+    const flagAsks = new Set<() => void>();
     /** What analytics-only observers forget when analytics turns off. */
     const offResets = new Set<() => void>();
     const preferenceChanged = (): void => {
         analyticsStateMark(reporting());
-        if (reporting()) return;
-        installation = undefined;
-        installationRenew = true;
-        storageRemove(INSTALL_ID_KEY);
-        for (const reset of offResets) reset();
+        if (!reporting()) {
+            installation = undefined;
+            installationRenew = true;
+            storageRemove(INSTALL_ID_KEY);
+            for (const reset of offResets) reset();
+        }
+        for (const ask of flagAsks) ask();
     };
     const preferenceUnsubscribe = preference.subscribe(preferenceChanged);
     analyticsStateMark(reporting());
@@ -1344,7 +1361,33 @@ export function desktopAnalyticsCreate(options: {
                 },
             };
         },
+        flagFollow(key, listener) {
+            let enabled = false;
+            let followed = true;
+            const tell = (next: boolean): void => {
+                if (!followed || next === enabled) return;
+                enabled = next;
+                listener(next);
+            };
+            const ask = (): void => {
+                if (!reporting()) {
+                    tell(false);
+                    return;
+                }
+                void flags.read().then((read) => {
+                    // Turned off while the answer was on its way: it stays off.
+                    if (reporting()) tell(read?.[key] === true);
+                });
+            };
+            flagAsks.add(ask);
+            ask();
+            return () => {
+                followed = false;
+                flagAsks.delete(ask);
+            };
+        },
         dispose() {
+            flagAsks.clear();
             preferenceUnsubscribe();
             directoryUnsubscribe();
             followed?.stop();

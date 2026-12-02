@@ -416,6 +416,34 @@
     }
 }
 
+/* ---- Notice ------------------------------------------------------------ */
+
+/* A short confirmation centred on the corner's line, as tall as its buttons. It is
+   out of the flow, so it appears and goes without moving the column; the
+   column's 72px foot keeps it clear of the cards. */
+.happy-welcome-choice__notice {
+    position: absolute;
+    bottom: 24px;
+    left: 50%;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    height: 36px;
+    max-width: calc(100% - 240px);
+    margin: 0;
+    padding: 0 16px;
+    overflow: hidden;
+    border-radius: var(--happy-radius-pill);
+    background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
+    color: var(--onboarding-foreground);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    transform: translateX(-50%);
+}
+
 /* ---- Corner ------------------------------------------------------------ */
 
 /* Theme, then help: one pair in the window's bottom-right corner, 24px from

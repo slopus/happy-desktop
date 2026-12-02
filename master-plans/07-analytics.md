@@ -35,8 +35,9 @@ navigating is never sent, and nothing is counted on the device.
   no referrer go with it, and no redirect is followed (`redirect: "error"`).
   A host override must be https, or http on this machine, with no
   credentials in it; any other sends nothing. Timestamps are whole seconds.
-  The one flag is a direct `POST /flags/?v=2` with the install ID, asked once
-  per install ID and kept in memory.
+  Feature flags (only `happy-cloud-onboarding`) are one direct
+  `POST /flags/?v=2` with the install ID, asked once per install ID and kept
+  in memory.
 - `model_family` (`claude_opus`, `gpt`, …) from the catalog's
   `model_family_rule` prefix table, else `other`; the model id itself never
   leaves. Versions are numbers only, cut at the first `-` or `+`, else null.
@@ -101,9 +102,10 @@ type or `analytics*` function. To remove it, delete:
   `desktopMobilePairingAnalytics.test.ts` in the renderer.
 - In `renderer.tsx`: the `desktopAnalyticsCreate` import and call, and every
   `analytics.` use: `mobilePairingMethodSelected`, `activity`,
-  `mobilePairingObserve`, `dispose`, `flagFollow` (the direct-connection
-  rollout then keeps its default), `appOpened`, `agentUpdateObserve`,
-  `agentBrokenObserve`, `onboardingObserve`, and `preference`.
+  `mobilePairingObserve`, `dispose`, `flagFollow` (Happy Cloud onboarding on
+  a production build then waits for the welcome's ten presses), `appOpened`,
+  `agentUpdateObserve`, `agentBrokenObserve`, `onboardingObserve`, and
+  `preference`.
 - In `happyAgentDirectoryStore.ts`: the `HappyAgentMobilePairingObserve` type
   import, the `activity` and `mobilePairingObserve` deps, and their forwarding
   into each connection's deps.

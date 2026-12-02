@@ -9,6 +9,8 @@ type WelcomeChoiceWords = Omit<WelcomeChoiceWay, "actionDisabled" | "onAction">;
 
 export const happyAgentWelcomeChoiceTitle = "Welcome to Happy";
 export const happyAgentWelcomeChoiceCopy = "Choose how you want to start.";
+/** Said once the welcome's hidden presses have turned Happy Cloud on for this computer. */
+export const happyAgentWelcomeChoiceRevealed = "Happy Cloud is on for this computer.";
 
 /** Happy on this computer, by yourself. */
 export const happyAgentWelcomeChoiceLocal: WelcomeChoiceWords = {

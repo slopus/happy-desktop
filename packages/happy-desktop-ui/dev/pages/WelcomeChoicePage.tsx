@@ -77,6 +77,7 @@ const SPECIMENS: readonly {
     readonly label: string;
     readonly detail: string;
     readonly raised?: "local" | "cloud" | "both";
+    readonly notice?: string;
     readonly window: { readonly width: number; readonly height: number };
 }[] = [
     {
@@ -101,6 +102,18 @@ const SPECIMENS: readonly {
         raised: "both",
         window: SMALL_WINDOW,
     },
+    {
+        label: "Notice",
+        detail: "a confirmation at the foot's centre, on the corner's line · out of the flow, so nothing moves",
+        notice: "Happy Cloud is on for this computer.",
+        window: WINDOW,
+    },
+    {
+        label: "Smallest window notice",
+        detail: "760×670 · the notice clear of the corner",
+        notice: "Happy Cloud is on for this computer.",
+        window: SMALL_WINDOW,
+    },
 ];
 
 export function WelcomeChoicePage() {
@@ -111,7 +124,7 @@ export function WelcomeChoicePage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="The first screen where there are two ways in: Happy on this computer or Happy Cloud. Two pictures on the onboarding sky, day or night with the appearance, each with a strip that slides up on hover to show one point at a time; a narrow window moves the button to its own row and shows a point as its title alone; theme and help share the bottom-right corner."
+            summary="The first screen where there are two ways in: Happy on this computer or Happy Cloud. Two pictures on the onboarding sky, day or night with the appearance, each with a strip that slides up on hover to show one point at a time; a narrow window moves the button to its own row and shows a point as its title alone; theme and help share the bottom-right corner, and a notice can stand at the foot's centre."
             title="WelcomeChoice"
         >
             {specimens.map((specimen, index) => {
@@ -136,6 +149,7 @@ export function WelcomeChoicePage() {
                                     onAppearanceChange={noop}
                                     onExternalOpen={noop}
                                     {...(specimen.raised ? { raised: specimen.raised } : {})}
+                                    {...(specimen.notice ? { notice: specimen.notice } : {})}
                                     title="Welcome to Happy"
                                 />
                             </ThemeScope>,

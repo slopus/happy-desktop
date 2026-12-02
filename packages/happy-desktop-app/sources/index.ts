@@ -82,6 +82,7 @@ export {
     happyAgentWelcomeChoiceCloud,
     happyAgentWelcomeChoiceCopy,
     happyAgentWelcomeChoiceLocal,
+    happyAgentWelcomeChoiceRevealed,
     happyAgentWelcomeChoiceTitle,
 } from "./onboarding/happyAgentWelcomeChoice";
 export { appCloudServerCreateSteps } from "./components/AppCloudOnboarding";

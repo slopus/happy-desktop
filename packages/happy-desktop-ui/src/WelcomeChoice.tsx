@@ -50,6 +50,12 @@ export interface WelcomeChoiceProps {
     onAppearanceChange?(appearance: HappyAgentAppearanceChoice): void;
     onExternalOpen?(url: string): void;
     /**
+     * A short confirmation at the foot of the window, such as Happy Cloud
+     * having just been turned on. It stands outside the column, so showing or
+     * hiding it moves nothing.
+     */
+    readonly notice?: string;
+    /**
      * Holds a card's strip up without a pointer, for a fixture that has to show
      * the raised state. The app leaves it out.
      */
@@ -85,7 +91,8 @@ const TURN_MS = 7000;
  * light or dark appearance.
  *
  * The theme button and the help button share the window's bottom-right corner,
- * where every setup step keeps its help.
+ * where every setup step keeps its help. A notice, when there is one, sits at
+ * the foot's centre on the same line, out of the flow like the corner.
  *
  * Props only: the words are the app's, the pictures and the timing are ours.
  */
@@ -101,6 +108,7 @@ export function WelcomeChoice(props: WelcomeChoiceProps) {
         "appearance",
         "onAppearanceChange",
         "onExternalOpen",
+        "notice",
         "raised",
     ]);
     const night = useOnboardingAppearance(local.appearance) === "dark";
@@ -151,6 +159,15 @@ export function WelcomeChoice(props: WelcomeChoiceProps) {
                     />
                 </div>
             </div>
+            {local.notice ? (
+                <p
+                    className="happy-welcome-choice__notice"
+                    data-happy-desktop-ui="welcome-choice-notice"
+                    role="status"
+                >
+                    {local.notice}
+                </p>
+            ) : null}
             <div
                 className="happy-welcome-choice__corner"
                 data-happy-desktop-ui="welcome-choice-corner"

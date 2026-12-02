@@ -18,6 +18,7 @@ import {
     happyAgentWelcomeChoiceCloud,
     happyAgentWelcomeChoiceCopy,
     happyAgentWelcomeChoiceLocal,
+    happyAgentWelcomeChoiceRevealed,
     happyAgentWelcomeChoiceTitle,
     happyAgentWelcomeSlides,
     happyAgentRouterConversationOpen,
@@ -184,6 +185,11 @@ import {
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
 import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
+import {
+    desktopCloudOfferOverride,
+    desktopCloudOfferStoreCreate,
+    type DesktopCloudOfferStore,
+} from "./desktopCloudOffer";
 import {
     desktopCloudInviteStoreCreate,
     desktopCloudServerLeft,
@@ -772,6 +778,8 @@ interface DesktopRendererProps {
     usageAnalytics: UsageAnalyticsStore;
     /** The sidebar's "+" to Happy Cloud; absent on a shell that cannot sign in to servers. */
     cloudConnect?: DesktopCloudConnectStore;
+    /** Whether Happy Cloud's ways in are shown, where `cloudConnect` can open them. */
+    cloudOffer: DesktopCloudOfferStore;
     keepAwake: KeepAwakeStore;
     navigationOrder: HappyAgentNavigationOrderStore;
     sidebarCollapse: HappyAgentSidebarCollapseStore;
@@ -819,32 +827,43 @@ function DesktopRenderer(props: DesktopRendererProps) {
         props.appearance.get,
         props.appearance.get,
     );
+    const cloudOffer = useSyncExternalStore(
+        props.cloudOffer.subscribe,
+        props.cloudOffer.get,
+        props.cloudOffer.get,
+    );
     // A first launch opens on the welcome itself. It needs nothing from the
     // machine, so it is not held behind the boot cover while the main process
     // works out what this machine still owes. Entering setup acknowledges it and
     // enables the renderer-owned automatic download and launch.
     if (!welcome.welcomeAcknowledged) {
         const localBegin = () => {
+            props.cloudOffer.revealedDismiss();
             desktopBootSkip();
             props.onboarding.agentSetupBegin();
             props.welcome.welcomeAcknowledge();
         };
         const cloudConnect = props.cloudConnect;
-        // Where the shell reaches Happy Cloud (development, Nightly, previews)
-        // there are two ways in, side by side. Someone who only uses Happy
-        // Cloud goes straight to signing in, and this computer is never set up
-        // to run a Happy Agent; the start page stays behind the sheet until a
+        // Where Happy Cloud is offered (development, Nightly, previews, the
+        // `happy-cloud-onboarding` flag, or this machine's own switch) there
+        // are two ways in, side by side. Someone who only uses Happy Cloud
+        // goes straight to signing in, and this computer is never set up to
+        // run a Happy Agent; the start page stays behind the sheet until a
         // team is connected, so Cancel lands on it again.
-        if (cloudConnect)
+        if (cloudConnect && cloudOffer.offered)
             return (
                 <WelcomeChoice
                     appearance={appearance.mode}
                     cloud={{
                         ...happyAgentWelcomeChoiceCloud,
-                        onAction: () => cloudConnect.welcomeConnectOpen(),
+                        onAction: () => {
+                            props.cloudOffer.revealedDismiss();
+                            cloudConnect.welcomeConnectOpen();
+                        },
                     }}
                     copy={happyAgentWelcomeChoiceCopy}
                     local={{ ...happyAgentWelcomeChoiceLocal, onAction: localBegin }}
+                    {...(cloudOffer.revealed ? { notice: happyAgentWelcomeChoiceRevealed } : {})}
                     onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
                     onExternalOpen={
                         props.platform === "desktop"
@@ -859,6 +878,9 @@ function DesktopRenderer(props: DesktopRendererProps) {
                 appearance={appearance.mode}
                 backdrop={{ kind: "sky" }}
                 onAction={localBegin}
+                // Ten quick presses on the art turn Happy Cloud on for this
+                // machine, where the shell can reach it.
+                {...(cloudConnect ? { onArtPress: props.cloudOffer.welcomeArtPress } : {})}
                 onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
                 slides={happyAgentWelcomeSlides}
             />
@@ -883,6 +905,11 @@ function DesktopScreens(props: DesktopRendererProps) {
         props.happyAgents.subscribe,
         props.happyAgents.get,
         props.happyAgents.get,
+    );
+    const cloudOffer = useSyncExternalStore(
+        props.cloudOffer.subscribe,
+        props.cloudOffer.get,
+        props.cloudOffer.get,
     );
     const sidebarVisibility = useSyncExternalStore(
         props.sidebarVisibility.subscribe,
@@ -1011,7 +1038,7 @@ function DesktopScreens(props: DesktopRendererProps) {
                 windowControls={props.platform === "desktop"}
                 collapsed={railHidden}
                 error={directory.error}
-                {...(props.cloudConnect
+                {...(props.cloudConnect && cloudOffer.offered
                     ? {
                           add: {
                               label: "Connect to Happy Cloud",
@@ -1271,11 +1298,18 @@ function DesktopRuntimeContent(
         props.happyAgents.get,
         props.happyAgents.get,
     );
+    const cloudOffer = useSyncExternalStore(
+        props.cloudOffer.subscribe,
+        props.cloudOffer.get,
+        props.cloudOffer.get,
+    );
     const materialized = directory.happyAgents.some((entry) => entry.session !== undefined);
     if (snapshot?.phase === "off")
         return (
             <DesktopLocalOffScreen
-                {...(props.cloudConnect ? { cloudConnect: props.cloudConnect } : {})}
+                {...(props.cloudConnect && cloudOffer.offered
+                    ? { cloudConnect: props.cloudConnect }
+                    : {})}
                 onboarding={props.onboarding}
             />
         );
@@ -1751,7 +1785,8 @@ if (mediaPreviewBridge) {
         // reach Happy Cloud. Created, it still observes nothing until the
         // reader turns it on in Settings → Dev tools.
         const consoleWatch =
-            desktopBridge.buildIdentity !== undefined || desktopBridge.happyCloud !== undefined
+            desktopBridge.buildIdentity !== undefined ||
+            (desktopBridge.happyCloud !== undefined && desktopBridge.happyCloud.gated !== true)
                 ? desktopConsoleWatchCreate()
                 : undefined;
         const profiler = desktopProfilerStoreCreate(desktopBridge);
@@ -2055,6 +2090,16 @@ if (mediaPreviewBridge) {
                       entered: cloudConnect.connectCancel,
                   })
                 : undefined;
+        // Whether Happy Cloud's ways in are shown. The builds that reach it by
+        // themselves always show them; a production build, whose shell
+        // reaches it too, shows them once the `happy-cloud-onboarding` flag or
+        // this machine's own switch says so.
+        const cloudOffer = desktopCloudOfferStoreCreate({
+            built:
+                desktopBridge.happyCloud !== undefined && desktopBridge.happyCloud.gated !== true,
+            override: desktopCloudOfferOverride,
+        });
+        const cloudOffered = (): boolean => cloudOffer.get().offered;
         if (cloudConnect) {
             // An invite is accepted in the browser; coming back to the window
             // brings its server into the list on show.
@@ -2072,6 +2117,12 @@ if (mediaPreviewBridge) {
         });
         appDisposers.push(analytics.dispose);
         analytics.appOpened();
+        // Asked only where it can change anything: a shell that reaches Happy
+        // Cloud in a build that does not offer it by itself.
+        if (cloudConnect && desktopBridge.happyCloud?.gated === true)
+            appDisposers.push(
+                analytics.flagFollow("happy-cloud-onboarding", cloudOffer.flagReceive),
+            );
         const windowState = windowStateStoreCreate(desktopBridge);
         const gptLive = gptLiveStoreCreate(
             desktopGptLivePersistence(),
@@ -2098,7 +2149,10 @@ if (mediaPreviewBridge) {
             windowState,
             sidebarVisibility,
             happyAgents,
-            railAdd: cloudConnect !== undefined,
+            railAdd: {
+                get: () => cloudConnect !== undefined && cloudOffered(),
+                subscribe: cloudOffer.subscribe,
+            },
         });
         const notices = desktopCloudSignInNoticeStoreCreate({
             happyAgents,
@@ -2267,15 +2321,17 @@ if (mediaPreviewBridge) {
         // server an instance link names.
         const externalLinkReceive = (url: string): void =>
             desktopExternalLinkRoute(url, {
-                ...(cloudConnect ? { cloudServers: cloudConnect.serversShow } : {}),
-                ...(cloudInvite ? { cloudInvite: cloudInvite.inviteOpen } : {}),
+                ...(cloudConnect && cloudOffered()
+                    ? { cloudServers: cloudConnect.serversShow }
+                    : {}),
+                ...(cloudInvite && cloudOffered() ? { cloudInvite: cloudInvite.inviteOpen } : {}),
                 other: happyLinkInbox.linkReceive,
             });
         // An invite link met inside the window's own browser never becomes a
         // page there: it goes to the invitation's screen.
         const appLinkTake: DesktopAppLinkTake = (candidate, from) =>
             desktopInviteLinkTake(candidate, from, {
-                ...(cloudInvite ? { invite: cloudInvite.inviteOpen } : {}),
+                ...(cloudInvite && cloudOffered() ? { invite: cloudInvite.inviteOpen } : {}),
                 other: happyLinkInbox.linkReceive,
             });
         const desktopBrowserContentRender: BrowserContentRenderer = (props) => (
@@ -2285,7 +2341,7 @@ if (mediaPreviewBridge) {
         // so does an invite link where this shell can show one.
         appDisposers.push(
             happyShareLinkClicksRoute(document, externalLinkReceive, {
-                invites: cloudInvite !== undefined,
+                invites: () => cloudInvite !== undefined && cloudOffered(),
             }),
         );
         const happyLinksTake = async (): Promise<void> => {
@@ -2411,6 +2467,7 @@ if (mediaPreviewBridge) {
                                     gptLive={gptLive}
                                     usageAnalytics={analytics.preference}
                                     {...(cloudConnect ? { cloudConnect } : {})}
+                                    cloudOffer={cloudOffer}
                                     keepAwake={keepAwake}
                                     navigationOrder={navigationOrder}
                                     sidebarCollapse={sidebarCollapse}
