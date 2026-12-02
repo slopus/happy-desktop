@@ -6,6 +6,7 @@ import {
     Menu,
     nativeTheme,
     net,
+    powerMonitor,
     powerSaveBlocker,
     protocol,
     screen,
@@ -2124,6 +2125,9 @@ void app
             desktopDaemonSenderRequire(event.sender);
             if (typeof attemptId === "string") serverSessions.signInCancel(attemptId);
         });
+        // Refresh timers stand still while the computer sleeps; tokens do not.
+        powerMonitor.on("resume", () => serverSessions.wake());
+        powerMonitor.on("unlock-screen", () => serverSessions.wake());
         if (happyCloud) {
             const cloud = happyCloud;
             // The secret store answers only once the app is ready.
