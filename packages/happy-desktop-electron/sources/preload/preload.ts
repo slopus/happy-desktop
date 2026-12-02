@@ -4,6 +4,7 @@ import {
     debugMetricsArgument,
     doNotTrackArgument,
     happyCloudArgument,
+    happyCloudGatedArgument,
     desktopIpc,
     mediaPreviewArgument,
     liveWindowArgument,
@@ -80,6 +81,7 @@ const bridge: HappyDesktopBridge = {
     ...(process.argv.includes(happyCloudArgument)
         ? {
               happyCloud: {
+                  ...(process.argv.includes(happyCloudGatedArgument) ? { gated: true } : {}),
                   accountRead: () => ipcRenderer.invoke(desktopIpc.happyCloudAccountRead),
                   serversList: () => ipcRenderer.invoke(desktopIpc.happyCloudServersList),
                   availability: (name: string) =>

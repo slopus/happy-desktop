@@ -724,6 +724,12 @@ export const buildIdentityArgument = "--happy-build-identity=";
 /** Launch argument saying this shell signs in to and talks to Happy Cloud itself. */
 export const happyCloudArgument = "--happy-cloud";
 
+/**
+ * Launch argument beside `happyCloudArgument` on a build that does not offer
+ * Happy Cloud by itself; see `DesktopHappyCloud.gated`.
+ */
+export const happyCloudGatedArgument = "--happy-cloud-gated";
+
 /** Main chooses this identity before the application document exists. */
 export const liveWindowArgument = "--happy-live-window=";
 

@@ -60,6 +60,7 @@ import {
     debugMetricsArgument,
     doNotTrackArgument,
     happyCloudArgument,
+    happyCloudGatedArgument,
     desktopIpc,
     happyArtifactPartition,
     happyHtmlPreviewPartition,
@@ -500,28 +501,30 @@ const serverOAuthRedirect = new URL(serverOAuthRedirectUri);
  */
 /**
  * Happy Cloud, which this app signs in to and talks to itself, never through
- * the host Happy Agent. Only builds that are not production offer it: a
- * development checkout, the Nightly flavor, and any preview release, whose
- * stamped version is `YYYY.M.C-preview.N`. Its tokens stay in memory like
- * every team server's; the servers the person added are remembered in a file.
+ * the host Happy Agent. Every build reaches it; only builds that are not
+ * production offer it by themselves: a development checkout, the Nightly
+ * flavor, and any preview release, whose stamped version is
+ * `YYYY.M.C-preview.N`. A production window is told it is gated and shows the
+ * way in only when its flag or the person's own switch says so. Its tokens
+ * stay in memory like every team server's; the servers the person added are
+ * remembered in a file.
  */
-const happyCloud =
+const happyCloudOffered =
     buildIdentity !== undefined ||
     desktopFlavor.kind === "local-web" ||
-    happyAgentVersionKind(app.getVersion()) === "preview"
-        ? happyCloudCreate({
-              listPath: join(app.getPath("userData"), "happy-cloud-servers.json"),
-              fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
-              sessions: () => serverSessions,
-              vault: happyCloudVaultCreate({
-                  path: join(app.getPath("userData"), "happy-cloud-sessions.bin"),
-                  cipher: safeStorage,
-              }),
-          })
-        : undefined;
+    happyAgentVersionKind(app.getVersion()) === "preview";
+const happyCloud = happyCloudCreate({
+    listPath: join(app.getPath("userData"), "happy-cloud-servers.json"),
+    fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+    sessions: () => serverSessions,
+    vault: happyCloudVaultCreate({
+        path: join(app.getPath("userData"), "happy-cloud-sessions.bin"),
+        cipher: safeStorage,
+    }),
+});
 const serverSessions = serverSessionsCreate({
     roster: () => runtime.serverRoster(),
-    ...(happyCloud ? { direct: happyCloud.direct } : {}),
+    direct: happyCloud.direct,
     fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
     async browserOpen(url) {
         await shell.openExternal(url);
@@ -923,11 +926,11 @@ function happyLinkOpenPublish(window: BrowserWindow, url: string): void {
 /**
  * A Happy Cloud invite link a page asked to follow, as the link the window
  * is handed for it, where this app shows invitations; nothing for any other
- * address, and nothing at all on a build without Happy Cloud, where the web
- * address is a web page like any other. See `happyInviteLinkUrl`.
+ * address, and nothing at all on a build that does not offer Happy Cloud by
+ * itself, where the web address is a web page like any other. See `happyInviteLinkUrl`.
  */
 function inviteLinkOf(candidate: string): string | undefined {
-    return happyCloud ? happyInviteLinkUrl(candidate) : undefined;
+    return happyCloudOffered ? happyInviteLinkUrl(candidate) : undefined;
 }
 
 async function browserSessionConfigure(browserSession: Electron.Session): Promise<void> {
@@ -1324,7 +1327,8 @@ function localWindowCreate(bounds?: DesktopWindowBounds) {
                     ? [`${buildIdentityArgument}${JSON.stringify(buildIdentity)}`]
                     : []),
                 ...(desktopDebugEnabled ? [debugMetricsArgument] : []),
-                ...(happyCloud ? [happyCloudArgument] : []),
+                happyCloudArgument,
+                ...(happyCloudOffered ? [] : [happyCloudGatedArgument]),
                 ...(desktopDoNotTrack ? [doNotTrackArgument] : []),
             ],
             contextIsolation: true,
@@ -1961,9 +1965,7 @@ void app
                 deviceBridges,
                 // Happy Cloud servers' pages need no Happy Agent, only the
                 // person's sign-in, which stays here.
-                ...(happyCloud
-                    ? { happyCloudBrowser: happyCloudBrowserCreate({ remote: serverSessions }) }
-                    : {}),
+                happyCloudBrowser: happyCloudBrowserCreate({ remote: serverSessions }),
                 ...(desktopDebugEnabled ? { debug: desktopDebugLog } : {}),
             },
         );
@@ -2114,7 +2116,7 @@ void app
             desktopDaemonSenderRequire(event.sender);
             if (typeof attemptId === "string") serverSessions.signInCancel(attemptId);
         });
-        if (happyCloud) {
+        {
             const cloud = happyCloud;
             // The secret store answers only once the app is ready.
             serverSessions.directRestore();
