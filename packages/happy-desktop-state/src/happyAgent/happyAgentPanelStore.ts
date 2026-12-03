@@ -293,6 +293,13 @@ export interface HappyAgentPanelStore {
      */
     artifactTabAttach(tabId: HappyAgentPanelTabId, version: number | undefined): void;
     /**
+     * Records the version the reader picked in an artifact view — the panel's
+     * artifact tab (`viewId` `"artifact"`) or a main-content artifact tab —
+     * so it is the version that view opens on again, after a restart too.
+     * Absent follows the latest.
+     */
+    artifactVersionUpdate(viewId: string, version: number | undefined): void;
+    /**
      * Adds a terminal tab to the open group and selects it. The shell runs in
      * the open session, so there has to be one; the tab itself belongs to the
      * group and stays put as the reader moves between that group's sessions.
@@ -444,7 +451,7 @@ interface Tab {
     title?: string;
     url?: string;
     readonly artifactId?: HappyAgentArtifactId;
-    readonly version?: number;
+    version?: number;
     placement: HappyAgentViewPlacement;
     /** A browser page closed until its agent's compute is back. */
     closed?: HappyAgentBrowserClosure;
@@ -1251,6 +1258,26 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             activeViewId = "artifact";
             open = true;
             remember();
+            recompute();
+        },
+        artifactVersionUpdate(viewId, version) {
+            if (disposed) return;
+            if (viewId === "artifact") {
+                if (artifactView === undefined || artifactView.version === version) return;
+                artifactView =
+                    version === undefined
+                        ? { artifactId: artifactView.artifactId }
+                        : { artifactId: artifactView.artifactId, version };
+                remember();
+                recompute();
+                return;
+            }
+            const tab = tabs.find(
+                (candidate) => candidate.id === viewId && candidate.kind === "artifact",
+            );
+            if (!tab || tab.version === version) return;
+            tab.version = version;
+            remember(tab.groupId);
             recompute();
         },
         terminalAdd(replacing) {

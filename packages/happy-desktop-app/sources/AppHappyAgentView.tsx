@@ -7344,6 +7344,8 @@ function HappyAgentArtifactPanelViewerSurface(props: {
     onLiveOpen?: ArtifactLiveTabOpen;
     places: HappyAgentArtifactPlaces;
     view: HappyAgentPanelArtifactView;
+    /** Records the version the reader picked, absent for the latest. */
+    onVersionChange?: (version: number | undefined) => void;
     /**
      * The group's own viewer, which `HappyAgentPanelToolViews` opens on the
      * tab's artifact, so a group's artifact tab shown again finds what it read.
@@ -7383,7 +7385,11 @@ function HappyAgentArtifactPanelViewerSurface(props: {
                 onCancel: store.renameCancel,
                 onSubmit: store.renameSubmit,
             }}
-            onVersionSelect={store.versionSelect}
+            onVersionSelect={(number) => {
+                store.versionSelect(number);
+                // The view opens on the version picked here again, after a restart too.
+                props.onVersionChange?.(store.get().versionSelected);
+            }}
             onMarkdownViewSelect={store.markdownViewSelect}
             onVersionsLoadMore={store.versionsNextLoad}
             {...(props.artifactPage ? { renderPage: props.artifactPage } : {})}
@@ -7421,6 +7427,8 @@ function HappyAgentArtifactTabSurface(props: {
     onLiveOpen?: ArtifactLiveTabOpen;
     places: HappyAgentArtifactPlaces;
     tab: Extract<HappyAgentPanelTabSnapshot, { kind: "artifact" }>;
+    /** Records the version the reader picked, absent for the latest. */
+    onVersionChange?: (version: number | undefined) => void;
 }) {
     const genUiViewerHost = useGenUiViewerHost();
     const store = props.artifacts.tabViewer(props.tab.id);
@@ -7455,7 +7463,11 @@ function HappyAgentArtifactTabSurface(props: {
                 onCancel: store.renameCancel,
                 onSubmit: store.renameSubmit,
             }}
-            onVersionSelect={store.versionSelect}
+            onVersionSelect={(number) => {
+                store.versionSelect(number);
+                // The view opens on the version picked here again, after a restart too.
+                props.onVersionChange?.(store.get().versionSelected);
+            }}
             onMarkdownViewSelect={store.markdownViewSelect}
             onVersionsLoadMore={store.versionsNextLoad}
             {...(props.artifactPage ? { renderPage: props.artifactPage } : {})}
@@ -8845,6 +8857,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                               entities={documentEntities}
                               {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
                               places={artifactPlaces}
+                              onVersionChange={(version) =>
+                                  props.workspace.panel.artifactVersionUpdate(
+                                      displayedMainTool.id,
+                                      version,
+                                  )
+                              }
                               tab={displayedMainTool}
                           />
                       ),
@@ -8898,13 +8916,17 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 onPanelWidthChange={(width) => {
                     if (openGroup) props.workspace.panelWidthUpdate(openGroup.id, width);
                 }}
+                // Folded away, the panel stays mounted out of sight, so what it
+                // keeps — its tabs' views, where they were scrolled — is there
+                // when it opens again. Leaving the workspace lets those go.
+                panelHidden={!panel.open}
                 panel={
                     // The panel reads and writes the checkout: a file tree, a diff,
                     // a terminal. None of them has anything to open until the
                     // checkout is there, so while it is being prepared the panel is
                     // not drawn at all rather than drawn empty. It comes back on its
                     // own — the reader's choice to have it open is untouched here.
-                    panel.open && !checkoutClosed ? (
+                    !checkoutClosed ? (
                         <HappyAgentPanelBody
                             workspace={props.workspace}
                             {...(openGroup ? { groupId: openGroup.id } : {})}
@@ -12999,6 +13021,12 @@ function HappyAgentPanelBody(props: {
                                                   ? { artifactPage: props.artifacts.page }
                                                   : {})}
                                               places={props.artifacts.places}
+                                              onVersionChange={(version) =>
+                                                  props.store.artifactVersionUpdate(
+                                                      "artifact",
+                                                      version,
+                                                  )
+                                              }
                                               view={props.panel.artifactView}
                                               viewerId={panelArtifactViewId(props.groupId)}
                                           />

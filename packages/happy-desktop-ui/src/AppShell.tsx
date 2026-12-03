@@ -1,5 +1,6 @@
 import { partitionComponentProps } from "./componentProps";
 import {
+    Activity,
     useCallback,
     useContext,
     useLayoutEffect,
@@ -29,6 +30,12 @@ export type AppShellProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
      */
     embedded?: boolean;
     panel?: ReactNode;
+    /**
+     * Keeps `panel` mounted but out of sight: it takes no width, cannot be
+     * focused or read, and keeps its DOM — scroll positions, kept views — for
+     * when it is shown again. Absent shows the panel whenever it is given.
+     */
+    panelHidden?: boolean;
     panelWidth?: number;
     /** One persistent header control at the window's right edge. */
     panelToggleAction?: { open: boolean; onClick: () => void; shortcut?: KeyboardShortcut };
@@ -368,6 +375,7 @@ export function AppShell(props: AppShellProps) {
         "className",
         "embedded",
         "panel",
+        "panelHidden",
         "panelWidth",
         "panelToggleAction",
         "sidebar",
@@ -476,7 +484,10 @@ export function AppShell(props: AppShellProps) {
               ? 0
               : REVEAL_WIDTH
           : sidebarWidth;
-    const panelOccupied = local.panel === undefined || local.panel === null ? 0 : panelWidthState;
+    const panelOccupied =
+        local.panel === undefined || local.panel === null || local.panelHidden === true
+            ? 0
+            : panelWidthState;
     const sidebarMax =
         local.sidebarMaxWidth ?? laneMaxWidthOf(sidebarCap, sidebarMin, panelOccupied);
     const panelMax =
@@ -509,7 +520,8 @@ export function AppShell(props: AppShellProps) {
         ? clamp(panelWidthGiven!, panelMin, panelMax)
         : panelWidthState;
     const panelWidth = panelWidthControlled ? (panelDragWidth ?? panelWidthBase) : panelWidthState;
-    const panelPresent = local.panel !== undefined && local.panel !== null;
+    const panelPresent =
+        local.panel !== undefined && local.panel !== null && local.panelHidden !== true;
     // Nothing in the shell animates: a panel is there or it is not.
     const panelTakeover =
         panelPresent &&
@@ -917,49 +929,53 @@ export function AppShell(props: AppShellProps) {
                             {sidebarControls}
                         </main>
                         {local.panel ? (
-                            <aside
-                                className="happy-desktop-app-shell__panel"
-                                data-app-shell-pane="panel"
-                                data-happy-desktop-ui="app-shell-panel"
-                                data-resizable={panelResizable ? "" : undefined}
-                                ref={panelRef}
-                                tabIndex={-1}
-                                style={
-                                    panelTakeover
-                                        ? { left: `${String(sidebarOccupied)}px` }
-                                        : ({
-                                              ...panelStyle,
-                                              "--happy-app-shell-panel-width": panelEdge,
-                                          } as CSSProperties)
-                                }
-                            >
-                                {panelResizable ? (
-                                    <ResizeHandle
-                                        edge="left"
-                                        label={local.panelResizeLabel ?? "Resize panel"}
-                                        max={panelMax}
-                                        min={panelMin}
-                                        onResize={previewPanelWidth}
-                                        onResizeEnd={settlePanelWidth}
-                                        value={panelWidth}
-                                    />
-                                ) : null}
-                                <div
-                                    className="happy-desktop-app-shell__panel-content"
-                                    data-happy-desktop-ui="app-shell-panel-content"
+                            <Activity mode={local.panelHidden === true ? "hidden" : "visible"}>
+                                <aside
+                                    className="happy-desktop-app-shell__panel"
+                                    data-app-shell-pane="panel"
+                                    data-happy-desktop-ui="app-shell-panel"
+                                    data-resizable={panelResizable ? "" : undefined}
+                                    ref={panelRef}
+                                    tabIndex={-1}
+                                    style={
+                                        panelTakeover
+                                            ? { left: `${String(sidebarOccupied)}px` }
+                                            : ({
+                                                  ...panelStyle,
+                                                  "--happy-app-shell-panel-width": panelEdge,
+                                              } as CSSProperties)
+                                    }
                                 >
-                                    {local.panel}
-                                </div>
-                                {local.panelFooter ? (
+                                    {panelResizable ? (
+                                        <ResizeHandle
+                                            edge="left"
+                                            label={local.panelResizeLabel ?? "Resize panel"}
+                                            max={panelMax}
+                                            min={panelMin}
+                                            onResize={previewPanelWidth}
+                                            onResizeEnd={settlePanelWidth}
+                                            value={panelWidth}
+                                        />
+                                    ) : null}
                                     <div
-                                        className="happy-desktop-app-shell__panel-footer"
-                                        data-floating={local.panelFooterFloating ? "" : undefined}
-                                        data-happy-desktop-ui="app-shell-panel-footer"
+                                        className="happy-desktop-app-shell__panel-content"
+                                        data-happy-desktop-ui="app-shell-panel-content"
                                     >
-                                        {local.panelFooter}
+                                        {local.panel}
                                     </div>
-                                ) : null}
-                            </aside>
+                                    {local.panelFooter ? (
+                                        <div
+                                            className="happy-desktop-app-shell__panel-footer"
+                                            data-floating={
+                                                local.panelFooterFloating ? "" : undefined
+                                            }
+                                            data-happy-desktop-ui="app-shell-panel-footer"
+                                        >
+                                            {local.panelFooter}
+                                        </div>
+                                    ) : null}
+                                </aside>
+                            </Activity>
                         ) : null}
                     </div>
                 </div>

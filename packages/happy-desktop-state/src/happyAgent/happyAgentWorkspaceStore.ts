@@ -10334,6 +10334,12 @@ export function happyAgentWorkspaceStoreCreate(
             // going away, and a shell nobody can reach again is an orphan.
             unsubscribePanel();
             panel[Symbol.dispose]();
+            // Every page closes with the connection: the window's guests are
+            // told so through the live list before its listeners go.
+            tabsOnScreen = new Set();
+            retainedClear();
+            browsersLivePublish();
+            browsersLiveListeners.clear();
             unsubscribeSnapshot();
             listeners.clear();
         },
