@@ -401,8 +401,11 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                 return undefined;
             }
         })();
-        /** The reader's choice, which shows only where the daemon keeps highlights. */
-        let filterChosen: HappyAgentFeedFilter = filterKept ?? "all";
+        /**
+         * The reader's choice, Highlights until they make one; it shows only
+         * where the daemon keeps highlights, and every entry shows elsewhere.
+         */
+        let filterChosen: HappyAgentFeedFilter = filterKept ?? "highlights";
         let snapshot: HappyAgentFeedPageSnapshot = {
             availability: "unknown",
             highlightsAvailable: false,
@@ -446,9 +449,11 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             heldQuery === "all" || item.highlight;
         const publish = (next: Partial<HappyAgentFeedPageSnapshot>): void => {
             const merged = { ...snapshot, ...next };
-            const settled = held.filter(entrySettled);
+            // Highlights never show anything but a rich preview, whatever was taken in.
+            const shown = heldQuery === "all" ? held : held.filter((item) => item.highlight);
+            const settled = shown.filter(entrySettled);
             // The first page shows at once, with every name it needs.
-            if (firstSettling && firstAnswered && settled.length === held.length)
+            if (firstSettling && firstAnswered && settled.length === shown.length)
                 firstSettling = false;
             const items = sameEntries(settled, snapshot.items) ? snapshot.items : settled;
             snapshot = {
@@ -463,7 +468,8 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         };
         /** Something an entry names was read: the entries it held back may show now. */
         const referencesChanged = (): void => {
-            const settled = held.filter(entrySettled);
+            const shown = heldQuery === "all" ? held : held.filter((item) => item.highlight);
+            const settled = shown.filter(entrySettled);
             if (sameEntries(settled, snapshot.items) && !firstSettling) return;
             publish({});
         };

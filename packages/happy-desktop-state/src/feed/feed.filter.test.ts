@@ -74,14 +74,17 @@ async function until(check: () => boolean): Promise<void> {
     expect(check()).toBe(true);
 }
 
+/** What the page's reads asked for; the count's one-entry read is left out. */
 const highlightsAsked = (daemon: ReturnType<typeof fakeHappyAgentDaemonCreate>) =>
     daemon.calls
         .filter((call) => call.method === "getFeed")
-        .map((call) => (call.args[0] as { highlights?: boolean }).highlights);
+        .map((call) => call.args[0] as { highlights?: boolean; limit?: number })
+        .filter((query) => query.limit !== 1)
+        .map((query) => query.highlights);
 
 it("asks the daemon for the highlights, which leave when they stop being one", async () => {
     const items = [item(4, true), item(3, false), item(2, true), item(1, false)];
-    const feed = await open({ items, highlights: true });
+    const feed = await open({ items, highlights: true, kept: "all" });
     await until(() => !feed.page.get().loading);
     expect(feed.page.get().highlightsAvailable).toBe(true);
     expect(feed.page.get().items).toHaveLength(4);
@@ -108,6 +111,7 @@ it("counts only open highlights, which the visit reads", async () => {
     const feed = await open({
         items: [item(3, true), item(2, false), item(1, true, 5)],
         highlights: true,
+        kept: "all",
     });
     await until(() => feed.daemon.callCount("markFeedReadAll") === 1);
     await until(() => feed.count.get().unread === 0);
@@ -139,4 +143,27 @@ it("opens on the filter the reader kept", async () => {
     expect(feed.page.get().filter).toBe("highlights");
     expect(feed.page.get().items.map((entry) => entry.id)).toEqual(["item-2"]);
     expect(feed.kept).toEqual([]);
+});
+
+it("opens on Highlights when the reader kept no choice, and never shows another entry there", async () => {
+    const feed = await open({
+        items: [item(3, false), item(2, true), item(1, false)],
+        highlights: true,
+    });
+    await until(() => !feed.page.get().loading);
+    expect(feed.page.get().filter).toBe("highlights");
+    expect(feed.page.get().items.map((entry) => entry.id)).toEqual(["item-2"]);
+    expect(highlightsAsked(feed.daemon)).toEqual([true]);
+
+    // A live entry that is no highlight never shows under Highlights.
+    feed.deliver({ ...item(4, false), version: "v-000099" });
+    await settle();
+    expect(feed.page.get().items.map((entry) => entry.id)).toEqual(["item-2"]);
+});
+
+it("falls back to All where the daemon keeps no highlights", async () => {
+    const feed = await open({ items: [item(2, true), item(1, false)], highlights: false });
+    await until(() => !feed.page.get().loading);
+    expect(feed.page.get().filter).toBe("all");
+    expect(feed.page.get().items).toHaveLength(2);
 });
