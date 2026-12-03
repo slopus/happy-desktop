@@ -78,17 +78,13 @@ export interface HappyAgentArtifacts {
     /** The open artifact, its history, and the version on screen. */
     viewer(): HappyAgentArtifactViewerStore;
     /**
-     * The artifact a conversation link opened beside it, in the side panel.
-     * It is its own viewer so the panel and the Artifacts page never fight
-     * over which artifact one store holds.
+     * The artifact one tab reads: a main-content artifact tab, or a group's
+     * side panel artifact tab, named by `viewId`. Each has a viewer of its
+     * own, so a tab left and shown again finds what it read — its version,
+     * its content — still there and is ready at once. The most recently asked
+     * for are kept; one asked for again after it was let go starts over.
      */
-    panelViewer(): HappyAgentArtifactViewerStore;
-    /**
-     * The artifact a reader moved out of the side panel into the main content.
-     * The main content shows one tab at a time, so its artifact tabs share
-     * this one viewer, each opening it on its own artifact while it is shown.
-     */
-    tabViewer(): HappyAgentArtifactViewerStore;
+    tabViewer(viewId: string): HappyAgentArtifactViewerStore;
     /** The live titles of the artifacts conversations name. */
     titles(): HappyAgentArtifactTitlesStore;
     /** The artifacts conversations show inline, each at its latest version. */
@@ -169,13 +165,19 @@ export interface HappyAgentArtifactsDeps {
     readonly team?: () => HappyAgentTeamRoster;
 }
 
+/**
+ * How many main-content artifact tabs keep their viewer: more than a window
+ * keeps views of, so a kept view always finds its viewer still there.
+ */
+const TAB_VIEWERS_KEPT = 16;
+
 export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyAgentArtifacts {
     let catalog: HappyAgentArtifactCatalogStore | undefined;
     let panel: HappyAgentArtifactCatalogStore | undefined;
     let search: HappyAgentArtifactCatalogStore | undefined;
     let viewer: HappyAgentArtifactViewerStore | undefined;
-    let panelViewer: HappyAgentArtifactViewerStore | undefined;
-    let tabViewer: HappyAgentArtifactViewerStore | undefined;
+    /** The main content's artifact tabs' viewers, the least recently asked for first. */
+    const tabViewers = new Map<string, HappyAgentArtifactViewerStore>();
     let titles: HappyAgentArtifactTitlesStore | undefined;
     let inline: HappyAgentInlineArtifactsStore | undefined;
     let people: HappyAgentArtifactPeople | undefined;
@@ -294,11 +296,18 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
         viewer() {
             return (viewer ??= viewerCreate());
         },
-        panelViewer() {
-            return (panelViewer ??= viewerCreate());
-        },
-        tabViewer() {
-            return (tabViewer ??= viewerCreate());
+        tabViewer(tabId) {
+            const kept = tabViewers.get(tabId);
+            tabViewers.delete(tabId);
+            const viewer = kept ?? viewerCreate();
+            tabViewers.set(tabId, viewer);
+            // The tab on screen asks with every render, so it is never the one let go.
+            for (const [staleId, stale] of tabViewers) {
+                if (tabViewers.size <= TAB_VIEWERS_KEPT) break;
+                tabViewers.delete(staleId);
+                stale[Symbol.dispose]();
+            }
+            return viewer;
         },
         titles() {
             return (titles ??= inert(
@@ -411,8 +420,8 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
             panel?.[Symbol.dispose]();
             search?.[Symbol.dispose]();
             viewer?.[Symbol.dispose]();
-            panelViewer?.[Symbol.dispose]();
-            tabViewer?.[Symbol.dispose]();
+            for (const viewer of tabViewers.values()) viewer[Symbol.dispose]();
+            tabViewers.clear();
             titles?.[Symbol.dispose]();
             inline?.[Symbol.dispose]();
             people?.[Symbol.dispose]();

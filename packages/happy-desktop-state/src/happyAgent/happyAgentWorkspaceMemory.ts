@@ -53,6 +53,13 @@ export interface HappyAgentPanelBrowserMemory {
     readonly artifactId?: HappyAgentArtifactId;
 }
 
+/** One artifact a group was reading, and the version it was on. */
+export interface HappyAgentPanelArtifactMemory {
+    readonly artifactId: HappyAgentArtifactId;
+    /** The version it was held on; absent, it follows the latest. */
+    readonly version?: number;
+}
+
 /**
  * Which of a panel's views was on screen. A terminal is deliberately not one of
  * them: it is a live process, and there is nothing to reattach to once the
@@ -61,7 +68,9 @@ export interface HappyAgentPanelBrowserMemory {
 export type HappyAgentPanelViewMemory =
     | { readonly type: "files" }
     /** The browser tab at this index in `browsers`. */
-    | { readonly type: "browser"; readonly index: number };
+    | { readonly type: "browser"; readonly index: number }
+    /** The panel's artifact tab, which `artifactView` names. */
+    | { readonly type: "artifact" };
 
 /**
  * How one group's panel was arranged: whether it was showing at all, how wide,
@@ -73,6 +82,10 @@ export interface HappyAgentPanelMemory {
     readonly active: HappyAgentPanelViewMemory;
     /** Pages the group's browser visited, most recent first. */
     readonly recent?: readonly HappyAgentBrowserRecent[];
+    /** What the panel's artifact tab was showing, when it was open. */
+    readonly artifactView?: HappyAgentPanelArtifactMemory;
+    /** Artifacts the reader moved into the main content, as tabs of their own, in strip order. */
+    readonly artifactTabs?: readonly HappyAgentPanelArtifactMemory[];
 }
 
 /**
@@ -322,8 +335,22 @@ function panelParse(value: unknown): HappyAgentPanelMemory | undefined {
                 : {}),
         });
     }
+    const artifactView = panelArtifactParse(record.artifactView);
+    const artifactTabs = (Array.isArray(record.artifactTabs) ? record.artifactTabs : []).flatMap(
+        (entry) => {
+            const artifact = panelArtifactParse(entry);
+            return artifact ? [artifact] : [];
+        },
+    );
     const active: HappyAgentPanelViewMemory =
-        activeIndex === undefined ? { type: "files" } : { type: "browser", index: activeIndex };
+        activeIndex !== undefined
+            ? { type: "browser", index: activeIndex }
+            : artifactView !== undefined &&
+                typeof stored === "object" &&
+                stored !== null &&
+                (stored as Record<string, unknown>).type === "artifact"
+              ? { type: "artifact" }
+              : { type: "files" };
     const recent = (Array.isArray(record.recent) ? record.recent : []).flatMap(
         (entry): HappyAgentBrowserRecent[] => {
             if (typeof entry !== "object" || entry === null) return [];
@@ -339,8 +366,24 @@ function panelParse(value: unknown): HappyAgentPanelMemory | undefined {
         browsers,
         active,
         ...(recent.length === 0 ? {} : { recent }),
+        ...(artifactView === undefined ? {} : { artifactView }),
+        ...(artifactTabs.length === 0 ? {} : { artifactTabs }),
     };
     return panelMemoryEmpty(panel) ? undefined : panel;
+}
+
+function panelArtifactParse(value: unknown): HappyAgentPanelArtifactMemory | undefined {
+    if (typeof value !== "object" || value === null) return undefined;
+    const record = value as Record<string, unknown>;
+    if (typeof record.artifactId !== "string" || record.artifactId.length === 0) return undefined;
+    const version =
+        typeof record.version === "number" && Number.isInteger(record.version) && record.version > 0
+            ? record.version
+            : undefined;
+    return {
+        artifactId: record.artifactId as HappyAgentArtifactId,
+        ...(version === undefined ? {} : { version }),
+    };
 }
 
 /**
@@ -348,7 +391,13 @@ function panelParse(value: unknown): HappyAgentPanelMemory | undefined {
  * every group anyone ever opened would only grow the document.
  */
 function panelMemoryEmpty(panel: HappyAgentPanelMemory): boolean {
-    return !panel.open && panel.browsers.length === 0 && !panel.recent?.length;
+    return (
+        !panel.open &&
+        panel.browsers.length === 0 &&
+        !panel.recent?.length &&
+        panel.artifactView === undefined &&
+        !panel.artifactTabs?.length
+    );
 }
 
 function groupParse(value: unknown): HappyAgentGroupTabMemory | undefined {

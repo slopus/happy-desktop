@@ -125,6 +125,7 @@ import type {
     HappyAgentPanelStore,
     HappyAgentPanelTabId,
     HappyAgentPanelTabSnapshot,
+    HappyAgentBrowsersLiveStore,
     HappyAgentBrowserNetworkId,
     HappyAgentPanelChatStore,
     HappyAgentPermissionMode,
@@ -7344,18 +7345,17 @@ function HappyAgentArtifactPanelViewerSurface(props: {
     onLiveOpen?: ArtifactLiveTabOpen;
     places: HappyAgentArtifactPlaces;
     view: HappyAgentPanelArtifactView;
+    /**
+     * The group's own viewer, which `HappyAgentPanelToolViews` opens on the
+     * tab's artifact, so a group's artifact tab shown again finds what it read.
+     */
+    viewerId: string;
 }) {
     const genUiViewerHost = useGenUiViewerHost();
-    const store = props.artifacts.panelViewer();
+    const store = props.artifacts.tabViewer(props.viewerId);
     const peopleStore = props.artifacts.people();
     const people = useSyncExternalStore(peopleStore.subscribe, peopleStore.get, peopleStore.get);
-    const { artifactId, version } = props.view;
-    // The panel decides which artifact this viewer holds for as long as the
-    // tab shows it; closing the tab lets the viewer drop everything read.
-    useDisposableLease(`${artifactId}@${String(version ?? "latest")}`, () => {
-        store.artifactOpen(artifactId, version);
-        return { [Symbol.dispose]: () => store.artifactOpen(undefined) };
-    });
+    const { artifactId } = props.view;
     const viewer = useSyncExternalStore(store.subscribe, store.get, store.get);
     const shown = viewer.artifactId === artifactId ? viewer : VIEWER_OPENING;
     // Beside a chat, typing stays the chat's.
@@ -7406,9 +7406,13 @@ function HappyAgentArtifactPanelViewerSurface(props: {
 
 /**
  * An artifact the reader moved out of the side panel, as a tab of the main
- * content: the same viewer again, opened on the version it was on when it
- * moved. A tab is ended by its own close button and has no page behind it to
- * go back to, so the viewer offers no way back.
+ * content: the same viewer again, on the version it was on when it moved. A
+ * tab is ended by its own close button and has no page behind it to go back
+ * to, so the viewer offers no way back.
+ *
+ * The tab reads its own viewer, which `HappyAgentMainViews` opens on the
+ * tab's artifact before this is ever shown, so a tab kept out of sight and
+ * shown again finds what it read still there.
  */
 function HappyAgentArtifactTabSurface(props: {
     artifacts: HappyAgentArtifacts;
@@ -7420,16 +7424,10 @@ function HappyAgentArtifactTabSurface(props: {
     tab: Extract<HappyAgentPanelTabSnapshot, { kind: "artifact" }>;
 }) {
     const genUiViewerHost = useGenUiViewerHost();
-    const store = props.artifacts.tabViewer();
+    const store = props.artifacts.tabViewer(props.tab.id);
     const peopleStore = props.artifacts.people();
     const people = useSyncExternalStore(peopleStore.subscribe, peopleStore.get, peopleStore.get);
-    const { artifactId, version } = props.tab;
-    // The main content shows one tab at a time, so the tab on screen holds the
-    // shared viewer for as long as it is shown.
-    useDisposableLease(`${props.tab.id}:${artifactId}@${String(version ?? "latest")}`, () => {
-        store.artifactOpen(artifactId, version);
-        return { [Symbol.dispose]: () => store.artifactOpen(undefined) };
-    });
+    const { artifactId } = props.tab;
     const viewer = useSyncExternalStore(store.subscribe, store.get, store.get);
     const shown = viewer.artifactId === artifactId ? viewer : VIEWER_OPENING;
     // Beside a chat, typing stays the chat's.
@@ -8792,6 +8790,78 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             />
         );
 
+    // The tab the main content shows over the conversation, drawn among the
+    // kept views so it lives and is let go exactly as a conversation is.
+    const mainToolContext: HappyAgentToolBodyContext = {
+        previewContext: {
+            workspace: props.workspace,
+            platform: props.platform,
+            externalOpen: props.onExternalLinkOpen,
+        },
+        store: props.workspace.panel,
+        browsersLive: props.workspace.browsersLive,
+        browserConnectionId: props.browserConnectionId,
+        ...(props.browserContent ? { browserContent: props.browserContent } : {}),
+        ...(terminalHappyAgentAvailability === undefined
+            ? {}
+            : {
+                  happyAgentAvailability: terminalHappyAgentAvailability,
+                  happyAgentAvailabilityReason: availability.message,
+              }),
+    };
+    const mainToolView: HappyAgentMainToolView | undefined =
+        displayedMainTool === undefined
+            ? undefined
+            : displayedMainTool.kind !== "artifact"
+              ? {
+                    tab: displayedMainTool,
+                    content: happyAgentToolTabBody(displayedMainTool, mainToolContext),
+                }
+              : props.artifacts
+                ? {
+                      tab: displayedMainTool,
+                      artifacts: props.artifacts,
+                      content: (
+                          <HappyAgentArtifactTabSurface
+                              artifacts={props.artifacts}
+                              onLiveOpen={(artifactId, live, title) => {
+                                  // The page takes this tab's place, beside the chat.
+                                  if (
+                                      props.workspace.panel.artifactBrowserOpen(
+                                          artifactId,
+                                          live,
+                                          title,
+                                      )
+                                  )
+                                      props.workspace.panel.tabClose(displayedMainTool.id);
+                              }}
+                              {...(props.browserContent
+                                  ? {
+                                        artifactLive: artifactLiveRendererCreate(
+                                            props.browserContent,
+                                            props.browserConnectionId,
+                                        ),
+                                    }
+                                  : {})}
+                              entities={documentEntities}
+                              {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
+                              places={artifactPlaces}
+                              tab={displayedMainTool}
+                          />
+                      ),
+                  }
+                : {
+                      tab: displayedMainTool,
+                      content: (
+                          <EmptyState
+                              description="This Happy Agent does not keep artifacts."
+                              icon="package"
+                              size="panel"
+                              title="No artifacts"
+                          />
+                      ),
+                  };
+
     // Devices reach a workspace on another machine, so only a connection the
     // host can bridge offers them, and only for the workspace that is open.
     const deviceBridgeSupport = props.workspace.deviceBridgeSupport();
@@ -8832,6 +8902,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     // own — the reader's choice to have it open is untouched here.
                     panel.open && !checkoutClosed ? (
                         <HappyAgentPanelBody
+                            workspace={props.workspace}
+                            {...(openGroup ? { groupId: openGroup.id } : {})}
                             previewContext={{
                                 workspace: props.workspace,
                                 platform: props.platform,
@@ -8994,12 +9066,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                             onViewTransfer={(viewId) => {
                                 if (viewId === "artifact") {
                                     const view = panel.artifactView;
-                                    if (!view || !props.artifacts) return;
+                                    if (!view || !props.artifacts || !openGroup) return;
                                     props.workspace.artifactPlacementUpdate(
                                         viewId,
                                         "main",
                                         artifactVersionOnScreen(
-                                            props.artifacts.panelViewer(),
+                                            props.artifacts.tabViewer(
+                                                panelArtifactViewId(openGroup.id),
+                                            ),
                                             view.artifactId,
                                             view.version,
                                         ),
@@ -9259,7 +9333,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                             "panel",
                                             props.artifacts
                                                 ? artifactVersionOnScreen(
-                                                      props.artifacts.tabViewer(),
+                                                      props.artifacts.tabViewer(tabId),
                                                       artifact.artifactId,
                                                       artifact.version,
                                                   )
@@ -9414,12 +9488,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                   })()
                                                 : undefined
                                         }
-                                        // Every page moved to this side stays
-                                        // mounted whichever tab is on screen, and so
-                                        // do the conversations left most recently.
+                                        // The conversations and tabs left most
+                                        // recently stay mounted whichever is on
+                                        // screen, under one lifetime.
                                         persistent={
                                             <>
-                                                <HappyAgentConversationViews
+                                                <HappyAgentMainViews
+                                                    {...(mainToolView === undefined
+                                                        ? {}
+                                                        : { tool: mainToolView })}
                                                     open={
                                                         openConversationView &&
                                                         props.chatId !== undefined
@@ -9444,41 +9521,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                     }
                                                     shown={mainConversationDisplayed}
                                                     workspace={props.workspace}
-                                                />
-                                                <HappyAgentToolBodies
-                                                    previewContext={{
-                                                        workspace: props.workspace,
-                                                        platform: props.platform,
-                                                        externalOpen: props.onExternalLinkOpen,
-                                                    }}
-                                                    activeId={workspace.displayedMainViewId}
-                                                    {...(props.artifacts
-                                                        ? {
-                                                              artifacts: {
-                                                                  artifacts: props.artifacts,
-                                                                  places: artifactPlaces,
-                                                                  ...(props.artifactPage
-                                                                      ? { page: props.artifactPage }
-                                                                      : {}),
-                                                                  entities: documentEntities,
-                                                              },
-                                                          }
-                                                        : {})}
-                                                    browserConnectionId={props.browserConnectionId}
-                                                    {...(props.browserContent
-                                                        ? { browserContent: props.browserContent }
-                                                        : {})}
-                                                    store={props.workspace.panel}
-                                                    tabs={mainTools}
-                                                    {...(terminalHappyAgentAvailability ===
-                                                    undefined
-                                                        ? {}
-                                                        : {
-                                                              happyAgentAvailability:
-                                                                  terminalHappyAgentAvailability,
-                                                              happyAgentAvailabilityReason:
-                                                                  availability.message,
-                                                          })}
                                                 />
                                             </>
                                         }
@@ -10489,27 +10531,30 @@ function HappyAgentConversationBody(props: {
 }
 
 /**
- * The open conversation and the ones the workspace keeps behind it, each in a
- * view of its own that stays mounted out of sight. Going back to a kept
- * conversation shows the view already built for it — its transcript, where it
- * was scrolled to, its open rows — and draws it once from the conversation as
- * it is now, instead of building the whole thing again.
+ * The open conversation, the artifact tab the main content shows, and the
+ * ones the workspace keeps behind them, each in a view of its own that stays
+ * mounted out of sight. Going back to a kept conversation or artifact shows
+ * the view already built for it — its transcript or page, where it was
+ * scrolled to, its open rows — and draws it once from what it shows as it is
+ * now, instead of building the whole thing again. Conversations and artifacts
+ * are kept and let go together, under one budget.
  *
- * Only the open conversation is given content. A kept one stays exactly as it
+ * Only the view on screen is given content. A kept one stays exactly as it
  * was drawn when it was left and does no work while out of sight, however much
- * it streams; so does the open one while a file or tool covers it.
+ * it streams; so does the open conversation while a file or tool covers it.
  */
-function HappyAgentConversationViews(props: {
+function HappyAgentMainViews(props: {
     /**
      * The conversation the address names, drawn by the surface with everything
      * it knows. Not `ready` until its transcript is read: while it is being
      * acquired, or stands in for one being read back. A switch to it keeps the
-     * conversation left on screen meanwhile, rather than a pane with no
-     * transcript in it.
+     * view left on screen meanwhile, rather than a pane with no transcript in it.
      */
     open: { readonly id: string; readonly content: ReactNode; readonly ready: boolean } | undefined;
     /** Whether the main pane shows the open conversation rather than a file or tool over it. */
     shown: boolean;
+    /** The tab the main pane shows over the conversation, drawn by its body. */
+    tool?: HappyAgentMainToolView;
     workspace: HappyAgentWorkspaceStore;
 }) {
     const { workspace } = props;
@@ -10521,24 +10566,92 @@ function HappyAgentConversationViews(props: {
     // Stable for the workspace's lifetime: each view's frame is keyed on it, and
     // a new identity would re-measure the view on screen on every render.
     const viewHide = useCallback(
-        (id: string, elements: number) =>
-            workspace.conversationViewSizeUpdate(id as HappyAgentSessionId, elements),
+        (id: string, elements: number) => {
+            if (workspace.panel.tabFind(id as HappyAgentPanelTabId) !== undefined)
+                workspace.tabViewSizeUpdate(id as HappyAgentPanelTabId, elements);
+            else workspace.conversationViewSizeUpdate(id as HappyAgentSessionId, elements);
+        },
         [workspace],
+    );
+    const tool = props.tool;
+    const artifactTab = tool?.tab.kind === "artifact" ? tool.tab : undefined;
+    // Only an artifact has anything to read before its first frame: a page
+    // draws in its own guest, and a terminal or chat from its live store.
+    const toolReady = useArtifactViewerReady(
+        artifactTab && tool?.artifacts ? tool.artifacts.tabViewer(artifactTab.id) : undefined,
+        artifactTab?.artifactId,
+        artifactTab?.version,
     );
     const views = [
         ...(props.open ? [props.open] : []),
+        ...(tool ? [{ id: tool.tab.id, content: tool.content, ready: toolReady }] : []),
         ...kept.conversationIds
             .filter((conversationId) => conversationId !== props.open?.id)
             .map((conversationId) => ({ id: conversationId })),
+        ...kept.mainTabIds
+            .filter((tabId) => tabId !== tool?.tab.id)
+            .map((tabId) => ({ id: tabId })),
     ];
+    const activeId = tool ? tool.tab.id : props.shown && props.open ? props.open.id : undefined;
     return (
         <RetainedViews
-            {...(props.shown && props.open ? { activeId: props.open.id } : {})}
+            {...(activeId === undefined ? {} : { activeId })}
             onViewHide={viewHide}
             views={views}
         />
     );
 }
+
+/** A tab the main content shows over the conversation, with what draws it. */
+type HappyAgentMainToolView = {
+    readonly tab: HappyAgentPanelTabSnapshot;
+    readonly content: ReactNode;
+    /** Where an artifact tab reads its artifact from, for its first frame. */
+    readonly artifacts?: HappyAgentArtifacts;
+};
+
+/**
+ * Opens an artifact tab's own viewer on what the tab names, from outside the
+ * tab's view, so it reads the artifact while a switch still holds the view
+ * being left; and says whether the tab's first frame is ready to be shown.
+ * A viewer is opened again only when the tab names something else, so one
+ * already on its artifact keeps the version the reader picked there. Without
+ * a viewer there is nothing to wait for.
+ */
+function useArtifactViewerReady(
+    viewer: HappyAgentArtifactViewerStore | undefined,
+    artifactId: HappyAgentArtifactId | undefined,
+    version: number | undefined,
+): boolean {
+    const named =
+        artifactId === undefined ? undefined : `${artifactId}@${String(version ?? "latest")}`;
+    useDisposableLease(viewer && named !== undefined ? named : undefined, () => {
+        if (viewer && artifactId !== undefined && artifactViewersOpened.get(viewer) !== named) {
+            artifactViewersOpened.set(viewer, named);
+            viewer.artifactOpen(artifactId, version);
+        }
+        return ARTIFACT_VIEWER_OPENED;
+    });
+    const viewed = useSyncExternalStore(
+        viewer?.subscribe ?? artifactViewerSubscribeNoop,
+        viewer?.get ?? artifactViewerNone,
+        viewer?.get ?? artifactViewerNone,
+    );
+    return (
+        viewer === undefined ||
+        (viewed !== undefined &&
+            viewed.artifactId === artifactId &&
+            viewed.artifact.type !== "loading" &&
+            (viewed.artifact.type !== "ready" || viewed.content.type !== "loading"))
+    );
+}
+
+/** What each tab viewer was last opened on, so showing its tab again does not open it anew. */
+const artifactViewersOpened = new WeakMap<HappyAgentArtifactViewerStore, string | undefined>();
+/** What opening a tab's viewer leaves to undo: nothing, since the viewer is the tab's. */
+const ARTIFACT_VIEWER_OPENED: Disposable = { [Symbol.dispose]: () => undefined };
+const artifactViewerSubscribeNoop = () => () => undefined;
+const artifactViewerNone = () => undefined;
 
 /** How many of a chat's artifacts the Activity tab lists before its history. */
 const FLOATY_ARTIFACTS = 4;
@@ -12455,6 +12568,10 @@ function HappyAgentDevicesSurface(props: { store: HappyAgentDeviceBridgesStore }
 
 function HappyAgentPanelBody(props: {
     previewContext: ConversationPreviewContext;
+    /** The workspace whose views the panel's tabs live and are let go with. */
+    workspace: HappyAgentWorkspaceStore;
+    /** The group whose panel this is, whose artifact tab reads its own viewer. */
+    groupId?: HappyAgentGroupId;
     activity?: HappyAgentConversationSnapshot;
     /** The repositories the open chat's agent checked out, listed in the Activity tab. */
     repositories?: readonly HappyAgentActivityRepository[];
@@ -12836,50 +12953,98 @@ function HappyAgentPanelBody(props: {
                     }
                     transferTargets={PANEL_TRANSFER_TARGETS}
                 >
-                    <HappyAgentToolBodies
-                        previewContext={props.previewContext}
+                    <HappyAgentPanelToolViews
                         activeId={props.panel.activeViewId}
-                        browserStart={(tabId) => ({
-                            tools: [
-                                ...(props.canStartBrowser &&
-                                props.panel.terminalRefusal === undefined
-                                    ? [
-                                          {
-                                              id: "terminal",
-                                              icon: "terminal",
-                                              label: "Terminal",
-                                              onSelect: () => props.store.terminalAdd(tabId),
-                                          } satisfies BrowserStartTool,
-                                      ]
-                                    : []),
-                                ...(props.onArtifactNew
-                                    ? [
-                                          {
-                                              id: "artifact",
-                                              icon: "package",
-                                              label: "New artifact",
-                                              onSelect: () => props.onArtifactNew?.(tabId),
-                                          } satisfies BrowserStartTool,
-                                      ]
-                                    : []),
-                            ],
-                            recent: props.panel.browserRecent,
-                        })}
-                        browserConnectionId={props.browserConnectionId}
-                        {...(props.browserContent ? { browserContent: props.browserContent } : {})}
-                        store={props.store}
+                        {...(props.artifacts && props.panel.artifactView && props.groupId
+                            ? {
+                                  artifact: {
+                                      groupId: props.groupId,
+                                      view: props.panel.artifactView,
+                                      artifacts: props.artifacts.artifacts,
+                                      content: (
+                                          <HappyAgentArtifactPanelViewerSurface
+                                              artifacts={props.artifacts.artifacts}
+                                              onLiveOpen={(artifactId, live, title) => {
+                                                  // The page takes the artifact tab's place.
+                                                  if (
+                                                      props.store.artifactBrowserOpen(
+                                                          artifactId,
+                                                          live,
+                                                          title,
+                                                      )
+                                                  )
+                                                      props.store.artifactViewClose();
+                                              }}
+                                              {...(props.browserContent
+                                                  ? {
+                                                        artifactLive: artifactLiveRendererCreate(
+                                                            props.browserContent,
+                                                            props.browserConnectionId,
+                                                        ),
+                                                    }
+                                                  : {})}
+                                              {...(props.artifacts.entities
+                                                  ? { entities: props.artifacts.entities }
+                                                  : {})}
+                                              {...(props.artifacts.page
+                                                  ? { artifactPage: props.artifacts.page }
+                                                  : {})}
+                                              places={props.artifacts.places}
+                                              view={props.panel.artifactView}
+                                              viewerId={panelArtifactViewId(props.groupId)}
+                                          />
+                                      ),
+                                  },
+                              }
+                            : {})}
+                        context={{
+                            previewContext: props.previewContext,
+                            store: props.store,
+                            browsersLive: props.workspace.browsersLive,
+                            browserConnectionId: props.browserConnectionId,
+                            ...(props.browserContent
+                                ? { browserContent: props.browserContent }
+                                : {}),
+                            browserStart: (tabId) => ({
+                                tools: [
+                                    ...(props.canStartBrowser &&
+                                    props.panel.terminalRefusal === undefined
+                                        ? [
+                                              {
+                                                  id: "terminal",
+                                                  icon: "terminal",
+                                                  label: "Terminal",
+                                                  onSelect: () => props.store.terminalAdd(tabId),
+                                              } satisfies BrowserStartTool,
+                                          ]
+                                        : []),
+                                    ...(props.onArtifactNew
+                                        ? [
+                                              {
+                                                  id: "artifact",
+                                                  icon: "package",
+                                                  label: "New artifact",
+                                                  onSelect: () => props.onArtifactNew?.(tabId),
+                                              } satisfies BrowserStartTool,
+                                          ]
+                                        : []),
+                                ],
+                                recent: props.panel.browserRecent,
+                            }),
+                            ...(props.happyAgentAvailability === undefined
+                                ? {}
+                                : {
+                                      happyAgentAvailability: props.happyAgentAvailability,
+                                      ...(props.happyAgentAvailabilityReason === undefined
+                                          ? {}
+                                          : {
+                                                happyAgentAvailabilityReason:
+                                                    props.happyAgentAvailabilityReason,
+                                            }),
+                                  }),
+                        }}
                         tabs={panelTools}
-                        {...(props.happyAgentAvailability === undefined
-                            ? {}
-                            : {
-                                  happyAgentAvailability: props.happyAgentAvailability,
-                                  ...(props.happyAgentAvailabilityReason === undefined
-                                      ? {}
-                                      : {
-                                            happyAgentAvailabilityReason:
-                                                props.happyAgentAvailabilityReason,
-                                        }),
-                              })}
+                        workspace={props.workspace}
                     />
                     {props.panel.activeViewId === "files" ? (
                         <FileBrowser
@@ -12990,32 +13155,7 @@ function HappyAgentPanelBody(props: {
                             />
                         )
                     ) : props.panel.activeViewId === "artifact" ? (
-                        props.artifacts && props.panel.artifactView ? (
-                            <HappyAgentArtifactPanelViewerSurface
-                                artifacts={props.artifacts.artifacts}
-                                onLiveOpen={(artifactId, live, title) => {
-                                    // The page takes the artifact tab's place.
-                                    if (props.store.artifactBrowserOpen(artifactId, live, title))
-                                        props.store.artifactViewClose();
-                                }}
-                                {...(props.browserContent
-                                    ? {
-                                          artifactLive: artifactLiveRendererCreate(
-                                              props.browserContent,
-                                              props.browserConnectionId,
-                                          ),
-                                      }
-                                    : {})}
-                                {...(props.artifacts.entities
-                                    ? { entities: props.artifacts.entities }
-                                    : {})}
-                                {...(props.artifacts.page
-                                    ? { artifactPage: props.artifacts.page }
-                                    : {})}
-                                places={props.artifacts.places}
-                                view={props.panel.artifactView}
-                            />
-                        ) : (
+                        props.artifacts && props.panel.artifactView ? null : (
                             <EmptyState
                                 description="The artifact this conversation pointed at is no longer open."
                                 icon="package"
@@ -13220,184 +13360,238 @@ const happyAgentPanelChatNone: HappyAgentPanelChatStore = {
     turnTracesSeen: () => undefined,
 };
 
-function HappyAgentToolBodies(props: {
-    previewContext: ConversationPreviewContext;
-    tabs: readonly HappyAgentPanelTabSnapshot[];
-    activeId: string | undefined;
-    store: HappyAgentPanelStore;
-    /** Where an artifact tab is read from; only the main content holds one. */
-    artifacts?: {
-        readonly artifacts: HappyAgentArtifacts;
-        readonly places: HappyAgentArtifactPlaces;
-        readonly page?: HtmlPreviewRenderer;
-        /** Reads and opens the `happy://` links to Happy entities a document carries. */
-        readonly entities?: MessageReferences;
-    };
-    browserContent?: BrowserContentRenderer;
-    browserConnectionId: string | null;
+/** What a tab's body needs besides the tab, the same in either strip. */
+type HappyAgentToolBodyContext = {
+    readonly previewContext: ConversationPreviewContext;
+    readonly store: HappyAgentPanelStore;
+    /**
+     * The pages kept live, which owns every guest: a page let go with the
+     * workspace's other views is closed, and opens again where it was.
+     */
+    readonly browsersLive: HappyAgentBrowsersLiveStore;
+    readonly browserContent?: BrowserContentRenderer;
+    readonly browserConnectionId: string | null;
     /** What a page that has not been anywhere offers instead of itself. */
-    browserStart?: (tabId: HappyAgentPanelTabId) => BrowserPanelProps["start"];
+    readonly browserStart?: (tabId: HappyAgentPanelTabId) => BrowserPanelProps["start"];
     /** Owning Happy Agent availability applied to retained terminal tabs. */
-    happyAgentAvailability?: "reconnecting" | "unavailable";
-    happyAgentAvailabilityReason?: string;
+    readonly happyAgentAvailability?: "reconnecting" | "unavailable";
+    readonly happyAgentAvailabilityReason?: string;
+};
+
+/**
+ * One tab's body: its page, its terminal, or the chat it reads. An artifact
+ * tab is drawn by the main content itself, which reads its artifact for it.
+ */
+function happyAgentToolTabBody(
+    tab: HappyAgentPanelTabSnapshot,
+    context: HappyAgentToolBodyContext,
+): ReactNode {
+    if (tab.kind === "browser")
+        return (
+            <BrowserPanel
+                active
+                initialUrl={tab.url}
+                // A reopened page is a new page, on the address the
+                // tab last committed, with a guest of its own.
+                key={`${tab.id}:${String(tab.reopenings)}`}
+                {...(tab.closed === undefined ? {} : { closed: browserClosureOf(tab.closed) })}
+                onLocationChange={(url) => context.store.browserUpdate(tab.id, { url })}
+                onTitleChange={(title) => context.store.browserUpdate(tab.id, { title })}
+                {...(tab.artifactId === undefined ? {} : { inspectable: true })}
+                {...(context.browserStart ? { start: context.browserStart(tab.id) } : {})}
+                {...(context.happyAgentAvailability === undefined
+                    ? {}
+                    : {
+                          unavailable:
+                              context.happyAgentAvailabilityReason ??
+                              "This Happy Agent is reconnecting. Browser navigation is paused.",
+                      })}
+                renderContent={
+                    context.browserContent
+                        ? (browserProps) =>
+                              tab.artifactId !== undefined && tab.networkId !== undefined
+                                  ? // A live artifact's page: only its own
+                                    // restricted proxy, in its own profile,
+                                    // on the network it was made on. A page
+                                    // it opens is not given a workspace tab.
+                                    context.browserContent!({
+                                        ...browserProps,
+                                        retention: { id: tab.id, owner: context.browsersLive },
+                                        browserRefused: (refusal) =>
+                                            context.store.browserTunnelRefused(tab.id, refusal),
+                                        target: {
+                                            connectionId: context.browserConnectionId,
+                                            artifactId: tab.artifactId,
+                                            networkId: tab.networkId,
+                                            recovery: {
+                                                workspaceId: tab.workspaceId,
+                                                agentId: tab.agentId,
+                                            },
+                                        },
+                                    })
+                                  : context.browserContent!({
+                                        ...browserProps,
+                                        retention: { id: tab.id, owner: context.browsersLive },
+                                        target: {
+                                            connectionId: context.browserConnectionId,
+                                            workspaceId: tab.workspaceId,
+                                            agentId: tab.agentId,
+                                            ...(tab.networkId === undefined
+                                                ? {}
+                                                : { networkId: tab.networkId }),
+                                        },
+                                        browserRefused: (refusal) =>
+                                            context.store.browserTunnelRefused(tab.id, refusal),
+                                        browserNetworkResolved: (networkId) =>
+                                            context.store.browserNetworkBind(
+                                                tab.id,
+                                                networkId as HappyAgentBrowserNetworkId,
+                                            ),
+                                        // A page's popup opens beside it, on
+                                        // its own agent and network.
+                                        browserPopupRequested: (url) => {
+                                            const networkId = context.store
+                                                .get()
+                                                .browserTabs.find(
+                                                    (browser) => browser.id === tab.id,
+                                                )?.networkId;
+                                            if (networkId === undefined) return;
+                                            context.store.browserPopupAdd(
+                                                url,
+                                                tab.workspaceId,
+                                                tab.agentId,
+                                                networkId,
+                                            );
+                                        },
+                                    })
+                        : undefined
+                }
+            />
+        );
+    if (tab.kind === "chat")
+        return (
+            <HappyAgentPanelChatSurface
+                previewContext={context.previewContext}
+                store={context.store}
+                tabId={tab.id}
+            />
+        );
+    if (tab.kind === "terminal")
+        return (
+            <HappyAgentTerminalTab
+                store={context.store}
+                tabId={tab.id}
+                {...(context.happyAgentAvailability === undefined
+                    ? {}
+                    : {
+                          happyAgentAvailability: context.happyAgentAvailability,
+                          ...(context.happyAgentAvailabilityReason === undefined
+                              ? {}
+                              : {
+                                    happyAgentAvailabilityReason:
+                                        context.happyAgentAvailabilityReason,
+                                }),
+                      })}
+            />
+        );
+    return null;
+}
+
+/**
+ * The side panel's tabs, each in a view of its own, living and let go with
+ * the workspace's other views: the one in front is drawn, and the ones kept
+ * behind it stay as they were left until they are shown again or let go.
+ */
+function HappyAgentPanelToolViews(props: {
+    /** The panel's tabs of the open group. */
+    tabs: readonly HappyAgentPanelTabSnapshot[];
+    /** The panel's selection; a tab among `tabs`, or a view that is not one. */
+    activeId: string;
+    /**
+     * The group's artifact tab, while it is open: one per group, read through
+     * that group's own viewer, so it lives and is let go like the tabs.
+     */
+    artifact?: {
+        readonly groupId: HappyAgentGroupId;
+        readonly view: HappyAgentPanelArtifactView;
+        readonly artifacts: HappyAgentArtifacts;
+        readonly content: ReactNode;
+    };
+    context: HappyAgentToolBodyContext;
+    workspace: HappyAgentWorkspaceStore;
 }) {
+    const { workspace } = props;
+    const kept = useSyncExternalStore(
+        reactFrameSubscribe(workspace.conversationsRetained),
+        workspace.conversationsRetained.get,
+        workspace.conversationsRetained.get,
+    );
+    // Stable for the workspace's lifetime, for the same reason as the main content's.
+    const viewHide = useCallback(
+        (id: string, elements: number) => {
+            const groupId = panelArtifactViewGroups.get(id);
+            if (groupId !== undefined) workspace.panelArtifactViewSizeUpdate(groupId, elements);
+            else workspace.tabViewSizeUpdate(id as HappyAgentPanelTabId, elements);
+        },
+        [workspace],
+    );
+    const artifact = props.artifact;
+    const artifactShown = artifact !== undefined && props.activeId === "artifact";
+    const artifactReady = useArtifactViewerReady(
+        artifactShown
+            ? artifact.artifacts.tabViewer(panelArtifactViewId(artifact.groupId))
+            : undefined,
+        artifact?.view.artifactId,
+        artifact?.view.version,
+    );
     const active = props.tabs.find((tab) => tab.id === props.activeId);
+    const views = [
+        ...(artifactShown
+            ? [
+                  {
+                      id: panelArtifactViewId(artifact.groupId),
+                      content: artifact.content,
+                      ready: artifactReady,
+                  },
+              ]
+            : []),
+        ...kept.panelArtifactGroupIds
+            .filter((groupId) => !artifactShown || groupId !== artifact.groupId)
+            .map((groupId) => ({ id: panelArtifactViewId(groupId) })),
+        ...(active
+            ? [{ id: active.id, content: happyAgentToolTabBody(active, props.context) }]
+            : []),
+        ...kept.panelTabIds
+            .filter((tabId) => tabId !== active?.id)
+            .map((tabId) => {
+                const tab = props.tabs.find((candidate) => candidate.id === tabId);
+                // A kept view first drawn out of sight is drawn from this once.
+                return tab
+                    ? { id: tabId, content: happyAgentToolTabBody(tab, props.context) }
+                    : { id: tabId };
+            }),
+    ];
+    const activeId = artifactShown ? panelArtifactViewId(artifact.groupId) : active?.id;
     return (
-        <>
-            {props.tabs
-                .filter((tab) => tab.kind === "browser")
-                .map((tab) => (
-                    <BrowserPanel
-                        active={props.activeId === tab.id}
-                        initialUrl={tab.url}
-                        // A reopened page is a new page, on the address the
-                        // tab last committed, with a guest of its own.
-                        key={`${tab.id}:${String(tab.reopenings)}`}
-                        {...(tab.closed === undefined
-                            ? {}
-                            : { closed: browserClosureOf(tab.closed) })}
-                        onLocationChange={(url) => props.store.browserUpdate(tab.id, { url })}
-                        onTitleChange={(title) => props.store.browserUpdate(tab.id, { title })}
-                        {...(tab.artifactId === undefined ? {} : { inspectable: true })}
-                        {...(props.browserStart ? { start: props.browserStart(tab.id) } : {})}
-                        {...(props.happyAgentAvailability === undefined
-                            ? {}
-                            : {
-                                  unavailable:
-                                      props.happyAgentAvailabilityReason ??
-                                      "This Happy Agent is reconnecting. Browser navigation is paused.",
-                              })}
-                        renderContent={
-                            props.browserContent
-                                ? (browserProps) =>
-                                      tab.artifactId !== undefined && tab.networkId !== undefined
-                                          ? // A live artifact's page: only its own
-                                            // restricted proxy, in its own profile,
-                                            // on the network it was made on. A page
-                                            // it opens is not given a workspace tab.
-                                            props.browserContent!({
-                                                ...browserProps,
-                                                retention: { id: tab.id, owner: props.store },
-                                                browserRefused: (refusal) =>
-                                                    props.store.browserTunnelRefused(
-                                                        tab.id,
-                                                        refusal,
-                                                    ),
-                                                target: {
-                                                    connectionId: props.browserConnectionId,
-                                                    artifactId: tab.artifactId,
-                                                    networkId: tab.networkId,
-                                                    recovery: {
-                                                        workspaceId: tab.workspaceId,
-                                                        agentId: tab.agentId,
-                                                    },
-                                                },
-                                            })
-                                          : props.browserContent!({
-                                                ...browserProps,
-                                                retention: { id: tab.id, owner: props.store },
-                                                target: {
-                                                    connectionId: props.browserConnectionId,
-                                                    workspaceId: tab.workspaceId,
-                                                    agentId: tab.agentId,
-                                                    ...(tab.networkId === undefined
-                                                        ? {}
-                                                        : { networkId: tab.networkId }),
-                                                },
-                                                browserRefused: (refusal) =>
-                                                    props.store.browserTunnelRefused(
-                                                        tab.id,
-                                                        refusal,
-                                                    ),
-                                                browserNetworkResolved: (networkId) =>
-                                                    props.store.browserNetworkBind(
-                                                        tab.id,
-                                                        networkId as HappyAgentBrowserNetworkId,
-                                                    ),
-                                                // A page's popup opens beside it, on
-                                                // its own agent and network.
-                                                browserPopupRequested: (url) => {
-                                                    const networkId = props.store
-                                                        .get()
-                                                        .browserTabs.find(
-                                                            (browser) => browser.id === tab.id,
-                                                        )?.networkId;
-                                                    if (networkId === undefined) return;
-                                                    props.store.browserPopupAdd(
-                                                        url,
-                                                        tab.workspaceId,
-                                                        tab.agentId,
-                                                        networkId,
-                                                    );
-                                                },
-                                            })
-                                : undefined
-                        }
-                    />
-                ))}
-            {active?.kind === "artifact" ? (
-                props.artifacts ? (
-                    <HappyAgentArtifactTabSurface
-                        artifacts={props.artifacts.artifacts}
-                        onLiveOpen={(artifactId, live, title) => {
-                            // The page takes this tab's place, beside the chat.
-                            if (props.store.artifactBrowserOpen(artifactId, live, title))
-                                props.store.tabClose(active.id);
-                        }}
-                        {...(props.browserContent
-                            ? {
-                                  artifactLive: artifactLiveRendererCreate(
-                                      props.browserContent,
-                                      props.browserConnectionId,
-                                  ),
-                              }
-                            : {})}
-                        {...(props.artifacts.entities
-                            ? { entities: props.artifacts.entities }
-                            : {})}
-                        {...(props.artifacts.page ? { artifactPage: props.artifacts.page } : {})}
-                        key={active.id}
-                        places={props.artifacts.places}
-                        tab={active}
-                    />
-                ) : (
-                    <EmptyState
-                        description="This Happy Agent does not keep artifacts."
-                        icon="package"
-                        size="panel"
-                        title="No artifacts"
-                    />
-                )
-            ) : null}
-            {active?.kind === "chat" ? (
-                <HappyAgentPanelChatSurface
-                    key={active.id}
-                    previewContext={props.previewContext}
-                    store={props.store}
-                    tabId={active.id}
-                />
-            ) : null}
-            {active?.kind === "terminal" ? (
-                <HappyAgentTerminalTab
-                    key={active.id}
-                    store={props.store}
-                    tabId={active.id}
-                    {...(props.happyAgentAvailability === undefined
-                        ? {}
-                        : {
-                              happyAgentAvailability: props.happyAgentAvailability,
-                              ...(props.happyAgentAvailabilityReason === undefined
-                                  ? {}
-                                  : {
-                                        happyAgentAvailabilityReason:
-                                            props.happyAgentAvailabilityReason,
-                                    }),
-                          })}
-                />
-            ) : null}
-        </>
+        <RetainedViews
+            {...(activeId === undefined ? {} : { activeId })}
+            onViewHide={viewHide}
+            views={views}
+        />
     );
 }
+
+/**
+ * The view, and the viewer, of one group's side panel artifact tab. The tab
+ * has no id of its own — each group's panel has exactly one — so it is named
+ * by its group, as no tab or conversation can be.
+ */
+function panelArtifactViewId(groupId: HappyAgentGroupId): string {
+    const id = `panel-artifact:${groupId}`;
+    panelArtifactViewGroups.set(id, groupId);
+    return id;
+}
+const panelArtifactViewGroups = new Map<string, HappyAgentGroupId>();
 
 function HappyAgentTerminalTab(props: {
     store: HappyAgentPanelStore;

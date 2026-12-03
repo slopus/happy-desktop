@@ -1,13 +1,18 @@
-import type { HappyAgentSessionId } from "./happyAgentTypes.js";
+import type { HappyAgentPanelTabId } from "./happyAgentPanelStore.js";
+import type { HappyAgentGroupId, HappyAgentSessionId } from "./happyAgentTypes.js";
 
 /**
- * How many of the conversations the reader has just left a workspace keeps,
- * so a window can keep their views mounted and going back to one shows it at
- * once instead of building its transcript again. The most recently left are
- * kept while they fit both limits; the rest are let go, oldest first.
+ * How many of the views the reader has just left in the open project or
+ * worktree a workspace keeps — its conversations and every tab of either
+ * strip: artifacts, pages, terminals, and chats read beside — so a window can
+ * keep them mounted and switching among them shows each at once instead of
+ * building it again. The most recently left are kept while they fit both
+ * limits, whatever kind they are; the rest are let go, oldest first. Leaving
+ * the project or worktree lets all of its views go: only what is on screen
+ * stays mounted across groups.
  */
 export interface HappyAgentConversationRetention {
-    /** Conversations kept beside the one on screen. Zero keeps none. */
+    /** Views kept beside the one on screen. Zero keeps none. */
     readonly count: number;
     /**
      * What the kept conversations' views may hold together, in the unit the
@@ -18,16 +23,31 @@ export interface HappyAgentConversationRetention {
 }
 
 /**
- * The conversations a workspace keeps behind the open one. Only which ones:
- * a kept view shows its conversation as it was left, and is shown again from
- * the conversation as it is when it is opened.
+ * The views a workspace keeps behind the ones on screen. Only which ones: a
+ * kept view shows what it showed when it was left, and is shown again from
+ * what it reads as it is when it is opened. Conversations and tabs share one
+ * budget, so each is let go alongside the others. A page let go is closed,
+ * and opens again where it was when it is next shown.
  */
 export interface HappyAgentRetainedConversationsSnapshot {
     /** The most recently left first. Never the conversation that is open. */
     readonly conversationIds: readonly HappyAgentSessionId[];
+    /**
+     * Tabs drawn in the main content, the most recently left first. Never the
+     * one on screen; a closed tab is let go.
+     */
+    readonly mainTabIds: readonly HappyAgentPanelTabId[];
+    /** Tabs drawn in the side panel, the same way. */
+    readonly panelTabIds: readonly HappyAgentPanelTabId[];
+    /**
+     * Groups whose side panel artifact tab is kept, the most recently left
+     * first: each group's panel has one, which the next artifact opened there
+     * replaces. Let go once that tab is closed.
+     */
+    readonly panelArtifactGroupIds: readonly HappyAgentGroupId[];
 }
 
-/** Changes only when a conversation is kept or let go, never as one streams. */
+/** Changes only when a view is kept or let go, never as one streams. */
 export interface HappyAgentRetainedConversationsStore {
     get(): HappyAgentRetainedConversationsSnapshot;
     subscribe(listener: () => void): () => void;
@@ -42,6 +62,14 @@ export const HAPPY_AGENT_CONVERSATIONS_RETAINED_MAX = 7;
 /** Rendered elements kept views may hold together, per gigabyte the device reports. */
 const RETAINED_ELEMENTS_PER_GIGABYTE = 6_000;
 
+/**
+ * What one kept page weighs at least, in rendered elements. A page is a whole
+ * Chromium guest drawn outside the document, so the handful of elements its
+ * frame holds say nothing of what it costs; it is counted as a heavy
+ * transcript instead, and kept pages are let go before many light views.
+ */
+export const HAPPY_AGENT_RETAINED_PAGE_SIZE = 3_000;
+
 /** What a device that does not say how much memory it has is assumed to have. */
 const DEVICE_MEMORY_UNKNOWN_GIGABYTES = 4;
 
@@ -54,7 +82,12 @@ export const HAPPY_AGENT_CONVERSATION_RETENTION_NONE: HappyAgentConversationRete
     size: 0,
 };
 
-const RETAINED_NONE: HappyAgentRetainedConversationsSnapshot = { conversationIds: [] };
+const RETAINED_NONE: HappyAgentRetainedConversationsSnapshot = {
+    conversationIds: [],
+    mainTabIds: [],
+    panelTabIds: [],
+    panelArtifactGroupIds: [],
+};
 
 /** The kept conversations of a workspace that keeps none, for Blueprint and tests. */
 export const HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE: HappyAgentRetainedConversationsStore = {

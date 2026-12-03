@@ -55,6 +55,7 @@ import type {
 } from "./happyAgentClient.js";
 import type { HappyAgentRecentTabMemory } from "./happyAgentWorkspaceMemory.js";
 import {
+    HAPPY_AGENT_RETAINED_PAGE_SIZE,
     happyAgentConversationRetentionNormalize,
     type HappyAgentConversationRetention,
     type HappyAgentRetainedConversationsSnapshot,
@@ -98,7 +99,9 @@ import {
 } from "./happyAgentChangeTiersStore.js";
 import {
     happyAgentPanelStoreCreate,
+    type HappyAgentPanelSnapshot,
     type HappyAgentPanelStore,
+    type HappyAgentPanelTabId,
     type HappyAgentViewPlacement,
 } from "./happyAgentPanelStore.js";
 import {
@@ -1553,6 +1556,12 @@ export interface HappyAgentVoiceSession {
     [Symbol.dispose](): void;
 }
 
+/** The pages a window keeps live; see `HappyAgentWorkspaceStore.browsersLive`. */
+export interface HappyAgentBrowsersLiveStore {
+    get(): { readonly browserTabs: HappyAgentPanelSnapshot["browserTabs"] };
+    subscribe(listener: () => void): () => void;
+}
+
 export interface HappyAgentWorkspaceStore {
     get(): HappyAgentWorkspaceSnapshot;
     subscribe(listener: () => void): () => void;
@@ -1616,6 +1625,20 @@ export interface HappyAgentWorkspaceStore {
      * longer fit together are released, the least recently left first.
      */
     conversationViewSizeUpdate(conversationId: HappyAgentSessionId, size: number): void;
+    /**
+     * Reports how much one tab's view, in either strip, holds while it is out
+     * of sight, in the same unit. Tabs share the kept conversations' budget.
+     */
+    tabViewSizeUpdate(tabId: HappyAgentPanelTabId, size: number): void;
+    /** The same, for one group's side panel artifact tab. */
+    panelArtifactViewSizeUpdate(groupId: HappyAgentGroupId, size: number): void;
+    /**
+     * The pages a window keeps a live guest for: the ones on screen and the
+     * ones kept behind them. A page that leaves this list is closed, and opens
+     * again where it was when it is next shown, so pages live and are let go
+     * exactly as the workspace's other views are.
+     */
+    readonly browsersLive: HappyAgentBrowsersLiveStore;
     /**
      * The reader is likely to open this conversation next, such as by pointing at its row: load
      * it ahead so that opening it shows it at once. Only a hint; nothing visible changes.
@@ -2870,6 +2893,16 @@ export function happyAgentWorkspaceStoreCreate(
     let activeMainViewGroupId: HappyAgentGroupId | undefined;
     /** The addressed group's tab strip, in the order the reader arranged it. */
     let tabOrder: readonly string[] = [];
+    /**
+     * The main-content view each group was left showing over one of its
+     * conversations — a file, an artifact, a page, a terminal — so going back
+     * to that conversation in that group shows it again. A group left on its
+     * conversation has no entry.
+     */
+    const mainViewByGroup = new Map<
+        HappyAgentGroupId,
+        { readonly viewId: string; readonly conversationId: HappyAgentSessionId | undefined }
+    >();
     const fileLoadGenerations = new Map<string, number>();
     let filePresentationId = 0;
     const filePresentationIdNext = (): string =>
@@ -3345,6 +3378,7 @@ export function happyAgentWorkspaceStoreCreate(
     // changed, so `get()` stays referentially stable across no-op ticks.
     const recompute = (): void => {
         if (composing > 0) return;
+        retainedTabsFollow();
         const listSnapshot = list.get();
         groupResume = groupResumeCompute();
         const nextTabOrder = groupTabOrderCompute(addressedGroupId);
@@ -4989,38 +5023,246 @@ export function happyAgentWorkspaceStoreCreate(
      */
     const retention = happyAgentConversationRetentionNormalize(deps.conversationRetention);
     const retained = new Map<HappyAgentSessionId, HappyAgentConversationSnapshot>();
-    /** What each kept or open conversation's view holds, as its host last measured it. */
-    const viewSizes = new Map<HappyAgentSessionId, number>();
+    /**
+     * The tabs of either strip left most recently, of any group, oldest
+     * first. A kept tab holds nothing here: its view keeps what it drew, its
+     * terminal keeps running, and its artifact's own viewer keeps what it
+     * read. A page is the exception that proves it: let go, it is closed.
+     */
+    const retainedTabs = new Set<string>();
+    /**
+     * Every kept view, conversations and tabs alike, the least recently left
+     * first. They share one budget, so a heavy page lets an old transcript go
+     * and the other way round.
+     */
+    const retainedOrder = new Set<string>();
+    /** What each kept or shown view holds, as its host last measured it. */
+    const viewSizes = new Map<string, number>();
+    /**
+     * The tabs on screen: the main content's, and the open panel's — one of
+     * its tabs, or its artifact tab. Never kept.
+     */
+    let tabsOnScreen: ReadonlySet<string> = new Set();
     /** The open conversation's kept snapshot, standing in until its chat is read back. */
     let reopened: HappyAgentConversationSnapshot | undefined;
     const retainedListeners = new Set<() => void>();
-    let retainedSnapshot: HappyAgentRetainedConversationsSnapshot = { conversationIds: [] };
+    let retainedSnapshot: HappyAgentRetainedConversationsSnapshot = {
+        conversationIds: [],
+        mainTabIds: [],
+        panelTabIds: [],
+        panelArtifactGroupIds: [],
+    };
+    const browsersLiveListeners = new Set<() => void>();
+    let browsersLiveSnapshot: { readonly browserTabs: HappyAgentPanelSnapshot["browserTabs"] } = {
+        browserTabs: [],
+    };
+
+    /*
+     * A kept tab is named by its tab id, and a group's panel artifact tab —
+     * one per group, with no id of its own — by this key, which no tab id or
+     * session id can be.
+     */
+    const panelArtifactGroups = new Map<string, HappyAgentGroupId>();
+    const panelArtifactKey = (groupId: HappyAgentGroupId): string => {
+        const key = `panel-artifact:${groupId}`;
+        panelArtifactGroups.set(key, groupId);
+        return key;
+    };
+    const panelArtifactGroupOf = (key: string): HappyAgentGroupId | undefined =>
+        panelArtifactGroups.get(key);
+    /** Whether the tab a key names is still open. */
+    const tabKeyOpen = (key: string): boolean => {
+        const groupId = panelArtifactGroupOf(key);
+        return groupId === undefined
+            ? panel.tabFind(key as HappyAgentPanelTabId) !== undefined
+            : panel.artifactViewOf(groupId) !== undefined;
+    };
+
+    const idsSame = (left: readonly string[], right: readonly string[]): boolean =>
+        left.length === right.length && left.every((id, index) => id === right[index]);
+
+    /**
+     * The pages a window keeps a live guest for: those on screen and those
+     * kept. Every other page is closed until it is shown again.
+     */
+    const browsersLivePublish = (): void => {
+        const all = panel.get().browserTabs;
+        const live = all.filter((tab) => tabsOnScreen.has(tab.id) || retainedTabs.has(tab.id));
+        const before = browsersLiveSnapshot.browserTabs;
+        if (live.length === before.length && live.every((tab, index) => tab === before[index]))
+            return;
+        browsersLiveSnapshot = { browserTabs: live };
+        for (const listener of browsersLiveListeners) listener();
+    };
 
     const retainedPublish = (): void => {
         const conversationIds = [...retained.keys()].reverse();
+        const mainTabIds: HappyAgentPanelTabId[] = [];
+        const panelTabIds: HappyAgentPanelTabId[] = [];
+        const panelArtifactGroupIds: HappyAgentGroupId[] = [];
+        for (const key of [...retainedTabs].reverse()) {
+            const groupId = panelArtifactGroupOf(key);
+            if (groupId !== undefined) panelArtifactGroupIds.push(groupId);
+            else
+                (panel.tabFind(key as HappyAgentPanelTabId)?.tab.placement === "main"
+                    ? mainTabIds
+                    : panelTabIds
+                ).push(key as HappyAgentPanelTabId);
+        }
+        browsersLivePublish();
         if (
-            conversationIds.length === retainedSnapshot.conversationIds.length &&
-            conversationIds.every((id, index) => id === retainedSnapshot.conversationIds[index])
+            idsSame(conversationIds, retainedSnapshot.conversationIds) &&
+            idsSame(mainTabIds, retainedSnapshot.mainTabIds) &&
+            idsSame(panelTabIds, retainedSnapshot.panelTabIds) &&
+            idsSame(panelArtifactGroupIds, retainedSnapshot.panelArtifactGroupIds)
         )
             return;
-        retainedSnapshot = { conversationIds };
+        retainedSnapshot = { conversationIds, mainTabIds, panelTabIds, panelArtifactGroupIds };
         for (const listener of retainedListeners) listener();
     };
 
-    const retainedRelease = (conversationId: HappyAgentSessionId): void => {
-        retained.delete(conversationId);
-        viewSizes.delete(conversationId);
+    /** Lets one kept view go, a conversation or a tab. */
+    const retainedRelease = (viewId: string): void => {
+        if (viewId !== openId) conversationGroups.delete(viewId);
+        retained.delete(viewId as HappyAgentSessionId);
+        retainedTabs.delete(viewId);
+        retainedOrder.delete(viewId);
+        viewSizes.delete(viewId);
+    };
+
+    /** Marks a view as the most recently left. */
+    const retainedOrderTouch = (viewId: string): void => {
+        retainedOrder.delete(viewId);
+        retainedOrder.add(viewId);
+    };
+
+    /** The group each open or kept conversation was read in, which is the group its view belongs to. */
+    const conversationGroups = new Map<string, HappyAgentGroupId>();
+
+    /** The group a kept or shown view belongs to. */
+    const viewGroupOf = (viewId: string): HappyAgentGroupId | undefined =>
+        panelArtifactGroupOf(viewId) ??
+        panel.tabFind(viewId as HappyAgentPanelTabId)?.groupId ??
+        conversationGroups.get(viewId);
+
+    /**
+     * Whether a view may be kept out of sight: only one of the group the
+     * reader is in. A group the reader has left keeps nothing mounted; only
+     * what is on screen is, and the budget is the open group's alone.
+     */
+    const viewKeepable = (viewId: string): boolean => {
+        const groupId = viewGroupOf(viewId);
+        return groupId === undefined || groupId === addressedGroupId;
     };
 
     /** Keeps the most recently left while they fit the count and the size; lets the rest go. */
     const retainedTrim = (): void => {
         let kept = 0;
         let size = 0;
-        for (const conversationId of [...retained.keys()].reverse()) {
-            size += viewSizes.get(conversationId) ?? 0;
-            if (kept < retention.count && size <= retention.size) kept += 1;
-            else retainedRelease(conversationId);
+        for (const viewId of [...retainedOrder].reverse()) {
+            size += viewSizes.get(viewId) ?? 0;
+            if (viewKeepable(viewId) && kept < retention.count && size <= retention.size) kept += 1;
+            else retainedRelease(viewId);
         }
+    };
+
+    /**
+     * The reader is leaving the group they are in: everything it kept out of
+     * sight is let go — its transcripts, its artifacts, its pages, which
+     * close — and what it shows now goes as it leaves the screen. Coming back
+     * reads it all again, each switch held for its first frame.
+     */
+    const viewsLeave = (): void => {
+        const groupId = addressedGroupId;
+        if (groupId === undefined) return;
+        let changed = false;
+        for (const viewId of [...retainedOrder])
+            if (viewGroupOf(viewId) === groupId) {
+                retainedRelease(viewId);
+                changed = true;
+            }
+        if (changed) retainedPublish();
+    };
+
+    /** What a tab's view weighs: a page never less than a heavy transcript. */
+    const tabViewSize = (key: string, measured: number): number =>
+        panel.tabFind(key as HappyAgentPanelTabId)?.tab.kind === "browser"
+            ? Math.max(measured, HAPPY_AGENT_RETAINED_PAGE_SIZE)
+            : measured;
+
+    /** The tabs on screen now: the one the main content shows, and the open panel's. */
+    const tabsShownFind = (): ReadonlySet<string> => {
+        const shown = new Set<string>();
+        const main =
+            displayedMainViewId === undefined
+                ? undefined
+                : panel.tabFind(displayedMainViewId as HappyAgentPanelTabId);
+        if (main?.tab.placement === "main") shown.add(main.tab.id);
+        const side = panel.get();
+        if (side.open) {
+            if (
+                side.activeViewId === "artifact" &&
+                side.artifactView !== undefined &&
+                addressedGroupId !== undefined
+            )
+                shown.add(panelArtifactKey(addressedGroupId));
+            const tab = side.tabs.find(
+                (candidate) =>
+                    candidate.id === side.activeViewId && candidate.placement === "panel",
+            );
+            if (tab) shown.add(tab.id);
+        }
+        return shown;
+    };
+
+    /**
+     * Follows the tabs of both strips into and out of the kept views: one
+     * leaving the screen is kept, one arriving is taken back, and one closed
+     * is let go. Runs with every recompute, after whatever moved them.
+     */
+    const retainedTabsFollow = (): void => {
+        let changed = false;
+        for (const key of retainedTabs)
+            if (!tabKeyOpen(key)) {
+                retainedRelease(key);
+                changed = true;
+            }
+        const shown = tabsShownFind();
+        let kept = false;
+        for (const key of tabsOnScreen) {
+            if (shown.has(key)) continue;
+            if (retention.count > 0 && tabKeyOpen(key) && viewKeepable(key)) {
+                retainedTabs.add(key);
+                retainedOrderTouch(key);
+                viewSizes.set(key, tabViewSize(key, viewSizes.get(key) ?? 0));
+                kept = true;
+            } else viewSizes.delete(key);
+            changed = true;
+        }
+        for (const key of shown)
+            if (retainedTabs.delete(key)) {
+                retainedOrder.delete(key);
+                changed = true;
+            }
+        if (!changed && [...shown].some((key) => !tabsOnScreen.has(key))) changed = true;
+        tabsOnScreen = shown;
+        if (kept) retainedTrim();
+        // A page's own changes — its address, its network — reach its guest
+        // through the live list even when nothing was kept or let go.
+        if (changed) retainedPublish();
+        else browsersLivePublish();
+    };
+
+    /** Records what one kept or shown tab's view holds, and lets go what no longer fits. */
+    const tabViewSizeRecord = (key: string, size: number): void => {
+        // A tab on screen is measured as it leaves, like a conversation.
+        if (!tabsOnScreen.has(key) && !retainedTabs.has(key)) return;
+        const measured = tabViewSize(key, Number.isFinite(size) ? Math.max(0, size) : 0);
+        if (viewSizes.get(key) === measured) return;
+        viewSizes.set(key, measured);
+        if (!retainedTabs.has(key)) return;
+        retainedTrim();
+        retainedPublish();
     };
 
     /**
@@ -5037,12 +5279,15 @@ export function happyAgentWorkspaceStoreCreate(
             retention.count === 0 ||
             left === undefined ||
             !left.ready ||
-            conversationSummaryFind(conversationId) === undefined
+            conversationSummaryFind(conversationId) === undefined ||
+            !viewKeepable(conversationId)
         ) {
             viewSizes.delete(conversationId);
+            conversationGroups.delete(conversationId);
             return;
         }
         retained.delete(conversationId);
+        retainedOrderTouch(conversationId);
         // Scroll reports deliberately do not republish the active snapshot.
         // Capture its latest position as it leaves, so a stand-in mounted
         // after its DOM was evicted restores the reader's last actual place.
@@ -5068,6 +5313,7 @@ export function happyAgentWorkspaceStoreCreate(
         const kept = retained.get(conversationId);
         if (!kept) return undefined;
         retained.delete(conversationId);
+        retainedOrder.delete(conversationId);
         retainedPublish();
         return conversationTracesFold(kept);
     };
@@ -5083,9 +5329,21 @@ export function happyAgentWorkspaceStoreCreate(
 
     const retainedClear = (): void => {
         retained.clear();
+        retainedTabs.clear();
+        retainedOrder.clear();
         viewSizes.clear();
         reopened = undefined;
         retainedPublish();
+    };
+
+    const browsersLive: HappyAgentBrowsersLiveStore = {
+        get: () => browsersLiveSnapshot,
+        subscribe(listener) {
+            browsersLiveListeners.add(listener);
+            return () => {
+                browsersLiveListeners.delete(listener);
+            };
+        },
     };
 
     const conversationsRetained: HappyAgentRetainedConversationsStore = {
@@ -5883,6 +6141,8 @@ export function happyAgentWorkspaceStoreCreate(
         // one being left is kept, which could otherwise push it out.
         reopened = conversationId === undefined ? undefined : retainedTake(conversationId);
         if (openId !== undefined) retainedAdd(openId);
+        if (conversationId !== undefined && addressedGroupId !== undefined)
+            conversationGroups.set(conversationId, addressedGroupId);
         openId = conversationId;
         releaseConversation();
         if (!conversationId) {
@@ -7795,6 +8055,67 @@ export function happyAgentWorkspaceStoreCreate(
         projectSettings = undefined;
     };
 
+    /** Whether `viewId` is a view the main content draws for `groupId`, file or tool. */
+    const mainViewOf = (
+        groupId: HappyAgentGroupId,
+        viewId: string,
+    ): { readonly kind: "file" } | { readonly kind: "tool" } | undefined => {
+        if (
+            fileTabs.some(
+                (tab) => tab.id === viewId && tab.groupId === groupId && tab.placement === "main",
+            )
+        )
+            return { kind: "file" };
+        const tool = panel.tabFind(viewId as HappyAgentPanelTabId);
+        return tool?.groupId === groupId && tool.tab.placement === "main"
+            ? { kind: "tool" }
+            : undefined;
+    };
+
+    /**
+     * Writes down what the addressed group's main content shows as the reader
+     * leaves the group: the view over its conversation, or nothing when the
+     * conversation itself was on screen.
+     */
+    const mainViewLeave = (): void => {
+        if (addressedGroupId === undefined) return;
+        viewsLeave();
+        if (activeMainViewId !== undefined && mainViewOf(addressedGroupId, activeMainViewId))
+            mainViewByGroup.set(addressedGroupId, {
+                viewId: activeMainViewId,
+                conversationId: openId,
+            });
+        else mainViewByGroup.delete(addressedGroupId);
+    };
+
+    /**
+     * Shows again the view `groupId` was left showing, when the reader comes
+     * back to the conversation it covered and the view is still open. Any
+     * other conversation of the group is a destination of its own and opens
+     * as itself.
+     */
+    const mainViewResume = (
+        groupId: HappyAgentGroupId,
+        conversationId: HappyAgentSessionId | undefined,
+    ): void => {
+        const left = mainViewByGroup.get(groupId);
+        mainViewByGroup.delete(groupId);
+        if (left === undefined || left.conversationId !== conversationId) return;
+        const view = mainViewOf(groupId, left.viewId);
+        if (view === undefined) return;
+        activeMainViewId = left.viewId;
+        if (view.kind === "file") {
+            activeMainViewGroupId = undefined;
+            // A file already read is on screen in this same action; one still
+            // being read keeps the conversation until its bytes arrive.
+            fileReadyDisplay(left.viewId);
+        } else {
+            activeMainViewGroupId = groupId;
+            displayedMainViewId = left.viewId;
+        }
+        groupTabRemember(groupId, left.viewId);
+    };
+
     /**
      * Puts the open conversation back on screen: no file tab, no tool tab.
      *
@@ -7984,10 +8305,16 @@ export function happyAgentWorkspaceStoreCreate(
             retainedTrim();
             retainedPublish();
         },
+        tabViewSizeUpdate: (tabId, size) => tabViewSizeRecord(tabId, size),
+        panelArtifactViewSizeUpdate: (groupId, size) =>
+            tabViewSizeRecord(panelArtifactKey(groupId), size),
+        browsersLive,
 
         conversationOpen: (conversationId, groupId) => {
             addressApply(groupId, conversationId);
-            if (groupId !== addressedGroupId) {
+            const groupChanged = groupId !== addressedGroupId;
+            if (groupChanged) {
+                mainViewLeave();
                 fileTreeExpansionLoad(groupId);
                 fileSearchReset();
                 fileReferenceReset();
@@ -8014,6 +8341,9 @@ export function happyAgentWorkspaceStoreCreate(
                 activeMainViewGroupId = undefined;
                 displayedMainViewId = undefined;
                 groupTabRemember(groupId, conversationId);
+                // Coming back to a group on the conversation it was left on
+                // shows what was over it then: every tab keeps its state.
+                if (groupChanged) mainViewResume(groupId, conversationId);
             }
             list.sessionRead(conversationId, conversationSummaryFind(conversationId)?.unread);
             openConversation(conversationId);
@@ -8021,6 +8351,7 @@ export function happyAgentWorkspaceStoreCreate(
         groupOpen: (groupId) => {
             addressApply(groupId, undefined);
             if (groupId !== addressedGroupId) {
+                mainViewLeave();
                 displayedMainViewId = undefined;
                 fileTreeExpansionLoad(groupId);
                 fileSearchReset();
@@ -8160,6 +8491,7 @@ export function happyAgentWorkspaceStoreCreate(
         },
         conversationClose: () => {
             addressApply(undefined, undefined);
+            mainViewLeave();
             releaseGroup();
             // Addressing the Happy Agent's list addresses no group.
             fileCommentsSwitch(addressedGroupId, undefined);
