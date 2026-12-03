@@ -452,9 +452,163 @@ export function AgentActivityRowPage() {
                     />
                 </div>
             </Specimen>
+            <Specimen
+                detail="What one agent handed another, as both transcripts show it: the call that started a subtask (a click opens it), a follow-up it sent, and the reply and final report that came back; then the subtask's own transcript, starting from the task it was given · each summary line is one line, its whole text on hover · Show full message opens the message under its summary"
+                label="Delegation briefs"
+                number="07"
+                stage="surface"
+            >
+                <div
+                    data-screen="delegation-briefs"
+                    style={{ display: "flex", flexDirection: "column", gap: "0px", width: "720px" }}
+                >
+                    <AgentActivityRow
+                        activity={{ kind: "tool", tool: DELEGATION_SPAWN }}
+                        motion="calm"
+                        references={DELEGATION_REFERENCES}
+                        singleLine
+                    />
+                    <AgentActivityRow
+                        activity={{ kind: "tool", tool: DELEGATION_FOLLOW_UP }}
+                        motion="calm"
+                        references={DELEGATION_REFERENCES}
+                        singleLine
+                    />
+                    <AgentActivityRow
+                        activity={{
+                            kind: "agentMessage",
+                            agentId: DELEGATION_CHILD,
+                            agentName: "Header & sidebar UI redesign",
+                            agentFace: { kind: "placeholder", seed: DELEGATION_CHILD },
+                            explanation:
+                                "Asks whether the feed should group messages by sender before it builds the list.",
+                            text: "Before I build the activity list: should messages from the same sender be grouped under one header, or listed one by one? Grouping saves space but hides the order between senders.",
+                        }}
+                        references={DELEGATION_REFERENCES}
+                    />
+                    <AgentActivityRow
+                        activity={{
+                            kind: "agentMessage",
+                            agentId: DELEGATION_CHILD,
+                            agentName: "Header & sidebar UI redesign",
+                            agentFace: { kind: "placeholder", seed: DELEGATION_CHILD },
+                            explanation:
+                                "Header and sidebar redesigned on happy/ui-header; typecheck and build pass. Two follow-ups are open.",
+                            text: DELEGATION_REPORT,
+                        }}
+                        references={DELEGATION_REFERENCES}
+                    />
+                </div>
+                <div
+                    data-screen="delegation-child"
+                    style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "0px",
+                        marginTop: "32px",
+                        width: "720px",
+                    }}
+                >
+                    <AgentActivityRow
+                        activity={{
+                            kind: "agentMessage",
+                            agentId: DELEGATION_PARENT,
+                            agentName: "Happy",
+                            agentFace: { kind: "placeholder", seed: DELEGATION_PARENT },
+                            explanation: DELEGATION_STEPS,
+                            text: DELEGATION_BRIEF,
+                        }}
+                        references={DELEGATION_REFERENCES}
+                    />
+                    <AgentActivityRow
+                        activity={{
+                            kind: "tool",
+                            tool: {
+                                toolCallId: "child-ask",
+                                toolName: "send_agent_message",
+                                arguments: {},
+                                status: "success",
+                                failed: false,
+                                brief: {
+                                    summary:
+                                        "Asks whether the feed should group messages by sender before it builds the list.",
+                                    text: "Before I build the activity list: should messages from the same sender be grouped under one header, or listed one by one?",
+                                    toAgentId: DELEGATION_PARENT,
+                                },
+                            },
+                        }}
+                        motion="calm"
+                        references={DELEGATION_REFERENCES}
+                        singleLine
+                    />
+                    <AgentActivityRow
+                        activity={{
+                            kind: "agentMessage",
+                            agentId: DELEGATION_PARENT,
+                            agentName: "Happy",
+                            agentFace: { kind: "placeholder", seed: DELEGATION_PARENT },
+                            explanation: "Yes, group by sender and keep the newest first.",
+                            text: "Yes, group by sender and keep the newest first. Collapse a group after five messages.",
+                        }}
+                        references={DELEGATION_REFERENCES}
+                    />
+                </div>
+            </Specimen>
         </ComponentPage>
     );
 }
+
+const DELEGATION_PARENT = "gmx6sbwnm220hu0ph5bn947s";
+const DELEGATION_CHILD = "v2eibi1k9zgwde56wwuhrbku";
+const DELEGATION_NAMES: Readonly<Record<string, string>> = {
+    [DELEGATION_PARENT]: "Happy",
+    [DELEGATION_CHILD]: "Header & sidebar UI redesign",
+};
+/** Both agents open, each by its name. */
+const DELEGATION_REFERENCES: MessageReferences = {
+    view: (reference) => ({
+        type: "link",
+        label: (reference.kind === "agent" && DELEGATION_NAMES[reference.id]) || "",
+        busy: false,
+    }),
+    open: () => undefined,
+};
+const DELEGATION_STEPS =
+    "- Move the pin and feed controls into the header\n- Rebuild the sidebar activity section\n- Push happy/ui-header and report what changed";
+const DELEGATION_BRIEF =
+    "Redesign the conversation header and the sidebar's activity section.\n\n1. Move the pin and feed toggles from the sidebar into the header, right of the title.\n2. Rebuild the sidebar activity section as one list of agent messages, newest first.\n3. Keep every row on the existing activity row rhythm.\n\nPush your branch happy/ui-header and report what changed and what you verified.";
+const DELEGATION_REPORT =
+    "Header and sidebar redesigned on happy/ui-header; typecheck and build pass. Two follow-ups are open.\n\n- The pin and feed toggles sit right of the title.\n- The activity list groups messages by sender, newest first.\n\nOpen: the empty state needs copy, and the list is not virtualized yet.";
+const DELEGATION_SPAWN: ConversationToolCall = {
+    toolCallId: "delegation-spawn",
+    toolName: "create_subtask",
+    arguments: {},
+    status: "success",
+    failed: false,
+    summary: "Header & sidebar UI redesign",
+    summaryKind: "subject",
+    presentation: {
+        type: "agentSpawn",
+        agentId: DELEGATION_CHILD,
+        agent: {
+            name: "Header & sidebar UI redesign",
+            face: { kind: "placeholder", seed: DELEGATION_CHILD },
+        },
+    },
+    brief: { summary: DELEGATION_STEPS, text: DELEGATION_BRIEF },
+};
+const DELEGATION_FOLLOW_UP: ConversationToolCall = {
+    toolCallId: "delegation-follow-up",
+    toolName: "send_agent_message",
+    arguments: {},
+    status: "success",
+    failed: false,
+    brief: {
+        summary: "Use the existing Icon set, not new SVGs; skip the empty state for now.",
+        text: "Use the existing Icon set for the header toggles, not new SVGs. Skip the empty state for now; we will write its copy separately.",
+        toAgentId: DELEGATION_CHILD,
+    },
+};
 
 /** A bot's own picture, small and plain, as a bot's row would carry it. */
 const BOT_PICTURE = `data:image/svg+xml,${encodeURIComponent(

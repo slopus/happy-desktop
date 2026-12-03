@@ -11,7 +11,6 @@ import type {
     ConversationToolCall,
     HappyReference,
 } from "happy-desktop-state";
-import { happyReferencePlaceholder } from "happy-desktop-state";
 import { compactCount, changeCountLabel } from "./countText";
 import { ArrivingText } from "./ArrivingText";
 import { Avatar } from "./Avatar";
@@ -33,6 +32,8 @@ import { Spinner } from "./Spinner";
 import { toolCallStillGlyph } from "./toolCallStillGlyph";
 import { useFileRevealMenu } from "./FileRevealMenu";
 import { toolCheckoutFailureLines } from "./toolCheckoutFailures";
+import { agentBriefLines } from "./agentBrief";
+import { agentIdSegments, agentIdsNamed } from "./agentIdNames";
 import { TypedText } from "./TypedText";
 import { Ionicon, Octicon } from "./vectorIcons/VectorIcon";
 
@@ -988,7 +989,9 @@ function AgentToolActivity(props: {
            model it runs on. */
         verb = spawned.name;
         named = true;
-        primaryText = [summary, presentation.model?.name].filter(Boolean).join(" · ");
+        primaryText = [summary === spawned.name ? undefined : summary, presentation.model?.name]
+            .filter(Boolean)
+            .join(" · ");
     } else if (presentation?.type === "agentSpawn") {
         verb = toolVerb(tool.toolName, tool.failed ? "failed" : tool.status, presentation);
         primaryText =
@@ -1106,6 +1109,16 @@ function AgentToolActivity(props: {
         verb = action.verb;
         primaryText = action.subject;
     } else if (focused && presentation?.type !== "fileDiff") verb = toolVerbFocused(verb);
+    /* A message whose summary is shown beneath it says on its line whom it
+       went to, rather than the summary's first words. */
+    const brief = tool.brief;
+    if (brief !== undefined && presentation === undefined && !tool.failed) {
+        verb = "Message";
+        primaryText =
+            brief.toAgentId === undefined
+                ? ""
+                : `to ${agentIdsNamed(brief.toAgentId, props.references)}`;
+    }
     /* A line that arrives brings its verb, its subject, and what an edit
        changed in as one run: each starts where the one before it ends. */
     const verbArriving = motion === "arriving" ? { lead: 0 } : undefined;
@@ -1432,6 +1445,16 @@ function AgentToolActivity(props: {
                 )}
             </div>
 
+            {brief === undefined || tool.failed ? null : (
+                <AgentBrief
+                    expanded={expanded}
+                    onExpandedChange={setExpanded}
+                    references={props.references}
+                    summary={brief.summary}
+                    text={brief.text}
+                />
+            )}
+
             {/* Each on one line, so the transcript can size the row from its count. */}
             {checkoutFailures.map((failure, index) => (
                 <ChildRow key={index} oneLine={failure} tone="error">
@@ -1739,6 +1762,60 @@ function AgentReasoningActivity(props: {
 }
 
 /**
+ * What one agent handed another, for people following the work: its summary,
+ * line by line, and the full message one click away beneath it. It starts on the column the row's verb starts on.
+ * `conversationRowHeight` lays out the same lines to size it.
+ */
+function AgentBrief(props: {
+    summary: string;
+    text: string;
+    expanded: boolean;
+    onExpandedChange: (expanded: boolean, disclosure: HTMLElement) => void;
+    references: MessageReferences | undefined;
+}) {
+    return (
+        <div className="happy-agent-activity__brief" data-happy-desktop-ui="agent-activity-brief">
+            {agentBriefLines(props.summary, props.references).map((line, index) => (
+                // The lines of one summary never move, so their order is their identity.
+                <span
+                    className="happy-agent-activity__brief-line"
+                    data-happy-desktop-ui="agent-activity-brief-line"
+                    key={index}
+                >
+                    {line}
+                </span>
+            ))}
+            <button
+                aria-expanded={props.expanded ? "true" : "false"}
+                className="happy-agent-activity__brief-toggle"
+                data-happy-desktop-ui="agent-activity-brief-toggle"
+                onClick={(event) => props.onExpandedChange(!props.expanded, event.currentTarget)}
+                type="button"
+            >
+                {props.expanded ? "Hide full message" : "Show full message"}
+                <Icon name={props.expanded ? "chevron-down" : "chevron-right"} size={12} />
+            </button>
+            {props.expanded ? (
+                <div
+                    className="happy-agent-activity__brief-body happy-agent-activity__message happy-message__body--markdown"
+                    data-happy-desktop-ui="agent-activity-brief-body"
+                >
+                    {renderMessageMarkdown(
+                        props.text,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        props.references,
+                    )}
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+/**
  * A message one agent sent another: who it came from on the row, and the
  * message itself behind it. The addressing envelope Happy Agent wrote for the
  * receiving model is part of the text and is shown with it rather than trimmed.
@@ -1764,14 +1841,18 @@ function AgentMessageActivity(props: {
         props.onExpandedChange,
     );
     const hasBody = props.text.trim().length > 0;
+    /* A summed-up message names its sender on its line and shows the summary
+       beneath it, with the whole message one click away there. */
+    const brief = props.explanation !== undefined && hasBody ? props.explanation : undefined;
     const verb =
-        props.explanation === undefined
+        props.explanation === undefined || brief !== undefined
             ? "Message"
             : // A line that names its sender already says who it is from, and an
               // agent's note to itself has no one else to name.
               props.self || props.explanation.includes(props.agentId)
               ? null
               : `${props.agentName ?? agentIdShort(props.agentId)} replied`;
+    const opens = hasBody && brief === undefined;
     return (
         <div
             className="happy-agent-activity"
@@ -1781,12 +1862,12 @@ function AgentMessageActivity(props: {
             data-happy-desktop-ui="agent-activity-message"
         >
             <button
-                aria-expanded={hasBody ? (expanded ? "true" : "false") : undefined}
+                aria-expanded={opens ? (expanded ? "true" : "false") : undefined}
                 className="happy-agent-activity__header"
                 data-happy-desktop-ui="agent-activity-header"
-                disabled={!hasBody}
+                disabled={!opens}
                 onClick={(event) => {
-                    if (!hasBody) return;
+                    if (!opens) return;
                     setExpanded(!expanded, event.currentTarget);
                 }}
                 title={props.agentName ?? props.agentId}
@@ -1814,7 +1895,7 @@ function AgentMessageActivity(props: {
                     className="happy-agent-activity__text"
                     data-happy-desktop-ui="agent-activity-text"
                 >
-                    {props.explanation === undefined ? (
+                    {props.explanation === undefined || brief !== undefined ? (
                         props.self ? (
                             "to itself"
                         ) : (
@@ -1827,14 +1908,23 @@ function AgentMessageActivity(props: {
                         />
                     )}
                 </ScrollingText>
-                {hasBody ? (
+                {opens ? (
                     <span aria-hidden="true" className="happy-agent-activity__chevron">
                         <Icon name={expanded ? "chevron-down" : "chevron-right"} size={14} />
                     </span>
                 ) : null}
                 <AgentActivityTime time={props.time} />
             </button>
-            {expanded && hasBody ? (
+            {brief === undefined ? null : (
+                <AgentBrief
+                    expanded={expanded}
+                    onExpandedChange={setExpanded}
+                    references={props.references}
+                    summary={brief}
+                    text={props.text}
+                />
+            )}
+            {expanded && opens ? (
                 <div
                     className="happy-agent-activity__body happy-agent-activity__message happy-message__body--markdown"
                     data-happy-desktop-ui="agent-activity-message-body"
@@ -1884,60 +1974,6 @@ function AgentMessageFace(props: { face: ConversationAgentFace }) {
  * whole id stays in the message, where the receiving model replies to it, and
  * on the row's tooltip.
  */
-/**
- * An agent ID as Happy Agent mints them: 24 lowercase letters and digits.
- * Agents name each other this way in the few words they say about a message.
- */
-const AGENT_ID = /\b[a-z0-9]{24}\b/g;
-
-/** An agent a line names, read as its name; `link` when the reader can open it. */
-type AgentIdSegment = { readonly id: string; readonly label: string; readonly link: boolean };
-
-/**
- * `text` with every agent it names by ID split out, so each reads as that
- * agent's name. An ID the window knows no name for stays as written.
- */
-function agentIdSegments(
-    text: string,
-    references: MessageReferences | undefined,
-): readonly (string | AgentIdSegment)[] {
-    if (references === undefined) return [text];
-    const segments: (string | AgentIdSegment)[] = [];
-    let cursor = 0;
-    for (const match of text.matchAll(AGENT_ID)) {
-        const id = match[0];
-        // A run of 24 digits is a number, whatever else it might name.
-        if (!/[a-z]/.test(id)) continue;
-        const reference: HappyReference = { kind: "agent", id };
-        const view = references.view(reference);
-        // A child the reader cannot open still has a name worth more than its
-        // ID; an agent the window cannot name keeps the ID that tells it apart.
-        if (
-            view.type !== "link" &&
-            (view.label === id ||
-                view.label.length === 0 ||
-                view.label === happyReferencePlaceholder(reference))
-        )
-            continue;
-        if (match.index > cursor) segments.push(text.slice(cursor, match.index));
-        segments.push({ id, label: view.label, link: view.type === "link" });
-        cursor = match.index + id.length;
-    }
-    if (cursor === 0) return [text];
-    if (cursor < text.length) segments.push(text.slice(cursor));
-    return segments;
-}
-
-/** `text` with the agents it names by ID read as their names, for a row that shows only text. */
-function agentIdsNamed(text: string, references: MessageReferences | undefined): string {
-    const segments = agentIdSegments(text, references);
-    return segments.length === 1 && typeof segments[0] === "string"
-        ? segments[0]
-        : segments
-              .map((segment) => (typeof segment === "string" ? segment : segment.label))
-              .join("");
-}
-
 /**
  * The sender's few words on a message, each agent it names by ID shown as
  * that agent — underlined only under the pointer, because a column of these

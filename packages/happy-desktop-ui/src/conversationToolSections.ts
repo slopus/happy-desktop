@@ -46,7 +46,8 @@ const heldSections = new WeakMap<ConversationEntry, ConversationToolSection>();
 /**
  * Whether a call is one line and nothing else, and so can share a section. A call
  * that shows something under its line — files it presented, an artifact, a
- * page, a preview, a checkout's failure — keeps a row of its own.
+ * page, a preview, a checkout's failure, what it handed another agent — keeps
+ * a row of its own.
  */
 function toolSectionCall(
     entry: ConversationEntry | undefined,
@@ -60,6 +61,7 @@ function toolSectionCall(
         presentation !== "artifact" &&
         presentation !== "page" &&
         presentation !== "preview" &&
+        tool.brief === undefined &&
         toolCheckoutFailureLines(tool).length === 0
     );
 }
