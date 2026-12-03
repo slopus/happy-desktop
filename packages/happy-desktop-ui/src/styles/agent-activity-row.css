@@ -596,15 +596,16 @@
 }
 
 /*
- * What one agent handed another: its summary, line by line, then the toggle
- * for the whole message, on the column the row's verb starts on (the 14px glyph
- * and its 6px gap). `conversationRowHeight` lays out the same lines: 4px
- * above, 13/18 text, an 18px toggle, and the open message 4px under it.
+ * What one agent handed another: its short text, line by line, on the column
+ * the row's verb starts on (the 14px glyph and its 6px gap). When it was sent
+ * and "Show full message" overlay the end of its last line on hover, behind
+ * the same surface veil a focused row's time uses, so they take no line of
+ * their own and revealing them moves nothing. `conversationRowHeight` lays
+ * out the same lines: 4px above, 13/18 text, and the open message 4px under.
  */
 .happy-agent-activity__brief {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
     min-width: 0;
     padding-left: 20px;
     font-family: var(--happy-font-ui);
@@ -618,10 +619,50 @@
     margin-top: 4px;
 }
 
+.happy-agent-activity__brief-lines {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
 .happy-agent-activity__brief-line {
     max-width: 100%;
     white-space: normal;
     overflow-wrap: break-word;
+}
+
+.happy-agent-activity__brief-actions {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    height: 18px;
+    padding-left: 32px;
+    background: linear-gradient(90deg, transparent 0, var(--surface) 32px);
+    opacity: 0;
+    transition: opacity 100ms ease;
+}
+
+.happy-agent-activity-row:hover .happy-agent-activity__brief-actions,
+.happy-agent-activity-row:focus-within .happy-agent-activity__brief-actions,
+.happy-agent-activity__brief[data-expanded] .happy-agent-activity__brief-actions {
+    opacity: 1;
+}
+
+/* Its time sits in the group, not over the header as a focused row's does. */
+.happy-agent-activity-row[data-treatment]
+    .happy-agent-activity__brief-actions
+    .happy-agent-activity__time {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: 0;
+    background: none;
+    opacity: 1;
 }
 
 .happy-agent-activity__brief-toggle {
@@ -653,6 +694,5 @@
 }
 
 .happy-agent-activity__brief-body {
-    align-self: stretch;
     margin-top: 4px;
 }

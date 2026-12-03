@@ -1348,7 +1348,7 @@ function AgentToolActivity(props: {
                     <Icon name={expanded ? "chevron-down" : "chevron-right"} size={14} />
                 </span>
             ) : null}
-            <AgentActivityTime time={props.time} />
+            {brief === undefined || tool.failed ? <AgentActivityTime time={props.time} /> : null}
         </>
     );
 
@@ -1452,6 +1452,7 @@ function AgentToolActivity(props: {
                     references={props.references}
                     summary={brief.summary}
                     text={brief.text}
+                    time={props.time}
                 />
             )}
 
@@ -1762,9 +1763,12 @@ function AgentReasoningActivity(props: {
 }
 
 /**
- * What one agent handed another, for people following the work: its summary,
- * line by line, and the full message one click away beneath it. It starts on the column the row's verb starts on.
- * `conversationRowHeight` lays out the same lines to size it.
+ * What one agent handed another, for people following the work: its short
+ * text, line by line, on the column the row's verb starts on. Over the end of
+ * its last line, on hover, sit when it was sent and "Show full message", which
+ * opens the whole message beneath; they stay while it is open. They overlay
+ * the line rather than take one of their own, so revealing them moves nothing.
+ * `conversationRowHeight` lays out the same lines.
  */
 function AgentBrief(props: {
     summary: string;
@@ -1772,29 +1776,44 @@ function AgentBrief(props: {
     expanded: boolean;
     onExpandedChange: (expanded: boolean, disclosure: HTMLElement) => void;
     references: MessageReferences | undefined;
+    time: string | undefined;
 }) {
     return (
-        <div className="happy-agent-activity__brief" data-happy-desktop-ui="agent-activity-brief">
-            {agentBriefLines(props.summary, props.references).map((line, index) => (
-                // The lines of one summary never move, so their order is their identity.
+        <div
+            className="happy-agent-activity__brief"
+            data-expanded={props.expanded ? "" : undefined}
+            data-happy-desktop-ui="agent-activity-brief"
+        >
+            <div className="happy-agent-activity__brief-lines">
+                {agentBriefLines(props.summary, props.references).map((line, index) => (
+                    // The lines of one summary never move, so their order is their identity.
+                    <span
+                        className="happy-agent-activity__brief-line"
+                        data-happy-desktop-ui="agent-activity-brief-line"
+                        key={index}
+                    >
+                        {line}
+                    </span>
+                ))}
                 <span
-                    className="happy-agent-activity__brief-line"
-                    data-happy-desktop-ui="agent-activity-brief-line"
-                    key={index}
+                    className="happy-agent-activity__brief-actions"
+                    data-happy-desktop-ui="agent-activity-brief-actions"
                 >
-                    {line}
+                    <AgentActivityTime time={props.time} />
+                    <button
+                        aria-expanded={props.expanded ? "true" : "false"}
+                        className="happy-agent-activity__brief-toggle"
+                        data-happy-desktop-ui="agent-activity-brief-toggle"
+                        onClick={(event) =>
+                            props.onExpandedChange(!props.expanded, event.currentTarget)
+                        }
+                        type="button"
+                    >
+                        {props.expanded ? "Hide full message" : "Show full message"}
+                        <Icon name={props.expanded ? "chevron-down" : "chevron-right"} size={12} />
+                    </button>
                 </span>
-            ))}
-            <button
-                aria-expanded={props.expanded ? "true" : "false"}
-                className="happy-agent-activity__brief-toggle"
-                data-happy-desktop-ui="agent-activity-brief-toggle"
-                onClick={(event) => props.onExpandedChange(!props.expanded, event.currentTarget)}
-                type="button"
-            >
-                {props.expanded ? "Hide full message" : "Show full message"}
-                <Icon name={props.expanded ? "chevron-down" : "chevron-right"} size={12} />
-            </button>
+            </div>
             {props.expanded ? (
                 <div
                     className="happy-agent-activity__brief-body happy-agent-activity__message happy-message__body--markdown"
@@ -1913,7 +1932,7 @@ function AgentMessageActivity(props: {
                         <Icon name={expanded ? "chevron-down" : "chevron-right"} size={14} />
                     </span>
                 ) : null}
-                <AgentActivityTime time={props.time} />
+                {brief === undefined ? <AgentActivityTime time={props.time} /> : null}
             </button>
             {brief === undefined ? null : (
                 <AgentBrief
@@ -1922,6 +1941,7 @@ function AgentMessageActivity(props: {
                     references={props.references}
                     summary={brief}
                     text={props.text}
+                    time={props.time}
                 />
             )}
             {expanded && opens ? (

@@ -399,7 +399,7 @@ const ACTIVITY_HEIGHT = { tool: 32, labeled: 32, reasoning: 40, agentMessage: 32
 const REASONING_ACTIVITY_CHROME = 44;
 /** The same chrome on an agent message, which rests on the tighter tool rhythm. */
 const AGENT_MESSAGE_ACTIVITY_CHROME = 36;
-/** `.happy-agent-activity__brief`: 4px above it, 13/18 lines, an 18px toggle, 4px above the open message. */
+/** `.happy-agent-activity__brief`: 4px above it, 13/18 lines, 4px above the open message. */
 const BRIEF_GAP = 4;
 const BRIEF_LINE_HEIGHT = 18;
 /** The brief's inset: the row's 14px glyph and its 6px gap. */
@@ -599,8 +599,8 @@ function toolResultHeight(
 }
 
 /**
- * What one agent handed another, under its row's line: its summary's lines,
- * the toggle, and the whole message once it is open.
+ * What one agent handed another, under its row's line: its short text's lines
+ * (its time and toggle overlay the last), and the whole message once it is open.
  */
 function agentBriefHeight(
     summary: string,
@@ -618,7 +618,6 @@ function agentBriefHeight(
     return (
         BRIEF_GAP +
         lines +
-        BRIEF_LINE_HEIGHT +
         (expanded
             ? BRIEF_GAP +
               markdownBodyHeight(
