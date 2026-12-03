@@ -1664,6 +1664,19 @@ function windowSynchronize(snapshot: ReturnType<DesktopRuntime["get"]>): Browser
 }
 
 /*
+ * View reloads the focused native window, or Happy's tracked window if none
+ * has focus. An embedded page is never the target, even when it has focus.
+ */
+function windowReload(mode: "normal" | "ignoreCache"): void {
+    const window = BrowserWindow.getFocusedWindow() ?? windowLifecycle.get();
+    if (!window || window.isDestroyed()) return;
+    const contents = window.webContents;
+    if (contents.isDestroyed()) return;
+    if (mode === "ignoreCache") contents.reloadIgnoringCache();
+    else contents.reload();
+}
+
+/*
  * One zoom step, and the report that goes with it.
  *
  * The factor is read back after the level is set rather than predicted from it,
@@ -1702,8 +1715,12 @@ function developerToolsToggle(): void {
 const viewMenu: MenuItemConstructorOptions = {
     label: "View",
     submenu: [
-        { role: "reload" },
-        { role: "forceReload" },
+        { label: "Reload", accelerator: "CmdOrCtrl+R", click: () => windowReload("normal") },
+        {
+            label: "Force Reload",
+            accelerator: "CmdOrCtrl+Shift+R",
+            click: () => windowReload("ignoreCache"),
+        },
         {
             label: "Toggle Developer Tools",
             accelerator: process.platform === "darwin" ? "Alt+Command+I" : "Ctrl+Shift+I",
