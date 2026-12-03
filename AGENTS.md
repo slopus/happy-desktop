@@ -52,6 +52,13 @@ If so, it belongs in the agent's prompt, not the client. Layouts, section names,
 "X always sits at the top" are guidance the agent follows and the person can override; the client
 draws what the agent and the person decided.
 
+Agents link to settings pages as `happy://settings/<id>`, from prompts and tool
+descriptions in happy-cluster (`crates/hc-agent/src/instructions/`,
+`crates/hc-agent/src/tools/`). Before renaming or removing an entry of
+`HAPPY_AGENT_SETTINGS_CATEGORIES` or a link parser in
+`happy-desktop-state/src/happyAgent/`, search happy-cluster for the link and
+update it there too.
+
 ## Child processes
 
 No console window may ever be shown on Windows. Every child process launch in
