@@ -14,6 +14,7 @@ import { PoolDial } from "./PoolDial";
 import { ScrollArea } from "./Scrollbar";
 import { Tooltip } from "./Tooltip";
 import { UsageRing, usageRingTone } from "./UsageRing";
+import { usageWindowTone } from "./usageTone";
 import { Octicon } from "./vectorIcons/VectorIcon";
 
 export type ComposerModelEffort = {
@@ -109,17 +110,13 @@ export type ComposerModelAccount = {
     members?: readonly ComposerModelPoolMember[];
 };
 /**
- * A Happy Cloud provider's pool, as its header shows it: the burn rate on a
- * small dial, its number only once it is tight, and a warning only when the
- * pool is expected to run out.
+ * A Happy Cloud provider's pool, as its header shows it: what it has used on
+ * a small dial, and its number only once that is high.
  */
 export type ComposerModelServicePool = {
-    /** The burn rate: expected mean utilization over the next 7 days, 0–100. Null: not worked out yet. */
-    value: number | null;
-    status: "normal" | "warn" | "bad";
-    /** Whether no account will be able to take work at some point this week. */
-    availability: "normal" | "warn" | "bad";
-    /** Already worded: "Burn rate, next 7 days: 62%. Peaks 88% Thu." */
+    /** The pool's used share, 0–100: the plain mean of its accounts'. */
+    value: number;
+    /** Already worded: "Pool: 62% used · 5 hours 30% · Week 62%". */
     detail: string;
 };
 export type ComposerModelService = {
@@ -737,36 +734,23 @@ function UsageLine(props: { window: ComposerModelUsageWindow; primary?: boolean 
     );
 }
 
-/** A pool's burn rate beside its provider's name: always the dial, the number once it is tight. */
+/** A pool's used share beside its provider's name: always the dial, the number once it is high. */
 function HeaderPool(props: { pool: ComposerModelServicePool }) {
     const pool = props.pool;
+    const tone = usageWindowTone(pool.value);
     return (
         <span
             className="happy-composer-model-control__header-usage happy-composer-model-control__header-pool"
             data-happy-desktop-ui="composer-model-control-header-pool"
         >
             <Tooltip label={pool.detail} placement="bottom">
-                <span className="happy-composer-model-control__pool" data-status={pool.status}>
-                    {pool.availability === "normal" ? null : (
-                        <span
-                            className="happy-composer-model-control__pool-alert"
-                            data-happy-desktop-ui="composer-model-control-pool-alert"
-                            data-status={pool.availability}
-                        >
-                            <Icon name="alert" size={12} />
-                        </span>
-                    )}
-                    {pool.status === "normal" || pool.value === null ? null : (
+                <span className="happy-composer-model-control__pool" data-tone={tone}>
+                    {tone === "ample" ? null : (
                         <span className="happy-composer-model-control__usage-value">
                             {`${String(Math.round(pool.value))}%`}
                         </span>
                     )}
-                    <PoolDial
-                        label={pool.detail}
-                        size="inline"
-                        status={pool.status}
-                        {...(pool.value === null ? {} : { value: pool.value })}
-                    />
+                    <PoolDial label={pool.detail} size="inline" value={pool.value} />
                 </span>
             </Tooltip>
         </span>

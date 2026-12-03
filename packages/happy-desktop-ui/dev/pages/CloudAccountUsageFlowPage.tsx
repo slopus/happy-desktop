@@ -4,8 +4,6 @@ import {
     HappyAgentAiProviders,
     HappyAgentSettingsShell,
     happyAgentCloudPoolDetail,
-    happyAgentCloudPoolNow,
-    happyAgentCloudPoolSentence,
     type ComposerModelSelection,
     type ComposerModelService,
     type HappyAgentAiProviderBlock,
@@ -23,10 +21,9 @@ import {
     codexScenario,
     CODEX,
     evalsScenario,
-    NOW_MONDAY,
     openaiScenario,
     researchScenario,
-    scenarioSimulate,
+    scenarioOf,
     ZONE,
     type Scenario,
 } from "./cloudAccountUsageFixtures";
@@ -51,13 +48,11 @@ const categories: readonly HappyAgentSettingsCategory[] = [
     { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
 ];
 
-const codex = scenarioSimulate(codexScenario);
-const codexMonday = scenarioSimulate(codexScenario, NOW_MONDAY);
-const claude = scenarioSimulate(claudeScenario);
-const claudeLate = scenarioSimulate({ ...claudeScenario, computedAgo: 3 * 3_600_000, known: 2 });
-const research = scenarioSimulate(researchScenario);
-const evals = scenarioSimulate(evalsScenario);
-const openai = scenarioSimulate(openaiScenario);
+const codex = scenarioOf(codexScenario);
+const claude = scenarioOf(claudeScenario);
+const research = scenarioOf(researchScenario);
+const evals = scenarioOf(evalsScenario);
+const openai = scenarioOf(openaiScenario);
 const RESEARCH_TILE: IconTileProps = { icon: "spark", tone: "purple" };
 const EVALS_TILE: IconTileProps = { ionicon: "layers-outline", tone: "indigo" };
 
@@ -93,7 +88,6 @@ function blockOf(
         zone: ZONE,
         pool: scenario.pool,
         accounts: scenario.accounts,
-        history: scenario.history,
         ...(named ? { menu: RENAME_MENU, onMenuSelect: noop } : {}),
         accountMenu: () => ACCOUNT_MENU,
         onAccountMenuSelect: noop,
@@ -176,16 +170,7 @@ function Inference(props: {
 
 /** A pool as the picker's header and Inference's head read it. */
 function poolRow(id: string, name: string, tile: IconTileProps, scenario: Scenario) {
-    const pool = scenario.pool!;
-    return {
-        id,
-        name,
-        tile,
-        pool,
-        sentence: happyAgentCloudPoolSentence(pool, scenario.now, ZONE),
-        now: happyAgentCloudPoolNow(pool, scenario.now, ZONE),
-        detail: happyAgentCloudPoolDetail(pool, scenario.now, ZONE),
-    };
+    return { id, name, tile, pool: scenario.pool! };
 }
 
 const POOLS = [
@@ -198,11 +183,8 @@ const HEAD_POOLS: readonly HappyAgentAiProviderPool[] = POOLS.map((row) => ({
     id: row.id,
     name: row.name,
     tile: row.tile,
-    burn: row.pool.burn,
-    status: row.pool.status ?? "normal",
-    availability: row.pool.availability ?? "normal",
-    sentence: row.sentence,
-    detail: row.now,
+    utilization: row.pool.utilization,
+    detail: happyAgentCloudPoolDetail(row.pool),
 }));
 
 const MODELS = {
@@ -226,10 +208,8 @@ const PICKER_SERVICES: readonly ComposerModelService[] = POOLS.map((row) => ({
         { id: row.id, label: "Pool", default: true, models: MODELS[row.id as keyof typeof MODELS] },
     ],
     pool: {
-        value: row.pool.burn,
-        status: row.pool.status ?? "normal",
-        availability: row.pool.availability ?? "normal",
-        detail: row.detail,
+        value: row.pool.utilization,
+        detail: `Pool: ${String(Math.round(row.pool.utilization))}% used · ${happyAgentCloudPoolDetail(row.pool)}`,
     },
 }));
 
@@ -291,30 +271,29 @@ function Screens(props: {
 
 /**
  * Happy Cloud's pools of accounts: in Settings › Inference, each provider's
- * dial and chart, and a row per account counting down to its week's reset —
- * easing, tightening and running
- * out — an account's own chart, the frame just after Monday midnight, many
- * providers at once; then the same dial in the model picker and on Usage, and
- * Add provider as onboarding connects AI.
+ * total and its windows, and a row per account with what it has used — low,
+ * high and spent — an account's own windows opened, many providers at once;
+ * then the same dial in the model picker and on Usage, and Add provider as
+ * onboarding connects AI.
  */
 export function CloudAccountUsageFlowPage() {
     return (
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Happy Cloud providers and the accounts they pool. The dial is the burn rate: the forecast's mean over the next seven days, amber from 75%, red from 90%. The chart shows this week with the last three days of the one before and all of the next: used share, the forecast dashed after now, and the burn rate with its seven-day bracket. Each account's row counts down to its weekly reset in seven bars and says what it has used; it opens the account's own chart."
+            summary="Happy Cloud providers and the accounts they pool, every account counted the same. The dial is the pool's total: the plain mean of its active, metered accounts' used shares, amber from 75%, red from 90%. Beside it each window's mean share on a bar. Each account's row says what it has used on a bar and in numbers; it opens the account's own windows, each with when it resets."
             title="Cloud account usage"
             width={WINDOWS[0].width + 96}
         >
             <Screens
-                detail="Codex: worked hard into Tuesday, easier since, so its burn rate drifts down under what it uses now. Claude Code: worked steadily harder, its burn rate crossing 75% and its forecast saturating by the weekend"
+                detail="Codex: comfortably used. Claude Code: most accounts past three quarters of their week, so its total is amber"
                 label="Providers"
                 step="01-providers"
             >
                 {() => <Inference pools={HEAD_POOLS} providers={[codexBlock(), claudeBlock()]} />}
             </Screens>
             <Screens
-                detail="Research: every account spends a week's allowance in about a day and sits spent until its week starts over. Burn rate past 90%: red"
+                detail="Research: every account spent or nearly so, one resting until its week starts over. Total past 90%: red"
                 label="Running out"
                 step="02-running-out"
             >
@@ -328,26 +307,19 @@ export function CloudAccountUsageFlowPage() {
                 {() => <Inference providers={[codexBlock({ defaultExpanded: true })]} />}
             </Screens>
             <Screens
-                detail="ci@, opened: its plan, what one percent of its week is worth against a typical account, its windows, and its own 17-day chart"
-                label="An account with many resets"
+                detail="ci@, opened: its plan, and each window's bar with when it resets; its five hours are spent"
+                label="An account opened"
                 step="04-account-ci"
             >
                 {() => <Inference providers={[codexBlock({ defaultOpenAccountId: "codex-ci" })]} />}
             </Screens>
             <Screens
-                detail="Monday 12:20 AM: the frame has moved on a week. Last week's last three days, then twenty minutes observed and two weeks of forecast"
-                label="Monday, just rolled over"
-                step="05-monday"
-            >
-                {() => <Inference providers={[blockOf("codex", "Codex", CODEX, codexMonday)]} />}
-            </Screens>
-            <Screens
-                detail="Five providers: three pools, a named provider with one metered account and a key of another vendor, and a lone key — rows only, no dial or chart"
+                detail="Five providers: three pools, a named provider with one metered account and a key of another vendor, and a lone key — rows only, no total"
                 label="Five providers"
-                step="06-five-providers"
+                step="05-five-providers"
                 windows={[
-                    { width: 1280, height: 1720 },
-                    { width: 760, height: 1760 },
+                    { width: 1280, height: 1600 },
+                    { width: 760, height: 1640 },
                 ]}
             >
                 {() => (
@@ -364,60 +336,33 @@ export function CloudAccountUsageFlowPage() {
                 )}
             </Screens>
             <Screens
-                detail="The model picker's provider headers each carry their pool's dial; the number shows once it is tight, a warning only when the pool will run out. The tooltip says the burn rate and the peak"
+                detail="The model picker's provider headers each carry their pool's dial; the number shows once it is past 75%. The tooltip says the total and each window"
                 label="Model picker"
-                step="07-picker"
+                step="06-picker"
             >
                 {() => <Picker />}
             </Screens>
             <Screens
-                detail="Inference leads with every pool, two to a line: its dial, its sentence, what it uses now; then each provider's block"
+                detail="Inference leads with every pool, two to a line: its dial, what it has used, and each window; then each provider's block"
                 label="Pools at the head"
-                step="08-pools-head"
+                step="07-pools-head"
             >
                 {() => <Inference pools={HEAD_POOLS} providers={[researchBlock()]} />}
             </Screens>
             <Screens
                 detail="Add provider opens onboarding's own AI step in a dialog: the same rows, and each provider's own dialog from them"
                 label="Add provider"
-                step="09-add-provider"
+                step="08-add-provider"
             >
                 {() => <Inference connect={CONNECT} providers={[codexBlock(), claudeBlock()]} />}
             </Screens>
             <Screens
-                detail="A Max account, opened: about twenty Pro accounts' worth, estimated from its plan until its own use is measured, and what a weekly percent of its subscription costs"
-                label="What an account is worth"
-                step="10-account-worth"
+                detail="A Claude account, opened: its five hours, its week and its Fable week, each with when it resets"
+                label="Three windows"
+                step="09-account-windows"
             >
                 {() => (
                     <Inference providers={[claudeBlock({ defaultOpenAccountId: "claude-maya" })]} />
-                )}
-            </Screens>
-            <Screens
-                detail="The worker last came round three hours ago and knows the pace of only two of the pooled accounts: the dial steps back and one line under it says both"
-                label="Late, and partly known"
-                step="11-late-partial"
-            >
-                {() => (
-                    <Inference providers={[blockOf("claude", "Claude Code", CLAUDE, claudeLate)]} />
-                )}
-            </Screens>
-            <Screens
-                detail="A setup token, opened: the vendor names no plan, so the plan its use points to is said as predicted"
-                label="A predicted plan"
-                step="12-predicted-plan"
-            >
-                {() => (
-                    <Inference providers={[claudeBlock({ defaultOpenAccountId: "claude-ops" })]} />
-                )}
-            </Screens>
-            <Screens
-                detail="design@, opened: no plan was seeded for it, so its worth is measured against a typical account"
-                label="Worth against a typical account"
-                step="13-account-typical"
-            >
-                {() => (
-                    <Inference providers={[codexBlock({ defaultOpenAccountId: "codex-design" })]} />
                 )}
             </Screens>
         </ComponentPage>

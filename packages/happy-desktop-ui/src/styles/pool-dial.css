@@ -25,11 +25,11 @@
     stroke: var(--text);
 }
 
-.happy-pool-dial[data-status="warn"] .happy-pool-dial__fill {
+.happy-pool-dial[data-tone="warning"] .happy-pool-dial__fill {
     stroke: var(--box-warning-text);
 }
 
-.happy-pool-dial[data-status="bad"] .happy-pool-dial__fill {
+.happy-pool-dial[data-tone="critical"] .happy-pool-dial__fill {
     stroke: var(--warning-critical);
 }
 

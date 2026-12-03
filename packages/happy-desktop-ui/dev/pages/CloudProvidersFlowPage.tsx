@@ -299,14 +299,7 @@ function accountOf(credential: CredentialFixture): HappyAgentCloudAccount {
         ...(credential.coolingUntil === undefined ? {} : { coolingUntil: credential.coolingUntil }),
         metered: false,
         utilization: null,
-        burn: null,
-        peak: null,
-        juice: null,
-        juiceBase: null,
-        juiceEstimated: false,
-        costPerPercent: null,
         windows: [],
-        status: "unknown",
     };
 }
 

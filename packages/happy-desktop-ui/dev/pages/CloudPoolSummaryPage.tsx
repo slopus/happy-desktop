@@ -9,44 +9,25 @@ const CLAUDE = { mark: "claude", tone: "orange" } as const;
 
 const STATES: readonly (CloudPoolSummaryProps & { readonly id: string })[] = [
     {
-        id: "fine",
+        id: "low",
         name: "Codex",
         tile: CODEX,
-        burn: 28,
-        status: "normal",
-        availability: "normal",
-        sentence: "Fine this week",
-        detail: "47% used now, peaks 49% today",
+        utilization: 28,
+        detail: "3 accounts · 5 hours 12% · Week 28%",
     },
     {
-        id: "tight",
+        id: "warning",
         name: "Claude Code",
         tile: CLAUDE,
-        burn: 76,
-        status: "warn",
-        availability: "warn",
-        sentence: "Runs out Sat 1:20 PM for ~3 days",
-        detail: "45% used now, peaks 100% Sat",
+        utilization: 78,
+        detail: "4 accounts · 5 hours 40% · Week 78%",
     },
     {
-        id: "out",
+        id: "critical",
         name: "Research",
         tile: { icon: "spark", tone: "purple" },
-        burn: 93,
-        status: "bad",
-        availability: "bad",
-        sentence: "Out now for ~3 days",
-        detail: "100% used now, peaks 100% today",
-    },
-    {
-        id: "new",
-        name: "Codex",
-        tile: CODEX,
-        burn: null,
-        status: "normal",
-        availability: "normal",
-        sentence: "Too new to forecast",
-        detail: "12% used now",
+        utilization: 96,
+        detail: "2 accounts · 5 hours 100% · Week 96%",
     },
 ];
 
@@ -54,12 +35,12 @@ export function CloudPoolSummaryPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="One Happy Cloud pool at a glance, wherever usage is summed up: the 40px dial of its burn rate, then the provider, one sentence in the tone of whether the pool will be there when asked, and what it uses now. The dial's tone comes from the burn rate, the sentence's from availability, so a calm average can still say it runs out."
+            summary="One Happy Cloud pool at a glance, wherever usage is summed up: the 40px dial of what it has used, the mean of its accounts, then the provider, that share in words and each window's share. The dial turns amber at 75% and red at 90%."
             title="Cloud pool summary"
         >
             <Specimen
                 detail="40px summary dial · 12px gap · 13px name over 12px sentence and detail"
-                label="Fine, tight, out, too new"
+                label="Low, warning, critical"
                 number="01"
                 stage="surface"
             >

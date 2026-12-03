@@ -63,7 +63,6 @@ import {
     happyAgentCredentialImportStoreNoop,
     happyAgentCloudProvidersStoreNoop,
     happyAgentCloudUsageStoreNoop,
-    type HappyAgentCloudUsage,
     type HappyAgentCloudUsageReading,
     type HappyAgentCloudUsageSnapshot,
     happyAgentRepositoriesStoreNoop,
@@ -133,7 +132,6 @@ import {
     type HappyAgentAiProviderPool,
     type HappyAgentAiProviderDialogsProps,
     type HappyAgentCloudAccount,
-    type HappyAgentCloudPool,
     type MenuItem,
     type HappyAgentProviderAddFormProps,
     type IconTileProps,
@@ -153,8 +151,7 @@ import {
     GptLiveSettings,
     HappyAgentStateSettings,
     HappyAgentUsageSettings,
-    happyAgentCloudPoolNow,
-    happyAgentCloudPoolSentence,
+    happyAgentCloudPoolDetail,
     providerAccountName,
     type HappyAgentProviderRow,
     type HappyAgentProviderSignInDialogProps,
@@ -1709,7 +1706,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 <>
                     {cloudProvidersStore ? (
                         <HappyAgentAiProviders
-                            pools={cloudUsagePools(cloudProviders, cloudUsage, currentTime)}
+                            pools={cloudUsagePools(cloudProviders, cloudUsage)}
                             scope={cloudProviders.listScope}
                             providers={cloudProviderBlocks(
                                 cloudProviders,
@@ -2956,23 +2953,13 @@ function cloudAccount(
         label: credential.label,
         ...(ownTile ? { tile: ownTile } : {}),
         plan: read?.plan ? cloudPlanName(read.plan) : CLOUD_KIND_NAMES[credential.kind],
-        // The cluster's reckoning from its use, where the vendor named no plan or not its size.
-        ...(read?.planPredicted ? { planPredicted: read.planPredicted } : {}),
         state: credential.state,
         enabled: credential.enabled,
         ...(snapshot.credentialsSaving.has(credential.id) ? { saving: true } : {}),
         ...(credential.coolingUntil === null ? {} : { coolingUntil: credential.coolingUntil }),
         metered: read?.metered ?? false,
         utilization: read?.utilization ?? null,
-        burn: read?.burn ?? null,
-        peak: read?.peak ?? null,
-        juice: read?.juice ?? null,
-        juiceBase: read?.juiceBase ?? null,
-        // Anything not measured from its own use is the plan's estimate.
-        juiceEstimated: read?.juiceSource !== "measured",
-        costPerPercent: read?.costPerPercent ?? null,
         windows: read?.windows ?? [],
-        status: read?.status ?? "unknown",
     };
 }
 
@@ -2984,32 +2971,20 @@ function cloudAccount(
 function cloudUsagePools(
     snapshot: HappyAgentCloudProvidersSnapshot,
     usage: HappyAgentCloudUsageSnapshot,
-    currentTime: number,
 ): readonly HappyAgentAiProviderPool[] {
     return snapshot.connections.flatMap((connection) => {
-        const reading = usage.readings.get(connection.id)?.usage;
-        const pool = cloudPoolOf(reading);
-        if (!reading || !pool || pool.accounts < 2) return [];
-        const now = currentTime > 0 ? currentTime : (reading.computedAt ?? 0);
+        const pool = usage.readings.get(connection.id)?.usage?.pool;
+        if (!pool || pool.accounts < 2) return [];
         return [
             {
                 id: connection.id,
                 name: connection.name,
                 tile: cloudConnectionTile(connection),
-                burn: pool.burn,
-                status: pool.status ?? "normal",
-                availability: pool.availability ?? "normal",
-                sentence: happyAgentCloudPoolSentence(pool, now),
-                detail: happyAgentCloudPoolNow(pool, now),
+                utilization: pool.utilization,
+                detail: happyAgentCloudPoolDetail(pool),
             },
         ];
     });
-}
-
-/** The pool as Inference draws it, with when the worker worked it out. */
-function cloudPoolOf(usage: HappyAgentCloudUsage | null | undefined): HappyAgentCloudPool | null {
-    if (!usage?.pool || usage.computedAt === null) return null;
-    return { ...usage.pool, computedAt: usage.computedAt };
 }
 
 /**
@@ -3033,7 +3008,6 @@ function cloudProviderBlocks(
                 connection.scope === "team" ? snapshot.teamAllowed : snapshot.privateAllowed;
             const editable = allowed && connection.credentials !== undefined;
             const pooled = reading?.usage?.pool?.accounts ?? 0;
-            const history = reading?.history;
             const invalid = credentials.some((credential) => credential.state === "invalid");
             const meta = [
                 connection.scope === "team" ? "Team" : "Personal",
@@ -3052,8 +3026,8 @@ function cloudProviderBlocks(
                 name: connection.name,
                 tile,
                 meta,
-                now: currentTime > 0 ? currentTime : (reading?.usage?.computedAt ?? 0),
-                pool: cloudPoolOf(reading?.usage),
+                now: currentTime > 0 ? currentTime : (reading?.usage?.sampledAt ?? 0),
+                pool: reading?.usage?.pool ?? null,
                 accounts: credentials.map((credential) =>
                     cloudAccount(snapshot, tile, credential, reading?.usage),
                 ),
@@ -3063,7 +3037,6 @@ function cloudProviderBlocks(
                               "Only those who manage the server's providers see its tokens.",
                       }
                     : {}),
-                ...(history ? { history } : {}),
                 ...(editable && happyAgentCloudConnectionNamed(connection)
                     ? {
                           menu: [

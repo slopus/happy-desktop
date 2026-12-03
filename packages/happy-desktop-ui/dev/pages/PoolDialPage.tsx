@@ -1,4 +1,4 @@
-import { PoolDial, type PoolDialStatus } from "../../src/PoolDial";
+import { PoolDial } from "../../src/PoolDial";
 import { ComponentPage, Specimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -23,19 +23,19 @@ const cell = {
     textAlign: "center" as const,
 };
 
-const STATES: readonly { name: string; value: number; status: PoolDialStatus }[] = [
-    { name: "Quiet", value: 18, status: "normal" },
-    { name: "Half, at the top", value: 50, status: "normal" },
-    { name: "Just under 75", value: 72, status: "normal" },
-    { name: "Tight", value: 81, status: "warn" },
-    { name: "Running out", value: 94, status: "bad" },
+const STATES: readonly { name: string; value: number }[] = [
+    { name: "Quiet", value: 18 },
+    { name: "Half, at the top", value: 50 },
+    { name: "Just under 75", value: 72 },
+    { name: "Warning", value: 81 },
+    { name: "Critical", value: 94 },
 ];
 
 export function PoolDialPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="How worried to be about a pool of accounts: its burn rate, the share it is expected to use on average over the next seven days. One value fills the open 270° gauge clockwise, 50% at the top. Two notches mark 75% and 90%, where the whole fill turns amber and then red. It stays open at every size, so it never reads as the closed ring that counts down what an account has left."
+            summary="How much of a pool of accounts is used: the plain mean of its accounts' used shares. One value fills the open 270° gauge clockwise, 50% at the top. Two notches mark 75% and 90%, where the whole fill turns amber and then red. It stays open at every size, so it never reads as the closed ring that counts down what an account has left."
             title="Pool dial"
         >
             <Specimen
@@ -47,11 +47,7 @@ export function PoolDialPage() {
                 <div style={row}>
                     {STATES.map((state) => (
                         <div key={state.name} style={cell}>
-                            <PoolDial
-                                caption="Burn rate"
-                                status={state.status}
-                                value={state.value}
-                            />
+                            <PoolDial caption="Used" value={state.value} />
                             <span>{state.name}</span>
                         </div>
                     ))}
@@ -66,7 +62,7 @@ export function PoolDialPage() {
                 <div style={row}>
                     {STATES.map((state) => (
                         <div key={state.name} style={cell}>
-                            <PoolDial size="summary" status={state.status} value={state.value} />
+                            <PoolDial size="summary" value={state.value} />
                             <span>{state.name}</span>
                         </div>
                     ))}
@@ -81,21 +77,21 @@ export function PoolDialPage() {
                 <div style={row}>
                     {STATES.map((state) => (
                         <div key={state.name} style={cell}>
-                            <PoolDial size="inline" status={state.status} value={state.value} />
+                            <PoolDial size="inline" value={state.value} />
                             <span>{state.name}</span>
                         </div>
                     ))}
                 </div>
             </Specimen>
             <Specimen
-                detail="Nothing worked out yet: the bare track and a dash"
-                label="Not worked out"
+                detail="Nothing read yet: the bare track and a dash"
+                label="Not read yet"
                 number="04"
                 stage="surface"
             >
                 <div style={row}>
                     <div style={cell}>
-                        <PoolDial caption="Burn rate" />
+                        <PoolDial caption="Used" />
                         <span>card</span>
                     </div>
                     <div style={cell}>

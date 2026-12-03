@@ -856,27 +856,19 @@
     white-space: nowrap;
 }
 
-/* A pool's dial in its provider's header, with its number once it is tight
- * and a warning glyph only when the pool will run out. */
+/* A pool's dial in its provider's header, with its number once it is high. */
 .happy-composer-model-control__pool {
     display: flex;
     align-items: center;
     gap: 4px;
 }
 
-.happy-composer-model-control__pool[data-status="warn"] .happy-composer-model-control__usage-value {
+.happy-composer-model-control__pool[data-tone="warning"]
+    .happy-composer-model-control__usage-value {
     color: var(--box-warning-text);
 }
 
-.happy-composer-model-control__pool[data-status="bad"] .happy-composer-model-control__usage-value {
-    color: var(--warning-critical);
-}
-
-.happy-composer-model-control__pool-alert {
-    display: flex;
-    color: var(--box-warning-text);
-}
-
-.happy-composer-model-control__pool-alert[data-status="bad"] {
+.happy-composer-model-control__pool[data-tone="critical"]
+    .happy-composer-model-control__usage-value {
     color: var(--warning-critical);
 }

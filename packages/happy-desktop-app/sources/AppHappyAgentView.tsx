@@ -871,12 +871,8 @@ export interface AppHappyAgentSession {
     readonly cloudProviders?: () =>
         | import("happy-desktop-state").HappyAgentCloudProvidersStore
         | undefined;
-    /** What each provider's pooled accounts have left, for Settings › Inference on Happy Cloud. */
+    /** How much each provider's pooled accounts have used, for Settings › Inference and the model picker on Happy Cloud. */
     readonly cloudUsage?: () => import("happy-desktop-state").HappyAgentCloudUsageStore | undefined;
-    /** Each provider's burn rate without the series, for the model picker on Happy Cloud. */
-    readonly cloudUsageSummary?: () =>
-        | import("happy-desktop-state").HappyAgentCloudUsageStore
-        | undefined;
     /**
      * Settings › Inference › Import, which copies credentials found on this
      * computer to the server. Absent, or answering undefined, where there is
@@ -4976,7 +4972,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     <HappyAgentCreateBotSurface
                         happyAgentOnline={activeHappyAgentOnline}
                         providerUsage={active.session.providerUsage}
-                        cloudUsage={active.session.cloudUsageSummary?.()}
+                        cloudUsage={active.session.cloudUsage?.()}
                         workspace={active.session.workspace}
                         {...(activeAvailability?.refusal === undefined
                             ? {}
@@ -4994,7 +4990,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         purpose={props.bugReportCreateOpen ? "bugReport" : "task"}
                         happyAgentOnline={activeHappyAgentOnline}
                         providerUsage={active.session.providerUsage}
-                        cloudUsage={active.session.cloudUsageSummary?.()}
+                        cloudUsage={active.session.cloudUsage?.()}
                         workspace={active.session.workspace}
                         {...(activeAvailability?.refusal === undefined
                             ? {}
@@ -5192,7 +5188,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             {...(session.providerUsage
                                 ? { providerUsage: session.providerUsage }
                                 : {})}
-                            cloudUsage={session.cloudUsageSummary?.()}
+                            cloudUsage={session.cloudUsage?.()}
                             surfaceName={surfaceName}
                             {...(activeAvailability?.refusal === undefined
                                 ? {}
@@ -5318,7 +5314,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     projects={active.projects}
                     happyAgentOnline={activeHappyAgentOnline}
                     providerUsage={active.session.providerUsage}
-                    cloudUsage={active.session.cloudUsageSummary?.()}
+                    cloudUsage={active.session.cloudUsage?.()}
                     titleShimmerEnabled={titleShimmerEnabled}
                     viewerId={viewerId}
                     {...(voiceFocus?.target.connectionId === active.id &&

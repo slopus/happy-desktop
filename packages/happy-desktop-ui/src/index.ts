@@ -572,17 +572,8 @@ export {
     type ShimmerTextTone,
 } from "./ShimmerText";
 export { UsageRing, type UsageRingProps, type UsageRingTone, usageRingTone } from "./UsageRing";
-export { PoolDial, type PoolDialProps, type PoolDialSize, type PoolDialStatus } from "./PoolDial";
+export { PoolDial, type PoolDialProps, type PoolDialSize } from "./PoolDial";
 export { CloudPoolSummary, type CloudPoolSummaryProps } from "./CloudPoolSummary";
-export {
-    UsageHistoryChart,
-    UsageHistoryLegend,
-    type UsageHistoryChartProps,
-    type UsageHistoryLegendProps,
-    type UsageHistoryFrame,
-    type UsageHistoryPoint,
-    type UsageHistoryTone,
-} from "./UsageHistoryChart";
 export { WaitRing, type WaitRingProps, waitFinishDateLabel, waitRemainingLabel } from "./WaitRing";
 export { WorkspaceLifecycleLane, type WorkspaceLifecycleLaneProps } from "./WorkspaceLifecycleLane";
 export {
@@ -1441,23 +1432,12 @@ export {
 } from "./pages/settings/HappyAgentAiProviders";
 export {
     HappyAgentCloudAccounts,
-    HAPPY_AGENT_CLOUD_BURN_LABEL,
     happyAgentCloudPoolDetail,
-    happyAgentCloudPoolNow,
-    happyAgentCloudPoolSentence,
-    HAPPY_AGENT_CLOUD_BURN_MEANING,
-    happyAgentCloudUsageFrame,
     type HappyAgentCloudAccount,
-    type HappyAgentCloudAccountSeries,
     type HappyAgentCloudAccountsProps,
     type HappyAgentCloudAccountWindow,
-    type HappyAgentCloudForecast,
-    type HappyAgentCloudHistory,
-    type HappyAgentCloudObserved,
     type HappyAgentCloudPool,
-    type HappyAgentCloudReset,
-    type HappyAgentCloudSeries,
-    type HappyAgentCloudStatus,
+    type HappyAgentCloudPoolWindow,
     type HappyAgentCloudWindowId,
 } from "./pages/settings/HappyAgentCloudAccounts";
 export {

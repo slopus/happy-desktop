@@ -1,6 +1,5 @@
 /* One Happy Cloud provider and its pooled accounts: a header with its one
-   menu, then one card: the dial and the chart in two columns, then a row per
-   account. */
+   menu, then one card: the pool's total, then a row per account. */
 .happy-agent-cloud-accounts {
     display: flex;
     flex-direction: column;
@@ -38,75 +37,106 @@
     background: var(--surface);
 }
 
-/* The pool: dial and sentence in the left column, the chart in the right.
-   An account's own chart opens in the same two columns. */
+/* The pool's total: its dial, and each window's share beside it. */
 .happy-agent-cloud-accounts__pool {
     display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    padding-block: 16px 12px;
+    align-items: center;
+    gap: 24px;
+    padding-block: 16px;
     border-bottom: 1px solid var(--divider);
 }
 
-.happy-agent-cloud-accounts__aside {
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    width: 160px;
-    min-width: 0;
-}
-
-.happy-agent-cloud-accounts__aside > .happy-pool-dial {
-    margin-block-end: 8px;
-}
-
-.happy-agent-cloud-accounts__chart {
-    flex: 1 1 0%;
-}
-
-.happy-agent-cloud-accounts__plot {
+.happy-agent-cloud-accounts__total {
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
     gap: 8px;
     min-width: 0;
+    max-width: 400px;
 }
 
-.happy-agent-cloud-accounts__plot > .happy-agent-cloud-accounts__chart {
-    flex: none;
+.happy-agent-cloud-accounts__total-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
 }
 
-.happy-agent-cloud-accounts__verdict {
+.happy-agent-cloud-accounts__total-title {
     color: var(--text);
     font-size: 13px;
     font-weight: 600;
     line-height: 18px;
 }
 
-.happy-agent-cloud-accounts__verdict[data-status="warn"] {
-    color: var(--box-warning-text);
-}
-
-.happy-agent-cloud-accounts__verdict[data-status="bad"] {
-    color: var(--warning-critical);
-}
-
-.happy-agent-cloud-accounts__now,
-.happy-agent-cloud-accounts__basis {
+.happy-agent-cloud-accounts__total-count {
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 16px;
 }
 
-.happy-agent-cloud-accounts__basis-part {
+/* A window per line: its name, its bar, its share and, for an account's,
+   when it resets. Fixed widths, so the bars line up. */
+.happy-agent-cloud-windows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.happy-agent-cloud-window {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-cloud-window__label {
+    flex: none;
+    width: 72px;
+    color: var(--text);
+}
+
+.happy-agent-cloud-window > .happy-agent-cloud-bar {
+    flex: 1 1 0%;
+    max-width: 240px;
+}
+
+.happy-agent-cloud-window__used {
+    flex: none;
+    width: 36px;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+}
+
+.happy-agent-cloud-window__reset {
+    flex: none;
+    color: var(--text-secondary);
     white-space: nowrap;
 }
 
-/* A reading over half an hour old: the dial steps back, and the line under it says how old. */
-.happy-agent-cloud-accounts__aside[data-stale] > .happy-pool-dial {
-    opacity: 0.45;
+.happy-agent-cloud-bar {
+    display: block;
+    min-width: 40px;
+    height: 4px;
+    overflow: hidden;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface-selected);
+}
+
+.happy-agent-cloud-bar__fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--text);
+}
+
+[data-tone="warning"] > .happy-agent-cloud-bar > .happy-agent-cloud-bar__fill {
+    background: var(--box-warning-text);
+}
+
+[data-tone="critical"] > .happy-agent-cloud-bar > .happy-agent-cloud-bar__fill {
+    background: var(--warning-critical);
 }
 
 .happy-agent-cloud-accounts__note {
@@ -128,13 +158,12 @@
 }
 
 /* One line on the grid every row of the table shares, so the columns hold
-   whatever a row says and whichever rows are shown: the name, how long until
-   the week starts over, and right after it what it has used, wide enough for
-   "API key" or "Sign in" in its place. The names' column is as wide as the
-   dial's above it, so the words start where the chart does. */
+   whatever a row says and whichever rows are shown: the name, what it has
+   used on a bar, and right after it in numbers, wide enough for "API key" or
+   "Sign in" in its place. */
 .happy-agent-cloud-account__row {
     box-sizing: border-box;
-    /* eslint-disable-next-line happy-layout/use-flex-layout -- the account rows are one table: every row takes the same column template so names, reset waits and ends line up down the card. */
+    /* eslint-disable-next-line happy-layout/use-flex-layout -- the account rows are one table: every row takes the same column template so names, bars and ends line up down the card. */
     display: grid;
     grid-template-columns: 160px 180px 48px;
     align-items: center;
@@ -189,42 +218,10 @@
     width: 20px;
 }
 
-/* "Resets in 2.5 days", then the wait on a seven-day track drawn from its
-   right end: a 6×12 bar a day, part of one for part of a day, nothing for
-   the days already gone. Fixed widths, so every row's track lines up. */
-.happy-agent-cloud-account__reset {
+.happy-agent-cloud-account__usage {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 180px;
-}
-
-.happy-agent-cloud-account__reset-words {
-    flex: none;
-    width: 112px;
-    color: var(--text-secondary);
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-    line-height: 16px;
-    white-space: nowrap;
-}
-
-.happy-agent-cloud-account__days {
-    display: flex;
-    flex: none;
-    align-items: flex-end;
-    justify-content: flex-end;
-    gap: 3px;
-    width: 60px;
-    height: 12px;
-}
-
-.happy-agent-cloud-account__day {
-    flex: none;
-    width: 6px;
-    height: 12px;
-    border-radius: 1px;
-    background: var(--text-secondary);
+    flex-direction: column;
+    min-width: 0;
 }
 
 .happy-agent-cloud-account__end {
@@ -241,7 +238,7 @@
     color: var(--box-warning-text);
 }
 
-.happy-agent-cloud-account__end[data-tone="danger"] {
+.happy-agent-cloud-account__end[data-tone="critical"] {
     color: var(--warning-critical);
 }
 
@@ -249,28 +246,14 @@
     color: var(--text-secondary);
 }
 
-/* The open account: its plan and worth on one line across it, then its
-   windows and controls on the left and its own chart on the right, as the
-   pool's is. */
+/* The open account: its plan and state on one line, then its windows, then
+   its controls. */
 .happy-agent-cloud-account__detail {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    max-width: 520px;
     padding-block: 8px 16px;
-}
-
-.happy-agent-cloud-account__columns {
-    display: flex;
-    align-items: flex-start;
-    gap: 16px;
-}
-
-.happy-agent-cloud-account__chart {
-    display: flex;
-    flex: 1 1 0%;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
 }
 
 .happy-agent-cloud-account__plan,
@@ -285,36 +268,6 @@
     min-width: 0;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.happy-agent-cloud-account__windows {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    align-self: stretch;
-    padding-block: 4px;
-}
-
-.happy-agent-cloud-account__window {
-    display: flex;
-    flex-direction: column;
-    font-size: 12px;
-    line-height: 16px;
-}
-
-.happy-agent-cloud-account__window-head {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    color: var(--text);
-}
-
-.happy-agent-cloud-account__window-used {
-    font-variant-numeric: tabular-nums;
-}
-
-.happy-agent-cloud-account__window-reset {
-    color: var(--text-secondary);
 }
 
 .happy-agent-cloud-account__actions {
@@ -347,16 +300,7 @@
     background: var(--happy-hover-fill);
 }
 
-/* Low accounts behind the fold, said on the control that shows them. */
-.happy-agent-cloud-accounts__more-low {
-    color: var(--box-warning-text);
-}
-
 @container (max-width: 600px) {
-    .happy-agent-cloud-accounts__aside {
-        width: 120px;
-    }
-
     .happy-agent-cloud-account__row {
         grid-template-columns: 120px 180px 48px;
     }

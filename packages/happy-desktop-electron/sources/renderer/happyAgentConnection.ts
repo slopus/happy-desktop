@@ -217,9 +217,6 @@ export interface HappyAgentSession {
         | import("happy-desktop-state").HappyAgentCloudProvidersStore
         | undefined;
     readonly cloudUsage: () => import("happy-desktop-state").HappyAgentCloudUsageStore | undefined;
-    readonly cloudUsageSummary: () =>
-        | import("happy-desktop-state").HappyAgentCloudUsageStore
-        | undefined;
     readonly credentialImport: () =>
         | import("happy-desktop-state").HappyAgentCredentialImportStore
         | undefined;
@@ -821,7 +818,6 @@ export function happyAgentConnectionOpen(input: {
                     credentialImport: () => client.credentialImport(),
                     cloudProviders: () => client.cloudProviders(),
                     cloudUsage: () => client.cloudUsage(),
-                    cloudUsageSummary: () => client.cloudUsageSummary(),
                     repositories: () => client.repositories(),
                     compute: () => client.compute(),
                     featureAvailability: () => client.featureAvailability(),

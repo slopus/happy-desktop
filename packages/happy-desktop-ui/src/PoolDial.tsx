@@ -1,10 +1,5 @@
 import type { CSSProperties } from "react";
-
-/**
- * How worried to be about a pool, as the server decides it from the burn
- * rate: fine below 75%, tight from 75%, running out from 90%.
- */
-export type PoolDialStatus = "normal" | "warn" | "bad";
+import { USAGE_CRITICAL_PERCENT, USAGE_WARNING_PERCENT, usageWindowTone } from "./usageTone";
 
 /**
  * Where the dial sits: Settings' provider card (96px, its number and label
@@ -14,10 +9,9 @@ export type PoolDialStatus = "normal" | "warn" | "bad";
 export type PoolDialSize = "card" | "summary" | "inline";
 
 export type PoolDialProps = {
-    /** The burn rate: expected mean utilization over the next 7 days, 0–100. Absent: not worked out yet. */
+    /** The pool's used share, 0–100. Absent: nothing read yet. */
     value?: number;
-    status?: PoolDialStatus;
-    /** Said under the number at the card size, such as "Burn rate". */
+    /** Said under the number at the card size, such as "Used". */
     caption?: string;
     /** The accessible label; the caption and number stand in when absent. */
     label?: string;
@@ -30,7 +24,7 @@ export type PoolDialProps = {
 const SWEEP = 270;
 const START = -135;
 /** Where the tone changes, marked as notches in the track. */
-const NOTCHES = [75, 90] as const;
+const NOTCHES = [USAGE_WARNING_PERCENT, USAGE_CRITICAL_PERCENT] as const;
 const NOTCH_WIDTH = 2;
 
 const GEOMETRY: Record<PoolDialSize, { box: number; stroke: number; notches: boolean }> = {
@@ -44,10 +38,9 @@ function clampPercent(value: number): number {
 }
 
 /**
- * PoolDial — how worried to be about a pool of accounts: its burn rate, the
- * share it is expected to use on average over the next seven days. One value
- * fills the open gauge clockwise, half of it reaching the top; two notches in
- * the track mark 75% and 90%, where the whole fill turns amber and then red.
+ * PoolDial — how much of a pool of accounts is used. One value fills the open
+ * gauge clockwise, half of it reaching the top; two notches in the track mark
+ * 75% and 90%, where the whole fill turns amber and then red.
  *
  * The gauge stays open at every size, so it never reads as the closed ring
  * that counts down what an account has left.
@@ -75,7 +68,7 @@ export function PoolDial(props: PoolDialProps) {
     const label =
         props.label ??
         (value === undefined
-            ? "Not worked out yet"
+            ? "Not read yet"
             : [props.caption, reading].filter(Boolean).join(": "));
     return (
         <div
@@ -83,7 +76,7 @@ export function PoolDial(props: PoolDialProps) {
             className={["happy-pool-dial", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="pool-dial"
             data-size={size}
-            data-status={props.status ?? "normal"}
+            data-tone={value === undefined ? "ample" : usageWindowTone(value)}
             role="img"
             style={{ ...props.style, width: box, height: box }}
         >

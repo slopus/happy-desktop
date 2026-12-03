@@ -302,17 +302,14 @@ export function happyAgentComposerModelUsageProject(
  */
 export function happyAgentComposerModelPoolsProject(
     snapshot: HappyAgentCloudUsageSnapshot,
-    now: number,
 ): ReadonlyMap<string, ComposerModelServicePool> {
     const pools = new Map<string, ComposerModelServicePool>();
     for (const [connectionId, reading] of snapshot.readings) {
         const pool = reading.usage?.pool;
         if (!pool || pool.accounts < 2) continue;
         pools.set(connectionId, {
-            value: pool.burn,
-            status: pool.status ?? "normal",
-            availability: pool.availability ?? "normal",
-            detail: happyAgentCloudPoolDetail(pool, now),
+            value: pool.utilization,
+            detail: `Pool: ${String(Math.round(pool.utilization))}% used · ${happyAgentCloudPoolDetail(pool)}`,
         });
     }
     return pools;
@@ -364,7 +361,7 @@ export function happyAgentComposerModelUsageWatch(
                 accounts: happyAgentComposerModelUsageProject(snapshot, now),
                 ...(pools === undefined
                     ? {}
-                    : { pools: happyAgentComposerModelPoolsProject(pools, now) }),
+                    : { pools: happyAgentComposerModelPoolsProject(pools) }),
                 now,
             },
         };

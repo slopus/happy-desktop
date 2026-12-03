@@ -1,11 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentCloudProvidersSnapshot } from "./happyAgentCloudProvidersStore.js";
 import { happyAgentCloudRouteMissing } from "./happyAgentCloudProviders.js";
-import type {
-    HappyAgentCloudUsage,
-    HappyAgentCloudUsageApi,
-    HappyAgentCloudUsageHistory,
-} from "./happyAgentCloudUsage.js";
+import type { HappyAgentCloudUsage, HappyAgentCloudUsageApi } from "./happyAgentCloudUsage.js";
 import { HappyCloudRequestRefusal } from "./happyAgentProviderCredentials.js";
 import { deepEqual } from "./happyAgentSupport.js";
 
@@ -13,8 +9,6 @@ import { deepEqual } from "./happyAgentSupport.js";
 export interface HappyAgentCloudUsageReading {
     /** The latest summary; absent until the first one lands. */
     readonly usage?: HappyAgentCloudUsage;
-    /** The series over the chart's frame; absent until the first one lands. */
-    readonly history?: HappyAgentCloudUsageHistory;
 }
 
 export interface HappyAgentCloudUsageSnapshot {
@@ -27,12 +21,10 @@ export interface HappyAgentCloudUsageSnapshot {
 }
 
 /**
- * How hard each Happy Cloud provider's pooled accounts are worked, and are
- * expected to be, for Settings and the model picker. Read while watched: the
- * summary every minute, for each provider the providers list shows with its
- * credentials, and the series whenever the worker has run again since the
- * last one or the frame has moved on. The server has no realtime channel for
- * usage yet, so this polls only while subscribed.
+ * How much of each Happy Cloud provider's pooled accounts is used, for
+ * Settings and the model picker. Read while watched: every minute, for each
+ * provider the providers list shows with its credentials. The server has no
+ * realtime channel for usage yet, so this polls only while subscribed.
  */
 export interface HappyAgentCloudUsageStore {
     get(): HappyAgentCloudUsageSnapshot;
@@ -49,30 +41,6 @@ export interface HappyAgentCloudUsageStoreDeps {
     };
     /** How often the summary is read again. */
     readonly intervalMs?: number;
-    /** False where only the summary is shown, such as the model picker: no series is read. */
-    readonly series?: boolean;
-    readonly now?: () => number;
-    /** The span the series is read over at a moment; `happyAgentCloudUsageFrame` by default. */
-    readonly frame?: (now: number) => { readonly from: number; readonly to: number };
-}
-
-/**
- * The 17 days the charts show around `now`, on this machine's calendar: the
- * last three of last week, this week from Monday midnight, and all of next.
- * It moves on at Monday midnight.
- */
-export function happyAgentCloudUsageFrame(now: number): {
-    readonly from: number;
-    readonly to: number;
-} {
-    const monday = new Date(now);
-    monday.setHours(0, 0, 0, 0);
-    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-    const from = new Date(monday);
-    from.setDate(monday.getDate() - 3);
-    const to = new Date(monday);
-    to.setDate(monday.getDate() + 14);
-    return { from: from.getTime(), to: to.getTime() };
 }
 
 const USAGE_INTERVAL_MS = 60_000;
@@ -106,37 +74,18 @@ export function happyAgentCloudUsageStoreCreate(
     let disposed = false;
     let timer: ReturnType<typeof setInterval> | undefined;
     let unsubscribeProviders: (() => void) | undefined;
-    const now = deps.now ?? Date.now;
-    const frameOf = deps.frame ?? happyAgentCloudUsageFrame;
     let watched: readonly string[] = [];
     /** Connections that refused for good; not asked again while watched. */
     const refused = new Set<string>();
-    /** Only the newest answer of each kind for each connection may land. */
+    /** Only the newest answer for each connection may land. */
     const tickets = new Map<string, number>();
-    /** The series asked for, by connection: the run and frame it was for, while out or once landed. */
-    const asked = new Map<string, string>();
 
-    const readingSet = (connectionId: string, change: HappyAgentCloudUsageReading): void => {
+    const usageSet = (connectionId: string, usage: HappyAgentCloudUsage): void => {
         const readings = store.getState().readings;
-        const before = readings.get(connectionId) ?? {};
-        const next: HappyAgentCloudUsageReading = {
-            ...before,
-            // An answer equal to the one held keeps its identity, so nothing downstream redraws.
-            ...(change.usage === undefined || deepEqual(before.usage, change.usage)
-                ? {}
-                : { usage: change.usage }),
-            ...(change.history === undefined || historyEqual(before.history, change.history)
-                ? {}
-                : { history: change.history }),
-        };
-        if (
-            next.usage === before.usage &&
-            next.history === before.history &&
-            readings.has(connectionId)
-        )
-            return;
+        // An answer equal to the one held keeps its identity, so nothing downstream redraws.
+        if (deepEqual(readings.get(connectionId)?.usage, usage)) return;
         const updated = new Map(readings);
-        updated.set(connectionId, next);
+        updated.set(connectionId, { usage });
         store.setState({ readings: updated }, true);
     };
 
@@ -157,44 +106,21 @@ export function happyAgentCloudUsageStoreCreate(
             readingDrop(connectionId);
         };
 
-    const landing = (key: string, connectionId: string): (() => boolean) => {
-        const ticket = (tickets.get(key) ?? 0) + 1;
-        tickets.set(key, ticket);
+    const landing = (connectionId: string): (() => boolean) => {
+        const ticket = (tickets.get(connectionId) ?? 0) + 1;
+        tickets.set(connectionId, ticket);
         return () =>
             !disposed &&
-            tickets.get(key) === ticket &&
+            tickets.get(connectionId) === ticket &&
             watched.includes(connectionId) &&
             !refused.has(connectionId);
     };
 
-    /** The series, once per worker run and frame: asking again would only fetch the same rows. */
-    const seriesRead = (connectionId: string, computedAt: number): void => {
-        const { from, to } = frameOf(now());
-        const want = `${String(computedAt)}:${String(from)}:${String(to)}`;
-        if (asked.get(connectionId) === want) return;
-        asked.set(connectionId, want);
-        const current = landing(`series:${connectionId}`, connectionId);
-        void deps.api.usageSeriesRead(connectionId, from, to).then(
-            (history) => {
-                if (current()) readingSet(connectionId, { history });
-            },
-            (error: unknown) => {
-                // Asked again with the next summary, unless refused for good.
-                if (asked.get(connectionId) === want) asked.delete(connectionId);
-                failed(connectionId)(error);
-            },
-        );
-    };
-
     const read = (connectionId: string): void => {
         if (disposed || refused.has(connectionId)) return;
-        const current = landing(`usage:${connectionId}`, connectionId);
+        const current = landing(connectionId);
         void deps.api.usageRead(connectionId).then((usage) => {
-            if (!current()) return;
-            readingSet(connectionId, { usage });
-            // Nothing worked out yet has no series either.
-            if (deps.series !== false && usage.computedAt !== null)
-                seriesRead(connectionId, usage.computedAt);
+            if (current()) usageSet(connectionId, usage);
         }, failed(connectionId));
     };
 
@@ -205,7 +131,6 @@ export function happyAgentCloudUsageStoreCreate(
         watched = next;
         for (const id of gone) {
             refused.delete(id);
-            asked.delete(id);
             readingDrop(id);
         }
         // A connection that just appeared is read at once.
@@ -228,7 +153,6 @@ export function happyAgentCloudUsageStoreCreate(
         if (timer !== undefined) clearInterval(timer);
         timer = undefined;
         refused.clear();
-        asked.clear();
     };
 
     return {
@@ -250,20 +174,6 @@ export function happyAgentCloudUsageStoreCreate(
             listeners.clear();
         },
     };
-}
-
-/** Series compared by value; the accounts' are a Map, which `deepEqual` does not walk. */
-function historyEqual(
-    left: HappyAgentCloudUsageHistory | undefined,
-    right: HappyAgentCloudUsageHistory,
-): boolean {
-    if (left === undefined) return false;
-    const { accounts: leftAccounts, ...leftRest } = left;
-    const { accounts: rightAccounts, ...rightRest } = right;
-    if (!deepEqual(leftRest, rightRest) || leftAccounts.size !== rightAccounts.size) return false;
-    for (const [id, series] of rightAccounts)
-        if (!deepEqual(leftAccounts.get(id), series)) return false;
-    return true;
 }
 
 /** A store for where there is no Happy Cloud: nothing is ever read. */

@@ -27,14 +27,6 @@
     color: var(--text);
 }
 
-.happy-cloud-pool-summary__sentence[data-status="warn"] {
-    color: var(--box-warning-text);
-}
-
-.happy-cloud-pool-summary__sentence[data-status="bad"] {
-    color: var(--warning-critical);
-}
-
 .happy-cloud-pool-summary__detail {
     color: var(--text-secondary);
 }
