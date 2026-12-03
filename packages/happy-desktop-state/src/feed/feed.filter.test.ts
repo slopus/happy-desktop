@@ -5,34 +5,25 @@ import { happyAgentSyncCreate } from "../happyAgentConnection/happyAgentSync.js"
 import { fakeHappyAgentDaemonCreate } from "../testing/fakeHappyAgentDaemon.js";
 import { happyAgentFeedCreate, type HappyAgentFeedFilter } from "./feed.js";
 
-/** One open entry about `type:id`, at `cursor`; entries sort by it, newest first. */
-function item(index: number, type: string): FeedItem {
+/** One entry about an artifact at `cursor`, a highlight or not; entries sort newest first. */
+function item(index: number, highlight: boolean, seenAt: number | null = null): FeedItem {
     const cursor = String(index).padStart(6, "0");
     return {
         id: `item-${String(index)}`,
         version: `v-${cursor}`,
         cursor,
-        subject: { type, id: `${type}-${String(index)}` },
-        cluster: "*",
+        subject: { type: "artifact", id: `artifact-${String(index)}` },
+        cluster: "task:t1",
         created: true,
         updates: 0,
         actors: [],
         actorCount: 0,
         firstAt: index,
         lastAt: index,
-        seenAt: null,
+        seenAt,
+        preview: highlight,
+        highlight,
     } as FeedItem;
-}
-
-/**
- * A long feed in which highlights are rare: one task in every six entries,
- * the rest Surface entries. (A bot's entry waits for the bot catalog, which
- * this daemon does not serve.)
- */
-function feedSparse(count: number): FeedItem[] {
-    return Array.from({ length: count }, (_, index) =>
-        item(count - index, index % 6 === 0 ? "task" : "surface"),
-    );
 }
 
 /** Every artifact is read at once, so artifact entries settle as soon as they arrive. */
@@ -45,12 +36,12 @@ const artifactTitles = {
 
 async function open(options: {
     readonly items: readonly FeedItem[];
-    readonly subjectFilter: boolean;
+    readonly highlights: boolean;
     readonly kept?: HappyAgentFeedFilter;
 }) {
     const daemon = fakeHappyAgentDaemonCreate();
     daemon.feedSeed(options.items);
-    daemon.feedSubjectFilterSet(options.subjectFilter);
+    daemon.feedHighlightsSet(options.highlights);
     const kept: HappyAgentFeedFilter[] = [];
     const sync = happyAgentSyncCreate();
     const feed = happyAgentFeedCreate({
@@ -63,16 +54,18 @@ async function open(options: {
         },
     });
     const page = feed.page();
+    const count = feed.unread();
+    count.subscribe(() => undefined);
     page.subscribe(() => undefined);
     sync.writer.healthReceived(await daemon.client.getHealth());
     sync.writer.bootstrapReceived({ cursor: daemon.cursorLatest() } as never);
-    /** A new entry the daemon keeps and announces, as the connection delivers it. */
-    const deliver = (created: FeedItem): void => {
-        daemon.feedSeed([...daemon.feedItems(), created]);
-        const event = daemon.eventEmit("feed.item.created", { item: created });
+    /** A changed entry the daemon keeps and announces, as the connection delivers it. */
+    const deliver = (changed: FeedItem): void => {
+        daemon.feedSeed([...daemon.feedItems().filter((each) => each.id !== changed.id), changed]);
+        const event = daemon.eventEmit("feed.item.updated", { item: changed });
         sync.writer.updateReceived({ kind: "event", event, cursor: event.cursor });
     };
-    return { daemon, page, kept, deliver };
+    return { daemon, page, count, kept, deliver };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -81,116 +74,69 @@ async function until(check: () => boolean): Promise<void> {
     expect(check()).toBe(true);
 }
 
-const subjectsAsked = (daemon: ReturnType<typeof fakeHappyAgentDaemonCreate>) =>
+const highlightsAsked = (daemon: ReturnType<typeof fakeHappyAgentDaemonCreate>) =>
     daemon.calls
         .filter((call) => call.method === "getFeed")
-        .map((call) => (call.args[0] as { subjects?: readonly string[] }).subjects);
+        .map((call) => (call.args[0] as { highlights?: boolean }).highlights);
 
-it("filters on the client and reads on until a screen of highlights shows, without subjectFilter", async () => {
-    const feed = await open({ items: feedSparse(300), subjectFilter: false });
+it("asks the daemon for the highlights, which leave when they stop being one", async () => {
+    const items = [item(4, true), item(3, false), item(2, true), item(1, false)];
+    const feed = await open({ items, highlights: true });
     await until(() => !feed.page.get().loading);
-    expect(feed.page.get().filter).toBe("all");
-    expect(feed.page.get().items).toHaveLength(50);
+    expect(feed.page.get().highlightsAvailable).toBe(true);
+    expect(feed.page.get().items).toHaveLength(4);
 
     feed.page.filterUpdate("highlights");
 
     expect(feed.kept).toEqual(["highlights"]);
-    // Nine tasks are held so far: older pages are read until twenty show.
-    await until(() => feed.page.get().items.length >= 20 && !feed.page.get().loadingMore);
-    const shown = feed.page.get();
-    expect(shown.items.every((entry) => entry.subject.type === "task")).toBe(true);
-    expect(shown.hasMore).toBe(true);
-    expect(shown.filteredUnread).toBe(shown.items.length);
-    // This daemon cannot filter, so nothing asked it to.
-    expect(subjectsAsked(feed.daemon).every((subjects) => subjects === undefined)).toBe(true);
-    expect(feed.daemon.callCount("getFeed")).toBe(3);
-
-    // Back to All: the same entries, every kind, without reading again.
-    feed.page.filterUpdate("all");
-    expect(feed.page.get().items.length).toBeGreaterThan(shown.items.length);
-    expect(feed.daemon.callCount("getFeed")).toBe(3);
-});
-
-it("closes only the highlights shown, by name, when the daemon cannot read all of a filter", async () => {
-    const feed = await open({ items: feedSparse(60), subjectFilter: false, kept: "highlights" });
-    await until(() => !feed.page.get().loading && !feed.page.get().loadingMore);
-    const highlights = feed.page.get().items;
-    expect(highlights).toHaveLength(10);
-
-    feed.page.readAll();
-
-    expect(feed.daemon.callCount("markFeedReadAll")).toBe(0);
-    expect(feed.page.get().filteredUnread).toBe(0);
-    await until(() => feed.page.get().seenPending.size === 0);
-    expect(feed.page.get().items.every((entry) => entry.seenAt !== null)).toBe(true);
-    const held = feed.daemon.feedItems();
-    expect(held.filter((entry) => entry.seenAt !== null)).toHaveLength(10);
-    expect(
-        held
-            .filter((entry) => entry.subject.type !== "task")
-            .every((entry) => entry.seenAt === null),
-    ).toBe(true);
-});
-
-it("asks the daemon for highlights and their count when it can filter", async () => {
-    const items = [
-        item(6, "artifact"),
-        item(5, "surface"),
-        item(4, "task"),
-        item(3, "surface"),
-        item(2, "artifact"),
-        item(1, "surface"),
-    ];
-    const feed = await open({ items, subjectFilter: true });
-    await until(() => !feed.page.get().loading);
-    expect(feed.page.get().items).toHaveLength(6);
-
-    feed.page.filterUpdate("highlights");
-
     // The highlights already held show at once while the daemon is asked.
-    expect(feed.page.get().items.map((entry) => entry.id)).toEqual(["item-6", "item-4", "item-2"]);
-    await until(() => feed.daemon.callCount("getFeed") === 2);
-    expect(subjectsAsked(feed.daemon)).toEqual([undefined, ["artifact", "task"]]);
-    await until(() => feed.page.get().filteredUnread === 3);
+    expect(feed.page.get().items.map((entry) => entry.id)).toEqual(["item-4", "item-2"]);
+    await until(() => highlightsAsked(feed.daemon).includes(true));
 
-    // A live entry about another kind is not one of the daemon's highlights.
-    feed.deliver(item(7, "surface"));
-    feed.deliver(item(8, "task"));
-    await until(() => feed.page.get().items[0]?.id === "item-8");
-    expect(feed.page.get().items.some((entry) => entry.id === "item-7")).toBe(false);
+    feed.deliver({ ...item(4, false, 9), version: "v-000099" });
+    await until(() => feed.page.get().items.length === 1);
+    expect(feed.page.get().items[0]!.id).toBe("item-2");
 
-    feed.page.readAll();
-
-    await until(() => feed.daemon.callCount("markFeedReadAll") === 1);
-    const request = feed.daemon.calls.find((call) => call.method === "markFeedReadAll")!
-        .args[0] as { through?: string; subjects?: readonly string[] };
-    expect(request).toMatchObject({ through: "000008", subjects: ["artifact", "task"] });
-    await until(() => feed.page.get().filteredUnread === 0);
-    const closed = feed.daemon.feedItems().filter((entry) => entry.seenAt !== null);
-    expect(closed.map((entry) => entry.subject.type).sort()).toEqual([
-        "artifact",
-        "artifact",
-        "task",
-        "task",
-    ]);
-
-    // All again: the filtered list has gaps, so it is read over.
+    // All again: the highlights are a part of it with gaps, so it is read over.
     feed.page.filterUpdate("all");
     expect(feed.page.get().loading).toBe(true);
     await until(() => !feed.page.get().loading);
-    expect(feed.page.get().items).toHaveLength(8);
-    expect(subjectsAsked(feed.daemon).at(-1)).toBeUndefined();
+    expect(feed.page.get().items).toHaveLength(4);
+});
+
+it("counts only open highlights, which the visit reads", async () => {
+    const feed = await open({
+        items: [item(3, true), item(2, false), item(1, true, 5)],
+        highlights: true,
+    });
+    await until(() => feed.daemon.callCount("markFeedReadAll") === 1);
+    await until(() => feed.count.get().unread === 0);
+    expect([...feed.page.get().newIds].sort()).toEqual(["item-2", "item-3"]);
+});
+
+it("offers no Highlights and counts nothing where the daemon keeps none", async () => {
+    const feed = await open({
+        items: [item(2, true), item(1, false)],
+        highlights: false,
+        kept: "highlights",
+    });
+    await until(() => !feed.page.get().loading);
+    expect(feed.page.get().highlightsAvailable).toBe(false);
+    expect(feed.page.get().filter).toBe("all");
+    expect(feed.page.get().items).toHaveLength(2);
+    expect(highlightsAsked(feed.daemon).every((asked) => asked === undefined)).toBe(true);
+    expect(feed.count.get().unread).toBe(0);
 });
 
 it("opens on the filter the reader kept", async () => {
     const feed = await open({
-        items: [item(3, "surface"), item(2, "artifact"), item(1, "surface")],
-        subjectFilter: true,
+        items: [item(3, false), item(2, true), item(1, false)],
+        highlights: true,
         kept: "highlights",
     });
-    expect(feed.page.get().filter).toBe("highlights");
+    expect(feed.page.get().filter).toBe("all");
     await until(() => !feed.page.get().loading);
+    expect(feed.page.get().filter).toBe("highlights");
     expect(feed.page.get().items.map((entry) => entry.id)).toEqual(["item-2"]);
-    expect(subjectsAsked(feed.daemon)).toEqual([["artifact", "task"]]);
     expect(feed.kept).toEqual([]);
 });

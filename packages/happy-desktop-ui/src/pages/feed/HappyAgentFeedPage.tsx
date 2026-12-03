@@ -1,15 +1,10 @@
 import { useState, type CSSProperties } from "react";
 import { Banner } from "../../Banner";
-import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import type { LocalTimeZone } from "../../localTime";
 import { SegmentedControl } from "../../SegmentedControl";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 import { FeedVirtualList, type FeedScrollPosition } from "./FeedVirtualList";
-import {
-    HAPPY_AGENT_FEED_CLUSTER_ROW_HEIGHT,
-    HappyAgentFeedClusterRow,
-} from "./HappyAgentFeedClusterRow";
 import {
     HAPPY_AGENT_FEED_HEADING_HEIGHT,
     HappyAgentFeedHeading,
@@ -18,46 +13,30 @@ import {
 } from "./HappyAgentFeedRow";
 import {
     feedSlotsByDate,
-    type HappyAgentFeedCluster,
     type HappyAgentFeedEntry,
     type HappyAgentFeedListState,
     type HappyAgentFeedSlot,
 } from "./feedPresentation";
 
 /**
- * Which of the page's lists is on screen: the reader's own activity, other
- * people's tasks on the team, or the places the feed gathers from.
+ * Which entries Activity shows: everything on the team, or the reader's
+ * highlights — the rich previews made in the tasks they follow.
  */
-export type HappyAgentFeedView = "activity" | "team" | "following";
-
-/** Which entries Activity shows: every one, or the highlights — artifacts and tasks. */
 export type HappyAgentFeedFilter = "all" | "highlights";
 
 export interface HappyAgentFeedPageProps {
-    view: HappyAgentFeedView;
-    onViewChange: (view: HappyAgentFeedView) => void;
     /** Which entries `feed` holds; the owner applies it and keeps the reader's choice. */
     filter: HappyAgentFeedFilter;
     onFilterChange: (filter: HappyAgentFeedFilter) => void;
+    /** Whether the Happy Agent keeps highlights, which is what offers the filter. */
+    highlights: boolean;
     /** The reader's feed under the filter, newest change first. */
     feed: HappyAgentFeedListState<HappyAgentFeedEntry>;
-    /** How many entries of the list on screen, under the filter, the reader has not looked at. */
+    /**
+     * How many entries on screen are new to the reader on this visit. Being on
+     * the page reads them; they stay marked new until the reader leaves.
+     */
     unread: number;
-    /**
-     * How many of other people's tasks the reader has not looked at. Present
-     * only where the Happy Agent keeps them apart, which is what offers Team.
-     */
-    teamUnread?: number;
-    /** The places the feed gathers from, and whether the reader follows each. */
-    clusters: HappyAgentFeedListState<HappyAgentFeedCluster>;
-    /**
-     * One cluster the reader is looking into without following it, shown in
-     * place of the list of clusters until they go back.
-     */
-    peek?: {
-        readonly label: string;
-        readonly list: HappyAgentFeedListState<HappyAgentFeedEntry>;
-    };
     /** The moment every row's time is told against. */
     now: number;
     zone?: LocalTimeZone;
@@ -66,7 +45,7 @@ export interface HappyAgentFeedPageProps {
      * after that, which are open is the reader's own choice, kept by the page.
      */
     defaultExpanded?: readonly string[];
-    /** Opens what an entry is about; the owner marks it seen. */
+    /** Opens what an entry is about. */
     onEntryOpen: (entryId: string) => void;
     /** Reads older entries of the feed. */
     onLoadMore: () => void;
@@ -76,36 +55,11 @@ export interface HappyAgentFeedPageProps {
      */
     scrollPosition?: FeedScrollPosition | null;
     onScrollPositionChange?: (position: FeedScrollPosition | null) => void;
-    /** Marks every entry seen. */
-    onReadAll: () => void;
-    onClusterFollowChange: (clusterId: string, following: boolean) => void;
-    onClusterPeek: (clusterId: string) => void;
-    /** Opens what an entry seen through a peek is about. */
-    onPeekEntryOpen: (entryId: string) => void;
-    onPeekLoadMore: () => void;
-    onPeekClose: () => void;
     /** Why the Happy Agent cannot take the reader's changes right now. */
     unavailable?: string;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
-}
-
-/** The lists the bar offers: Team only where the Happy Agent keeps other people's tasks apart. */
-function viewSegments(teamUnread: number | undefined) {
-    return [
-        { value: "activity", label: "Activity" },
-        ...(teamUnread === undefined
-            ? []
-            : [
-                  {
-                      value: "team",
-                      label: "Team",
-                      ...(teamUnread > 0 ? { badge: String(teamUnread) } : {}),
-                  },
-              ]),
-        { value: "following", label: "Following" },
-    ];
 }
 
 const FILTERS = [
@@ -120,23 +74,18 @@ const FILTERS = [
  * the card lists Happy's phones draw. Changes the reader has not looked at
  * fold into one entry per subject, which rises as it takes in more. An
  * artifact with a cover or a summary is drawn as a post, its summary under
- * the row and its cover across the card, and Highlights narrows the list to
- * artifacts and tasks. Other people's tasks are kept out of it, in Team, where
- * the Happy Agent tells them apart.
- *
- * Beside it, the places the feed gathers from, which the reader can mute,
- * follow again, or peek into without following.
+ * the row and its cover across the card. All is everything on the team;
+ * Highlights narrows it to the posts made in the tasks the reader follows.
  *
  * It renders what it is handed and reports each act upward; the lists change
  * when the owner's store does, which it does on its own as things happen.
  */
 export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
     const feed = props.feed;
-    const list = props.view === "activity" || props.view === "team";
     const subtitle = feed.loading
         ? "Loading…"
         : props.unread > 0
-          ? `${String(props.unread)} unread`
+          ? `${String(props.unread)} new`
           : "Up to date";
     return (
         <div
@@ -149,29 +98,9 @@ export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
                 className="happy-agent-feed__header"
                 subtitle={subtitle}
                 title="Activity"
-                trailing={
-                    <Button
-                        disabled={props.unread === 0 || props.unavailable !== undefined}
-                        icon="check"
-                        onClick={props.onReadAll}
-                        size="small"
-                        title={props.unavailable}
-                        variant="ghost"
-                    >
-                        Mark all read
-                    </Button>
-                }
             />
-            <div className="happy-agent-feed__bar" data-happy-desktop-ui="happy-agent-feed-bar">
-                <SegmentedControl
-                    aria-label="Show"
-                    onChange={(value) => props.onViewChange(value as HappyAgentFeedView)}
-                    segments={viewSegments(props.teamUnread)}
-                    size="small"
-                    value={props.view}
-                />
-                {/* Team holds only tasks, which every filter keeps. */}
-                {props.view === "activity" ? (
+            {props.highlights ? (
+                <div className="happy-agent-feed__bar" data-happy-desktop-ui="happy-agent-feed-bar">
                     <SegmentedControl
                         aria-label="Filter"
                         onChange={(value) => props.onFilterChange(value as HappyAgentFeedFilter)}
@@ -179,15 +108,9 @@ export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
                         size="small"
                         value={props.filter}
                     />
-                ) : null}
-            </div>
-            {list ? (
-                <FeedActivity {...props} />
-            ) : props.peek ? (
-                <FeedPeek {...props} peek={props.peek} />
-            ) : (
-                <FeedClusters {...props} />
-            )}
+                </div>
+            ) : null}
+            <FeedActivity {...props} />
         </div>
     );
 }
@@ -212,8 +135,6 @@ const entrySlotHeight = (
     slot.kind === "heading"
         ? HAPPY_AGENT_FEED_HEADING_HEIGHT
         : happyAgentFeedEntryHeight(slot.row, width, expanded.has(slot.row.id));
-const clusterSlotHeight = (slot: HappyAgentFeedSlot<HappyAgentFeedCluster>): number =>
-    slot.kind === "heading" ? HAPPY_AGENT_FEED_HEADING_HEIGHT : HAPPY_AGENT_FEED_CLUSTER_ROW_HEIGHT;
 
 /**
  * Entries as their date's cards, newest first. Which posts' summaries the
@@ -295,28 +216,21 @@ function FeedActivity(props: HappyAgentFeedPageProps) {
             <FeedNotice error={feed.error} title="Activity may be out of date" />
             <FeedEntryCards
                 empty={
-                    props.view === "team"
+                    props.filter === "highlights"
                         ? {
-                              loading: "Reading what the team is working on.",
-                              title: "Nothing from the team yet",
+                              loading: "Reading your highlights.",
+                              title: "No highlights yet",
                               description:
-                                  "Tasks other people on this server start appear here, with every change to them.",
+                                  "Artifacts with a cover or a summary from the tasks you follow appear here.",
                           }
-                        : props.filter === "highlights"
-                          ? {
-                                loading: "Reading the highlights on this Happy Agent.",
-                                title: "No highlights yet",
-                                description:
-                                    "Artifacts and new tasks appear here, with every change to them.",
-                            }
-                          : {
-                                loading: "Reading what happened on this Happy Agent.",
-                                title: "Nothing has happened yet",
-                                description:
-                                    "New tasks, bots, documents, todo lists, and artifacts appear here, with every change to them.",
-                            }
+                        : {
+                              loading: "Reading what happened on this Happy Agent.",
+                              title: "Nothing has happened yet",
+                              description:
+                                  "New tasks, bots, documents, todo lists, and artifacts appear here, with every change to them.",
+                          }
                 }
-                label={props.view === "team" ? "Team" : "Activity"}
+                label="Activity"
                 list={feed}
                 {...(props.defaultExpanded ? { defaultExpanded: props.defaultExpanded } : {})}
                 loadingTitle="Loading activity…"
@@ -329,113 +243,6 @@ function FeedActivity(props: HappyAgentFeedPageProps) {
                 {...(props.onScrollPositionChange
                     ? { onScrollPositionChange: props.onScrollPositionChange }
                     : {})}
-                {...(props.zone ? { zone: props.zone } : {})}
-            />
-        </>
-    );
-}
-
-/** The clusters as two cards: everything and the team, then each place on its own. */
-function clusterSlots(
-    clusters: readonly HappyAgentFeedCluster[],
-): HappyAgentFeedSlot<HappyAgentFeedCluster>[] {
-    const broad = clusters.filter(
-        (cluster) => cluster.kind === "everything" || cluster.kind === "team",
-    );
-    const places = clusters.filter(
-        (cluster) => cluster.kind !== "everything" && cluster.kind !== "team",
-    );
-    const card = (id: string, label: string, rows: readonly HappyAgentFeedCluster[]) =>
-        rows.length === 0
-            ? []
-            : [
-                  { kind: "heading" as const, id: `heading:${id}`, label },
-                  ...rows.map((row, index) => ({
-                      kind: "row" as const,
-                      id: row.id,
-                      row,
-                      first: index === 0,
-                      last: index === rows.length - 1,
-                  })),
-              ];
-    return [...card("everywhere", "Everywhere", broad), ...card("places", "Places", places)];
-}
-
-function FeedClusters(props: HappyAgentFeedPageProps) {
-    const clusters = props.clusters;
-    return (
-        <>
-            <FeedNotice error={clusters.error} title="These may be out of date" />
-            <FeedVirtualList
-                aria-label="Following"
-                empty={
-                    <EmptyState
-                        description={
-                            clusters.loading
-                                ? "Reading where this Happy Agent's feed gathers from."
-                                : "Tasks, bots, and Surfaces appear here once something happens in them."
-                        }
-                        icon={clusters.loading ? "clock" : "users"}
-                        size="panel"
-                        title={clusters.loading ? "Loading…" : "Nothing to follow yet"}
-                    />
-                }
-                hasMore={clusters.hasMore}
-                loadingMore={clusters.loadingMore}
-                renderSlot={(slot) =>
-                    slot.kind === "heading" ? (
-                        <HappyAgentFeedHeading label={slot.label} />
-                    ) : (
-                        <HappyAgentFeedClusterRow
-                            cluster={
-                                props.unavailable === undefined
-                                    ? slot.row
-                                    : { ...slot.row, pending: true }
-                            }
-                            first={slot.first}
-                            last={slot.last}
-                            onFollowChange={props.onClusterFollowChange}
-                            onPeek={props.onClusterPeek}
-                        />
-                    )
-                }
-                slotHeight={clusterSlotHeight}
-                slots={clusterSlots(clusters.items)}
-            />
-        </>
-    );
-}
-
-function FeedPeek(
-    props: HappyAgentFeedPageProps & { peek: NonNullable<HappyAgentFeedPageProps["peek"]> },
-) {
-    const list = props.peek.list;
-    return (
-        <>
-            <div className="happy-agent-feed__peek" data-happy-desktop-ui="happy-agent-feed-peek">
-                <Button
-                    icon="chevron-left"
-                    onClick={props.onPeekClose}
-                    size="small"
-                    variant="ghost"
-                >
-                    Following
-                </Button>
-                <span className="happy-agent-feed__peek-label">{props.peek.label}</span>
-            </div>
-            <FeedNotice error={list.error} title="This may be out of date" />
-            <FeedEntryCards
-                empty={{
-                    loading: "Reading what happened here.",
-                    title: "Quiet here",
-                    description: "Nothing has happened here in the last 30 days.",
-                }}
-                label={props.peek.label}
-                list={list}
-                loadingTitle="Loading…"
-                now={props.now}
-                onLoadMore={props.onPeekLoadMore}
-                onOpen={props.onPeekEntryOpen}
                 {...(props.zone ? { zone: props.zone } : {})}
             />
         </>

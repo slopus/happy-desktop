@@ -28,15 +28,28 @@ const artifactTitles = {
     [Symbol.dispose]: () => undefined,
 } as unknown as HappyAgentArtifactTitlesStore;
 
-/** A feed whose first page is `items` and whose daemon counts `unread` open entries. */
+/**
+ * A feed whose first page is `items`, whose daemon counts `unread` open
+ * entries, and whose read-all answers when the test says. The page is not
+ * visited until `visit` subscribes to it.
+ */
 function open(items: FeedItem[], unread: number) {
-    let readAll: { resolve: (unread: number) => void; reject: (error: Error) => void };
+    let readAll: { resolve: (highlights: number) => void; reject: (error: Error) => void };
     const client = {
-        getFeed: vi.fn(async () => ({ items, hasMore: unread > 0, unread, cursor: "0001" })),
+        getFeed: vi.fn(async () => ({
+            items,
+            hasMore: false,
+            unread,
+            highlightsUnread: unread,
+            cursor: "0001",
+        })),
         markFeedReadAll: vi.fn(
             (_request: { through?: string }) =>
-                new Promise<{ unread: number }>((resolve, reject) => {
-                    readAll = { resolve: (count) => resolve({ unread: count }), reject };
+                new Promise<{ unread: number; highlightsUnread: number }>((resolve, reject) => {
+                    readAll = {
+                        resolve: (count) => resolve({ unread: count, highlightsUnread: count }),
+                        reject,
+                    };
                 }),
         ),
         markFeedSeen: vi.fn(),
@@ -50,14 +63,14 @@ function open(items: FeedItem[], unread: number) {
     });
     const page = feed.page();
     const count = feed.unread();
-    page.subscribe(() => undefined);
     count.subscribe(() => undefined);
-    sync.writer.healthReceived({ capabilities: { feed: true } } as never);
+    sync.writer.healthReceived({ capabilities: { feed: true, feedHighlights: true } } as never);
     sync.writer.bootstrapReceived({ cursor: "0001", feedUnread: unread } as never);
     return {
         client,
         page,
         count,
+        visit: () => page.subscribe(() => undefined),
         answer: (count: number) => readAll.resolve(count),
         fail: (error: Error) => readAll.reject(error),
     };
@@ -69,64 +82,47 @@ async function until(check: () => boolean): Promise<void> {
     expect(check()).toBe(true);
 }
 
-it("reads every entry through the newest on screen, closing them at once", async () => {
-    const feed = open([item("b", "0003"), item("a", "0002")], 2);
+it("reads every entry when the reader comes to the page, keeping the open ones new", async () => {
+    const feed = open([item("b", "0003"), item("a", "0002", 5)], 1);
+    await until(() => feed.count.get().unread === 1);
+
+    feed.visit();
+
     await until(() => feed.page.get().items.length === 2);
-
-    feed.page.readAll();
-
     expect(feed.client.markFeedReadAll).toHaveBeenCalledTimes(1);
-    expect(feed.client.markFeedReadAll.mock.calls[0]![0].through).toBe("0003");
-    expect([...feed.page.get().seenPending]).toEqual(["b", "a"]);
-
-    feed.answer(0);
-    await until(() => feed.page.get().seenPending.size === 0);
-    expect(feed.page.get().items.every((entry) => entry.seenAt !== null)).toBe(true);
-    expect(feed.count.get().unread).toBe(0);
-});
-
-it("reads entries on pages not read yet, asking once however often it is pressed", async () => {
-    const feed = open([item("b", "0003", 5), item("a", "0002", 5)], 3);
-    await until(() => feed.page.get().items.length === 2);
-    expect(feed.count.get().unread).toBe(3);
-
-    feed.page.readAll();
-    feed.page.readAll();
-
-    expect(feed.client.markFeedReadAll).toHaveBeenCalledTimes(1);
-    expect(feed.client.markFeedReadAll.mock.calls[0]![0].through).toBe("0003");
+    expect(feed.client.markFeedReadAll.mock.calls[0]![0].through).toBeUndefined();
+    expect([...feed.page.get().newIds]).toEqual(["b"]);
     feed.answer(0);
     await until(() => feed.count.get().unread === 0);
+    expect([...feed.page.get().newIds]).toEqual(["b"]);
 });
 
-it("asks nothing when nothing is unread", async () => {
+it("asks nothing while nothing is open", async () => {
     const feed = open([item("a", "0002", 5)], 0);
+    feed.visit();
     await until(() => feed.page.get().items.length === 1);
-
-    feed.page.readAll();
 
     expect(feed.client.markFeedReadAll).not.toHaveBeenCalled();
+    expect(feed.page.get().newIds.size).toBe(0);
 });
 
-it("reopens the entries and says why when the daemon refuses", async () => {
+it("says why when the daemon refuses, and reads again on the next visit", async () => {
     const feed = open([item("a", "0002")], 1);
-    await until(() => feed.page.get().items.length === 1);
+    const leave = feed.visit();
+    await until(() => feed.client.markFeedReadAll.mock.calls.length === 1);
 
-    feed.page.readAll();
-    expect(feed.page.get().seenPending.has("a")).toBe(true);
     feed.fail(new Error("offline"));
-
     await until(() => feed.page.get().error !== null);
-    expect(feed.page.get().seenPending.size).toBe(0);
-    expect(feed.page.get().items[0]!.seenAt).toBeNull();
     expect(feed.count.get().unread).toBe(1);
 
-    feed.page.readAll();
+    leave();
+    feed.visit();
     expect(feed.client.markFeedReadAll).toHaveBeenCalledTimes(2);
 });
 
 it("keeps where the reader left the list, and starts another list at its top", async () => {
-    const feed = open([item("b", "0003"), item("a", "0002")], 0);
+    const feed = open([item("b", "0003", 5), item("a", "0002", 5)], 0);
+    feed.visit();
     await until(() => feed.page.get().items.length === 2);
     expect(feed.page.get().scrollPosition).toBeNull();
     let notified = 0;
@@ -140,7 +136,7 @@ it("keeps where the reader left the list, and starts another list at its top", a
     feed.page.scrollPositionUpdate({ rowId: "a", offset: 12 });
     expect(notified).toBe(1);
     expect(feed.page.get().items).toBe(left.items);
-    expect(feed.client.getFeed).toHaveBeenCalledTimes(1);
+    expect(feed.client.getFeed).toHaveBeenCalledTimes(2);
 
     feed.page.filterUpdate("highlights");
     expect(feed.page.get().scrollPosition).toBeNull();
