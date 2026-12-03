@@ -60,6 +60,8 @@ function open(items: FeedItem[], unread: number) {
         client: client as never,
         sync: sync.source,
         artifactTitles: () => artifactTitles,
+        // These read every entry; Highlights is the default otherwise.
+        filterPersistence: { read: () => "all", write: () => undefined },
     });
     const page = feed.page();
     const count = feed.unread();
