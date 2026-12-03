@@ -472,6 +472,112 @@ it("keeps the reported movie list adjacent to the next row at subpixel wrap boun
     }
 });
 
+it.each([
+    { parked: false, terminal: false },
+    { parked: true, terminal: false },
+    { parked: false, terminal: true },
+    { parked: true, terminal: true },
+])(
+    "keeps the reader's completion position without reserving a vanished status: %j",
+    async ({ parked, terminal }) => {
+        const view = createRenderer();
+        let finish!: () => void;
+        function Fixture() {
+            const [running, setRunning] = useState(true);
+            finish = () => flushSync(() => setRunning(false));
+            return (
+                <div style={{ width: 720, height: 700 }}>
+                    <ConversationView
+                        agentAuthor={agent}
+                        dock={
+                            <ConversationDock
+                                composer={composer}
+                                onComposerSend={() => {}}
+                                onComposerValueChange={() => {}}
+                                running={running}
+                            />
+                        }
+                        conversationId="completion-position"
+                        entries={[
+                            message(movieListPayload, running),
+                            tool,
+                            ...(!running && terminal ? [completed] : []),
+                        ]}
+                        motion="calm"
+                        running={running}
+                    />
+                </div>
+            );
+        }
+        try {
+            view.render(Fixture, { width: 1300, height: 700 });
+            await view.ready();
+            for (let frame = 0; frame < 4; frame++) await nextFrame();
+            const viewport = view.container.querySelector<HTMLElement>(
+                ".happy-message-list__viewport",
+            )!;
+            if (parked) {
+                viewport.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, cancelable: true }));
+                viewport.scrollTop -= 120;
+                for (let frame = 0; frame < 4; frame++) await nextFrame();
+            }
+            const bounds = viewport.getBoundingClientRect();
+            const status = viewport
+                .querySelector<HTMLElement>('[data-happy-desktop-ui="conversation-status-line"]')!
+                .closest<HTMLElement>(".happy-message-list__virtual-row")!;
+            const statusHeight = status.getBoundingClientRect().height;
+            expect(statusHeight).toBeGreaterThan(0);
+            const rows = [
+                ...viewport.querySelectorAll<HTMLElement>(".happy-message-list__virtual-row"),
+            ]
+                .filter(
+                    (row) =>
+                        row !== status &&
+                        row.getBoundingClientRect().bottom > bounds.top &&
+                        row.getBoundingClientRect().top < bounds.bottom,
+                )
+                .map((row) => ({ row, top: row.getBoundingClientRect().top }));
+            expect(rows.length).toBeGreaterThan(0);
+            const beforeGap = messageListEndOffset(viewport);
+            const beforeScrollTop = viewport.scrollTop;
+            if (!parked) expect(Math.abs(beforeGap)).toBeLessThanOrEqual(1);
+            else expect(beforeGap).toBeLessThan(-statusHeight);
+            finish();
+            // A follower returns to its real end in the first frame. A vanished
+            // status may carry those rows down; parked readers never acquire it.
+            const shift = !parked && !terminal ? statusHeight : 0;
+            for (let frame = 0; frame < 10; frame++) {
+                await nextFrame();
+                expect(view.container.querySelector(".happy-message-list__viewport")).toBe(
+                    viewport,
+                );
+                for (const { row, top } of rows) {
+                    expect(row.isConnected).toBe(true);
+                    expect(
+                        Math.abs(row.getBoundingClientRect().top - top - shift),
+                    ).toBeLessThanOrEqual(1);
+                }
+                expect(Math.abs(viewport.scrollTop - beforeScrollTop + shift)).toBeLessThanOrEqual(
+                    1,
+                );
+                const expectedGap = parked ? beforeGap + (terminal ? 0 : statusHeight) : 0;
+                expect(Math.abs(messageListEndOffset(viewport) - expectedGap)).toBeLessThanOrEqual(
+                    1,
+                );
+                const virtual = viewport.querySelector<HTMLElement>(
+                    ".happy-message-list__virtual",
+                )!;
+                expect(
+                    virtual.style.minHeight,
+                    "completion must not retain empty status room",
+                ).toBe("");
+            }
+        } finally {
+            view.destroy();
+        }
+    },
+);
+
 it("keeps expanded shell output adjacent to the live status while output grows", async () => {
     const view = createRenderer();
     let update!: (output: string, running: boolean) => void;

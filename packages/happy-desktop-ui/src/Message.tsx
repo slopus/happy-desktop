@@ -2016,24 +2016,6 @@ export function MessageList(props: MessageListProps) {
                 model.statusOwed = Math.max(0, model.statusOwed - statusAtEnd());
             }
         }
-        /* A live status that leaves under a follower takes nothing with it:
-           what the end lost, the status less whatever the rows above it
-           gained in the same commit, stays as room under the last row, so the
-           transcript the reader sees never slides down when a turn ends. The
-           next content written takes the room up, and scrolling it away lets
-           it go. */
-        if (
-            following.current &&
-            initialPositionApplied.current &&
-            !widthReflow &&
-            !model.statusAwaited &&
-            model.statusOwed === 0 &&
-            model.footerReserveHeight === 0 &&
-            footerDelta < 0
-        ) {
-            const shrunk = naturalBefore + tailShift() - estimatedContentHeight();
-            if (shrunk > 0) model.statusOwed += shrunk;
-        }
         /* A footer held below the fold only stays there while nothing else
            moves it. Content written past the end carries a follower anyway,
            so it carries them to the real end, live status included: a turn

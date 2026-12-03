@@ -115,7 +115,9 @@ export function WelcomeChoice(props: WelcomeChoiceProps) {
         >
             <WindowDragRegion />
             <OnboardingSky appearance={local.appearance} />
-            <div className="happy-welcome-choice__column">
+            {/* The native first-launch check recognizes the visible welcome content,
+                shared by Standard's single path and this two-path welcome. */}
+            <div className="happy-welcome-choice__column" data-happy-desktop-ui="welcome-screen">
                 <div className="happy-welcome-choice__head">
                     <h1 className="happy-welcome-choice__title">{local.title}</h1>
                     <p className="happy-welcome-choice__copy">{local.copy}</p>

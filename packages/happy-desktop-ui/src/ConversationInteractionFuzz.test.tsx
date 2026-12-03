@@ -871,6 +871,19 @@ function publishedPointCheck(
 ) {
     if (!before.parked || before.readingPoint === undefined) return;
     const position = harness.chats[chatIndex]!.position;
+    // A disclosure temporarily holds a follower's row. If the whole transcript
+    // still rests on its floor, leaving without a scroll resumes following on
+    // return. A published row (a genuinely parked reader) has no such exception.
+    if (
+        before.position?.type === "bottom" &&
+        before.pointKind === "explicit" &&
+        before.floorResting
+    ) {
+        expect(position?.type, "a disclosure at the followed floor did not resume on hide").toBe(
+            "bottom",
+        );
+        return;
+    }
     expect(position?.type, "parked position was not published on hide").toBe("row");
     if (position?.type !== "row") return;
     const row = before.allRows.find((candidate) => candidate.key === position.rowKey);
