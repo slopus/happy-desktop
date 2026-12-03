@@ -1393,6 +1393,7 @@ function actionOffers(
             id: "action:settings",
             title: "Open settings",
             glyph: { kind: "icon", name: "settings" },
+            shortcut: APP_SHORTCUTS.settingsOpen,
             command: { kind: "settingsOpen" },
         },
         keywords: "preferences",

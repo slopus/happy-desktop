@@ -70,6 +70,17 @@ export type AppShellProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     /** Integrated controls occupy the header only when navigation is collapsed. */
     sidebarCollapsedLayout?: "lane" | "overlay";
     /**
+     * Back and forward through the places the window showed, as a browser's
+     * arrows, at the trailing edge of the integrated sidebar band. An arrow with
+     * nowhere to go stays in its place, dimmed.
+     */
+    navigationHistory?: {
+        readonly canGoBack: boolean;
+        readonly canGoForward: boolean;
+        readonly onBack: () => void;
+        readonly onForward: () => void;
+    };
+    /**
      * A connection rail stands between the window's left edge and this shell,
      * holding most of the traffic lights' lane itself. The chrome inset closes
      * as in full screen, but in a window the lights still reach past the rail,
@@ -391,6 +402,7 @@ export function AppShell(props: AppShellProps) {
         "connectionRail",
         "sidebarCollapsible",
         "sidebarDefaultWidth",
+        "navigationHistory",
         "onSidebarWidthChange",
         "sidebarMinWidth",
         "sidebarMaxWidth",
@@ -757,6 +769,29 @@ export function AppShell(props: AppShellProps) {
                         <Icon name="compose" size={16} />
                     </button>
                 </Tooltip>
+            ) : null}
+            {local.navigationHistory ? (
+                <span
+                    className="happy-desktop-app-shell__history"
+                    data-happy-desktop-ui="app-shell-history"
+                >
+                    <button
+                        aria-label="Back"
+                        disabled={!local.navigationHistory.canGoBack}
+                        onClick={local.navigationHistory.onBack}
+                        type="button"
+                    >
+                        <Icon name="arrow-left" size={16} />
+                    </button>
+                    <button
+                        aria-label="Forward"
+                        disabled={!local.navigationHistory.canGoForward}
+                        onClick={local.navigationHistory.onForward}
+                        type="button"
+                    >
+                        <Icon name="arrow-right" size={16} />
+                    </button>
+                </span>
             ) : null}
             <span aria-hidden="true" className="happy-desktop-app-shell__sidebar-controls-rule" />
         </div>

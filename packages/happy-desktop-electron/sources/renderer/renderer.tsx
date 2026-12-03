@@ -28,6 +28,7 @@ import {
     happyAgentRouterCreate,
     HappyAgentConnectionBoundary,
     happyAgentRouterConnectionChanged,
+    happyAgentRouterSettingsClose,
     gptLiveDropSoundConnect,
     type AppHappyAgentDaemonStore,
     type AppHappyAgentUpdateStore,
@@ -984,7 +985,17 @@ function DesktopScreens(props: DesktopRendererProps) {
                     };
                 })}
                 selectedId={activeId}
-                onSelect={props.happyAgents.happyAgentActivate}
+                onSelect={(id) => {
+                    // The picture of the machine on screen leads out of its
+                    // settings, back to where the reader was.
+                    const router = props.connectionUis.get(id)?.router;
+                    if (
+                        id === activeId &&
+                        router?.history.location.pathname.startsWith("/settings")
+                    )
+                        happyAgentRouterSettingsClose(router);
+                    else props.happyAgents.happyAgentActivate(id);
+                }}
                 itemMenuItems={(item) => [
                     ...completionSoundMenuItems(
                         happyAgentAttentionConnection(attention, item.id).completionSound,

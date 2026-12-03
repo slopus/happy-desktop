@@ -7,8 +7,56 @@
    sits on the same grouped ground as the body, so the band and the groups
    below it read as one page. */
 .happy-agent-settings__header {
-    padding-inline: var(--happy-content-inline);
+    padding-inline: var(--happy-content-inline-start) var(--happy-content-inline-end);
     background: var(--groupped-background);
+}
+
+/* A document editor's text stands on the content column, but never nearer a
+   narrow lane's edge than the room its block handles take; the header's
+   title and controls stand where the text does. */
+.happy-agent-settings__header[data-inline="editor"] {
+    padding-inline: max(var(--happy-content-inline-start), var(--happy-editor-inset-inline))
+        calc(
+            max(var(--happy-content-inline-start), var(--happy-editor-inset-inline)) +
+                var(--happy-scrollbar-track)
+        );
+}
+
+/* The category's controls, then Close. Nothing in the band wraps: the heading
+   before them gives way first. */
+.happy-agent-settings__trailing {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Close's glyph, not its 28px hover box, stands on the column's edge. */
+.happy-agent-settings__close {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin-inline-end: -6px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--happy-hover-radius);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    appearance: none;
+}
+
+.happy-agent-settings__close:hover {
+    background: var(--happy-hover-fill);
+    color: var(--text);
+}
+
+.happy-agent-settings__close:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: -2px;
 }
 
 /* The band is one 20px line. A header never truncates, so when the column is
@@ -64,6 +112,73 @@
 .happy-agent-settings__back:focus-visible {
     outline: 2px solid var(--surface-selected);
     outline-offset: -2px;
+}
+
+/* A page inside the category: `Category › title`. The category's name stands
+   where the title stands on the category's home; the page's title after it is
+   the reader's own and ends in an ellipsis rather than pushing the controls. */
+.happy-agent-settings__heading[data-crumb] {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+}
+
+/* The tile keeps the 8px it has before the category's name on the home. */
+.happy-agent-settings__heading[data-crumb] > .happy-agent-settings__heading-tile {
+    align-self: center;
+    margin-inline-end: 2px;
+}
+
+.happy-agent-settings__crumb-step {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.happy-agent-settings__crumb {
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+    cursor: pointer;
+    appearance: none;
+}
+
+/* Underlined under the pointer, so it reads as the way back to the home. */
+.happy-agent-settings__crumb:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.happy-agent-settings__crumb:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid var(--surface-selected);
+    outline-offset: 2px;
+}
+
+.happy-agent-settings__crumb-separator {
+    flex: none;
+    color: var(--text-secondary);
+}
+
+.happy-agent-settings__heading[data-crumb] .happy-agent-settings__heading-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .happy-agent-settings__heading-title {

@@ -232,14 +232,14 @@ const history: readonly HappyAgentFeedEntry[] = Array.from({ length: 400 }, (_, 
     unread: false,
 }));
 
-const entries = [...lead, ...history];
+export const entries = [...lead, ...history];
 
 /** The artifacts and tasks, as the Highlights filter keeps them. */
-const highlights = entries.filter(
+export const highlights = entries.filter(
     (entry) => entry.subject === "artifact" || entry.subject === "task",
 );
 
-const ready = <Item,>(items: readonly Item[]): HappyAgentFeedListState<Item> => ({
+export const ready = <Item,>(items: readonly Item[]): HappyAgentFeedListState<Item> => ({
     items,
     loading: false,
     hasMore: false,
@@ -252,7 +252,7 @@ const handlers = {
     onFilterChange: () => undefined,
 };
 
-const base = {
+export const base = {
     ...handlers,
     feed: { ...ready(entries), hasMore: true },
     filter: "all" as HappyAgentFeedFilter,

@@ -962,7 +962,9 @@ export {
     type HappyAgentPipelinesPageProps,
 } from "./pages/pipelines/HappyAgentPipelinesPage";
 export {
+    HappyAgentHandbookHeaderActions,
     HappyAgentHandbookPage,
+    type HappyAgentHandbookHeaderActionsProps,
     type HappyAgentHandbookPageProps,
 } from "./pages/handbook/HappyAgentHandbookPage";
 export {

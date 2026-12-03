@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { EmptyState } from "../../EmptyState";
 import type { LocalTimeZone } from "../../localTime";
@@ -63,8 +64,8 @@ export interface HappyAgentFeedPageProps {
 }
 
 const FILTERS = [
-    { value: "all", label: "All" },
     { value: "highlights", label: "Highlights" },
+    { value: "all", label: "All" },
 ];
 
 /**
@@ -77,16 +78,14 @@ const FILTERS = [
  * the row and its cover across the card. All is everything on the team;
  * Highlights narrows it to the posts made in the tasks the reader follows.
  *
+ * One header row names the page with the mark its sidebar row wears and,
+ * where the Happy Agent keeps highlights, switches between Highlights and
+ * All. There is nothing to mark read here: being on the page reads it.
+ *
  * It renders what it is handed and reports each act upward; the lists change
  * when the owner's store does, which it does on its own as things happen.
  */
 export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
-    const feed = props.feed;
-    const subtitle = feed.loading
-        ? "Loading…"
-        : props.unread > 0
-          ? `${String(props.unread)} new`
-          : "Up to date";
     return (
         <div
             className={["happy-agent-feed", props.className].filter(Boolean).join(" ")}
@@ -96,20 +95,24 @@ export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
         >
             <ArtifactHeader
                 className="happy-agent-feed__header"
-                subtitle={subtitle}
+                mark={<Avatar icon="feed" initials="A" size="xs" tint="red" type="agent" />}
                 title="Activity"
+                {...(props.highlights
+                    ? {
+                          trailing: (
+                              <SegmentedControl
+                                  aria-label="Show"
+                                  onChange={(value) =>
+                                      props.onFilterChange(value as HappyAgentFeedFilter)
+                                  }
+                                  segments={FILTERS}
+                                  size="small"
+                                  value={props.filter}
+                              />
+                          ),
+                      }
+                    : {})}
             />
-            {props.highlights ? (
-                <div className="happy-agent-feed__bar" data-happy-desktop-ui="happy-agent-feed-bar">
-                    <SegmentedControl
-                        aria-label="Filter"
-                        onChange={(value) => props.onFilterChange(value as HappyAgentFeedFilter)}
-                        segments={FILTERS}
-                        size="small"
-                        value={props.filter}
-                    />
-                </div>
-            ) : null}
             <FeedActivity {...props} />
         </div>
     );

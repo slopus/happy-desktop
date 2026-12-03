@@ -12,6 +12,8 @@ export const APP_SHORTCUTS = {
     panelToggle: commandShortcut("j"),
     panelToggleAlternate: commandShortcut("b", { alt: true }),
     sessionCreate: commandShortcut("t"),
+    /** Opens Settings, as Command-Comma does in every Mac app (Control-Comma elsewhere). */
+    settingsOpen: commandShortcut(","),
     /**
      * Folds the window's sidebar away and brings it back. The shell binds it
      * itself; it is named here so the palette's row wears the shell's own cap.

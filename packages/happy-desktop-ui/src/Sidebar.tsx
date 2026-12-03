@@ -643,6 +643,8 @@ export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
     style?: CSSProperties;
     subtitle?: string;
     title?: string;
+    /** The chevron after the title, for a title that opens a menu. Defaults to true. */
+    titleChevron?: boolean;
 };
 function leadingIcon(item: SidebarItem): IconName {
     if (item.kind === "workspace") return item.icon ?? "branch";
@@ -2892,6 +2894,7 @@ export function Sidebar(props: SidebarProps) {
         "sections",
         "style",
         "subtitle",
+        "titleChevron",
         "title",
     ]);
     const interactionEnabled = props.interactionEnabled !== false;
@@ -4624,9 +4627,14 @@ export function Sidebar(props: SidebarProps) {
                                 >
                                     {local.title}
                                 </span>
-                                <span className="happy-sidebar__title-chevron" aria-hidden="true">
-                                    <Icon name="chevron-down" size={14} />
-                                </span>
+                                {local.titleChevron === false ? null : (
+                                    <span
+                                        className="happy-sidebar__title-chevron"
+                                        aria-hidden="true"
+                                    >
+                                        <Icon name="chevron-down" size={14} />
+                                    </span>
+                                )}
                             </span>
                         ) : null}
                         {local.subtitle ? (

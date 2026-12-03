@@ -1153,17 +1153,40 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             : computerMonitorHeadingOf(compute, props.computerMonitorId);
     const subpageHeading =
         mobileLinkHeading ?? zoneHeading ?? teamHeading ?? pluginHeading ?? computerMonitorHeading;
-    const content = (
+    // The shell every category stands in. Handbook draws it itself, since its
+    // header names the open page and carries that page's controls.
+    const shell = {
+        activeCategoryId: section,
+        // The handbook is a page tree beside its editor; it takes the lane
+        // rather than the column.
+        ...(section === "handbook" ||
+        section === "system-monitor" ||
+        computerMonitorStore !== undefined
+            ? { body: "fill" as const }
+            : {}),
+        categories,
+        onCategorySelect: props.onCategorySelect,
+        onClose: props.onClose,
+        ...(mobileLink
+            ? { onBack: mobileLink.setup.close }
+            : zoneHeading
+              ? { onBack: zoneHeading.onBack }
+              : teamHeading
+                ? { onBack: teamHeading.onBack }
+                : pluginHeading
+                  ? { onBack: () => props.onCategorySelect("plugins") }
+                  : computerMonitorHeading
+                    ? { onBack: () => props.onCategorySelect("compute") }
+                    : {}),
+        windowControls: props.platform === "desktop",
+        windowFullScreen: windowState.fullScreen,
+        windowTrafficLights: windowState.trafficLights,
+        connectionRail: windowState.connectionRail,
+        sidebarWidth: props.sidebarVisibility?.get().width,
+    };
+    const page = (
         <HappyAgentSettingsShell
-            activeCategoryId={section}
-            // The handbook is a page tree beside its editor; it takes the lane
-            // rather than the column.
-            {...(section === "handbook" ||
-            section === "system-monitor" ||
-            computerMonitorStore !== undefined
-                ? { body: "fill" as const }
-                : {})}
-            categories={categories}
+            {...shell}
             description={
                 subpageHeading
                     ? subpageHeading.description
@@ -1171,29 +1194,11 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                       ? "Keys and credentials agents use without seeing them"
                       : CATEGORY_DESCRIPTIONS[section]
             }
-            onCategorySelect={props.onCategorySelect}
-            onClose={props.onClose}
-            {...(mobileLink
-                ? { onBack: mobileLink.setup.close }
-                : zoneHeading
-                  ? { onBack: zoneHeading.onBack }
-                  : teamHeading
-                    ? { onBack: teamHeading.onBack }
-                    : pluginHeading
-                      ? { onBack: () => props.onCategorySelect("plugins") }
-                      : computerMonitorHeading
-                        ? { onBack: () => props.onCategorySelect("compute") }
-                        : {})}
             title={
                 subpageHeading?.title ??
                 categories.find((category) => category.id === section)?.label ??
                 "Settings"
             }
-            windowControls={props.platform === "desktop"}
-            windowFullScreen={windowState.fullScreen}
-            windowTrafficLights={windowState.trafficLights}
-            connectionRail={windowState.connectionRail}
-            sidebarWidth={props.sidebarVisibility?.get().width}
         >
             {section === "experimental" ? (
                 <HappyAgentExperimentalSettings
@@ -1994,20 +1999,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         Members belong to a Happy Cloud server. Open one to see who is on it.
                     </Banner>
                 )
-            ) : section === "handbook" && handbook && host?.session ? (
-                <AppHandbookSettings
-                    clock={host.session.clock}
-                    handbook={handbook}
-                    {...(props.handbookItemId === undefined
-                        ? {}
-                        : { itemId: props.handbookItemId })}
-                    onItemOpen={(itemId) => props.onHandbookItemOpen?.(itemId)}
-                    {...(host.session.surfaces
-                        ? { surfaceCatalog: host.session.surfaces.catalog() }
-                        : {})}
-                    {...(host.session.team ? { team: host.session.team() } : {})}
-                    workspace={host.session.workspace}
-                />
             ) : section === "system-monitor" && surfaces ? (
                 <AppSystemMonitorSettings store={surfaces.machineMonitor()} />
             ) : section === "secrets" && happyCloud ? (
@@ -2170,6 +2161,24 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             )}
         </HappyAgentSettingsShell>
     );
+    const content =
+        section === "handbook" && handbook && host?.session ? (
+            <AppHandbookSettings
+                clock={host.session.clock}
+                description={CATEGORY_DESCRIPTIONS.handbook ?? "Handbook"}
+                handbook={handbook}
+                {...(props.handbookItemId === undefined ? {} : { itemId: props.handbookItemId })}
+                onItemOpen={(itemId) => props.onHandbookItemOpen?.(itemId)}
+                shell={shell}
+                {...(host.session.surfaces
+                    ? { surfaceCatalog: host.session.surfaces.catalog() }
+                    : {})}
+                {...(host.session.team ? { team: host.session.team() } : {})}
+                workspace={host.session.workspace}
+            />
+        ) : (
+            page
+        );
     return (
         <HappyAgentVersionProvider lastKnownVersion={host?.version}>
             {content}

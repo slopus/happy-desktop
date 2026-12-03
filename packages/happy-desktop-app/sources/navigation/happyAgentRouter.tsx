@@ -6,6 +6,7 @@ import {
     Navigate,
     Outlet,
     redirect,
+    type RouterHistory,
     useMatches,
     useNavigate,
     useParams,
@@ -864,6 +865,12 @@ function surfaceAbsent(catalog: HappyAgentSurfaceCatalogSnapshot, surfaceId: str
     );
 }
 
+/** Whether the window's stack has a place behind and ahead of the one shown, as `0|1` flags. */
+function historySteps(history: RouterHistory): string {
+    const index = history.location.state.__TSR_index;
+    return `${index > 0 ? "1" : "0"}|${index < history.length - 1 ? "1" : "0"}`;
+}
+
 function HappyAgentWorkspaceLayout() {
     // Read loosely because this component renders under several routes, which
     // makes every context member optional; the provider supplies all of them
@@ -871,6 +878,13 @@ function HappyAgentWorkspaceLayout() {
     const context = useRouteContext({ strict: false }) as unknown as HappyAgentRouterContext;
     const navigate = useNavigate();
     const router = useRouter();
+    // Where Back and Forward can go in this window's own stack, as `back|forward`
+    // so the snapshot is a stable value between moves.
+    const steps = useSyncExternalStore(
+        router.history.subscribe,
+        () => historySteps(router.history),
+        () => historySteps(router.history),
+    );
     // `strict: false` because a Happy Agent's list carries only `happyAgentId`, and a group
     // carries no `chatId`.
     const params = useParams({ strict: false });
@@ -898,6 +912,12 @@ function HappyAgentWorkspaceLayout() {
     if (!context.happyAgents) return null;
     const view = (
         <AppHappyAgentView
+            navigationHistory={{
+                canGoBack: steps.startsWith("1"),
+                canGoForward: steps.endsWith("1"),
+                onBack: () => router.history.back(),
+                onForward: () => router.history.forward(),
+            }}
             appearance={context.appearance}
             browserContent={context.browserContent}
             buildIdentity={context.buildIdentity}

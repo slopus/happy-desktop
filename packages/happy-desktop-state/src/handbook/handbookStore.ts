@@ -255,6 +255,7 @@ export function happyAgentHandbookStoreCreate(
         viewerId: null,
         edits: EDITS_NONE,
         historyOpen: false,
+        draftView: "diff",
     }));
     const listeners = new Set<() => void>();
     let disposed = false;
@@ -1107,6 +1108,10 @@ export function happyAgentHandbookStoreCreate(
         historyToggle() {
             if (!disposed) store.setState({ historyOpen: !store.getState().historyOpen }, false);
         },
+        draftViewUpdate(view) {
+            if (!disposed && store.getState().draftView !== view)
+                store.setState({ draftView: view }, false);
+        },
         reviewOpen(itemIds) {
             const state = store.getState();
             if (disposed || state.review?.applying) return;
@@ -1233,6 +1238,22 @@ export function happyAgentHandbookStoreCreate(
                     sync: deps.sync,
                     itemId,
                     ...(deps.now === undefined ? {} : { now: deps.now }),
+                    item: () => itemOf(itemId),
+                    itemSubscribe: (listener) => {
+                        let previous = itemOf(itemId);
+                        return store.subscribe(() => {
+                            const next = itemOf(itemId);
+                            if (next === previous) return;
+                            previous = next;
+                            listener();
+                        });
+                    },
+                    title: () => {
+                        const state = store.getState();
+                        return state.edits.get(itemId)?.title ?? itemOf(itemId)?.title ?? "";
+                    },
+                    titleUpdate: (value) =>
+                        metadataUpdate(itemId, { title: value }, METADATA_SETTLE_MS),
                 });
                 if (!disposed) drafts.set(itemId, draft);
             }

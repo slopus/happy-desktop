@@ -335,6 +335,11 @@ export interface HappyAgentHandbookSnapshot {
     readonly edits: ReadonlyMap<HappyAgentHandbookItemId, HappyAgentHandbookMetadataEdit>;
     /** The history panel is open beside the editor. */
     readonly historyOpen: boolean;
+    /**
+     * How an open page with unapplied edits shows its draft: `diff`, the change
+     * from what agents follow, or `plain`, the draft alone to write in.
+     */
+    readonly draftView: HappyAgentHandbookDraftView;
     readonly review?: HappyAgentHandbookReview;
     readonly folderEdit?: HappyAgentHandbookFolderEdit;
     readonly move?: HappyAgentHandbookMove;
@@ -393,6 +398,7 @@ export interface HappyAgentHandbookStore {
     moveSubmit(folderId: HappyAgentHandbookFolderId | null): void;
     moveClose(): void;
     historyToggle(): void;
+    draftViewUpdate(view: HappyAgentHandbookDraftView): void;
     /** Opens the review of these items, each at the draft change it holds now. */
     reviewOpen(itemIds: readonly HappyAgentHandbookItemId[]): void;
     reviewNoteUpdate(value: string): void;
@@ -405,6 +411,8 @@ export interface HappyAgentHandbookStore {
     history(itemId: HappyAgentHandbookItemId): HappyAgentHandbookHistoryStore;
     [Symbol.dispose](): void;
 }
+
+export type HappyAgentHandbookDraftView = "diff" | "plain";
 
 export type HappyAgentHandbookDraftSync = CollaborativeDocumentSyncState;
 export type HappyAgentHandbookDraftPresence = CollaborativeDocumentPresence;
@@ -429,6 +437,11 @@ export type HappyAgentHandbookDraftSnapshot =
           readonly presence: readonly HappyAgentHandbookDraftPresence[];
           /** The server refused a change, which was undone; cleared by the next one. */
           readonly failure?: UserError;
+          /**
+           * What agents follow against the draft, while the item has unapplied
+           * edits; absent once nothing is unapplied.
+           */
+          readonly comparison?: Loadable<HappyAgentHandbookComparison>;
       };
 
 export interface HappyAgentHandbookDraftStore {

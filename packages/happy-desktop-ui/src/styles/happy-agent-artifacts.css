@@ -41,6 +41,26 @@
     padding-inline: var(--happy-content-inline);
 }
 
+/* An artifact's own header stands on the column its page is read down, so
+   its first mark and its last control are over the text's edges rather than
+   the pane's; Back keeps the same column, its glyph on the edge. */
+.happy-panel-header.happy-agent-artifact-viewer__header,
+.happy-panel-header.happy-agent-artifact-viewer__header[data-edge-control] {
+    padding-inline: var(--happy-content-inline-start) var(--happy-content-inline-end);
+}
+
+/* A ghost control at either end of a header shows only its glyph at rest, so
+   that glyph is what stands on the column's edge: the 28px hover box hangs
+   past it by what it adds around the 14–16px glyph, and the margin takes that
+   back so the heading after Back keeps its place. */
+.happy-agent-artifact-header__back {
+    margin-inline-start: -7px;
+}
+
+.happy-agent-artifact-header__more {
+    margin-inline-end: -7px;
+}
+
 /* Under a tab strip: a slim toolbar at a tab toolbar's own small edge inset,
    with the smaller title a tab's content carries. */
 .happy-agent-artifact-header--compact {
@@ -70,6 +90,15 @@
     align-items: baseline;
     gap: 8px;
     min-width: 0;
+}
+
+/* What stands for the surface, 8px before its title as a settings category's
+   tile stands before its name. The heading lines its words up on one
+   baseline; the mark is centred on their 20px line instead. */
+.happy-agent-artifact-header__mark-slot {
+    display: flex;
+    flex: none;
+    align-self: center;
 }
 
 /* The artifact's own picture, before its title, as a Surface's stood in its row. */

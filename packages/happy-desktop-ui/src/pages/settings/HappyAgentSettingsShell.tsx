@@ -43,6 +43,30 @@ export type HappyAgentSettingsShellProps = {
     onBack?: () => void;
     title: string;
     /**
+     * Where the open page sits inside the category, as one breadcrumb line:
+     * `[tile] Category › folder › … › title`. The tile and the category's name
+     * stand exactly where they do on the category's home, and the name, which
+     * underlines under the pointer, leads back there. The steps after it are
+     * where the page is filed; the title is the page's own and ends in an
+     * ellipsis when the line does not fit, while the words before it and the
+     * controls stay whole.
+     */
+    parent?: {
+        readonly label: string;
+        readonly onOpen: () => void;
+        readonly path?: readonly { readonly label: string; readonly icon?: IconName }[];
+    };
+    /** The category's own controls, at the header's trailing edge, before Close. */
+    trailing?: ReactNode;
+    /**
+     * Which column the header's title and controls stand on: `column`, the
+     * default, the content column every page reads down, and `editor`, the
+     * column a document editor's text stands on, which keeps its block handles'
+     * room from a narrow lane's edge. It is the column of the body below, so the
+     * header's first mark and last control stand over its edges.
+     */
+    headerInline?: "column" | "editor";
+    /**
      * `single` shows one pane at a time, as a phone does: the open category's
      * page, whose header leads back to the list of categories, or that list.
      * `auto`, the default, is `single` on a page narrower than 600px without
@@ -68,10 +92,9 @@ export type HappyAgentSettingsShellProps = {
  * category's body.
  *
  * The column is not the workspace sidebar and does not collapse — settings is a
- * two-pane place with nothing to gain from hiding half of it — so the control at
- * the top of that column is the way back out rather than a collapse toggle. It is
- * the `Sidebar` drill-down heading, which puts the back control on the same line
- * as the workspace's own toggle and clear of the native traffic lights.
+ * two-pane place with nothing to gain from hiding half of it. The way back out
+ * is Close at the trailing edge of every page's header, on the content
+ * column's edge like every other header control.
  */
 export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
     const narrow = useSyncExternalStore(narrowSubscribe, narrowRead, narrowServer);
@@ -80,21 +103,34 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
     // A single pane leads back to the categories from a category's own page.
     const back = props.onBack ?? (single ? (): void => setCategoriesShown(true) : undefined);
     const backLabel = props.onBack ? `Back to ${categoryLabel(props)}` : "Back to settings";
+    const tile = (
+        <IconTile
+            className="happy-agent-settings__heading-tile"
+            icon={activeCategory(props)?.icon ?? "settings"}
+            size="small"
+            tone={activeCategory(props)?.tone ?? "gray"}
+        />
+    );
+    // Close is the way out of settings, on every page, at the header's
+    // trailing edge; the rail's server picture and Escape leave it too.
     const sidebar = (
         <Sidebar
             activeItemId={props.activeCategoryId}
-            onBack={props.onClose}
             onItemSelect={(id) => {
                 setCategoriesShown(false);
                 props.onCategorySelect(id);
             }}
             sections={categorySections(props.categories)}
             title="Settings"
+            titleChevron={false}
         />
     );
     const page = (
         <>
-            <PanelHeader className="happy-agent-settings__header">
+            <PanelHeader
+                className="happy-agent-settings__header"
+                data-inline={props.headerInline ?? "column"}
+            >
                 {back ? (
                     <button
                         aria-label={backLabel}
@@ -106,29 +142,81 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
                         <Icon name="chevron-right" size={16} />
                     </button>
                 ) : null}
-                <Box className="happy-agent-settings__heading">
-                    {back ? null : (
-                        <IconTile
-                            className="happy-agent-settings__heading-tile"
-                            icon={activeCategory(props)?.icon ?? "settings"}
-                            size="small"
-                            tone={activeCategory(props)?.tone ?? "gray"}
-                        />
-                    )}
-                    <span
-                        className="happy-agent-settings__heading-title"
-                        data-happy-desktop-ui="happy-agent-settings-heading-title"
+                {props.parent ? (
+                    <nav
+                        aria-label="Breadcrumb"
+                        className="happy-agent-settings__heading"
+                        data-crumb=""
                     >
-                        {props.title}
-                    </span>
-                    {props.description ? (
-                        <span
-                            className="happy-agent-settings__heading-description"
-                            data-happy-desktop-ui="happy-agent-settings-heading-description"
+                        {tile}
+                        <button
+                            className="happy-agent-settings__crumb"
+                            data-happy-desktop-ui="happy-agent-settings-crumb"
+                            onClick={props.parent.onOpen}
+                            type="button"
                         >
-                            {props.description}
+                            {props.parent.label}
+                        </button>
+                        {(props.parent.path ?? []).map((step, index) => (
+                            // Two folders on one path may share a name; their place tells them apart.
+                            <span
+                                className="happy-agent-settings__crumb-step"
+                                key={`${String(index)}-${step.label}`}
+                            >
+                                <Icon
+                                    className="happy-agent-settings__crumb-separator"
+                                    name="chevron-right"
+                                    size={12}
+                                />
+                                {step.icon ? <Icon name={step.icon} size={12} /> : null}
+                                {step.label}
+                            </span>
+                        ))}
+                        <Icon
+                            className="happy-agent-settings__crumb-separator"
+                            name="chevron-right"
+                            size={12}
+                        />
+                        <span
+                            aria-current="page"
+                            className="happy-agent-settings__heading-title"
+                            data-happy-desktop-ui="happy-agent-settings-heading-title"
+                            title={props.title}
+                        >
+                            {props.title}
                         </span>
-                    ) : null}
+                    </nav>
+                ) : (
+                    <Box className="happy-agent-settings__heading">
+                        {back ? null : tile}
+                        <span
+                            className="happy-agent-settings__heading-title"
+                            data-happy-desktop-ui="happy-agent-settings-heading-title"
+                        >
+                            {props.title}
+                        </span>
+                        {props.description ? (
+                            <span
+                                className="happy-agent-settings__heading-description"
+                                data-happy-desktop-ui="happy-agent-settings-heading-description"
+                            >
+                                {props.description}
+                            </span>
+                        ) : null}
+                    </Box>
+                )}
+                <Box className="happy-agent-settings__trailing">
+                    {props.trailing}
+                    <button
+                        aria-label="Close settings"
+                        className="happy-agent-settings__close"
+                        data-happy-desktop-ui="happy-agent-settings-close"
+                        onClick={props.onClose}
+                        title="Close settings"
+                        type="button"
+                    >
+                        <Icon name="close" size={16} />
+                    </button>
                 </Box>
             </PanelHeader>
             {props.body === "fill" ? (

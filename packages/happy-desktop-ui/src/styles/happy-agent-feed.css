@@ -36,7 +36,7 @@
 
 /* The header's title and controls stand on the column's edges. */
 .happy-agent-feed__header {
-    padding-inline: var(--happy-content-inline);
+    padding-inline: var(--happy-content-inline-start) var(--happy-content-inline-end);
 }
 
 /* The view switch sits on the column's gutter too, so the title, the switch,

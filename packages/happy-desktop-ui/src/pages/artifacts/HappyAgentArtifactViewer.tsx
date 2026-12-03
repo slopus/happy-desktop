@@ -30,6 +30,7 @@ import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { GenUiArtifact } from "../../genUi/GenUiArtifact";
 import { HtmlPreviewFrame } from "../../HtmlPreviewFrame";
+import { Icon } from "../../Icon";
 import type { HtmlPreviewRenderer } from "../../htmlPreview";
 import { ImageViewer } from "../../ImageViewer";
 import { MediaImageTile } from "../../ConversationMedia";
@@ -45,6 +46,7 @@ import { ScrollArea } from "../../Scrollbar";
 import { SegmentedControl } from "../../SegmentedControl";
 import { TextField } from "../../TextField";
 import { thumbhashDataUrl } from "../../thumbhashDataUrl";
+import { Tooltip } from "../../Tooltip";
 import { VideoViewer } from "../../VideoViewer";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
 import {
@@ -236,6 +238,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
     const back = props.onBack ? (
         <Button
             aria-label="Back"
+            className="happy-agent-artifact-header__back"
             iconOnly
             onClick={props.onBack}
             size="small"
@@ -347,17 +350,6 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                         Rename
                                     </Button>
                                 ) : null}
-                                {artifact.status === "active" && !collaborative ? (
-                                    <Button
-                                        aria-pressed={historyShown}
-                                        icon="history"
-                                        onClick={() => setHistoryShown(!historyShown)}
-                                        size="small"
-                                        variant="ghost"
-                                    >
-                                        History
-                                    </Button>
-                                ) : null}
                                 {artifact.status === "active" &&
                                 viewer.imagesKept &&
                                 props.image ? (
@@ -368,19 +360,20 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     />
                                 ) : null}
                                 {artifact.status === "active" ? (
-                                    <ArtifactLinkCopy artifactId={artifact.id} />
-                                ) : null}
-                                {artifact.status === "active" ? (
-                                    <Button
-                                        data-testid="happy-agent-artifact-delete"
-                                        disabled={viewer.deletion.phase !== "idle"}
-                                        icon="trash"
-                                        onClick={props.onDeletionRequest}
-                                        size="small"
-                                        variant="ghost"
-                                    >
-                                        Delete
-                                    </Button>
+                                    <ArtifactLinkAndMore
+                                        artifactId={artifact.id}
+                                        deleting={viewer.deletion.phase !== "idle"}
+                                        history={
+                                            collaborative
+                                                ? undefined
+                                                : {
+                                                      shown: historyShown,
+                                                      onToggle: () =>
+                                                          setHistoryShown(!historyShown),
+                                                  }
+                                        }
+                                        onDelete={props.onDeletionRequest}
+                                    />
                                 ) : null}
                             </>
                         }
@@ -527,6 +520,93 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
     );
 }
 
+const MORE_LINK = "artifact-link";
+const MORE_HISTORY = "artifact-history";
+const MORE_DELETE = "artifact-delete";
+
+/**
+ * The header's last controls: the link icon, which copies the artifact's
+ * link, and `…` with what is done to the artifact rather than with the version
+ * on screen — copying its link again, showing its versions, and deleting it,
+ * which asks first. `…` is the one control at the trailing edge, so it never
+ * moves as the controls before it come and go.
+ */
+function ArtifactLinkAndMore(props: {
+    readonly artifactId: HappyAgentArtifactId;
+    /** Absent for an artifact edited live, which keeps no versions to read. */
+    readonly history?: { readonly shown: boolean; readonly onToggle: () => void };
+    readonly deleting: boolean;
+    readonly onDelete: () => void;
+}) {
+    const link = useArtifactLinkCopy(props.artifactId);
+    const history = props.history;
+    return (
+        <>
+            {link ? (
+                <Tooltip label={link.copied ? "Copied" : "Copy link"} placement="bottom">
+                    <Button
+                        aria-label="Copy link"
+                        data-testid="happy-agent-artifact-link-copy"
+                        iconOnly
+                        onClick={link.copy}
+                        size="small"
+                        variant="ghost"
+                    >
+                        <Icon name={link.copied ? "check" : "link"} size={14} />
+                    </Button>
+                </Tooltip>
+            ) : null}
+            <MenuButton
+                align="end"
+                className="happy-agent-artifact-header__more"
+                data-testid="happy-agent-artifact-more"
+                icon="more"
+                items={[
+                    ...(link
+                        ? [
+                              {
+                                  kind: "item" as const,
+                                  id: MORE_LINK,
+                                  label: "Copy link",
+                                  icon: "link" as const,
+                              },
+                          ]
+                        : []),
+                    ...(history
+                        ? [
+                              {
+                                  kind: "item" as const,
+                                  id: MORE_HISTORY,
+                                  label: "History",
+                                  icon: "history" as const,
+                                  checked: history.shown,
+                              },
+                          ]
+                        : []),
+                    ...(link || history ? [{ kind: "separator" as const }] : []),
+                    {
+                        kind: "item" as const,
+                        id: MORE_DELETE,
+                        label: "Delete…",
+                        icon: "trash" as const,
+                        danger: true,
+                        ...(props.deleting ? { disabled: true } : {}),
+                    },
+                ]}
+                label="More actions"
+                selected={history?.shown === true}
+                onSelect={(id) => {
+                    if (id === MORE_LINK) link?.copy();
+                    else if (id === MORE_HISTORY) history?.onToggle();
+                    else if (id === MORE_DELETE) props.onDelete();
+                }}
+                size="small"
+                variant="ghost"
+            />
+        </>
+    );
+}
+
 /** The pictures the daemon takes. */
 const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp";
 
@@ -599,40 +679,31 @@ const LINK_COPIED_MS = 1_600;
 
 /**
  * Copies the artifact's link, in the form the window writes for a link that
- * leaves it: its share link. The check confirms the copy for a moment; the
- * label stays, so the controls beside it never move. A server with no link
- * that leaves the app offers nothing to copy.
+ * leaves it: its share link. `copied` confirms the copy for a moment. A server
+ * with no link that leaves the app offers nothing to copy.
  */
-function ArtifactLinkCopy(props: { artifactId: HappyAgentArtifactId }) {
-    const link = useContext(LinkCopyContext)(`happy://artifacts/${props.artifactId}`);
+function useArtifactLinkCopy(
+    artifactId: HappyAgentArtifactId,
+): { readonly copied: boolean; readonly copy: () => void } | undefined {
+    const link = useContext(LinkCopyContext)(`happy://artifacts/${artifactId}`);
     const [copied, setCopied] = useState(false);
     const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-    if (link === undefined) return null;
-    const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(link);
-            setCopied(true);
-            if (copiedTimer.current !== undefined) clearTimeout(copiedTimer.current);
-            copiedTimer.current = setTimeout(() => {
-                copiedTimer.current = undefined;
-                setCopied(false);
-            }, LINK_COPIED_MS);
-        } catch {
+    if (link === undefined) return undefined;
+    const copy = () => {
+        navigator.clipboard.writeText(link).then(
+            () => {
+                setCopied(true);
+                if (copiedTimer.current !== undefined) clearTimeout(copiedTimer.current);
+                copiedTimer.current = setTimeout(() => {
+                    copiedTimer.current = undefined;
+                    setCopied(false);
+                }, LINK_COPIED_MS);
+            },
             // The browser owns clipboard permission; keep the action retryable.
-        }
+            () => undefined,
+        );
     };
-    return (
-        <Button
-            data-testid="happy-agent-artifact-link-copy"
-            icon={copied ? "check" : "link"}
-            onClick={() => void copy()}
-            size="small"
-            title={copied ? "Copied" : "Copy link to artifact"}
-            variant="ghost"
-        >
-            Copy link
-        </Button>
-    );
+    return { copied, copy };
 }
 
 function deletedSentence(artifact: HappyAgentArtifact, labels: HappyAgentArtifactLabels): string {

@@ -1162,6 +1162,16 @@ export interface AppHappyAgentViewProps {
     /** Opens the local settings destination from the pinned sidebar footer. */
     onSettingsOpen(): void;
     /**
+     * Back and forward through the places this window showed, drawn at the end
+     * of the sidebar band. Absent where the host keeps no such stack.
+     */
+    navigationHistory?: {
+        readonly canGoBack: boolean;
+        readonly canGoForward: boolean;
+        readonly onBack: () => void;
+        readonly onForward: () => void;
+    };
+    /**
      * Opens one settings category by id, as the palette's settings rows name
      * them. Absent in a host whose settings surface has no sections of its own.
      */
@@ -5395,6 +5405,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 windowFullScreen={windowState.fullScreen}
                                 windowTrafficLights={windowState.trafficLights}
                                 connectionRail={windowState.connectionRail}
+                                {...(props.navigationHistory
+                                    ? { navigationHistory: props.navigationHistory }
+                                    : {})}
                                 sidebar={sidebar}
                                 // One band holds the sidebar toggle and the tabs; the
                                 // surface header is gone.
@@ -5479,6 +5492,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                     ]}
                                 />
                             ) : null}
+                            <WindowShortcuts
+                                actions={[
+                                    {
+                                        run: props.onSettingsOpen,
+                                        shortcut: APP_SHORTCUTS.settingsOpen,
+                                    },
+                                ]}
+                            />
                             {/* Cmd-N belongs to the window too: a task is made from wherever
                 the reader is, as the New task row under Search makes one. Bound only
                 while the machine on screen can make one, so an older Happy

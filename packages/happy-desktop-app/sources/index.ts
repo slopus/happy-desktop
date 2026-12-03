@@ -66,6 +66,7 @@ export {
     happyAgentRouterSubtasksForget,
     happyAgentRouterCreate,
     happyAgentRouterConnectionChanged,
+    happyAgentRouterSettingsClose,
     type HappyAgentRouter,
     type HappyAgentRouterContext,
 } from "./navigation/happyAgentRouter";
