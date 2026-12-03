@@ -1403,34 +1403,36 @@ const TOOL_SUMMARY_ARGUMENT: Readonly<Record<string, string>> = {
     create_todo: "text",
     update_todo: "text",
     update_plan: "explanation",
-    send_agent_message: "explanation",
+    send_agent_message: "textShort",
     send_bot_message: "explanation",
     send_task_message: "explanation",
 };
 /**
- * The argument in which a call that starts or messages another agent sums up,
- * for people, what it handed that agent: a new agent's steps, or what a
- * message says. Its `text` is the whole of it.
+ * The arguments in which a call that starts or messages another agent says, in
+ * far fewer words, what it handed that agent: its `textShort`, or a message's
+ * `explanation` from before `textShort`. Its `text` is the whole of it.
  */
-const TOOL_BRIEF_ARGUMENT: Readonly<Record<string, string>> = {
-    create_agent: "summary",
-    create_subtask: "summary",
-    send_agent_message: "explanation",
-    send_bot_message: "explanation",
-    send_task_message: "explanation",
+const TOOL_BRIEF_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
+    create_agent: ["textShort"],
+    create_subtask: ["textShort"],
+    send_agent_message: ["textShort", "explanation"],
+    send_bot_message: ["explanation"],
+    send_task_message: ["explanation"],
 };
 
-/** What a call handed another agent, when it summed it up. */
+/** What a call handed another agent, when it said it in short. */
 function toolBrief(name: string, input: unknown): ConversationToolBrief | undefined {
-    const key = TOOL_BRIEF_ARGUMENT[name];
-    if (key === undefined || typeof input !== "object" || input === null) return undefined;
+    const keys = TOOL_BRIEF_ARGUMENTS[name];
+    if (keys === undefined || typeof input !== "object" || input === null) return undefined;
     const args = input as Record<string, unknown>;
-    const summary = args[key];
+    const short = keys
+        .map((key) => args[key])
+        .find((value): value is string => typeof value === "string" && value.trim().length > 0);
     const text = args.text;
-    if (typeof summary !== "string" || summary.trim().length === 0) return undefined;
+    if (short === undefined) return undefined;
     if (typeof text !== "string" || text.trim().length === 0) return undefined;
     return {
-        summary: summary.trim(),
+        summary: short.trim(),
         text,
         ...(typeof args.toAgentId === "string" ? { toAgentId: args.toAgentId } : {}),
     };

@@ -466,12 +466,16 @@ export function AgentActivityRowPage() {
                         activity={{ kind: "tool", tool: DELEGATION_SPAWN }}
                         motion="calm"
                         references={DELEGATION_REFERENCES}
+                        time="3:56 PM"
+                        treatment="focused"
                         singleLine
                     />
                     <AgentActivityRow
                         activity={{ kind: "tool", tool: DELEGATION_FOLLOW_UP }}
                         motion="calm"
                         references={DELEGATION_REFERENCES}
+                        time="3:58 PM"
+                        treatment="focused"
                         singleLine
                     />
                     <AgentActivityRow
@@ -481,10 +485,12 @@ export function AgentActivityRowPage() {
                             agentName: "Header & sidebar UI redesign",
                             agentFace: { kind: "placeholder", seed: DELEGATION_CHILD },
                             explanation:
-                                "Asks whether the feed should group messages by sender before it builds the list.",
+                                "Should the feed group messages by sender, or list them one by one?",
                             text: "Before I build the activity list: should messages from the same sender be grouped under one header, or listed one by one? Grouping saves space but hides the order between senders.",
                         }}
                         references={DELEGATION_REFERENCES}
+                        time="4:07 PM"
+                        treatment="focused"
                     />
                     <AgentActivityRow
                         activity={{
@@ -493,10 +499,12 @@ export function AgentActivityRowPage() {
                             agentName: "Header & sidebar UI redesign",
                             agentFace: { kind: "placeholder", seed: DELEGATION_CHILD },
                             explanation:
-                                "Header and sidebar redesigned on happy/ui-header; typecheck and build pass. Two follow-ups are open.",
+                                "The header and sidebar are redesigned on happy/ui-header; typecheck and build pass. Two follow-ups are open.",
                             text: DELEGATION_REPORT,
                         }}
                         references={DELEGATION_REFERENCES}
+                        time="4:31 PM"
+                        treatment="focused"
                     />
                 </div>
                 <div
@@ -519,6 +527,8 @@ export function AgentActivityRowPage() {
                             text: DELEGATION_BRIEF,
                         }}
                         references={DELEGATION_REFERENCES}
+                        time="3:56 PM"
+                        treatment="focused"
                     />
                     <AgentActivityRow
                         activity={{
@@ -531,7 +541,7 @@ export function AgentActivityRowPage() {
                                 failed: false,
                                 brief: {
                                     summary:
-                                        "Asks whether the feed should group messages by sender before it builds the list.",
+                                        "Should the feed group messages by sender, or list them one by one?",
                                     text: "Before I build the activity list: should messages from the same sender be grouped under one header, or listed one by one?",
                                     toAgentId: DELEGATION_PARENT,
                                 },
@@ -539,6 +549,8 @@ export function AgentActivityRowPage() {
                         }}
                         motion="calm"
                         references={DELEGATION_REFERENCES}
+                        time="4:07 PM"
+                        treatment="focused"
                         singleLine
                     />
                     <AgentActivityRow
@@ -547,10 +559,12 @@ export function AgentActivityRowPage() {
                             agentId: DELEGATION_PARENT,
                             agentName: "Happy",
                             agentFace: { kind: "placeholder", seed: DELEGATION_PARENT },
-                            explanation: "Yes, group by sender and keep the newest first.",
+                            explanation: "Group by sender, newest first.",
                             text: "Yes, group by sender and keep the newest first. Collapse a group after five messages.",
                         }}
                         references={DELEGATION_REFERENCES}
+                        time="4:09 PM"
+                        treatment="focused"
                     />
                 </div>
             </Specimen>
