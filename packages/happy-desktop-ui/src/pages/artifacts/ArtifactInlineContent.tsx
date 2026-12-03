@@ -5,6 +5,7 @@ import {
     type HappyAgentArtifactType,
     type HappyAgentInlineArtifactContent,
 } from "happy-desktop-state";
+import { useState } from "react";
 import { ConversationMedia } from "../../ConversationMedia";
 import {
     GenUiArtifact,
@@ -16,8 +17,11 @@ import {
 import type { GenUiActionType } from "../../genUi/genUiRender";
 import type { GenUiActionHandler } from "../../genUi/GenUiRenderView";
 import type { InlinePageFit } from "../../inlinePageFit";
+import { Lightbox } from "../../Lightbox";
 import { MarkdownDocument, type MarkdownDocumentReferences } from "../../MarkdownDocument";
 import type { MessageReferences } from "../../messageReferences";
+import { ModalOverlay } from "../../ModalOverlay";
+import { artifactFileName } from "./artifactPresentation";
 
 export interface ArtifactInlineContentProps {
     readonly artifactType: HappyAgentArtifactType;
@@ -26,8 +30,6 @@ export interface ArtifactInlineContentProps {
     readonly entities?: MessageReferences;
     /** Told every height the content settles on, or that it could not be read. */
     readonly fit: InlinePageFit;
-    /** Opens the artifact beside the conversation, from one of its pictures. */
-    onOpen?(): void;
     /** Runs what a Gen UI artifact's controls ask for, in this conversation. */
     readonly genUi?: GenUiInlineHost;
 }
@@ -54,9 +56,22 @@ export interface GenUiInlineHost {
  * flow of the reply at its full height, or its pictures and recordings the way
  * the chat shows presented files. It measures itself the way a page's engine
  * measures a page, so the transcript reserves exactly what it paints.
+ *
+ * A picture or recording clicked here opens full screen over the window, the
+ * way any picture in the chat does, and steps through the rest of the artifact
+ * from there; the artifact itself opens beside the chat only from its title.
  */
 export function ArtifactInlineContent(props: ArtifactInlineContentProps) {
     const { content, fit } = props;
+    const [viewing, setViewing] = useState<number | null>(null);
+    const files = content.type === "files" ? content.files : [];
+    const kind = props.artifactType === "video" ? "video" : "image";
+    const shownIndex = viewing === null ? undefined : Math.min(viewing, files.length - 1);
+    const shown = shownIndex === undefined ? undefined : files[shownIndex];
+    const step = (direction: 1 | -1) => {
+        if (shownIndex === undefined) return;
+        setViewing((shownIndex + direction + files.length) % files.length);
+    };
     const measure = (node: HTMLDivElement | null) => {
         if (!node) return;
         if (content.type === "failed") {
@@ -92,16 +107,44 @@ export function ArtifactInlineContent(props: ArtifactInlineContentProps) {
                 ) : content.type === "files" ? (
                     <ConversationMedia
                         items={content.files.map((link) => ({
-                            kind: props.artifactType === "video" ? "video" : "image",
+                            kind,
                             name: link.file.path,
                             mimeType: link.file.mimeType,
                             size: link.file.size,
                             url: link.url,
                         }))}
-                        {...(props.onOpen ? { onItemOpen: () => props.onOpen?.() } : {})}
+                        onItemOpen={setViewing}
                     />
                 ) : null}
             </div>
+            {shown !== undefined && shownIndex !== undefined ? (
+                <ModalOverlay onDismiss={() => setViewing(null)} placement="fill">
+                    <Lightbox
+                        alt={artifactFileName(shown.file.path)}
+                        caption={artifactFileName(shown.file.path)}
+                        {...(kind === "video"
+                            ? { videoUrl: shown.url }
+                            : {
+                                  imageUrl: shown.url,
+                                  adjacentImages: {
+                                      previous:
+                                          files[(shownIndex - 1 + files.length) % files.length]
+                                              ?.url,
+                                      next: files[(shownIndex + 1) % files.length]?.url,
+                                  },
+                              })}
+                        navigationLabel={kind}
+                        onClose={() => setViewing(null)}
+                        {...(files.length > 1
+                            ? {
+                                  onNext: () => step(1),
+                                  onPrevious: () => step(-1),
+                                  position: { index: shownIndex, total: files.length },
+                              }
+                            : {})}
+                    />
+                </ModalOverlay>
+            ) : null}
         </div>
     );
 }

@@ -248,14 +248,9 @@ export function conversationInlinePage(
                 : placement === "inline" && !collapsed
                   ? `Version ${String(recorded)} · showing the latest, ${String(latest)}`
                   : `Version ${String(recorded)}`;
-        const openSide = gone
-            ? undefined
-            : () => {
-                  // Opened beside the chat, it is not also open in it; closing
-                  // the panel leaves it collapsed until the reader expands it.
-                  if (placement === "inline") local.collapsedSet(rowKey, true);
-                  pages.artifactOpen(artifactId, recorded);
-              };
+        // Opened beside the chat, it stays as it was in the chat: the reader
+        // folds it themselves if they no longer want it there.
+        const openSide = gone ? undefined : () => pages.artifactOpen(artifactId, recorded);
         const liveRender = pages.liveRender;
         const render = pages.artifactRender;
         const content = artifact?.content;
@@ -283,7 +278,6 @@ export function conversationInlinePage(
                                     content={content}
                                     {...(pages.entities ? { entities: pages.entities } : {})}
                                     fit={fit}
-                                    {...(openSide ? { onOpen: openSide } : {})}
                                     {...(pages.genUi ? { genUi: pages.genUi } : {})}
                                 />
                             ),

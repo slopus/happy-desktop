@@ -303,3 +303,101 @@ export function artifactPageHostObserve(host: Element, changed: () => void): () 
         observer?.disconnect();
     };
 }
+
+/**
+ * A picture the reader clicked in an artifact's page, read out of the page by
+ * the host so it can be shown full screen over the window, the way a picture
+ * in the chat is. `url` is the picture's own bytes as a `data:image/` address:
+ * the page's files are served only inside the page's own profile, which the
+ * window cannot read from.
+ */
+export interface ArtifactPagePicture {
+    readonly url: string;
+    /** The picture's `alt`, or its file name where it has none. */
+    readonly name: string;
+}
+
+/** Where, in the page's own window, the host's wait for a clicked picture is kept. */
+const ARTIFACT_PAGE_PICTURE_HUB = "__happyPagePicture";
+/** The largest picture read out of a page; anything larger stays in the page. */
+const ARTIFACT_PAGE_PICTURE_MAX_BYTES = 32 * 1024 * 1024;
+/** Below this on both sides a picture is an icon, which is not opened. */
+const ARTIFACT_PAGE_PICTURE_MIN_EDGE = 48;
+/** What a picture inside a control or a link is: the control's, never the viewer's. */
+const ARTIFACT_PAGE_PICTURE_CONTROLS =
+    'a[href], button, label, summary, select, [role="button"], [role="link"], [onclick]';
+
+/**
+ * Says, in the page's user origin, which pictures open full screen: every
+ * picture not inside a control, in a page that is not an app. A page that
+ * sets its own cursor keeps it.
+ */
+export function artifactPagePictureStyle(): string {
+    return `:root:not([${ARTIFACT_PAGE_APP_MODE_ATTRIBUTE}]) img:not(:is(${ARTIFACT_PAGE_PICTURE_CONTROLS}) img) { cursor: zoom-in; }`;
+}
+
+/**
+ * Resolves with the next picture the reader clicks in the page, as an
+ * `ArtifactPagePicture`, or `null` for one that could not be read. A host asks
+ * again after every answer: each call is a long poll. Clicks the page handled
+ * itself, clicks on a picture inside a link or a control, pictures from
+ * another origin, icons, and every click in an app are left to the page.
+ */
+export function artifactPagePictureWaitScript(): string {
+    return `(() => {
+    const hub = (window[${JSON.stringify(ARTIFACT_PAGE_PICTURE_HUB)}] ??= (() => {
+        const hub = { waiting: new Set() };
+        const answer = (value) => {
+            const heard = [...hub.waiting];
+            hub.waiting.clear();
+            for (const resolve of heard) resolve(value);
+        };
+        document.addEventListener("click", (event) => {
+            if (hub.waiting.size === 0 || event.defaultPrevented || event.button !== 0) return;
+            if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+            if (document.documentElement.hasAttribute(${JSON.stringify(ARTIFACT_PAGE_APP_MODE_ATTRIBUTE)})) return;
+            const image = event.target instanceof Element ? event.target.closest("img") : null;
+            if (!image || image.closest(${JSON.stringify(ARTIFACT_PAGE_PICTURE_CONTROLS)})) return;
+            const min = ${String(ARTIFACT_PAGE_PICTURE_MIN_EDGE)};
+            if (image.naturalWidth < min && image.naturalHeight < min) return;
+            let source;
+            try {
+                source = new URL(image.currentSrc || image.src, location.href);
+            } catch {
+                return;
+            }
+            if (source.origin !== location.origin && source.protocol !== "data:" && source.protocol !== "blob:") return;
+            const name = image.alt.trim() || decodeURIComponent(source.pathname.split("/").pop() || "") || "Picture";
+            fetch(source.href)
+                .then((response) => (response.ok ? response.blob() : Promise.reject(new Error("unreadable"))))
+                .then((blob) => {
+                    if (blob.size > ${String(ARTIFACT_PAGE_PICTURE_MAX_BYTES)} || !blob.type.startsWith("image/")) throw new Error("not a picture");
+                    return new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = () => reject(reader.error);
+                        reader.readAsDataURL(blob);
+                    });
+                })
+                .then((url) => answer({ url, name }), () => answer(null));
+        });
+        return hub;
+    })());
+    return new Promise((resolve) => hub.waiting.add(resolve));
+})()`;
+}
+
+/**
+ * What a page answered `artifactPagePictureWaitScript` with, checked: the page
+ * runs code of its own in the same world, so its answer is read as untrusted
+ * and only a picture's own bytes are ever shown.
+ */
+export function artifactPagePictureRead(value: unknown): ArtifactPagePicture | undefined {
+    if (typeof value !== "object" || value === null) return undefined;
+    const { url, name } = value as { readonly url?: unknown; readonly name?: unknown };
+    if (typeof url !== "string" || !/^data:image\/[a-z0-9.+-]+[;,]/iu.test(url)) return undefined;
+    return {
+        url,
+        name: typeof name === "string" && name.trim() ? name.trim().slice(0, 200) : "Picture",
+    };
+}

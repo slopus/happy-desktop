@@ -71,6 +71,13 @@ export type ImageViewerProps = {
      * point size, the size it had on the screen it was taken from.
      */
     density?: number;
+    /**
+     * A single click on the picture while all of it is on screen: what opens
+     * it full screen where it is set into a page, and what puts it away again
+     * in the full-screen viewer. It waits out a double click, which still
+     * zooms, and a magnified picture keeps the press as a grip for panning.
+     */
+    onPictureClick?: () => void;
 };
 
 /**
@@ -91,6 +98,10 @@ const PAN_STEP = 48;
 const WHEEL_ZOOM_DIVISOR = 320;
 /** Below this, two magnifications are the same rung and not worth telling apart. */
 const SCALE_EPSILON = 0.0001;
+/** How long a click on the picture waits to be sure it is not half of a double click. */
+const DOUBLE_CLICK_MS = 280;
+/** The parts of the frame that are the picture itself rather than the room around it. */
+const PICTURE_PARTS = new Set(["image-viewer-image", "image-viewer-thumbnail"]);
 const LOADING_DELAY_MS = 500;
 const LOADING_MINIMUM_MS = 500;
 
@@ -318,8 +329,11 @@ export function ImageViewer(props: ImageViewerProps) {
         "thumbnail",
         "onNaturalSize",
         "density",
+        "onPictureClick",
     ]);
     const frameElement = useRef<HTMLDivElement>(null);
+    /** A single click on the picture, held until it is clear it is not a double. */
+    const pictureClick = useRef<ReturnType<typeof setTimeout>>(undefined);
     const decodedImages = useRef(new Map<string, DecodedImage>());
     const [frame, setFrame] = useState<ImageSize>();
     const [state, setState] = useState<ImageViewerState>(() =>
@@ -683,6 +697,7 @@ export function ImageViewer(props: ImageViewerProps) {
     // Life size and back, at the point that was double-clicked: the two
     // magnifications anyone actually alternates between while reading a picture.
     const doubleClick = (event: ReactMouseEvent<HTMLDivElement>): void => {
+        clearTimeout(pictureClick.current);
         if (scale > 1 - SCALE_EPSILON) {
             viewCommand(VIEW_FIT);
             return;
@@ -696,6 +711,16 @@ export function ImageViewer(props: ImageViewerProps) {
                 event.clientY - rect.top - rect.height / 2,
             ),
         );
+    };
+
+    const onPictureClick = local.onPictureClick;
+    const click = (event: ReactMouseEvent<HTMLDivElement>): void => {
+        if (!onPictureClick || !showing || pannable || !(event.target instanceof HTMLElement))
+            return;
+        if (!PICTURE_PARTS.has(event.target.dataset.happyDesktopUi ?? "")) return;
+        clearTimeout(pictureClick.current);
+        if (event.detail > 1) return;
+        pictureClick.current = setTimeout(onPictureClick, DOUBLE_CLICK_MS);
     };
 
     return (
@@ -714,6 +739,8 @@ export function ImageViewer(props: ImageViewerProps) {
                 data-dragging={dragging ? "" : undefined}
                 data-happy-desktop-ui="image-viewer-frame"
                 data-pannable={pannable ? "" : undefined}
+                data-picture-click={local.onPictureClick && showing && !pannable ? "" : undefined}
+                onClick={click}
                 onDoubleClick={showing ? doubleClick : undefined}
                 onKeyDown={keyDown}
                 onLostPointerCapture={pointerRelease}

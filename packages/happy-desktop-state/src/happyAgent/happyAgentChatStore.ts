@@ -394,6 +394,7 @@ type HappyAgentImageRef =
 
 interface HappyAgentGalleryImage {
     readonly ref: HappyAgentImageRef;
+    readonly kind: HappyAgentOpenImage["kind"];
     readonly id: string;
     readonly url: string;
     readonly alt: string;
@@ -415,9 +416,10 @@ function imageRefEqual(left: HappyAgentImageRef, right: HappyAgentImageRef): boo
 
 function imageSourceOf(
     attachment: ConversationAttachment,
-): Pick<HappyAgentGalleryImage, "url" | "alt" | "name" | "thumbnail"> | undefined {
+): Pick<HappyAgentGalleryImage, "kind" | "url" | "alt" | "name" | "thumbnail"> | undefined {
     if (attachment.kind === "inlineImage")
         return {
+            kind: "image",
             url: `data:${attachment.mediaType};base64,${attachment.data}`,
             alt: "Attached image",
             name: inlineImageNameOf(attachment.mediaType),
@@ -429,6 +431,7 @@ function imageSourceOf(
         };
     if (attachment.attachmentKind === "image" && attachment.openUrl)
         return {
+            kind: "image",
             url: attachment.openUrl,
             alt: attachment.name,
             name: attachment.name,
@@ -488,6 +491,7 @@ function imageGalleryOf(entries: readonly ConversationEntry[]): readonly HappyAg
             if (item?.kind === "image")
                 gallery.push({
                     ref: { kind: "toolMedia", entryId: entry.id, index },
+                    kind: "image",
                     id: `${entry.id}:${String(index)}`,
                     url: item.url,
                     alt: item.name,
@@ -500,12 +504,26 @@ function imageGalleryOf(entries: readonly ConversationEntry[]): readonly HappyAg
                         ...(item.scale === undefined ? {} : { scale: item.scale }),
                     },
                 });
+            else if (item?.kind === "video")
+                gallery.push({
+                    ref: { kind: "toolMedia", entryId: entry.id, index },
+                    kind: "video",
+                    id: `${entry.id}:${String(index)}`,
+                    url: item.url,
+                    alt: item.name,
+                    name: item.name,
+                });
         }
     }
     return gallery;
 }
 
+/**
+ * The picture or recording open full size over the conversation. Recordings
+ * are stepped through with the pictures, in the order the reader sees them.
+ */
 export interface HappyAgentOpenImage {
+    readonly kind: "image" | "video";
     readonly id: string;
     readonly url: string;
     readonly alt: string;
@@ -522,7 +540,10 @@ export interface HappyAgentOpenImage {
     };
     readonly index: number;
     readonly total: number;
-    /** Immediate neighbors in arrow navigation order, including wraparound. */
+    /**
+     * Immediate neighbors in arrow navigation order, including wraparound,
+     * where they are pictures to decode ahead of time.
+     */
     readonly previousUrl?: string;
     readonly nextUrl?: string;
 }
@@ -536,20 +557,20 @@ function openImageProject(
     const index = gallery.findIndex((image) => imageRefEqual(image.ref, ref));
     const found = gallery[index];
     if (!found) return undefined;
+    const previous =
+        gallery.length > 1 ? gallery[(index - 1 + gallery.length) % gallery.length] : undefined;
+    const next = gallery.length > 1 ? gallery[(index + 1) % gallery.length] : undefined;
     return {
+        kind: found.kind,
         id: found.id,
         url: found.url,
         alt: found.alt,
         name: found.name,
-        thumbnail: found.thumbnail,
+        ...(found.thumbnail === undefined ? {} : { thumbnail: found.thumbnail }),
         index,
         total: gallery.length,
-        ...(gallery.length > 1
-            ? {
-                  previousUrl: gallery[(index - 1 + gallery.length) % gallery.length]?.url,
-                  nextUrl: gallery[(index + 1) % gallery.length]?.url,
-              }
-            : {}),
+        ...(previous?.kind === "image" ? { previousUrl: previous.url } : {}),
+        ...(next?.kind === "image" ? { nextUrl: next.url } : {}),
     };
 }
 

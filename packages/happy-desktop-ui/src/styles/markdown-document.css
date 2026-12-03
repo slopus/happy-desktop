@@ -167,6 +167,23 @@
     border-radius: var(--happy-radius-md);
 }
 
+/* A picture opens full screen on a click, the way one in the chat does. */
+.happy-markdown-document__picture-open {
+    display: block;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--happy-radius-md);
+    background: none;
+    cursor: zoom-in;
+}
+
+.happy-markdown-document__picture-open:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
 /* ---- Lists ------------------------------------------------------------ */
 
 .happy-markdown-document__body ul,

@@ -1,4 +1,11 @@
-import { useContext, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+    useContext,
+    useRef,
+    useState,
+    type CSSProperties,
+    type KeyboardEvent as ReactKeyboardEvent,
+    type ReactNode,
+} from "react";
 import {
     happyAgentArtifactBackground,
     happyAgentArtifactCollaborative,
@@ -27,6 +34,7 @@ import type { HtmlPreviewRenderer } from "../../htmlPreview";
 import { ImageViewer } from "../../ImageViewer";
 import { MediaImageTile } from "../../ConversationMedia";
 import { LinkCopyContext } from "../../LinkContextMenu";
+import { Lightbox } from "../../Lightbox";
 import { MarkdownDiff } from "../../MarkdownDiff";
 import { markdownDiffCompute } from "../../markdownDiffModel";
 import { MarkdownDocument, type MarkdownDocumentReferences } from "../../MarkdownDocument";
@@ -799,13 +807,7 @@ function ArtifactContent(props: {
                 />
             );
         case "image":
-            return (
-                <ImageViewer
-                    content={{ type: "url", url: content.image.url }}
-                    name={artifactFileName(content.image.file.path)}
-                    tone="immersive"
-                />
-            );
+            return <ArtifactPicture image={content.image} />;
         case "image_series":
             return <ArtifactGallery images={content.images} />;
         case "video":
@@ -877,27 +879,96 @@ function ArtifactContent(props: {
  * The pictures of an image series in the order they were listed, one large
  * with the whole run below it. Which one is large is this surface's own
  * business, and a new version starts again from the first.
+ *
+ * The bar under the large picture steps through the run, and so do the left
+ * and right arrow keys from anywhere in it once the large picture has nothing
+ * left to pan; both wrap at either end. A click on the large picture opens the
+ * run full screen at it, and stepping there moves the run here too.
  */
 function ArtifactGallery(props: { images: readonly HappyAgentArtifactFileLink[] }) {
     const [selected, setSelected] = useState(0);
-    const index = Math.min(selected, props.images.length - 1);
+    const [fullScreen, setFullScreen] = useState(false);
+    const root = useRef<HTMLDivElement | null>(null);
+    const count = props.images.length;
+    const index = Math.min(selected, count - 1);
     const shown = props.images[index];
     if (!shown) return <EmptyState icon="image" size="panel" title="This series has no pictures" />;
+    /** Shows another picture; the run below follows it into view. */
+    const select = (next: number, focusThumb = false) => {
+        setSelected(next);
+        const thumb = root.current?.querySelectorAll<HTMLElement>(
+            '[data-happy-desktop-ui="happy-agent-artifact-gallery-thumb"]',
+        )[next];
+        if (thumb === undefined) return;
+        if (focusThumb) thumb.focus();
+        thumb.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
+    const step = (direction: 1 | -1, focusThumb = false) =>
+        select((index + direction + count) % count, focusThumb);
+    const keyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+        // The large picture keeps an arrow while it has somewhere to pan.
+        if (event.defaultPrevented) return;
+        if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+        const direction = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+        if (direction === 0 || count < 2) return;
+        event.preventDefault();
+        // A thumbnail that held the focus hands it to the one now shown.
+        step(
+            direction,
+            event.target instanceof Element &&
+                event.target.closest(
+                    '[data-happy-desktop-ui="happy-agent-artifact-gallery-thumb"]',
+                ) !== null,
+        );
+    };
     return (
         <div
             className="happy-agent-artifact-gallery"
             data-happy-desktop-ui="happy-agent-artifact-gallery"
+            onKeyDown={keyDown}
+            ref={root}
         >
             <div className="happy-agent-artifact-gallery__stage">
                 <ImageViewer
+                    {...(count > 1
+                        ? {
+                              actions: (
+                                  <>
+                                      <Button
+                                          aria-label="Previous picture"
+                                          iconOnly
+                                          onClick={() => step(-1)}
+                                          size="small"
+                                          variant="ghost"
+                                      >
+                                          <Ionicon name="chevron-back-outline" size={14} />
+                                      </Button>
+                                      <span
+                                          className="happy-agent-artifact-gallery__position"
+                                          data-happy-desktop-ui="happy-agent-artifact-gallery-position"
+                                      >
+                                          {`${String(index + 1)} of ${String(count)}`}
+                                      </span>
+                                      <Button
+                                          aria-label="Next picture"
+                                          iconOnly
+                                          onClick={() => step(1)}
+                                          size="small"
+                                          variant="ghost"
+                                      >
+                                          <Ionicon name="chevron-forward-outline" size={14} />
+                                      </Button>
+                                  </>
+                              ),
+                          }
+                        : {})}
                     adjacentImages={{
-                        previous:
-                            props.images[(index - 1 + props.images.length) % props.images.length]
-                                ?.url,
-                        next: props.images[(index + 1) % props.images.length]?.url,
+                        previous: props.images[(index - 1 + count) % count]?.url,
+                        next: props.images[(index + 1) % count]?.url,
                     }}
                     content={{ type: "url", url: shown.url }}
                     name={artifactFileName(shown.file.path)}
+                    onPictureClick={() => setFullScreen(true)}
                     tone="immersive"
                 />
             </div>
@@ -920,7 +991,7 @@ function ArtifactGallery(props: { images: readonly HappyAgentArtifactFileLink[] 
                             data-happy-desktop-ui="happy-agent-artifact-gallery-thumb"
                             key={image.file.path}
                             onClick={() => setSelected(index)}
-                            title={`${String(index + 1)} of ${String(props.images.length)} · ${artifactFileName(image.file.path)}`}
+                            title={`${String(index + 1)} of ${String(count)} · ${artifactFileName(image.file.path)}`}
                             type="button"
                         >
                             <img
@@ -934,7 +1005,74 @@ function ArtifactGallery(props: { images: readonly HappyAgentArtifactFileLink[] 
                     ))}
                 </div>
             </ScrollArea>
+            {fullScreen ? (
+                <ArtifactPicturesFullScreen
+                    images={props.images}
+                    index={index}
+                    onClose={() => setFullScreen(false)}
+                    onIndexChange={(next) => select(next)}
+                />
+            ) : null}
         </div>
+    );
+}
+
+/** An image artifact's one picture, which opens full screen on a click. */
+function ArtifactPicture(props: { image: HappyAgentArtifactFileLink }) {
+    const [fullScreen, setFullScreen] = useState(false);
+    return (
+        <>
+            <ImageViewer
+                content={{ type: "url", url: props.image.url }}
+                name={artifactFileName(props.image.file.path)}
+                onPictureClick={() => setFullScreen(true)}
+                tone="immersive"
+            />
+            {fullScreen ? (
+                <ArtifactPicturesFullScreen
+                    images={[props.image]}
+                    index={0}
+                    onClose={() => setFullScreen(false)}
+                    onIndexChange={() => undefined}
+                />
+            ) : null}
+        </>
+    );
+}
+
+/** An artifact's pictures over the whole window, the way a picture in the chat opens. */
+function ArtifactPicturesFullScreen(props: {
+    images: readonly HappyAgentArtifactFileLink[];
+    index: number;
+    onIndexChange: (index: number) => void;
+    onClose: () => void;
+}) {
+    const count = props.images.length;
+    const shown = props.images[props.index];
+    if (!shown) return null;
+    const step = (direction: 1 | -1) =>
+        props.onIndexChange((props.index + direction + count) % count);
+    const name = artifactFileName(shown.file.path);
+    return (
+        <ModalOverlay onDismiss={props.onClose} placement="fill">
+            <Lightbox
+                adjacentImages={{
+                    previous: props.images[(props.index - 1 + count) % count]?.url,
+                    next: props.images[(props.index + 1) % count]?.url,
+                }}
+                alt={name}
+                caption={name}
+                imageUrl={shown.url}
+                onClose={props.onClose}
+                {...(count > 1
+                    ? {
+                          onNext: () => step(1),
+                          onPrevious: () => step(-1),
+                          position: { index: props.index, total: count },
+                      }
+                    : {})}
+            />
+        </ModalOverlay>
     );
 }
 

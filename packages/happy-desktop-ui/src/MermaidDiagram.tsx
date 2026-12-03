@@ -1,6 +1,8 @@
 import { partitionComponentProps } from "./componentProps";
-import { type CSSProperties } from "react";
+import { type CSSProperties, type KeyboardEvent, useState } from "react";
+import { Lightbox } from "./Lightbox";
 import { mermaidDiagramRender } from "./mermaidDiagramRender";
+import { ModalOverlay } from "./ModalOverlay";
 import { ScrollArea } from "./Scrollbar";
 import { safeSvgElementCreate } from "./safeSvg";
 
@@ -14,6 +16,25 @@ export type MermaidDiagramProps = {
     style?: CSSProperties;
     variant?: "document" | "message";
 };
+
+/** The theme bridges the diagram's colors resolve through; see `.happy-mermaid-diagram__canvas`. */
+const THEME_VARIABLES = [
+    "--happy-mermaid-accent",
+    "--happy-mermaid-background",
+    "--happy-mermaid-border",
+    "--happy-mermaid-line",
+    "--happy-mermaid-muted",
+    "--happy-mermaid-surface",
+    "--happy-mermaid-text",
+] as const;
+
+/**
+ * How long the longer edge of a diagram opened full screen is drawn at. It is
+ * a vector, so it is drawn large enough for the viewer to fit it to the
+ * window rather than stop at its small intrinsic size.
+ */
+const FULL_SCREEN_EDGE = 2400;
+const FULL_SCREEN_SCALE_MAX = 4;
 
 const SHADOW_STYLE = `
     :host { display: block; }
@@ -29,6 +50,10 @@ const SHADOW_STYLE = `
  * roles inherit through explicit bridge variables, so the vector tree follows
  * appearance changes without being rerendered. The source remains visible if
  * the fence is incomplete, invalid, or over budget.
+ *
+ * A rendered diagram opens full screen when clicked, in the same viewer as a
+ * picture, so it can be zoomed and panned. There it is a picture of the
+ * diagram, its colors fixed to the appearance it was opened in.
  */
 export function MermaidDiagram(props: MermaidDiagramProps) {
     const [local] = partitionComponentProps(props, [
@@ -43,6 +68,14 @@ export function MermaidDiagram(props: MermaidDiagramProps) {
     const enabled = local.enabled ?? true;
     const label = local.label ?? "Mermaid diagram";
     const variant = local.variant ?? "document";
+    const [opened, setOpened] = useState<string | null>(null);
+    const open = (canvas: HTMLElement) => {
+        try {
+            setOpened(mermaidDiagramImageUrl(local.source, canvas));
+        } catch {
+            // It drew a moment ago; a source that no longer does stays in place.
+        }
+    };
     const mount = (canvas: HTMLDivElement | null) => {
         if (canvas === null) return;
         const element = canvas.parentElement;
@@ -96,11 +129,54 @@ export function MermaidDiagram(props: MermaidDiagramProps) {
                 </pre>
             </ScrollArea>
             <div
-                aria-label={label}
+                aria-label={`Open ${label} full screen`}
                 className="happy-mermaid-diagram__canvas"
+                onClick={(event) => open(event.currentTarget)}
+                onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    open(event.currentTarget);
+                }}
                 ref={mount}
-                role="img"
+                role="button"
+                tabIndex={0}
             />
+            {opened !== null ? (
+                <ModalOverlay onDismiss={() => setOpened(null)} placement="fill">
+                    <Lightbox
+                        alt={label}
+                        caption={label}
+                        imageUrl={opened}
+                        onClose={() => setOpened(null)}
+                    />
+                </ModalOverlay>
+            ) : null}
         </div>
     );
+}
+
+/**
+ * The diagram as a picture of its own: an SVG image cannot read the page's
+ * theme, so the bridges it draws through are resolved from the canvas and
+ * written into it, and it is drawn large enough to fill a window.
+ */
+function mermaidDiagramImageUrl(source: string, canvas: HTMLElement): string {
+    const rendered = mermaidDiagramRender(source);
+    const computed = getComputedStyle(canvas);
+    const theme = THEME_VARIABLES.map(
+        (name) => `${name}:${computed.getPropertyValue(name).trim()}`,
+    ).join(";");
+    const scale = Math.min(
+        FULL_SCREEN_SCALE_MAX,
+        Math.max(1, FULL_SCREEN_EDGE / Math.max(rendered.width, rendered.height)),
+    );
+    const svg = rendered.svg.replace(/^<svg\b[^>]*>/u, (root) =>
+        root
+            .replace(/\swidth="[^"]*"/u, ` width="${String(rendered.width * scale)}"`)
+            .replace(/\sheight="[^"]*"/u, ` height="${String(rendered.height * scale)}"`)
+            .replace(/\sstyle="/u, ` style="${theme};`)
+            // It lies on the viewer's own surface, not a band of its own.
+            .replace(/;?background:var\(--bg\)/u, ""),
+    );
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }

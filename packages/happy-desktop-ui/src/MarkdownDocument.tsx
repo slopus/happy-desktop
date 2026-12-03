@@ -4,6 +4,7 @@ import {
     createElement,
     memo,
     useContext,
+    useState,
     type ComponentPropsWithoutRef,
     type CSSProperties,
     type ReactNode,
@@ -24,9 +25,11 @@ import {
     type FileOpenHandler,
     type FileReference,
 } from "./fileReference";
+import { Lightbox } from "./Lightbox";
 import { markdownFence, markdownFenceIsMermaid } from "./markdownFence";
 import { remarkMarkdownFrontmatter } from "./markdownFrontmatter";
 import { MermaidDiagram } from "./MermaidDiagram";
+import { ModalOverlay } from "./ModalOverlay";
 import { markdownTableCodeKeepsLine } from "./messageTextLayout";
 import {
     messageFileLinkFromHref,
@@ -477,18 +480,40 @@ const DocumentLink = ({ children, href, node }: ComponentPropsWithoutRef<"a"> & 
  */
 const DocumentImage = ({ alt, src }: ComponentPropsWithoutRef<"img"> & ExtraProps) => {
     const references = useContext(MarkdownReferencesContext);
+    const [fullScreen, setFullScreen] = useState(false);
     const label = alt?.trim() || (typeof src === "string" ? src : "") || "image";
     const url =
         references !== undefined && typeof src === "string" ? references.image(src) : undefined;
+    // A picture opens full screen on a click, the way one in the chat does.
     if (url !== undefined)
         return (
-            <img
-                alt={alt ?? ""}
-                className="happy-markdown-document__picture"
-                data-happy-desktop-ui="markdown-document-picture"
-                loading="lazy"
-                src={url}
-            />
+            <>
+                <button
+                    aria-label={`Open ${label} full screen`}
+                    className="happy-markdown-document__picture-open"
+                    data-happy-desktop-ui="markdown-document-picture-open"
+                    onClick={() => setFullScreen(true)}
+                    type="button"
+                >
+                    <img
+                        alt={alt ?? ""}
+                        className="happy-markdown-document__picture"
+                        data-happy-desktop-ui="markdown-document-picture"
+                        loading="lazy"
+                        src={url}
+                    />
+                </button>
+                {fullScreen ? (
+                    <ModalOverlay onDismiss={() => setFullScreen(false)} placement="fill">
+                        <Lightbox
+                            alt={alt?.trim() || label}
+                            {...(alt?.trim() ? { caption: alt.trim() } : {})}
+                            imageUrl={url}
+                            onClose={() => setFullScreen(false)}
+                        />
+                    </ModalOverlay>
+                ) : null}
+            </>
         );
     return (
         <span

@@ -115,6 +115,13 @@ export type AppShellProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     /** Initial panel width (clamped) once `panelResizable` is set; falls back to `panelWidth`. */
     panelDefaultWidth?: number;
     /**
+     * The share of the room beside the sidebar a resizable panel takes while
+     * `panelWidth` is not given: `0.5` splits it evenly with the workspace. It
+     * follows the window until the reader sizes the panel, which reports a
+     * width through `onPanelWidthChange` for the host to pass back.
+     */
+    panelDefaultShare?: number;
+    /**
      * Reports the settled width after a pointer drag or keyboard resize step.
      *
      * Supplying `panelWidth` alongside `panelResizable` hands the width to the
@@ -389,6 +396,7 @@ export function AppShell(props: AppShellProps) {
         "sidebarShortcut",
         "panelResizable",
         "onPanelWidthChange",
+        "panelDefaultShare",
         "panelDefaultWidth",
         "panelMinWidth",
         "panelMaxWidth",
@@ -414,6 +422,9 @@ export function AppShell(props: AppShellProps) {
     // callback's identity, so the observer lives as long as the node.
     const contentRef = (node: HTMLDivElement | null) => {
         if (node === null) return;
+        // Read once on attach too, so a panel sized by its share of this room
+        // opens at that size rather than one frame later.
+        setContentWidth(Math.round(node.getBoundingClientRect().width));
         const observer = new ResizeObserver(([entry]) => {
             if (entry) setContentWidth(Math.round(entry.contentRect.width));
         });
@@ -486,10 +497,16 @@ export function AppShell(props: AppShellProps) {
         return () => window.removeEventListener("keydown", onKeyDown);
     }, [onSidebarCollapsedChange, sidebarShortcut, sidebarCollapsed, sidebarCollapsedControlled]);
     const panelResizable = local.panelResizable === true;
+    // A panel nobody has sized takes its share of the room beside the sidebar.
+    const panelWidthGiven =
+        local.panelWidth ??
+        (local.panelDefaultShare !== undefined && contentWidth > 0
+            ? Math.round((contentWidth - sidebarOccupied) * local.panelDefaultShare)
+            : undefined);
     // Controlled when a resizable panel is given a width; otherwise AppShell owns it.
-    const panelWidthControlled = panelResizable && local.panelWidth !== undefined;
+    const panelWidthControlled = panelResizable && panelWidthGiven !== undefined;
     const panelWidthBase = panelWidthControlled
-        ? clamp(local.panelWidth!, panelMin, panelMax)
+        ? clamp(panelWidthGiven!, panelMin, panelMax)
         : panelWidthState;
     const panelWidth = panelWidthControlled ? (panelDragWidth ?? panelWidthBase) : panelWidthState;
     const panelPresent = local.panel !== undefined && local.panel !== null;

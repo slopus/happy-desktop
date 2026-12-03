@@ -650,6 +650,21 @@
     min-height: 0;
 }
 
+/* Where the large picture is in the run, between the bar's step buttons. */
+.happy-agent-artifact-gallery__position {
+    display: flex;
+    flex: none;
+    align-items: center;
+    padding: 0 2px;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
 .happy-agent-artifact-gallery__strip {
     flex: 0 0 auto;
     width: 100%;

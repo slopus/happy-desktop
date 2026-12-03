@@ -76,8 +76,8 @@ no colour of its own. Beside the title are two buttons:
 - Expand/collapse. The button is a fixed point: when the content collapses or
   expands, the button does not move.
 - Open to the side, with an "open in new tab" style icon. It opens the
-  artifact in the right panel and collapses it in the chat. Closing the panel
-  leaves it collapsed; it can be expanded again inline.
+  artifact in the right panel and does not fold it in the chat: the inline
+  copy stays as it was.
 
 Whether an artifact is collapsed is local to each viewer.
 
@@ -228,7 +228,7 @@ explains how to use them well for a review.
 2. The standard components every artifact can use: the diff, the changed
    files, and diagrams, including clean charts such as bar charts.
 3. The inline artifact in the chat: the title inline with no header chrome,
-   expand/collapse as a fixed point, open to the side collapsing it, full
+   expand/collapse as a fixed point, open to the side without folding it, full
    height with no inner scrolling.
 4. Measuring: the invisible measuring frame at the exact width, re-measuring
    on every layout change, and the transcript taking those heights without
@@ -273,8 +273,7 @@ explains how to use them well for a review.
 - The prompt rules out the default Claude look: many cards, rounded corners,
   a highlighted left-hand edge.
 - Collapsing, expanding, and opening to the side never move the buttons under
-  the pointer; opening to the side collapses the inline copy, and closing the
-  panel leaves it collapsed.
+  the pointer; opening to the side leaves the inline copy as it was.
 - An artifact appearing or changing size never overlaps the content below it,
   and never moves what the reader is looking at.
 - A URL and an artifact are shown inline by the same mechanism.

@@ -250,7 +250,6 @@ import {
 import {
     type AgentWaitStatus,
     AppShell,
-    APP_SHELL_PANEL_DEFAULT_WIDTH,
     type AppShellFocusedPane,
     Banner,
     BrowserPanel,
@@ -8815,11 +8814,16 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                               shortcut: APP_SHORTCUTS.panelToggle,
                           },
                       })}
-                // The width this checkout was last left at, or the shell's own
-                // default where nobody has sized it. Passed on every render rather
-                // than seeded once, so moving to another project shows that
-                // project's width instead of carrying this one's across.
-                panelWidth={workspace.panelWidth ?? APP_SHELL_PANEL_DEFAULT_WIDTH}
+                // The width this checkout was last left at, or half the room
+                // where nobody has sized it: what opens there is usually an
+                // artifact or a file, and a sliver of it is not worth opening.
+                // Passed on every render rather than seeded once, so moving to
+                // another project shows that project's width instead of
+                // carrying this one's across.
+                {...(workspace.panelWidth === undefined
+                    ? {}
+                    : { panelWidth: workspace.panelWidth })}
+                panelDefaultShare={0.5}
                 onFocusedPaneChange={workspaceFocusedPaneChange}
                 onPanelWidthChange={(width) => {
                     if (openGroup) props.workspace.panelWidthUpdate(openGroup.id, width);
@@ -11434,14 +11438,15 @@ function HappyAgentConversationSurface(props: {
             }}
             onToolSelect={(entryId) => workspace.panel.previewOpen(entryId)}
             onToolMediaOpen={(entryId, tool, index) => {
-                // A picture opens full size over the conversation, stepping
-                // through every picture it shows; a document or any other file
-                // opens in the preview beside it.
+                // A picture or a recording opens full size over the
+                // conversation, stepping through every one it shows; a document
+                // or any other file opens in the preview beside it.
                 const item =
                     tool.presentation?.type === "media"
                         ? tool.presentation.items[index]
                         : undefined;
-                if (item?.kind === "image") workspace.toolImageOpen(entryId, index);
+                if (item?.kind === "image" || item?.kind === "video")
+                    workspace.toolImageOpen(entryId, index);
                 else if (item !== undefined) workspace.panel.previewOpen(entryId, index);
             }}
             onDelegationSelect={(sessionId) =>
@@ -11470,15 +11475,19 @@ function HappyAgentConversationSurface(props: {
                 openImage ? (
                     <ModalOverlay onDismiss={() => workspace.imageClose()} placement="fill">
                         <Lightbox
-                            adjacentImages={{
-                                previous: openImage.previousUrl,
-                                next: openImage.nextUrl,
-                            }}
                             alt={openImage.alt}
-                            imageThumbnail={openImage.thumbnail}
-                            imageUrl={openImage.url}
+                            {...(openImage.kind === "video"
+                                ? { videoUrl: openImage.url, caption: openImage.name }
+                                : {
+                                      adjacentImages: {
+                                          previous: openImage.previousUrl,
+                                          next: openImage.nextUrl,
+                                      },
+                                      imageThumbnail: openImage.thumbnail,
+                                      imageUrl: openImage.url,
+                                      onCopy: () => imageCopy(openImage.url),
+                                  })}
                             onClose={() => workspace.imageClose()}
-                            onCopy={() => imageCopy(openImage.url)}
                             onDownload={() =>
                                 fileDownload(openImage.name, { type: "url", url: openImage.url })
                             }

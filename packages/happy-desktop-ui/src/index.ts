@@ -279,7 +279,11 @@ export {
     artifactPageAppModeScript,
     artifactPageHostObserve,
     artifactPageHostStyle,
+    artifactPagePictureRead,
+    artifactPagePictureStyle,
+    artifactPagePictureWaitScript,
     artifactPageScheme,
+    type ArtifactPagePicture,
     type ArtifactPagePlacement,
 } from "./artifactPageHost";
 export { InlinePage, type InlinePageProps } from "./InlinePage";

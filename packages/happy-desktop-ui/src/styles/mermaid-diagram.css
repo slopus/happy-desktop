@@ -70,3 +70,13 @@
 .happy-mermaid-diagram[data-render-state="ready"] .happy-mermaid-diagram__canvas {
     display: block;
 }
+
+/* A drawn diagram opens full screen, like a picture in the chat. */
+.happy-mermaid-diagram__canvas {
+    cursor: zoom-in;
+}
+
+.happy-mermaid-diagram__canvas:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}

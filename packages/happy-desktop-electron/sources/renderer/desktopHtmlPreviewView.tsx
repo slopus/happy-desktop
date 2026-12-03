@@ -1,5 +1,14 @@
-import { Component, createElement } from "react";
-import { artifactPageAppCloseWaitScript, type HtmlPreviewProps } from "happy-desktop-ui";
+import { Component, createElement, Fragment } from "react";
+import {
+    artifactPageAppCloseWaitScript,
+    artifactPagePictureRead,
+    artifactPagePictureStyle,
+    artifactPagePictureWaitScript,
+    Lightbox,
+    ModalOverlay,
+    type ArtifactPagePicture,
+    type HtmlPreviewProps,
+} from "happy-desktop-ui";
 import type { DesktopPreviewNavigation } from "../shared/desktopContract";
 import { GUEST_ESCAPE_SCRIPT } from "./guestEscape";
 import { GuestPageFit, type FitGuestElement } from "./guestPageFit";
@@ -65,7 +74,16 @@ export interface DesktopHtmlPreviewViewProps extends HtmlPreviewProps {
     readonly canvas: "paper" | "none";
 }
 
-export class DesktopHtmlPreviewView extends Component<DesktopHtmlPreviewViewProps> {
+/** The picture from an artifact's page shown full screen over the window, if any. */
+interface DesktopHtmlPreviewViewState {
+    readonly picture?: ArtifactPagePicture;
+}
+
+export class DesktopHtmlPreviewView extends Component<
+    DesktopHtmlPreviewViewProps,
+    DesktopHtmlPreviewViewState
+> {
+    state: DesktopHtmlPreviewViewState = {};
     private element?: HtmlPreviewWebViewElement;
     private unsubscribe?: () => void;
     /** This view's guest, once it has attached and can be identified. */
@@ -96,6 +114,8 @@ export class DesktopHtmlPreviewView extends Component<DesktopHtmlPreviewViewProp
     private escapeGeneration = 0;
     /** The same for `window.happyApp.close()`. */
     private closeGeneration = 0;
+    /** The same for a picture clicked in an artifact's page. */
+    private pictureGeneration = 0;
 
     componentDidMount(): void {
         this.unsubscribe = window.happyDesktop?.previewNavigationSubscribe(this.receive);
@@ -121,7 +141,37 @@ export class DesktopHtmlPreviewView extends Component<DesktopHtmlPreviewViewProp
         this.styler.stop();
         this.escapeGeneration += 1;
         this.closeGeneration += 1;
+        this.pictureGeneration += 1;
     }
+
+    /**
+     * Listens for a click on a picture in an artifact's page, and shows that
+     * picture full screen over the window, the way a picture in the chat
+     * opens. The page is the artifact's own, so its pictures are its files;
+     * what it answers is checked to be a picture's bytes before it is shown.
+     */
+    private pictureFollow(): void {
+        const generation = ++this.pictureGeneration;
+        const guest = this.element;
+        if (this.props.canvas !== "none" || !guest || !this.ready) return;
+        // Which pictures open is said with the cursor, beneath the page's own rules.
+        guest.insertCSS(artifactPagePictureStyle(), { cssOrigin: "user" }).catch(() => undefined);
+        const listen = (): void => {
+            guest.executeJavaScript(artifactPagePictureWaitScript()).then(
+                (answer) => {
+                    if (generation !== this.pictureGeneration) return;
+                    const picture = artifactPagePictureRead(answer);
+                    if (picture) this.setState({ picture });
+                    listen();
+                },
+                // The document went away; the next one is followed once it is ready.
+                () => undefined,
+            );
+        };
+        listen();
+    }
+
+    private readonly pictureClose = (): void => this.setState({ picture: undefined });
 
     /** Listens for Escape in the guest's page while the owner asks to hear it. */
     private escapeFollow(): void {
@@ -297,6 +347,7 @@ export class DesktopHtmlPreviewView extends Component<DesktopHtmlPreviewViewProp
         this.ready = true;
         this.escapeFollow();
         this.closeFollow();
+        this.pictureFollow();
     };
 
     private readonly elementApply = (view: HtmlPreviewWebViewElement | null): void => {
@@ -311,6 +362,7 @@ export class DesktopHtmlPreviewView extends Component<DesktopHtmlPreviewViewProp
         this.ready = false;
         this.escapeGeneration += 1;
         this.closeGeneration += 1;
+        this.pictureGeneration += 1;
         this.element?.addEventListener("did-attach", this.attached);
         this.element?.addEventListener("did-navigate", this.documentCommitted);
         this.element?.addEventListener("dom-ready", this.documentReady);
@@ -323,16 +375,32 @@ export class DesktopHtmlPreviewView extends Component<DesktopHtmlPreviewViewProp
     };
 
     render() {
-        return createElement("webview", {
-            "data-happy-html-preview-guest": "",
-            key: this.props.source,
-            partition: this.props.partition,
-            // React drops `true` from an attribute it does not know, and the
-            // guest reads only whether the attribute is present.
-            ...(this.props.popups ? { allowpopups: "" } : {}),
-            ref: this.elementApply,
-            src: this.props.source,
-            webpreferences: "contextIsolation=yes,nodeIntegration=no,sandbox=yes",
-        });
+        const picture = this.state.picture;
+        return createElement(
+            Fragment,
+            null,
+            createElement("webview", {
+                "data-happy-html-preview-guest": "",
+                key: this.props.source,
+                partition: this.props.partition,
+                // React drops `true` from an attribute it does not know, and the
+                // guest reads only whether the attribute is present.
+                ...(this.props.popups ? { allowpopups: "" } : {}),
+                ref: this.elementApply,
+                src: this.props.source,
+                webpreferences: "contextIsolation=yes,nodeIntegration=no,sandbox=yes",
+            }),
+            // Hung on the window's cover lane by `ModalOverlay`, never inside the page's slot.
+            picture ? (
+                <ModalOverlay key="picture" onDismiss={this.pictureClose} placement="fill">
+                    <Lightbox
+                        alt={picture.name}
+                        caption={picture.name}
+                        imageUrl={picture.url}
+                        onClose={this.pictureClose}
+                    />
+                </ModalOverlay>
+            ) : null,
+        );
     }
 }

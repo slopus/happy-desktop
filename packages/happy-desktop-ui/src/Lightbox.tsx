@@ -110,6 +110,9 @@ export type LightboxProps = LightboxSharedProps &
  * right arrow keys. Those keys reach the viewer inside first, which keeps them
  * only while it has somewhere to pan — so an arrow moves within a magnified
  * picture and between pictures once the whole of one is on screen.
+ *
+ * A single click on a picture that is wholly on screen closes the viewer, as
+ * the click that opened it would suggest; a double click still zooms.
  */
 export function Lightbox(props: LightboxProps) {
     const [local, rest] = partitionComponentProps(props, [
@@ -413,6 +416,8 @@ export function Lightbox(props: LightboxProps) {
                             loadedImage={local.loadedImage}
                             deferLoading
                             name={mediaName}
+                            // The click that opened the picture puts it away again.
+                            {...(local.onClose ? { onPictureClick: local.onClose } : {})}
                             thumbnail={
                                 thumbnailUrl
                                     ? {

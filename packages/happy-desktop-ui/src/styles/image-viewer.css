@@ -69,6 +69,25 @@
     cursor: grab;
 }
 
+/* A picture that opens full screen on a click says so; the full-screen
+   viewer's own picture puts itself away on one instead. */
+.happy-image-viewer__frame[data-picture-click]
+    :is(
+        [data-happy-desktop-ui="image-viewer-image"],
+        [data-happy-desktop-ui="image-viewer-thumbnail"]
+    ) {
+    cursor: zoom-in;
+}
+
+.happy-lightbox
+    .happy-image-viewer__frame[data-picture-click]
+    :is(
+        [data-happy-desktop-ui="image-viewer-image"],
+        [data-happy-desktop-ui="image-viewer-thumbnail"]
+    ) {
+    cursor: zoom-out;
+}
+
 .happy-image-viewer__frame[data-dragging] {
     cursor: grabbing;
 }
