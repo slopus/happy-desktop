@@ -95,32 +95,6 @@ export interface HappyAgentFeedEntry {
     readonly unread: boolean;
 }
 
-/** Whether the reader follows a cluster: subscribed, or muted. */
-export type HappyAgentFeedClusterState = "subscribed" | "muted";
-
-/** What a cluster gathers, for its glyph. */
-export type HappyAgentFeedClusterKind =
-    | "everything"
-    | "team"
-    | "task"
-    | "bot"
-    | "surface"
-    | "project"
-    | "workspace"
-    | "unknown";
-
-/** One place the feed gathers from, which the reader can mute, follow, or peek into. */
-export interface HappyAgentFeedCluster {
-    readonly id: string;
-    readonly kind: HappyAgentFeedClusterKind;
-    readonly label: string;
-    /** The place's own avatar, as for an entry; without one it wears its kind's glyph. */
-    readonly face?: HappyAgentFeedFace;
-    readonly state: HappyAgentFeedClusterState;
-    /** A change of state the reader asked for that has not been confirmed yet. */
-    readonly pending?: boolean;
-}
-
 /** How a list the page shows is being read. */
 export interface HappyAgentFeedListState<Item> {
     readonly items: readonly Item[];
@@ -202,27 +176,6 @@ export function FeedActorFaces(props: { actors: readonly HappyAgentFeedActor[]; 
             ) : null}
         </span>
     );
-}
-
-export function FeedClusterGlyph(props: { kind: HappyAgentFeedClusterKind; size: 16 | 18 }) {
-    switch (props.kind) {
-        case "everything":
-            return <Icon name="feed" size={props.size} />;
-        case "team":
-            return <Icon name="users" size={props.size} />;
-        case "task":
-            return <Icon name="tasks" size={props.size} />;
-        case "bot":
-            return <Icon name="agents" size={props.size} />;
-        case "surface":
-            return <Icon name="files" size={props.size} />;
-        case "project":
-            return <Icon name="code" size={props.size} />;
-        case "workspace":
-            return <Icon name="branch" size={props.size} />;
-        case "unknown":
-            return <Icon name="feed" size={props.size} />;
-    }
 }
 
 /** The kind of thing an entry is about, in a word or two. */

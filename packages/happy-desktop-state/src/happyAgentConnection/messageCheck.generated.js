@@ -16,9 +16,10 @@ export const messageCheck = (() => {
     const local_9 = /^(.*)$/;
     const local_10 = /^(.*)$/;
     const local_11 = /^(.*)$/;
-    const local_12 = /^[a-z][a-z0-9]*$/;
-    const local_13 = /^(.*)$/;
-    const local_14 = /^[a-z][a-z0-9]*$/;
+    const local_12 = /^[^\u0000\r\n]+(\n[^\u0000\r\n]+){0,3}$/;
+    const local_13 = /^[a-z][a-z0-9]*$/;
+    const local_14 = /^(.*)$/;
+    const local_15 = /^[a-z][a-z0-9]*$/;
     function check_message5(value) {
         return (
             Array.isArray(value) &&
@@ -1565,6 +1566,12 @@ export const messageCheck = (() => {
             (value["senderAgentId"] !== undefined
                 ? typeof value["senderAgentId"] === "string"
                 : true) &&
+            (value["senderAgentTextShort"] !== undefined
+                ? typeof value["senderAgentTextShort"] === "string" &&
+                  value["senderAgentTextShort"].length <= 250 &&
+                  value["senderAgentTextShort"].length >= 1 &&
+                  local_12.test(value["senderAgentTextShort"])
+                : true) &&
             (value["senderAgentExplanation"] !== undefined
                 ? typeof value["senderAgentExplanation"] === "string" &&
                   value["senderAgentExplanation"].length <= 120 &&
@@ -1574,7 +1581,7 @@ export const messageCheck = (() => {
                 ? typeof value["userId"] === "string" &&
                   value["userId"].length <= 32 &&
                   value["userId"].length >= 2 &&
-                  local_12.test(value["userId"])
+                  local_13.test(value["userId"])
                 : true)
         );
     }
@@ -1622,7 +1629,7 @@ export const messageCheck = (() => {
                       !(value["clientMetadata"] instanceof Date) &&
                       !(value["clientMetadata"] instanceof Uint8Array) &&
                       Object.entries(value["clientMetadata"]).every(([key, value]) =>
-                          local_13.test(key) ? check_T3(value) : true,
+                          local_14.test(key) ? check_T3(value) : true,
                       )
                     : true) &&
                 (value["quote"] !== undefined
@@ -1635,7 +1642,7 @@ export const messageCheck = (() => {
                       ((typeof value["quote"]["userId"] === "string" &&
                           value["quote"]["userId"].length <= 32 &&
                           value["quote"]["userId"].length >= 2 &&
-                          local_14.test(value["quote"]["userId"])) ||
+                          local_15.test(value["quote"]["userId"])) ||
                           value["quote"]["userId"] === null) &&
                       ((typeof value["quote"]["caption"] === "string" &&
                           value["quote"]["caption"].length <= 200 &&

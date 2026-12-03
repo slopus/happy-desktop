@@ -1,15 +1,14 @@
 import type { HappyAgentHealth } from "./happyAgentSync.js";
 
 /**
- * Capabilities a surface gates on: artifact covers, a feed read for some kinds
- * of subject only, Gen UI secret forms, Gen UI action results, plugins, payments, pipelines, feature
+ * Capabilities a surface gates on: artifact covers, the feed's highlights, Gen UI secret forms, Gen UI action results, plugins, payments, pipelines, feature
  * plugins, provider sign-in, the repositories of joined tasks, who else
  * views a target, the team's handbook and its security pages, documents, todo
- * lists and calendars kept as artifacts, and the feed's main and team views.
+ * lists and calendars kept as artifacts.
  */
 export type HappyAgentHealthCapabilityName =
     | "artifactCovers"
-    | "feedSubjectFilter"
+    | "feedHighlights"
     | "artifactSecretActions"
     | "artifactActionResults"
     | "plugins"
@@ -21,7 +20,6 @@ export type HappyAgentHealthCapabilityName =
     | "viewers"
     | "handbook"
     | "handbookSecurity"
-    | "feedViews"
     | "artifactImages";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */

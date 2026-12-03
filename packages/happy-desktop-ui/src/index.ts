@@ -1051,9 +1051,6 @@ export {
     feedActorsText,
     feedSubjectLabel,
     type HappyAgentFeedActor,
-    type HappyAgentFeedCluster,
-    type HappyAgentFeedClusterKind,
-    type HappyAgentFeedClusterState,
     type HappyAgentFeedCover,
     type HappyAgentFeedEntry,
     type HappyAgentFeedFace,
@@ -1064,7 +1061,6 @@ export {
     HappyAgentFeedPage,
     type HappyAgentFeedFilter,
     type HappyAgentFeedPageProps,
-    type HappyAgentFeedView,
 } from "./pages/feed/HappyAgentFeedPage";
 export type { FeedScrollPosition } from "./pages/feed/FeedVirtualList";
 export { REORDERING_LIST_STATIC, ReorderingList, type ReorderingListProps } from "./ReorderingList";

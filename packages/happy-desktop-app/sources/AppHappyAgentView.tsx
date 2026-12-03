@@ -3587,7 +3587,6 @@ const feedUnreadStoreNone: HappyAgentFeedUnreadStore = {
 const FEED_UNREAD_NONE: HappyAgentFeedUnreadSnapshot = {
     availability: "unknown",
     unread: 0,
-    teamUnread: null,
 };
 
 const CHECKOUTS_NONE: HappyAgentCheckoutsSnapshot = { status: "loading", checkouts: [] };
