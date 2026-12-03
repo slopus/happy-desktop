@@ -336,6 +336,21 @@ export interface HappyAgentPanelStore {
     browserUpdate(tabId: HappyAgentPanelTabId, update: HappyAgentBrowserUpdate): void;
     tabSelect(tabId: HappyAgentPanelTabId): void;
     /**
+     * One tab of any group, wherever it is drawn, with the group it belongs
+     * to. The snapshot lists only the addressed group's tabs; a tab of a
+     * group the reader has left is still there, and this says so.
+     */
+    tabFind(
+        tabId: HappyAgentPanelTabId,
+    ):
+        | { readonly groupId: HappyAgentGroupId; readonly tab: HappyAgentPanelTabSnapshot }
+        | undefined;
+    /**
+     * What one group's artifact tab shows, whether or not that group is the
+     * one addressed; absent while its artifact tab is closed.
+     */
+    artifactViewOf(group: HappyAgentGroupId): HappyAgentPanelArtifactView | undefined;
+    /**
      * Moves one tab to the other strip. Nothing behind it is touched — the shell
      * keeps running, the page keeps its address — because the tab is not being
      * closed and reopened; it is being drawn somewhere else. A tab leaving the
@@ -364,7 +379,9 @@ export interface HappyAgentPanelStore {
      * know which session asked for it.
      *
      * Tabs of other groups keep running, so moving between projects and coming
-     * back finds the same terminals.
+     * back finds the same terminals; and each group's panel comes back showing
+     * what it showed when it was left — its artifact, Activity, Devices, or
+     * whichever tab was in front.
      */
     scopeApply(
         groupId: HappyAgentGroupId | undefined,
@@ -433,6 +450,20 @@ interface Tab {
     closed?: HappyAgentBrowserClosure;
     /** How many times a closed browser page was opened again. */
     reopenings?: number;
+}
+
+/**
+ * What a group's panel was showing besides its live tabs when the reader left
+ * it, so coming back finds it as it was. A view that belongs to one
+ * conversation — Usage, a preview, a change, a file — is not among them: the
+ * conversation it belonged to is not necessarily the one coming back.
+ */
+interface PanelGroupViews {
+    readonly activeViewId: HappyAgentPanelSnapshot["activeViewId"];
+    readonly artifactView?: HappyAgentPanelArtifactView;
+    readonly activityViewShown: boolean;
+    readonly devicesViewShown: boolean;
+    readonly filesViewShown: boolean;
 }
 
 const NO_TABS: readonly HappyAgentPanelTabSnapshot[] = [];
@@ -513,6 +544,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     const activeByGroup = new Map<HappyAgentGroupId, HappyAgentPanelTabId>();
     /** Whether each group's panel was showing, and how wide, when it was left. */
     const chromeByGroup = new Map<HappyAgentGroupId, { open: boolean }>();
+    /** What each group's panel was showing when it was left, beside its live tabs. */
+    const viewsByGroup = new Map<HappyAgentGroupId, PanelGroupViews>();
     /** Groups whose remembered arrangement has already been read back in this run. */
     const restoredGroupIds = new Set<HappyAgentGroupId>();
     const recentByGroup = new Map<HappyAgentGroupId, readonly HappyAgentBrowserRecent[]>();
@@ -560,6 +593,38 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         browserTabs: [],
     };
 
+    const tabProject = (tab: Tab): HappyAgentPanelTabSnapshot | undefined => {
+        const base = { id: tab.id, label: tab.label, placement: tab.placement };
+        if (tab.kind === "browser")
+            return tab.agentId === undefined
+                ? undefined
+                : {
+                      ...base,
+                      kind: tab.kind,
+                      url: tab.url ?? "about:blank",
+                      workspaceId: tab.groupId,
+                      agentId: tab.agentId,
+                      reopenings: tab.reopenings ?? 0,
+                      ...(tab.closed === undefined ? {} : { closed: tab.closed }),
+                      ...(tab.networkId === undefined ? {} : { networkId: tab.networkId }),
+                      ...(tab.artifactId === undefined ? {} : { artifactId: tab.artifactId }),
+                  };
+        if (tab.kind === "chat")
+            return tab.agentId === undefined
+                ? undefined
+                : { ...base, kind: tab.kind, agentId: tab.agentId };
+        if (tab.kind === "artifact")
+            return tab.artifactId === undefined
+                ? undefined
+                : {
+                      ...base,
+                      kind: tab.kind,
+                      artifactId: tab.artifactId,
+                      ...(tab.version === undefined ? {} : { version: tab.version }),
+                  };
+        return { ...base, kind: "terminal" };
+    };
+
     const project = (): HappyAgentPanelSnapshot => {
         const visible = tabs.filter((tab) => tab.groupId === groupId);
         return {
@@ -592,40 +657,9 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                       ]
                     : [],
             ),
-            tabs: visible.flatMap((tab): HappyAgentPanelTabSnapshot[] => {
-                const base = { id: tab.id, label: tab.label, placement: tab.placement };
-                if (tab.kind === "browser")
-                    return tab.agentId === undefined
-                        ? []
-                        : [
-                              {
-                                  ...base,
-                                  kind: tab.kind,
-                                  url: tab.url ?? "about:blank",
-                                  workspaceId: tab.groupId,
-                                  agentId: tab.agentId,
-                                  reopenings: tab.reopenings ?? 0,
-                                  ...(tab.closed === undefined ? {} : { closed: tab.closed }),
-                                  ...(tab.networkId === undefined
-                                      ? {}
-                                      : { networkId: tab.networkId }),
-                                  ...(tab.artifactId === undefined
-                                      ? {}
-                                      : { artifactId: tab.artifactId }),
-                              },
-                          ];
-                if (tab.kind === "chat" && tab.agentId !== undefined)
-                    return [{ ...base, kind: tab.kind, agentId: tab.agentId }];
-                if (tab.kind === "artifact" && tab.artifactId !== undefined)
-                    return [
-                        {
-                            ...base,
-                            kind: tab.kind,
-                            artifactId: tab.artifactId,
-                            ...(tab.version === undefined ? {} : { version: tab.version }),
-                        },
-                    ];
-                return [{ ...base, kind: "terminal" }];
+            tabs: visible.flatMap((tab) => {
+                const projected = tabProject(tab);
+                return projected ? [projected] : [];
             }),
             ...(previewEntryId === undefined ? {} : { previewEntryId }),
             ...(previewMediaIndex === undefined ? {} : { previewMediaIndex }),
@@ -718,8 +752,22 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 ? [{ tab, agentId: tab.agentId, networkId: tab.networkId }]
                 : [],
         );
-        const selected = addressed ? activeViewId : activeByGroup.get(group);
+        const left = addressed ? undefined : viewsByGroup.get(group);
+        const selected = addressed
+            ? activeViewId
+            : (left?.activeViewId ?? activeByGroup.get(group));
         const activeIndex = browsers.findIndex(({ tab }) => tab.id === selected);
+        const shownArtifact = addressed ? artifactView : left?.artifactView;
+        const artifactTabs = tabs.flatMap((tab) =>
+            tab.groupId === group && tab.kind === "artifact" && tab.artifactId !== undefined
+                ? [
+                      {
+                          artifactId: tab.artifactId,
+                          ...(tab.version === undefined ? {} : { version: tab.version }),
+                      },
+                  ]
+                : [],
+        );
         deps.memoryWrite(group, {
             open: addressed ? open : (chromeByGroup.get(group)?.open ?? false),
             browsers: browsers.map(({ tab, agentId, networkId }) => ({
@@ -730,8 +778,15 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 placement: tab.placement,
                 ...(tab.artifactId === undefined ? {} : { artifactId: tab.artifactId }),
             })),
-            active: activeIndex >= 0 ? { type: "browser", index: activeIndex } : { type: "files" },
+            active:
+                activeIndex >= 0
+                    ? { type: "browser", index: activeIndex }
+                    : selected === "artifact" && shownArtifact !== undefined
+                      ? { type: "artifact" }
+                      : { type: "files" },
             ...(recentByGroup.get(group)?.length ? { recent: recentByGroup.get(group) } : {}),
+            ...(shownArtifact === undefined ? {} : { artifactView: shownArtifact }),
+            ...(artifactTabs.length === 0 ? {} : { artifactTabs }),
         });
     };
 
@@ -858,6 +913,20 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (added && browser.placement) added.placement = browser.placement;
         }
         const restored = tabs.filter((tab) => tab.groupId === group && tab.kind === "browser");
+        // An artifact moved into the main content comes back there, on the
+        // version it was held on.
+        for (const artifact of memory.artifactTabs ?? []) {
+            tabs.push({
+                id: `tab_${nextTabNumber}` as HappyAgentPanelTabId,
+                kind: "artifact",
+                label: "Artifact",
+                groupId: group,
+                placement: "main",
+                artifactId: artifact.artifactId,
+                ...(artifact.version === undefined ? {} : { version: artifact.version }),
+            });
+            nextTabNumber += 1;
+        }
         const remembered =
             memory.active.type === "browser" ? restored[memory.active.index] : undefined;
         // Only a tab the panel is actually drawing can be the panel's selection.
@@ -865,6 +934,14 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         if (active) activeByGroup.set(group, active);
         else activeByGroup.delete(group);
         chromeByGroup.set(group, { open: memory.open });
+        if (memory.artifactView !== undefined)
+            viewsByGroup.set(group, {
+                activeViewId: active ?? (memory.active.type === "artifact" ? "artifact" : "files"),
+                artifactView: memory.artifactView,
+                activityViewShown: false,
+                devicesViewShown: false,
+                filesViewShown: true,
+            });
     };
 
     /**
@@ -889,6 +966,35 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         open = true;
         remember();
         recompute();
+    };
+
+    /**
+     * Whether the addressed panel can show `view` as it stands: a view it has
+     * open, or a tab of this group it draws.
+     */
+    const viewShowable = (view: HappyAgentPanelSnapshot["activeViewId"]): boolean => {
+        switch (view) {
+            case "files":
+                return filesViewShown;
+            case "artifacts":
+                return true;
+            case "activity":
+                return activityViewShown;
+            case "devices":
+                return devicesViewShown;
+            case "artifact":
+                return artifactView !== undefined;
+            case "usage":
+            case "preview":
+            case "change":
+            case "file":
+                return false;
+            default:
+                return tabs.some(
+                    (tab) =>
+                        tab.id === view && tab.groupId === groupId && tab.placement === "panel",
+                );
+        }
     };
 
     /** The tab the panel falls back to in this group, if it still draws one. */
@@ -1289,6 +1395,13 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             recompute();
         },
 
+        tabFind(tabId) {
+            const tab = tabs.find((candidate) => candidate.id === tabId);
+            const projected = tab && tabProject(tab);
+            return tab && projected ? { groupId: tab.groupId, tab: projected } : undefined;
+        },
+        artifactViewOf: (group) =>
+            group === groupId ? artifactView : viewsByGroup.get(group)?.artifactView,
         terminal: (tabId) => tabs.find((tab) => tab.id === tabId)?.terminal,
         chat: (tabId) => tabs.find((tab) => tab.id === tabId)?.chat,
 
@@ -1344,18 +1457,29 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 recompute();
                 return;
             }
-            if (groupId) chromeByGroup.set(groupId, { open });
+            if (groupId) {
+                chromeByGroup.set(groupId, { open });
+                viewsByGroup.set(groupId, {
+                    activeViewId,
+                    ...(artifactView === undefined ? {} : { artifactView }),
+                    activityViewShown,
+                    devicesViewShown,
+                    filesViewShown,
+                });
+            }
             groupId = nextGroupId;
-            // A file was opened out of one checkout, and a path only means
-            // something inside that checkout, so it does not travel to the next
-            // project.
-            activityViewShown = false;
-            usageViewShown = false;
-            devicesViewShown = false;
-            fileViewShown = false;
-            filesViewShown = true;
-            artifactView = undefined;
             if (nextGroupId) groupRestore(nextGroupId);
+            // The group comes back showing what it showed when it was left. A
+            // file was opened out of one conversation's checkout, and Usage
+            // and the previews belong to one conversation, so those stay
+            // behind with it.
+            const left = nextGroupId === undefined ? undefined : viewsByGroup.get(nextGroupId);
+            activityViewShown = left?.activityViewShown ?? false;
+            usageViewShown = false;
+            devicesViewShown = left?.devicesViewShown ?? false;
+            fileViewShown = false;
+            filesViewShown = left?.filesViewShown ?? true;
+            artifactView = left?.artifactView;
             const chrome = nextGroupId ? chromeByGroup.get(nextGroupId) : undefined;
             open = chrome?.open ?? false;
             const remembered =
@@ -1363,7 +1487,12 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             const drawn = tabs.find(
                 (tab) => tab.id === remembered && tab.placement === "panel",
             )?.id;
-            activeViewId = drawn ?? "files";
+            const leftView = left?.activeViewId;
+            activeViewId =
+                (leftView !== undefined && viewShowable(leftView) ? leftView : undefined) ??
+                drawn ??
+                "files";
+            if (activeViewId === "files" && !filesViewShown) landing();
             if (nextGroupId !== undefined && filesArrivalGroupId === nextGroupId) {
                 activeViewId = "files";
                 open = true;
@@ -1459,6 +1588,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             tunnelRefusals.clear();
             activeByGroup.clear();
             chromeByGroup.clear();
+            viewsByGroup.clear();
             listeners.clear();
         },
     };
