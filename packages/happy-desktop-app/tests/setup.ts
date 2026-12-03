@@ -11,4 +11,17 @@ class TestResizeObserver implements ResizeObserver {
 
 globalThis.ResizeObserver = TestResizeObserver;
 
+// jsdom does not evaluate media queries. App fixtures use the wide desktop
+// layout unless a test supplies its own matchMedia for a narrow view.
+if (typeof window.matchMedia !== "function") {
+    window.matchMedia = (media): MediaQueryList =>
+        Object.assign(new window.EventTarget(), {
+            matches: false,
+            media,
+            onchange: null,
+            addListener() {},
+            removeListener() {},
+        });
+}
+
 afterEach(cleanup);

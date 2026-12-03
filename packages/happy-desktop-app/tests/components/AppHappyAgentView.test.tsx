@@ -276,8 +276,11 @@ it("lists one row per project and its sessions as tabs", () => {
     expect(rows[2]?.textContent).toContain("happy");
     expect(rows[2]?.textContent).not.toContain("~/happy");
 
-    // The sessions inside the addressed project are its tabs.
-    const tabs = [...container.querySelectorAll('[data-happy-desktop-ui="tab"]')];
+    // The project tabs and the retained side-panel tabs live in separate strips.
+    const sessionTab = container.querySelector('[data-tab-id="ses_one"]');
+    const sessionStrip = sessionTab?.closest('[role="tablist"]');
+    expect(sessionStrip).toBeTruthy();
+    const tabs = [...sessionStrip!.querySelectorAll('[data-happy-desktop-ui="tab"]')];
     expect(tabs.map((tab) => tab.getAttribute("data-tab-id"))).toEqual(["ses_one"]);
     expect(tabs[0]?.textContent).toContain("Fix token rotation race");
 });

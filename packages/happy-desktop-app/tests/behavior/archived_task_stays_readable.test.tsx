@@ -4,7 +4,6 @@ import type {
     HappyAgentClockStore,
     HappyAgentConnectionStore,
     HappyAgentModelStore,
-    HappyAgentPanelStore,
     HappyAgentTask,
     HappyAgentTaskId,
     HappyAgentWorkspaceStore,
@@ -14,6 +13,7 @@ import {
     appearanceStoreCreate,
     happyAgentGroupAccessRefused,
     happyAgentHostNoop,
+    happyAgentPanelStoreCreate,
     HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
     HAPPY_AGENT_TASK_ARCHIVED_REFUSAL,
 } from "happy-desktop-state";
@@ -29,7 +29,6 @@ import {
  * rather than the window falling back to an empty pane. */
 
 const CONNECTED = { connection: "connected", daemon: "ready", attempt: 0 } as const;
-const PANEL_CLOSED = { open: false, tabs: [] } as const;
 const MODELS_LOADING = { type: "loading" } as const;
 
 const task = (id: string, name: string, archived: boolean): HappyAgentTask => ({
@@ -89,11 +88,11 @@ function workspace(): HappyAgentWorkspaceStore {
         get: () => snapshot,
         deviceBridgeSupport: () => undefined,
         conversationsRetained: HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
-        panel: {
-            get: () => PANEL_CLOSED,
-            subscribe: () => () => undefined,
-            [Symbol.dispose]: () => undefined,
-        } as unknown as HappyAgentPanelStore,
+        panel: happyAgentPanelStoreCreate({
+            terminalOpen: () => {
+                throw new Error("Unexpected terminal in the archived-task fixture");
+            },
+        }),
         subscribe: () => () => undefined,
         [Symbol.dispose]: () => undefined,
     };

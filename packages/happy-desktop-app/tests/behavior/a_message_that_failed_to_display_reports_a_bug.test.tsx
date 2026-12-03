@@ -5,7 +5,6 @@ import type {
     HappyAgentClockStore,
     HappyAgentConnectionStore,
     HappyAgentModelStore,
-    HappyAgentPanelStore,
     HappyAgentWorkspaceStore,
 } from "happy-desktop-state";
 import {
@@ -14,6 +13,7 @@ import {
     composerStoreCreate,
     happyAgentGroupAccessRefused,
     happyAgentHostNoop,
+    happyAgentPanelStoreCreate,
     HAPPY_AGENT_GROUP_UNLISTED_REFUSAL,
     HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
 } from "happy-desktop-state";
@@ -31,7 +31,6 @@ import {
  */
 
 const CONNECTED = { connection: "connected", daemon: "ready", attempt: 0 } as const;
-const PANEL_CLOSED = { open: false, tabs: [] } as const;
 const MODELS_LOADING = { type: "loading" } as const;
 const SESSION = "ses_review";
 const ERRORS = ["/content/1/presentation/answers: Expected object"];
@@ -134,11 +133,11 @@ function workspace() {
         get: () => snapshot,
         deviceBridgeSupport: () => undefined,
         conversationsRetained: HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
-        panel: {
-            get: () => PANEL_CLOSED,
-            subscribe: () => () => undefined,
-            [Symbol.dispose]: () => undefined,
-        } as unknown as HappyAgentPanelStore,
+        panel: happyAgentPanelStoreCreate({
+            terminalOpen: () => {
+                throw new Error("Unexpected terminal in the bug-report fixture");
+            },
+        }),
         subscribe: () => () => undefined,
         bugReportCreateOpen: () => calls.push("bugReportCreateOpen"),
         taskCreateMessageUpdate: (text: string) => taskComposer.getState().textUpdate(text),

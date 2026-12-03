@@ -476,6 +476,17 @@ it("reads a call and a message in their own few words, naming the agents they me
                     data-testid="message"
                     references={references}
                 />
+                <AgentActivityRow
+                    activity={{
+                        kind: "agentMessage",
+                        agentId: "zsyz6h9mborjt94esaykcqjs",
+                        agentName: "Tool descriptions",
+                        explanation: "zsyz6h9mborjt94esaykcqjs finished the daemon work",
+                        text: "",
+                    }}
+                    data-testid="message-without-body"
+                    references={references}
+                />
             </div>
         ),
         { width: 520, height: 320, padding: 16 },
@@ -498,18 +509,26 @@ it("reads a call and a message in their own few words, naming the agents they me
     );
     expect(part("subtask", "agent-activity-verb")?.textContent).toBe("Subtask");
 
-    // The message says what it is, and the agent it names reads as that agent:
-    // not underlined until the pointer is on it, and opened from there. Naming
-    // its sender, it does not name it twice.
-    expect(part("message", "agent-activity-text")?.textContent).toBe(
+    // The header identifies the sender; the brief names agents in its lines
+    // and offers the full message separately.
+    expect(part("message", "agent-activity-verb")?.textContent).toBe("Message");
+    expect(part("message", "agent-activity-text")?.textContent).toBe("from Tool descriptions");
+    expect(part("message", "agent-activity-brief-line")?.textContent).toBe(
         "Tool descriptions finished the daemon work",
     );
-    expect(part("message", "agent-activity-verb")?.textContent).toBe("");
-    const mention = part("message", "agent-activity-agent-reference")!;
+    // Without a body the explanation still appears in the header with links.
+    const mention = part("message-without-body", "agent-activity-agent-reference")!;
     expect(getComputedStyle(mention).textDecorationLine).toBe("none");
     mention.click();
     expect(opened).toEqual(["zsyz6h9mborjt94esaykcqjs"]);
-    expect(part("message", "agent-activity-message-body")).toBeNull();
+    expect(part("message", "agent-activity-brief-body")).toBeNull();
+    const toggle = part("message", "agent-activity-brief-toggle")!;
+    expect(toggle.textContent).toMatch(/^Show full message/u);
+    toggle.click();
+    await vi.waitFor(() =>
+        expect(part("message", "agent-activity-brief-body")?.textContent).toBe("Done."),
+    );
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
 }, 120_000);
 
 it("uses descriptions across rich tools without hiding their bodies or failure state", async () => {

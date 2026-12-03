@@ -753,7 +753,7 @@ it("carries the words a call gave about itself as a compact single-line summary"
         "Run the UI tests",
         "List files and more",
         "Fix trace folding",
-        "Asks for the diff",
+        undefined,
         "Triage the night's bugs",
         `${"x".repeat(119)}…`,
         "Inspect the data",
@@ -776,6 +776,11 @@ it("carries the words a call gave about itself as a compact single-line summary"
             ? [entry.activity.tool]
             : [],
     );
+    expect(tools.find((tool) => tool.toolCallId === "send_agent_message")?.brief).toEqual({
+        summary: "Asks for the diff",
+        text: "…",
+        toAgentId: "a",
+    });
     expect(tools.find((tool) => tool.toolCallId === "create_task")?.summaryKind).toBe(
         "description",
     );
