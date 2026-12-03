@@ -595,6 +595,9 @@ function toolEqual(left: ConversationToolCall, right: ConversationToolCall): boo
         left.elevated === right.elevated &&
         left.summary === right.summary &&
         left.summaryKind === right.summaryKind &&
+        left.brief?.summary === right.brief?.summary &&
+        left.brief?.text === right.brief?.text &&
+        left.brief?.toAgentId === right.brief?.toAgentId &&
         jsonEqual(left.arguments, right.arguments) &&
         (left.result === undefined || right.result === undefined
             ? left.result === right.result

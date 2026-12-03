@@ -9,6 +9,7 @@ import {
     type ConversationToolCall,
 } from "happy-desktop-state";
 import { toolCheckoutFailureLines } from "./toolCheckoutFailures";
+import { agentBriefLines } from "./agentBrief";
 import {
     conversationAgentRowStartsGroup,
     conversationEntryPrecedesActivity,
@@ -296,7 +297,9 @@ function conversationEntryReferences(entry: ConversationEntry): readonly Message
             : entry.kind === "agentActivity" &&
                 (entry.activity.kind === "reasoning" || entry.activity.kind === "agentMessage")
               ? entry.activity.text
-              : undefined;
+              : entry.kind === "agentActivity" && entry.activity.kind === "tool"
+                ? entry.activity.tool.brief?.text
+                : undefined;
     if (text === undefined) return NO_REFERENCES;
     let named = entryReferences.get(entry);
     if (!named) {
@@ -396,6 +399,11 @@ const ACTIVITY_HEIGHT = { tool: 32, labeled: 32, reasoning: 40, agentMessage: 32
 const REASONING_ACTIVITY_CHROME = 44;
 /** The same chrome on an agent message, which rests on the tighter tool rhythm. */
 const AGENT_MESSAGE_ACTIVITY_CHROME = 36;
+/** `.happy-agent-activity__brief`: 4px above it, 13/18 lines, an 18px toggle, 4px above the open message. */
+const BRIEF_GAP = 4;
+const BRIEF_LINE_HEIGHT = 18;
+/** The brief's inset: the row's 14px glyph and its 6px gap. */
+const BRIEF_INSET = 20;
 /** Expanded shell row: outer/header/body chrome around pre-wrapped 12/18 output. */
 const SHELL_ACTIVITY_CHROME = 60;
 const SHELL_ACTIVITY_OUTPUT_INSET = 36;
@@ -568,11 +576,57 @@ function toolResultHeight(
     inlinePage: InlinePageGeometry | undefined,
     mediaRun: ConversationMediaRun | undefined,
     mediaPlaced: ReadonlySet<number> | undefined,
+    expanded: boolean,
+    references: MessageReferences | undefined,
+    cache: MessageTextLayoutCache | undefined,
 ): number {
     if (entry.kind !== "agentActivity" || entry.activity.kind !== "tool") return 0;
+    const tool = entry.activity.tool;
     return (
+        (tool.brief === undefined || tool.failed
+            ? 0
+            : agentBriefHeight(
+                  tool.brief.summary,
+                  tool.brief.text,
+                  expanded,
+                  measure,
+                  references,
+                  cache,
+              )) +
         toolCheckoutFailureLines(entry.activity.tool).length * CHECKOUT_FAILURE_LINE_HEIGHT +
         toolBodyHeight(entry.activity.tool, measure, inlinePage, mediaRun, mediaPlaced)
+    );
+}
+
+/**
+ * What one agent handed another, under its row's line: its summary's lines,
+ * the toggle, and the whole message once it is open.
+ */
+function agentBriefHeight(
+    summary: string,
+    text: string,
+    expanded: boolean,
+    measure: number,
+    references: MessageReferences | undefined,
+    cache: MessageTextLayoutCache | undefined,
+): number {
+    const lines = agentBriefLines(summary, references).reduce(
+        (total, line) =>
+            total + uiTextHeight(line, 13, BRIEF_LINE_HEIGHT, measure - BRIEF_INSET, cache),
+        0,
+    );
+    return (
+        BRIEF_GAP +
+        lines +
+        BRIEF_LINE_HEIGHT +
+        (expanded
+            ? BRIEF_GAP +
+              markdownBodyHeight(
+                  messageReferencesResolve(text, references, false),
+                  measure - BRIEF_INSET,
+                  cache,
+              )
+            : 0)
     );
 }
 
@@ -1185,27 +1239,42 @@ export function conversationRowHeight(
                                 true,
                                 entry.activity.streaming,
                             )
-                          : entry.activity.kind === "agentMessage" && expanded
-                            ? AGENT_MESSAGE_ACTIVITY_CHROME +
-                              markdownBodyHeight(
-                                  messageReferencesResolve(
-                                      entry.activity.text,
-                                      context.references,
-                                      false,
-                                  ),
-                                  width - activityInset - 16,
+                          : entry.activity.kind === "agentMessage" &&
+                              entry.activity.explanation !== undefined &&
+                              entry.activity.text.trim().length > 0
+                            ? ACTIVITY_HEIGHT.agentMessage +
+                              agentBriefHeight(
+                                  entry.activity.explanation,
+                                  entry.activity.text,
+                                  expanded,
+                                  width - activityInset,
+                                  context.references,
                                   cache?.text,
                               )
-                            : entry.activity.kind === "tool"
-                              ? ACTIVITY_HEIGHT.tool +
-                                toolResultHeight(
-                                    entry,
-                                    width - activityInset,
-                                    context.inlinePage,
-                                    context.mediaRun,
-                                    context.mediaPlaced,
+                            : entry.activity.kind === "agentMessage" && expanded
+                              ? AGENT_MESSAGE_ACTIVITY_CHROME +
+                                markdownBodyHeight(
+                                    messageReferencesResolve(
+                                        entry.activity.text,
+                                        context.references,
+                                        false,
+                                    ),
+                                    width - activityInset - 16,
+                                    cache?.text,
                                 )
-                              : conversationActivityHeight(entry.activity.kind);
+                              : entry.activity.kind === "tool"
+                                ? ACTIVITY_HEIGHT.tool +
+                                  toolResultHeight(
+                                      entry,
+                                      width - activityInset,
+                                      context.inlinePage,
+                                      context.mediaRun,
+                                      context.mediaPlaced,
+                                      expanded,
+                                      context.references,
+                                      cache?.text,
+                                  )
+                                : conversationActivityHeight(entry.activity.kind);
                 if (activityHeight === undefined) return undefined;
                 return startsGroup
                     ? ACTIVITY_LEAD_CHROME + ACTIVITY_LEAD_RUN_SEPARATION + activityHeight

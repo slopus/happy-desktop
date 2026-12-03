@@ -11,6 +11,7 @@ import {
     type ConversationJson,
     type ConversationMessageProjection,
     type ConversationRequestEntry,
+    type ConversationToolBrief,
     type ConversationToolCall,
 } from "../conversation/conversationEntry.js";
 import { inlineImageSize } from "../conversation/inlineImageSize.js";
@@ -1307,6 +1308,7 @@ function toolProject(
     const waitWokeFromInput =
         groupSteered && element.name === "wait_agent" && element.status === "interrupted";
     const summary = toolSummary(element.name, element.arguments);
+    const brief = toolBrief(element.name, element.arguments);
     return {
         toolCallId: element.toolCallId,
         toolName: element.name,
@@ -1332,6 +1334,7 @@ function toolProject(
             : { checkoutFailures: element.checkoutFailures }),
         ...(element.elevated === true ? { elevated: true } : {}),
         ...(summary === undefined ? {} : { summary: summary.text, summaryKind: summary.kind }),
+        ...(brief === undefined ? {} : { brief }),
         // A review still running has only the action it is weighing: no
         // verdict, no reason, no risk. The row states a decision, so it waits
         // for one rather than painting a blank verdict beside the call.
@@ -1404,6 +1407,35 @@ const TOOL_SUMMARY_ARGUMENT: Readonly<Record<string, string>> = {
     send_bot_message: "explanation",
     send_task_message: "explanation",
 };
+/**
+ * The argument in which a call that starts or messages another agent sums up,
+ * for people, what it handed that agent: a new agent's steps, or what a
+ * message says. Its `text` is the whole of it.
+ */
+const TOOL_BRIEF_ARGUMENT: Readonly<Record<string, string>> = {
+    create_agent: "summary",
+    create_subtask: "summary",
+    send_agent_message: "explanation",
+    send_bot_message: "explanation",
+    send_task_message: "explanation",
+};
+
+/** What a call handed another agent, when it summed it up. */
+function toolBrief(name: string, input: unknown): ConversationToolBrief | undefined {
+    const key = TOOL_BRIEF_ARGUMENT[name];
+    if (key === undefined || typeof input !== "object" || input === null) return undefined;
+    const args = input as Record<string, unknown>;
+    const summary = args[key];
+    const text = args.text;
+    if (typeof summary !== "string" || summary.trim().length === 0) return undefined;
+    if (typeof text !== "string" || text.trim().length === 0) return undefined;
+    return {
+        summary: summary.trim(),
+        text,
+        ...(typeof args.toAgentId === "string" ? { toAgentId: args.toAgentId } : {}),
+    };
+}
+
 /** Keep the row summary compact; the original text remains in the tool arguments. */
 const TOOL_SUMMARY_LIMIT = 120;
 

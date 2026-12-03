@@ -474,6 +474,16 @@ export interface ConversationActivityReview {
     readonly userAuthorization: "unknown" | "low" | "medium" | "high";
 }
 
+/** What a call that starts or messages another agent handed it. */
+export interface ConversationToolBrief {
+    /** A few lines for people: a new agent's steps, or what a message says. */
+    readonly summary: string;
+    /** Everything the other agent read. */
+    readonly text: string;
+    /** The agent a message went to. */
+    readonly toAgentId?: string;
+}
+
 /** One tool invocation with everything a reader needs at a glance plus on demand. */
 export interface ConversationToolCall {
     readonly toolCallId: string;
@@ -504,6 +514,11 @@ export interface ConversationToolCall {
     readonly summary?: string;
     /** Descriptions stand alone; a title or other subject can follow the row's verb. */
     readonly summaryKind?: "description" | "subject";
+    /**
+     * What the call handed another agent, for people following the work: a
+     * new agent's steps or what a message says, with the whole text behind it.
+     */
+    readonly brief?: ConversationToolBrief;
     /**
      * The call asked for a review and was granted temporary Full access, so it
      * ran outside the sandbox. Present only on that call: everything else, both
