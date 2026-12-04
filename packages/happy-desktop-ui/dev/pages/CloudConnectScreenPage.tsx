@@ -70,7 +70,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Welcome remembered",
-        detail: "the last sign-in on this device · Last used on its way, its email with Forget",
+        detail: "the last sign-in on this device · Last used on its way",
         view: {
             kind: "welcome",
             emailSignIn: true,
@@ -296,7 +296,6 @@ export function CloudConnectScreenPage() {
                                     onClose={noop}
                                     onContinue={noop}
                                     onSignIn={noop}
-                                    onForget={noop}
                                     onCreate={noop}
                                     onCreateNameChange={noop}
                                     onCreateOpen={noop}

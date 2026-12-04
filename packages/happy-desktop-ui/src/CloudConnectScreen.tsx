@@ -54,9 +54,9 @@ export interface CloudConnectAccount {
 export type CloudConnectSignInMethod = "apple" | "google" | "github" | "email";
 
 /**
- * The last sign-in on this device, kept until Forget: the account's email and
- * the way it was made, so the welcome can mark that way "Last used" and fill
- * in the address. A label only; the session is never kept with it.
+ * The last sign-in on this device: the account's email and the way it was
+ * made, so the welcome can mark that way "Last used" and fill in the address.
+ * The next sign-in replaces it. A label only; the session is never kept with it.
  */
 export interface CloudConnectRemembered {
     readonly email?: string;
@@ -71,7 +71,7 @@ export type CloudConnectView = (
           readonly kind: "welcome";
           /** The shell can sign in by a code sent to the person's email: offered under the deck. */
           readonly emailSignIn?: true;
-          /** The last sign-in on this device, until Forget. */
+          /** The last sign-in on this device. */
           readonly remembered?: CloudConnectRemembered;
           /**
            * Test-account sign-in, revealed by pressing the logo ten times
@@ -179,8 +179,6 @@ export interface CloudConnectScreenProps {
     onContinue(): void;
     /** The welcome's Sign in with Apple or GitHub, in the browser. */
     onSignIn(method: Exclude<CloudConnectSignInMethod, "email">): void;
-    /** Drops the last sign-in's label from this device. */
-    onForget(): void;
     /** A server row's Join. */
     onServerPick(id: string): void;
     /** Try again, when the account's servers could not be read. */
@@ -292,9 +290,7 @@ const SIGN_IN_WAYS = [
  * The welcome's ways to sign in, the accounts service's own sign-in page's,
  * as the phones draw them: one pill each, as wide as each other, every mark
  * in one column. The way the last sign-in was made wears "Last used" on its
- * top edge, and under them its email sits with Forget. That line is kept
- * whether or not there is anything to show, and the badge hangs over the
- * pill's edge, so forgetting moves nothing.
+ * top edge; the badge hangs over the pill's edge, so it moves nothing.
  */
 function CloudSignInWays(props: {
     readonly autoFocus: boolean;
@@ -304,7 +300,6 @@ function CloudSignInWays(props: {
     readonly remembered?: CloudConnectRemembered;
     onSignIn(method: Exclude<CloudConnectSignInMethod, "email">): void;
     onEmailOpen(): void;
-    onForget(): void;
 }) {
     const remembered = props.remembered;
     return (
@@ -342,26 +337,6 @@ function CloudSignInWays(props: {
                     </div>
                 );
             })}
-            <div className="happy-cloud-connect__remembered">
-                {remembered ? (
-                    <>
-                        {remembered.email ? (
-                            <span className="happy-cloud-connect__remembered-email">
-                                {remembered.email}
-                            </span>
-                        ) : null}
-                        <Button
-                            aria-label={remembered.email ? `Forget ${remembered.email}` : "Forget"}
-                            disabled={props.disabled}
-                            onClick={props.onForget}
-                            size="small"
-                            variant="ghost"
-                        >
-                            Forget
-                        </Button>
-                    </>
-                ) : null}
-            </div>
         </>
     );
 }
@@ -492,7 +467,6 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                             disabled={test?.busy}
                                             email={view.emailSignIn && !test ? true : undefined}
                                             onEmailOpen={props.onEmailOpen}
-                                            onForget={props.onForget}
                                             onSignIn={props.onSignIn}
                                             remembered={view.remembered}
                                         />

@@ -54,8 +54,6 @@ export interface DesktopCloudConnectStore {
     connectConfirm(): void;
     /** The welcome's Apple, Google or GitHub: that provider's sign-in in the browser. */
     signInStart(method: Exclude<CloudConnectSignInMethod, "email">): void;
-    /** The welcome's Forget: drops the last sign-in's label from this device. */
-    signInForget(): void;
     /** Joins one of the account's servers on its row; several can be joined. */
     serverPick(id: string): void;
     /** A server already in this app, from its row: the screen goes, onto it. */
@@ -621,10 +619,6 @@ export function desktopCloudConnectStoreCreate(input: {
                 if (current(asked))
                     set({ kind: "failed", message: "Happy Cloud isn't reachable right now." });
             });
-        },
-        signInForget() {
-            memory?.forget();
-            if (view?.kind === "welcome") set(welcome(view.testSignIn));
         },
         serverPick(id) {
             const server = servers.find((entry) => entry.id === id);

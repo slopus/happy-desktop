@@ -403,29 +403,3 @@
     line-height: 16px;
     pointer-events: none;
 }
-
-/* The last sign-in's email and Forget: its line is kept when empty, so Forget moves nothing. */
-.happy-cloud-connect__remembered {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    width: 280px;
-    height: 28px;
-}
-
-.happy-cloud-connect__remembered-email {
-    overflow: hidden;
-    min-width: 0;
-    color: color-mix(in srgb, var(--onboarding-foreground) 64%, transparent);
-    font-family: var(--happy-font-ui);
-    font-size: 13px;
-    line-height: 18px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.happy-cloud-connect__remembered .happy-button[data-variant="ghost"] {
-    color: var(--onboarding-foreground);
-}

@@ -134,7 +134,6 @@ function cloudSignIn(
                 onEmailCodeVerify={noop}
                 onEmailOpen={noop}
                 onExternalOpen={noop}
-                onForget={noop}
                 onLogoPress={noop}
                 onServerOpen={noop}
                 onServerPick={noop}

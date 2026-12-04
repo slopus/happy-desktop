@@ -1505,7 +1505,6 @@ function DesktopCloudConnect(props: {
             onClose={props.store.connectCancel}
             onContinue={props.store.connectConfirm}
             onSignIn={props.store.signInStart}
-            onForget={props.store.signInForget}
             onCreate={props.store.serverCreate}
             onCreateNameChange={props.store.createNameUpdate}
             onCreateOpen={props.store.createOpen}
