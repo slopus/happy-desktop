@@ -1,5 +1,5 @@
-import { desktopCloudOnboardingAwayKey } from "./desktopCloudOnboardingAway";
 import { desktopCloudServerCreatedKey } from "./desktopCloudServerCreated";
+import { desktopOnboardingStateKey } from "./desktopOnboardingState";
 
 /** What one connection keeps in this window's storage, by key, beside its stores' own records. */
 export function desktopConnectionStorageKeys(happyAgentId: string): readonly string[] {
@@ -8,7 +8,7 @@ export function desktopConnectionStorageKeys(happyAgentId: string): readonly str
         `happy.model-settings.v1:${happyAgentId}`,
         `happy.connection-history.v1:${happyAgentId}`,
         `happy.welcome.v1:${happyAgentId}`,
-        desktopCloudOnboardingAwayKey(happyAgentId),
+        desktopOnboardingStateKey(happyAgentId),
         desktopCloudServerCreatedKey(happyAgentId),
     ];
 }

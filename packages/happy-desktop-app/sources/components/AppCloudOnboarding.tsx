@@ -683,12 +683,17 @@ export function AppCloudOnboarding(props: {
                               ? {
                                     completionExit: {
                                         label: "Continue without chat",
-                                        onSelect: store.onboardingExit,
+                                        onSelect: store.onboardingFinishWithoutChat,
                                     },
                                 }
                               : {}),
                       }
-                    : { exit: { onSelect: store.onboardingExit } })}
+                    : // The server keeps every step done or skipped, and is
+                      // closed until setup finishes: leaving goes back to the
+                      // servers, and coming back resumes at the step left.
+                      props.onServersShow
+                      ? { exit: { onSelect: props.onServersShow } }
+                      : {})}
             />
             {tools
                 ? cloudOnboardingToolsDialog({

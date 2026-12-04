@@ -69,10 +69,7 @@ import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
 import { desktopScrollMemoryPersistence } from "./desktopScrollMemory";
 import { desktopViewPreferencesPersistence } from "./desktopViewPreferences";
 import { desktopWelcomePersistence } from "./desktopWelcome";
-import {
-    desktopCloudOnboardingAway,
-    desktopCloudOnboardingAwayUpdate,
-} from "./desktopCloudOnboardingAway";
+import { desktopOnboardingState, desktopOnboardingStateUpdate } from "./desktopOnboardingState";
 import {
     desktopCloudServerCreated,
     desktopCloudServerCreatedUpdate,
@@ -479,6 +476,8 @@ export function happyAgentConnectionOpen(input: {
 }): HappyAgentConnectionHandle {
     let disposed = false;
     let session: HappyAgentSession | undefined;
+    /** Waiting for the product stores, which come with the model catalog. */
+    const sessionWaiters: (() => void)[] = [];
     let sessionConnection: ReturnType<typeof streamConnectionStoreCreate> | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let compatibilityFailure: string | undefined;
@@ -565,8 +564,11 @@ export function happyAgentConnectionOpen(input: {
               token: "happy-local-capability",
           })
         : undefined;
+    const cachedOnboarding = desktopOnboardingState(input.happyAgentId);
     const onboardingStore = happyAgentOnboardingStoreCreate(directClient, agentConnection.sync, {
         setupActive: input.happyAgentId !== "local" && welcome.get().welcomeAcknowledged,
+        ...(cachedOnboarding ? { initialState: cachedOnboarding } : {}),
+        onStateChange: (state) => desktopOnboardingStateUpdate(input.happyAgentId, state),
         mobileSkipped: desktopHappyMobileOnboardingSkipped(input.happyAgentId),
         onMobileSkip: () => desktopHappyMobileOnboardingSkip(input.happyAgentId),
         guidedMobileSetup: input.guidedMobileSetup,
@@ -575,15 +577,16 @@ export function happyAgentConnectionOpen(input: {
             ? {
                   cloudRequest,
                   ...(input.computerJoinHost ? { computerJoin: input.computerJoinHost } : {}),
-                  away: desktopCloudOnboardingAway(input.happyAgentId),
-                  onAwayChange: (away) =>
-                      desktopCloudOnboardingAwayUpdate(input.happyAgentId, away),
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
                   onFinished: async (landing, signal) => {
                       // The workspace and its route are published when the model
                       // catalog loads. The last onboarding step stays visible meanwhile.
                       await client.models.load();
+                      // A completion read at start may be answered before the
+                      // stores the catalog brings are made.
+                      if (!session)
+                          await new Promise<void>((resolve) => sessionWaiters.push(resolve));
                       signal.throwIfAborted();
                       if (!session) throw new Error("Happy couldn’t open your conversation.");
                       await session.workspace.onboardingConversationOpen(
@@ -862,6 +865,7 @@ export function happyAgentConnectionOpen(input: {
                 catalogFailure = undefined;
                 catalogStarting = false;
                 input.deps.changed();
+                for (const resolve of sessionWaiters.splice(0)) resolve();
                 // The directory now owns the live workspace subscription.
                 workspaceKeepWarm?.();
                 workspaceKeepWarm = undefined;

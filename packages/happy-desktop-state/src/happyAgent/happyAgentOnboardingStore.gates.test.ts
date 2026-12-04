@@ -40,8 +40,13 @@ function storeCreate(
             return (
                 overrides.complete?.() ??
                 (landOn === "chief"
-                    ? { completed: true, landOn, landingAgentId: "chief-agent" }
-                    : { completed: true, landOn })
+                    ? {
+                          completed: true,
+                          firstCompletion: true,
+                          landOn,
+                          landingAgentId: "chief-agent",
+                      }
+                    : { completed: true, firstCompletion: true, landOn })
             );
         },
     } as never;
@@ -106,7 +111,7 @@ it("refreshes stale gates before retrying a refused completion", async () => {
     await vi.waitFor(() => expect(store.get().flow?.current?.id).toBe("mobileApp"));
     store.gateContinue("mobileApp");
     await vi.waitFor(() => expect(store.get().flow?.error).toContain("onboarding_incomplete"));
-    store.onboardingExit();
+    store.onboardingFinishWithoutChat();
     expect(happyAgentOnboardingCovers(store.get())).toBe(true);
     store.gateContinue("mobileApp");
     await vi.waitFor(() => expect(store.get().flow?.current?.id).toBe("teammates"));
@@ -135,7 +140,7 @@ it("retries only the handoff after a successful completion and can leave without
         "chief-agent",
     ]);
     expect(calls.filter((call) => call === "POST v0/onboarding/complete")).toHaveLength(1);
-    store.onboardingExit();
+    store.onboardingFinishWithoutChat();
     expect(happyAgentOnboardingCovers(store.get())).toBe(false);
     unsubscribe();
 });
@@ -298,70 +303,85 @@ it("lands a reader the server sends home after walking a server gate in no conve
     unsubscribe();
 });
 
-it("leaves a reader at work when their last step is finished elsewhere while they are away", async () => {
-    let finished = 0;
-    const { store, calls, unsubscribe, writer } = storeCreate(
+/* The conversation opens once: after the completion that finished the
+ * reader's onboarding, and never on a later start or another device. */
+
+it("opens nothing for a completion that did not finish the reader's onboarding", async () => {
+    const open = vi.fn();
+    const { store, unsubscribe } = storeCreate(
+        { finished: false, completed: false, blocking: [], gates: [mobileOpen], steps },
+        open,
+        "joy",
         {
-            finished: false,
-            completed: false,
-            blocking: [],
-            gates: [mobileOpen, teammatesOpen],
-            steps,
-        },
-        () => {
-            finished++;
+            complete: () => ({
+                completed: true,
+                firstCompletion: false,
+                landOn: "joy",
+                landingAgentId: "joy-agent",
+            }),
         },
     );
-    await settle();
+    await vi.waitFor(() => expect(store.get().flow?.current?.id).toBe("mobileApp"));
     store.gateContinue("mobileApp");
-    await settle();
-    store.onboardingExit();
-    writer.onboardingReceived({
-        onboarding: {
-            finished: true,
-            completed: true,
-            blocking: [],
-            gates: [
-                { ...mobileOpen, status: "skipped" },
-                { ...teammatesOpen, status: "done" },
-            ],
-            steps,
-        } as never,
-        profile: null as never,
-        suggestedPhoto: null,
-    });
-    await settle();
-    expect(calls).toContain("POST v0/onboarding/complete");
-    expect(finished).toBe(0);
+    await vi.waitFor(() => expect(happyAgentOnboardingCovers(store.get())).toBe(false));
+    expect(open).not.toHaveBeenCalled();
     unsubscribe();
 });
 
-it("completes at once, without leaving the app, when the reader exits on a last step already done", async () => {
-    let finished = 0;
-    const { store, calls, unsubscribe, writer } = storeCreate(
-        { finished: false, completed: false, blocking: [], gates: [teammatesOpen], steps },
-        () => {
-            finished++;
-        },
-    );
-    await settle();
-    writer.onboardingReceived({
-        onboarding: {
+it("opens the landing once when nothing was left to walk", async () => {
+    const open = vi.fn();
+    const { store, calls, unsubscribe } = storeCreate(
+        {
             finished: true,
             completed: true,
             blocking: [],
             gates: [{ ...teammatesOpen, status: "done" }],
             steps,
-        } as never,
-        profile: null as never,
-        suggestedPhoto: null,
+        },
+        open,
+    );
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+    expect(open.mock.calls[0]?.[0]).toEqual({ bot: "joy", agentId: "joy-agent" });
+    expect(calls.filter((call) => call === "POST v0/onboarding/complete")).toHaveLength(1);
+    expect(happyAgentOnboardingCovers(store.get())).toBe(false);
+    unsubscribe();
+});
+
+it("resumes at the first step still open, past a profile already saved", async () => {
+    const profileDone = {
+        id: "profile",
+        scope: "member",
+        requirement: "required",
+        status: "done",
+        blocking: false,
+        canComplete: true,
+        data: {},
+    };
+    const { store, unsubscribe } = storeCreate({
+        finished: false,
+        completed: true,
+        blocking: [],
+        gates: [profileDone, { ...mobileOpen, status: "skipped" }, teammatesOpen],
+        steps,
     });
     await settle();
     expect(store.get().flow?.current?.id).toBe("teammates");
-    expect(calls).not.toContain("POST v0/onboarding/complete");
-    store.onboardingExit();
-    await settle();
-    expect(calls).toContain("POST v0/onboarding/complete");
-    expect(finished).toBe(0);
+    expect(store.get().flow?.previous).toBe("mobileApp");
     unsubscribe();
+});
+
+it("draws the kept onboarding before the server answers", () => {
+    const { source } = happyAgentSyncCreate();
+    const store = happyAgentOnboardingStoreCreate({} as never, source, {
+        initialState: {
+            finished: false,
+            completed: false,
+            blocking: [],
+            gates: [teammatesOpen],
+            steps,
+        } as never,
+    });
+    expect(store.get().available).toBe(false);
+    expect(store.get().flow?.current?.id).toBe("teammates");
+    expect(happyAgentOnboardingCovers(store.get())).toBe(true);
 });
