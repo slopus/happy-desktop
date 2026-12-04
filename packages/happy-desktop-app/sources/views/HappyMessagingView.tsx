@@ -59,9 +59,7 @@ export function messagingSections(snapshot: HappyMessagingSnapshot): SidebarSect
                     : { icon: channel.visibility === "private" ? "lock" : "hash" }),
                 reorderable: false,
                 unread: happyMessagingUnread(read),
-                ...(read.unread > 0
-                    ? { badge: read.unread, badgeTone: read.mentions > 0 ? "accent" : "neutral" }
-                    : {}),
+                ...(read.unread > 0 ? { badge: read.unread, badgeTone: "unread" } : {}),
             };
         });
     return [

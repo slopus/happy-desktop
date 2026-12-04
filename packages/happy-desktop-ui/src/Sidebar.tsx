@@ -19,7 +19,7 @@ import { Avatar, type AvatarTint, type ToneName } from "./Avatar";
 import { ChangeStats } from "./ChangeStats";
 import { fixedBlockMeasure } from "./fixedBlock";
 import { haptic } from "./haptics";
-import { CountBadge, KeyCap } from "./Badge";
+import { CountBadge, KeyCap, type CountBadgeProps } from "./Badge";
 import { Button } from "./Button";
 import { happyWordmarkLightUrl } from "./assets";
 import { Icon, type IconName } from "./Icon";
@@ -60,9 +60,9 @@ export type SidebarItem = {
     badge?: number;
     /**
      * How loudly `badge` counts: `accent`, the default, for what asks for the
-     * reader, such as mentions; `neutral` for a plain count of what is new.
+     * reader; `neutral` for a quiet count; `unread` to match the plain unread dot.
      */
-    badgeTone?: "accent" | "neutral";
+    badgeTone?: CountBadgeProps["tone"];
     /** Git line totals painted as a compact green/red diff pair. */
     changeStats?: {
         added: number;
