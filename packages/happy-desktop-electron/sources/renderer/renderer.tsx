@@ -64,6 +64,8 @@ import {
     happyAgentSidebarVisibilityStoreCreate,
     happyAgentSettingsStoreOwnedCreate,
     happyAgentAttentionConnection,
+    happyAgentArchivableConversations,
+    happyAgentArchivedAgentsStoreOwnedCreate,
     happyAgentAttentionStoreOwnedCreate,
     happyAgentClockStoreCreate,
     happyLinkInboxStoreCreate,
@@ -76,6 +78,7 @@ import {
     type HappyAgentAvatarImage,
     type HappyCloudInviteStore,
     type HappyLinkInboxStore,
+    type HappyAgentArchivedAgentsStore,
     type HappyAgentAttentionStore,
     type HappyAgentCompletionSound,
     type CommandPaletteStore,
@@ -141,6 +144,7 @@ import { desktopStartRequestFromValues, desktopStartupValues } from "./desktopSt
 import { dockUnreadPublish, happyAgentEntryUnreadCount } from "./dockUnread";
 import { happyAgentListedConversations } from "./happyAgentListed";
 import { completionChimePlay, completionChimeWanted } from "./completionChime";
+import { desktopArchivedAgentsPersistence } from "./desktopArchivedAgents";
 import { desktopAttentionPersistence } from "./desktopAttention";
 import { happyAgentDirectoryAgentWorking, keepAwakePublish } from "./keepAwake";
 import { desktopRuntimeStoreCreate, type DesktopRuntimeStore } from "./runtimeStore";
@@ -511,6 +515,7 @@ function HappyAgentBoundary(props: {
     sidebarCollapse: HappyAgentSidebarCollapseStore;
     sidebarVisibility: HappyAgentSidebarVisibilityStore;
     attention: HappyAgentAttentionStore;
+    archivedAgents: HappyAgentArchivedAgentsStore;
     happyAgents: HappyAgentDirectoryStore;
     settings: HappyAgentSettingsStore;
     titleShimmer: TitleShimmerStore;
@@ -569,6 +574,7 @@ function HappyAgentBoundary(props: {
                 sidebarCollapse: props.sidebarCollapse,
                 sidebarVisibility: props.sidebarVisibility,
                 attention: props.attention,
+                archivedAgents: props.archivedAgents,
                 platform: props.platform,
                 happyAgents: props.happyAgents,
                 settings: props.settings,
@@ -777,6 +783,7 @@ interface DesktopRendererProps {
     sidebarCollapse: HappyAgentSidebarCollapseStore;
     sidebarVisibility: HappyAgentSidebarVisibilityStore;
     attention: HappyAgentAttentionStore;
+    archivedAgents: HappyAgentArchivedAgentsStore;
     platform: "desktop" | "web";
     happyAgentRouter: HappyAgentRouter;
     happyAgents: HappyAgentDirectoryStore;
@@ -899,6 +906,11 @@ function DesktopScreens(props: DesktopRendererProps) {
         props.attention.get,
         props.attention.get,
     );
+    const archivedAgents = useSyncExternalStore(
+        props.archivedAgents.subscribe,
+        props.archivedAgents.get,
+        props.archivedAgents.get,
+    );
     // Only which machine a voice call points into: the call's transcript moves
     // many times a second and must not re-render the shell.
     const voiceFocusConnectionId = useSyncExternalStore(
@@ -948,11 +960,13 @@ function DesktopScreens(props: DesktopRendererProps) {
                     ? directory.happyAgents.filter((entry) => entry.id !== LOCAL_HAPPY_AGENT_ID)
                     : directory.happyAgents
                 ).map((entry) => {
-                    // Muted bots remain listed and working; hidden bots leave this set.
+                    // Muted bots remain listed and working; hidden bots and the
+                    // conversations put away leave this set.
                     const listed = happyAgentListedConversations(
                         entry,
                         projectsVisibility,
                         attention,
+                        archivedAgents,
                     );
                     const cloudName = cloudServerNameOf(entry.id);
                     return {
@@ -967,7 +981,12 @@ function DesktopScreens(props: DesktopRendererProps) {
                         status: entry.status,
                         working: listed.some((conversation) => conversation.activity === "running"),
                         unread:
-                            happyAgentEntryUnreadCount(entry, projectsVisibility, attention) > 0,
+                            happyAgentEntryUnreadCount(
+                                entry,
+                                projectsVisibility,
+                                attention,
+                                archivedAgents,
+                            ) > 0,
                         ...(entry.node?.avatar ? { avatar: entry.node.avatar } : {}),
                         // A call pointing into a machine not on screen is said on its
                         // rail button, the one place that machine is visible.
@@ -1082,6 +1101,7 @@ function DesktopScreens(props: DesktopRendererProps) {
                                         sidebarCollapse={ui.sidebarCollapse}
                                         sidebarVisibility={ui.sidebarVisibility}
                                         attention={props.attention}
+                                        archivedAgents={props.archivedAgents}
                                         platform={props.platform}
                                         router={ui.router}
                                         happyAgents={ui.directory}
@@ -1361,6 +1381,7 @@ function DesktopRuntimeContent(
             sidebarCollapse={props.sidebarCollapse}
             sidebarVisibility={props.sidebarVisibility}
             attention={props.attention}
+            archivedAgents={props.archivedAgents}
             platform={props.platform}
             router={props.happyAgentRouter}
             happyAgents={props.happyAgents}
@@ -1789,6 +1810,23 @@ if (mediaPreviewBridge) {
             connectionFollow: attentionFollow,
             connectionForget: attentionForget,
         } = happyAgentAttentionStoreOwnedCreate({ persistence: desktopAttentionPersistence() });
+        // Which conversations the person put away from their list. Like the
+        // choices above, each connection's Happy Agent keeps them as the
+        // person's own user settings, shared with their other Happy clients,
+        // and the window keeps the last of them it knew and its unsent changes.
+        // A change is admitted only for a conversation the sidebar can list on
+        // that connection, put away or not, so the one put away can come back.
+        let archivableOf: (connectionId: string) => ReadonlyMap<string, unknown> | undefined = () =>
+            undefined;
+        const {
+            store: archivedAgents,
+            connectionFollow: archivedAgentsFollow,
+            connectionForget: archivedAgentsForget,
+        } = happyAgentArchivedAgentsStoreOwnedCreate({
+            agentListed: (connectionId, agentId) =>
+                archivableOf(connectionId)?.has(agentId) === true,
+            persistence: desktopArchivedAgentsPersistence(),
+        });
         // Whether this window offers the features that are not finished yet. It
         // is kept beside the arrangement above and for the same reason: it says
         // what this installation shows, so no machine has a say in it.
@@ -1897,10 +1935,12 @@ if (mediaPreviewBridge) {
             attentionFollow(id, source) {
                 preferencesFor(id);
                 const attentionStop = attentionFollow(id, source);
+                const archivedAgentsStop = archivedAgentsFollow(id, source);
                 const projectsVisibilityStop = projectsVisibilityFollow(id, source);
                 const modelStop = modelPreferences.get(id)?.connectionFollow(source);
                 return () => {
                     attentionStop();
+                    archivedAgentsStop();
                     projectsVisibilityStop();
                     modelStop?.();
                 };
@@ -1946,6 +1986,7 @@ if (mediaPreviewBridge) {
                             happyAgentRouterConnectionForget(happyAgentRouter, id);
                         },
                         attentionForget,
+                        archivedAgentsForget,
                         (id) => modelPreferences.get(id)?.erase(),
                     ],
                 }),
@@ -1965,6 +2006,7 @@ if (mediaPreviewBridge) {
                         stillCurrent() &&
                         completionChimeWanted({
                             attention: attention.get(),
+                            archivedAgents: archivedAgents.get(),
                             projectsVisibility: projectsVisibility.get(),
                             directory: happyAgents.get(),
                             happyAgentId,
@@ -1974,6 +2016,15 @@ if (mediaPreviewBridge) {
                 );
             },
         });
+        // A conversation can be put away or brought back while the connection's
+        // sidebar can list it: what the directory holds for that machine now,
+        // its last confirmed copy while it is away.
+        archivableOf = (connectionId) => {
+            const entry = happyAgents
+                .get()
+                .happyAgents.find((candidate) => candidate.id === connectionId);
+            return entry ? happyAgentArchivableConversations(entry) : undefined;
+        };
         const cloudConnectAction = happyAgents.happyAgentCloudConnect;
         const cloudServerInApp = (connectionId: string): boolean =>
             happyAgents.get().happyAgents.some((entry) => entry.remoteId === connectionId);
@@ -2319,7 +2370,7 @@ if (mediaPreviewBridge) {
         // about the screen that happens to be open, so the Dock is marked from
         // the same directory the sidebar reads rather than from any one Happy Agent.
         appDisposers.push(
-            dockUnreadPublish(happyAgents, projectsVisibility, attention, (count) =>
+            dockUnreadPublish(happyAgents, projectsVisibility, attention, archivedAgents, (count) =>
                 desktopBridge.dockUnreadSet(count),
             ),
         );
@@ -2416,6 +2467,7 @@ if (mediaPreviewBridge) {
                                     sidebarCollapse={sidebarCollapse}
                                     sidebarVisibility={sidebarVisibility}
                                     attention={attention}
+                                    archivedAgents={archivedAgents}
                                     // Only the Electron window hides its title bar; the browser
                                     // development server renders the same tree with web chrome.
                                     platform={browserLocal ? "web" : "desktop"}

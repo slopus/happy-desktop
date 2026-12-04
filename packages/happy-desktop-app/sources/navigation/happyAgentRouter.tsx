@@ -41,6 +41,7 @@ import type {
     HappyAgentNavigationOrderStore,
     HappyAgentSidebarCollapseStore,
     HappyAgentSidebarVisibilityStore,
+    HappyAgentArchivedAgentsStore,
     HappyAgentAttentionStore,
     HappyAgentSessionId,
     HappyAgentSessionLocation,
@@ -168,6 +169,13 @@ export interface HappyAgentRouterContext {
      * which offers none of those controls.
      */
     readonly attention?: HappyAgentAttentionStore;
+    /**
+     * Which conversations the reader put away from their list, per connection:
+     * each connection's own user settings for the reader, in one window store
+     * shared by every connection. Absent in a host that keeps no such record,
+     * which neither puts anything away nor lists Archived.
+     */
+    readonly archivedAgents?: HappyAgentArchivedAgentsStore;
     /** Whether this window's left side is folded away; shared by every connection. */
     readonly sidebarVisibility?: HappyAgentSidebarVisibilityStore;
     /**
@@ -909,6 +917,7 @@ function HappyAgentWorkspaceLayout() {
             {...(context.navigationOrder ? { navigationOrder: context.navigationOrder } : {})}
             {...(context.sidebarCollapse ? { sidebarCollapse: context.sidebarCollapse } : {})}
             {...(context.attention ? { attention: context.attention } : {})}
+            {...(context.archivedAgents ? { archivedAgents: context.archivedAgents } : {})}
             {...(context.sidebarVisibility ? { sidebarVisibility: context.sidebarVisibility } : {})}
             settings={context.settings}
             botCreateOpen={shows.botCreate}

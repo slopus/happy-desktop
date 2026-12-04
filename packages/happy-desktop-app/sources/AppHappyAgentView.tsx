@@ -21,7 +21,15 @@ import {
     conversationFileChanges,
     conversationFileDiff,
     gptLiveStoreNoop,
+    happyAgentArchivableConversations,
+    happyAgentArchivedAgentsConnection,
+    happyAgentBotArchivable,
     happyAgentBotSubtasks,
+    happyAgentProjectArchived,
+    happyAgentSessionsArchived,
+    happyAgentSubtasksUnarchived,
+    type HappyAgentArchivedAgentsConnection,
+    type HappyAgentArchivedAgentsSnapshot,
     happyAgentSubtaskTree,
     happyExternalLinkFormat,
     happyShareLinkFormat,
@@ -115,6 +123,7 @@ import type {
     HappyAgentNavigationOrderStore,
     HappyAgentSidebarCollapseStore,
     HappyAgentSidebarVisibilityStore,
+    HappyAgentArchivedAgentsStore,
     HappyAgentAttentionSnapshot,
     HappyAgentAttentionStore,
     HappyAgentBotAttention,
@@ -220,6 +229,7 @@ import {
     happyAgentNavigationOrderStoreNoop,
     happyAgentSidebarCollapseStoreNoop,
     happyAgentSidebarVisibilityStoreNoop,
+    happyAgentArchivedAgentsStoreNoop,
     happyAgentAttentionStoreNoop,
     happyAgentBotAttention,
     HAPPY_AGENT_BOT_INSTRUCTIONS_MAX_BYTES,
@@ -1036,6 +1046,12 @@ export interface AppHappyAgentViewProps {
      */
     attention?: HappyAgentAttentionStore;
     /**
+     * Which conversations the reader put away from their list, per connection.
+     * A host that keeps no such record supplies none: nothing is put away, and
+     * no Archived list is shown.
+     */
+    archivedAgents?: HappyAgentArchivedAgentsStore;
+    /**
      * Whether this window's left side — the sidebar and the connection rail
      * beside it — is folded away. It belongs to the window, so every
      * connection reads and writes the same fold. A host that supplies none
@@ -1471,7 +1487,13 @@ function botSubtaskSidebarItems(
 function sidebarItems(
     { project, worktrees }: HappyAgentSidebarProject,
     titleShimmerEnabled: boolean,
+    /** The sessions put away: they leave the list, and say nothing unread from it. */
+    away: ReadonlySet<string>,
 ): SidebarItem[] {
+    const listed = (conversations: readonly ConversationSummary[]) =>
+        away.size === 0
+            ? conversations
+            : conversations.filter((conversation) => !away.has(conversation.id));
     const projectHasLineChanges = (project.addedLines ?? 0) > 0 || (project.deletedLines ?? 0) > 0;
     // The shared sidebar tree already leaves out a worktree a bot's or task's
     // subtask works in: it is listed once, as that subtask under its root. The
@@ -1513,7 +1535,7 @@ function sidebarItems(
             // Waiting is the low-priority modifier: any session doing real work
             // makes the row spin, and only an all-waiting row wears the clock.
             ...sidebarActivity(project.activity),
-            ...sidebarUnread(project.conversations),
+            ...sidebarUnread(listed(project.conversations)),
             ...(projectHasLineChanges
                 ? {
                       changeStats: {
@@ -1541,7 +1563,7 @@ function sidebarItems(
             // a place they may be about to send work into.
             ...sidebarLifecycle(worktree.lifecycle),
             ...sidebarActivity(worktree.activity),
-            ...sidebarUnread(worktree.conversations),
+            ...sidebarUnread(listed(worktree.conversations)),
             ...((worktree.addedLines ?? 0) > 0 || (worktree.deletedLines ?? 0) > 0
                 ? {
                       changeStats: {
@@ -1621,6 +1643,26 @@ const ROW_MENU_LEAVE = "leave";
 const ROW_MENU_MUTE = "mute";
 /** Takes a bot out of the sidebar; the Bots heading lists it to bring it back. */
 const ROW_MENU_HIDE = "hide";
+/**
+ * Puts a task's or a subtask's conversation away from the reader's list, onto
+ * Archived. It keeps running and stays the reader's, unlike archiving it,
+ * which ends it; so the two are named apart.
+ */
+const ROW_MENU_PUT_AWAY = "put-away";
+/** Brings a conversation put away back to the list it left. */
+const ROW_MENU_RESTORE = "restore";
+const PUT_AWAY_MENU_ITEM: MenuItem = {
+    kind: "item",
+    id: ROW_MENU_PUT_AWAY,
+    label: "Move to Archived",
+    icon: "archive",
+};
+const RESTORE_MENU_ITEM: MenuItem = {
+    kind: "item",
+    id: ROW_MENU_RESTORE,
+    label: "Restore",
+    icon: "reply",
+};
 /** The Bots heading's menu of hidden bots: one row per bot, and one for all of them. */
 const BOTS_MENU_SHOW_PREFIX = "show:";
 const BOTS_MENU_SHOW_ALL = "show-all";
@@ -1753,12 +1795,19 @@ export function rowMenuItems(
     botAttention: ((bot: HappyAgentBot) => HappyAgentBotAttention) | undefined,
     /** Whether this server keeps its Chief of Staff for good, as Happy Cloud does. */
     chiefOfStaffKept: boolean,
+    /**
+     * Whether a task's or a subtask's row offers to put its conversation away,
+     * for a window that keeps the reader's record of what they put away.
+     */
+    putAwayOffered: boolean,
 ): MenuItem[] {
     // A subtask's title is the daemon's to write, so archiving is all its row
-    // offers. The task stops and leaves its bot; its history and its worktree
-    // stay, and the worktree is listed under its project again.
+    // offers, besides putting it away. Archiving stops the task and takes it
+    // from its bot; its history and its worktree stay, and the worktree is
+    // listed under its project again.
     if (happyAgentBotSubtasks([...bots, ...tasks]).some((task) => task.conversation.id === item.id))
         return [
+            ...(putAwayOffered ? ([PUT_AWAY_MENU_ITEM, { kind: "separator" }] as const) : []),
             {
                 kind: "item",
                 id: ROW_MENU_ARCHIVE,
@@ -1779,6 +1828,7 @@ export function rowMenuItems(
                   ] as const)
                 : []),
             { kind: "item", id: ROW_MENU_LEAVE, label: "Leave task", icon: "close" },
+            ...(putAwayOffered ? [PUT_AWAY_MENU_ITEM] : []),
             ...(task.canArchive
                 ? ([
                       { kind: "separator" },
@@ -2529,6 +2579,7 @@ const HAPPY_AGENT_SECTION_PREFIX = "happy-agent:";
 const HAPPY_AGENT_BOTS_SECTION_PREFIX = "happy-agent-bots:";
 const HAPPY_AGENT_TASKS_SECTION_PREFIX = "happy-agent-tasks:";
 const HAPPY_AGENT_SURFACES_SECTION_PREFIX = "happy-agent-surfaces:";
+const HAPPY_AGENT_ARCHIVED_SECTION_PREFIX = "happy-agent-archived:";
 
 function happyAgentSectionId(happyAgentId: string): string {
     return `${HAPPY_AGENT_SECTION_PREFIX}${happyAgentId}`;
@@ -2546,13 +2597,22 @@ function happyAgentSurfacesSectionId(happyAgentId: string): string {
     return `${HAPPY_AGENT_SURFACES_SECTION_PREFIX}${happyAgentId}`;
 }
 
+function happyAgentArchivedSectionId(happyAgentId: string): string {
+    return `${HAPPY_AGENT_ARCHIVED_SECTION_PREFIX}${happyAgentId}`;
+}
+
 /** Which of a Happy Agent's lists a section id names, and whose it is. */
 function happyAgentSectionParse(sectionId: string):
     | {
           readonly happyAgentId: string;
-          readonly kind: "bots" | "tasks" | "surfaces" | "projects";
+          readonly kind: "bots" | "tasks" | "surfaces" | "projects" | "archived";
       }
     | undefined {
+    if (sectionId.startsWith(HAPPY_AGENT_ARCHIVED_SECTION_PREFIX))
+        return {
+            happyAgentId: sectionId.slice(HAPPY_AGENT_ARCHIVED_SECTION_PREFIX.length),
+            kind: "archived",
+        };
     if (sectionId.startsWith(HAPPY_AGENT_SURFACES_SECTION_PREFIX))
         return {
             happyAgentId: sectionId.slice(HAPPY_AGENT_SURFACES_SECTION_PREFIX.length),
@@ -2848,10 +2908,21 @@ function happyAgentSections(
     titleShimmerEnabled: boolean,
     projectsVisibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
+    archived: HappyAgentArchivedAgentsSnapshot,
     folded?: ReadonlySet<string>,
 ): SidebarSection[] {
     return directory.happyAgents.flatMap((happyAgent) => {
         const bots = sidebarBots(happyAgent);
+        // What the reader put away on this connection leaves its section, with
+        // everything nested under it, for Archived after the rest.
+        const putAway = happyAgentArchivedAgentsConnection(archived, happyAgent.id);
+        const away: ReadonlySet<string> = putAway.agents;
+        const archivedSection = happyAgentArchivedSection(
+            happyAgent,
+            titleShimmerEnabled,
+            putAway,
+            folded,
+        );
         return [
             // Keep the heading even with no bots: its action is where the first
             // one is named, and a machine with none is exactly where that is wanted.
@@ -2866,13 +2937,14 @@ function happyAgentSections(
                           titleShimmerEnabled,
                           projectsVisibility,
                           attention,
+                          away,
                       ),
                   ]
                 : []),
             // A Happy Agent from before tasks has no task list to show, so it
             // offers no heading that could only ever stand empty.
             ...(happyAgentTasksSupported(happyAgent)
-                ? [happyAgentTasksSection(happyAgent, titleShimmerEnabled)]
+                ? [happyAgentTasksSection(happyAgent, titleShimmerEnabled, away)]
                 : []),
             // The reader's own choice in settings for this connection: the
             // section goes entirely, heading and all, rather than folding. A Happy
@@ -2880,7 +2952,8 @@ function happyAgentSections(
             ...(projectsVisibilityConnection(projectsVisibility, happyAgent.id).projectsHidden ||
             happyAgent.workspacesUnavailable
                 ? []
-                : [happyAgentProjectsSection(happyAgent, titleShimmerEnabled, folded)]),
+                : [happyAgentProjectsSection(happyAgent, titleShimmerEnabled, folded, away)]),
+            ...(archivedSection ? [archivedSection] : []),
         ];
     });
 }
@@ -2895,6 +2968,8 @@ function happyAgentBotsSection(
     titleShimmerEnabled: boolean,
     projectsVisibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
+    /** The conversations put away on this connection. */
+    away: ReadonlySet<string>,
 ): SidebarSection {
     return {
         id: happyAgentBotsSectionId(happyAgent.id),
@@ -2905,6 +2980,8 @@ function happyAgentBotsSection(
                 // under it; a muted one stays, with its whole tree quiet.
                 const botAttention = happyAgentBotAttention(attention, happyAgent.id, bot.id);
                 if (botAttention === "hidden" && bot.kind !== "shared") return [];
+                // One put away leaves the same way, for Archived.
+                if (happyAgentBotArchivable(bot) && away.has(bot.conversation.id)) return [];
                 const muted = botAttention === "muted";
                 const fixed = happyAgent.happyCloud && cloudBotPriority(bot) < 2;
                 return [
@@ -2913,7 +2990,7 @@ function happyAgentBotsSection(
                         ...(fixed ? { reorderable: false } : {}),
                     },
                     ...botSubtaskSidebarItems(
-                        bot.subtasks,
+                        happyAgentSubtasksUnarchived(bot.subtasks, away),
                         happyAgent.projects,
                         titleShimmerEnabled,
                         1,
@@ -2969,6 +3046,8 @@ function happyAgentBotsSection(
 function happyAgentTasksSection(
     happyAgent: AppHappyAgentEntry,
     titleShimmerEnabled: boolean,
+    /** The conversations put away on this connection. */
+    away: ReadonlySet<string>,
 ): SidebarSection {
     // The heading keeps its shape once the machine has been seen: an outage,
     // such as an update restarting it, disables its controls rather than
@@ -2979,7 +3058,8 @@ function happyAgentTasksSection(
         id: happyAgentTasksSectionId(happyAgent.id),
         label: "Tasks",
         items: happyAgentSidebarTree(happyAgent)
-            .tasks.flatMap((task) => [
+            .tasks.filter((task) => !away.has(task.conversation.id))
+            .flatMap((task) => [
                 taskSidebarItem(
                     task,
                     titleShimmerEnabled,
@@ -2987,7 +3067,7 @@ function happyAgentTasksSection(
                     taskChangeStats(happyAgent.taskRepositories, task),
                 ),
                 ...botSubtaskSidebarItems(
-                    task.subtasks,
+                    happyAgentSubtasksUnarchived(task.subtasks, away),
                     happyAgent.projects,
                     titleShimmerEnabled,
                     1,
@@ -3020,6 +3100,223 @@ function happyAgentTasksSection(
               ? { emptyAction: { disabled: offline, icon: "search" as const, label: "Browse" } }
               : {}),
     };
+}
+
+/**
+ * The conversations the reader put away on one Happy Agent, under a heading of
+ * their own after the rest of its lists, so each can be found and brought back.
+ * The list is read from everything the connection lists before anything is
+ * left out — a hidden bot, hidden projects, or something else put away — so
+ * nothing put away is ever out of reach. A row put away brings what is nested
+ * under it, which comes back with it; one put away beneath it is shown in its
+ * place and comes back on its own. Every row still opens its conversation,
+ * which keeps running: only the list changed.
+ *
+ * The heading's control brings everything back, and turns while a change is
+ * still being saved; one that did not apply is said under the heading until
+ * the next. There is no heading at all while nothing is put away.
+ */
+function happyAgentArchivedSection(
+    happyAgent: AppHappyAgentEntry,
+    titleShimmerEnabled: boolean,
+    putAway: HappyAgentArchivedAgentsConnection,
+    /** The window's folding record, when it keeps one, as for Projects. */
+    folded: ReadonlySet<string> | undefined,
+): SidebarSection | undefined {
+    const away: ReadonlySet<string> = putAway.agents;
+    const count =
+        away.size === 0
+            ? 0
+            : [...happyAgentArchivableConversations(happyAgent).keys()].filter((agentId) =>
+                  away.has(agentId),
+              ).length;
+    if (count === 0 && putAway.saveError === undefined) return undefined;
+    const id = happyAgentArchivedSectionId(happyAgent.id);
+    const hidden = folded?.has(id) === true;
+    return {
+        id,
+        label: count > 0 ? `Archived · ${count}` : "Archived",
+        items:
+            hidden || count === 0
+                ? []
+                : archivedSidebarItems(happyAgent, titleShimmerEnabled, away).map((item) => ({
+                      ...item,
+                      id: happyAgentItemId(happyAgent.id, item.id),
+                  })),
+        ...(count > 0
+            ? {
+                  action: {
+                      busy: putAway.saving,
+                      icon: "reply" as const,
+                      label: count === 1 ? "Restore" : "Restore all",
+                      reveal: "always" as const,
+                  },
+              }
+            : {}),
+        ...(folded === undefined || count === 0
+            ? {}
+            : {
+                  secondaryAction: {
+                      icon: hidden ? ("eye" as const) : ("eye-off" as const),
+                      label: hidden ? "Show archived" : "Hide archived",
+                      reveal: "hover" as const,
+                  },
+              }),
+        ...(putAway.saveError ? { error: putAway.saveError.message } : {}),
+    };
+}
+
+/**
+ * The rows under Archived, in the order the lists above draw them: the bots',
+ * the tasks', then the projects' sessions. Each row is addressed as it is in
+ * its own list, so selecting it opens the same conversation; a conversation put
+ * away carries the control that brings it back, and the rows nested under it,
+ * not put away themselves, come back with it.
+ */
+function archivedSidebarItems(
+    happyAgent: AppHappyAgentEntry,
+    titleShimmerEnabled: boolean,
+    away: ReadonlySet<string>,
+): SidebarItem[] {
+    const tree = happyAgentSidebarTree(happyAgent);
+    const restore = (name: string): Pick<SidebarItem, "action"> => ({
+        action: { icon: "reply", label: `Restore ${name}`, reveal: "hover" },
+    });
+    const subtaskRows = (
+        subtasks: readonly HappyAgentBotSubtask[],
+        depth: number,
+        taskListed?: readonly HappyAgentTaskRepository[],
+    ): SidebarItem[] =>
+        botSubtaskSidebarItems(
+            subtasks,
+            happyAgent.projects,
+            titleShimmerEnabled,
+            depth,
+            happyAgent.taskRepositories,
+            taskListed,
+        ).map((item) => (away.has(item.id) ? { ...item, ...restore(item.label) } : item));
+    const items: SidebarItem[] = [];
+    // A subtask put away under something still listed is an entry of its own.
+    const subtasksWalk = (
+        subtasks: readonly HappyAgentBotSubtask[],
+        taskListed?: readonly HappyAgentTaskRepository[],
+    ): void => {
+        for (const subtask of subtasks)
+            if (away.has(subtask.conversation.id))
+                items.push(...subtaskRows([subtask], 0, taskListed));
+            else subtasksWalk(subtask.subtasks, taskListed);
+    };
+    for (const bot of [...tree.sharedBots, ...tree.bots]) {
+        if (happyAgentBotArchivable(bot) && away.has(bot.conversation.id))
+            items.push(
+                { ...botSidebarItem(bot, titleShimmerEnabled, false), ...restore(bot.name) },
+                ...subtaskRows(bot.subtasks, 1),
+            );
+        else subtasksWalk(bot.subtasks);
+    }
+    for (const task of tree.tasks) {
+        const taskListed = happyAgent.taskRepositories?.tasks.get(task.id);
+        if (away.has(task.conversation.id))
+            items.push(
+                {
+                    ...taskSidebarItem(
+                        task,
+                        titleShimmerEnabled,
+                        taskRepositoryStack(happyAgent.taskRepositories, task),
+                        taskChangeStats(happyAgent.taskRepositories, task),
+                    ),
+                    ...restore(task.name),
+                },
+                ...subtaskRows(task.subtasks, 1, taskListed),
+            );
+        else subtasksWalk(task.subtasks, taskListed);
+    }
+    for (const { project, worktrees } of tree.projects)
+        for (const conversation of [
+            ...project.conversations,
+            ...worktrees.flatMap((worktree) => worktree.conversations),
+        ])
+            if (away.has(conversation.id))
+                items.push({
+                    id: conversation.id,
+                    kind: "workspace",
+                    label: conversation.title,
+                    labelShimmer: titleShimmerEnabled,
+                    contextAvatars: [
+                        {
+                            id: project.id,
+                            label: `Project: ${project.name}`,
+                            initials: project.name.slice(0, 1).toUpperCase(),
+                            placeholderSeed: project.id,
+                            ...(project.kind === "home" ? { icon: "home" as const } : {}),
+                            ...(project.avatar ? { imageUrl: project.avatar.url } : {}),
+                        },
+                    ],
+                    ...sidebarActivity(conversation.activity),
+                    ...sidebarUnread([conversation]),
+                    ...restore(conversation.title),
+                });
+    // The whole list is out of the reader's list, so it reads muted, and
+    // nothing in it is arranged from here.
+    return items.map((item) => ({ ...item, archived: true, reorderable: false }));
+}
+
+/**
+ * What one of a Happy Agent's sidebar rows can do about being put away: the
+ * agent its archive key names, whether it is put away now, and whether the row
+ * offers to put it away — a task's or a subtask's does; a bot has Hide from
+ * sidebar instead, and a session has no row of its own to offer it from. A row
+ * that is none of these, a project or a worktree, has nothing to say.
+ */
+function rowArchive(
+    happyAgent: AppHappyAgentEntry,
+    rowId: string,
+    away: ReadonlySet<string>,
+):
+    | {
+          readonly agentId: HappyAgentSessionId;
+          readonly away: boolean;
+          readonly offered: boolean;
+      }
+    | undefined {
+    const archivable = happyAgentArchivableConversations(happyAgent);
+    const tasks = happyAgent.tasks ?? [];
+    const agentId =
+        archivable.get(rowId) === "subtask" || archivable.get(rowId) === "session"
+            ? rowId
+            : (
+                  tasks.find((entry) => entry.workspaceId === rowId) ??
+                  happyAgent.bots.find((entry) => entry.workspaceId === rowId)
+              )?.conversation.id;
+    if (agentId === undefined) return undefined;
+    const kind = archivable.get(agentId);
+    if (kind === undefined) return undefined;
+    return {
+        agentId: agentId as HappyAgentSessionId,
+        away: away.has(agentId),
+        offered: kind === "task" || kind === "subtask",
+    };
+}
+
+/**
+ * The row an address lands on, with a session put away standing for itself:
+ * it is listed under Archived, while the row of the place it is in may have
+ * left the list with it.
+ */
+function activeRowIdArchived(
+    happyAgent: AppHappyAgentEntry | undefined,
+    away: ReadonlySet<string>,
+    groupId: string,
+    chatId: string | undefined,
+): string {
+    if (
+        happyAgent !== undefined &&
+        chatId !== undefined &&
+        away.has(chatId) &&
+        happyAgentArchivableConversations(happyAgent).get(chatId) === "session"
+    )
+        return chatId;
+    return activeRowId(happyAgent?.bots ?? [], happyAgent?.tasks ?? [], groupId, chatId);
 }
 
 /**
@@ -3183,6 +3480,7 @@ function happyAgentTopSection(
     feedUnread: number,
     pipelinesAvailable: boolean,
     attention: HappyAgentAttentionSnapshot,
+    archived: HappyAgentArchivedAgentsSnapshot,
 ): SidebarSection {
     const failure = catalog.failure?.action === "join" ? catalog.failure : undefined;
     const refused =
@@ -3203,7 +3501,12 @@ function happyAgentTopSection(
                 ? [PIPELINES_SIDEBAR_ITEM]
                 : []),
             ...(happyAgent
-                ? sharedBotSidebarItems(happyAgent, titleShimmerEnabled, attention)
+                ? sharedBotSidebarItems(
+                      happyAgent,
+                      titleShimmerEnabled,
+                      attention,
+                      happyAgentArchivedAgentsConnection(archived, happyAgent.id).agents,
+                  )
                 : []),
         ],
     };
@@ -3218,6 +3521,8 @@ function sharedBotSidebarItems(
     happyAgent: AppHappyAgentEntry,
     titleShimmerEnabled: boolean,
     attention: HappyAgentAttentionSnapshot,
+    /** The conversations put away on this connection: a shared bot's subtasks can be. */
+    away: ReadonlySet<string>,
 ): SidebarItem[] {
     return happyAgentSidebarTree(happyAgent)
         .sharedBots.filter((bot) => !happyAgent.happyCloud || cloudBotPriority(bot) === 2)
@@ -3226,7 +3531,7 @@ function sharedBotSidebarItems(
             return [
                 { ...botSidebarItem(bot, titleShimmerEnabled, muted), reorderable: false },
                 ...botSubtaskSidebarItems(
-                    bot.subtasks,
+                    happyAgentSubtasksUnarchived(bot.subtasks, away),
                     happyAgent.projects,
                     titleShimmerEnabled,
                     1,
@@ -3239,6 +3544,24 @@ function sharedBotSidebarItems(
             ];
         })
         .map((item) => ({ ...item, id: happyAgentItemId(happyAgent.id, item.id) }));
+}
+
+/**
+ * The project or worktree a top-level session is listed in, by the session's
+ * id; nothing for an id that names no such session.
+ */
+function sessionGroupFind(
+    projects: readonly HappyAgentProjectGroup[],
+    sessionId: string,
+): string | undefined {
+    for (const project of projects) {
+        if (project.conversations.some((conversation) => conversation.id === sessionId))
+            return project.id;
+        for (const worktree of project.worktrees)
+            if (worktree.conversations.some((conversation) => conversation.id === sessionId))
+                return worktree.id;
+    }
+    return undefined;
 }
 
 /**
@@ -3260,6 +3583,10 @@ function rowDestination(
     // A bot still being made has no conversation to go to yet. The
     // window follows it on its own the moment the host answers.
     if (happyAgent.botsCreating?.some((entry) => entry.workspaceId === rowId)) return undefined;
+    // A project's or a worktree's session has a row of its own only under
+    // Archived, named by the session: it opens in the place it is in.
+    const session = sessionGroupFind(happyAgent.projects, rowId);
+    if (session) return { groupId: session, chatId: rowId };
     return {
         groupId: rowId,
         // A workspace that has not recorded where this project was
@@ -3334,7 +3661,12 @@ function happyAgentProjectsSection(
      * in the same record by the section's id; a window that remembers no
      * folding offers no control to fold.
      */
-    folded?: ReadonlySet<string>,
+    folded: ReadonlySet<string> | undefined,
+    /**
+     * The sessions put away on this connection. A project's or a worktree's
+     * row leaves once everything it lists is put away.
+     */
+    away: ReadonlySet<string>,
 ): SidebarSection {
     const id = happyAgentSectionId(happyAgent.id);
     const hidden = folded?.has(id) === true;
@@ -3350,7 +3682,27 @@ function happyAgentProjectsSection(
         items: hidden
             ? []
             : happyAgentSidebarTree(happyAgent)
-                  .projects.flatMap((entry) => sidebarItems(entry, titleShimmerEnabled))
+                  .projects.flatMap((entry) =>
+                      happyAgentProjectArchived(entry, away)
+                          ? []
+                          : sidebarItems(
+                                {
+                                    project: entry.project,
+                                    worktrees:
+                                        away.size === 0
+                                            ? entry.worktrees
+                                            : entry.worktrees.filter(
+                                                  (worktree) =>
+                                                      !happyAgentSessionsArchived(
+                                                          worktree.conversations,
+                                                          away,
+                                                      ),
+                                              ),
+                                },
+                                titleShimmerEnabled,
+                                away,
+                            ),
+                  )
                   .map((item) => ({
                       ...item,
                       id: happyAgentItemId(happyAgent.id, item.id),
@@ -3788,6 +4140,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         attentionStore.get,
         attentionStore.get,
     );
+    // Which conversations the reader put away. Each machine keeps the reader's
+    // own choices, and the window keeps its last copy of them, so a machine
+    // dropping off brings nothing back into the list.
+    const archivedAgentsStore = props.archivedAgents ?? happyAgentArchivedAgentsStoreNoop;
+    const archivedAgents = useSyncExternalStore(
+        archivedAgentsStore.subscribe,
+        archivedAgentsStore.get,
+        archivedAgentsStore.get,
+    );
+    const awayOf = (happyAgentId: string): ReadonlySet<string> =>
+        happyAgentArchivedAgentsConnection(archivedAgents, happyAgentId).agents;
     const sidebarVisibilityStore = props.sidebarVisibility ?? happyAgentSidebarVisibilityStoreNoop;
     const sidebarVisibility = useSyncExternalStore(
         sidebarVisibilityStore.subscribe,
@@ -4320,29 +4683,32 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         props.onChatSelect(happyAgent.id, groupId, chatId);
         const rowId = happyAgentItemId(
             happyAgent.id,
-            activeRowId(happyAgent.bots, happyAgent.tasks ?? [], groupId, chatId),
+            activeRowIdArchived(happyAgent, awayOf(happyAgent.id), groupId, chatId),
         );
-        // A folded Projects list draws none of its rows, so the rows are found
-        // with it open and the heading opens with the rest.
+        // A folded Projects or Archived list draws none of its rows, so the
+        // rows are found with both open and the heading opens with the rest.
         const collapsed = sidebarCollapse.collapsed;
         const projectsId = happyAgentSectionId(happyAgent.id);
+        const archivedId = happyAgentArchivedSectionId(happyAgent.id);
         const sections = happyAgentSections(
             directory,
             titleShimmerEnabled,
             projectsVisibility,
             attention,
-            new Set([...collapsed].filter((id) => id !== projectsId)),
+            archivedAgents,
+            new Set([...collapsed].filter((id) => id !== projectsId && id !== archivedId)),
         );
-        const projectsFolded =
-            collapsed.has(projectsId) &&
+        const foldedOver = (sectionId: string): boolean =>
+            collapsed.has(sectionId) &&
             sections.some(
                 (section) =>
-                    section.id === projectsId && section.items.some((item) => item.id === rowId),
+                    section.id === sectionId && section.items.some((item) => item.id === rowId),
             );
         sidebarVisibilityStore.sidebarHiddenUpdate(false);
         sidebarCollapseStore.rowReveal(rowId, [
             ...rowFoldsOver(sections, collapsed, rowId),
-            ...(projectsFolded ? [projectsId] : []),
+            ...(foldedOver(projectsId) ? [projectsId] : []),
+            ...(foldedOver(archivedId) ? [archivedId] : []),
         ]);
     };
     const sidebar = (
@@ -4400,9 +4766,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           : props.surfaceId === undefined && props.groupId
                             ? happyAgentItemId(
                                   props.happyAgentId,
-                                  activeRowId(
-                                      active?.bots ?? [],
-                                      active?.tasks ?? [],
+                                  activeRowIdArchived(
+                                      active,
+                                      awayOf(props.happyAgentId),
                                       props.groupId,
                                       props.chatId,
                                   ),
@@ -4440,10 +4806,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 const row = happyAgentItemParse(item.id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return [];
+                // A conversation put away offers only to come back. What is put
+                // away is the reader's own record, kept while the machine is
+                // away and sent once it is back, so it is offered offline too.
+                const archive = props.archivedAgents
+                    ? rowArchive(happyAgent, row.id, awayOf(happyAgent.id))
+                    : undefined;
+                if (archive?.away) return [RESTORE_MENU_ITEM];
                 if (happyAgent.status !== "connected") {
                     // Muting and hiding are this window's own record, so a
                     // bot keeps offering them while its machine is away.
                     const bot = happyAgent.bots.find((entry) => entry.workspaceId === row.id);
+                    if (archive?.offered) return [PUT_AWAY_MENU_ITEM];
                     return bot && props.attention
                         ? botAttentionMenuItems(
                               happyAgentBotAttention(attention, happyAgent.id, bot.id),
@@ -4464,6 +4838,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             ? (bot) => happyAgentBotAttention(attention, happyAgent.id, bot.id)
                             : undefined,
                         happyAgent.happyCloud === true,
+                        archive?.offered === true,
                     ),
                 );
             }}
@@ -4473,6 +4848,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             onSectionAction={(sectionId, source) => {
                 const section = happyAgentSectionParse(sectionId);
                 if (!section) return;
+                // Archived's own control brings back everything put away on
+                // that connection at once, one change per conversation. It is
+                // the reader's own record, so it works offline too.
+                if (section.kind === "archived" && source === "heading") {
+                    const happyAgent = happyAgentOf(section.happyAgentId);
+                    if (!happyAgent) return;
+                    const away = awayOf(happyAgent.id);
+                    void archivedAgentsStore.agentsArchivedUpdate(
+                        happyAgent.id,
+                        [...happyAgentArchivableConversations(happyAgent).keys()].filter(
+                            (agentId): agentId is HappyAgentSessionId => away.has(agentId),
+                        ),
+                        false,
+                    );
+                    return;
+                }
                 // Folding the list is this window's own record, whatever the
                 // machine behind it is doing. The Tasks heading's second
                 // control browses instead, below.
@@ -4531,6 +4922,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 const row = happyAgentItemParse(item.id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
+                // Putting away and bringing back change the reader's list and
+                // nothing else: the open conversation stays open and running.
+                if (actionId === ROW_MENU_PUT_AWAY || actionId === ROW_MENU_RESTORE) {
+                    const archive = rowArchive(happyAgent, row.id, awayOf(happyAgent.id));
+                    if (archive)
+                        void archivedAgentsStore.agentsArchivedUpdate(
+                            happyAgent.id,
+                            [archive.agentId],
+                            actionId === ROW_MENU_PUT_AWAY,
+                        );
+                    return;
+                }
                 const attentionBot = happyAgent.bots.find(
                     (candidate) => candidate.workspaceId === row.id,
                 );
@@ -4706,6 +5109,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 const row = happyAgentItemParse(id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
+                // A row's control under Archived brings it back, offline too.
+                const archive = rowArchive(happyAgent, row.id, awayOf(happyAgent.id));
+                if (archive?.away) {
+                    void archivedAgentsStore.agentsArchivedUpdate(
+                        happyAgent.id,
+                        [archive.agentId],
+                        false,
+                    );
+                    return;
+                }
                 if (happyAgent.status !== "connected") return;
                 const workspace = happyAgent.session?.workspace;
                 // The control on a task leaves it — the reader's own list
@@ -4753,8 +5166,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 if (!section) return;
                 const happyAgent = happyAgentOf(section.happyAgentId);
                 if (happyAgent?.status !== "connected") return;
-                // Nothing in the first group moves.
-                if (section.kind === "surfaces") return;
+                // Nothing in the first group moves, and nothing under Archived.
+                if (section.kind === "surfaces" || section.kind === "archived") return;
                 const workspace = happyAgent.session?.workspace;
                 if (!workspace) return;
                 const moved = happyAgentItemParse(move.id).id;
@@ -4843,6 +5256,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     feedUnread,
                     pipelinesAvailable,
                     attention,
+                    archivedAgents,
                 ),
                 ...sectionsVoiceFocused(
                     happyAgentSections(
@@ -4850,6 +5264,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         titleShimmerEnabled,
                         projectsVisibility,
                         attention,
+                        archivedAgents,
                         props.sidebarCollapse
                             ? // A navigation into a folded-away Projects list
                               // shows it while voice points there.

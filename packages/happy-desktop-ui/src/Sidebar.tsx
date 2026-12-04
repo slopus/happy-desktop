@@ -1411,7 +1411,14 @@ function SidebarTreeConnectors(props: SidebarTreeConnectorsProps) {
         const layer = layerRef.current;
         const tree = layer?.parentElement;
         const firstRow = tree?.querySelector<HTMLElement>(":scope > .happy-sidebar__item");
-        if (!layer || !tree || !firstRow) return;
+        if (!layer || !tree || !firstRow) {
+            // A tree that lost its last row has no stems left to align. The
+            // observer on the row that went would otherwise run the last
+            // alignment against stems that are no longer drawn.
+            aligned.current?.observer.disconnect();
+            aligned.current = undefined;
+            return;
+        }
         const previous = aligned.current;
         if (
             previous &&

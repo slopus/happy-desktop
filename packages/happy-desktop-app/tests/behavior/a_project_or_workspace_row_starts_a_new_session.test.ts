@@ -25,7 +25,7 @@ const HOME = {
 
 const row = (id: string) => ({ id }) as SidebarItem;
 const menuOf = (id: string) =>
-    rowMenuItems([PROJECT, HOME], [], [], row(id), true, undefined, false).flatMap((item) =>
+    rowMenuItems([PROJECT, HOME], [], [], row(id), true, undefined, false, false).flatMap((item) =>
         item.kind === "item" ? [item.label] : ["—"],
     );
 
@@ -77,10 +77,11 @@ it("withholds a new session where the checkout cannot take one", () => {
                 true,
                 undefined,
                 false,
+                false,
             )[0];
             expect(first).toMatchObject({ label: "New session", disabled: true });
         }
-    const ready = rowMenuItems([PROJECT], [], [], row("wt_fix"), true, undefined, false)[0];
+    const ready = rowMenuItems([PROJECT], [], [], row("wt_fix"), true, undefined, false, false)[0];
     expect(ready).toMatchObject({ label: "New session" });
     expect(ready).not.toMatchObject({ disabled: true });
 });
