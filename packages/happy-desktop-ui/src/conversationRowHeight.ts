@@ -1239,11 +1239,11 @@ export function conversationRowHeight(
                                 entry.activity.streaming,
                             )
                           : entry.activity.kind === "agentMessage" &&
-                              entry.activity.explanation !== undefined &&
+                              entry.activity.textShort !== undefined &&
                               entry.activity.text.trim().length > 0
                             ? ACTIVITY_HEIGHT.agentMessage +
                               agentBriefHeight(
-                                  entry.activity.explanation,
+                                  entry.activity.textShort,
                                   entry.activity.text,
                                   expanded,
                                   width - activityInset,

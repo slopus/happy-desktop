@@ -231,3 +231,63 @@ it("checks a payload once, however often it is asked about", () => {
     const card = protocolMessageFixtures("invalid")[0]!.message;
     expect(messageProblem(card)).toBe(messageProblem(card));
 });
+
+describe("a sender's summaries never hide the message they summarize", () => {
+    const system = () =>
+        structuredClone(
+            protocolMessageFixtures("valid").find((fixture) => fixture.name === "system-text")!
+                .message,
+        ) as { metadata: Record<string, unknown> };
+    const metadataOf = (value: unknown) => {
+        const admission = messageAdmission(value);
+        expect(admission.kind).toBe("valid");
+        return (admission as Extract<typeof admission, { kind: "valid" }>).message.metadata;
+    };
+
+    it("reads a short text of up to four lines as it is", () => {
+        const message = system();
+        message.metadata.senderAgentTextShort = "- Moved the workspace\n- Kept its history";
+        expect(messageCheck(message)).toBe(true);
+        expect(metadataOf(message)).toBe(message.metadata);
+    });
+
+    it("cuts an explanation longer than 120 characters to fit", () => {
+        const message = system();
+        message.metadata.senderAgentExplanation = "y".repeat(200);
+        expect(messageProblem(message)).toBeUndefined();
+        expect(metadataOf(message)).toEqual({
+            senderAgentId: "agentsender000000000000001",
+            senderAgentExplanation: `${"y".repeat(119)}…`,
+        });
+        // The payload itself is left as it came.
+        expect(message.metadata.senderAgentExplanation).toBe("y".repeat(200));
+    });
+
+    it("cuts an explanation that does not fit to its first nonblank line, or drops it", () => {
+        const multiline = system();
+        multiline.metadata.senderAgentExplanation = `\n  Moved it  \n${"z".repeat(130)}`;
+        expect(metadataOf(multiline).senderAgentExplanation).toBe("Moved it");
+        const blank = system();
+        blank.metadata.senderAgentExplanation = "";
+        expect("senderAgentExplanation" in metadataOf(blank)).toBe(false);
+    });
+
+    it("drops a short text the protocol does not allow and keeps the explanation", () => {
+        for (const textShort of ["", "a\nb\nc\nd\ne", "a\n\nb", "z".repeat(251)]) {
+            const message = system();
+            message.metadata.senderAgentTextShort = textShort;
+            expect(metadataOf(message)).toEqual({
+                senderAgentId: "agentsender000000000000001",
+                senderAgentExplanation: "Moved the workspace",
+            });
+        }
+    });
+
+    it("still fails a summary that is not a string", () => {
+        const message = system();
+        message.metadata.senderAgentTextShort = 7;
+        expect(messageProblem(message)?.errors).toEqual([
+            "/metadata/senderAgentTextShort: Expected string",
+        ]);
+    });
+});

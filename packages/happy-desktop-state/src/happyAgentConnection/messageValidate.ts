@@ -2,7 +2,13 @@ import { Kind, type TSchema } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import type { Message } from "@slopus/happy-agent-client";
 import { messageCheck } from "./messageCheck.generated.js";
-import { literalsAt, messageSchema, presentationTypesKnown } from "./messageSchema.js";
+import {
+    literalsAt,
+    messageSchema,
+    presentationTypesKnown,
+    senderAgentExplanationSchema,
+    senderAgentTextShortSchema,
+} from "./messageSchema.js";
 
 /** How many schema errors a placeholder keeps: enough to name the fault, not a report. */
 const MESSAGE_PROBLEM_ERROR_LIMIT = 5;
@@ -74,7 +80,7 @@ function admissionOf(value: unknown): MessageAdmission {
             },
         };
     }
-    const message = value as Message;
+    const message = metadataRepaired(value as Message);
     const presentationsDropped: PresentationDropped[] = [];
     const content = message.content.map((block) => {
         if (block.type !== "tool_call" || block.presentation === undefined) return block;
@@ -89,6 +95,54 @@ function admissionOf(value: unknown): MessageAdmission {
         message: presentationsDropped.length === 0 ? message : { ...message, content },
         presentationsDropped,
     };
+}
+
+/** The longest `senderAgentExplanation` the protocol allows. */
+const SENDER_AGENT_EXPLANATION_LIMIT = 120;
+
+/**
+ * The message with its sender's summaries brought within the protocol: an
+ * explanation that does not fit is cut to its first line within the limit,
+ * and a short text that does not fit is dropped. The same message when both
+ * already fit.
+ */
+function metadataRepaired(message: Message): Message {
+    const { senderAgentTextShort, senderAgentExplanation } = message.metadata;
+    const textShortFits =
+        senderAgentTextShort === undefined ||
+        Value.Check(senderAgentTextShortSchema, senderAgentTextShort);
+    const explanationFits =
+        senderAgentExplanation === undefined ||
+        Value.Check(senderAgentExplanationSchema, senderAgentExplanation);
+    if (textShortFits && explanationFits) return message;
+    const { senderAgentTextShort: _, senderAgentExplanation: __, ...metadata } = message.metadata;
+    const explanation =
+        senderAgentExplanation === undefined || explanationFits
+            ? senderAgentExplanation
+            : explanationCut(senderAgentExplanation);
+    return {
+        ...message,
+        metadata: {
+            ...metadata,
+            ...(textShortFits && senderAgentTextShort !== undefined
+                ? { senderAgentTextShort }
+                : {}),
+            ...(explanation !== undefined ? { senderAgentExplanation: explanation } : {}),
+        },
+    };
+}
+
+/** An explanation's first nonblank line, cut to fit; undefined when it has none. */
+function explanationCut(explanation: string): string | undefined {
+    const line = explanation
+        .split(/\r\n|\r|\n/)
+        .map((candidate) => candidate.trim())
+        .find((candidate) => candidate !== "");
+    if (line === undefined) return undefined;
+    if (line.length <= SENDER_AGENT_EXPLANATION_LIMIT) return line;
+    const cut = line.slice(0, SENDER_AGENT_EXPLANATION_LIMIT - 1);
+    // Never leave half of a surrogate pair at the end.
+    return `${/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut}…`;
 }
 
 /**

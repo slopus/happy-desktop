@@ -1843,8 +1843,8 @@ function AgentMessageActivity(props: {
     agentId: string;
     agentName?: string;
     agentFace?: ConversationAgentFace;
-    /** The sender's one line on what the message is; without it the row names the sender. */
-    explanation?: string;
+    /** The sender's few lines on what the message is; without them the row names the sender. */
+    textShort?: string;
     /** The agent sent it to itself, so the row names no sender and no reply. */
     self?: true;
     references?: MessageReferences;
@@ -1862,13 +1862,13 @@ function AgentMessageActivity(props: {
     const hasBody = props.text.trim().length > 0;
     /* A summed-up message names its sender on its line and shows the summary
        beneath it, with the whole message one click away there. */
-    const brief = props.explanation !== undefined && hasBody ? props.explanation : undefined;
+    const brief = props.textShort !== undefined && hasBody ? props.textShort : undefined;
     const verb =
-        props.explanation === undefined || brief !== undefined
+        props.textShort === undefined || brief !== undefined
             ? "Message"
             : // A line that names its sender already says who it is from, and an
               // agent's note to itself has no one else to name.
-              props.self || props.explanation.includes(props.agentId)
+              props.self || props.textShort.includes(props.agentId)
               ? null
               : `${props.agentName ?? agentIdShort(props.agentId)} replied`;
     const opens = hasBody && brief === undefined;
@@ -1914,7 +1914,7 @@ function AgentMessageActivity(props: {
                     className="happy-agent-activity__text"
                     data-happy-desktop-ui="agent-activity-text"
                 >
-                    {props.explanation === undefined || brief !== undefined ? (
+                    {props.textShort === undefined || brief !== undefined ? (
                         props.self ? (
                             "to itself"
                         ) : (
@@ -1923,7 +1923,11 @@ function AgentMessageActivity(props: {
                     ) : (
                         <AgentMessageExplanation
                             references={props.references}
-                            text={props.explanation}
+                            // A message with no body has no brief beneath it, so its lines share the row.
+                            text={props.textShort
+                                .split("\n")
+                                .map((line) => line.trim().replace(/^- /, ""))
+                                .join(" · ")}
                         />
                     )}
                 </ScrollingText>
@@ -2245,9 +2249,7 @@ export function AgentActivityRow(props: AgentActivityRowProps) {
                     agentId={activity.agentId}
                     {...(activity.agentName === undefined ? {} : { agentName: activity.agentName })}
                     {...(activity.agentFace === undefined ? {} : { agentFace: activity.agentFace })}
-                    {...(activity.explanation === undefined
-                        ? {}
-                        : { explanation: activity.explanation })}
+                    {...(activity.textShort === undefined ? {} : { textShort: activity.textShort })}
                     {...(activity.self ? { self: true } : {})}
                     defaultExpanded={props.defaultExpanded}
                     expanded={props.expanded}

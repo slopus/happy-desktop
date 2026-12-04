@@ -45,6 +45,11 @@ import {
  *   object: old Happy Cloud history stores results such as
  *   "Message delivered." as they were. Every reader here takes them as
  *   opaque values.
+ * - `metadata.senderAgentExplanation` and `metadata.senderAgentTextShort` may
+ *   be any string: servers stored explanations longer than the protocol now
+ *   allows. `messageAdmission` cuts an explanation that does not fit to its
+ *   first line within the limit and drops a short text that does not fit, so
+ *   one sender's summary never hides the message it summarizes.
  *
  * The renderer's content security policy refuses the `new Function` a
  * `TypeCompiler` check is built with, so `messageCheck.generated.js` holds
@@ -131,12 +136,24 @@ const presentationAdmittedSchema = Type.Union([
     }),
 ]);
 
+/** The metadata this build reads, its sender's summaries allowed to be any string. */
+const messageMetadataAdmittedSchema = Type.Object({
+    ...messageMetadataSchema.properties,
+    senderAgentTextShort: Type.Optional(Type.String()),
+    senderAgentExplanation: Type.Optional(Type.String()),
+});
+
+/** The protocol's limits on a sender's summaries, which `messageAdmission` enforces by repair. */
+export const senderAgentTextShortSchema = messageMetadataSchema.properties.senderAgentTextShort;
+export const senderAgentExplanationSchema = messageMetadataSchema.properties.senderAgentExplanation;
+
 /** What `messageSchemaOf` reads the fields that depart from the protocol as. */
 interface MessageSchemaParts<
     P extends TSchema,
     M extends TSchema,
     E extends TSchema,
     D extends TSchema,
+    T extends TSchema,
 > {
     /** A tool call's presentation. */
     readonly presentation: P;
@@ -146,6 +163,8 @@ interface MessageSchemaParts<
     readonly elevated: E;
     /** A tool call's `arguments` and `result`, each optional. */
     readonly toolData: D;
+    /** A message's metadata. */
+    readonly metadata: T;
 }
 
 /** The whole message, its departing fields read as `parts` says. */
@@ -154,8 +173,9 @@ function messageSchemaOf<
     M extends TSchema,
     E extends TSchema,
     D extends TSchema,
->(parts: MessageSchemaParts<P, M, E, D>) {
-    const { presentation, mode, elevated, toolData } = parts;
+    T extends TSchema,
+>(parts: MessageSchemaParts<P, M, E, D, T>) {
+    const { presentation, mode, elevated, toolData, metadata } = parts;
     const toolCallBlockBase = {
         type: Type.Literal("tool_call"),
         id: Type.String(),
@@ -197,7 +217,7 @@ function messageSchemaOf<
         id: cuid2Schema,
         createdAt: timestampSchema,
         content: Type.Array(messageBlockSchema),
-        metadata: messageMetadataSchema,
+        metadata,
     };
     return Type.Union([
         Type.Object({
@@ -230,6 +250,7 @@ export const messageSchema = messageSchemaOf({
     mode: Type.Union([messageModeSchema, Type.Null()]),
     elevated: Type.Optional(Type.Boolean()),
     toolData: Type.Unknown(),
+    metadata: messageMetadataAdmittedSchema,
 });
 
 /** The protocol's own message, as the client package defines it. */
@@ -238,6 +259,7 @@ const messageSchemaPublished = messageSchemaOf({
     mode: messageModeSchema,
     elevated: Type.Boolean(),
     toolData: Type.Record(Type.String(), Type.Unknown()),
+    metadata: messageMetadataSchema,
 });
 
 /* The protocol's own message, with only the presentations it publishes, is a `Message`. */
