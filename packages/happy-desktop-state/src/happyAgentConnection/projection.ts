@@ -1234,7 +1234,8 @@ export function projectTasks(
                           },
                       }),
                 owner: ownerOf(task),
-                ownerLeftAt: task.ownerLeftAt,
+                // A host that predates owners leaving never says; its owners are all in.
+                ownerLeftAt: task.ownerLeftAt ?? null,
                 session: taskSessionUnread(
                     projectAgent(
                         task.agent,
@@ -1810,7 +1811,7 @@ type MemberNotice = Extract<
  */
 function memberNoticeOf(notice: ServiceNotice | undefined): MemberNotice | undefined {
     if (notice?.kind !== "member_left" && notice?.kind !== "member_joined") return undefined;
-    if (!("userId" in notice) || typeof notice.userId !== "string") return undefined;
+    if (notice.userId === undefined) return undefined;
     return notice.kind === "member_left"
         ? { kind: "member_left", userId: notice.userId }
         : { kind: "member_joined", userId: notice.userId };

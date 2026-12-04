@@ -19,6 +19,7 @@ export const messageCheck = (() => {
     const local_12 = /^[a-z][a-z0-9]*$/;
     const local_13 = /^(.*)$/;
     const local_14 = /^[a-z][a-z0-9]*$/;
+    const local_15 = /^[a-z][a-z0-9]*$/;
     function check_message5(value) {
         return (
             Array.isArray(value) &&
@@ -2358,7 +2359,13 @@ export const messageCheck = (() => {
                       !Array.isArray(value["notice"]) &&
                       typeof value["notice"]["kind"] === "string" &&
                       value["notice"]["kind"].length <= 64 &&
-                      value["notice"]["kind"].length >= 1
+                      value["notice"]["kind"].length >= 1 &&
+                      (value["notice"]["userId"] !== undefined
+                          ? typeof value["notice"]["userId"] === "string" &&
+                            value["notice"]["userId"].length <= 32 &&
+                            value["notice"]["userId"].length >= 2 &&
+                            local_15.test(value["notice"]["userId"])
+                          : true)
                     : true))
         );
     };

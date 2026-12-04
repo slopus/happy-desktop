@@ -162,8 +162,8 @@ importers:
         specifier: ^0.34.49
         version: 0.34.52
       '@slopus/happy-agent-client':
-        specifier: 0.0.187
-        version: 0.0.187
+        specifier: 0.0.191
+        version: 0.0.191
       electron-updater:
         specifier: ^6.8.9
         version: 6.8.9(patch_hash=5c9a21b3eddba64e3cd8de285f909c9153ef313443f6c636c14806a95f452457)
@@ -262,8 +262,8 @@ importers:
   packages/happy-desktop-gym:
     dependencies:
       '@slopus/happy-agent-client':
-        specifier: 0.0.176
-        version: 0.0.176
+        specifier: 0.0.191
+        version: 0.0.191
       happy-desktop-state:
         specifier: workspace:*
         version: link:../happy-desktop-state
@@ -302,8 +302,8 @@ importers:
         specifier: ^0.34.49
         version: 0.34.52
       '@slopus/happy-agent-client':
-        specifier: 0.0.190
-        version: 0.0.190
+        specifier: 0.0.191
+        version: 0.0.191
       picomatch:
         specifier: 4.0.5
         version: 4.0.5
@@ -2106,16 +2106,8 @@ packages:
   '@slopus/ghostty-web@0.1.3':
     resolution: {integrity: sha512-z6t+XKBqUWQPM2tjBbOL6EjuKtD12gqtuLKUjMT4Pn74DjuGNHDw5tEdzn5hA0MTvXPW2w1rQTX089QDa892Xw==}
 
-  '@slopus/happy-agent-client@0.0.176':
-    resolution: {integrity: sha512-C1yWlHMh2UbKLCHjry27mNR2QjeaPyd9o9IVwMY/uKXHJbPPve39jfd/Omofk6ddQHEZlCfhF0hjuvMaH23h3Q==}
-    engines: {node: '>=20'}
-
-  '@slopus/happy-agent-client@0.0.187':
-    resolution: {integrity: sha512-3L1CP3J48dInSxVtouc55PSmm9Bu1J4Aii6uKEqvzWyi3kHzZrO+A5iyWB5uRVV5NhcRZYkhSDNqXWdVDbN8Pw==}
-    engines: {node: '>=20'}
-
-  '@slopus/happy-agent-client@0.0.190':
-    resolution: {integrity: sha512-QR+gBdNTMz9mERytq3k4rHVpC6riDqXQwYCkUDO4EDsbvfRlWiNqrgN/eIk/h2QH4c4+sagJ70tNZ/+rN0+nkA==}
+  '@slopus/happy-agent-client@0.0.191':
+    resolution: {integrity: sha512-ItF8pyijX9CzGZ8/peseAqCceamBiwu/q2q2vJU1LoW4mRVz7vQbEWvzwKn3jAQyat2iAxn8cgeToe4ewyxI7g==}
     engines: {node: '>=20'}
 
   '@standard-schema/spec@1.1.0':
@@ -7407,18 +7399,7 @@ snapshots:
 
   '@slopus/ghostty-web@0.1.3': {}
 
-  '@slopus/happy-agent-client@0.0.176':
-    dependencies:
-      '@sinclair/typebox': 0.34.52
-      parse5: 8.0.1
-
-  '@slopus/happy-agent-client@0.0.187':
-    dependencies:
-      '@noble/hashes': 1.8.0
-      '@sinclair/typebox': 0.34.52
-      parse5: 8.0.1
-
-  '@slopus/happy-agent-client@0.0.190':
+  '@slopus/happy-agent-client@0.0.191':
     dependencies:
       '@noble/hashes': 1.8.0
       '@sinclair/typebox': 0.34.52
