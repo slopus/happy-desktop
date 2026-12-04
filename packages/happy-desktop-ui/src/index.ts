@@ -1427,13 +1427,15 @@ export {
 } from "./pages/settings/HappyAgentCredentialImport";
 export {
     HappyAgentAiProviders,
-    type HappyAgentAiProviderBlock,
     type HappyAgentAiProviderPool,
+    type HappyAgentAiProviderRow,
     type HappyAgentAiProvidersProps,
     type HappyAgentAiProvidersScope,
 } from "./pages/settings/HappyAgentAiProviders";
 export {
     HappyAgentCloudAccounts,
+    HappyAgentCloudPoolTotal,
+    HappyAgentCloudWindowBars,
     happyAgentCloudPoolDetail,
     type HappyAgentCloudAccount,
     type HappyAgentCloudAccountsProps,
@@ -1443,11 +1445,12 @@ export {
     type HappyAgentCloudWindowId,
 } from "./pages/settings/HappyAgentCloudAccounts";
 export {
-    HappyAgentAiProviderDialogs,
-    type HappyAgentAiProviderAction,
+    HappyAgentAiProviderSheet,
     type HappyAgentAiProviderCredentialRow,
-    type HappyAgentAiProviderDialogsProps,
-} from "./pages/settings/HappyAgentAiProviderDialogs";
+    type HappyAgentAiProviderCredentialState,
+    type HappyAgentAiProviderSheetAction,
+    type HappyAgentAiProviderSheetProps,
+} from "./pages/settings/HappyAgentAiProviderSheet";
 export {
     HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS,
     HappyAgentProviderAddDialog,
@@ -1460,10 +1463,6 @@ export {
     type HappyAgentProviderTokenDialogProps,
     type HappyAgentProviderKeyVendor,
 } from "./pages/settings/HappyAgentProviderAddDialog";
-export {
-    HappyAgentProviderConnectDialog,
-    type HappyAgentProviderConnectDialogProps,
-} from "./pages/settings/HappyAgentProviderConnectDialog";
 export {
     HappyAgentProviderAuthSelect,
     HappyAgentProviderConnectionDialog,

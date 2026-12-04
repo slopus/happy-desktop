@@ -6,13 +6,13 @@ import {
     happyAgentCloudPoolDetail,
     type ComposerModelSelection,
     type ComposerModelService,
-    type HappyAgentAiProviderBlock,
+    type HappyAgentAiProviderCredentialRow,
     type HappyAgentAiProviderPool,
-    type HappyAgentCloudAccountsProps,
-    type CloudOnboardingProviderRow,
+    type HappyAgentAiProviderRow,
+    type HappyAgentAiProviderSheetProps,
+    type HappyAgentCloudAccount,
     type HappyAgentSettingsCategory,
     type IconTileProps,
-    type MenuItem,
 } from "../../src";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import {
@@ -55,62 +55,137 @@ const openai = scenarioOf(openaiScenario);
 const RESEARCH_TILE: IconTileProps = { icon: "spark", tone: "purple" };
 const EVALS_TILE: IconTileProps = { ionicon: "layers-outline", tone: "indigo" };
 
-const RENAME_MENU: readonly MenuItem[] = [
-    { kind: "item", id: "rename", label: "Rename provider", icon: "edit" },
-];
+/** A provider of the page: its name and mark, the vendor its tokens name, and its accounts as read. */
+interface Provider {
+    readonly id: string;
+    readonly name: string;
+    readonly tile: IconTileProps;
+    readonly vendor: string;
+    readonly scenario: Scenario;
+    readonly named?: boolean;
+}
 
-const ACCOUNT_MENU: readonly MenuItem[] = [
-    { kind: "item", id: "rename", label: "Rename", icon: "edit" },
-    { kind: "item", id: "reauth", label: "Sign in again", icon: "repeat" },
-    { kind: "separator" },
-    { kind: "item", id: "remove", label: "Remove", icon: "trash", danger: true },
-];
+const CODEX_PROVIDER: Provider = {
+    id: "codex",
+    name: "Codex",
+    tile: CODEX,
+    vendor: "ChatGPT",
+    scenario: codex,
+};
+const CLAUDE_PROVIDER: Provider = {
+    id: "claude",
+    name: "Claude Code",
+    tile: CLAUDE,
+    vendor: "Claude",
+    scenario: claude,
+};
+const RESEARCH_PROVIDER: Provider = {
+    id: "research",
+    name: "Research",
+    tile: RESEARCH_TILE,
+    vendor: "ChatGPT",
+    scenario: research,
+    named: true,
+};
+const EVALS_PROVIDER: Provider = {
+    id: "evals",
+    name: "Evals",
+    tile: EVALS_TILE,
+    vendor: "ChatGPT",
+    scenario: evals,
+    named: true,
+};
+const OPENAI_PROVIDER: Provider = {
+    id: "openai",
+    name: "OpenAI",
+    tile: CODEX,
+    vendor: "OpenAI",
+    scenario: openai,
+};
 
-type Pinned = Pick<HappyAgentCloudAccountsProps, "defaultExpanded" | "defaultOpenAccountId">;
+function tokensText(count: number): string {
+    return count === 1 ? "1 token" : `${String(count)} tokens`;
+}
 
-function blockOf(
-    id: string,
-    name: string,
-    tile: IconTileProps,
-    scenario: Scenario,
-    pinned: Pinned = {},
-    named = false,
-): HappyAgentAiProviderBlock {
-    const count = scenario.accounts.length;
-    const pooled = scenario.pool?.accounts ?? 0;
+/** A provider's row in the list: its tokens and how much of its pool is used. */
+function rowOf(provider: Provider): HappyAgentAiProviderRow {
+    const { accounts, pool } = provider.scenario;
+    const invalid = accounts.some((account) => account.state === "invalid");
+    const tokens = pool
+        ? `${tokensText(accounts.length)} · ${String(Math.round(pool.utilization))}% used`
+        : tokensText(accounts.length);
     return {
-        id,
-        name,
-        tile,
-        meta: `Team · ${String(count)} ${count === 1 ? "account" : "accounts"}${pooled >= 2 ? (pooled === count ? ", all pooled" : `, ${String(pooled)} pooled`) : ""}`,
-        now: scenario.now,
-        zone: ZONE,
-        pool: scenario.pool,
-        accounts: scenario.accounts,
-        ...(named ? { menu: RENAME_MENU, onMenuSelect: noop } : {}),
-        accountMenu: () => ACCOUNT_MENU,
-        onAccountMenuSelect: noop,
-        onAccountEnabledChange: noop,
-        onAccountAdd: noop,
-        ...pinned,
+        id: provider.id,
+        name: provider.name,
+        tile: provider.tile,
+        meta: invalid ? `${tokens} · Needs attention` : tokens,
+        tone: invalid ? "danger" : "ok",
     };
 }
 
-const codexBlock = (pinned?: Pinned) => blockOf("codex", "Codex", CODEX, codex, pinned);
-const claudeBlock = (pinned?: Pinned) => blockOf("claude", "Claude Code", CLAUDE, claude, pinned);
-const researchBlock = (pinned?: Pinned) =>
-    blockOf("research", "Research", RESEARCH_TILE, research, pinned, true);
-const evalsBlock = () => blockOf("evals", "Evals", EVALS_TILE, evals, {}, true);
-const openaiBlock = () => blockOf("openai", "OpenAI", CODEX, openai);
+/** An account as its token reads in the sheet: what it is, how it stands, and its windows. */
+function credentialOf(
+    provider: Provider,
+    account: HappyAgentCloudAccount,
+): HappyAgentAiProviderCredentialRow {
+    const vendor = account.tile?.mark === "grok" ? "Grok" : provider.vendor;
+    const kind =
+        account.plan === "API key" || account.plan === "Setup token"
+            ? account.plan
+            : `Subscription${account.plan ? ` · ${account.plan}` : ""}`;
+    return {
+        id: account.id,
+        label: account.label,
+        meta: `${vendor} · ${kind}`,
+        enabled: account.enabled,
+        state: account.state,
+        ...(account.coolingUntil === undefined
+            ? {}
+            : {
+                  coolingUntil: new Date(account.coolingUntil).toLocaleTimeString(ZONE.locale, {
+                      hour: "numeric",
+                      minute: "2-digit",
+                      timeZone: ZONE.timeZone,
+                  }),
+              }),
+        ...(account.plan === "API key"
+            ? { replaceWith: "key" as const }
+            : account.plan === "Setup token"
+              ? { replaceWith: "token" as const }
+              : { reauth: true }),
+        ...(account.windows.length > 0 ? { windows: account.windows } : {}),
+    };
+}
 
-/** The onboarding AI step's rows, as "Add provider" lists them. */
-const CONNECT: readonly CloudOnboardingProviderRow[] = [
-    { id: "chatgpt", accounts: 9, onOpen: noop },
-    { id: "claude", accounts: 6, onOpen: noop },
-    { id: "xai", accounts: 1, onOpen: noop },
-    { id: "bedrock", accounts: 0, onOpen: noop },
-    { id: "custom", accounts: 0, onOpen: noop },
-];
+/** One provider's sheet: its pool's total and its tokens, each with its windows. */
+function sheetOf(provider: Provider): HappyAgentAiProviderSheetProps {
+    const { accounts, pool, now } = provider.scenario;
+    return {
+        name: provider.name,
+        tile: provider.tile,
+        meta: `Team · ${tokensText(accounts.length)}`,
+        ...(pool && pool.accounts >= 2 ? { pool } : {}),
+        now,
+        zone: ZONE,
+        credentials: accounts.map((account) => credentialOf(provider, account)),
+        editable: true,
+        onClose: noop,
+        onCredentialEnabledChange: noop,
+        onCredentialRenameOpen: noop,
+        onCredentialReplaceOpen: noop,
+        onCredentialRemoveOpen: noop,
+        onCredentialReauth: noop,
+        onActionCancel: noop,
+        onCredentialLabelSave: noop,
+        onCredentialSecretSave: noop,
+        onCredentialConnectionOpen: noop,
+        onCredentialConnectionSave: noop,
+        onCredentialRemove: noop,
+        onAdd: noop,
+        ...(provider.named ? { onRename: noop } : {}),
+        onNameSave: noop,
+    };
+}
 
 function Shell(props: {
     readonly category: string;
@@ -143,11 +218,11 @@ function Shell(props: {
 }
 
 function Inference(props: {
-    readonly providers: readonly HappyAgentAiProviderBlock[];
-    /** Every pool at the page's head; left out where a screen is about one block. */
+    readonly providers: readonly Provider[];
+    /** Every pool at the page's head; left out where a screen is about one provider. */
     readonly pools?: readonly HappyAgentAiProviderPool[];
-    /** The rows "Add provider" lists, shown open. */
-    readonly connect?: readonly CloudOnboardingProviderRow[];
+    /** The provider whose sheet is open. */
+    readonly open?: Provider;
 }) {
     return (
         <Shell
@@ -156,11 +231,12 @@ function Inference(props: {
             title="Inference"
         >
             <HappyAgentAiProviders
-                connectRows={props.connect ?? CONNECT}
-                defaultConnectOpen={props.connect !== undefined}
+                {...(props.open ? { detail: sheetOf(props.open) } : {})}
+                onAdd={noop}
+                onProviderOpen={noop}
                 onScopeChange={noop}
                 pools={props.pools ?? []}
-                providers={props.providers}
+                providers={props.providers.map(rowOf)}
                 scope="team"
             />
         </Shell>
@@ -269,67 +345,67 @@ function Screens(props: {
 }
 
 /**
- * Happy Cloud's pools of accounts: in Settings › Inference, each provider's
- * total and its windows, and a row per account with what it has used — low,
- * high and spent — an account's own windows opened, many providers at once;
- * then the same dial in the model picker and on Usage, and Add provider as
- * onboarding connects AI.
+ * Happy Cloud's pools of accounts: in Settings › Inference, every pool at the
+ * head and each provider's row with what it has used; a provider's sheet
+ * with its total and its windows, and each token's own windows with when
+ * they reset — low, high and spent; then the same dial in the model picker.
  */
 export function CloudAccountUsageFlowPage() {
     return (
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Happy Cloud providers and the accounts they pool, every account counted the same. The dial is the pool's total: the plain mean of its active, metered accounts' used shares, amber from 75%, red from 90%. Beside it each window's mean share on a bar. Each account's row says what it has used on a bar and in numbers; it opens the account's own windows, each with when it resets."
+            summary="Happy Cloud providers and the accounts they pool, every account counted the same. The dial is the pool's total: the plain mean of its active, metered accounts' used shares, amber from 75%, red from 90%. Beside it each window's mean share on a bar. A provider's sheet lists its tokens, each with its own windows and when they reset."
             title="Cloud account usage"
             width={WINDOWS[0].width + 96}
         >
             <Screens
-                detail="Codex: comfortably used. Claude Code: most accounts past three quarters of their week, so its total is amber"
+                detail="Every pool at the head, then each provider's row with what its pool has used. Claude Code: most accounts past three quarters of their week, so its total is amber"
                 label="Providers"
                 step="01-providers"
             >
-                {() => <Inference pools={HEAD_POOLS} providers={[codexBlock(), claudeBlock()]} />}
+                {() => (
+                    <Inference
+                        pools={HEAD_POOLS}
+                        providers={[CODEX_PROVIDER, CLAUDE_PROVIDER, RESEARCH_PROVIDER]}
+                    />
+                )}
+            </Screens>
+            <Screens
+                detail="Codex opened: its total and windows, then each token with its own windows and when they reset; API keys have none"
+                label="A provider opened"
+                step="02-provider"
+            >
+                {() => <Inference open={CODEX_PROVIDER} providers={[CODEX_PROVIDER]} />}
             </Screens>
             <Screens
                 detail="Research: every account spent or nearly so, one resting until its week starts over. Total past 90%: red"
                 label="Running out"
-                step="02-running-out"
+                step="03-running-out"
             >
-                {() => <Inference providers={[researchBlock()]} />}
+                {() => <Inference open={RESEARCH_PROVIDER} providers={[RESEARCH_PROVIDER]} />}
             </Screens>
             <Screens
-                detail="Show all opens the other four rows in place"
-                label="All accounts"
-                step="03-all-accounts"
+                detail="Claude Code opened: five hours, week and Fable week for each account"
+                label="Three windows"
+                step="04-account-windows"
             >
-                {() => <Inference providers={[codexBlock({ defaultExpanded: true })]} />}
+                {() => <Inference open={CLAUDE_PROVIDER} providers={[CLAUDE_PROVIDER]} />}
             </Screens>
             <Screens
-                detail="ci@, opened: its plan, and each window's bar with when it resets; its five hours are spent"
-                label="An account opened"
-                step="04-account-ci"
-            >
-                {() => <Inference providers={[codexBlock({ defaultOpenAccountId: "codex-ci" })]} />}
-            </Screens>
-            <Screens
-                detail="Five providers: three pools, a named provider with one metered account and a key of another vendor, and a lone key — rows only, no total"
+                detail="Five providers: three pools, a named provider with one metered account and a key of another vendor, and a lone key"
                 label="Five providers"
                 step="05-five-providers"
-                windows={[
-                    { width: 1280, height: 1600 },
-                    { width: 760, height: 1640 },
-                ]}
             >
                 {() => (
                     <Inference
                         pools={HEAD_POOLS}
                         providers={[
-                            codexBlock(),
-                            claudeBlock(),
-                            researchBlock(),
-                            evalsBlock(),
-                            openaiBlock(),
+                            CODEX_PROVIDER,
+                            CLAUDE_PROVIDER,
+                            RESEARCH_PROVIDER,
+                            EVALS_PROVIDER,
+                            OPENAI_PROVIDER,
                         ]}
                     />
                 )}
@@ -340,29 +416,6 @@ export function CloudAccountUsageFlowPage() {
                 step="06-picker"
             >
                 {() => <Picker />}
-            </Screens>
-            <Screens
-                detail="Inference leads with every pool, two to a line: its dial, what it has used, and each window; then each provider's block"
-                label="Pools at the head"
-                step="07-pools-head"
-            >
-                {() => <Inference pools={HEAD_POOLS} providers={[researchBlock()]} />}
-            </Screens>
-            <Screens
-                detail="Add provider opens onboarding's own AI step in a dialog: the same rows, and each provider's own dialog from them"
-                label="Add provider"
-                step="08-add-provider"
-            >
-                {() => <Inference connect={CONNECT} providers={[codexBlock(), claudeBlock()]} />}
-            </Screens>
-            <Screens
-                detail="A Claude account, opened: its five hours, its week and its Fable week, each with when it resets"
-                label="Three windows"
-                step="09-account-windows"
-            >
-                {() => (
-                    <Inference providers={[claudeBlock({ defaultOpenAccountId: "claude-maya" })]} />
-                )}
             </Screens>
         </ComponentPage>
     );
