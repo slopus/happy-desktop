@@ -2083,7 +2083,7 @@ if (mediaPreviewBridge) {
                       // The server is open behind it: the Cloud's screen, if
                       // one was up, has nothing left to ask.
                       entered: cloudConnect.connectCancel,
-                      joined: () => analytics.cloudInviteJoined(),
+                      report: (report) => analytics.cloudInviteReport(report),
                   })
                 : undefined;
         if (cloudConnect) {
@@ -2100,6 +2100,7 @@ if (mediaPreviewBridge) {
             happyAgents,
             ...(desktopBridge.system ? { system: desktopBridge.system } : {}),
             doNotTrack: desktopBridge.doNotTrack === true,
+            tenantOrigin: cloudWeb,
             welcome,
         });
         appDisposers.push(analytics.dispose);

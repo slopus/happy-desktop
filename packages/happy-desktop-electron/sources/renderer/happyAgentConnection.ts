@@ -63,6 +63,8 @@ import {
     type TerminalColorScheme,
     UserError,
     userEnvironmentReportRead,
+    happyAgentProfileRead,
+    happyAgentProfileWireSaved,
 } from "happy-desktop-state";
 import { imageCropOpen } from "happy-desktop-ui";
 import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
@@ -613,18 +615,33 @@ export function happyAgentConnectionOpen(input: {
         // Who the reader is here: their user, absent until their first
         // profile save, and whether they are an owner.
         cloudObserve?.viewerSource(async () => {
-            const [profile, permissions] = await Promise.all([
-                // A member with no profile yet is refused one.
-                directClient.getProfile().catch(() => undefined),
+            const [userId, permissions] = await Promise.all([
+                happyAgentProfileRead(directClient).then(
+                    ({ profile }) =>
+                        happyAgentProfileWireSaved(profile) && profile.userId
+                            ? profile.userId
+                            : undefined,
+                    (error: unknown) => {
+                        // A member with no saved profile is refused one: no user
+                        // yet. Any other failure is no answer, and is asked again.
+                        if (
+                            error instanceof HappyAgentApiError &&
+                            error.code === "profile_required"
+                        )
+                            return undefined;
+                        throw error;
+                    },
+                ),
                 cloudRequest("GET", "v0/permissions"),
             ]);
-            const userId = profile?.profile.userId ?? undefined;
+            const owner =
+                typeof permissions === "object" && permissions !== null
+                    ? (permissions as { readonly owner?: unknown }).owner
+                    : undefined;
             return {
                 ...(userId ? { userId } : {}),
-                owner:
-                    typeof permissions === "object" &&
-                    permissions !== null &&
-                    (permissions as { readonly owner?: unknown }).owner === true,
+                // Anything but a boolean leaves the role unknown.
+                ...(typeof owner === "boolean" ? { owner } : {}),
             };
         });
     const onboarding = cloudObserve?.onboarding(onboardingPaired) ?? onboardingPaired;

@@ -151,8 +151,13 @@ export function analyticsAccountProperties(account: AnalyticsAccount): Analytics
                     serverId === undefined
                         ? null
                         : analyticsHash(`happy-connection:cloud:${serverId}`),
+                // A role is on a server: with no server, there is none.
                 member_role:
-                    account.owner === undefined ? null : account.owner ? "owner" : "member",
+                    serverId === undefined || account.owner === undefined
+                        ? null
+                        : account.owner
+                          ? "owner"
+                          : "member",
             };
         }
         case "my_computer": {

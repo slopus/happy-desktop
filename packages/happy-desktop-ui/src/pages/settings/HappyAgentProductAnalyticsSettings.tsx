@@ -7,18 +7,23 @@ import { HappyAgentSettingsGroup, HappyAgentSettingsSection } from "./HappyAgent
 /** Where Happy's privacy policy is, as the phones link it. */
 const PRIVACY_POLICY_URL = "https://happy.engineering/privacy/";
 
-/** What product analytics sends and, above all, what it never sends. */
+/**
+ * What product analytics sends and, above all, what it never sends: the
+ * shared privacy text of the analytics catalog, every fact of it kept.
+ */
 const PRODUCT_ANALYTICS_DISCLOSURE: readonly DataDisclosureGroup[] = [
     {
         kind: "shared",
         title: "What we send",
         items: [
-            "Actions such as onboarding steps, sign-ins, messages sent (not what they say), tasks created, and screens opened",
-            "Errors you saw, as a fixed code such as usage limit or timed out, never the message",
-            "The model family (such as Claude Opus or GPT), the kind of provider, and the effort level, never the exact model",
-            "App, Happy Agent, and operating system versions, and the device type",
+            "Actions such as onboarding steps, sign-ins, messages sent (not their content), tasks created, and screens opened, plus app, operating system, and device type",
+            "Errors you saw, as a fixed code such as usage limit or timed out, never the message, and the model family (such as Claude Opus or GPT), kind of provider, and effort, never the exact model",
             "A random ID for this install. It stays the same whichever account you use, so PostHog can see which accounts are used on the same device",
-            "An ID for the account you're using. Happy Cloud: a hash of your server's ID and your user ID, which Happy can match to your Happy Cloud account. Your own computer: a hash of its Happy Agent's ID. A self-hosted team server: no account or server ID",
+            "Happy Cloud: a hash of your server's ID and your user ID, which Happy can match to your Happy Cloud account and which links your activity in that account across desktop and phone; a separate hash of the server's ID, to group events and count people per server; and your role there (owner or member)",
+            "Happy relay account: an ID derived from your account's secret key, which Happy can't match to your account",
+            "Your own computer: a hash of its agent's ID, and a separate hash to group events by computer",
+            "Self-hosted team servers: no account or server ID",
+            "Until you save your profile on a Happy Cloud server, events carry the install ID instead of the account hash, and the server hash is still sent. Happy Cloud events that belong to no server yet, such as signing in, carry the install ID and no server hash. A computer whose Happy Agent is too old to report an ID gets the install ID and no hash",
         ],
     },
     {
@@ -60,7 +65,7 @@ export function HappyAgentProductAnalyticsSettings(props: HappyAgentProductAnaly
                             size="small"
                         />
                     }
-                    description="Happy sends product analytics to PostHog so we can see which features people use, where onboarding loses people, and where the app breaks. PostHog receives your IP address with each event; we turn off its location lookup and don't use your IP for location. Turning this off stops sending at once and deletes the install ID."
+                    description="Happy's desktop, iOS, and Android apps send product analytics to PostHog so we can see which features people use, where onboarding loses people, and where the app breaks. We don't use your IP address for location (PostHog receives the IP of each request). Turning this off stops sending at once and deletes the install ID. Happy Agent, the program that runs agents on your computer, sends no analytics."
                     htmlFor="happy-agent-settings-product-analytics"
                     label="Share product analytics"
                 />

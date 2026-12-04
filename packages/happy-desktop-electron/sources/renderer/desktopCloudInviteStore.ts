@@ -24,6 +24,18 @@ import { HAPPY_CLOUD_ACCOUNT_ID, happyCloudConnectionId } from "../shared/happyC
  * first, with everything the window kept under it, and the server comes back
  * as the account that joined.
  */
+/**
+ * What an invitation's flow tells whoever counts how it is used: never a
+ * name, an address, or a message, only the shell's codes. The account's own
+ * sign-in inside it lists no servers, so it says nothing of them.
+ */
+export type DesktopCloudInviteReport =
+    | { readonly kind: "signInCompleted" }
+    /** With the shell's code; one the person left is not told. */
+    | { readonly kind: "signInFailed"; readonly code: string }
+    /** The invitation's server was added to this app as `connectionId`, new to it. */
+    | { readonly kind: "joined"; readonly connectionId: string };
+
 export function desktopCloudInviteStoreCreate(input: {
     readonly cloud: DesktopHappyCloud;
     readonly bridge: Pick<
@@ -49,10 +61,11 @@ export function desktopCloudInviteStoreCreate(input: {
     readonly left: (connectionId: string) => Promise<boolean>;
     /** A server from an invitation is on show: whatever else stood over the app gives way. */
     readonly entered?: () => void;
-    /** An accepted invitation's server was added to this app. */
-    readonly joined?: () => void;
+    /** Told what the invitation's flow did; nothing waits on it. */
+    readonly report?: (report: DesktopCloudInviteReport) => void;
 }): HappyCloudInviteStore {
     const { cloud, bridge } = input;
+    const report = input.report ?? (() => undefined);
     const { invitePreview, inviteAccept } = cloud;
     return happyCloudInviteStoreCreate({
         ...(invitePreview && inviteAccept
@@ -76,7 +89,10 @@ export function desktopCloudInviteStoreCreate(input: {
                         message: "This version of Happy can't sign in to Happy Cloud.",
                     };
                 const begun = await serverSignInBegin(HAPPY_CLOUD_ACCOUNT_ID);
-                if (!begun.ok) return { signedIn: false as const, message: begun.message };
+                if (!begun.ok) {
+                    report({ kind: "signInFailed", code: begun.code });
+                    return { signedIn: false as const, message: begun.message };
+                }
                 if (cancelled) {
                     void bridge.serverSignInCancel?.(begun.value.attemptId);
                     return { signedIn: false as const };
@@ -84,11 +100,14 @@ export function desktopCloudInviteStoreCreate(input: {
                 attemptId = begun.value.attemptId;
                 const ended = await serverSignInFinish(begun.value.attemptId);
                 attemptId = undefined;
-                if (ended.ok) return { signedIn: true as const };
+                if (ended.ok) {
+                    report({ kind: "signInCompleted" });
+                    return { signedIn: true as const };
+                }
                 // A sign-in the person gave up has nothing to explain.
-                return cancelled
-                    ? { signedIn: false as const }
-                    : { signedIn: false as const, message: ended.message };
+                if (cancelled) return { signedIn: false as const };
+                report({ kind: "signInFailed", code: ended.code });
+                return { signedIn: false as const, message: ended.message };
             })();
             return {
                 finished,
@@ -114,7 +133,9 @@ export function desktopCloudInviteStoreCreate(input: {
         },
         async serverAdd(server) {
             const connectionId = happyCloudConnectionId(server.name);
-            if (input.inApp(connectionId)) {
+            // A server already in this app is signed in to again, not joined.
+            const adding = !input.inApp(connectionId);
+            if (!adding) {
                 // Whoever is signed in to it here is not known to be who
                 // joined. Their sign-in ends, and the window lets go of what
                 // it kept under it, before the account's own takes its place.
@@ -130,7 +151,7 @@ export function desktopCloudInviteStoreCreate(input: {
                 return added.code === "sign_in_required"
                     ? { kind: "signInRequired" }
                     : { kind: "failed", message: added.message };
-            input.joined?.();
+            if (adding) report({ kind: "joined", connectionId });
             return { kind: "added", connection: added.value };
         },
         serverAddQuietly(server) {

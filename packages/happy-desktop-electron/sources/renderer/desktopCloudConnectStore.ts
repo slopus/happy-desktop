@@ -104,25 +104,31 @@ export interface DesktopCloudConnectStore {
  */
 export type DesktopCloudConnectReport =
     /**
-     * The account signed in and its servers were listed: `first_launch` from
-     * the start page, `add_account` over the app, `sign_in_again` when its
-     * pass had ended. `newAccount` when it listed no server.
+     * The account's session began, told once: `first_launch` from the start
+     * page, `add_account` over the app, `sign_in_again` when its pass had
+     * ended. `newAccount` is whether the servers listed right after were
+     * none; absent when that list did not answer.
      */
     | {
           readonly kind: "signInCompleted";
           readonly surface: "first_launch" | "add_account" | "sign_in_again";
-          readonly newAccount: boolean;
+          readonly newAccount?: boolean;
       }
     /** Signing in failed, with the shell's code; one the person left is the shell's `cancelled`. */
     | { readonly kind: "signInFailed"; readonly code: string }
-    /** Creating a server was answered, `durationMs` after it was asked. */
+    /**
+     * Creating a server was answered, `durationMs` after it was asked; a
+     * server made is added to this app as `connectionId`.
+     */
     | {
           readonly kind: "serverCreated";
-          readonly result: { readonly ok: true } | { readonly ok: false; readonly code: string };
+          readonly result:
+              | { readonly ok: true; readonly connectionId: string }
+              | { readonly ok: false; readonly code: string };
           readonly durationMs: number;
       }
-    /** One of the account's servers was joined from its row. */
-    | { readonly kind: "serverJoined" };
+    /** One of the account's servers was joined from its row, added to this app as `connectionId`. */
+    | { readonly kind: "serverJoined"; readonly connectionId: string };
 
 /**
  * A bundled asset's bytes. The bundler inlines a small one as a `data:` URL,
@@ -336,19 +342,25 @@ export function desktopCloudConnectStoreCreate(input: {
         imagesRead(asked);
         return "listed";
     };
-    /** The servers listed right after a sign-in: an account on none is new. */
+    /**
+     * The servers listed right after a sign-in, which is told once whatever
+     * the list says: an account the list shows on none is new.
+     */
     const signedInList = async (
         asked: number,
         again = false,
     ): Promise<"signInRequired" | "listed" | "done"> => {
-        const listed = await list(asked);
-        if (listed === "listed")
+        let listed: "signInRequired" | "listed" | "done" | undefined;
+        try {
+            listed = await list(asked);
+            return listed;
+        } finally {
             report({
                 kind: "signInCompleted",
                 surface: again ? "sign_in_again" : fromWelcome ? "first_launch" : "add_account",
-                newAccount: servers.length === 0,
+                ...(listed === "listed" ? { newAccount: servers.length === 0 } : {}),
             });
-        return listed;
+        }
     };
 
     /**
@@ -673,6 +685,9 @@ export function desktopCloudConnectStoreCreate(input: {
             if (!server || view?.kind !== "servers" || joins.has(id)) return;
             // Each row joins on its own button; several can be on their way.
             const asked = generation;
+            const connectionId = happyCloudConnectionId(server.name);
+            // A server already in this app is entered again, not joined.
+            const adding = input.inApp?.(connectionId) !== true;
             joinsSet(id, "joining");
             set(serversView());
             void enter(server)
@@ -681,8 +696,8 @@ export function desktopCloudConnectStoreCreate(input: {
                     message: "Happy Cloud isn't reachable right now.",
                 }))
                 .then((answer) => {
+                    if (answer.ok && adding) report({ kind: "serverJoined", connectionId });
                     if (!current(asked)) return;
-                    if (answer.ok) report({ kind: "serverJoined" });
                     joinsSet(id, answer.ok ? "joined" : undefined);
                     if (!answer.ok && "code" in answer && answer.code === "sign_in_required") {
                         signInAgain();
@@ -861,7 +876,9 @@ export function desktopCloudConnectStoreCreate(input: {
                 .then((answer) => {
                     report({
                         kind: "serverCreated",
-                        result: answer.ok ? { ok: true } : { ok: false, code: answer.code },
+                        result: answer.ok
+                            ? { ok: true, connectionId: happyCloudConnectionId(answer.value.name) }
+                            : { ok: false, code: answer.code },
                         durationMs: now() - startedAt,
                     });
                     if (!current(asked)) return;

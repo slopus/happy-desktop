@@ -497,8 +497,11 @@ export interface AnalyticsEvents {
     /** A sign-in succeeded, and the account is kept on this device. */
     readonly sign_in_completed: {
         readonly method: AnalyticsSignInMethod;
-        /** Happy Cloud: the account had no server right after signing in. */
-        readonly is_new_account: boolean;
+        /**
+         * Happy Cloud: whether the servers listed right after signing in were
+         * none; omitted when the flow listed none.
+         */
+        readonly is_new_account?: boolean;
         readonly surface: AnalyticsSignInSurface;
     };
     /** A sign-in failed; leaving it sends nothing. */
@@ -710,7 +713,7 @@ export const ANALYTICS_EVENT_RULES: {
     onboarding_way_chosen: { way: oneOf(ANALYTICS_WAYS), surface: oneOf(["first_launch"]) },
     sign_in_completed: {
         method: oneOf(ANALYTICS_SIGN_IN_METHODS),
-        is_new_account: BOOL,
+        is_new_account: optional(BOOL),
         surface: oneOf(ANALYTICS_SIGN_IN_SURFACES),
     },
     sign_in_failed: {
@@ -817,6 +820,9 @@ export const ANALYTICS_VALUE_PATTERNS = {
     happy_identity:
         /^([0-9a-f]{32}|[0-9a-f]{16}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/,
 } as const;
+/** The install ID: a lowercase UUID, the only `distinct_id` an event may carry. */
+export const ANALYTICS_INSTALL_ID_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const VERSION = ANALYTICS_VALUE_PATTERNS.version;
 const VERSION_MAX_LENGTH = 32;
 const COUNT_MAX = 1_000_000;

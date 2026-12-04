@@ -1,4 +1,5 @@
 import {
+    ANALYTICS_INSTALL_ID_PATTERN,
     analyticsAccountProperties,
     analyticsClientCreate,
     analyticsErrorCodeOfStatus,
@@ -96,6 +97,7 @@ import type { DesktopSystem } from "../shared/desktopContract";
 import type { AppHappyAgentUpdateStore, HappyAgentRoute } from "happy-desktop-app";
 import type { CloudConnectView } from "happy-desktop-ui";
 import type { DesktopCloudConnectReport } from "./desktopCloudConnectStore";
+import type { DesktopCloudInviteReport } from "./desktopCloudInviteStore";
 import type { DesktopAgentBrokenStore } from "./desktopAgentBroken";
 import { localWebBuild } from "./localWebBuild";
 
@@ -151,8 +153,8 @@ export interface DesktopAnalytics {
     cloudObserve(happyAgentId: string): HappyAgentCloudObserve;
     /** What the Happy Cloud screen did: signing in, creating, and joining servers. */
     cloudConnectReport(report: DesktopCloudConnectReport): void;
-    /** An invitation's server was added to this app. */
-    cloudInviteJoined(): void;
+    /** What an invitation's flow did: the account's sign-in, and the server it added. */
+    cloudInviteReport(report: DesktopCloudInviteReport): void;
     /** A remote's sign-in again ended; only a team server's is reported. */
     signInEnded(
         happyAgentId: string,
@@ -160,7 +162,10 @@ export interface DesktopAnalytics {
     ): void;
     /** The person continued from the welcome with one of its ways. */
     wayChosen(way: AnalyticsWay): void;
-    /** The person opened another account from the rail; call it before activating it. */
+    /**
+     * The person asked the rail for another account; call it before activating
+     * it. The switch is said once that account is the one on screen.
+     */
     accountSelected(happyAgentId: string): void;
     /** Follows which screen is on top, from now until `dispose`. */
     screensFollow(source: DesktopScreensSource): void;
@@ -176,18 +181,27 @@ export interface DesktopAnalytics {
 export interface HappyAgentCloudObserve {
     /** The server's setup flow, observed while anything is subscribed to it. */
     onboarding(store: HappyAgentOnboardingStore): HappyAgentOnboardingStore;
-    /** The server took the completion of a setup it had not recorded as finished. */
-    onboardingCompleted(completion: { readonly landing?: HappyAgentOnboardingLanding }): void;
+    /**
+     * The server answered a completion with 200, with the conversation it
+     * named, and whether it finished the reader's onboarding.
+     */
+    onboardingCompleted(completion: {
+        readonly landing?: HappyAgentOnboardingLanding;
+        readonly first: boolean;
+    }): void;
     /** Settings › Members, whose invites are counted as the server makes them. */
     members(store: HappyAgentMembersStore): HappyAgentMembersStore;
     /** How to read who the reader is on the server; asked only while analytics is on. */
     viewerSource(read: () => Promise<HappyAgentCloudViewer>): void;
 }
 
-/** The reader on a Happy Cloud server: their user, once they saved a profile, and their role. */
+/**
+ * The reader on a Happy Cloud server: their user, once they saved a profile,
+ * and whether they own it, when the server said so with a boolean.
+ */
 export interface HappyAgentCloudViewer {
     readonly userId?: string;
-    readonly owner: boolean;
+    readonly owner?: boolean;
 }
 
 /** What decides the screen on top of the window. */
@@ -234,18 +248,29 @@ function storageRemove(key: string): void {
 
 /**
  * A random identity for this installation, kept by this window's storage:
- * the stored one, or a new one when there is none or `renew` asks for it.
+ * the stored one when it is a lowercase UUID, or a new one when there is
+ * none, it is anything else, or `renew` asks for it.
  */
 function installId(renew: boolean): string {
     try {
         const stored = renew ? undefined : storageRead(INSTALL_ID_KEY);
-        if (stored) return stored;
+        if (stored !== undefined && ANALYTICS_INSTALL_ID_PATTERN.test(stored)) return stored;
     } catch {
         // Unreadable storage gets an id for this window only.
     }
     const created = crypto.randomUUID();
     storageWrite(INSTALL_ID_KEY, created);
     return created;
+}
+
+/** Deletes the stored install ID; true only once storage is read back without it. */
+function installIdDelete(): boolean {
+    try {
+        localStorage.removeItem(INSTALL_ID_KEY);
+        return storageRead(INSTALL_ID_KEY) === undefined;
+    } catch {
+        return false;
+    }
 }
 
 /** On screen and holding the keyboard; a window with no document is neither. */
@@ -874,6 +899,24 @@ const VIEWER_RETRY_MS = 60_000;
 
 /** How soon the same screen may be counted again. */
 const SCREEN_REPEAT_MS = 5_000;
+/**
+ * A Happy Cloud event that belongs to no server: the account's sign-in, a
+ * failed create, and a server made or joined whose connection is not known
+ * yet. The catalog's `identity.flow_accounts`.
+ */
+const HAPPY_CLOUD_SERVERLESS: unique symbol = Symbol("happyCloudServerless");
+
+/**
+ * The account an event is attributed to: a directory entry by its ID, Happy
+ * Cloud with no server, or undefined for none.
+ */
+type AnalyticsSubject = string | typeof HAPPY_CLOUD_SERVERLESS | undefined;
+
+/** How long a server made or joined may take to name its server ID before it goes without one. */
+const DESTINATION_WAIT_MS = 10_000;
+
+/** How long a switch the rail asked for may take to open before it counts as refused. */
+const SWITCH_WAIT_MS = 10_000;
 
 /** A failure older than this was not just met; opening an old conversation is not news. */
 const FAILURE_FRESH_MS = 5 * 60_000;
@@ -1033,9 +1076,10 @@ function analyticsStateMark(enabled: boolean): void {
 }
 
 /**
- * Analytics for a run started with `DO_NOT_TRACK`: no client, no observer, no
- * storage but the Settings switch, which still shows and keeps the person's
- * own choice for later runs. Every wrapped store is handed back unwrapped.
+ * Analytics for a run started with `DO_NOT_TRACK`, or a window on a Happy
+ * Cloud server's own origin: no client, no observer, no storage but the
+ * Settings switch, which still shows and keeps the person's own choice for
+ * later runs. Every wrapped store is handed back unwrapped.
  */
 function desktopAnalyticsDormant(preference: UsageAnalyticsStore): DesktopAnalytics {
     analyticsStateMark(false);
@@ -1059,7 +1103,7 @@ function desktopAnalyticsDormant(preference: UsageAnalyticsStore): DesktopAnalyt
             viewerSource: () => undefined,
         }),
         cloudConnectReport: () => undefined,
-        cloudInviteJoined: () => undefined,
+        cloudInviteReport: () => undefined,
         signInEnded: () => undefined,
         wayChosen: () => undefined,
         accountSelected: () => undefined,
@@ -1081,15 +1125,35 @@ export function desktopAnalyticsCreate(options: {
     readonly system?: DesktopSystem;
     /** The shell was started with `DO_NOT_TRACK`; off for this window's whole life. */
     readonly doNotTrack?: boolean;
+    /**
+     * The window is served from a Happy Cloud server's own hostname. The
+     * browser names that origin to PostHog on every cross-origin request, and
+     * the origin names the server, so this window sends nothing.
+     */
+    readonly tenantOrigin?: boolean;
     /** The start page: while it shows, no account is on screen. */
     readonly welcome?: Pick<WelcomeStore, "get">;
     /** Replaces the PostHog client, for tests. */
     readonly client?: AnalyticsClient;
 }): DesktopAnalytics {
     const preference = usageAnalyticsStoreCreate(usageAnalyticsPersistence());
-    if (options.doNotTrack === true) return desktopAnalyticsDormant(preference);
+    if (options.doNotTrack === true || options.tenantOrigin === true)
+        return desktopAnalyticsDormant(preference);
     for (const key of OBSOLETE_KEYS) storageRemove(key);
-    const reporting = (): boolean => preference.get().usageAnalyticsEnabled;
+    /**
+     * Turning analytics off deletes the install ID. Until storage is seen
+     * without it, nothing is sent, even once analytics is on again: the old
+     * ID could still come back on the next start.
+     */
+    let installationDeleted = true;
+    const installationDelete = (): boolean => {
+        installationDeleted = installIdDelete();
+        return installationDeleted;
+    };
+    // An opt-out a previous run could not finish deleting is finished now.
+    if (!preference.get().usageAnalyticsEnabled) installationDelete();
+    const reporting = (): boolean =>
+        preference.get().usageAnalyticsEnabled && (installationDeleted || installationDelete());
     /**
      * This installation's id, read or made only right before a request that
      * may go. Turning analytics off deletes it, and the next one is new.
@@ -1121,10 +1185,10 @@ export function desktopAnalyticsCreate(options: {
     const offResets = new Set<() => void>();
     const preferenceChanged = (): void => {
         analyticsStateMark(reporting());
-        if (reporting()) return;
+        if (preference.get().usageAnalyticsEnabled) return;
         installation = undefined;
         installationRenew = true;
-        storageRemove(INSTALL_ID_KEY);
+        installationDelete();
         for (const reset of offResets) reset();
     };
     const preferenceUnsubscribe = preference.subscribe(preferenceChanged);
@@ -1132,35 +1196,52 @@ export function desktopAnalyticsCreate(options: {
     const os = desktopOs();
 
     /**
-     * Who the reader is on each Happy Cloud server, read once while analytics
-     * is on and kept in memory: its reader, and the read in flight.
+     * Who the reader is on each Happy Cloud server, read once per session
+     * while analytics is on and kept in memory. Each connection's session
+     * hands in its own source; a read answers only for the source that asked,
+     * in the consent it was asked under, so an old session's answer never
+     * stands for the next reader, nor one asked before analytics was turned
+     * off and on again.
      */
+    interface ViewerSource {
+        readonly read: () => Promise<HappyAgentCloudViewer>;
+        reading?: boolean;
+        /** When a read failed; it is asked again only a while later. */
+        failedAt?: number;
+    }
     const viewers = new Map<string, HappyAgentCloudViewer>();
-    const viewerSources = new Map<string, () => Promise<HappyAgentCloudViewer>>();
-    const viewerReading = new Set<string>();
-    /** When a read failed; it is asked again only a while later. */
-    const viewerFailed = new Map<string, number>();
+    const viewerSources = new Map<string, ViewerSource>();
+    /** Turning analytics off starts a new one; a read from an earlier one is dropped. */
+    let consentGeneration = 0;
     offResets.add(() => {
+        consentGeneration += 1;
         viewers.clear();
-        viewerFailed.clear();
+        for (const source of viewerSources.values()) {
+            source.reading = false;
+            delete source.failedAt;
+        }
     });
     const viewerRead = (happyAgentId: string): void => {
-        const read = viewerSources.get(happyAgentId);
-        if (!read || !reporting() || viewerReading.has(happyAgentId)) return;
-        const failedAt = viewerFailed.get(happyAgentId);
-        if (failedAt !== undefined && Date.now() - failedAt < VIEWER_RETRY_MS) return;
-        viewerReading.add(happyAgentId);
-        void read()
-            .then(
-                (viewer) => {
-                    viewerFailed.delete(happyAgentId);
-                    if (reporting()) viewers.set(happyAgentId, viewer);
-                },
-                () => {
-                    viewerFailed.set(happyAgentId, Date.now());
-                },
-            )
-            .finally(() => viewerReading.delete(happyAgentId));
+        const source = viewerSources.get(happyAgentId);
+        if (!source || !reporting() || source.reading) return;
+        if (source.failedAt !== undefined && Date.now() - source.failedAt < VIEWER_RETRY_MS) return;
+        source.reading = true;
+        const generation = consentGeneration;
+        const current = (): boolean =>
+            viewerSources.get(happyAgentId) === source && consentGeneration === generation;
+        void source.read().then(
+            (viewer) => {
+                if (!current()) return;
+                source.reading = false;
+                delete source.failedAt;
+                if (reporting()) viewers.set(happyAgentId, viewer);
+            },
+            () => {
+                if (!current()) return;
+                source.reading = false;
+                source.failedAt = Date.now();
+            },
+        );
     };
     /** Reads who the reader is on every connected Happy Cloud server not read yet. */
     const viewersRead = (): void => {
@@ -1175,7 +1256,8 @@ export function desktopAnalyticsCreate(options: {
      * operating system yet, so a remote one is unknown rather than guessed;
      * the local one is this machine.
      */
-    const common = (happyAgentId: string | undefined): AnalyticsCommonProperties => {
+    const common = (subject: AnalyticsSubject): AnalyticsCommonProperties => {
+        const happyAgentId = typeof subject === "string" ? subject : undefined;
         const entry =
             happyAgentId === undefined
                 ? undefined
@@ -1183,10 +1265,17 @@ export function desktopAnalyticsCreate(options: {
         const local = happyAgentId === LOCAL_HAPPY_AGENT_ID;
         return {
             ...analyticsAccountProperties(
-                desktopAnalyticsAccountOf(
-                    entry,
-                    happyAgentId === undefined ? undefined : viewers.get(happyAgentId),
-                ),
+                subject === HAPPY_CLOUD_SERVERLESS
+                    ? {
+                          kind: "happy_cloud",
+                          serverId: undefined,
+                          userId: undefined,
+                          owner: undefined,
+                      }
+                    : desktopAnalyticsAccountOf(
+                          entry,
+                          happyAgentId === undefined ? undefined : viewers.get(happyAgentId),
+                      ),
             ),
             client: "desktop",
             device_class: "desktop",
@@ -1204,12 +1293,12 @@ export function desktopAnalyticsCreate(options: {
         };
     };
     const track = <E extends AnalyticsEventName>(
-        /** The account it happened in; undefined is none. */
-        happyAgentId: string | undefined,
+        /** The account it happened in. */
+        subject: AnalyticsSubject,
         event: E,
         properties: AnalyticsEvents[E],
         trackOptions?: AnalyticsTrackOptions,
-    ): void => client.track(event, { ...common(happyAgentId), ...properties }, trackOptions);
+    ): void => client.track(event, { ...common(subject), ...properties }, trackOptions);
 
     // What must still be said when the window goes away, each sent at once by
     // beacon because nothing queued after this moment would leave.
@@ -1341,35 +1430,56 @@ export function desktopAnalyticsCreate(options: {
             undefined,
         ).kind;
 
-    /** One walk through a Happy Cloud server's setup in this window, in memory only. */
+    /**
+     * One walk through a Happy Cloud server's setup on this device, in memory
+     * only (the catalog's `definitions.walk`): it begins when this window
+     * shows the connection a gate, and ends with `onboarding_completed`, the
+     * connection going, or analytics being turned off.
+     */
     interface CloudWalk {
-        /** The gate on screen, since when, and as it stood then. */
-        shown?: { readonly gate: HappyAgentOnboardingGate; readonly at: number };
-        /** The gate the person pressed Continue on, until it is left. */
-        continued?: string;
-        /** The gate on screen is being left by Back: not finished. */
-        leaving?: boolean;
-        /** When the walk's first gate came on screen here. */
+        /** When the walk's first gate came on screen here; undefined until it begins. */
         startedAt?: number;
+        /** The gate on screen, and whether it was blocked when last seen. */
+        shown?: { gate: HappyAgentOnboardingGate; blocked: boolean };
+        /** Each gate's latest arrival on screen. */
+        arrivals: Map<string, number>;
+        /** Gates finished before the walk began, and those completed since. */
+        settled: Set<string>;
+        /** An organization gate was on screen during the walk. */
+        organization: boolean;
+        /** The providers signed in on the inference gate as the walk began. */
+        providersBefore: ReadonlySet<string>;
         flow?: HappyAgentOnboardingFlow;
         /** The invites the flow had made when last seen. */
         invites?: { readonly sent: ReadonlySet<string>; readonly link?: string };
         /** Rechecks the gate on screen, while the setup is subscribed. */
         check?: () => void;
     }
+    const walkReset = (walk: CloudWalk): void => {
+        delete walk.startedAt;
+        delete walk.shown;
+        walk.arrivals = new Map();
+        walk.settled = new Set();
+        walk.organization = false;
+        walk.providersBefore = new Set();
+    };
     const walks = new Map<string, CloudWalk>();
     offResets.add(() => {
         for (const walk of walks.values()) {
-            delete walk.shown;
-            delete walk.continued;
-            delete walk.startedAt;
+            walkReset(walk);
+            delete walk.flow;
             delete walk.invites;
         }
     });
     const walkOf = (happyAgentId: string): CloudWalk => {
         let walk = walks.get(happyAgentId);
         if (!walk) {
-            walk = {};
+            walk = {
+                arrivals: new Map(),
+                settled: new Set(),
+                organization: false,
+                providersBefore: new Set(),
+            };
             walks.set(happyAgentId, walk);
         }
         return walk;
@@ -1377,9 +1487,13 @@ export function desktopAnalyticsCreate(options: {
     /** Whether a server's setup gate covers the window for this account. */
     const gateCovers = (happyAgentId: string): boolean =>
         walks.get(happyAgentId)?.shown !== undefined;
-    /** Rechecks every walk, as the account on screen changes. */
+    /** Rechecks every walk as the account on screen changes; a connection gone ends its walk. */
     const walksCheck = (): void => {
-        for (const walk of walks.values()) walk.check?.();
+        const ids = new Set(options.happyAgents.get().happyAgents.map((item) => item.id));
+        for (const [id, walk] of walks) {
+            if (!ids.has(id)) walkReset(walk);
+            walk.check?.();
+        }
     };
     const cloudObserveOf = (happyAgentId: string): HappyAgentCloudObserve => {
         const invitesObserve = (walk: CloudWalk, snapshot: HappyAgentOnboardingSnapshot): void => {
@@ -1402,6 +1516,12 @@ export function desktopAnalyticsCreate(options: {
                     surface: "onboarding",
                 });
         };
+        /**
+         * The catalog's three gate states, each kept apart: viewed once per
+         * arrival, blocked on each turn from passable to blocked while shown,
+         * and completed once per walk when the server takes a gate that was
+         * not finished as the walk began.
+         */
         const gateObserve = (walk: CloudWalk, snapshot: HappyAgentOnboardingSnapshot): void => {
             const flow = snapshot.flow;
             if (flow) walk.flow = flow;
@@ -1411,57 +1531,70 @@ export function desktopAnalyticsCreate(options: {
                 activeId() === happyAgentId
                     ? flow.current
                     : undefined;
-            const left = walk.shown;
-            if (gate?.id === left?.gate.id) return;
             const now = Date.now();
-            const after = left && flow?.gates.find((entry) => entry.id === left.gate.id);
-            const outcome = after?.status;
-            // Finished: Continue was pressed on it, or the server finished it
-            // while it was on screen, and the server says so.
-            if (
-                left &&
-                after &&
-                !walk.leaving &&
-                (outcome === "done" || outcome === "skipped") &&
-                (walk.continued === left.gate.id || left.gate.status !== outcome)
-            ) {
-                // The inference gate's provider: the one signed in on it here.
-                const before = left.gate.kind === "inference" ? left.gate.signedIn : [];
-                const connected =
-                    outcome === "done" && after.kind === "inference"
-                        ? (after.signedIn.find((id) => !before.includes(id)) ?? after.signedIn[0])
-                        : undefined;
-                const providerKind = analyticsProviderKind(connected);
-                track(happyAgentId, "onboarding_gate_completed", {
-                    gate: ONBOARDING_GATES[left.gate.kind],
-                    part: gatePart(left.gate),
-                    outcome,
-                    duration: analyticsDuration(now - left.at),
-                    ...(providerKind ? { provider_kind: providerKind } : {}),
-                });
-                // A first profile save makes the reader's user on the server.
-                if (left.gate.kind === "profile") {
-                    viewers.delete(happyAgentId);
-                    viewerRead(happyAgentId);
+            if (gate && flow && walk.startedAt === undefined) {
+                walk.startedAt = now;
+                walk.settled = new Set(
+                    flow.gates
+                        .filter((entry) => entry.status === "done" || entry.status === "skipped")
+                        .map((entry) => entry.id),
+                );
+                const inference = flow.gates.find((entry) => entry.kind === "inference");
+                walk.providersBefore = new Set(
+                    inference?.kind === "inference" ? inference.signedIn : [],
+                );
+            }
+            if (walk.startedAt !== undefined && flow)
+                for (const entry of flow.gates) {
+                    const outcome = entry.status;
+                    if ((outcome !== "done" && outcome !== "skipped") || walk.settled.has(entry.id))
+                        continue;
+                    walk.settled.add(entry.id);
+                    const arrived = walk.arrivals.get(entry.id);
+                    // Finished somewhere this device never showed it.
+                    if (arrived === undefined) continue;
+                    // The inference gate's provider: one signed in during the walk.
+                    const connected =
+                        outcome === "done" && entry.kind === "inference"
+                            ? entry.signedIn.find((id) => !walk.providersBefore.has(id))
+                            : undefined;
+                    const providerKind = analyticsProviderKind(connected);
+                    track(happyAgentId, "onboarding_gate_completed", {
+                        gate: ONBOARDING_GATES[entry.kind],
+                        part: gatePart(entry),
+                        outcome,
+                        duration: analyticsDuration(now - arrived),
+                        ...(providerKind ? { provider_kind: providerKind } : {}),
+                    });
+                    // A first profile save makes the reader's user on the server.
+                    if (entry.kind === "profile") {
+                        viewers.delete(happyAgentId);
+                        viewerRead(happyAgentId);
+                    }
+                }
+            if (gate?.id !== walk.shown?.gate.id) {
+                walk.shown = gate ? { gate, blocked: false } : undefined;
+                if (gate) {
+                    walk.arrivals.set(gate.id, now);
+                    if (gate.scope === "server") walk.organization = true;
+                    track(happyAgentId, "onboarding_gate_viewed", {
+                        gate: ONBOARDING_GATES[gate.kind],
+                        part: gatePart(gate),
+                        requirement: gate.requirement,
+                    });
                 }
             }
-            walk.continued = undefined;
-            walk.leaving = false;
-            walk.shown = gate ? { gate, at: now } : undefined;
-            if (gate) {
-                walk.startedAt ??= now;
-                const kind = ONBOARDING_GATES[gate.kind];
-                track(happyAgentId, "onboarding_gate_viewed", {
-                    gate: kind,
-                    part: gatePart(gate),
-                    requirement: gate.requirement,
-                });
+            const shown = walk.shown;
+            if (gate && shown) {
+                // The same gate in a new state is not a new arrival.
+                shown.gate = gate;
                 const stance = happyAgentOnboardingGateStance(gate);
-                if (stance !== "act")
+                if (stance !== "act" && !shown.blocked)
                     track(happyAgentId, "onboarding_gate_blocked", {
-                        gate: kind,
+                        gate: ONBOARDING_GATES[gate.kind],
                         reason: GATE_BLOCKS[stance],
                     });
+                shown.blocked = stance !== "act";
             }
             screenCheck();
         };
@@ -1494,33 +1627,24 @@ export function desktopAnalyticsCreate(options: {
                             if (subscribers === 0 && walk.check === observe) delete walk.check;
                         };
                     },
-                    gateContinue(gateId) {
-                        walk.continued = gateId;
-                        store.gateContinue(gateId);
-                    },
-                    gateBack() {
-                        walk.leaving = true;
-                        store.gateBack();
-                    },
                 };
             },
-            onboardingCompleted({ landing }) {
+            onboardingCompleted({ landing, first }) {
                 if (!reporting()) return;
                 const walk = walkOf(happyAgentId);
-                const sequence = new Set(walk.flow?.sequence ?? []);
+                // A completion ends a walk this device showed, or the
+                // reader's onboarding even with no gate shown here; one a
+                // finished reader sends again on a start is neither.
+                if (walk.startedAt === undefined && !first) return;
                 track(happyAgentId, "onboarding_completed", {
-                    part: walk.flow?.gates.some(
-                        (gate) => gate.scope === "server" && sequence.has(gate.id),
-                    )
-                        ? "organization"
-                        : "person",
-                    // The conversation the server lands the reader in is its Chief of Staff.
+                    part: walk.organization ? "organization" : "person",
+                    // Read from the answer alone: the reader's own Chief of Staff, or home.
                     lands_on: landing ? "chief_of_staff" : "home",
                     ...(walk.startedAt === undefined
                         ? {}
                         : { duration: analyticsDuration(Date.now() - walk.startedAt) }),
                 });
-                delete walk.startedAt;
+                walkReset(walk);
                 viewers.delete(happyAgentId);
                 viewerRead(happyAgentId);
             },
@@ -1550,7 +1674,7 @@ export function desktopAnalyticsCreate(options: {
                 };
             },
             viewerSource(read) {
-                viewerSources.set(happyAgentId, read);
+                viewerSources.set(happyAgentId, { read });
                 viewers.delete(happyAgentId);
                 viewersRead();
             },
@@ -1562,7 +1686,85 @@ export function desktopAnalyticsCreate(options: {
 
     /** What follows which screen is on top, once `screensFollow` starts it. */
     let screenCheck = (): void => undefined;
+    /**
+     * Events about a server made or joined, each waiting for its connection's
+     * server ID; after `DESTINATION_WAIT_MS`, or as the window goes, one
+     * still unknown goes as Happy Cloud with no server.
+     */
+    interface DestinationPending {
+        readonly connectionId: string;
+        readonly send: (subject: AnalyticsSubject, trackOptions?: AnalyticsTrackOptions) => void;
+        readonly timer: ReturnType<typeof setTimeout>;
+    }
+    const destinations = new Set<DestinationPending>();
+    const destinationSend = (
+        pending: DestinationPending,
+        subject: AnalyticsSubject,
+        trackOptions?: AnalyticsTrackOptions,
+    ): void => {
+        destinations.delete(pending);
+        clearTimeout(pending.timer);
+        pending.send(subject, trackOptions);
+    };
+    /** Whether a connection's server ID is read, so its events can name it. */
+    const destinationKnown = (connectionId: string): boolean =>
+        analyticsAccountProperties(
+            desktopAnalyticsAccountOf(
+                options.happyAgents.get().happyAgents.find((item) => item.id === connectionId),
+                undefined,
+            ),
+        ).connection_hash !== null;
+    const destinationsCheck = (): void => {
+        for (const pending of destinations)
+            if (destinationKnown(pending.connectionId))
+                destinationSend(pending, pending.connectionId);
+    };
+    const destinationAwait = (connectionId: string, send: DestinationPending["send"]): void => {
+        if (!reporting()) return;
+        const pending: DestinationPending = {
+            connectionId,
+            send,
+            timer: setTimeout(
+                () => destinationSend(pending, HAPPY_CLOUD_SERVERLESS),
+                DESTINATION_WAIT_MS,
+            ),
+        };
+        destinations.add(pending);
+        destinationsCheck();
+    };
+    closers.add(() => {
+        for (const pending of destinations)
+            destinationSend(pending, HAPPY_CLOUD_SERVERLESS, { beacon: true });
+    });
+    offResets.add(() => {
+        for (const pending of destinations) clearTimeout(pending.timer);
+        destinations.clear();
+        switchAsked = undefined;
+    });
+
+    /** An account the rail asked to open, until the directory says it did. */
+    let switchAsked:
+        | { readonly from: string | undefined; readonly to: string; readonly at: number }
+        | undefined;
+    /** Says a switch once the account asked for is the one on screen; a refused one expires. */
+    const switchCheck = (): void => {
+        const asked = switchAsked;
+        if (!asked) return;
+        if (Date.now() - asked.at > SWITCH_WAIT_MS) {
+            switchAsked = undefined;
+            return;
+        }
+        if (onScreenId() !== asked.to) return;
+        switchAsked = undefined;
+        // The event is the account switched to's.
+        track(asked.to, "account_switched", {
+            from_kind: accountKindOf(asked.from),
+            to_kind: accountKindOf(asked.to),
+        });
+    };
     const directoryChanged = (): void => {
+        switchCheck();
+        destinationsCheck();
         connectionCheck();
         conversationFollow();
         viewersRead();
@@ -1907,53 +2109,85 @@ export function desktopAnalyticsCreate(options: {
         cloudConnectReport(report) {
             switch (report.kind) {
                 case "signInCompleted":
-                    // The account is no server's; the one behind the screen, if any, is on screen.
-                    track(
-                        report.surface === "first_launch" ? undefined : onScreenId(),
-                        "sign_in_completed",
-                        {
-                            method: "happy_cloud",
-                            is_new_account: report.newAccount,
-                            surface: report.surface,
-                        },
-                    );
+                    // The Happy Cloud account's own, which is no server's.
+                    track(HAPPY_CLOUD_SERVERLESS, "sign_in_completed", {
+                        method: "happy_cloud",
+                        ...(report.newAccount === undefined
+                            ? {}
+                            : { is_new_account: report.newAccount }),
+                        surface: report.surface,
+                    });
                     return;
                 case "signInFailed": {
                     const code = desktopSignInErrorCode(report.code);
                     if (code)
-                        track(onScreenId(), "sign_in_failed", {
+                        track(HAPPY_CLOUD_SERVERLESS, "sign_in_failed", {
                             method: "happy_cloud",
                             error_code: code,
                         });
                     return;
                 }
-                case "serverCreated":
-                    track(onScreenId(), "cloud_server_created", {
-                        ...(report.result.ok
-                            ? { result: "ok" }
-                            : {
-                                  result: "failed",
-                                  error_code: createErrorCode(report.result.code),
-                              }),
-                        duration: analyticsDuration(report.durationMs),
-                    });
+                case "serverCreated": {
+                    const duration = analyticsDuration(report.durationMs);
+                    if (!report.result.ok) {
+                        track(HAPPY_CLOUD_SERVERLESS, "cloud_server_created", {
+                            result: "failed",
+                            error_code: createErrorCode(report.result.code),
+                            duration,
+                        });
+                        return;
+                    }
+                    destinationAwait(report.result.connectionId, (subject, trackOptions) =>
+                        track(
+                            subject,
+                            "cloud_server_created",
+                            { result: "ok", duration },
+                            trackOptions,
+                        ),
+                    );
                     return;
+                }
                 case "serverJoined":
-                    track(onScreenId(), "cloud_server_joined", { via: "sign_in" });
+                    destinationAwait(report.connectionId, (subject, trackOptions) =>
+                        track(subject, "cloud_server_joined", { via: "sign_in" }, trackOptions),
+                    );
                     return;
             }
         },
-        cloudInviteJoined() {
-            track(onScreenId(), "cloud_server_joined", { via: "invite_link" });
+        cloudInviteReport(report) {
+            switch (report.kind) {
+                case "signInCompleted":
+                    // The flow listed no servers, so whether the account is new is not known.
+                    track(HAPPY_CLOUD_SERVERLESS, "sign_in_completed", {
+                        method: "happy_cloud",
+                        surface: onScreenId() === undefined ? "first_launch" : "add_account",
+                    });
+                    return;
+                case "signInFailed": {
+                    const code = desktopSignInErrorCode(report.code);
+                    if (code)
+                        track(HAPPY_CLOUD_SERVERLESS, "sign_in_failed", {
+                            method: "happy_cloud",
+                            error_code: code,
+                        });
+                    return;
+                }
+                case "joined":
+                    destinationAwait(report.connectionId, (subject, trackOptions) =>
+                        track(subject, "cloud_server_joined", { via: "invite_link" }, trackOptions),
+                    );
+                    return;
+            }
         },
         signInEnded(happyAgentId, result) {
             // Only a team server's: a Happy Cloud server's sign-in is the account's.
             if (accountKindOf(happyAgentId) !== "team_server") return;
             if (result.ok) {
+                // Signing in again to a server this app already lists; whether
+                // the person has a profile there is not read, so is_new_account
+                // is left out.
                 track(happyAgentId, "sign_in_completed", {
                     method: "team_server",
-                    // Signing in again to a server this app already lists.
-                    is_new_account: false,
                     surface: "sign_in_again",
                 });
                 return;
@@ -1969,11 +2203,7 @@ export function desktopAnalyticsCreate(options: {
         accountSelected(happyAgentId) {
             const from = onScreenId();
             if (from === happyAgentId) return;
-            // The event is the account switched to's.
-            track(happyAgentId, "account_switched", {
-                from_kind: accountKindOf(from),
-                to_kind: accountKindOf(happyAgentId),
-            });
+            switchAsked = { from, to: happyAgentId, at: Date.now() };
         },
         screensFollow(source) {
             screensStop();

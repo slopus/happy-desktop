@@ -1,6 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { analyticsRuleOf } from "./analyticsCatalog";
-import { ANALYTICS_ENVELOPE_PROPERTY_NAMES, analyticsClientCreate } from "./analyticsClient";
+import {
+    ANALYTICS_ENVELOPE_PROPERTY_NAMES,
+    analyticsClientCreate,
+    analyticsEnvelope,
+} from "./analyticsClient";
 
 const INSTALL_ID = "00000000-0000-4000-8000-000000000000";
 
@@ -14,6 +18,13 @@ const appOpened = {
     client: "desktop",
     device_class: "desktop",
     app_version: "1.2.3",
+    flavor: "standard",
+    os: "mac",
+    os_version: "15.6",
+    arch: "arm64",
+    agent_os: null,
+    agent_location: null,
+    happy_agent_version: null,
     is_cold_start: true,
     happy_identity: null,
     account_kind: "none",
@@ -115,4 +126,67 @@ it("sends nothing to a host override that is neither https nor http on this mach
         }).track("app_opened", appOpened);
 
     expect(fetch).not.toHaveBeenCalled();
+});
+
+it("sends no event that misses a required property or whose identity is not one account's", () => {
+    const envelope = {
+        distinctId: INSTALL_ID,
+        insertId: "11111111-1111-4111-8111-111111111111",
+        timestamp: "2026-12-04T00:00:00.000Z",
+    };
+    const valid = appOpened as Record<string, unknown>;
+    const hash = "5557bc1b55d86ecf107cc178cc656c3d";
+    expect(analyticsEnvelope("app_opened", valid, envelope)).toBeDefined();
+    expect(
+        analyticsEnvelope(
+            "app_opened",
+            {
+                ...valid,
+                happy_identity: hash,
+                account_kind: "my_computer",
+                connection_hash: "ae1a514e954a010911c973b46fc98173",
+            },
+            envelope,
+        ),
+    ).toBeDefined();
+    const { happy_identity: _identity, ...noIdentity } = valid;
+    const { account_kind: _kind, ...noKind } = valid;
+    const { member_role: _role, ...noRole } = valid;
+    const { is_cold_start: _cold, ...noOwnProperty } = valid;
+    const malformed: readonly (readonly [string, Record<string, unknown>])[] = [
+        ["no happy_identity", noIdentity],
+        ["no account_kind", noKind],
+        ["no member_role", noRole],
+        ["no is_cold_start", noOwnProperty],
+        ["an identity that is no hash", { ...valid, happy_identity: "alice@example.com" }],
+        [
+            "an uppercase hash",
+            { ...valid, account_kind: "my_computer", happy_identity: hash.toUpperCase() },
+        ],
+        ["an unknown kind", { ...valid, account_kind: "happy_relay" }],
+        ["a hash on no account", { ...valid, happy_identity: hash }],
+        ["a server hash on no account", { ...valid, connection_hash: hash }],
+        ["a role on no account", { ...valid, member_role: "owner" }],
+        ["a role on a computer", { ...valid, account_kind: "my_computer", member_role: "owner" }],
+        [
+            "another UUID as identity",
+            { ...valid, happy_identity: "22222222-2222-4222-8222-222222222222" },
+        ],
+        [
+            "a malformed connection hash",
+            { ...valid, account_kind: "my_computer", connection_hash: "abc" },
+        ],
+    ];
+    for (const [name, properties] of malformed)
+        expect(analyticsEnvelope("app_opened", properties, envelope), name).toBeUndefined();
+    for (const distinctId of [
+        "",
+        "install",
+        "ABCDEF00-0000-4000-8000-000000000000",
+        `${INSTALL_ID} `,
+    ])
+        expect(
+            analyticsEnvelope("app_opened", valid, { ...envelope, distinctId }),
+            distinctId,
+        ).toBeUndefined();
 });
