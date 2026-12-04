@@ -1565,10 +1565,11 @@ export const messageCheck = (() => {
             (value["senderAgentId"] !== undefined
                 ? typeof value["senderAgentId"] === "string"
                 : true) &&
+            (value["senderAgentTextShort"] !== undefined
+                ? typeof value["senderAgentTextShort"] === "string"
+                : true) &&
             (value["senderAgentExplanation"] !== undefined
-                ? typeof value["senderAgentExplanation"] === "string" &&
-                  value["senderAgentExplanation"].length <= 120 &&
-                  value["senderAgentExplanation"].length >= 1
+                ? typeof value["senderAgentExplanation"] === "string"
                 : true) &&
             (value["userId"] !== undefined
                 ? typeof value["userId"] === "string" &&

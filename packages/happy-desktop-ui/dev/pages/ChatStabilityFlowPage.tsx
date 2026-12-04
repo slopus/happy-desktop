@@ -91,7 +91,7 @@ function turnStatus(id: string, durationMs: number): ConversationEntry {
     return { kind: "turnStatus", id, sequence: id, status: "complete", durationMs };
 }
 
-function subagentMessage(id: string, explanation: string, text: string): ConversationEntry {
+function subagentMessage(id: string, textShort: string, text: string): ConversationEntry {
     return {
         kind: "agentActivity",
         id,
@@ -100,7 +100,7 @@ function subagentMessage(id: string, explanation: string, text: string): Convers
             kind: "agentMessage",
             agentId: "subagent-investigate",
             agentName: "Investigate failing CSV tests",
-            explanation,
+            textShort,
             text,
         },
     };

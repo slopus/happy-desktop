@@ -445,7 +445,7 @@ export function AgentActivityRowPage() {
                             agentId: "v2eibi1k9zgwde56wwuhrbku",
                             agentName: "Retry policy rewrite",
                             agentFace: { kind: "placeholder", seed: "v2eibi1k9zgwde56wwuhrbku" },
-                            explanation: "Pipeline Ship v3 succeeded",
+                            textShort: "Pipeline Ship v3 succeeded",
                             self: true,
                             text: 'Pipeline Ship (run run_ship_21) succeeded.\n\nResult: {"announce": {"posted": true}}',
                         }}
@@ -484,7 +484,7 @@ export function AgentActivityRowPage() {
                             agentId: DELEGATION_CHILD,
                             agentName: "Header & sidebar UI redesign",
                             agentFace: { kind: "placeholder", seed: DELEGATION_CHILD },
-                            explanation:
+                            textShort:
                                 "Should the feed group messages by sender, or list them one by one?",
                             text: "Before I build the activity list: should messages from the same sender be grouped under one header, or listed one by one? Grouping saves space but hides the order between senders.",
                         }}
@@ -498,7 +498,7 @@ export function AgentActivityRowPage() {
                             agentId: DELEGATION_CHILD,
                             agentName: "Header & sidebar UI redesign",
                             agentFace: { kind: "placeholder", seed: DELEGATION_CHILD },
-                            explanation:
+                            textShort:
                                 "The header and sidebar are redesigned on happy/ui-header; typecheck and build pass. Two follow-ups are open.",
                             text: DELEGATION_REPORT,
                         }}
@@ -523,7 +523,7 @@ export function AgentActivityRowPage() {
                             agentId: DELEGATION_PARENT,
                             agentName: "Happy",
                             agentFace: { kind: "placeholder", seed: DELEGATION_PARENT },
-                            explanation: DELEGATION_STEPS,
+                            textShort: DELEGATION_STEPS,
                             text: DELEGATION_BRIEF,
                         }}
                         references={DELEGATION_REFERENCES}
@@ -559,7 +559,7 @@ export function AgentActivityRowPage() {
                             agentId: DELEGATION_PARENT,
                             agentName: "Happy",
                             agentFace: { kind: "placeholder", seed: DELEGATION_PARENT },
-                            explanation: "Group by sender, newest first.",
+                            textShort: "Group by sender, newest first.",
                             text: "Yes, group by sender and keep the newest first. Collapse a group after five messages.",
                         }}
                         references={DELEGATION_REFERENCES}

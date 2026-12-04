@@ -1825,6 +1825,8 @@ function userMessageFiles(message: Message): readonly UserMessageFile[] {
 /**
  * The sender stamped on a message, placed relative to the agent reading it. A
  * message with no stamp was typed by the owner and has no sending agent at all.
+ * Its short text is the sender's `senderAgentTextShort`, or, from a server
+ * that does not send one, its one-line `senderAgentExplanation`.
  */
 function senderAgentOf(
     message: Message,
@@ -1832,10 +1834,11 @@ function senderAgentOf(
 ): Extract<ChatElement, { kind: "user_message" }>["senderAgent"] {
     const agentId = message.metadata.senderAgentId;
     if (agentId === undefined) return undefined;
-    const explanation = message.metadata.senderAgentExplanation;
+    const textShort =
+        message.metadata.senderAgentTextShort ?? message.metadata.senderAgentExplanation;
     return {
         agentId,
-        ...(explanation === undefined ? {} : { explanation }),
+        ...(textShort === undefined ? {} : { textShort }),
         relation: agentId === reader.agentId ? "self" : "other",
     };
 }
@@ -1914,9 +1917,9 @@ function messageElementsProject(
                     kind: "inbound_agent_message",
                     messageId: message.id,
                     agentId: senderAgent.agentId,
-                    ...(senderAgent.explanation === undefined
+                    ...(senderAgent.textShort === undefined
                         ? {}
-                        : { explanation: senderAgent.explanation }),
+                        : { textShort: senderAgent.textShort }),
                     text: messageText(message),
                 },
             ];

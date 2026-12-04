@@ -201,8 +201,11 @@ export interface UserMessageElement extends BaseChatElement {
         readonly agentId: string;
         /** This agent driving itself, or any other agent, the one managing it included. */
         readonly relation: "self" | "other";
-        /** That agent's one-line account of what the message is, when it gave one. */
-        readonly explanation?: string;
+        /**
+         * The message in far fewer words, by the agent that sent it: up to 4 lines,
+         * shown with the sender line by line. Present when it gave one.
+         */
+        readonly textShort?: string;
     };
 }
 
@@ -220,8 +223,8 @@ export interface InboundAgentMessageElement extends BaseChatElement {
     messageId: string;
     /** The agent that sent it, as Happy Agent identified it. */
     agentId: string;
-    /** The sender's one-line account of what the message is, when it gave one. */
-    explanation?: string;
+    /** The message in far fewer words by its sender, up to 4 lines, when it gave one. */
+    textShort?: string;
     /** The message as it arrived, addressing envelope included. */
     text: string;
 }

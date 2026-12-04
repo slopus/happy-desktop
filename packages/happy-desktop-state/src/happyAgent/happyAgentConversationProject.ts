@@ -667,9 +667,9 @@ function happyAgentConnectGroupProject(
                             kind: "agentMessage",
                             agentId: collaborator.agentId,
                             ...senderOf(input, collaborator.agentId),
-                            ...(collaborator.explanation === undefined
+                            ...(collaborator.textShort === undefined
                                 ? {}
-                                : { explanation: collaborator.explanation }),
+                                : { textShort: collaborator.textShort }),
                             ...(collaborator.relation === "self" ? { self: true } : {}),
                             text: element.text,
                         },
@@ -743,9 +743,9 @@ function happyAgentConnectGroupProject(
                         kind: "agentMessage",
                         agentId: element.agentId,
                         ...sender,
-                        ...(element.explanation === undefined
+                        ...(element.textShort === undefined
                             ? {}
-                            : { explanation: element.explanation }),
+                            : { textShort: element.textShort }),
                         text,
                     },
                 });

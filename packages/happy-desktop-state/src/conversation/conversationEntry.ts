@@ -549,8 +549,8 @@ export type ConversationActivity =
           readonly agentName?: string;
           /** How that agent is pictured wherever else it is listed, when known. */
           readonly agentFace?: ConversationAgentFace;
-          /** The sender's one-line account of what the message is, when it gave one. */
-          readonly explanation?: string;
+          /** The message in far fewer words by its sender, up to 4 lines, when it gave one. */
+          readonly textShort?: string;
           /**
            * The agent sent it to itself: a goal continuation, a message it
            * scheduled for itself, or a result it is owed, such as a pipeline's.
