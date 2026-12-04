@@ -667,8 +667,9 @@ export interface HappyAgentWorkspaceClient {
      * chat store these are not shared or reference-counted: two terminals in the
      * same session are two separate shells, which is the whole point of being able
      * to open more than one. Disposing the handle stops the remote terminal.
+     * Absent where the connection offers no terminals: a Happy Cloud server.
      */
-    terminalOpen(sessionId: HappyAgentSessionId): HappyAgentTerminalHandle;
+    terminalOpen?(sessionId: HappyAgentSessionId): HappyAgentTerminalHandle;
     [Symbol.dispose](): void;
 }
 
@@ -752,9 +753,9 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly feedFilterPersistence?: HappyAgentFeedFilterPersistence;
     /**
      * Builds the driver behind a terminal: the app-layer machinery that owns the
-     * terminal protocol client and the VT emulator. Omitting it leaves terminals
-     * unavailable — they report that instead of failing silently — which is what an
-     * app with no emulator to offer should do.
+     * terminal protocol client and the VT emulator. Omitting it leaves this
+     * connection without terminals, so nothing offers to open one: an app with no
+     * emulator, or a Happy Cloud server, which has none.
      */
     readonly terminalDriverCreate?: TerminalDriverCreate;
     /**
@@ -1104,6 +1105,7 @@ export function happyAgentWorkspaceClientCreate(
         archivedRead();
     };
 
+    const terminalDriverCreate = deps.terminalDriverCreate;
     const workspace: HappyAgentWorkspaceClient = {
         models,
         memory,
@@ -1891,20 +1893,22 @@ export function happyAgentWorkspaceClientCreate(
             binding.restoring = true;
             chatActivate(binding);
         },
-        terminalOpen(sessionId) {
-            if (disposed) throw new Error("The Happy Agent client is disposed.");
-            return happyAgentTerminalOpen(
-                {
-                    client: deps.client,
-                    hostServices: deps.hostServices,
-                    colorScheme: deps.terminalColorScheme(),
-                    ...(deps.terminalDriverCreate
-                        ? { driverCreate: deps.terminalDriverCreate }
-                        : {}),
-                },
-                sessionId,
-            );
-        },
+        ...(terminalDriverCreate
+            ? {
+                  terminalOpen(sessionId: HappyAgentSessionId) {
+                      if (disposed) throw new Error("The Happy Agent client is disposed.");
+                      return happyAgentTerminalOpen(
+                          {
+                              client: deps.client,
+                              hostServices: deps.hostServices,
+                              colorScheme: deps.terminalColorScheme(),
+                              driverCreate: terminalDriverCreate,
+                          },
+                          sessionId,
+                      );
+                  },
+              }
+            : {}),
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;

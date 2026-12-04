@@ -197,6 +197,11 @@ export interface HappyAgentPanelSnapshot {
      * the group's state. Terminals already running are untouched by it.
      */
     readonly terminalRefusal?: string;
+    /**
+     * Present when this connection offers no interactive terminals at all: a
+     * Happy Cloud server has none, so nothing here offers to start one.
+     */
+    readonly terminalUnavailable?: true;
 }
 
 /** What the transient artifact tab is showing. */
@@ -426,8 +431,11 @@ export interface HappyAgentPanelStore {
 }
 
 export interface HappyAgentPanelDeps {
-    /** Opens one terminal in a session; the panel owns the returned lease. */
-    readonly terminalOpen: (sessionId: HappyAgentSessionId) => HappyAgentTerminalHandle;
+    /**
+     * Opens one terminal in a session; the panel owns the returned lease.
+     * Absent where the connection offers no terminals.
+     */
+    readonly terminalOpen?: (sessionId: HappyAgentSessionId) => HappyAgentTerminalHandle;
     /** Reads one conversation for a chat tab; the panel owns the returned lease. */
     readonly chatOpen?: (agentId: HappyAgentSessionId) => HappyAgentPanelChatHandle;
     /**
@@ -598,6 +606,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         open: false,
         tabs: NO_TABS,
         browserTabs: [],
+        ...(deps.terminalOpen ? {} : { terminalUnavailable: true as const }),
     };
 
     const tabProject = (tab: Tab): HappyAgentPanelTabSnapshot | undefined => {
@@ -672,6 +681,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             ...(previewMediaIndex === undefined ? {} : { previewMediaIndex }),
             ...(changeViewPath === undefined ? {} : { changeViewPath }),
             ...(terminalRefusal === undefined ? {} : { terminalRefusal }),
+            ...(deps.terminalOpen ? {} : { terminalUnavailable: true as const }),
         };
     };
 
@@ -701,6 +711,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             next.browserRecent === snapshot.browserRecent &&
             next.artifactView === snapshot.artifactView &&
             next.terminalRefusal === snapshot.terminalRefusal &&
+            next.terminalUnavailable === snapshot.terminalUnavailable &&
             tabsSame &&
             browsersSame
         )
@@ -737,6 +748,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             ...(next.terminalRefusal === undefined
                 ? {}
                 : { terminalRefusal: next.terminalRefusal }),
+            ...(next.terminalUnavailable ? { terminalUnavailable: true as const } : {}),
         };
         for (const listener of listeners) listener();
     };
@@ -797,7 +809,11 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         });
     };
 
-    const terminalTabAdd = (group: HappyAgentGroupId, session: HappyAgentSessionId): void => {
+    const terminalTabAdd = (
+        group: HappyAgentGroupId,
+        session: HappyAgentSessionId,
+        terminalOpen: (sessionId: HappyAgentSessionId) => HappyAgentTerminalHandle,
+    ): void => {
         const id = `tab_${nextTabNumber}` as HappyAgentPanelTabId;
         // Terminals are numbered across the workspace rather than per group so a
         // label never silently means two different shells.
@@ -809,7 +825,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             label,
             groupId: group,
             placement: "panel",
-            terminal: deps.terminalOpen(session),
+            terminal: terminalOpen(session),
         });
         activeByGroup.set(group, id);
         activeViewId = id;
@@ -1281,8 +1297,16 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             recompute();
         },
         terminalAdd(replacing) {
-            if (disposed || !groupId || !conversationId || terminalRefusal !== undefined) return;
-            terminalTabAdd(groupId, conversationId);
+            const terminalOpen = deps.terminalOpen;
+            if (
+                disposed ||
+                !terminalOpen ||
+                !groupId ||
+                !conversationId ||
+                terminalRefusal !== undefined
+            )
+                return;
+            terminalTabAdd(groupId, conversationId, terminalOpen);
             const replaced = tabs.findIndex(
                 (tab) => tab.id === replacing && tab.kind === "browser" && tab.groupId === groupId,
             );

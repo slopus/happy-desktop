@@ -2544,8 +2544,10 @@ export function happyAgentWorkspaceStoreCreate(
         draftUpdatedAt = Math.max(Date.now(), draftUpdatedAt + 1);
         return draftUpdatedAt;
     };
+    // A connection without terminals (a Happy Cloud server) gives the panel none to offer.
+    const terminalOpen = client.terminalOpen;
     const panel: HappyAgentPanelStore = happyAgentPanelStoreCreate({
-        terminalOpen: (sessionId) => client.terminalOpen(sessionId),
+        ...(terminalOpen ? { terminalOpen: (sessionId) => terminalOpen(sessionId) } : {}),
         chatOpen: (agentId) => happyAgentPanelChatOpen(() => client.chat(agentId)),
         memoryRead: (groupId) => client.memory.groupRead(groupId)?.panel,
         memoryWrite: (groupId, memory) => client.memory.groupPanelWrite(groupId, memory),

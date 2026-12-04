@@ -922,6 +922,7 @@ export {
     type BrowserRefusal,
     type BrowserGuestOwner,
     type BrowserStartPage,
+    type BrowserStartTool,
 } from "./BrowserPanel";
 export { WindowCover } from "./WindowOverlay";
 export { SetupCover } from "./SetupCover";

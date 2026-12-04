@@ -114,7 +114,7 @@ export function BrowserPanelPage() {
                 </div>
             </Specimen>
             <Specimen
-                detail="opened on nothing · the address takes the caret · this browser's recent pages"
+                detail="opened on nothing · the address takes the caret · a terminal where the Happy Agent offers one, then this browser's recent pages"
                 label="New tab"
                 number="02"
                 stage="app"
@@ -125,6 +125,14 @@ export function BrowserPanelPage() {
                         initialUrl="about:blank"
                         renderContent={BrowserPreview}
                         start={{
+                            tools: [
+                                {
+                                    id: "terminal",
+                                    icon: "terminal",
+                                    label: "Terminal",
+                                    onSelect: () => undefined,
+                                },
+                            ],
                             recent: [
                                 { url: "http://localhost:5173/", label: "localhost" },
                                 { url: "https://happy.engineering/", label: "Happy" },
