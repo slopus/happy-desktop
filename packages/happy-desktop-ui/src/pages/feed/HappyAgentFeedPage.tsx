@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from "react";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { EmptyState } from "../../EmptyState";
+import type { IconName } from "../../Icon";
 import type { LocalTimeZone } from "../../localTime";
 import { SegmentedControl } from "../../SegmentedControl";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
@@ -148,7 +149,12 @@ function FeedEntryCards(props: {
     list: HappyAgentFeedListState<HappyAgentFeedEntry>;
     now: number;
     zone?: LocalTimeZone;
-    empty: { readonly loading: string; readonly title: string; readonly description: string };
+    empty: {
+        readonly loading: string;
+        readonly title: string;
+        readonly description: string;
+        readonly icon: IconName;
+    };
     loadingTitle: string;
     defaultExpanded?: readonly string[];
     onOpen: (entryId: string) => void;
@@ -173,7 +179,7 @@ function FeedEntryCards(props: {
             empty={
                 <EmptyState
                     description={list.loading ? props.empty.loading : props.empty.description}
-                    icon={list.loading ? "clock" : "feed"}
+                    icon={list.loading ? "clock" : props.empty.icon}
                     size="panel"
                     title={list.loading ? props.loadingTitle : props.empty.title}
                 />
@@ -224,11 +230,13 @@ function FeedActivity(props: HappyAgentFeedPageProps) {
                               loading: "Reading your highlights.",
                               title: "No highlights yet",
                               description:
-                                  "Artifacts with a cover or a summary from the tasks you follow appear here.",
+                                  "Highlights are artifacts with a picture or summary, from tasks you're in. Switch to All to see everything on your team.",
+                              icon: "spark",
                           }
                         : {
                               loading: "Reading what happened on this Happy Agent.",
                               title: "Nothing has happened yet",
+                              icon: "feed",
                               description:
                                   "New tasks, bots, documents, todo lists, and artifacts appear here, with every change to them.",
                           }

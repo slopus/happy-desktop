@@ -413,7 +413,7 @@ export function HappyAgentFeedBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="No posts from the tasks the reader follows yet."
+                detail="No highlights yet: what Highlights are, and that All shows everything on the team. Highlights stays the default."
                 label="Highlights, empty"
                 number="12"
                 screen="12-highlights-empty-1100x760"
