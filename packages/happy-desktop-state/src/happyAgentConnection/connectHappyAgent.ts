@@ -3479,8 +3479,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             case "secret.attached":
             case "secret.detached":
             case "secret.removed":
-            case "terminal.created":
-            case "terminal.updated":
                 return;
         }
     };

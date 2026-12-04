@@ -259,7 +259,6 @@ import {
     type ArtifactLiveRenderer,
     type BrowserContentRenderer,
     type BrowserPanelProps,
-    type BrowserStartTool,
     HtmlPreviewFrame,
     type HtmlPreviewRenderer,
     type LivePerformanceStore,
@@ -8909,24 +8908,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                       },
                                   }
                                 : {})}
-                            {...(props.artifacts && props.chatId
-                                ? {
-                                      onArtifactNew: (replacing: HappyAgentPanelTabId) => {
-                                          const panelStore = props.workspace.panel;
-                                          void props
-                                              .artifacts!.artifactCreate(
-                                                  props.chatId as HappyAgentSessionId,
-                                              )
-                                              .then(
-                                                  (artifactId) => {
-                                                      panelStore.artifactViewOpen(artifactId);
-                                                      panelStore.tabClose(replacing);
-                                                  },
-                                                  () => undefined,
-                                              );
-                                      },
-                                  }
-                                : {})}
                             activity={
                                 conversation.type === "ready" ? conversation.value : undefined
                             }
@@ -12583,8 +12564,6 @@ function HappyAgentPanelBody(props: {
     htmlPreview?: HtmlPreviewRenderer;
     mediaWindow?: MediaWindowOpener;
     canStartBrowser: boolean;
-    /** Turns a new tab into a new artifact, where this Happy Agent keeps them. */
-    onArtifactNew?: (replacing: HappyAgentPanelTabId) => void;
     /**
      * The open workspace's local bridges, where the host can bridge to its
      * machine. Its Happy Agent says whether Devices is offered at all.
@@ -12997,32 +12976,7 @@ function HappyAgentPanelBody(props: {
                             ...(props.browserContent
                                 ? { browserContent: props.browserContent }
                                 : {}),
-                            browserStart: (tabId) => ({
-                                tools: [
-                                    ...(props.canStartBrowser &&
-                                    props.panel.terminalRefusal === undefined
-                                        ? [
-                                              {
-                                                  id: "terminal",
-                                                  icon: "terminal",
-                                                  label: "Terminal",
-                                                  onSelect: () => props.store.terminalAdd(tabId),
-                                              } satisfies BrowserStartTool,
-                                          ]
-                                        : []),
-                                    ...(props.onArtifactNew
-                                        ? [
-                                              {
-                                                  id: "artifact",
-                                                  icon: "package",
-                                                  label: "New artifact",
-                                                  onSelect: () => props.onArtifactNew?.(tabId),
-                                              } satisfies BrowserStartTool,
-                                          ]
-                                        : []),
-                                ],
-                                recent: props.panel.browserRecent,
-                            }),
+                            browserStart: { recent: props.panel.browserRecent },
                             ...(props.happyAgentAvailability === undefined
                                 ? {}
                                 : {
@@ -13364,7 +13318,7 @@ type HappyAgentToolBodyContext = {
     readonly browserContent?: BrowserContentRenderer;
     readonly browserConnectionId: string | null;
     /** What a page that has not been anywhere offers instead of itself. */
-    readonly browserStart?: (tabId: HappyAgentPanelTabId) => BrowserPanelProps["start"];
+    readonly browserStart?: BrowserPanelProps["start"];
     /** Owning Happy Agent availability applied to retained terminal tabs. */
     readonly happyAgentAvailability?: "reconnecting" | "unavailable";
     readonly happyAgentAvailabilityReason?: string;
@@ -13390,7 +13344,7 @@ function happyAgentToolTabBody(
                 onLocationChange={(url) => context.store.browserUpdate(tab.id, { url })}
                 onTitleChange={(title) => context.store.browserUpdate(tab.id, { title })}
                 {...(tab.artifactId === undefined ? {} : { inspectable: true })}
-                {...(context.browserStart ? { start: context.browserStart(tab.id) } : {})}
+                {...(context.browserStart ? { start: context.browserStart } : {})}
                 {...(context.happyAgentAvailability === undefined
                     ? {}
                     : {

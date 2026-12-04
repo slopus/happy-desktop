@@ -673,7 +673,10 @@ export function happyAgentConnectionOpen(input: {
             mutationListeners.add(listener);
             return () => mutationListeners.delete(listener);
         },
-        terminalDriverCreate,
+        // Interactive terminals run on this computer's own Happy Agent and the
+        // remotes it reaches. A Happy Cloud server offers none, so its client is
+        // given no driver and never asks the server to open one.
+        ...(input.happyCloud === true ? {} : { terminalDriverCreate }),
         terminalColorScheme: input.terminalColorScheme,
         ...(input.viewersActivity ? { viewersActivity: input.viewersActivity } : {}),
         // Chromium's own viewer shows a PDF inline when this window has one;

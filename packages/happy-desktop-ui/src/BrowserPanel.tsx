@@ -127,14 +127,6 @@ export interface BrowserGuestOwner {
 /** Native browser-content adapter supplied by the host (Electron in production). */
 export type BrowserContentRenderer = (props: BrowserContentProps) => ReactNode;
 
-/** One thing a new tab can become instead of a page. */
-export interface BrowserStartTool {
-    readonly id: string;
-    readonly icon: IconName;
-    readonly label: string;
-    onSelect(): void;
-}
-
 /** A page this browser visited, offered again on a new tab. */
 export interface BrowserStartPage {
     readonly url: string;
@@ -163,10 +155,9 @@ export interface BrowserPanelProps {
     inspectable?: boolean;
     /**
      * What a tab that has not been anywhere yet shows under its address: the
-     * tools it can become, then the pages this browser visited.
+     * pages this browser visited. With none, the new tab is an empty page.
      */
     start?: {
-        readonly tools: readonly BrowserStartTool[];
         readonly recent: readonly BrowserStartPage[];
     };
 }
@@ -479,12 +470,12 @@ export function BrowserPanel(props: BrowserPanelProps) {
                         title={view.address}
                     />
                 ) : null}
-                {props.start && view.fresh && !view.failure && !props.closed ? (
-                    <BrowserStart
-                        onPageOpen={load}
-                        recent={props.start.recent}
-                        tools={props.start.tools}
-                    />
+                {props.start &&
+                props.start.recent.length > 0 &&
+                view.fresh &&
+                !view.failure &&
+                !props.closed ? (
+                    <BrowserStart onPageOpen={load} recent={props.start.recent} />
                 ) : null}
                 {view.failure && !props.closed
                     ? ((page) => (
@@ -520,47 +511,27 @@ export function BrowserPanel(props: BrowserPanelProps) {
 }
 
 function BrowserStart(props: {
-    tools: readonly BrowserStartTool[];
     recent: readonly BrowserStartPage[];
     onPageOpen: (url: string) => void;
 }) {
     return (
         <nav className="happy-browser-panel__start" data-happy-desktop-ui="browser-start">
             <div className="happy-browser-panel__start-list">
-                {props.tools.map((tool) => (
+                <h3 className="happy-browser-panel__start-heading">Recent</h3>
+                {props.recent.map((page) => (
                     <button
                         className="happy-browser-panel__start-row"
-                        key={tool.id}
-                        onClick={tool.onSelect}
+                        key={page.url}
+                        onClick={() => props.onPageOpen(page.url)}
+                        title={page.url}
                         type="button"
                     >
                         <span className="happy-browser-panel__start-icon">
-                            <Icon name={tool.icon} size={16} />
+                            <Icon name="globe" size={16} />
                         </span>
-                        <span className="happy-browser-panel__start-label">{tool.label}</span>
+                        <span className="happy-browser-panel__start-label">{page.label}</span>
                     </button>
                 ))}
-                {props.recent.length > 0 ? (
-                    <>
-                        <h3 className="happy-browser-panel__start-heading">Recent</h3>
-                        {props.recent.map((page) => (
-                            <button
-                                className="happy-browser-panel__start-row"
-                                key={page.url}
-                                onClick={() => props.onPageOpen(page.url)}
-                                title={page.url}
-                                type="button"
-                            >
-                                <span className="happy-browser-panel__start-icon">
-                                    <Icon name="globe" size={16} />
-                                </span>
-                                <span className="happy-browser-panel__start-label">
-                                    {page.label}
-                                </span>
-                            </button>
-                        ))}
-                    </>
-                ) : null}
             </div>
         </nav>
     );

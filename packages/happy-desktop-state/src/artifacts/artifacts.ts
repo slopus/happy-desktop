@@ -108,11 +108,6 @@ export interface HappyAgentArtifacts {
      */
     creation(): HappyAgentArtifactCreationStore;
     /**
-     * Creates an empty Markdown artifact made in `agentId`'s conversation and
-     * resolves with its id. Rejects with a displayable `UserError`.
-     */
-    artifactCreate(agentId: HappyAgentSessionId): Promise<HappyAgentArtifactId>;
-    /**
      * Reads whether an artifact is a live page, and the address it shows: the
      * numbered version's when `version` names one, else the latest's. Resolves
      * `undefined` for an artifact that is not live, is deleted, or cannot be
@@ -396,21 +391,6 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                 };
             } catch {
                 return undefined;
-            }
-        },
-        async artifactCreate(agentId) {
-            if (disposed) throw new UserError("This Happy Agent is no longer connected.");
-            try {
-                const response = await deps.client.createArtifact({
-                    files: [{ path: "index.md", text: "" }],
-                    mutationId: globalThis.crypto.randomUUID(),
-                    source: { kind: "agent", agentId },
-                    title: "Untitled",
-                    type: "markdown",
-                });
-                return response.artifact.id as HappyAgentArtifactId;
-            } catch (error) {
-                throw happyAgentUserError(error);
             }
         },
         [Symbol.dispose]() {
