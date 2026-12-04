@@ -4,6 +4,7 @@ import {
     happyMessagingUnread,
     type HappyMessagingChannelId,
     type HappyMessagingChannelStore,
+    type HappyMessagingFileDigest,
     type HappyMessagingJoinedChannel,
     type HappyMessagingNotifyLevel,
     type HappyMessagingSnapshot,
@@ -185,6 +186,10 @@ export function HappyMessagingView(props: {
     store: HappyMessagingChannelStore;
     unavailable?: string;
     owner: boolean;
+    mediaSource?: (
+        digest: HappyMessagingFileDigest,
+        variant?: "preview" | "poster",
+    ) => string | undefined;
 }) {
     const { store } = props;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -198,6 +203,11 @@ export function HappyMessagingView(props: {
                 {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
                 onDraftChange={store.draftUpdate}
                 onDraftSubmit={store.draftSubmit}
+                onAttachmentsAdd={store.attachmentAdd}
+                onAttachmentRemove={store.attachmentRemove}
+                onAttachmentRetry={store.attachmentRetry}
+                onAttachmentDownload={store.attachmentDownload}
+                {...(props.mediaSource ? { attachmentMediaSource: props.mediaSource } : {})}
                 onMentionSelect={store.mentionSelect}
                 onOlderLoad={store.olderLoad}
                 onBottomVisibleChange={store.bottomVisibleUpdate}

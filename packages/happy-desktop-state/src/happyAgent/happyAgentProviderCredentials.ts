@@ -302,6 +302,7 @@ export function happyCloudRequestCreate(options: {
                     : { body: body instanceof Blob ? body : JSON.stringify(body) }),
             });
         } catch (error) {
+            signal?.throwIfAborted();
             throw new UserError("Happy couldn't reach the server.", "offline", error);
         }
         // A caller asking for anything but JSON is fetching a file's bytes.

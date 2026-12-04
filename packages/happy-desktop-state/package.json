@@ -23,6 +23,7 @@
         "clean": "rm -rf coverage"
     },
     "dependencies": {
+        "@noble/hashes": "2.2.0",
         "@sinclair/typebox": "^0.34.49",
         "@slopus/happy-agent-client": "0.0.192",
         "picomatch": "4.0.5",

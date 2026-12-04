@@ -298,6 +298,9 @@ importers:
 
   packages/happy-desktop-state:
     dependencies:
+      '@noble/hashes':
+        specifier: 2.2.0
+        version: 2.2.0
       '@sinclair/typebox':
         specifier: ^0.34.49
         version: 0.34.52

@@ -850,6 +850,11 @@ export interface AppHappyAgentSession {
     readonly messagingChannel?: (
         channelId: HappyMessagingChannelId,
     ) => HappyMessagingChannelStore | undefined;
+    readonly messagingMedia?: (
+        channelId: HappyMessagingChannelId,
+        digest: import("happy-desktop-state").HappyMessagingFileDigest,
+        variant?: "preview" | "poster",
+    ) => string | undefined;
     /** One member's profile, on Happy Cloud; absent or undefined elsewhere. */
     readonly userProfile?: (
         userId: string,
@@ -5220,6 +5225,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             key={id}
                             store={store}
                             owner={messaging.owner}
+                            {...(active?.session?.messagingMedia
+                                ? {
+                                      mediaSource: (digest, variant) =>
+                                          active.session?.messagingMedia?.(id, digest, variant),
+                                  }
+                                : {})}
                             {...(active?.status === "connected"
                                 ? {}
                                 : { unavailable: "This server is offline." })}

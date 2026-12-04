@@ -139,6 +139,96 @@ export function messagingMembersRead(value: unknown): readonly HappyMessagingMem
     });
 }
 
+export function messagingDigestValid(
+    value: unknown,
+): value is import("./messagingTypes.js").HappyMessagingFileDigest {
+    return typeof value === "string" && /^sha256:[0-9a-f]{64}$/u.test(value);
+}
+
+function whole(value: unknown): value is number {
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function dimensions(value: Fields): { width: number; height: number } | undefined {
+    const { width, height } = value;
+    return whole(width) && width > 0 && whole(height) && height > 0 ? { width, height } : undefined;
+}
+
+function variantRead(
+    value: unknown,
+): import("./messagingTypes.js").HappyMessagingFileVariant | null {
+    const variant = messagingRecordOf(value);
+    if (!variant) return null;
+    const shape = dimensions(variant);
+    const { digest, mime, size, thumbhash } = variant;
+    return shape &&
+        messagingDigestValid(digest) &&
+        typeof mime === "string" &&
+        whole(size) &&
+        typeof thumbhash === "string"
+        ? { ...shape, digest, mime, size, thumbhash }
+        : null;
+}
+
+export function messagingFileRead(
+    value: unknown,
+): import("./messagingTypes.js").HappyMessagingFile | undefined {
+    const file = messagingRecordOf(value);
+    if (!file) return undefined;
+    const { digest, name, mime, size, kind } = file;
+    if (
+        !messagingDigestValid(digest) ||
+        typeof name !== "string" ||
+        typeof mime !== "string" ||
+        !whole(size)
+    )
+        return undefined;
+    const shared = { digest, name, mime, size };
+    switch (kind) {
+        case "photo": {
+            const photo = messagingRecordOf(file.photo);
+            const shape = photo && dimensions(photo);
+            return shape && photo && typeof photo.thumbhash === "string"
+                ? {
+                      ...shared,
+                      kind,
+                      photo: {
+                          ...shape,
+                          thumbhash: photo.thumbhash,
+                          preview: variantRead(photo.preview),
+                      },
+                  }
+                : undefined;
+        }
+        case "video": {
+            const video = messagingRecordOf(file.video);
+            const shape = video && dimensions(video);
+            return shape && video && whole(video.durationMs) && typeof video.hasAudio === "boolean"
+                ? {
+                      ...shared,
+                      kind,
+                      video: {
+                          ...shape,
+                          durationMs: video.durationMs,
+                          hasAudio: video.hasAudio,
+                          codec: typeof video.codec === "string" ? video.codec : null,
+                          poster: variantRead(video.poster),
+                      },
+                  }
+                : undefined;
+        }
+        case "document": {
+            const document = messagingRecordOf(file.document);
+            return {
+                ...shared,
+                kind,
+                document: { pages: whole(document?.pages) ? document.pages : null },
+            };
+        }
+    }
+    return undefined;
+}
+
 export function messagingMessageRead(value: unknown): HappyMessagingMessage | undefined {
     const message = messagingRecordOf(value);
     if (
@@ -159,6 +249,12 @@ export function messagingMessageRead(value: unknown): HappyMessagingMessage | un
         authorUserId: message.authorUserId,
         text: deleted || typeof message.text !== "string" ? "" : message.text,
         mentions: stringsOf(message.mentions),
+        attachments: deleted
+            ? []
+            : messagingListOf(message.attachments).flatMap((entry) => {
+                  const file = messagingFileRead(entry);
+                  return file ? [file] : [];
+              }),
         status: deleted ? "deleted" : "active",
         createdAt: timeOf(message.createdAt) ?? 0,
         editedAt: timeOrNullOf(message.editedAt) ?? null,

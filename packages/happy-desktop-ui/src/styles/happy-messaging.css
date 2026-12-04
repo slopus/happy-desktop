@@ -1,3 +1,189 @@
+.happy-messaging-attachments {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+}
+
+.happy-message__attachments:has(> .happy-messaging-attachments) {
+    width: min(360px, 100%);
+}
+
+.happy-messaging-attachment__photos,
+.happy-messaging-attachment__video {
+    display: flex;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+}
+
+.happy-messaging-attachment__tile,
+.happy-messaging-attachment__player {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--surface-high);
+    background-position: center;
+    background-size: cover;
+    color: var(--text);
+    overflow: clip;
+}
+
+.happy-messaging-attachment__player {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.happy-messaging-attachment__video {
+    position: relative;
+}
+
+.happy-messaging-attachment__tile:enabled,
+.happy-messaging-attachment__document {
+    cursor: pointer;
+}
+
+.happy-messaging-attachment__image {
+    /* Replacement media is painted over the reserved ThumbHash tile without affecting its layout. */
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+}
+
+.happy-messaging-attachment__image[data-loaded] {
+    opacity: 1;
+}
+
+.happy-messaging-attachment__play,
+.happy-messaging-attachment__duration {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 999px;
+}
+
+.happy-messaging-attachment__play {
+    width: 40px;
+    height: 40px;
+}
+
+.happy-messaging-attachment__duration {
+    /* Duration badge overlays its media instead of reserving a separate line. */
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 2px 8px;
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-messaging-attachment__document,
+.happy-messaging-draft-attachment {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    background: var(--surface-high);
+    border: 0;
+    border-radius: 8px;
+    color: var(--text);
+    text-align: start;
+}
+
+.happy-messaging-attachment__document {
+    box-sizing: border-box;
+    font: inherit;
+    height: 60px;
+    padding: 12px;
+    width: 100%;
+}
+
+.happy-messaging-attachment__document:hover {
+    background: var(--surface-pressed-overlay);
+}
+
+.happy-messaging-attachment__document-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+}
+
+.happy-messaging-attachment__labels {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-messaging-attachment__name,
+.happy-messaging-attachment__detail {
+    overflow: clip;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-messaging-attachment__name {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-messaging-attachment__detail {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-messaging-draft-attachments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+}
+
+.happy-messaging-draft-attachment {
+    box-sizing: border-box;
+    height: 48px;
+    flex: 1 1 240px;
+    max-width: 320px;
+    padding: 8px;
+}
+
+.happy-messaging-draft-attachment__retry {
+    flex: 0 0 28px;
+    width: 28px;
+}
+
+.happy-messaging-draft-attachment__progress {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 4px;
+}
+
+.happy-messaging-draft-attachment__progress[hidden] {
+    display: block;
+    visibility: hidden;
+}
 /*
  * Happy Messaging: a channel or direct message among people, and the dialogs
  * that make, find, and change channels.
