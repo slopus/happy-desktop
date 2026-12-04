@@ -28,7 +28,11 @@ import {
     happyAgentSelectionModelUpdate,
     happyAgentSelectionServiceTierUpdate,
 } from "./happyAgentSessionDraftStore.js";
-import { deepEqual, happyAgentUserError } from "./happyAgentSupport.js";
+import {
+    deepEqual,
+    happyAgentPermissionModeRead,
+    happyAgentUserError,
+} from "./happyAgentSupport.js";
 import {
     happyAgentTranscriptSenderIds,
     type HappyAgentAgentIdentitySource,
@@ -612,7 +616,7 @@ function sessionProject(session: SessionState): HappyAgentSession {
         ...(session.serviceTier === undefined
             ? {}
             : { serviceTier: session.serviceTier as HappyAgentServiceTier }),
-        permissionMode: session.permissionMode as HappyAgentPermissionMode,
+        permissionMode: happyAgentPermissionModeRead(session.permissionMode),
         modelLocked: session.modelLocked,
         status: sessionStatusProject(session),
         ...(session.title === undefined ? {} : { title: session.title }),
@@ -901,7 +905,7 @@ function transcriptSelectionOf(session: SessionState): HappyAgentSelection {
         providerId: session.providerId,
         modelId: session.modelId,
         effort: session.effort as HappyAgentThinkingLevel | undefined,
-        permissionMode: session.permissionMode as HappyAgentPermissionMode,
+        permissionMode: happyAgentPermissionModeRead(session.permissionMode),
         serviceTier: session.serviceTier as HappyAgentServiceTier | undefined,
     };
 }

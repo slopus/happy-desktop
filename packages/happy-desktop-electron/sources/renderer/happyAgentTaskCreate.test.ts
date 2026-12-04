@@ -162,15 +162,15 @@ it("keeps a mode picked in the pending conversation after creation", async () =>
     workspace.taskCreateMessageUpdate("Hello");
     workspace.taskCreateMessageSend();
     await vi.waitFor(() => expect(JSON.stringify(workspace.get().conversation)).toContain("Hello"));
-    workspace.sessionPermissionModeUpdate("read_only");
+    workspace.sessionPermissionModeUpdate("full_access");
     expect(workspace.get().conversation).toMatchObject({
-        value: { menus: { currentPermissionMode: "read_only" } },
+        value: { menus: { currentPermissionMode: "full_access" } },
     });
     release();
     await vi.waitFor(() => expect(daemon.callCount("saveAgentDraft")).toBeGreaterThan(1));
     await vi.waitFor(async () => {
         const { draft } = await daemon.client.getAgentDraft(opened[0]!.sessionId);
-        expect(draft.value?.permissionMode).toBe("read_only");
+        expect(draft.value?.permissionMode).toBe("full_access");
     });
 });
 
@@ -195,11 +195,11 @@ it("keeps new task picker changes when an earlier creation fails", async () => {
     workspace.taskCreateMessageSend();
     workspace.taskCreateOpen();
     await vi.waitFor(() => expect(workspace.get().taskCreate?.menus).toBeDefined());
-    workspace.taskCreatePermissionModeUpdate("read_only");
+    workspace.taskCreatePermissionModeUpdate("full_access");
     release();
     await vi.waitFor(() => expect(workspace.get().list.tasks).toHaveLength(1));
     expect(workspace.get().taskCreate?.composer.get().text).toBe("");
-    expect(workspace.get().taskCreate?.menus?.currentPermissionMode).toBe("read_only");
+    expect(workspace.get().taskCreate?.menus?.currentPermissionMode).toBe("full_access");
 });
 
 it("never resurrects a closed pending task when creation fails", async () => {

@@ -28,6 +28,7 @@ import type { HappyAgentDebugLogInput } from "../happyAgent/happyAgentDebugLogSt
 import type {
     HappyAgentAnsweredUserInput,
     HappyAgentAvatarImage,
+    HappyAgentPermissionMode,
     HappyAgentSubtaskActivity,
 } from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
@@ -1058,7 +1059,7 @@ export interface CreateSessionInput {
     cwd: string;
     effort?: string;
     modelId?: string;
-    permissionMode?: string;
+    permissionMode?: HappyAgentPermissionMode;
     projectId?: string;
     providerId?: string;
     serviceTier?: HappyAgentServiceTier;
@@ -1350,7 +1351,7 @@ export interface HappyAgentConnection {
     switchModel(sessionId: string, selection: string | ModelSelection): MutationId;
     setEffort(sessionId: string, effort?: string): MutationId;
     setServiceTier(sessionId: string, serviceTier?: HappyAgentServiceTier): MutationId;
-    setPermissionMode(sessionId: string, permissionMode: string): MutationId;
+    setPermissionMode(sessionId: string, permissionMode: HappyAgentPermissionMode): MutationId;
     answerUserInput(sessionId: string, requestId: string, response: UserInputAnswers): MutationId;
     setSessionArchived(sessionId: string, archived: boolean): MutationId;
     renameGroup(target: GroupTarget, name: string): MutationId;

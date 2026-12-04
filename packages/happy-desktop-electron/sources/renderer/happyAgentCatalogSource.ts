@@ -9,7 +9,7 @@ import {
     type WorkspaceGroup,
     type HappyAgentConnection,
     type HappyAgentGitChangedFile,
-    type HappyAgentPermissionMode,
+    happyAgentPermissionModeRead,
     type HappyAgentBot,
     type HappyAgentBotId,
     type HappyAgentConversationSummaryInput,
@@ -737,7 +737,7 @@ function conversationProject(session: GroupSession): HappyAgentConversationSumma
         displayCwd: session.cwd,
         providerId: session.providerId,
         modelId: session.modelId,
-        permissionMode: permissionMode(session.permissionMode),
+        permissionMode: happyAgentPermissionModeRead(session.permissionMode),
         ...(effort ? { effort } : {}),
         ...(serviceTier ? { serviceTier } : {}),
         status: session.status as HappyAgentSessionStatus,
@@ -761,18 +761,6 @@ function conversationProject(session: GroupSession): HappyAgentConversationSumma
         ...(session.lastMessageAt === undefined ? {} : { lastMessageAt: session.lastMessageAt }),
         ...(session.lastActivityAt === undefined ? {} : { lastActivityAt: session.lastActivityAt }),
     };
-}
-
-export function permissionMode(value: string): HappyAgentPermissionMode {
-    if (
-        value === "auto" ||
-        value === "workspace_write" ||
-        value === "read_only" ||
-        value === "full_access"
-    ) {
-        return value;
-    }
-    return "auto";
 }
 
 export function thinkingLevel(value: string | undefined): HappyAgentThinkingLevel | undefined {

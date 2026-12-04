@@ -370,7 +370,7 @@ it("sends a first message written before the host answered once the task exists"
     const creation = connection.createTask(undefined, {
         providerId: "test-provider",
         modelId: "test-model",
-        permissionMode: "read_only",
+        permissionMode: "full_access",
     });
     expect(taskIn(watch.tasks, creation.taskId)?.name).toBe("New Task");
     connection.sendMessage(creation.agentId, "Fix the invoice rounding");
@@ -386,7 +386,7 @@ it("sends a first message written before the host answered once the task exists"
     // The words run on what the composer showed when they were written.
     expect(daemon.calls.find((call) => call.method === "sendMessage")?.args[1]).toMatchObject({
         text: "Fix the invoice rounding",
-        mode: { modelId: "test-model", permissionMode: "read_only" },
+        mode: { modelId: "test-model", permissionMode: "full_access" },
     });
 });
 
@@ -454,7 +454,7 @@ it("does not send queued mode changes to a refused task", async () => {
     const release = daemon.pause("createTask");
     const creation = connection.createTask();
     connection.setEffort(creation.agentId, "high");
-    connection.setPermissionMode(creation.agentId, "read_only");
+    connection.setPermissionMode(creation.agentId, "full_access");
     release();
     await expect(creation.task).rejects.toThrow("Refused");
     await vi.waitFor(() => expect(rejections).toHaveLength(2));

@@ -875,7 +875,7 @@ export interface ConversationExecutionMode {
     readonly modelId: string;
     readonly effort: string;
     readonly serviceTier: string | null;
-    readonly permissionMode: "read_only" | "workspace_write" | "auto" | "full_access";
+    readonly permissionMode: "auto" | "full_access";
 }
 
 /** Public, read-only execution evidence; commands are manual copy-only suggestions. */

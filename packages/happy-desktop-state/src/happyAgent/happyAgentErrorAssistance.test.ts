@@ -18,24 +18,24 @@ import { happyAgentModelCatalogProject } from "./happyAgentProject.js";
 import type { HappyAgentSessionId } from "./happyAgentTypes.js";
 
 /** The failing session runs on an account that is gone. */
-const SOURCE_MODE: MessageMode = {
+const SOURCE_MODE = {
     effort: "max",
     modelId: "opus-5-5",
     permissionMode: "full_access",
     providerId: "claude_extra",
     serviceTier: "fast",
-};
+} satisfies MessageMode;
 
 /** The Chief of Staff's own choice, which a handoff must keep. */
 const CHIEF_MODE: MessageMode = {
     effort: "high",
     modelId: "gpt-6-sol",
-    permissionMode: "read_only",
+    permissionMode: "auto",
     providerId: "codex",
     serviceTier: null,
 };
 
-const ERROR: MessageError = {
+const ERROR = {
     code: "authentication_failed",
     mode: { ...SOURCE_MODE, providerType: "claude", account: { id: "work", label: "Work" } },
     credentialSource: {
@@ -48,7 +48,7 @@ const ERROR: MessageError = {
         actions: ["ask_chief"],
         commands: [{ label: "Sign in to Claude Code", command: "claude auth login" }],
     },
-};
+} satisfies MessageError;
 const DIAGNOSTIC = {
     sessionId: "agent-source" as HappyAgentSessionId,
     messageId: "message-1",

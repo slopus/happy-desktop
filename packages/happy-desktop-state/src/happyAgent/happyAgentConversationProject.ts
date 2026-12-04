@@ -34,6 +34,7 @@ import { agentAuthor, happyAgentOwnerAuthor } from "./happyAgentConversationAuth
 import { happyAgentCompactionSubject } from "./happyAgentTokenFormat.js";
 import { happyAgentConfigurationChanges } from "./happyAgentConfigurationChanges.js";
 import { happyAgentFailureProject } from "./happyAgentFailureProject.js";
+import { happyAgentPermissionModeRead } from "./happyAgentSupport.js";
 import { happyAgentGenUiConfirmationText } from "./happyAgentGenUiActionResult.js";
 import type { HappyAgentModel, HappyAgentModelProvider } from "./happyAgentTypes.js";
 
@@ -1022,6 +1023,15 @@ function happyAgentConnectGroupProject(
                         : {
                               error: {
                                   ...element.error,
+                                  mode:
+                                      element.error.mode === null
+                                          ? null
+                                          : {
+                                                ...element.error.mode,
+                                                permissionMode: happyAgentPermissionModeRead(
+                                                    element.error.mode.permissionMode,
+                                                ),
+                                            },
                                   ...(modelName === undefined ? {} : { modelName }),
                               },
                           }),

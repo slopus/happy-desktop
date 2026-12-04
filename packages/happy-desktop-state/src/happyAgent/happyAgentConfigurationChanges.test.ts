@@ -13,7 +13,7 @@ import { projectElements } from "../happyAgentConnection/projection.js";
 import { entryEquivalent } from "../conversation/conversationEntries.js";
 import { fakeHappyAgentDaemonCreate } from "../testing/fakeHappyAgentDaemon.js";
 
-const mode: MessageMode = {
+const mode = {
     providerId: "claude",
     providerType: "claude",
     account: null,
@@ -21,7 +21,7 @@ const mode: MessageMode = {
     effort: "high",
     serviceTier: null,
     permissionMode: "auto",
-};
+} satisfies MessageMode;
 const change = (before: MessageMode | null, after: MessageMode): ConfigurationBlock => ({
     type: "configuration",
     before,
@@ -73,7 +73,7 @@ it("shows real route, model, effort, permission and speed changes without blank 
             providerId: "claude_extra",
             modelId: "sonnet",
             effort: "low",
-            permissionMode: "read_only",
+            permissionMode: "full_access",
             serviceTier: "fast",
         }),
         [],
@@ -82,21 +82,42 @@ it("shows real route, model, effort, permission and speed changes without blank 
         { field: "model", text: "Model opus → sonnet" },
         { field: "provider", text: "Provider selection changed: claude → claude_extra" },
         { field: "effort", text: "Effort High → Low" },
-        { field: "permissions", text: "Permissions Auto → Read only" },
+        { field: "permissions", text: "Permissions Auto → Full access" },
         { field: "speed", text: "Speed Default → Fast" },
     ]);
+});
+
+it("reads retired access levels from older daemons as Auto", () => {
+    expect(
+        happyAgentConfigurationChanges(change({ ...mode, permissionMode: "read_only" }, mode), []),
+    ).toEqual([]);
+    expect(
+        happyAgentConfigurationChanges(
+            change(mode, { ...mode, permissionMode: "workspace_write" }),
+            [],
+        ),
+    ).toEqual([]);
+    expect(
+        happyAgentConfigurationChanges(
+            change(
+                { ...mode, permissionMode: "read_only" },
+                { ...mode, permissionMode: "full_access" },
+            ),
+            [],
+        ),
+    ).toEqual([{ field: "permissions", text: "Permissions Auto → Full access" }]);
 });
 
 it("projects wire configuration and error data into stable, visible rows and preserves error text", () => {
     const daemon = fakeHappyAgentDaemonCreate();
     const project = daemon.projectSeed();
     const agent = daemon.agentSeed(project.id);
-    const error: MessageError = {
+    const error = {
         code: "authentication_failed",
         mode,
         credentialSource: null,
         recovery: { steps: ["Retry first."], actions: ["ask_chief", "unknown_action"] },
-    };
+    } satisfies MessageError;
     const messages: Message[] = [
         {
             id: "baseline",

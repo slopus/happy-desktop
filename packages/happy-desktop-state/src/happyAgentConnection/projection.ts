@@ -52,7 +52,7 @@ import type {
 } from "./types.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import { clusterBotFields } from "./clusterBot.js";
-import { deepEqual } from "../happyAgent/happyAgentSupport.js";
+import { deepEqual, happyAgentPermissionModeRead } from "../happyAgent/happyAgentSupport.js";
 import { sortedPatch } from "../utils/sortedPatch.js";
 
 export interface TranscriptMessage {
@@ -115,12 +115,21 @@ export function defaultMode(config: DaemonConfig): MessageMode {
     const mode: MessageMode = {
         effort: config.defaults.effort,
         modelId: config.defaults.modelId,
-        permissionMode: config.defaults.permissionMode,
+        permissionMode: happyAgentPermissionModeRead(config.defaults.permissionMode),
         providerId: config.defaults.providerId,
         serviceTier: null,
     };
     defaultModes.set(config, mode);
     return mode;
+}
+
+/**
+ * A mode as this client keeps and sends it. An older daemon may still report
+ * a retired access level; it reads as Auto, so it is never shown or sent back.
+ */
+function modeCurrent(mode: MessageMode): MessageMode {
+    const permissionMode = happyAgentPermissionModeRead(mode.permissionMode);
+    return mode.permissionMode === permissionMode ? mode : { ...mode, permissionMode };
 }
 
 /** Whether two modes select the same route; every catalog row is checked with it. */
@@ -155,11 +164,11 @@ export function modeOf(
         return {
             effort: draft.value.effort,
             modelId: draft.value.modelId,
-            permissionMode: draft.value.permissionMode,
+            permissionMode: happyAgentPermissionModeRead(draft.value.permissionMode),
             providerId: draft.value.providerId,
             serviceTier: draft.value.serviceTier,
         };
-    return stored ?? defaultMode(config);
+    return stored ? modeCurrent(stored) : defaultMode(config);
 }
 
 /**

@@ -226,7 +226,7 @@ export interface HappyAgentTerminal {
     readonly exitCode: number | null;
 }
 
-export type HappyAgentPermissionMode = "auto" | "workspace_write" | "read_only" | "full_access";
+export type HappyAgentPermissionMode = "auto" | "full_access";
 
 export type HappyAgentSessionStatus =
     | "idle"

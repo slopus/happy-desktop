@@ -47,7 +47,7 @@ const loaded = (conversationId: string) => ({
         running: false,
         workingWait: false,
         composer: composerAt(1),
-        session: { type: "ready", value: { pendingUserInputs: [], permissionMode: "read_only" } },
+        session: { type: "ready", value: { pendingUserInputs: [], permissionMode: "full_access" } },
     },
 });
 

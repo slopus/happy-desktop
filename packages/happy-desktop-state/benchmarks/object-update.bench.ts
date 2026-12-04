@@ -92,9 +92,9 @@ const automaticSelection: HappyAgentSelection = {
     permissionMode: "auto",
 };
 
-const readOnlySelection: HappyAgentSelection = {
+const fullAccessSelection: HappyAgentSelection = {
     ...automaticSelection,
-    permissionMode: "read_only",
+    permissionMode: "full_access",
 };
 
 const cases: readonly BenchmarkCase[] = [
@@ -225,7 +225,7 @@ const cases: readonly BenchmarkCase[] = [
             });
             return {
                 snapshot: store.get,
-                change: () => store.menusSelectionUpdate(readOnlySelection),
+                change: () => store.menusSelectionUpdate(fullAccessSelection),
                 noChange: () => store.menusSelectionUpdate(automaticSelection),
             };
         },
@@ -336,7 +336,7 @@ const cases: readonly BenchmarkCase[] = [
             });
             return {
                 snapshot: store.get,
-                change: () => store.permissionModeUpdate("read_only"),
+                change: () => store.permissionModeUpdate("full_access"),
                 noChange: () => store.permissionModeUpdate("auto"),
             };
         },

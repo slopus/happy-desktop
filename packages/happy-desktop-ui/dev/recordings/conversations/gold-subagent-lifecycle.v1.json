@@ -73,7 +73,7 @@
             "cwd": "/Users/demo/Happy/Projects/happy-desktop",
             "environment": { "type": "local" },
             "providerId": "codex",
-            "permissionMode": "read_only",
+            "permissionMode": "auto",
             "modelId": "openai/gpt-5.6-sol",
             "orderKey": "a0",
             "modelLocked": false,

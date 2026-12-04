@@ -127,7 +127,7 @@ it.each([false, true])(
             modelId: "sol",
             effort: "low",
             serviceTier: "priority",
-            permissionMode: "read_only",
+            permissionMode: "full_access",
         } as const;
         const creation = harness.list.taskCreate({ name: "New", selection });
         // The connection is told what the conversation runs on with the

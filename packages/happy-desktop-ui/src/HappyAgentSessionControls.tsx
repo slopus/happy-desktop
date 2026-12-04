@@ -19,7 +19,7 @@ const MODEL_ID_SEP = " ";
 export type HappyAgentControlMenuProps = {
     /**
      * Short field caption (e.g. "Model"). Omitted where the value already names
-     * its own field — "Read only" needs no word in front of it — so the caption
+     * its own field — "Full access" needs no word in front of it — so the caption
      * is not spent repeating what the reader can see.
      */
     label?: string;
@@ -262,8 +262,6 @@ export type HappyAgentSessionControlsProps = {
 
 const PERMISSION_LABELS: Record<HappyAgentPermissionMode, string> = {
     auto: "Auto",
-    workspace_write: "Workspace write",
-    read_only: "Read only",
     full_access: "Full access",
 };
 
