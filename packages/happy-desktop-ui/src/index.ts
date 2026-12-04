@@ -694,6 +694,7 @@ export {
     type CloudOnboardingInvite,
     type CloudOnboardingScreenProps,
     type CloudOnboardingStep,
+    type CloudOnboardingStepGroup,
     type CloudOnboardingView,
 } from "./CloudOnboardingScreen";
 export {

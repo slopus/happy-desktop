@@ -19,13 +19,20 @@ const photoUrl = new URL("../assets/profile-photo.webp", import.meta.url).href;
 /** The ThumbHash of `profile-photo.webp`, drawn while a suggested photo's bytes are read. */
 const photoThumbhash = "HfkJRw53iVdwioiHeYZot3iIiAK3CHIJ";
 
-const STEPS = [
-    { id: "profile", label: "Profile" },
-    { id: "inference", label: "AI" },
-    { id: "plugins", label: "Plugins" },
+/* The bar as the app groups it: creating the server and the profile are one
+   segment, AI, tools and computer another, and the phone is a last screen
+   off the bar, once the bar is full. */
+const SERVER_GROUP = { id: "server-group", label: "Server" };
+const SETUP_GROUP = { id: "setup-group", label: "AI & tools" };
+const STEPS: readonly Omit<CloudOnboardingStep, "done">[] = [
+    { id: "server", label: "Create your server", group: SERVER_GROUP },
+    { id: "profile", label: "Profile", group: SERVER_GROUP },
+    { id: "inference", label: "AI", group: SETUP_GROUP },
+    { id: "plugins", label: "Tools", group: SETUP_GROUP },
+    { id: "computer", label: "Computer", group: SETUP_GROUP },
     { id: "teammates", label: "Team" },
-    { id: "mobileApp", label: "Phone" },
     { id: "paymentMethod", label: "Payment" },
+    { id: "mobileApp", label: "Phone", barHidden: true },
 ];
 
 /** The bar for someone walking forward: every step before `current` is finished. */
@@ -421,7 +428,7 @@ export function CloudOnboardingFlowPage() {
                                                 ? {}
                                                 : {
                                                       exit: { onSelect: noop },
-                                                      ...(screen.props.currentStep === STEPS[0].id
+                                                      ...(screen.props.currentStep === STEPS[1]?.id
                                                           ? {}
                                                           : { back: { onSelect: noop } }),
                                                   })}

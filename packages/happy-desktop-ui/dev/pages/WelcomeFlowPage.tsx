@@ -81,14 +81,17 @@ function welcome(appearance: "dark" | "light", initial: "local" | "cloud") {
  * The sheet is fixed to the window; a transform makes the specimen its window,
  * as the Cloud connect page does.
  */
-/** The steps a new server's setup asks, the create step first, as the app lists them. */
+/** The steps a new server's setup asks, the create step first, grouped as the app's bar groups them. */
+const serverGroup = { id: "server-group", label: "Server" };
+const setupGroup = { id: "setup-group", label: "AI & tools" };
 const createSteps: readonly CloudOnboardingStep[] = [
-    { id: "server", label: "Create your server", done: false },
-    ...["Profile", "AI", "Tools", "Computer", "Team", "Phone"].map((label) => ({
-        id: label.toLowerCase(),
-        label,
-        done: false,
-    })),
+    { id: "server", label: "Create your server", done: false, group: serverGroup },
+    { id: "profile", label: "Profile", done: false, group: serverGroup },
+    { id: "inference", label: "AI", done: false, group: setupGroup },
+    { id: "plugins", label: "Tools", done: false, group: setupGroup },
+    { id: "computer", label: "Computer", done: false, group: setupGroup },
+    { id: "teammates", label: "Team", done: false },
+    { id: "mobileApp", label: "Phone", done: false, barHidden: true },
 ];
 
 /** Signed in to an account on no server yet: straight on to creating its first. */

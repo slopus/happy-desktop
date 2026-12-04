@@ -23,6 +23,7 @@ import {
     CloudOnboardingScreen,
     type CloudOnboardingScreenProps,
     type CloudOnboardingStep,
+    type CloudOnboardingStepGroup,
     type ThemeMode,
 } from "happy-desktop-ui";
 import { AppCustomProviderDialog } from "../views/AppHappyAgentSettingsView";
@@ -42,8 +43,30 @@ const STEP_LABELS: Readonly<Record<HappyAgentOnboardingGate["kind"], string>> = 
     unknown: "More",
 };
 
+/** Creating the server and the creator's profile: one segment of the bar. */
+const SERVER_GROUP: CloudOnboardingStepGroup = { id: "server-group", label: "Server" };
+/** What the server's agents can use: one segment of the bar. */
+const SETUP_GROUP: CloudOnboardingStepGroup = { id: "setup-group", label: "AI & tools" };
+
+/**
+ * How a gate stands on the bar: in a group's segment, left off it (the phone,
+ * a last screen once the bar is full), or as its own segment. Only the bar is
+ * grouped; every gate is still its own page, in the server's order.
+ */
+const STEP_BAR: Readonly<
+    Partial<
+        Record<HappyAgentOnboardingGate["kind"], Pick<CloudOnboardingStep, "group" | "barHidden">>
+    >
+> = {
+    profile: { group: SERVER_GROUP },
+    inference: { group: SETUP_GROUP },
+    plugins: { group: SETUP_GROUP },
+    computer: { group: SETUP_GROUP },
+    mobileApp: { barHidden: true },
+};
+
 /** Creating the server: step 0, before the server has steps of its own. */
-const SERVER_STEP = { id: "server", label: "Create your server" } as const;
+const SERVER_STEP = { id: "server", label: "Create your server", group: SERVER_GROUP } as const;
 
 /**
  * The steps a server about to be created is drawn with on step 0, before
@@ -61,7 +84,12 @@ const SERVER_STEPS_EXPECTED: readonly HappyAgentOnboardingGate["kind"][] = [
 /** Step 0's bar: creating the server, then the steps it is expected to ask. */
 export const appCloudServerCreateSteps: readonly CloudOnboardingStep[] = [
     { ...SERVER_STEP, done: false },
-    ...SERVER_STEPS_EXPECTED.map((kind) => ({ id: kind, label: STEP_LABELS[kind], done: false })),
+    ...SERVER_STEPS_EXPECTED.map((kind) => ({
+        id: kind,
+        label: STEP_LABELS[kind],
+        done: false,
+        ...STEP_BAR[kind],
+    })),
 ];
 
 const noopSubscribe = () => () => undefined;
@@ -613,9 +641,11 @@ export function AppCloudOnboarding(props: {
                     ...(flow.creator ? [{ ...SERVER_STEP, done: true }] : []),
                     ...flow.sequence.map((id) => {
                         const entry = flow.gates.find((entry) => entry.id === id);
+                        const kind = entry?.kind ?? "unknown";
                         return {
                             id,
-                            label: STEP_LABELS[entry?.kind ?? "unknown"],
+                            label: STEP_LABELS[kind],
+                            ...STEP_BAR[kind],
                             done:
                                 !entry?.blocking &&
                                 (entry?.status === "done" || entry?.status === "skipped"),
