@@ -8,6 +8,7 @@ import {
     happyAgentUserError,
     happyCloudRequestCreate,
     serverAccessAnswer,
+    serverAccessRefusal,
     serverAccessRefusalOf,
     serverAuthenticationOutcome,
     serverAuthFailure,
@@ -408,6 +409,13 @@ interface LocalHappyAgent {
     accessRead?: () => Promise<ServerAccessAnswer>;
     /** Stops asking a refusing server again. */
     accessFollowStop?: () => void;
+    /**
+     * A failure of a Happy Cloud server's connection, asked about at
+     * `GET /v0/server/access` before it is shown: `asking` until the server
+     * answers, then `shown` until the connection answers again. `again` shows
+     * the failure once the server has said it is not refusing its member.
+     */
+    accessProbe?: { phase: "asking" | "shown"; again?: () => void };
     entry: HappyAgentDirectoryEntry;
 }
 
@@ -695,10 +703,15 @@ export function happyAgentDirectoryStoreCreate(
      * them in, its connection is opened afresh.
      */
     const accessRefused = (remote: LocalHappyAgent, state: ServerAccessRefused): void => {
+        remote.accessProbe = undefined;
         if (remote.entry.access?.state !== state) {
             remote.entry = { ...remote.entry, access: { state } };
             publish();
         }
+        // Its connection is put down rather than left to be refused again and
+        // again: a fresh one opens once the server lets the member in. It is
+        // put down after whatever of it reported the refusal has returned.
+        if (remote.connection) queueMicrotask(() => accessSuspend(remote));
         if (remote.accessFollowStop) return;
         let asking = false;
         const ask = (): void => {
@@ -738,6 +751,75 @@ export function happyAgentDirectoryStoreCreate(
             remote.accessFollowStop = undefined;
         };
     };
+
+    /** Closes a refusing server's connection, still following whether it lets its member in. */
+    const accessSuspend = (remote: LocalHappyAgent): void => {
+        if (!remote.entry.access || !remote.connection || remotes.get(remote.entry.id) !== remote)
+            return;
+        const followStop = remote.accessFollowStop;
+        remote.accessFollowStop = undefined;
+        connectionClose(remote);
+        remote.accessFollowStop = followStop;
+        publish();
+    };
+
+    /**
+     * Whether a failure of a Happy Cloud server's connection may be shown as
+     * one. Whatever failed (a route refused, a stream that would not open), the
+     * server is first asked whether it lets its member in: a waitlist or a ban
+     * is its own screen, and only a server that is not refusing them, or that
+     * cannot be asked at all, is one the window could not reach. Until it
+     * answers the failure waits; `again` shows it once it may be. Any other
+     * Happy Agent's failure is shown at once.
+     */
+    const accessSettled = (remote: LocalHappyAgent, again: () => void): boolean => {
+        const read = remote.accessRead;
+        if (!read || remote.accessProbe?.phase === "shown") return true;
+        // Already refusing: its own screen is up, and it is being followed.
+        if (remote.entry.access) return false;
+        if (remote.accessProbe) {
+            remote.accessProbe.again = again;
+            return false;
+        }
+        const probe: NonNullable<LocalHappyAgent["accessProbe"]> = { phase: "asking", again };
+        remote.accessProbe = probe;
+        void read()
+            .catch(() => undefined)
+            .then((answer) => {
+                if (remote.accessProbe !== probe) return;
+                if (answer === "waitlisted" || answer === "banned") {
+                    accessRefused(remote, answer);
+                    return;
+                }
+                probe.phase = "shown";
+                const shown = probe.again;
+                probe.again = undefined;
+                shown?.();
+            });
+        return false;
+    };
+
+    /**
+     * A Happy Cloud server's own refusal for its state, met on any request its
+     * connection makes, the event stream's included: the server says so at once
+     * rather than as a failure of whatever asked.
+     */
+    const accessWatchedFetch =
+        (remote: LocalHappyAgent): typeof globalThis.fetch =>
+        async (input, init) => {
+            const response = await fetch(input, init);
+            if (response.status !== 403) return response;
+            const refusal = serverAccessRefusal(
+                response.status,
+                response.headers.get("content-type"),
+                await response
+                    .clone()
+                    .text()
+                    .catch(() => ""),
+            );
+            if (refusal && remotes.get(remote.entry.id) === remote) accessRefused(remote, refusal);
+            return response;
+        };
 
     /** The server lets its member in again: its screen goes and it connects afresh. */
     const accessAdmitted = (remote: LocalHappyAgent): void => {
@@ -1066,8 +1148,13 @@ export function happyAgentDirectoryStoreCreate(
                           await response.text(),
                       );
                   };
-        // Opened again while the server refuses, it is still followed.
-        if (access) accessRefused(happyAgent, access.state);
+        happyAgent.accessProbe = undefined;
+        // Opened again while the server refuses, it is still followed, and
+        // nothing more is asked of it until it lets its member in.
+        if (access) {
+            accessRefused(happyAgent, access.state);
+            return;
+        }
         happyAgent.connection = happyAgentConnectionOpen({
             cloudHost: deps.cloudHostFor(happyAgent.entry.id),
             guidedMobileSetup: happyAgent.entry.id === LOCAL_HAPPY_AGENT_ID,
@@ -1187,10 +1274,17 @@ export function happyAgentDirectoryStoreCreate(
                         );
                     }
                     const message = error instanceof Error ? error.message : String(error);
-                    if (happyAgent.entry.status === "error" && happyAgent.entry.message === message)
-                        return;
-                    happyAgent.entry = { ...happyAgent.entry, status: "error", message };
-                    publish();
+                    const failed = (): void => {
+                        if (happyAgent.connection?.get() || happyAgent.entry.session) return;
+                        if (
+                            happyAgent.entry.status === "error" &&
+                            happyAgent.entry.message === message
+                        )
+                            return;
+                        happyAgent.entry = { ...happyAgent.entry, status: "error", message };
+                        publish();
+                    };
+                    if (accessSettled(happyAgent, failed)) failed();
                 },
                 changed: () => {
                     const session = happyAgent.connection?.get();
@@ -1214,11 +1308,28 @@ export function happyAgentDirectoryStoreCreate(
                     }
                     const failure = happyAgent.connection?.failure();
                     if (failure) {
+                        const failed = (): void => {
+                            const message = happyAgent.connection?.failure();
+                            if (!message || happyAgent.connection?.get()) return;
+                            happyAgent.entry = {
+                                ...happyAgent.entry,
+                                status: "error",
+                                message,
+                                projectsStatus: "error",
+                            };
+                            publish();
+                        };
+                        if (accessSettled(happyAgent, failed)) {
+                            failed();
+                            return;
+                        }
+                        // Not yet "Can't reach": the server is being asked
+                        // whether it is refusing its member instead.
                         happyAgent.entry = {
                             ...happyAgent.entry,
-                            status: "error",
-                            message: failure,
-                            projectsStatus: "error",
+                            status: "connecting",
+                            message: "Connecting to this Happy Agent.",
+                            projectsStatus: "loading",
                         };
                         publish();
                         return;
@@ -1234,6 +1345,7 @@ export function happyAgentDirectoryStoreCreate(
                         return;
                     }
                     // A session that loads is a server letting its member in.
+                    happyAgent.accessProbe = undefined;
                     if (happyAgent.entry.access) {
                         happyAgent.accessFollowStop?.();
                         const { access: _access, ...admitted } = happyAgent.entry;
@@ -1276,9 +1388,17 @@ export function happyAgentDirectoryStoreCreate(
                             );
                         happyAgent.connectionUnsubscribe = session.connection.subscribe(() => {
                             if (happyAgent.entry.session !== session) return;
+                            const state = session.connection.get();
+                            // A Happy Cloud server whose stream drops may have
+                            // put its member on its waitlist or banned them
+                            // meanwhile: it is asked, once each time it drops.
+                            if (state.connection === "connected")
+                                happyAgent.accessProbe = undefined;
+                            else if (state.connection === "disconnected")
+                                accessSettled(happyAgent, () => undefined);
                             happyAgent.entry = {
                                 ...happyAgent.entry,
-                                ...connectionRead(happyAgent, session.connection.get()),
+                                ...connectionRead(happyAgent, state),
                             };
                             publish();
                         });
@@ -1485,7 +1605,15 @@ export function happyAgentDirectoryStoreCreate(
                     remotes.set(item.id, remote);
                     connectionOpen(
                         remote,
-                        client.connection(item.remoteId),
+                        // A Happy Cloud server's every request is watched for
+                        // its refusal of the member, through the same transport.
+                        happyCloudServerNameOf(item.remoteId) === undefined
+                            ? client.connection(item.remoteId)
+                            : new HappyAgentClient({
+                                  endpoint: client.endpoint,
+                                  token: LOCAL_CAPABILITY,
+                                  fetch: accessWatchedFetch(remote),
+                              }).connection(item.remoteId),
                         `${base}/connections/${item.remoteId}`,
                     );
                 } else {
