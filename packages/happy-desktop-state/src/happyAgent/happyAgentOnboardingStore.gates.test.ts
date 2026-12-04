@@ -370,6 +370,33 @@ it("resumes at the first step still open, past a profile already saved", async (
     unsubscribe();
 });
 
+it("opens the landing from a server without firstCompletion only for a reader who walked to the end", async () => {
+    const complete = () => ({ completed: true, landOn: "joy", landingAgentId: "joy-agent" });
+    const walked = vi.fn();
+    const first = storeCreate(
+        { finished: false, completed: false, blocking: [], gates: [mobileOpen], steps },
+        walked,
+        "joy",
+        { complete },
+    );
+    await vi.waitFor(() => expect(first.store.get().flow?.current?.id).toBe("mobileApp"));
+    first.store.gateContinue("mobileApp");
+    await vi.waitFor(() => expect(walked).toHaveBeenCalledTimes(1));
+    first.unsubscribe();
+
+    const returning = vi.fn();
+    const second = storeCreate(
+        { finished: true, completed: true, blocking: [], gates: [], steps },
+        returning,
+        "joy",
+        { complete },
+    );
+    await vi.waitFor(() => expect(second.calls).toContain("POST v0/onboarding/complete"));
+    await settle();
+    expect(returning).not.toHaveBeenCalled();
+    second.unsubscribe();
+});
+
 it("draws the kept onboarding before the server answers", () => {
     const { source } = happyAgentSyncCreate();
     const store = happyAgentOnboardingStoreCreate({} as never, source, {

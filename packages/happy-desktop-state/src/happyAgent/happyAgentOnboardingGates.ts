@@ -295,8 +295,11 @@ export interface HappyAgentOnboardingLanding {
 
 /** What `POST /v0/onboarding/complete` answered. */
 export interface HappyAgentOnboardingCompletion {
-    /** This call finished the reader's onboarding: the only one that opens its landing. */
-    readonly first: boolean;
+    /**
+     * This call finished the reader's onboarding: the only one that opens its
+     * landing. `undefined` from a server that predates the field.
+     */
+    readonly first: boolean | undefined;
     readonly landing?: HappyAgentOnboardingLanding;
 }
 
@@ -308,7 +311,7 @@ export interface HappyAgentOnboardingCompletion {
  */
 export function happyAgentOnboardingCompletion(answer: unknown): HappyAgentOnboardingCompletion {
     const body = recordOf(answer);
-    const first = body?.firstCompletion === true;
+    const first = typeof body?.firstCompletion === "boolean" ? body.firstCompletion : undefined;
     if (
         body?.completed !== true ||
         body.landOn !== "chief" ||

@@ -555,8 +555,11 @@ export function happyAgentOnboardingStoreCreate(
             }
             // Only the completion that finished the reader's onboarding opens
             // its conversation; every later one, on any device, opens nothing.
+            // A server that does not say opens it only for a reader who just
+            // walked the steps to their end, as it always did.
             const { landing } = completed;
-            if (completed.first && landing && options.onFinished) {
+            const first = completed.first ?? finishing;
+            if (first && landing && options.onFinished) {
                 if (finishing) await options.onFinished(landing, active.signal);
                 else
                     // Nothing was walked, so nothing is held on screen meanwhile.
