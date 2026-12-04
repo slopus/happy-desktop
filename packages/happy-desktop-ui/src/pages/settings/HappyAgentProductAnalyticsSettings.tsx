@@ -4,31 +4,36 @@ import { FormRow } from "../../FormRow";
 import { Switch } from "../../Switch";
 import { HappyAgentSettingsGroup, HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
-/** What product analytics sends and, above all, what it never sends. */
+/** Where Happy's privacy policy is, as the phones link it. */
+const PRIVACY_POLICY_URL = "https://happy.engineering/privacy/";
+
+/**
+ * What product analytics sends and, above all, what it never sends: the
+ * shared privacy text of the analytics catalog, every fact of it kept.
+ */
 const PRODUCT_ANALYTICS_DISCLOSURE: readonly DataDisclosureGroup[] = [
     {
         kind: "shared",
-        title: "Examples of what we send",
+        title: "What we send",
         items: [
-            "Happy opened, and how many Happy Agents it is connected to (up to 3 or more)",
-            "Which setup step you reached, roughly how long setup took, and which step failed if it did (a fixed code such as download failed or timed out, never the error message)",
-            "Which subscriptions are signed in when you continue past them",
-            "How you paired a phone, and whether pairing finished, failed (a fixed reason), or was cancelled",
-            "A conversation, project, workspace, bot, or task was created, and whether that worked",
-            "A message was sent, with its model family (such as Claude Opus or GPT, never the exact model), the kind of provider, the effort level, whether it went to a bot or a subtask, and whether it had an attachment",
-            "Errors you saw: a failed reply's kind (such as usage limit), which button you pressed on it (Retry, Switch, New chat, or Ask Chief of Staff), a lost connection to Happy Agent and how long it lasted, and a conversation, file, or update that failed to load (a fixed code only)",
-            "App and Happy Agent version numbers, the operating system and its version number, and the chip type (Apple silicon/ARM or Intel/AMD)",
+            "Actions such as onboarding steps, sign-ins, messages sent (not their content), tasks created, and screens opened, plus app, operating system, and device type",
+            "Errors you saw, as a fixed code such as usage limit or timed out, never the message, and the model family (such as Claude Opus or GPT), kind of provider, and effort, never the exact model",
+            "A random ID for this install. It stays the same whichever account you use, so PostHog can see which accounts are used on the same device",
+            "Happy Cloud: a hash of your server's ID and your user ID, which Happy can match to your Happy Cloud account and which links your activity in that account across desktop and phone; a separate hash of the server's ID, to group events and count people per server; and your role there (owner or member)",
+            "Happy relay account: an ID derived from your account's secret key, which Happy can't match to your account",
+            "Your own computer: a hash of its agent's ID, and a separate hash to group events by computer",
+            "Self-hosted team servers: no account or server ID",
+            "Until you save your profile on a Happy Cloud server, events carry the install ID instead of the account hash, and the server hash is still sent. Happy Cloud events that belong to no server yet, such as signing in, carry the install ID and no server hash. A computer whose Happy Agent is too old to report an ID gets the install ID and no hash",
         ],
     },
     {
         kind: "withheld",
         title: "What we never send",
         items: [
-            "Your messages, prompts, or anything an agent writes",
-            "The exact model, or which provider account you used",
-            "Files, file paths, or folder names",
-            "Project, repository, branch, workspace, or bot names",
-            "Your name, email address, or computer name",
+            "Your messages, prompts, code, or anything an agent writes",
+            "File names or paths",
+            "Your name or email address",
+            "Project, repository, workspace, bot, server, or account names",
             "Error messages, logs, or anything else a failure says about your machine",
             "Screen recordings, clicks, keystrokes, or page addresses",
         ],
@@ -60,7 +65,7 @@ export function HappyAgentProductAnalyticsSettings(props: HappyAgentProductAnaly
                             size="small"
                         />
                     }
-                    description="Helps us see where setup gets stuck, which errors people hit, and which features they use. Events are tied to a random ID for this installation, not to you; turning this off deletes it, and turning it back on starts a new one. Our analytics provider, PostHog, receives your IP address with each event and may keep it; we turn off its location lookup and don't use your IP."
+                    description="Happy's desktop, iOS, and Android apps send product analytics to PostHog so we can see which features people use, where onboarding loses people, and where the app breaks. We don't use your IP address for location (PostHog receives the IP of each request). Turning this off stops sending at once and deletes the install ID. Happy Agent, the program that runs agents on your computer, sends no analytics."
                     htmlFor="happy-agent-settings-product-analytics"
                     label="Share product analytics"
                 />
@@ -68,6 +73,16 @@ export function HappyAgentProductAnalyticsSettings(props: HappyAgentProductAnaly
                     data-testid="happy-agent-settings-product-analytics-disclosure"
                     groups={PRODUCT_ANALYTICS_DISCLOSURE}
                 />
+                <p className="happy-product-analytics-policy">
+                    <a
+                        className="happy-product-analytics-policy__link"
+                        href={PRIVACY_POLICY_URL}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                    >
+                        Privacy policy
+                    </a>
+                </p>
             </HappyAgentSettingsGroup>
             {props.saveFailed ? (
                 <Banner tone="danger" title="Choice not saved">

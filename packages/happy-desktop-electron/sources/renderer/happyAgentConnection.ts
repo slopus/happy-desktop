@@ -63,6 +63,8 @@ import {
     type TerminalColorScheme,
     UserError,
     userEnvironmentReportRead,
+    happyAgentProfileRead,
+    happyAgentProfileWireSaved,
 } from "happy-desktop-state";
 import { imageCropOpen } from "happy-desktop-ui";
 import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
@@ -83,7 +85,7 @@ import { happyAgentHostServicesCreate } from "./happyAgentHostServices";
 import { happyAgentProfileSourceCreate } from "./happyAgentProfileSource";
 import { happyAgentTranscriptConnectCreate } from "./happyAgentTranscriptSource";
 import { happyAgentUsageSourceCreate } from "./happyAgentUsageSource";
-import type { HappyAgentMobilePairingObserve } from "./desktopAnalytics";
+import type { HappyAgentCloudObserve, HappyAgentMobilePairingObserve } from "./desktopAnalytics";
 
 export interface HappyAgentProtocolMismatch {
     readonly message: string;
@@ -258,6 +260,8 @@ export interface HappyAgentSessionDeps {
     readonly activity?: (activity: HappyAgentActivity) => void;
     /** Observes this connection's phone pairings while a pairing page shows them. */
     readonly mobilePairingObserve?: HappyAgentMobilePairingObserve;
+    /** Observes a Happy Cloud server's setup and invites while they are shown. */
+    readonly cloudObserve?: HappyAgentCloudObserve;
     /**
      * A top-level session on this connection finished a turn. Delegated
      * subagent runs never arrive here; whether the window says anything about
@@ -580,6 +584,9 @@ export function happyAgentConnectionOpen(input: {
                   ...(input.computerJoinHost ? { computerJoin: input.computerJoinHost } : {}),
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
+                  ...(input.deps.cloudObserve
+                      ? { onCompleted: input.deps.cloudObserve.onboardingCompleted }
+                      : {}),
                   onFinished: async (landing, signal) => {
                       // The workspace and its route are published when the model
                       // catalog loads. The last onboarding step stays visible meanwhile.
@@ -600,9 +607,58 @@ export function happyAgentConnectionOpen(input: {
               }
             : {}),
     });
-    const onboarding = pairingObserve
+    const onboardingPaired = pairingObserve
         ? { ...onboardingStore, mobile: pairingObserve.onboarding(onboardingStore.mobile) }
         : onboardingStore;
+    const cloudObserve = cloudRequest ? input.deps.cloudObserve : undefined;
+    if (cloudRequest)
+        // Who the reader is here: their user, absent until their first
+        // profile save, and whether they are an owner.
+        cloudObserve?.viewerSource(async () => {
+            const [userId, permissions] = await Promise.all([
+                happyAgentProfileRead(directClient).then(
+                    ({ profile }) =>
+                        happyAgentProfileWireSaved(profile) && profile.userId
+                            ? profile.userId
+                            : undefined,
+                    (error: unknown) => {
+                        // A member with no saved profile is refused one: no user
+                        // yet. Any other failure is no answer, and is asked again.
+                        if (
+                            error instanceof HappyAgentApiError &&
+                            error.code === "profile_required"
+                        )
+                            return undefined;
+                        throw error;
+                    },
+                ),
+                cloudRequest("GET", "v0/permissions"),
+            ]);
+            const owner =
+                typeof permissions === "object" && permissions !== null
+                    ? (permissions as { readonly owner?: unknown }).owner
+                    : undefined;
+            return {
+                ...(userId ? { userId } : {}),
+                // Anything but a boolean leaves the role unknown.
+                ...(typeof owner === "boolean" ? { owner } : {}),
+            };
+        });
+    const onboarding = cloudObserve?.onboarding(onboardingPaired) ?? onboardingPaired;
+    /** Settings' Members store, observed once for the connection. */
+    let membersObserved:
+        | {
+              readonly store: import("happy-desktop-state").HappyAgentMembersStore;
+              readonly observed: import("happy-desktop-state").HappyAgentMembersStore;
+          }
+        | undefined;
+    const membersOf = (): import("happy-desktop-state").HappyAgentMembersStore | undefined => {
+        const store = client.members();
+        if (!store || !cloudObserve) return store;
+        if (membersObserved?.store !== store)
+            membersObserved = { store, observed: cloudObserve.members(store) };
+        return membersObserved.observed;
+    };
     const client: HappyAgentWorkspaceClient = happyAgentWorkspaceClientCreate({
         client: directClient,
         providerCredentials: happyAgentProviderCredentialsApiCreate({
@@ -834,7 +890,7 @@ export function happyAgentConnectionOpen(input: {
                     genUiActions: () => client.genUiActions(),
                     genUiActionResults: () => client.genUiActionResults(),
                     dailyUsage: () => client.dailyUsage(),
-                    members: () => client.members(),
+                    members: membersOf,
                     userProfile: (userId) => client.userProfile(userId),
                     checkouts: (agentId) => client.checkouts(agentId),
                     taskCheckouts: (agentIds) => client.taskCheckouts(agentIds),

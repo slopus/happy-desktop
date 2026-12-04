@@ -49,6 +49,7 @@ export {
     type AppHappyAgentProfilerSnapshot,
     type AppHappyAgentProfilerStore,
 } from "./views/AppHappyAgentSettingsView";
+export { happyAgentRoutePathParse, type HappyAgentRoute } from "./navigation/happyAgentRoute";
 export {
     happyAgentHistoryCreate,
     type HappyAgentHistoryDocument,

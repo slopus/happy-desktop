@@ -356,6 +356,16 @@ export function happyAgentOnboardingStoreCreate(
             landing: HappyAgentOnboardingLanding,
             signal: AbortSignal,
         ) => Promise<void> | void;
+        /**
+         * The server answered a completion with 200: the conversation it
+         * lands on, if it named one, and whether that completion finished
+         * the reader's onboarding (the server's `firstCompletion`, or, from a
+         * server that does not say, whether it was unfinished before).
+         */
+        readonly onCompleted?: (completion: {
+            readonly landing?: HappyAgentOnboardingLanding;
+            readonly first: boolean;
+        }) => void;
     } = {},
 ): HappyAgentOnboardingStore {
     let snapshot: HappyAgentOnboardingSnapshot = {
@@ -547,11 +557,17 @@ export function happyAgentOnboardingStoreCreate(
                 if (active.signal.aborted || disposed || !snapshot.flow?.finishing) return;
             }
             if (!completed) {
+                const unfinished =
+                    happyAgentOnboardingSummaryRead(snapshot.state).finished !== true;
                 const answer = await client.completeOnboarding({ signal: active.signal });
                 if (disposed || active.signal.aborted) return;
                 if (answer.completed !== true)
                     throw new UserError("The server hasn’t finished setup.");
                 completed = happyAgentOnboardingCompletion(answer);
+                options.onCompleted?.({
+                    ...(completed.landing ? { landing: completed.landing } : {}),
+                    first: completed.first ?? unfinished,
+                });
             }
             // Only the completion that finished the reader's onboarding opens
             // its conversation; every later one, on any device, opens nothing.

@@ -6,6 +6,13 @@ export interface HappyAgentConnectionItem {
     readonly id: string;
     readonly name: string;
     readonly remoteId?: string;
+    /**
+     * How the host signs in to it: a paired Happy Agent's token (`bearer`), or
+     * a team server's sign-in (`workos`, `oauth`). Absent for this computer's
+     * own Happy Agent and Happy Cloud's servers, which the host does not list,
+     * and for a connection kept from before the host said.
+     */
+    readonly authentication?: "bearer" | "workos" | "oauth";
     /** The WorkOS organization a team connection authenticates to, as the daemon reports it. */
     readonly organizationId?: string;
     /** The remote's own health `instanceId`, once the main daemon has seen it. */
@@ -102,6 +109,7 @@ export function happyAgentConnectionsStoreCreate(
             const url = connection.authentication === "oauth" ? connection.url : undefined;
             items.push(
                 previous?.name === connection.name &&
+                    previous.authentication === connection.authentication &&
                     previous.organizationId === organizationId &&
                     previous.instanceId === instanceId &&
                     previous.url === url
@@ -110,6 +118,7 @@ export function happyAgentConnectionsStoreCreate(
                           id,
                           remoteId: connection.id,
                           name: connection.name,
+                          authentication: connection.authentication,
                           ...(organizationId === undefined ? {} : { organizationId }),
                           ...(instanceId === undefined ? {} : { instanceId }),
                           ...(url === undefined ? {} : { url }),

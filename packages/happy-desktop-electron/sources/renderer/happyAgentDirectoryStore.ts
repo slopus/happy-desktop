@@ -43,7 +43,7 @@ import type {
 } from "happy-desktop-state";
 import type { HappyDesktopBridge } from "../shared/desktopContract";
 import { happyCloudServerNameOf, happyCloudServerUrl } from "../shared/happyCloud";
-import type { HappyAgentMobilePairingObserve } from "./desktopAnalytics";
+import type { HappyAgentCloudObserve, HappyAgentMobilePairingObserve } from "./desktopAnalytics";
 import {
     happyAgentConnectionOpen,
     type HappyAgentConnectionHandle,
@@ -70,11 +70,22 @@ const connectionsPersistence: HappyAgentConnectionsPersistence = {
             if (!Array.isArray(value)) return undefined;
             return value.flatMap((item: unknown): HappyAgentConnectionItem[] => {
                 if (typeof item !== "object" || item === null) return [];
-                const { id, name, remoteId } = item as Record<string, unknown>;
+                const { id, name, remoteId, authentication } = item as Record<string, unknown>;
                 return typeof id === "string" &&
                     typeof name === "string" &&
                     typeof remoteId === "string"
-                    ? [{ id, name, remoteId }]
+                    ? [
+                          {
+                              id,
+                              name,
+                              remoteId,
+                              ...(authentication === "bearer" ||
+                              authentication === "workos" ||
+                              authentication === "oauth"
+                                  ? { authentication }
+                                  : {}),
+                          },
+                      ]
                     : [];
             });
         } catch {
@@ -85,7 +96,14 @@ const connectionsPersistence: HappyAgentConnectionsPersistence = {
         try {
             localStorage.setItem(
                 CONNECTIONS_KEY,
-                JSON.stringify(items.map(({ id, name, remoteId }) => ({ id, name, remoteId }))),
+                JSON.stringify(
+                    items.map(({ id, name, remoteId, authentication }) => ({
+                        id,
+                        name,
+                        remoteId,
+                        authentication,
+                    })),
+                ),
             );
         } catch {
             // Storage-denied windows wait for the daemon's list on every start.
@@ -135,6 +153,13 @@ export type HappyAgentDirectorySignIn =
 export interface HappyAgentDirectoryEntry {
     readonly id: string;
     readonly remoteId?: string;
+    /**
+     * How the host signs in to this remote, from the roster: a paired Happy
+     * Agent (`bearer`) or a team server (`workos`, `oauth`). Absent for this
+     * computer's own Happy Agent, a Happy Cloud server, and a remote the
+     * roster has not described yet.
+     */
+    readonly authentication?: HappyAgentConnectionItem["authentication"];
     /** The WorkOS organization this team connection authenticates to, from the roster. */
     readonly organizationId?: string;
     readonly label: string;
@@ -340,6 +365,16 @@ export interface HappyAgentDirectoryDeps {
     readonly activity?: (happyAgentId: string, activity: HappyAgentActivity) => void;
     /** Observes one Happy Agent's phone pairings while a pairing page shows them. */
     readonly mobilePairingObserve?: (happyAgentId: string) => HappyAgentMobilePairingObserve;
+    /** Observes one Happy Cloud server's setup and invites while they are shown. */
+    readonly cloudObserve?: (happyAgentId: string) => HappyAgentCloudObserve;
+    /**
+     * A remote's sign-in again ended: it finished, or failed with the shell's
+     * code. One the reader stopped is not told.
+     */
+    readonly signInEnded?: (
+        happyAgentId: string,
+        result: { readonly ok: true } | { readonly ok: false; readonly code: string | undefined },
+    ) => void;
     /** A top-level session on one Happy Agent finished a turn. */
     readonly sessionFinished?: (
         happyAgentId: string,
@@ -918,12 +953,15 @@ export function happyAgentDirectoryStoreCreate(
                         message: "Connecting to this Happy Agent.",
                     };
                     publish();
+                    deps.signInEnded?.(remote.entry.id, { ok: true });
                     return undefined;
                 },
                 (error: unknown) => {
                     if (remote.signInAbort !== controller) return "Signing in was stopped.";
                     remote.signInAbort = undefined;
-                    const message = happyAgentUserError(error).message;
+                    const failure = happyAgentUserError(error);
+                    deps.signInEnded?.(remote.entry.id, { ok: false, code: failure.code });
+                    const message = failure.message;
                     phase({ phase: "failed", message });
                     return message;
                 },
@@ -1208,6 +1246,9 @@ export function happyAgentDirectoryStoreCreate(
                 subtasksForget: (removed, open) =>
                     deps.subtasksForget(happyAgent.entry.id, removed, open),
                 activity: (activity) => deps.activity?.(happyAgent.entry.id, activity),
+                ...(deps.cloudObserve
+                    ? { cloudObserve: deps.cloudObserve(happyAgent.entry.id) }
+                    : {}),
                 ...(deps.mobilePairingObserve
                     ? { mobilePairingObserve: deps.mobilePairingObserve(happyAgent.entry.id) }
                     : {}),
@@ -1579,6 +1620,9 @@ export function happyAgentDirectoryStoreCreate(
                         entry: {
                             id: item.id,
                             remoteId: item.remoteId,
+                            ...(item.authentication === undefined
+                                ? {}
+                                : { authentication: item.authentication }),
                             ...(item.organizationId === undefined
                                 ? {}
                                 : { organizationId: item.organizationId }),
@@ -1622,6 +1666,8 @@ export function happyAgentDirectoryStoreCreate(
                     const instanceId = instanceIdRead(remote, item);
                     if (
                         remote.entry.label !== item.name ||
+                        (item.authentication !== undefined &&
+                            remote.entry.authentication !== item.authentication) ||
                         remote.entry.organizationId !== item.organizationId ||
                         remote.entry.instanceId !== instanceId ||
                         remote.entry.serverUrl !== item.url
@@ -1634,6 +1680,9 @@ export function happyAgentDirectoryStoreCreate(
                         remote.entry = {
                             ...entry,
                             label: item.name,
+                            ...(item.authentication === undefined
+                                ? {}
+                                : { authentication: item.authentication }),
                             ...(item.organizationId === undefined
                                 ? {}
                                 : { organizationId: item.organizationId }),

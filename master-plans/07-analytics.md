@@ -6,8 +6,14 @@ A small set of PostHog events, shared by the desktop and the phones, that
 first shows which failures people hit and whether they recover, and then how
 they use Happy. Fewer events and more privacy win every tie: an event earns its
 place only if it answers a question no other event answers, and anything
-`message_sent` already says is not its own event. Opening, viewing, or
-navigating is never sent, and nothing is counted on the device.
+`message_sent` already says is not its own event. Opening a screen is sent
+only as `screen_viewed`, once per arrival, for the catalog's fixed list of
+screens; no other event is about opening, viewing, or navigating, except the
+onboarding steps' own `onboarding_step_viewed` (local setup) and
+`onboarding_gate_viewed` (a server's gates). An event
+describes one action by one person and never carries an aggregate of state
+(how many accounts, agents, members, or tasks there are): those are counted
+in PostHog, never on the device.
 
 ## Source of truth
 
@@ -24,8 +30,10 @@ navigating is never sent, and nothing is counted on the device.
 
 ## Privacy
 
-- Only closed enums, counts, booleans, and version numbers leave the window. No text anyone wrote, no names, ids, paths, URLs, hosts,
-  error messages, or stacks. Anything else does not typecheck, and
+- Only closed enums, counts, booleans, version numbers, and the identity
+  values the catalog's `identity` section defines leave the window. No text
+  anyone wrote, no names, raw ids, paths, URLs, hosts, error messages, or
+  stacks. Anything else does not typecheck, and
   `analyticsEnvelope` drops any property the catalog does not name for that
   event, or whose value its rule does not allow.
 - No SDK. Each event is one `POST /batch/` made with `fetch` (with `keepalive`
@@ -40,7 +48,7 @@ navigating is never sent, and nothing is counted on the device.
 - `model_family` (`claude_opus`, `gpt`, …) from the catalog's
   `model_family_rule` prefix table, else `other`; the model id itself never
   leaves. Versions are numbers only, cut at the first `-` or `+`, else null.
-  `os_version` is major.minor only. There is no per-account hash.
+  `os_version` is major.minor only.
 - No IP from the desktop: events set `$ip: null` and `$geoip_disable: true`.
   PostHog still receives the request's IP unless the project's "Discard client
   IP data" is on, and Settings says so.
@@ -50,12 +58,39 @@ navigating is never sent, and nothing is counted on the device.
 
 ## Identity and storage
 
-A random install ID per installation. It is never derived from, or aliased to,
-an account, a Happy Agent, or the phone's `anonID`, and it is read or made only
-right before a request that may go.
+A random install ID per installation is the `distinct_id`. It is never derived
+from, or aliased to, an account, a Happy Agent, or the phone's `anonID`, and it
+is read or made only right before a request that may go. There is no PostHog
+`$identify`, alias, group, or person property, ever.
+
+Every event also says whose it is, as the catalog's `identity` section
+defines it: `happy_identity`, `account_kind`, `connection_hash`, and
+`member_role`, for the account the action happened in (captured as the
+action starts), else the account on screen, else none. The Happy Cloud
+account's own sign-in, a failed create, and a server made or joined whose
+connection's server ID is not read yet are Happy Cloud with no server: the
+install ID, no server hash, and no role (`identity.flow_accounts`); a server
+made or joined waits up to 10 s for its connection's server ID, then goes
+without it. A Happy Cloud server is `H("happy-identity:cloud:" +
+serverId + ":" + userId)`, which Happy can match to the account; this
+computer's or a paired Happy Agent is `H("happy-identity:agent:" + agentId)`;
+a self-hosted team server, or no account, is the install ID, and nothing of
+the team server is hashed or sent. The desktop has no Happy relay accounts.
+`H()` is computed in the window, synchronously, from ids the window already
+has (each connection's health `instanceId`, and the reader's user and owner
+flag on a Happy Cloud server, read once per session while analytics is on
+and kept in memory; an answer counts only for the session and the consent
+that asked, a failed read is asked again a minute later, and a role the
+server did not state as a boolean is unknown). An id that does not match its
+pattern is unknown, and the event falls back to the install ID; a role needs
+a known server. `analyticsIdentity.test.ts` holds this to the catalog's
+`identity.attribution_fixture`.
 
 It is the only analytics value kept on disk, besides the Settings switch
-itself. The `error_shown` throttle times and the counted-failure set live in
+itself. A stored value that is not a lowercase UUID is replaced, and
+`analyticsEnvelope` sends no event whose `distinct_id` is not one, nor one
+missing a property the catalog requires or whose identity values are not one
+account's. The `error_shown` throttle times and the counted-failure set live in
 memory only, so a reload can send one error again inside its 10-minute window;
 that is accepted. Keys earlier builds kept (the launch counter, the throttle,
 the failure set) are deleted as the window opens.
@@ -70,7 +105,11 @@ the failure set) are deleted as the window opens.
 - Turning it off stops the analytics-only observers (outages, onboarding,
   rows on screen), forgets what they followed, so an outage that began while
   off is never reported, and deletes the install ID and every remembered
-  send. Turning it back on starts with a new install ID.
+  send. Turning it back on starts with a new install ID. Nothing is sent
+  until storage is read back without the old install ID; a window that finds
+  the switch off at start deletes it again, in case an earlier run could not.
+- A window on a Happy Cloud server's own origin (the Cloud web build) sends
+  nothing: the browser's `Origin` header would name the server to PostHog.
 - The Settings switch stops sending at once. It is read right before every
   request, nothing is queued or batched, and a request that fails is dropped,
   never sent again, so nothing is sent after opt-out. A request already on
@@ -99,19 +138,30 @@ type or `analytics*` function. To remove it, delete:
   its `packages/happy-desktop-analytics` importer in `pnpm-lock.yaml`.
 - `desktopAnalytics.ts`, `desktopAnalytics.test.ts`, and
   `desktopMobilePairingAnalytics.test.ts` in the renderer.
-- In `renderer.tsx`: the `desktopAnalyticsCreate` import and call, and every
-  `analytics.` use: `mobilePairingMethodSelected`, `activity`,
-  `mobilePairingObserve`, `dispose`, `flagFollow` (the direct-connection
-  rollout then keeps its default), `appOpened`, `agentUpdateObserve`,
+- In `renderer.tsx`: the `desktopAnalyticsCreate` import and call (with its
+  `welcome` option), the `DesktopAnalytics` type import, the
+  `happyAgentRoutePathParse` import, `DesktopRenderer`'s `analytics` prop
+  and its `wayChosen` calls on the welcome's two ways and `accountSelected`
+  call in the rail's `onSelect`, and every other `analytics.` use:
+  `mobilePairingMethodSelected`, `activity`, `mobilePairingObserve`,
+  `cloudObserve`, `signInEnded`, `cloudConnectReport` (the Happy Cloud
+  screen's `report`), `cloudInviteReport` (the invite store's `report`),
+  `screensFollow`, `dispose`, `flagFollow` (the direct-connection rollout
+  then keeps its default), `appOpened`, `agentUpdateObserve`,
   `agentBrokenObserve`, `onboardingObserve`, and `preference`.
-- In `happyAgentDirectoryStore.ts`: the `HappyAgentMobilePairingObserve` type
-  import, the `activity` and `mobilePairingObserve` deps, and their forwarding
-  into each connection's deps.
-- In `happyAgentConnection.ts`: the same type import and deps, the
-  `activityRecorded` case that forwards activity, and the observer wrappers
+- In `happyAgentDirectoryStore.ts`: the `HappyAgentCloudObserve` and
+  `HappyAgentMobilePairingObserve` type imports, the `activity`,
+  `mobilePairingObserve`, `cloudObserve`, and `signInEnded` deps, their
+  forwarding into each connection's deps, and the two `signInEnded` calls in
+  a remote's sign-in.
+- In `happyAgentConnection.ts`: the same type imports and deps, the
+  `activityRecorded` case that forwards activity, the observer wrappers
   around the mobile connector, onboarding's mobile store, and the Happy
   integration store (`pairingObserve.connector`, `.onboarding`,
-  `.integration`).
+  `.integration`), and the Happy Cloud ones: the onboarding store's
+  `cloudObserve.onboarding` wrapper and `onCompleted` option, `membersOf`
+  with its `cloudObserve.members` wrapper (`members` goes back to
+  `client.members()`), and the `cloudObserve.viewerSource` call.
 - `happy-desktop-analytics` in `happy-desktop-electron/package.json`, in the
   `packages/happy-desktop-electron` importer of `pnpm-lock.yaml`, and in
   `scripts/demo/lib/stage.mjs`, the `__HAPPY_POSTHOG_API_KEY__` and
@@ -123,11 +173,19 @@ type or `analytics*` function. To remove it, delete:
 What is left reports only to whoever listens and does nothing alone; it can
 stay or go with it:
 
-- happy-desktop-state: `happyAgentActivity.ts`, the workspace store's
-  `activityRecorded` output with `activityRecord`, `activityModel`,
-  `activityAddress`, `failureActionRecord`, `failureNewChat`, and
-  `conversationEntriesSeen`, a failure notice's `occurredAt`, and
-  `usageAnalytics/usageAnalyticsStore.ts`.
+- happy-desktop-state: `happyAgentActivity.ts` (with `taskCreated`'s
+  `source`), the workspace store's `activityRecorded` output with
+  `activityRecord`, `activityModel`, `activityAddress`,
+  `failureActionRecord`, `failureNewChat`, and `conversationEntriesSeen`, a
+  failure notice's `occurredAt`, `usageAnalytics/usageAnalyticsStore.ts`, and
+  the onboarding store's `onCompleted` option.
+- The renderer's Happy Cloud screen's `DesktopCloudConnectReport` and its
+  `report` input, and the invite store's `DesktopCloudInviteReport` and its
+  `report` input.
+- The connection roster's `authentication` on `HappyAgentConnectionItem`
+  and the directory entry, which only analytics reads today.
+- happy-desktop-app's `happyAgentRoutePathParse` and `HappyAgentRoute`
+  exports, which only the renderer's `screensFollow` uses.
 - happy-desktop-ui: `ConversationView`'s `onEntriesSeen`, and the Settings
   switch `HappyAgentProductAnalyticsSettings` with its `usageAnalyticsEnabled`
   props in `HappyAgentGeneralSettings` and its Blueprint pages.
@@ -159,12 +217,35 @@ stay or go with it:
   the update card), at most once per area and code every 10 minutes, repeats
   in between dropped. Then `onboarding_setup_result` and the `mobile_pairing_*`
   results.
-- Then use: `app_opened`, `message_sent`, `conversation_created`,
-  `project_added`, `workspace_created`, `bot_created`, `task_created`,
+- Then use: `app_opened`, `message_sent`,
+  `conversation_created`, `project_added`, `workspace_created`,
+  `bot_created`, `task_created` (from the sidebar's New task or voice),
   `onboarding_step_viewed`, `onboarding_assistant_status`,
-  `onboarding_mobile`, and `onboarding_completed`.
+  `onboarding_mobile`, and `onboarding_completed` (the end of local setup,
+  with no properties, and the end of a Happy Cloud server's onboarding, with
+  `part`, `lands_on`, and `duration`).
+- Accounts and onboarding: `onboarding_way_chosen` (the welcome's two ways),
+  `sign_in_completed` and `sign_in_failed` (Happy Cloud's account, once per
+  session begun, in the Happy Cloud screen or an invitation's flow, and a
+  team server signed in to again; `is_new_account` only from the list the
+  screen reads right after), `cloud_server_created`, `cloud_server_joined`
+  (from the account's list, or an invite link, only for a connection new to
+  this app), the server's `onboarding_gate_viewed` (once per arrival),
+  `_blocked` (each turn to blocked while shown), and `_completed` (once per
+  walk, for a gate not finished as the walk began), `invite_created` (in
+  onboarding and Settings › Members), `screen_viewed`, and
+  `account_switched` (the rail, once the account picked is open).
 - Not wired: a file or diff that could not be read in the side panel; only
-  the active main tab counts.
+  the active main tab counts. Of the v7 events: `onboarding_way_chosen` from
+  anywhere but the welcome (the rail's "+" goes straight to Happy Cloud),
+  a team server added for the first time (the Chief of Staff adds them, and
+  the window does not see it as a sign-in), a team server's
+  `is_new_account` (its authentication is not read), `cloud_server_joined`
+  by `invite_code` (no code is typed anywhere), the `account_switcher`
+  screen (the desktop has a rail, no switcher menu), the `team_invites` and
+  `vault` screens, and
+  `artifact_type` for an artifact opened from anywhere but a loaded
+  Artifacts list.
 - Not yet: `app_crashed` (only `process`, `reason`, and `crashed_version`),
   waiting on Kirill's confirmation of a main or preload change. The crash
   design keeps nothing on disk: main hears `render-process-gone` and

@@ -60,6 +60,22 @@ const NARROWED: Readonly<Record<string, readonly string[]>> = {
     "common.device_class": ["phone", "tablet"],
     "common.agent_location": ["relay"],
     "common.flavor": ["development"],
+    // The desktop has no Happy relay accounts.
+    "common.account_kind": ["happy_relay"],
+    "account_switched.from_kind": ["happy_relay"],
+    "account_switched.to_kind": ["happy_relay"],
+    "sign_in_failed.method": ["relay_create", "relay_restore"],
+    "sign_in_completed.method": ["happy_relay_create", "happy_relay_restore", "computer_code"],
+    // The welcome offers this computer or Happy Cloud, and only before any account.
+    "onboarding_way_chosen.way": ["team_server", "self_hosted"],
+    "onboarding_way_chosen.surface": ["add_account"],
+    // No invite code is typed anywhere on the desktop.
+    "cloud_server_joined.via": ["invite_code"],
+    // A bot making a task in its chat is the agent's act, which the window does not see.
+    "task_created.source": ["chat", "chief_of_staff", "home"],
+    // The desktop's rail is always on screen, its invites are part of Members,
+    // and a vault is a Surface whose kind its address does not carry.
+    "screen_viewed.screen": ["account_switcher", "team_invites", "vault"],
     "onboarding_step_viewed.step": ["welcome", "pair", "sign_in", "notifications", "done"],
     "mobile_pairing_failed.error_code": [
         "invalid_code",
@@ -169,7 +185,7 @@ it("gives every desktop event the catalog's properties, types, and values", () =
 });
 
 it("checks strings with the catalog's own patterns", () => {
-    for (const type of ["version", "os_version"] as const)
+    for (const type of ["version", "os_version", "hash", "happy_identity"] as const)
         expect(catalog.types[type]).toContain(
             ANALYTICS_VALUE_PATTERNS[type].source.replaceAll("\\/", "/"),
         );

@@ -15,6 +15,7 @@ import {
     DesktopStartupScreen,
     useAppMobilePairingOptions,
     happyAgentHistoryCreate,
+    happyAgentRoutePathParse,
     happyAgentWelcomeWayCloud,
     happyAgentWelcomeWayLocal,
     happyAgentWelcomeWaysLabel,
@@ -216,7 +217,7 @@ import { desktopWelcomePersistence } from "./desktopWelcome";
 import { desktopNavigationOrderPersistence } from "./desktopNavigationOrder";
 import { desktopSidebarCollapsePersistence } from "./desktopSidebarCollapse";
 import { DesktopBootGate, desktopBootSkip } from "./DesktopBootGate";
-import { desktopAnalyticsCreate, desktopOs } from "./desktopAnalytics";
+import { desktopAnalyticsCreate, desktopOs, type DesktopAnalytics } from "./desktopAnalytics";
 import { desktopAgentUpdateStoreCreate } from "./desktopAgentUpdateStore";
 import {
     DesktopAgentBrokenGate,
@@ -751,6 +752,8 @@ function desktopLocalSetupShown(snapshot: LocalOnboardingViewSnapshot): boolean 
 }
 
 interface DesktopRendererProps {
+    /** Told which way the person took on the welcome, and which account they opened on the rail. */
+    analytics: Pick<DesktopAnalytics, "wayChosen" | "accountSelected">;
     connectionUis: ReadonlyMap<string, DesktopConnectionUi>;
     appearance: AppearanceStore;
     commandPalette: CommandPaletteStore;
@@ -825,6 +828,7 @@ function DesktopRenderer(props: DesktopRendererProps) {
     // enables the renderer-owned automatic download and launch.
     if (!welcome.welcomeAcknowledged) {
         const localBegin = () => {
+            props.analytics.wayChosen("my_computer");
             desktopBootSkip();
             props.onboarding.agentSetupBegin();
             props.welcome.welcomeAcknowledge();
@@ -860,7 +864,10 @@ function DesktopRenderer(props: DesktopRendererProps) {
                                   { ...happyAgentWelcomeWayLocal, onAction: localBegin },
                                   {
                                       ...happyAgentWelcomeWayCloud,
-                                      onAction: () => cloudConnect.welcomeConnectOpen(),
+                                      onAction: () => {
+                                          props.analytics.wayChosen("happy_cloud");
+                                          cloudConnect.welcomeConnectOpen();
+                                      },
                                   },
                               ],
                           },
@@ -994,7 +1001,10 @@ function DesktopScreens(props: DesktopRendererProps) {
                         router?.history.location.pathname.startsWith("/settings")
                     )
                         happyAgentRouterSettingsClose(router);
-                    else props.happyAgents.happyAgentActivate(id);
+                    else {
+                        props.analytics.accountSelected(id);
+                        props.happyAgents.happyAgentActivate(id);
+                    }
                 }}
                 itemMenuItems={(item) => [
                     ...completionSoundMenuItems(
@@ -1944,6 +1954,8 @@ if (mediaPreviewBridge) {
             // Reported through `analytics`, which is made once the directory exists.
             mobilePairingObserve: (happyAgentId) =>
                 analytics.mobilePairingObserve(happyAgentId, mobilePairingMethod),
+            cloudObserve: (happyAgentId) => analytics.cloudObserve(happyAgentId),
+            signInEnded: (happyAgentId, result) => analytics.signInEnded(happyAgentId, result),
             subtasksForget: (happyAgentId, removed, open) =>
                 happyAgentRouterSubtasksForget(
                     connectionUis.get(happyAgentId)?.router ?? happyAgentRouter,
@@ -2041,6 +2053,7 @@ if (mediaPreviewBridge) {
                             }
                           : {}),
                       connect: cloudServerConnect(cloudConnectAction),
+                      report: (report) => analytics.cloudConnectReport(report),
                   })
                 : undefined;
         // An invitation opened from its link: shown over whatever the window
@@ -2070,6 +2083,7 @@ if (mediaPreviewBridge) {
                       // The server is open behind it: the Cloud's screen, if
                       // one was up, has nothing left to ask.
                       entered: cloudConnect.connectCancel,
+                      report: (report) => analytics.cloudInviteReport(report),
                   })
                 : undefined;
         if (cloudConnect) {
@@ -2086,6 +2100,8 @@ if (mediaPreviewBridge) {
             happyAgents,
             ...(desktopBridge.system ? { system: desktopBridge.system } : {}),
             doNotTrack: desktopBridge.doNotTrack === true,
+            tenantOrigin: cloudWeb,
+            welcome,
         });
         appDisposers.push(analytics.dispose);
         analytics.appOpened();
@@ -2244,6 +2260,25 @@ if (mediaPreviewBridge) {
         };
         appDisposers.push(happyAgents.subscribe(uisReconcile));
         uisReconcile();
+        // Which screen is on top, for the screens analytics names. Local setup
+        // is read, never subscribed: subscribing it starts setup's machine
+        // work, and its own observer says when it changes.
+        analytics.screensFollow({
+            history: () => activeRouter().history,
+            routeOf: happyAgentRoutePathParse,
+            ...(cloudConnect ? { cloudConnect } : {}),
+            covered: () =>
+                !welcome.get().welcomeAcknowledged || desktopLocalSetupShown(onboardingStore.get()),
+            coveredSubscribe: (listener) => {
+                const welcomeUnsubscribe = welcome.subscribe(listener);
+                // After the connection UIs are reconciled, so a new account's router is there.
+                const directoryUnsubscribe = happyAgents.subscribe(listener);
+                return () => {
+                    welcomeUnsubscribe();
+                    directoryUnsubscribe();
+                };
+            },
+        });
         appDisposers.push(() => {
             for (const ui of connectionUis.values()) ui.dispose();
             connectionUis.clear();
@@ -2395,6 +2430,7 @@ if (mediaPreviewBridge) {
                         <CodeHighlightWorkers>
                             <DesktopWindowZoom reported={!browserLocal}>
                                 <DesktopRenderer
+                                    analytics={analytics}
                                     connectionUis={connectionUis}
                                     appearance={appearance}
                                     commandPalette={commandPalette}

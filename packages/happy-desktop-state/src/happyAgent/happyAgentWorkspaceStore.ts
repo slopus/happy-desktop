@@ -6652,13 +6652,21 @@ export function happyAgentWorkspaceStoreCreate(
         output({ type: "conversationOpenRequested", location });
         const created = creating.created.then(
             () => {
-                activityRecord({ kind: "taskCreated", result: HAPPY_AGENT_ACTION_OK });
+                activityRecord({
+                    kind: "taskCreated",
+                    source: "sidebar",
+                    result: HAPPY_AGENT_ACTION_OK,
+                });
                 // Its words are the conversation's now; the composer that sent
                 // them hears the send settle and is let go of.
                 if (createDraftsSent.delete(held)) held.unsubscribeSessionDraft?.();
             },
             (error: unknown) => {
-                activityRecord({ kind: "taskCreated", result: happyAgentActionFailed(error) });
+                activityRecord({
+                    kind: "taskCreated",
+                    source: "sidebar",
+                    result: happyAgentActionFailed(error),
+                });
                 if (createDraftsSent.delete(held) && !disposed) {
                     createDraftReturn(purpose, held);
                 }
@@ -8660,10 +8668,14 @@ export function happyAgentWorkspaceStoreCreate(
                 await creating.ready;
                 created = { taskId: creating.taskId, location: creating.location };
             } catch (error) {
-                activityRecord({ kind: "taskCreated", result: happyAgentActionFailed(error) });
+                activityRecord({
+                    kind: "taskCreated",
+                    source: "voice",
+                    result: happyAgentActionFailed(error),
+                });
                 throw error;
             }
-            activityRecord({ kind: "taskCreated", result: HAPPY_AGENT_ACTION_OK });
+            activityRecord({ kind: "taskCreated", source: "voice", result: HAPPY_AGENT_ACTION_OK });
             return created;
         },
         draftUpdate: (sessionId, message) =>

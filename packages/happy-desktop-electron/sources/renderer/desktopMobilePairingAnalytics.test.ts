@@ -292,7 +292,7 @@ it("sends pairing events with catalog fields only: no code, address, emoji, or d
         for (const name of Object.keys(item.properties))
             expect(analyticsRuleOf(item.event, name), `${item.event}.${name}`).toBeDefined();
         const sent = analyticsEnvelope(item.event, item.properties, {
-            distinctId: "install",
+            distinctId: "0190e0d4-0000-4000-8000-000000000003",
             insertId: "0190e0d4-0000-7000-8000-000000000000",
             timestamp: "2026-01-01T00:00:00.000Z",
         });
