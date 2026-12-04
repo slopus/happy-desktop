@@ -24,9 +24,6 @@ export interface HappyAgentHandbookDraftDeps {
     /** The item as the handbook's list holds it now, and word when that changes. */
     readonly item: () => HappyAgentHandbookItem | undefined;
     readonly itemSubscribe: (listener: () => void) => () => void;
-    /** The title as the reader sees it, typed or saved, and the way to change it. */
-    readonly title: () => string;
-    readonly titleUpdate: (value: string) => void;
 }
 
 /** The fragment the editor writes the document into, as `DocumentEditor` names it. */
@@ -97,8 +94,6 @@ export function happyAgentHandbookDraftStoreCreate(
     let comparisonAt: string | undefined;
     let releaseItem: (() => void) | undefined;
     let titledDoc: Y.Doc | undefined;
-    /** The reader has written in this draft since it was opened, so the title is theirs to keep. */
-    let edited = false;
     /**
      * How the draft is shown while it has unapplied edits. A page that had
      * them when it was opened opens on its diff; otherwise the editor stays
@@ -110,6 +105,12 @@ export function happyAgentHandbookDraftStoreCreate(
         const item = deps.item();
         if (!item?.pending) {
             comparisonAt = undefined;
+            // Applied or discarded: the draft is the editor again. Diff comes
+            // back only when the page is opened again or the reader asks.
+            if (view !== "plain") {
+                view = "plain";
+                publish();
+            }
             if (comparison !== undefined) {
                 comparison = undefined;
                 publish();
@@ -144,26 +145,27 @@ export function happyAgentHandbookDraftStoreCreate(
     };
 
     /**
-     * The page's title is the merged draft's first heading. Once the reader
-     * has written here, every transaction, theirs or a merge of someone
-     * else's, derives it again from the document as it now stands, so a
-     * rename queued from an older state is replaced before it is sent, and one
-     * already sent is followed by the converged heading.
+     * The merged draft's first heading, which the header shows as the page's
+     * title. It is only read here: the saved title is written by whoever
+     * applies, from the exact text they apply, so no editor ever sends one.
      */
-    const titleFollow = (transaction: Y.Transaction): void => {
+    let heading: string | undefined;
+    const titleFollow = (): void => {
         if (titledDoc === undefined) return;
-        if (transaction.local) edited = true;
-        if (!edited) return;
-        const heading = firstHeadingOf(titledDoc);
-        if (heading === undefined || heading === "" || heading === deps.title()) return;
-        deps.titleUpdate(heading);
+        const next = firstHeadingOf(titledDoc);
+        if (next === heading) return;
+        heading = next;
+        publish();
     };
 
     const titleWatch = (ydoc: Y.Doc | undefined): void => {
         if (ydoc === titledDoc) return;
         titledDoc?.off("afterTransaction", titleFollow);
         titledDoc = ydoc;
+        heading = ydoc === undefined ? undefined : firstHeadingOf(ydoc);
         titledDoc?.on("afterTransaction", titleFollow);
+        // The snapshot that brought the document was made before its heading was read.
+        if (ydoc !== undefined) publish();
     };
 
     const snapshotOf = (): HappyAgentHandbookDraftSnapshot => {
@@ -178,6 +180,7 @@ export function happyAgentHandbookDraftStoreCreate(
                 presence: live.presence,
                 ...(live.failure === undefined ? {} : { failure: live.failure }),
                 view,
+                ...(heading === undefined || heading === "" ? {} : { heading }),
                 ...(comparison === undefined ? {} : { comparison }),
             };
         const error = collaborative.error();
@@ -197,7 +200,8 @@ export function happyAgentHandbookDraftStoreCreate(
                     next.failure === previous.failure &&
                     next.presence === previous.presence &&
                     next.comparison === previous.comparison &&
-                    next.view === previous.view)) &&
+                    next.view === previous.view &&
+                    next.heading === previous.heading)) &&
             (next.status !== "loading" ||
                 (previous.status === "loading" && next.error === previous.error))
         )
@@ -227,7 +231,6 @@ export function happyAgentHandbookDraftStoreCreate(
         const active = new AbortController();
         following = active;
         view = deps.item()?.pending === true ? "diff" : "plain";
-        edited = false;
         releaseItem = deps.itemSubscribe(comparisonFollow);
         comparisonFollow();
         if (deps.created !== undefined) collaborative.open();

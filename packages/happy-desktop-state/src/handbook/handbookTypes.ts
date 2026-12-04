@@ -442,6 +442,8 @@ export type HappyAgentHandbookDraftSnapshot =
            * It opens on `diff` only for a page that had them when opened.
            */
           readonly view: HappyAgentHandbookDraftView;
+          /** The draft's first level-1 heading as it stands now: the page's title. */
+          readonly heading?: string;
       };
 
 export interface HappyAgentHandbookDraftStore {

@@ -239,6 +239,12 @@ function applyRefusal(
  * writes after the sheet opened stays unapplied, and the sheet says who is
  * still writing.
  */
+/** The text of a Markdown document's first level-1 heading. */
+function markdownHeadingOf(markdown: string): string | undefined {
+    const heading = /^#[ \t]+(.+?)[ \t#]*$/mu.exec(markdown)?.[1]?.trim();
+    return heading === undefined || heading === "" ? undefined : heading;
+}
+
 export function happyAgentHandbookStoreCreate(
     deps: HappyAgentHandbookStoreDeps,
 ): HappyAgentHandbookStore {
@@ -1177,44 +1183,62 @@ export function happyAgentHandbookStoreCreate(
             const { error: _cleared, ...rest } = review;
             reviewSet({ ...rest, applying: true });
             const note = review.note.trim();
-            void deps
-                .request("POST", "v0/handbook/apply", {
+            // The saved title is the first heading of exactly the text being
+            // applied, written by the applier just before it applies; no
+            // editor sends one, so an older title can never land after it.
+            const titles = review.items.flatMap((entry) => {
+                const heading =
+                    entry.comparison.type === "ready"
+                        ? markdownHeadingOf(entry.comparison.value.after)
+                        : undefined;
+                const item = itemOf(entry.itemId);
+                return heading !== undefined && item !== undefined && heading !== item.title
+                    ? [{ itemId: entry.itemId, title: heading }]
+                    : [];
+            });
+            void (async () => {
+                for (const { itemId, title } of titles)
+                    await deps.request("PATCH", handbookPath(itemId), {
+                        title,
+                        mutationId: idCreate(),
+                    });
+                return deps.request("POST", "v0/handbook/apply", {
                     mutationId,
                     ...(note.length === 0 ? {} : { note }),
                     items: review.items.map((entry) => ({
                         id: entry.itemId,
                         baseSeq: entry.baseSeq,
                     })),
-                })
-                .then(
-                    () => {
-                        if (disposed || generation !== reviewGeneration) return;
-                        applyMutationId = undefined;
-                        reviewGeneration += 1;
-                        if (reviewTimer) clearTimeout(reviewTimer);
-                        reviewTimer = undefined;
-                        reviewSet(undefined);
-                        load();
-                    },
-                    (error: unknown) => {
-                        if (disposed || generation !== reviewGeneration) return;
-                        // A refusal was an answer; applying again is a new apply.
-                        if (handbookStatus(error) !== undefined) applyMutationId = undefined;
-                        const current = store.getState().review;
-                        if (!current) return;
-                        reviewSet({
-                            ...current,
-                            applying: false,
-                            error: applyRefusal(
-                                error,
-                                (itemId) =>
-                                    current.items.find((entry) => entry.itemId === itemId)?.title ??
-                                    "this item",
-                                security,
-                            ),
-                        });
-                    },
-                );
+                });
+            })().then(
+                () => {
+                    if (disposed || generation !== reviewGeneration) return;
+                    applyMutationId = undefined;
+                    reviewGeneration += 1;
+                    if (reviewTimer) clearTimeout(reviewTimer);
+                    reviewTimer = undefined;
+                    reviewSet(undefined);
+                    load();
+                },
+                (error: unknown) => {
+                    if (disposed || generation !== reviewGeneration) return;
+                    // A refusal was an answer; applying again is a new apply.
+                    if (handbookStatus(error) !== undefined) applyMutationId = undefined;
+                    const current = store.getState().review;
+                    if (!current) return;
+                    reviewSet({
+                        ...current,
+                        applying: false,
+                        error: applyRefusal(
+                            error,
+                            (itemId) =>
+                                current.items.find((entry) => entry.itemId === itemId)?.title ??
+                                "this item",
+                            security,
+                        ),
+                    });
+                },
+            );
         },
         reviewClose() {
             const review = store.getState().review;
@@ -1243,12 +1267,6 @@ export function happyAgentHandbookStoreCreate(
                             listener();
                         });
                     },
-                    title: () => {
-                        const state = store.getState();
-                        return state.edits.get(itemId)?.title ?? itemOf(itemId)?.title ?? "";
-                    },
-                    titleUpdate: (value) =>
-                        metadataUpdate(itemId, { title: value }, METADATA_SETTLE_MS),
                 });
                 if (!disposed) drafts.set(itemId, draft);
             }

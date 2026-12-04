@@ -255,7 +255,11 @@ export function HappyAgentHandbookSurface(props: {
         const securityLocked = happyAgentHandbookSecurityLocked(snapshot.access, selected);
         return {
             itemId,
-            title: edit?.title ?? selected.title,
+            // The draft's first heading is the title, as everyone writing sees it now.
+            title:
+                (draft.status === "live" ? draft.heading : undefined) ??
+                edit?.title ??
+                selected.title,
             description: edit?.description ?? selected.description,
             alwaysInContext: edit?.alwaysInContext ?? selected.alwaysInContext,
             revision: selected.applied?.revision ?? null,
