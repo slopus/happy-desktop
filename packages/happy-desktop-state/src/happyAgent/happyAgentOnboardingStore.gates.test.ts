@@ -311,13 +311,13 @@ it("opens nothing for a completion that did not finish the reader's onboarding",
     const { store, unsubscribe } = storeCreate(
         { finished: false, completed: false, blocking: [], gates: [mobileOpen], steps },
         open,
-        "joy",
+        "chief",
         {
             complete: () => ({
                 completed: true,
                 firstCompletion: false,
-                landOn: "joy",
-                landingAgentId: "joy-agent",
+                landOn: "chief",
+                landingAgentId: "chief-agent",
             }),
         },
     );
@@ -339,9 +339,10 @@ it("opens the landing once when nothing was left to walk", async () => {
             steps,
         },
         open,
+        "chief",
     );
     await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
-    expect(open.mock.calls[0]?.[0]).toEqual({ bot: "joy", agentId: "joy-agent" });
+    expect(open.mock.calls[0]?.[0]).toEqual({ agentId: "chief-agent" });
     expect(calls.filter((call) => call === "POST v0/onboarding/complete")).toHaveLength(1);
     expect(happyAgentOnboardingCovers(store.get())).toBe(false);
     unsubscribe();
@@ -371,12 +372,12 @@ it("resumes at the first step still open, past a profile already saved", async (
 });
 
 it("opens the landing from a server without firstCompletion only for a reader who walked to the end", async () => {
-    const complete = () => ({ completed: true, landOn: "joy", landingAgentId: "joy-agent" });
+    const complete = () => ({ completed: true, landOn: "chief", landingAgentId: "chief-agent" });
     const walked = vi.fn();
     const first = storeCreate(
         { finished: false, completed: false, blocking: [], gates: [mobileOpen], steps },
         walked,
-        "joy",
+        "chief",
         { complete },
     );
     await vi.waitFor(() => expect(first.store.get().flow?.current?.id).toBe("mobileApp"));
@@ -388,7 +389,7 @@ it("opens the landing from a server without firstCompletion only for a reader wh
     const second = storeCreate(
         { finished: true, completed: true, blocking: [], gates: [], steps },
         returning,
-        "joy",
+        "chief",
         { complete },
     );
     await vi.waitFor(() => expect(second.calls).toContain("POST v0/onboarding/complete"));
