@@ -39,7 +39,7 @@ export type CountBadgeProps = {
     count: number;
     /** The largest count spelled out; a larger one reads as this and a plus, "99+". */
     max?: number;
-    tone?: "accent" | "neutral";
+    tone?: "accent" | "neutral" | "unread";
 };
 /** Unread-count pill: 18px round with mono lining/tabular figures. */
 export function CountBadge(props: CountBadgeProps) {
