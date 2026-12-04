@@ -927,6 +927,7 @@ export {
 export { WindowCover } from "./WindowOverlay";
 export { SetupCover } from "./SetupCover";
 export { ZoomIndicator } from "./ZoomIndicator";
+export { FindBar, type FindBarProps } from "./FindBar";
 export { WindowZoomProvider, useWindowZoom } from "./WindowZoom";
 export {
     HappyAgentInboxPage,

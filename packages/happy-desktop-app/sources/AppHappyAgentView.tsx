@@ -5401,6 +5401,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                       }
                                     : {})}
                                 sidebarShortcut
+                                findShortcut
                                 windowControls={desktop}
                                 windowFullScreen={windowState.fullScreen}
                                 windowTrafficLights={windowState.trafficLights}
