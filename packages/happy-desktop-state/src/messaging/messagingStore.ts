@@ -1,0 +1,737 @@
+import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "../happyAgent/happyAgentProviderCredentials.js";
+import { happyAgentUserError, referencesPreserve } from "../happyAgent/happyAgentSupport.js";
+import { UserError } from "../types.js";
+import {
+    messagingChannelRead,
+    messagingJoinedRead,
+    messagingListOf,
+    messagingMembershipRead,
+    messagingReadStateRead,
+    messagingRecordOf,
+} from "./messagingRead.js";
+import {
+    happyMessagingChannelNameFinish,
+    HAPPY_MESSAGING_DM_PEOPLE_LIMIT,
+    type HappyMessagingChannel,
+    type HappyMessagingChannelDraft,
+    type HappyMessagingChannelId,
+    type HappyMessagingJoinedChannel,
+    type HappyMessagingMembership,
+    type HappyMessagingNotifyLevel,
+    type HappyMessagingPerson,
+    type HappyMessagingReadState,
+} from "./messagingTypes.js";
+
+/** The events that say something in the reader's channels may have changed. */
+export const HAPPY_MESSAGING_EVENT_TYPES = [
+    "messaging.channel.updated",
+    "messaging.member.updated",
+    "messaging.message.created",
+    "messaging.message.updated",
+    "messaging.read.updated",
+] as const;
+
+/** The dialog the messaging sidebar opened, with what its last answer said. */
+export type HappyMessagingDialog =
+    | {
+          readonly kind: "channelCreate";
+          readonly saving: boolean;
+          readonly error?: UserError;
+      }
+    | {
+          readonly kind: "dmCreate";
+          readonly saving: boolean;
+          readonly error?: UserError;
+      }
+    | {
+          readonly kind: "browse";
+          /** `loading` until the public channels have been read once. */
+          readonly status: "loading" | "ready";
+          /** Public channels the reader is not in, by name. */
+          readonly channels: readonly HappyMessagingChannel[];
+          /** Joins this window asked for that the server has not answered. */
+          readonly joining: readonly HappyMessagingChannelId[];
+          readonly error?: UserError;
+      };
+
+type HappyMessagingBrowse = Extract<HappyMessagingDialog, { readonly kind: "browse" }>;
+
+export interface HappyMessagingSnapshot {
+    /**
+     * `loading` until the reader's channels have been read once;
+     * `unavailable` on a server that has no messaging.
+     */
+    readonly status: "loading" | "ready" | "unavailable";
+    /** The channels the reader is in, by name. */
+    readonly channels: readonly HappyMessagingJoinedChannel[];
+    /** The reader's direct messages, the most recently written first. */
+    readonly dms: readonly HappyMessagingJoinedChannel[];
+    /** Everyone on the server who signs in, by user ID, the reader included. */
+    readonly people: ReadonlyMap<string, HappyMessagingPerson>;
+    /** The reader's own user ID, once the connection knows it. */
+    readonly viewerId?: string;
+    /** Whether the reader may make channels: `messaging.channels.create`. */
+    readonly channelCreate: boolean;
+    readonly owner: boolean;
+    readonly dialog?: HappyMessagingDialog;
+    /** Why the last leave, mark, or notification change was refused, until the next one. */
+    readonly failure?: UserError;
+    /** The last read of the list failed; what was held stays and the read is retried. */
+    readonly error?: UserError;
+}
+
+/**
+ * The reader's channels and direct messages on one Happy Cloud server, for
+ * the sidebar: how much of each is unread, and the acts on them that need no
+ * page of their own.
+ *
+ * The constructor opens nothing. The first subscriber follows the
+ * `messaging.*` events and reads `GET /v0/messaging/channels`; each event is
+ * a hint to read the list again, never the list itself.
+ */
+export interface HappyMessagingStore {
+    get(): HappyMessagingSnapshot;
+    subscribe(listener: () => void): () => void;
+    channelCreateOpen(): void;
+    dmCreateOpen(): void;
+    /** Opens the public channels the reader is not in, reading them as it opens. */
+    browseOpen(): void;
+    dialogClose(): void;
+    /** Makes a channel; resolves with it once made, or rejects with why not. */
+    channelCreate(draft: HappyMessagingChannelDraft): Promise<HappyMessagingChannelId>;
+    /** Finds or makes the direct message with exactly these people and the reader. */
+    dmOpen(userIds: readonly string[]): Promise<HappyMessagingChannelId>;
+    /** Joins a public channel from the browse list. */
+    channelJoin(channelId: HappyMessagingChannelId): Promise<HappyMessagingChannelId>;
+    channelLeave(channelId: HappyMessagingChannelId): void;
+    /** Marks everything in the channel read. */
+    channelReadMark(channelId: HappyMessagingChannelId): void;
+    /** Marks the channel to come back to, without changing what was read. */
+    channelUnreadMark(channelId: HappyMessagingChannelId): void;
+    channelNotifyUpdate(
+        channelId: HappyMessagingChannelId,
+        notify: HappyMessagingNotifyLevel,
+    ): void;
+    failureDismiss(): void;
+    [Symbol.dispose](): void;
+}
+
+/**
+ * What an open channel's own store tells the list it already knows, so the
+ * sidebar says it at once rather than after the next read. Server answers
+ * only; nothing here is a guess.
+ */
+export interface HappyMessagingStoreWriter {
+    joinedReceived(joined: HappyMessagingJoinedChannel): void;
+    channelReceived(channel: HappyMessagingChannel): void;
+    readReceived(channelId: HappyMessagingChannelId, read: HappyMessagingReadState): void;
+    /** The reader is no longer in the channel, or it is archived. */
+    channelGone(channelId: HappyMessagingChannelId): void;
+}
+
+export interface HappyMessagingStoreDeps {
+    /** The server's own routes, over the connection's transport. */
+    readonly request: HappyCloudRequest;
+    readonly sync: HappyAgentSync;
+    /** The people on the server, as the connection holds them, and which one the reader is. */
+    readonly team: () => HappyAgentTeamRoster;
+}
+
+const NO_CHANNELS: readonly HappyMessagingJoinedChannel[] = [];
+const NO_PEOPLE: ReadonlyMap<string, HappyMessagingPerson> = new Map();
+const CHANNELS_PATH = "v0/messaging/channels";
+
+export function happyMessagingChannelPath(channelId: HappyMessagingChannelId): string {
+    return `${CHANNELS_PATH}/${encodeURIComponent(channelId)}`;
+}
+
+/** Whether a refusal is the server saying it has no such route or thing. */
+export function happyMessagingMissing(error: unknown): boolean {
+    return error instanceof HappyCloudRequestRefusal && error.status === 404;
+}
+
+/** A refused messaging act, in words about channels rather than the route's. */
+export function happyMessagingRefusal(error: unknown): UserError {
+    const refused = happyAgentUserError(error);
+    if (!(error instanceof HappyCloudRequestRefusal)) return refused;
+    if (error.status === 403)
+        return new UserError("You don't have permission to do that here.", refused.code, error);
+    if (error.status === 409 && refused.code === "name_taken")
+        return new UserError("A channel with that name already exists.", refused.code, error);
+    return refused;
+}
+
+function byName(left: HappyMessagingJoinedChannel, right: HappyMessagingJoinedChannel): number {
+    return (left.channel.name ?? "").localeCompare(right.channel.name ?? "");
+}
+
+function byRecent(left: HappyMessagingJoinedChannel, right: HappyMessagingJoinedChannel): number {
+    const at = (joined: HappyMessagingJoinedChannel): number =>
+        joined.channel.lastMessageAt ?? joined.channel.createdAt;
+    return at(right) - at(left) || left.channel.id.localeCompare(right.channel.id);
+}
+
+/** Keep existing rows in place when a server update only changes their contents. */
+function inSidebarOrder(
+    previous: readonly HappyMessagingJoinedChannel[],
+    entries: readonly HappyMessagingJoinedChannel[],
+): HappyMessagingJoinedChannel[] {
+    const remaining = new Map(entries.map((entry) => [entry.channel.id, entry]));
+    const kept: HappyMessagingJoinedChannel[] = [];
+    for (const { channel } of previous) {
+        const entry = remaining.get(channel.id);
+        if (entry) kept.push(entry);
+        remaining.delete(channel.id);
+    }
+    return kept.concat([...remaining.values()]);
+}
+
+/** The read state of a channel once everything in it is read. */
+function readAll(read: HappyMessagingReadState): HappyMessagingReadState {
+    return { ...read, readSeq: read.lastSeq, unread: 0, mentions: 0, markedUnread: false };
+}
+
+export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
+    readonly store: HappyMessagingStore;
+    readonly writer: HappyMessagingStoreWriter;
+} {
+    let snapshot: HappyMessagingSnapshot = {
+        status: "loading",
+        channels: NO_CHANNELS,
+        dms: NO_CHANNELS,
+        people: NO_PEOPLE,
+        channelCreate: false,
+        owner: false,
+    };
+    const listeners = new Set<() => void>();
+    /** Every joined channel as last read or answered, by ID. */
+    let joined = new Map<HappyMessagingChannelId, HappyMessagingJoinedChannel>();
+    /**
+     * Changes this window made and the server has not answered yet, laid over
+     * what is read meanwhile so a read in flight never takes them back.
+     */
+    const pendingRead = new Map<HappyMessagingChannelId, HappyMessagingReadState>();
+    const pendingMembership = new Map<HappyMessagingChannelId, HappyMessagingMembership>();
+    const leaving = new Set<HappyMessagingChannelId>();
+    /** The roster last projected into `people`, so an unchanged one keeps its map. */
+    let rosterSeen: HappyAgentTeamRoster | undefined;
+    let follow: AbortController | undefined;
+    let reading = false;
+    let readAgain = false;
+    let disposed = false;
+
+    const publish = (next: Partial<HappyMessagingSnapshot>): void => {
+        snapshot = { ...snapshot, ...next };
+        for (const listener of listeners) listener();
+    };
+
+    const peopleOf = (): Pick<HappyMessagingSnapshot, "people" | "viewerId"> => {
+        const roster = deps.team();
+        if (roster === rosterSeen)
+            return {
+                people: snapshot.people,
+                ...(snapshot.viewerId === undefined ? {} : { viewerId: snapshot.viewerId }),
+            };
+        rosterSeen = roster;
+        const people = new Map<string, HappyMessagingPerson>();
+        for (const member of roster.members)
+            people.set(member.id, {
+                id: member.id,
+                name: member.name,
+                ...(member.imageUrl === undefined ? {} : { imageUrl: member.imageUrl }),
+            });
+        return {
+            people: people.size === 0 ? NO_PEOPLE : people,
+            ...(roster.viewerId === undefined ? {} : { viewerId: roster.viewerId }),
+        };
+    };
+
+    /** The lists as the sidebar draws them, with this window's own changes applied. */
+    const republish = (next: Partial<HappyMessagingSnapshot> = {}): void => {
+        const channels: HappyMessagingJoinedChannel[] = [];
+        const dms: HappyMessagingJoinedChannel[] = [];
+        for (const entry of joined.values()) {
+            if (leaving.has(entry.channel.id) || entry.channel.archivedAt !== null) continue;
+            const read = pendingRead.get(entry.channel.id);
+            const membership = pendingMembership.get(entry.channel.id);
+            const shown =
+                read === undefined && membership === undefined
+                    ? entry
+                    : {
+                          ...entry,
+                          ...(read === undefined ? {} : { read }),
+                          ...(membership === undefined ? {} : { membership }),
+                      };
+            (entry.channel.kind === "dm" ? dms : channels).push(shown);
+        }
+        channels.sort(byName);
+        dms.sort(byRecent);
+        const { people, viewerId } = peopleOf();
+        const kept = referencesPreserve(
+            snapshot.channels,
+            inSidebarOrder(snapshot.channels, channels),
+        );
+        const keptDms = referencesPreserve(snapshot.dms, inSidebarOrder(snapshot.dms, dms));
+        const { viewerId: _viewer, ...rest } = snapshot;
+        snapshot = {
+            ...rest,
+            ...(viewerId === undefined ? {} : { viewerId }),
+            people,
+            channels: kept.length === 0 ? NO_CHANNELS : kept,
+            dms: keptDms.length === 0 ? NO_CHANNELS : keptDms,
+        };
+        publish(next);
+    };
+
+    const permissionRead = async (): Promise<
+        Pick<HappyMessagingSnapshot, "owner" | "channelCreate"> | undefined
+    > => {
+        try {
+            const answer = messagingRecordOf(await deps.request("GET", "v0/permissions"));
+            const granted = messagingListOf(answer?.granted);
+            if (!answer) return undefined;
+            const owner = answer.owner === true;
+            return { owner, channelCreate: owner || granted.includes("messaging.channels.create") };
+        } catch {
+            return undefined;
+        }
+    };
+
+    const listRead = async (): Promise<readonly HappyMessagingJoinedChannel[]> => {
+        const answer = messagingRecordOf(await deps.request("GET", CHANNELS_PATH));
+        const read: HappyMessagingJoinedChannel[] = [];
+        for (const entry of messagingListOf(answer?.channels)) {
+            const channel = messagingJoinedRead(entry);
+            if (channel) read.push(channel);
+        }
+        return read;
+    };
+
+    function load(): void {
+        if (disposed || listeners.size === 0) return;
+        if (reading) {
+            readAgain = true;
+            return;
+        }
+        reading = true;
+        readAgain = false;
+        void Promise.all([listRead(), permissionRead()])
+            .then(
+                ([channels, permitted]) => {
+                    if (disposed) return;
+                    joined = new Map(channels.map((entry) => [entry.channel.id, entry]));
+                    const { error: _cleared, ...rest } = snapshot;
+                    snapshot = rest;
+                    republish({
+                        status: "ready",
+                        ...permitted,
+                    });
+                },
+                (error: unknown) => {
+                    if (disposed) return;
+                    if (happyMessagingMissing(error)) {
+                        joined = new Map();
+                        republish({ status: "unavailable" });
+                        return;
+                    }
+                    // A failed read keeps what was read; the first one says so.
+                    publish({
+                        error: happyAgentUserError(error),
+                        ...(snapshot.status === "loading" ? { status: "ready" } : {}),
+                    });
+                },
+            )
+            .finally(() => {
+                reading = false;
+                if (readAgain) load();
+            });
+    }
+
+    const followStart = (): void => {
+        if (follow || disposed) return;
+        const active = new AbortController();
+        follow = active;
+        void (async () => {
+            let greeted = false;
+            for await (const input of deps.sync.follow({
+                signal: active.signal,
+                events: [...HAPPY_MESSAGING_EVENT_TYPES],
+            })) {
+                const greeting = !greeted;
+                greeted = true;
+                // The first read was asked for as this subscription was installed.
+                if (input.kind === "error" || (greeting && input.kind !== "update")) continue;
+                if (input.kind === "update") {
+                    const kind = input.update.kind;
+                    if (kind !== "event" && kind !== "connected" && kind !== "state_lost") continue;
+                }
+                load();
+            }
+        })().catch(() => undefined);
+    };
+
+    const failed = (error: unknown): void => {
+        if (disposed) return;
+        publish({ failure: happyMessagingRefusal(error) });
+    };
+
+    const failureClear = (): void => {
+        if (snapshot.failure === undefined) return;
+        const { failure: _failure, ...rest } = snapshot;
+        snapshot = rest;
+    };
+
+    const dialogUpdate = (dialog: HappyMessagingDialog | undefined): void => {
+        if (dialog === undefined) {
+            const { dialog: _closed, ...rest } = snapshot;
+            snapshot = rest;
+            publish({});
+            return;
+        }
+        publish({ dialog });
+    };
+
+    /** Takes a channel the server answered as joined into the list. */
+    const joinedTake = (entry: HappyMessagingJoinedChannel): void => {
+        joined = new Map(joined).set(entry.channel.id, entry);
+        leaving.delete(entry.channel.id);
+    };
+
+    /** Saves a dialog's act; its answer closes the dialog, its refusal is said in it. */
+    const dialogSave = async (
+        kind: "channelCreate" | "dmCreate",
+        send: () => Promise<unknown>,
+    ): Promise<HappyMessagingChannelId> => {
+        if (disposed) throw new UserError("Messaging is closed here.");
+        if (snapshot.dialog?.kind === kind) dialogUpdate({ kind, saving: true });
+        let entry: HappyMessagingJoinedChannel | undefined;
+        try {
+            entry = messagingJoinedRead(await send());
+            if (entry === undefined) throw new UserError("The server answered with no channel.");
+        } catch (error) {
+            const refusal = happyMessagingRefusal(error);
+            if (!disposed && snapshot.dialog?.kind === kind)
+                dialogUpdate({ kind, saving: false, error: refusal });
+            throw refusal;
+        }
+        if (!disposed) {
+            joinedTake(entry);
+            const { dialog, ...rest } = snapshot;
+            snapshot = dialog?.kind === kind ? rest : snapshot;
+            republish();
+            load();
+        }
+        return entry.channel.id;
+    };
+
+    const browseRead = (): void => {
+        void deps.request("GET", `${CHANNELS_PATH}/browse`).then(
+            (answer) => {
+                const dialog = snapshot.dialog;
+                if (disposed || dialog?.kind !== "browse") return;
+                const channels = messagingListOf(messagingRecordOf(answer)?.channels)
+                    .flatMap((value) => {
+                        const channel = messagingChannelRead(value);
+                        return channel && !joined.has(channel.id) ? [channel] : [];
+                    })
+                    .sort((left, right) => (left.name ?? "").localeCompare(right.name ?? ""));
+                const { error: _cleared, ...rest } = dialog;
+                dialogUpdate({
+                    ...rest,
+                    status: "ready",
+                    channels: referencesPreserve(dialog.channels, channels),
+                });
+            },
+            (error: unknown) => {
+                const dialog = snapshot.dialog;
+                if (disposed || dialog?.kind !== "browse") return;
+                dialogUpdate({ ...dialog, status: "ready", error: happyMessagingRefusal(error) });
+            },
+        );
+    };
+
+    const joinedOf = (channelId: HappyMessagingChannelId) =>
+        disposed ? undefined : joined.get(channelId);
+
+    /** Sends one read mark, shown at once and taken back if refused. */
+    const readSend = (
+        channelId: HappyMessagingChannelId,
+        shown: HappyMessagingReadState,
+        send: () => Promise<unknown>,
+    ): void => {
+        failureClear();
+        pendingRead.set(channelId, shown);
+        republish();
+        void send().then(
+            (answer) => {
+                if (pendingRead.get(channelId) === shown) pendingRead.delete(channelId);
+                const read = messagingReadStateRead(messagingRecordOf(answer)?.read);
+                const entry = joinedOf(channelId);
+                if (entry && read) joined = new Map(joined).set(channelId, { ...entry, read });
+                if (!disposed) republish();
+            },
+            (error: unknown) => {
+                if (pendingRead.get(channelId) === shown) pendingRead.delete(channelId);
+                if (disposed) return;
+                republish();
+                failed(error);
+            },
+        );
+    };
+
+    const store: HappyMessagingStore = {
+        get: () => snapshot,
+        subscribe(listener) {
+            if (disposed) return () => undefined;
+            listeners.add(listener);
+            if (listeners.size === 1) {
+                followStart();
+                // Subscribing during React's commit never publishes synchronously.
+                queueMicrotask(load);
+            }
+            let released = false;
+            return () => {
+                if (released) return;
+                released = true;
+                listeners.delete(listener);
+                if (listeners.size > 0) return;
+                follow?.abort();
+                follow = undefined;
+            };
+        },
+        channelCreateOpen() {
+            if (disposed || !snapshot.channelCreate) return;
+            dialogUpdate({ kind: "channelCreate", saving: false });
+        },
+        dmCreateOpen() {
+            if (disposed) return;
+            dialogUpdate({ kind: "dmCreate", saving: false });
+        },
+        browseOpen() {
+            if (disposed) return;
+            dialogUpdate({ kind: "browse", status: "loading", channels: [], joining: [] });
+            browseRead();
+        },
+        dialogClose() {
+            if (disposed || snapshot.dialog === undefined) return;
+            dialogUpdate(undefined);
+        },
+        channelCreate(draft) {
+            const name = happyMessagingChannelNameFinish(draft.name);
+            const mutationId = crypto.randomUUID();
+            return dialogSave("channelCreate", () => {
+                if (name === "") throw new UserError("Give the channel a name.");
+                return deps.request("POST", CHANNELS_PATH, {
+                    name,
+                    topic: draft.topic.trim(),
+                    visibility: draft.visibility,
+                    ...(draft.userIds.length === 0 ? {} : { userIds: draft.userIds }),
+                    mutationId,
+                });
+            });
+        },
+        dmOpen(userIds) {
+            const viewerId = snapshot.viewerId;
+            const others = [...new Set(userIds)].filter((id) => id !== viewerId);
+            return dialogSave("dmCreate", () => {
+                if (others.length === 0) throw new UserError("Pick someone to message.");
+                if (others.length + 1 > HAPPY_MESSAGING_DM_PEOPLE_LIMIT)
+                    throw new UserError(
+                        `A direct message holds at most ${String(HAPPY_MESSAGING_DM_PEOPLE_LIMIT)} people.`,
+                    );
+                return deps.request("POST", "v0/messaging/dms", { userIds: others });
+            });
+        },
+        async channelJoin(channelId) {
+            if (disposed) throw new UserError("Messaging is closed here.");
+            /** Changes the browse list, while it is the dialog open. */
+            const browseUpdate = (
+                change: (dialog: HappyMessagingBrowse) => HappyMessagingBrowse,
+            ) => {
+                const dialog = snapshot.dialog;
+                if (dialog?.kind === "browse") dialogUpdate(change(dialog));
+            };
+            browseUpdate(({ error: _cleared, ...dialog }) => ({
+                ...dialog,
+                joining: [...dialog.joining, channelId],
+            }));
+            const done = (error?: UserError): void =>
+                browseUpdate((dialog) => ({
+                    ...dialog,
+                    joining: dialog.joining.filter((id) => id !== channelId),
+                    channels:
+                        error === undefined
+                            ? dialog.channels.filter((channel) => channel.id !== channelId)
+                            : dialog.channels,
+                    ...(error === undefined ? {} : { error }),
+                }));
+            let entry: HappyMessagingJoinedChannel | undefined;
+            try {
+                entry = messagingJoinedRead(
+                    await deps.request("POST", `${happyMessagingChannelPath(channelId)}/join`),
+                );
+                if (entry === undefined)
+                    throw new UserError("The server answered with no channel.");
+            } catch (error) {
+                const refusal = happyMessagingRefusal(error);
+                if (!disposed) done(refusal);
+                throw refusal;
+            }
+            if (!disposed) {
+                joinedTake(entry);
+                done();
+                republish();
+            }
+            return entry.channel.id;
+        },
+        channelLeave(channelId) {
+            const entry = joinedOf(channelId);
+            if (entry === undefined || entry.channel.kind === "dm" || leaving.has(channelId))
+                return;
+            failureClear();
+            leaving.add(channelId);
+            republish();
+            void deps.request("POST", `${happyMessagingChannelPath(channelId)}/leave`).then(
+                () => {
+                    if (disposed) return;
+                    const next = new Map(joined);
+                    next.delete(channelId);
+                    joined = next;
+                    leaving.delete(channelId);
+                    republish();
+                },
+                (error: unknown) => {
+                    leaving.delete(channelId);
+                    if (disposed) return;
+                    republish();
+                    failed(error);
+                },
+            );
+        },
+        channelReadMark(channelId) {
+            const entry = joinedOf(channelId);
+            if (entry === undefined) return;
+            const read = pendingRead.get(channelId) ?? entry.read;
+            readSend(channelId, readAll(read), () =>
+                deps.request("POST", `${happyMessagingChannelPath(channelId)}/read`, {
+                    seq: entry.channel.lastSeq,
+                }),
+            );
+        },
+        channelUnreadMark(channelId) {
+            const entry = joinedOf(channelId);
+            if (entry === undefined) return;
+            const read = pendingRead.get(channelId) ?? entry.read;
+            readSend(channelId, { ...read, markedUnread: true }, () =>
+                deps.request("POST", `${happyMessagingChannelPath(channelId)}/unread`, {}),
+            );
+        },
+        channelNotifyUpdate(channelId, notify) {
+            const entry = joinedOf(channelId);
+            if (entry === undefined) return;
+            const current = pendingMembership.get(channelId) ?? entry.membership;
+            if (current.notify === notify) return;
+            failureClear();
+            const shown = { ...current, notify };
+            pendingMembership.set(channelId, shown);
+            republish();
+            void deps
+                .request("PATCH", `${happyMessagingChannelPath(channelId)}/membership`, {
+                    notify,
+                    mutationId: crypto.randomUUID(),
+                })
+                .then(
+                    (answer) => {
+                        if (pendingMembership.get(channelId) === shown)
+                            pendingMembership.delete(channelId);
+                        const membership = messagingMembershipRead(
+                            messagingRecordOf(answer)?.membership,
+                        );
+                        const after = joinedOf(channelId);
+                        if (after && membership)
+                            joined = new Map(joined).set(channelId, { ...after, membership });
+                        if (!disposed) republish();
+                    },
+                    (error: unknown) => {
+                        if (pendingMembership.get(channelId) === shown)
+                            pendingMembership.delete(channelId);
+                        if (disposed) return;
+                        republish();
+                        failed(error);
+                    },
+                );
+        },
+        failureDismiss() {
+            if (disposed || snapshot.failure === undefined) return;
+            failureClear();
+            publish({});
+        },
+        [Symbol.dispose]() {
+            disposed = true;
+            follow?.abort();
+            follow = undefined;
+            listeners.clear();
+        },
+    };
+
+    const writer: HappyMessagingStoreWriter = {
+        joinedReceived(entry) {
+            if (disposed) return;
+            joinedTake(entry);
+            republish();
+        },
+        channelReceived(channel) {
+            const entry = joinedOf(channel.id);
+            if (entry === undefined || entry.channel === channel) return;
+            joined = new Map(joined).set(channel.id, { ...entry, channel });
+            republish();
+        },
+        readReceived(channelId, read) {
+            const entry = joinedOf(channelId);
+            if (entry === undefined) return;
+            joined = new Map(joined).set(channelId, { ...entry, read });
+            republish();
+        },
+        channelGone(channelId) {
+            if (!joinedOf(channelId)) return;
+            const next = new Map(joined);
+            next.delete(channelId);
+            joined = next;
+            republish();
+        },
+    };
+    return { store, writer };
+}
+
+const INERT_SNAPSHOT: HappyMessagingSnapshot = {
+    status: "unavailable",
+    channels: NO_CHANNELS,
+    dms: NO_CHANNELS,
+    people: NO_PEOPLE,
+    channelCreate: false,
+    owner: false,
+};
+
+/** Where there is no messaging: it never reads and never changes. */
+export const happyMessagingStoreNoop: HappyMessagingStore = {
+    get: () => INERT_SNAPSHOT,
+    subscribe: () => () => undefined,
+    channelCreateOpen: () => undefined,
+    dmCreateOpen: () => undefined,
+    browseOpen: () => undefined,
+    dialogClose: () => undefined,
+    channelCreate: () => Promise.reject(new UserError("Messaging isn't available here.")),
+    dmOpen: () => Promise.reject(new UserError("Messaging isn't available here.")),
+    channelJoin: () => Promise.reject(new UserError("Messaging isn't available here.")),
+    channelLeave: () => undefined,
+    channelReadMark: () => undefined,
+    channelUnreadMark: () => undefined,
+    channelNotifyUpdate: () => undefined,
+    failureDismiss: () => undefined,
+    [Symbol.dispose]: () => undefined,
+};

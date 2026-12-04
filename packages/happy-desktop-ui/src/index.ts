@@ -356,6 +356,8 @@ export {
     type MessageSegment,
     SystemNotice,
     type SystemNoticeSegment,
+    UNREAD_DIVIDER_HEIGHT,
+    UnreadDivider,
 } from "./Message";
 export {
     messageListRowHeightCheckInstall,
@@ -1104,9 +1106,22 @@ export {
     type HappyAgentTodoSurfacePageProps,
 } from "./pages/surfaces/HappyAgentTodoSurfacePage";
 export {
-    HappyAgentMessagesSurfacePage,
-    type HappyAgentMessagesSurfacePageProps,
-} from "./pages/surfaces/HappyAgentMessagesSurfacePage";
+    HappyMessagingChannelPage,
+    type HappyMessagingChannelPageProps,
+} from "./pages/messaging/HappyMessagingChannelPage";
+export {
+    HappyMessagingChannelCreateDialog,
+    type HappyMessagingChannelCreateDialogProps,
+    HappyMessagingDmCreateDialog,
+    type HappyMessagingDmCreateDialogProps,
+    HappyMessagingBrowseDialog,
+    type HappyMessagingBrowseDialogProps,
+} from "./pages/messaging/HappyMessagingDialogs";
+export {
+    HappyMessagingChannelSettingsDialog,
+    type HappyMessagingChannelSettingsChange,
+    type HappyMessagingChannelSettingsDialogProps,
+} from "./pages/messaging/HappyMessagingChannelSettingsDialog";
 export {
     HappyAgentDocumentSurfacePage,
     type HappyAgentDocumentSurfaceContent,

@@ -5,11 +5,6 @@ import {
     type HappyAgentSurfaceCatalogStore,
 } from "./surfaceCatalogStore.js";
 import {
-    happyAgentSurfaceMessagesStoreCreate,
-    type HappyAgentSurfaceMessagesDeps,
-    type HappyAgentSurfaceMessagesStore,
-} from "./surfaceMessagesStore.js";
-import {
     happyAgentSurfaceSupportStoreCreate,
     type HappyAgentSurfaceSupportDeps,
     type HappyAgentSurfaceSupportStore,
@@ -38,13 +33,7 @@ export interface HappyAgentSurfaces {
     /** The Happy Agent's own machine, as Settings shows it. */
     machineMonitor(): HappyAgentSystemMonitorStore;
     /**
-     * The messages people post in one chat Surface. Each chat keeps its own
-     * store for the life of the connection, so a message is still sent after
-     * the reader has moved on.
-     */
-    messages(surfaceId: HappyAgentSurfaceId): HappyAgentSurfaceMessagesStore;
-    /**
-     * One vault Surface, kept for the life of the connection like a chat, so a change or an upload goes on after the reader has moved on,
+     * One vault Surface, kept for the life of the connection, so a change or an upload goes on after the reader has moved on,
      * and the folder last shown is where the vault opens again.
      */
     vault(surfaceId: HappyAgentSurfaceId): HappyAgentVaultStore;
@@ -56,7 +45,6 @@ export interface HappyAgentSurfaces {
 export interface HappyAgentSurfacesDeps {
     readonly client: HappyAgentSurfaceCatalogDeps["client"] &
         HappyAgentSystemMonitorDeps["client"] &
-        HappyAgentSurfaceMessagesDeps["client"] &
         HappyAgentVaultDeps["client"] &
         HappyAgentSurfaceSupportDeps["client"];
     readonly sync: HappyAgentSync;
@@ -74,7 +62,6 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
     let catalog: HappyAgentSurfaceCatalogStore | undefined;
     const monitors = new Map<HappyAgentSurfaceId, HappyAgentSystemMonitorStore>();
     let machineMonitor: HappyAgentSystemMonitorStore | undefined;
-    const messages = new Map<HappyAgentSurfaceId, HappyAgentSurfaceMessagesStore>();
     const vaults = new Map<HappyAgentSurfaceId, HappyAgentVaultStore>();
     let support: HappyAgentSurfaceSupportStore | undefined;
     /** Surfaces this connection is making, until the daemon answers, for their stores to wait on. */
@@ -142,22 +129,6 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
             if (!disposed) machineMonitor = store;
             return store;
         },
-        messages(surfaceId) {
-            let store = messages.get(surfaceId);
-            if (store === undefined) {
-                const created = creating.get(surfaceId);
-                store = inert(
-                    happyAgentSurfaceMessagesStoreCreate({
-                        client: deps.client,
-                        sync: deps.sync,
-                        surfaceId,
-                        ...(created === undefined ? {} : { surfaceCreated: created }),
-                    }),
-                );
-                if (!disposed) messages.set(surfaceId, store);
-            }
-            return store;
-        },
         vault(surfaceId) {
             let store = vaults.get(surfaceId);
             if (store === undefined) {
@@ -191,8 +162,6 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
             machineMonitor?.[Symbol.dispose]();
             for (const store of monitors.values()) store[Symbol.dispose]();
             monitors.clear();
-            for (const store of messages.values()) store[Symbol.dispose]();
-            messages.clear();
             for (const store of vaults.values()) store[Symbol.dispose]();
             vaults.clear();
         },

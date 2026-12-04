@@ -101,7 +101,9 @@ export type IconName =
     | "folder-open"
     | "book"
     | "folder"
-    | "pin";
+    | "pin"
+    | "unread"
+    | "bell-off";
 export type IconProps = {
     name: IconName;
     /*
@@ -263,6 +265,10 @@ const glyphs: Record<IconName, IconGlyph> = {
     at: { set: "ionicons", name: "at-outline" },
     hash: { set: "octicons", name: "hash" },
     bell: { set: "ionicons", name: "notifications-outline" },
+    // The bell struck through: a place whose news the reader silenced.
+    "bell-off": { set: "ionicons", name: "notifications-off-outline" },
+    // An envelope with a dot on it: come back to this, whatever was read.
+    unread: { set: "ionicons", name: "mail-unread-outline" },
     more: { set: "ionicons", name: "ellipsis-horizontal" },
     "arrow-left": { set: "ionicons", name: "arrow-back-outline" },
     "arrow-right": { set: "ionicons", name: "arrow-forward-outline" },

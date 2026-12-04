@@ -154,14 +154,6 @@ export type {
     HappyAgentSurfaceDocumentSync,
 } from "./surfaces/surfaceDocumentStore.js";
 export {
-    HAPPY_AGENT_SURFACE_MESSAGE_TEXT_LIMIT,
-    type HappyAgentSurfaceMessageEditing,
-    type HappyAgentSurfaceMessagesOlder,
-    type HappyAgentSurfaceMessagesSnapshot,
-    type HappyAgentSurfaceMessagesStore,
-    type HappyAgentSurfaceOutgoingMessage,
-} from "./surfaces/surfaceMessagesStore.js";
-export {
     happyAgentSurfaceSupportStoreNone,
     type HappyAgentSurfaceSupport,
     type HappyAgentSurfaceSupportSnapshot,
@@ -295,6 +287,22 @@ export * from "./pipelines/pipelineNodeLogStore.js";
 export * from "./happyAgent/happyAgentPreviewsStore.js";
 export * from "./happyAgent/happyAgentDailyUsageStore.js";
 export * from "./happyAgent/happyAgentMembersStore.js";
+export * from "./messaging/messagingTypes.js";
+export {
+    happyMessagingStoreNoop,
+    type HappyMessagingDialog,
+    type HappyMessagingSnapshot,
+    type HappyMessagingStore,
+} from "./messaging/messagingStore.js";
+export {
+    HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT,
+    type HappyMessagingChannelSnapshot,
+    type HappyMessagingChannelStore,
+    type HappyMessagingMessageEditing,
+    type HappyMessagingOutgoingMessage,
+    type HappyMessagingSettings,
+    type HappyMessagingSettingsView,
+} from "./messaging/messagingChannelStore.js";
 export * from "./happyAgent/happyCloudTeamsStore.js";
 export * from "./happyAgent/happyAgentUserProfileStore.js";
 export * from "./happyAgent/happyAgentVoiceSettingsStore.js";

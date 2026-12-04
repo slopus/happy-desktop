@@ -4161,6 +4161,32 @@ export function DayDivider(props: { className?: string; label: string }) {
         </div>
     );
 }
+/** The height of `UnreadDivider`, which a transcript's row model counts it as. */
+export const UNREAD_DIVIDER_HEIGHT = 40;
+/**
+ * Where unread messages begin: a hairline across the column, broken by its
+ * label at the trailing edge, in the destructive role so it is found at a
+ * glance among the messages around it.
+ */
+export function UnreadDivider(props: { className?: string; label?: string }) {
+    const label = props.label ?? "New messages";
+    return (
+        <div
+            aria-label={label}
+            className={["happy-unread-divider", props.className].filter(Boolean).join(" ")}
+            data-happy-desktop-ui="unread-divider"
+            role="separator"
+        >
+            <span aria-hidden="true" className="happy-unread-divider__rule" />
+            <span
+                className="happy-unread-divider__label"
+                data-happy-desktop-ui="unread-divider-label"
+            >
+                {label}
+            </span>
+        </div>
+    );
+}
 export type SystemNoticeSegment =
     | {
           kind: "text";

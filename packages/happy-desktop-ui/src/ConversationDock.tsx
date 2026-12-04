@@ -65,6 +65,7 @@ export type ConversationDockProps = {
     onComposerAttachmentRemove?: (attachmentId: string) => void;
     onComposerAttachmentsSelect?: (files: File[], origin: ComposerAttachmentsOrigin) => void;
     onComposerFocusChange?: (focused: boolean) => void;
+    onComposerMentionSelect?: (mention: Mentionable) => void;
     onComposerSend: () => void;
     onComposerValueChange: (value: string) => void;
     running?: boolean;
@@ -374,6 +375,7 @@ export function ConversationDock(props: ConversationDockProps) {
                     onCommandSelect={commandSelect}
                     onContextRemove={attachmentRemoveEnabled ? attachmentRemove : undefined}
                     onFocusChange={props.onComposerFocusChange}
+                    onMentionSelect={props.onComposerMentionSelect}
                     onSend={composerSend}
                     onStop={props.onAbort}
                     onSubagentsStop={props.onSubagentsAbort}

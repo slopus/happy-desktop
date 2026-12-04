@@ -37,6 +37,8 @@ export function Badge(props: BadgeProps) {
 export type CountBadgeProps = {
     className?: string;
     count: number;
+    /** The largest count spelled out; a larger one reads as this and a plus, "99+". */
+    max?: number;
     tone?: "accent" | "neutral";
 };
 /** Unread-count pill: 18px round with mono lining/tabular figures. */
@@ -45,7 +47,11 @@ export function CountBadge(props: CountBadgeProps) {
      * digit advances are fractional, and a fractional-width pill lands
      * right-aligned boxes off the device-pixel grid, visibly shifting the
      * rasterized digits. */
-    const width = () => 18 + (String(props.count).length - 1) * 7;
+    const label = () =>
+        props.max !== undefined && props.count > props.max
+            ? `${String(props.max)}+`
+            : String(props.count);
+    const width = () => 18 + (label().length - 1) * 7;
     return (
         <span
             className={["happy-count-badge", props.className].filter(Boolean).join(" ")}
@@ -54,7 +60,7 @@ export function CountBadge(props: CountBadgeProps) {
             style={{ width: `${width()}px` }}
         >
             <span className="happy-count-badge__label" data-happy-desktop-ui="count-badge-label">
-                {props.count}
+                {label()}
             </span>
         </span>
     );

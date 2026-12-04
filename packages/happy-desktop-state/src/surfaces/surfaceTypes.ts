@@ -16,7 +16,6 @@ import type {
 declare const happyAgentSurfaceIdBrand: unique symbol;
 declare const happyAgentSurfaceTodoIdBrand: unique symbol;
 declare const happyAgentCalendarEventIdBrand: unique symbol;
-declare const happyAgentSurfaceMessageIdBrand: unique symbol;
 
 /** Branded Surface identifier (CUID2 on the wire). */
 export type HappyAgentSurfaceId = string & { readonly [happyAgentSurfaceIdBrand]: true };
@@ -27,11 +26,6 @@ export type HappyAgentSurfaceTodoId = string & { readonly [happyAgentSurfaceTodo
 /** Branded calendar event identifier (CUID2 on the wire). */
 export type HappyAgentCalendarEventId = string & {
     readonly [happyAgentCalendarEventIdBrand]: true;
-};
-
-/** Branded identifier of one message people posted in a chat Surface (CUID2 on the wire). */
-export type HappyAgentSurfaceMessageId = string & {
-    readonly [happyAgentSurfaceMessageIdBrand]: true;
 };
 
 /**
@@ -70,14 +64,15 @@ export const HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED: boolean = false;
 
 /**
  * Whether the desktop shows a Surface of this type anywhere. A system
- * monitor is not a Surface here: the machine's monitor is in Settings. Chats
- * and vaults wait on `HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED`.
+ * monitor is not a Surface here: the machine's monitor is in Settings. A chat
+ * Surface is not either: people talk in Happy Messaging's channels instead.
+ * Vaults wait on `HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED`.
  */
 export function happyAgentSurfaceShown(type: HappyAgentSurfaceType): boolean {
     switch (type.kind) {
         case "system_monitor":
-            return false;
         case "chat":
+            return false;
         case "vault":
             return HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED;
         case "artifact":
@@ -386,34 +381,4 @@ export interface HappyAgentCalendarOccurrence {
     /** Zero-based within the series; a one-off event has only 0. */
     readonly index: number;
     readonly timing: HappyAgentCalendarTiming;
-}
-
-/**
- * One message a person posted in a chat Surface. A deleted one is a tombstone
- * that keeps its place in the conversation and its last text, which is never
- * shown again.
- */
-export interface HappyAgentSurfaceMessage {
-    readonly id: HappyAgentSurfaceMessageId;
-    readonly surfaceId: HappyAgentSurfaceId;
-    /**
-     * Its place in the conversation: contiguous from 1 in the order messages
-     * were posted, and never reused, so a gap means messages not read yet.
-     */
-    readonly seq: number;
-    /**
-     * Who posted it, set once. `null` on a standalone installation, whose one
-     * person posted every message.
-     */
-    readonly authorUserId: string | null;
-    /** Markdown, as written. */
-    readonly text: string;
-    readonly status: "active" | "deleted";
-    readonly createdAt: number;
-    readonly updatedAt: number;
-    /** When its text was last changed, or `null` while it reads as first posted. */
-    readonly editedAt: number | null;
-    readonly deletedAt: number | null;
-    /** The resource version a change must name. */
-    readonly version: string;
 }

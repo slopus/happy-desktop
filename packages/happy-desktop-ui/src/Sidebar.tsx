@@ -59,6 +59,11 @@ export type SidebarItem = {
     /** Marks a row as archived; the row keeps its position but paints muted. */
     archived?: boolean;
     badge?: number;
+    /**
+     * How loudly `badge` counts: `accent`, the default, for what asks for the
+     * reader, such as mentions; `neutral` for a plain count of what is new.
+     */
+    badgeTone?: "accent" | "neutral";
     /** Git line totals painted as a compact green/red diff pair. */
     changeStats?: {
         added: number;
@@ -2640,6 +2645,8 @@ function SidebarRow({
                             <CountBadge
                                 className="happy-sidebar__item-badge"
                                 count={item().badge!}
+                                max={99}
+                                tone={item().badgeTone ?? "accent"}
                             />
                         ) : null}
 

@@ -651,6 +651,11 @@ const artifactRoute = createRoute({
  * the machine that keeps it. The Happy Agent is in the address because the Surface
  * is that machine's, the way its artifacts are.
  */
+const messagingChannelRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/messaging/$happyAgentId/$channelId",
+});
+
 const surfaceRoute = createRoute({
     getParentRoute: () => workspaceRoute,
     // Opening a Surface is seeing what is new in it.
@@ -786,6 +791,7 @@ const routeTree = rootRoute.addChildren([
         pipelineRunRoute,
         feedRoute,
         userProfileRoute,
+        messagingChannelRoute,
         surfaceRoute.addChildren([surfaceChatRoute]),
         botCreateRoute,
         taskCreateRoute,
@@ -903,6 +909,7 @@ function HappyAgentWorkspaceLayout() {
             matched.has(pipelinesRoute.id) ||
             matched.has(pipelineRoute.id) ||
             matched.has(pipelineRunRoute.id),
+        messagingChannel: matched.has(messagingChannelRoute.id),
         surface: matched.has(surfaceRoute.id),
         taskCreate: matched.has(taskCreateRoute.id),
         bugReportCreate: matched.has(bugReportCreateRoute.id),
@@ -996,6 +1003,15 @@ function HappyAgentWorkspaceLayout() {
                 void navigate({
                     params: { happyAgentId, userId },
                     to: "/people/$happyAgentId/$userId",
+                })
+            }
+            {...(shows.messagingChannel && params.channelId !== undefined
+                ? { messagingChannelId: params.channelId }
+                : {})}
+            onMessagingChannelOpen={(happyAgentId, channelId) =>
+                void navigate({
+                    params: { happyAgentId, channelId },
+                    to: "/messaging/$happyAgentId/$channelId",
                 })
             }
             {...(shows.surface && params.surfaceId !== undefined

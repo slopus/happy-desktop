@@ -17,6 +17,8 @@
 .happy-message-list > *,
 .happy-day-divider,
 .happy-day-divider *,
+.happy-unread-divider,
+.happy-unread-divider *,
 .happy-system-notice,
 .happy-system-notice * {
     box-sizing: border-box;
@@ -1427,6 +1429,36 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+/* ---- UnreadDivider ---------------------------------------------------- */
+
+/* A fixed 40px row (`UNREAD_DIVIDER_HEIGHT`): a 1px rule centred in it, and the
+   label after the rule, on the message rows' 20px inline inset. */
+.happy-unread-divider {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 20px;
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-unread-divider__rule {
+    flex: 1 1 auto;
+    height: 1px;
+    background: var(--text-destructive);
+}
+
+.happy-unread-divider__label {
+    flex: none;
+    color: var(--text-destructive);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
     white-space: nowrap;
 }
 
