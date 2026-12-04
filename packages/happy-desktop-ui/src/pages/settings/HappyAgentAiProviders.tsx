@@ -3,18 +3,17 @@ import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { CloudPoolSummary, type CloudPoolSummaryProps } from "../../CloudPoolSummary";
-import {
-    CloudOnboardingProviderDialog,
-    type CloudOnboardingProviderDialogProps,
-} from "../../CloudOnboardingProviderDialog";
-import type { CloudOnboardingProviderRow } from "../../CloudOnboardingProviderRows";
+import type { CloudOnboardingProviderDialogProps } from "../../CloudOnboardingProviderDialog";
 import { EmptyState } from "../../EmptyState";
-import { SegmentedControl } from "../../SegmentedControl";
 import { Spinner } from "../../Spinner";
 import {
     HappyAgentAiProviderDialogs,
     type HappyAgentAiProviderDialogsProps,
 } from "./HappyAgentAiProviderDialogs";
+import {
+    HappyAgentAccountAddDialog,
+    type HappyAgentAccountAddDialogProps,
+} from "./HappyAgentAccountAddDialog";
 import {
     HappyAgentCloudAccounts,
     type HappyAgentCloudAccountsProps,
@@ -23,11 +22,7 @@ import {
     HappyAgentProviderAddDialog,
     type HappyAgentProviderAddDialogProps,
 } from "./HappyAgentProviderAddDialog";
-import { HappyAgentProviderConnectDialog } from "./HappyAgentProviderConnectDialog";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
-
-/** Whose providers the list shows: the team's, or the reader's own. */
-export type HappyAgentAiProvidersScope = "team" | "private";
 
 /** One provider someone added, read inline: its pool and its accounts. */
 export type HappyAgentAiProviderBlock = HappyAgentCloudAccountsProps & { readonly id: string };
@@ -36,13 +31,12 @@ export type HappyAgentAiProviderBlock = HappyAgentCloudAccountsProps & { readonl
 export type HappyAgentAiProviderPool = CloudPoolSummaryProps & { readonly id: string };
 
 export interface HappyAgentAiProvidersProps {
-    readonly scope: HappyAgentAiProvidersScope;
     /**
      * Every Happy Cloud pool, whoever's, on a server that keeps them: how
      * worried to be at a glance, at the head of the page.
      */
     readonly pools?: readonly HappyAgentAiProviderPool[];
-    /** The providers of `scope`, only those someone added. */
+    /** Every provider someone added, the team's first, then the reader's own. */
     readonly providers: readonly HappyAgentAiProviderBlock[];
     /** True until the first answer. */
     readonly loading?: boolean;
@@ -53,30 +47,19 @@ export interface HappyAgentAiProvidersProps {
     /** The add dialog, while it is open. */
     readonly add?: HappyAgentProviderAddDialogProps;
     /**
-     * "Add provider" as onboarding connects AI: these rows in a dialog, in
-     * place of `onAdd`. A row opens its provider's dialog, `provider`.
+     * "Add account" as onboarding connects AI, in place of `onAdd`: the
+     * provider rows, then the chosen provider's form, `provider`, in one card.
      */
-    readonly connectRows?: readonly CloudOnboardingProviderRow[];
-    /** One provider's dialog, as onboarding's, while it is open. */
+    readonly connect?: Omit<HappyAgentAccountAddDialogProps, "provider" | "onRowsShow" | "onClose">;
+    /** The chosen provider's form, as onboarding's, while it is open. */
     readonly provider?: CloudOnboardingProviderDialogProps;
-    /** Fixtures pin the rows' dialog open; in the app it starts shut. */
+    /** Fixtures pin the add card open; in the app it starts shut. */
     readonly defaultConnectOpen?: boolean;
     /** The one action open over a provider, while it is open. */
     readonly dialogs?: HappyAgentAiProviderDialogsProps;
-    onScopeChange: (scope: HappyAgentAiProvidersScope) => void;
     /** Opens the add dialog; absent where the reader may add nothing. */
     onAdd?: () => void;
 }
-
-const EMPTY_TITLES: Record<HappyAgentAiProvidersScope, string> = {
-    team: "No server providers yet",
-    private: "No personal providers yet",
-};
-
-const EMPTY_DESCRIPTIONS: Record<HappyAgentAiProvidersScope, string> = {
-    team: "Add an API key or a subscription for everyone on the server to run on.",
-    private: "Add your own API key or subscription to run on your own account.",
-};
 
 /**
  * Settings › Inference on Happy Cloud: at its head every pool at a glance,
@@ -87,13 +70,13 @@ const EMPTY_DESCRIPTIONS: Record<HappyAgentAiProvidersScope, string> = {
  */
 export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
     const [connectOpen, setConnectOpen] = useState(props.defaultConnectOpen ?? false);
-    const add = props.connectRows ? () => setConnectOpen(true) : props.onAdd;
+    const add = props.connect ? () => setConnectOpen(true) : props.onAdd;
     const pools = props.pools ?? [];
     return (
         <>
             {pools.length > 0 ? (
                 <HappyAgentSettingsSection
-                    description="How much of each pool is used: the mean of its accounts, each counted the same."
+                    description="What each provider has left in its tightest window: the mean of its accounts, as its Average row says."
                     rows="cards"
                     title="Usage"
                 >
@@ -116,25 +99,13 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                     className="happy-agent-ai-providers"
                     data-happy-desktop-ui="happy-agent-ai-providers"
                 >
-                    <Box className="happy-agent-ai-providers__actions">
-                        <SegmentedControl
-                            aria-label="Whose providers"
-                            onChange={(scope) =>
-                                props.onScopeChange(scope === "private" ? "private" : "team")
-                            }
-                            segments={[
-                                { value: "team", label: "Team" },
-                                { value: "private", label: "Personal" },
-                            ]}
-                            size="small"
-                            value={props.scope}
-                        />
-                        {add ? (
+                    {add && props.providers.length > 0 ? (
+                        <Box className="happy-agent-ai-providers__actions">
                             <Button icon="plus" onClick={add} size="small" variant="secondary">
-                                Add provider
+                                Add account
                             </Button>
-                        ) : null}
-                    </Box>
+                        </Box>
+                    ) : null}
                     {props.saveError ? (
                         <Banner tone="danger" title="Not changed">
                             {props.saveError}
@@ -151,14 +122,14 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                         </Box>
                     ) : props.providers.length === 0 ? (
                         <EmptyState
-                            description={EMPTY_DESCRIPTIONS[props.scope]}
+                            description="Add a plan you already pay for, or an API key, for agents to run on."
                             icon="spark"
                             size="inline"
-                            title={EMPTY_TITLES[props.scope]}
+                            title="No accounts yet"
                             {...(add
                                 ? {
                                       action: {
-                                          label: "Add provider",
+                                          label: "Add account",
                                           icon: "plus",
                                           onClick: add,
                                       },
@@ -172,13 +143,14 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                     )}
                 </Box>
                 {props.add ? <HappyAgentProviderAddDialog {...props.add} /> : null}
-                {props.connectRows && connectOpen ? (
-                    <HappyAgentProviderConnectDialog
+                {props.connect && (connectOpen || props.provider) ? (
+                    <HappyAgentAccountAddDialog
+                        {...props.connect}
                         onClose={() => setConnectOpen(false)}
-                        rows={props.connectRows}
+                        onRowsShow={() => setConnectOpen(true)}
+                        {...(props.provider ? { provider: props.provider } : {})}
                     />
                 ) : null}
-                {props.provider ? <CloudOnboardingProviderDialog {...props.provider} /> : null}
                 {props.dialogs ? <HappyAgentAiProviderDialogs {...props.dialogs} /> : null}
             </HappyAgentSettingsSection>
         </>

@@ -61,14 +61,21 @@ function accountCount(count: number): string {
  * accounts says how many and offers another in a slot every row reserves, so
  * no row changes height or width. Under 700px of window the rows are 52px
  * with 4px between them, so all five fit the step's 280px.
+ *
+ * As a `list`, inside a dialog's card, the rows are not cards of their own:
+ * dividers part them, and a row with accounts says how many without "Add
+ * another", since the whole row adds one.
  */
 export function CloudOnboardingProviderRows(props: {
     readonly rows: readonly CloudOnboardingProviderRow[];
+    readonly layout?: "cards" | "list";
 }) {
+    const list = props.layout === "list";
     return (
         <div
             className="happy-cloud-provider-rows"
             data-happy-desktop-ui="cloud-onboarding-provider-rows"
+            data-layout={list ? "list" : undefined}
         >
             {props.rows.map((row) => {
                 const known = ROWS[row.id];
@@ -109,20 +116,22 @@ export function CloudOnboardingProviderRows(props: {
                                 )}
                             </span>
                         </button>
-                        <span className="happy-cloud-provider-row__slot">
-                            {connected && row.onOpen ? (
-                                <Button
-                                    data-happy-desktop-ui="cloud-onboarding-provider-add-another"
-                                    icon="plus"
-                                    onClick={row.onOpen}
-                                    size="small"
-                                    variant="secondary"
-                                    width={112}
-                                >
-                                    Add another
-                                </Button>
-                            ) : null}
-                        </span>
+                        {list ? null : (
+                            <span className="happy-cloud-provider-row__slot">
+                                {connected && row.onOpen ? (
+                                    <Button
+                                        data-happy-desktop-ui="cloud-onboarding-provider-add-another"
+                                        icon="plus"
+                                        onClick={row.onOpen}
+                                        size="small"
+                                        variant="secondary"
+                                        width={112}
+                                    >
+                                        Add another
+                                    </Button>
+                                ) : null}
+                            </span>
+                        )}
                         <span aria-hidden className="happy-cloud-provider-row__chevron">
                             <Icon name="chevron-right" size={14} />
                         </span>

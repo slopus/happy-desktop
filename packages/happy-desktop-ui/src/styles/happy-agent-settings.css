@@ -1203,10 +1203,10 @@ button.happy-agent-members__row:focus-visible {
 }
 
 /* Whose providers on the leading edge, adding one on the trailing edge. */
+/* "Add account", at the start of the line over the first provider. */
 .happy-agent-ai-providers__actions {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
 }
 
@@ -2426,8 +2426,13 @@ button.happy-agent-members__row:focus-visible {
     width: 100%;
 }
 
-.happy-agent-provider-connect__copy {
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 18px;
+/* Add account's header on a provider: back, then the provider's mark, then its name. */
+.happy-agent-account-add .happy-modal__leading {
+    width: auto;
+}
+
+.happy-agent-account-add__leading {
+    display: flex;
+    align-items: center;
+    gap: 4px;
 }

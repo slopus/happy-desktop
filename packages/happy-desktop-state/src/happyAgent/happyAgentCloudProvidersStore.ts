@@ -111,8 +111,6 @@ export interface HappyAgentCloudProvidersSnapshot {
     /** True until the first answer, so "nothing added" is never claimed early. */
     readonly loading: boolean;
     readonly connections: readonly HappyAgentCloudConnection[];
-    /** Whose providers the list shows; the team's until the reader picks their own. */
-    readonly listScope: HappyAgentCloudScope;
     /** Whether the reader may add to their own account. */
     readonly privateAllowed: boolean;
     /** Whether the reader may add for the whole team. */
@@ -145,7 +143,6 @@ export interface HappyAgentCloudProvidersSnapshot {
 export interface HappyAgentCloudProvidersStore {
     get(): HappyAgentCloudProvidersSnapshot;
     subscribe(listener: () => void): () => void;
-    listScopeUpdate(scope: HappyAgentCloudScope): void;
     /**
      * Opens the add dialog of its own, on one flow when a link names it, with
      * what it adds kept in `connectionId` where that connection can take it.
@@ -390,7 +387,6 @@ export function happyAgentCloudProvidersStoreCreate(
     const store = createStore<HappyAgentCloudProvidersSnapshot>()(() => ({
         loading: true,
         connections: [],
-        listScope: "team",
         privateAllowed: true,
         teamAllowed: false,
         signIns: NO_SIGN_INS,
@@ -975,10 +971,6 @@ export function happyAgentCloudProvidersStoreCreate(
                 }
             };
         },
-        listScopeUpdate(scope) {
-            if (disposed || store.getState().listScope === scope) return;
-            store.setState({ listScope: scope }, false);
-        },
         addOpen(options) {
             if (disposed) return;
             signInAbandon();
@@ -1426,7 +1418,6 @@ export function happyAgentCloudProvidersStoreCreate(
 const INERT_SNAPSHOT: HappyAgentCloudProvidersSnapshot = {
     loading: false,
     connections: [],
-    listScope: "team",
     privateAllowed: false,
     teamAllowed: false,
     signIns: NO_SIGN_INS,
@@ -1439,7 +1430,6 @@ const INERT_SNAPSHOT: HappyAgentCloudProvidersSnapshot = {
 export const happyAgentCloudProvidersStoreNoop: HappyAgentCloudProvidersStore = {
     get: () => INERT_SNAPSHOT,
     subscribe: () => () => undefined,
-    listScopeUpdate: () => undefined,
     addOpen: () => undefined,
     credentialAddOpen: () => undefined,
     credentialReauthStart: () => undefined,

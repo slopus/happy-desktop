@@ -96,14 +96,6 @@ async function storeRead(api: HappyAgentCloudProvidersApi) {
     return store;
 }
 
-it("lists the team's providers until the reader picks their own", async () => {
-    const store = await storeRead(apiCreate().api);
-    expect(store.get().listScope).toBe("team");
-    store.listScopeUpdate("private");
-    expect(store.get().listScope).toBe("private");
-    store[Symbol.dispose]();
-});
-
 it("offers a flow's own default first, then the named providers of the same scope", () => {
     const key = { kind: "apiKey", vendor: "anthropic" } as const;
     expect(happyAgentCloudProviderAddOptions(CONNECTIONS, key, "team")).toEqual([

@@ -12,22 +12,22 @@ const STATES: readonly (CloudPoolSummaryProps & { readonly id: string })[] = [
         id: "low",
         name: "Codex",
         tile: CODEX,
-        utilization: 28,
-        detail: "3 accounts · 5 hours 12% · Week 28%",
+        left: 72,
+        detail: "3 accounts · Weekly 72% left · Session 88% left",
     },
     {
         id: "warning",
         name: "Claude Code",
         tile: CLAUDE,
-        utilization: 78,
-        detail: "4 accounts · 5 hours 40% · Week 78%",
+        left: 22,
+        detail: "4 accounts · Weekly 22% left · Weekly Fable 41% left · Session 60% left",
     },
     {
         id: "critical",
         name: "Research",
         tile: { icon: "spark", tone: "purple" },
-        utilization: 96,
-        detail: "2 accounts · 5 hours 100% · Week 96%",
+        left: 0,
+        detail: "2 accounts · Weekly 4% left · Session 0% left",
     },
 ];
 
@@ -35,7 +35,7 @@ export function CloudPoolSummaryPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="One Happy Cloud pool at a glance, wherever usage is summed up: the 40px dial of what it has used, the mean of its accounts, then the provider, that share in words and each window's share. The dial turns amber at 75% and red at 90%."
+            summary="One Happy Cloud pool at a glance, wherever usage is summed up: the 40px dial of what it has left in its tightest window, the mean of its accounts, then the provider, that share in words and each window's share left. The dial turns amber at 25% left and red at 10%."
             title="Cloud pool summary"
         >
             <Specimen

@@ -3,11 +3,12 @@ import {
     HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS,
     HappyAgentAiProviders,
     HappyAgentSettingsShell,
+    happyAgentCloudColumns,
     type HappyAgentAiProviderAction,
     type HappyAgentAiProviderBlock,
     type HappyAgentAiProviderCredentialRow,
-    type HappyAgentAiProvidersScope,
     type HappyAgentCloudAccount,
+    type HappyAgentCloudWindowId,
     type IconTileProps,
     type MenuItem,
     type HappyAgentProviderAddDestination,
@@ -56,7 +57,7 @@ type CredentialFixture = HappyAgentAiProviderCredentialRow & {
 /** A provider of the fixture: its name and mark, whose it is, and its tokens. */
 interface AiProviderFixture {
     readonly row: { readonly id: string; readonly name: string; readonly tile: IconTileProps };
-    readonly scope: HappyAgentAiProvidersScope;
+    readonly scope: "team" | "private";
     readonly named: boolean;
     readonly credentials: readonly CredentialFixture[];
 }
@@ -292,7 +293,15 @@ function accountOf(credential: CredentialFixture): HappyAgentCloudAccount {
     return {
         id: credential.id,
         label: credential.label,
-        plan: credential.plan,
+        ...(credential.plan === "API key" || credential.plan === "Setup token"
+            ? {}
+            : { plan: credential.plan }),
+        auth:
+            credential.plan === "API key"
+                ? "apiKey"
+                : credential.plan === "Setup token"
+                  ? "setupToken"
+                  : "signIn",
         state: credential.state,
         enabled: credential.enabled,
         ...(credential.coolingUntil === undefined ? {} : { coolingUntil: credential.coolingUntil }),
@@ -343,13 +352,11 @@ const FIRST_FLOW: HappyAgentProviderAddFlow = { kind: "chatgpt" };
 
 /** AI providers wired to local state, so the list, menus and dialogs answer. */
 function AiProvidersSpecimen(props: {
-    readonly scope?: HappyAgentAiProvidersScope;
     readonly empty?: boolean;
     readonly add?: AiProvidersAdd;
     readonly detail?: AiProvidersDetail;
     readonly open?: AiProvidersOpen;
 }) {
-    const [scope, scopeSet] = useState<HappyAgentAiProvidersScope>(props.scope ?? "team");
     const [add, addSet] = useState(props.add);
     const [to, toSet] = useState<"private" | "team">("team");
     const [detail, detailSet] = useState(props.detail);
@@ -387,6 +394,16 @@ function AiProvidersSpecimen(props: {
             now: NOW,
             zone: ZONE,
             pool: null,
+            // A Claude setup token's windows, a ChatGPT plan's; an API key has none.
+            columns: happyAgentCloudColumns(
+                fixture.credentials.flatMap((credential): HappyAgentCloudWindowId[] =>
+                    credential.plan === "Setup token"
+                        ? ["weekly", "fableWeekly", "fiveHour"]
+                        : credential.plan === "Pro"
+                          ? ["weekly", "fiveHour"]
+                          : [],
+                ),
+            ),
             accounts: fixture.credentials.map(accountOf),
             ...(fixture.named
                 ? {
@@ -446,8 +463,9 @@ function AiProvidersSpecimen(props: {
                 title="Inference"
             >
                 <HappyAgentAiProviders
-                    scope={scope}
-                    providers={fixtures.filter((fixture) => fixture.scope === scope).map(blockOf)}
+                    providers={[...fixtures]
+                        .sort((a, b) => (a.scope === "team" ? 0 : 1) - (b.scope === "team" ? 0 : 1))
+                        .map(blockOf)}
                     {...(add
                         ? {
                               add: {
@@ -509,7 +527,6 @@ function AiProvidersSpecimen(props: {
                               },
                           }
                         : {})}
-                    onScopeChange={scopeSet}
                     onAdd={() => addSet({ flow: FIRST_FLOW, phase: "idle" })}
                 />
             </HappyAgentSettingsShell>
@@ -562,13 +579,6 @@ export function CloudProvidersFlowPage() {
                 step="01-list"
             >
                 {() => <AiProvidersSpecimen />}
-            </Screens>
-            <Screens
-                detail="The reader's own providers"
-                label="Personal providers"
-                step="02-personal"
-            >
-                {() => <AiProvidersSpecimen scope="private" />}
             </Screens>
             <Screens
                 detail="Nothing added yet: no catalog of switched-off defaults, only a way to add one"

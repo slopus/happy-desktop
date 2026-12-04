@@ -1429,12 +1429,14 @@ export {
     type HappyAgentAiProviderBlock,
     type HappyAgentAiProviderPool,
     type HappyAgentAiProvidersProps,
-    type HappyAgentAiProvidersScope,
 } from "./pages/settings/HappyAgentAiProviders";
 export {
     HappyAgentCloudAccounts,
+    happyAgentCloudColumns,
     happyAgentCloudPoolDetail,
+    happyAgentCloudPoolSummary,
     type HappyAgentCloudAccount,
+    type HappyAgentCloudAccountAuth,
     type HappyAgentCloudAccountsProps,
     type HappyAgentCloudAccountWindow,
     type HappyAgentCloudPool,
@@ -1460,9 +1462,9 @@ export {
     type HappyAgentProviderKeyVendor,
 } from "./pages/settings/HappyAgentProviderAddDialog";
 export {
-    HappyAgentProviderConnectDialog,
-    type HappyAgentProviderConnectDialogProps,
-} from "./pages/settings/HappyAgentProviderConnectDialog";
+    HappyAgentAccountAddDialog,
+    type HappyAgentAccountAddDialogProps,
+} from "./pages/settings/HappyAgentAccountAddDialog";
 export {
     HappyAgentProviderAuthSelect,
     HappyAgentProviderConnectionDialog,
