@@ -194,6 +194,11 @@ export interface HappyAgentSession {
     readonly team: () => import("happy-desktop-state").HappyAgentTeamRoster;
     readonly messaging: HappyAgentWorkspaceClient["messaging"];
     readonly messagingChannel: HappyAgentWorkspaceClient["messagingChannel"];
+    readonly messagingMedia?: (
+        channelId: string,
+        digest: string,
+        variant?: "preview" | "poster",
+    ) => string | undefined;
     readonly payments: () => import("happy-desktop-state").HappyAgentPaymentsStore | undefined;
     readonly onboardingSettings: () =>
         | import("happy-desktop-state").HappyAgentOnboardingSettingsStore
@@ -627,6 +632,14 @@ export function happyAgentConnectionOpen(input: {
             ? {
                   cloudRequest,
                   cloudProviders: happyAgentCloudProvidersApiCreate(cloudRequest),
+                  messagingFileSave: (data, name) => {
+                      const url = URL.createObjectURL(data);
+                      const link = document.createElement("a");
+                      link.href = url;
+                      link.download = name;
+                      link.click();
+                      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+                  },
               }
             : {}),
         ...(input.cloudServer
@@ -837,6 +850,18 @@ export function happyAgentConnectionOpen(input: {
                     members: () => client.members(),
                     messaging: () => client.messaging(),
                     messagingChannel: (channelId) => client.messagingChannel(channelId),
+                    ...(cloudRequest && new URL(directClient.endpoint).hostname === "happy-agent"
+                        ? {
+                              // The registered renderer proxy authenticates each native media
+                              // request and forwards Range. These addresses contain no credential.
+                              messagingMedia: (
+                                  channelId: string,
+                                  digest: string,
+                                  variant?: "preview" | "poster",
+                              ) =>
+                                  `${directClient.endpoint.replace(/\/$/u, "")}/v0/messaging/channels/${encodeURIComponent(channelId)}/files/${encodeURIComponent(digest)}${variant ? `?variant=${variant}` : ""}`,
+                          }
+                        : {}),
                     userProfile: (userId) => client.userProfile(userId),
                     checkouts: (agentId) => client.checkouts(agentId),
                     taskCheckouts: (agentIds) => client.taskCheckouts(agentIds),

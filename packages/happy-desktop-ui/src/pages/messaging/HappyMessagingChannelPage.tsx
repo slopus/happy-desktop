@@ -4,6 +4,7 @@ import {
     happyReferencePlaceholder,
     type ComposerSnapshot,
     type HappyMessagingChannelSnapshot,
+    type HappyMessagingFile,
     type HappyMessagingMessage,
     type HappyMessagingMessageId,
     type HappyMessagingOutgoingMessage,
@@ -14,7 +15,11 @@ import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { ConversationDock } from "../../ConversationDock";
-import { CONTENT_MEASURE, messageRowHeight } from "../../conversationRowHeight";
+import {
+    CONTENT_MEASURE,
+    messageContentMeasure,
+    messageRowHeight,
+} from "../../conversationRowHeight";
 import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
 import {
@@ -35,6 +40,14 @@ import { ModalOverlay } from "../../ModalOverlay";
 import { PanelHeader } from "../../PanelHeader";
 import { initialsOf } from "../surfaces/surfacePresentation";
 import { happyMessagingMemberCountText } from "./HappyMessagingDialogs";
+import {
+    HappyMessagingAttachments,
+    HappyMessagingDraftAttachments,
+    HappyMessagingPhotoGallery,
+    messagingAttachmentsHeight,
+    type HappyMessagingMediaSource,
+    type HappyMessagingPhotoSelection,
+} from "./HappyMessagingAttachments";
 
 /** What a deleted message reads as, in its place in the channel. */
 const DELETED_TEXT = "This message was deleted";
@@ -49,6 +62,11 @@ export interface HappyMessagingChannelPageProps {
     channel: HappyMessagingChannelSnapshot;
     onDraftChange: (text: string) => void;
     onDraftSubmit: () => void;
+    onAttachmentsAdd: (files: readonly File[]) => void;
+    onAttachmentRemove: (id: string) => void;
+    onAttachmentRetry: (id: string) => void;
+    onAttachmentDownload: (file: HappyMessagingFile) => Promise<void>;
+    attachmentMediaSource?: HappyMessagingMediaSource;
     onMentionSelect: (userId: string) => void;
     /** The oldest message held is on screen, and there is history before it. */
     onOlderLoad: () => void;
@@ -173,6 +191,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const editing = snapshot.editing;
     const rows = rowsOf(snapshot);
     const [deleting, setDeleting] = useState<HappyMessagingMessageId>();
+    const [gallery, selectGallery] = useState<HappyMessagingPhotoSelection>();
     // Laid-out text is a memo of this page's rows, not product state.
     const [textCache] = useState(messageTextLayoutCacheCreate);
     const textLayoutGeneration = useSyncExternalStore(
@@ -209,19 +228,30 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
         if (row === undefined) return undefined;
         if (row.kind === "divider") return UNREAD_DIVIDER_HEIGHT;
         const deleted = row.kind === "message" && row.message.status === "deleted";
-        return messageRowHeight({
-            body: deleted ? DELETED_TEXT : row.message.text,
-            bodyFormat: "markdown",
-            bodyVisible: true,
-            grouped: grouped(index),
-            references: referencesOf(snapshot.people, viewerId, row.message.mentions),
-            surface: "conversation",
-            textCache,
-            time: rowTime(row),
-            trailingExtraWidth: 0,
-            treatment: own(row) ? "own" : "incoming",
-            width: contentWidth(width),
-        });
+        const body = deleted ? DELETED_TEXT : row.message.text;
+        const attachments = deleted ? [] : row.message.attachments;
+        const measure = contentWidth(width);
+        return (
+            messageRowHeight({
+                body,
+                bodyFormat: "markdown",
+                bodyVisible: body !== "",
+                grouped: grouped(index),
+                references: referencesOf(snapshot.people, viewerId, row.message.mentions),
+                surface: "conversation",
+                textCache,
+                time: rowTime(row),
+                trailingExtraWidth: 0,
+                treatment: own(row) ? "own" : "incoming",
+                width: measure,
+            }) +
+            (attachments.length > 0
+                ? messagingAttachmentsHeight(
+                      attachments,
+                      Math.max(0, messageContentMeasure(measure, own(row) ? "own" : "incoming")),
+                  ) + (body === "" ? 4 : 8)
+                : 0)
+        );
     };
     const authorView = (userId: string | undefined) => {
         const person = userId === undefined ? undefined : snapshot.people.get(userId);
@@ -245,10 +275,13 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
         submission: { status: "idle" },
         text: editing === undefined ? snapshot.draft : editing.text,
     };
+    const draftAttachments = editing === undefined ? snapshot.draftAttachments : [];
+    const pendingAttachments = draftAttachments.some((attachment) => attachment.status !== "ready");
     const aboveComposer =
         snapshot.failure === undefined &&
         editing === undefined &&
-        props.unavailable === undefined ? undefined : (
+        props.unavailable === undefined &&
+        draftAttachments.length === 0 ? undefined : (
             <div className="happy-messaging-channel__above-composer">
                 {props.unavailable === undefined ? null : (
                     <Banner tone="neutral">{props.unavailable}</Banner>
@@ -276,6 +309,13 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                         </Button>
                     </div>
                 )}
+                {draftAttachments.length > 0 ? (
+                    <HappyMessagingDraftAttachments
+                        attachments={draftAttachments}
+                        onRemove={props.onAttachmentRemove}
+                        onRetry={props.onAttachmentRetry}
+                    />
+                ) : null}
             </div>
         );
     const actions = (message: HappyMessagingMessage, mine: boolean) => (
@@ -472,7 +512,18 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                     message.mentions,
                                 )}
                                 time={rowTime(row)}
-                            />
+                            >
+                                {!deleted && message.attachments.length > 0 ? (
+                                    <HappyMessagingAttachments
+                                        files={message.attachments}
+                                        {...(props.attachmentMediaSource
+                                            ? { source: props.attachmentMediaSource }
+                                            : {})}
+                                        onDownload={props.onAttachmentDownload}
+                                        onPhotoOpen={selectGallery}
+                                    />
+                                ) : null}
+                            </Message>
                             {row.kind === "message" && !deleted ? actions(row.message, mine) : null}
                         </div>
                     );
@@ -522,6 +573,10 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                               : `Message #${channel.name ?? ""}`
                     }
                     data-testid="happy-messaging-dock"
+                    composerHasAttachments={draftAttachments.length > 0}
+                    {...(editing === undefined
+                        ? { onComposerAttachmentsSelect: props.onAttachmentsAdd }
+                        : {})}
                     onComposerMentionSelect={(mention) => props.onMentionSelect(mention.id)}
                     onComposerSend={
                         editing === undefined ? props.onDraftSubmit : props.onMessageEditCommit
@@ -529,9 +584,18 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                     onComposerValueChange={
                         editing === undefined ? props.onDraftChange : props.onMessageEditTextChange
                     }
-                    submitDisabled={props.unavailable !== undefined}
+                    submitDisabled={props.unavailable !== undefined || pendingAttachments}
                 />
             )}
+            {gallery && props.attachmentMediaSource ? (
+                <HappyMessagingPhotoGallery
+                    selection={gallery}
+                    source={props.attachmentMediaSource}
+                    onSelect={selectGallery}
+                    onClose={() => selectGallery(undefined)}
+                    onDownload={props.onAttachmentDownload}
+                />
+            ) : null}
             {deleting === undefined ? null : (
                 <ModalOverlay onDismiss={() => setDeleting(undefined)}>
                     <Modal

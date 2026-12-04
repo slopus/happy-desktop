@@ -31,6 +31,7 @@ export const HAPPY_MESSAGING_TOPIC_LIMIT = 250;
 export const HAPPY_MESSAGING_DM_PEOPLE_LIMIT = 9;
 /** The most people one message names. */
 export const HAPPY_MESSAGING_MENTIONS_LIMIT = 50;
+export const HAPPY_MESSAGING_ATTACHMENTS_LIMIT = 10;
 /** Where the server stops counting unread messages and mentions. */
 export const HAPPY_MESSAGING_COUNT_CAP = 100;
 
@@ -89,6 +90,60 @@ export interface HappyMessagingJoinedChannel {
     readonly read: HappyMessagingReadState;
 }
 
+export type HappyMessagingFileDigest = `sha256:${string}`;
+
+export interface HappyMessagingFileVariant {
+    readonly digest: HappyMessagingFileDigest;
+    readonly mime: string;
+    readonly width: number;
+    readonly height: number;
+    readonly size: number;
+    readonly thumbhash: string;
+}
+
+interface HappyMessagingFileBase {
+    readonly digest: HappyMessagingFileDigest;
+    readonly name: string;
+    readonly mime: string;
+    readonly size: number;
+}
+
+export type HappyMessagingFile = HappyMessagingFileBase &
+    (
+        | {
+              readonly kind: "photo";
+              readonly photo: {
+                  readonly width: number;
+                  readonly height: number;
+                  readonly thumbhash: string;
+                  readonly preview: HappyMessagingFileVariant | null;
+              };
+          }
+        | {
+              readonly kind: "video";
+              readonly video: {
+                  readonly width: number;
+                  readonly height: number;
+                  readonly durationMs: number;
+                  readonly codec: string | null;
+                  readonly hasAudio: boolean;
+                  readonly poster: HappyMessagingFileVariant | null;
+              };
+          }
+        | { readonly kind: "document"; readonly document: { readonly pages: number | null } }
+    );
+
+export type HappyMessagingDraftAttachment = {
+    readonly id: string;
+    readonly name: string;
+    readonly size: number;
+} & (
+    | { readonly status: "preparing" }
+    | { readonly status: "uploading"; readonly sent: number; readonly total: number }
+    | { readonly status: "ready"; readonly file: HappyMessagingFile }
+    | { readonly status: "failed"; readonly message: string }
+);
+
 export interface HappyMessagingMessage {
     readonly id: HappyMessagingMessageId;
     readonly channelId: HappyMessagingChannelId;
@@ -98,6 +153,7 @@ export interface HappyMessagingMessage {
     readonly text: string;
     /** The people it names, by user ID, as its author picked them. */
     readonly mentions: readonly string[];
+    readonly attachments: readonly HappyMessagingFile[];
     readonly status: "active" | "deleted";
     readonly createdAt: number;
     readonly editedAt: number | null;

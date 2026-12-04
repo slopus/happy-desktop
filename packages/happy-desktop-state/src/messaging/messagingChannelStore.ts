@@ -23,6 +23,17 @@ import {
     type MessagingPage,
 } from "./messagingRead.js";
 import {
+    messagingUploadRetryable,
+    messagingUploadRun,
+    type MessagingUploadJob,
+} from "./messagingUpload.js";
+import {
+    HAPPY_MESSAGING_ATTACHMENTS_LIMIT,
+    type HappyMessagingDraftAttachment,
+    type HappyMessagingFile,
+    type HappyMessagingFileDigest,
+} from "./messagingTypes.js";
+import {
     HAPPY_MESSAGING_EVENT_TYPES,
     happyMessagingChannelPath,
     happyMessagingMissing,
@@ -71,6 +82,7 @@ export interface HappyMessagingOutgoingMessage {
     readonly id: HappyMessagingMessageId;
     readonly text: string;
     readonly mentions: readonly string[];
+    readonly attachments: readonly HappyMessagingFile[];
     readonly createdAt: number;
 }
 
@@ -124,6 +136,7 @@ export interface HappyMessagingChannelSnapshot {
     readonly unreadFromSeq?: number;
     /** What is typed for a new message: Markdown, with mentions as `happy://users/…` links. */
     readonly draft: string;
+    readonly draftAttachments: readonly HappyMessagingDraftAttachment[];
     /** The message being edited, whose text the composer holds instead of the draft. */
     readonly editing?: HappyMessagingMessageEditing;
     /** The `@` token being typed, while there is one. */
@@ -156,6 +169,10 @@ export interface HappyMessagingChannelStore {
     scrollPosition(): HappyAgentScrollPosition | undefined;
     scrollPositionUpdate(position: HappyAgentScrollPosition): void;
     draftUpdate(text: string): void;
+    attachmentAdd(files: readonly File[]): void;
+    attachmentRemove(id: string): void;
+    attachmentRetry(id: string): void;
+    attachmentDownload(file: HappyMessagingFile): Promise<void>;
     mentionSelect(userId: string): void;
     /** Posts the draft at the end of the channel and empties the composer. */
     draftSubmit(): void;
@@ -200,6 +217,7 @@ export interface HappyMessagingChannelStoreDeps {
     /** The sidebar's list, told what this channel's reads and changes answered. */
     readonly list?: HappyMessagingStoreWriter;
     readonly now?: () => number;
+    readonly fileSave?: (data: Blob, name: string) => void;
 }
 
 /** One change this window asked for, held over the channel until the server answers. */
@@ -209,6 +227,7 @@ type MessageOp =
           readonly messageId: HappyMessagingMessageId;
           readonly text: string;
           readonly mentions: readonly string[];
+          readonly attachments: readonly HappyMessagingFile[];
           readonly at: number;
       }
     | {
@@ -243,7 +262,7 @@ function opApply(message: HappyMessagingMessage, op: MessageOp): HappyMessagingM
                 ? message
                 : { ...message, text: op.text, mentions: op.mentions, editedAt: op.at };
         case "delete":
-            return { ...message, status: "deleted", text: "", deletedAt: op.at };
+            return { ...message, status: "deleted", text: "", attachments: [], deletedAt: op.at };
     }
 }
 
@@ -323,6 +342,7 @@ export function happyMessagingChannelStoreCreate(
         sending: NO_OUTGOING,
         older: "none",
         draft: "",
+        draftAttachments: [],
         mentionCandidates: NO_MENTIONS,
     };
     let rosterSeen: HappyAgentTeamRoster | undefined;
@@ -357,10 +377,94 @@ export function happyMessagingChannelStoreCreate(
     let failed = false;
     let disposed = false;
     const life = new AbortController();
+    const uploads = new Map<string, { job: MessagingUploadJob; controller?: AbortController }>();
 
     const publish = (next: Partial<HappyMessagingChannelSnapshot>): void => {
         snapshot = { ...snapshot, ...next };
         for (const listener of listeners) listener();
+    };
+
+    const attachmentPath = (digest: HappyMessagingFileDigest) =>
+        `${path}/files/${encodeURIComponent(digest)}`;
+
+    const attachmentPublish = (
+        id: string,
+        update: (entry: HappyMessagingDraftAttachment) => HappyMessagingDraftAttachment,
+    ): void => {
+        const entry = snapshot.draftAttachments.find((item) => item.id === id);
+        if (!entry) return;
+        publish({
+            draftAttachments: snapshot.draftAttachments.map((item) =>
+                item.id === id ? update(item) : item,
+            ),
+        });
+    };
+
+    const attachmentUpload = async (id: string): Promise<void> => {
+        const entry = uploads.get(id);
+        if (!entry || entry.controller || disposed) return;
+        const controller = new AbortController();
+        entry.controller = controller;
+        const { signal } = controller;
+        const job = entry.job;
+        attachmentPublish(id, ({ name, size }) => ({ id, name, size, status: "preparing" }));
+        try {
+            for (let attempt = 0; ; attempt += 1) {
+                try {
+                    const file = await messagingUploadRun({
+                        request: deps.request,
+                        channelPath: path,
+                        job,
+                        signal,
+                        progress: (sent, total) => {
+                            if (signal.aborted) return;
+                            const current = snapshot.draftAttachments.find(
+                                (item) => item.id === id,
+                            );
+                            if (
+                                current?.status === "uploading" &&
+                                current.sent === sent &&
+                                current.total === total
+                            )
+                                return;
+                            attachmentPublish(id, ({ name, size }) => ({
+                                id,
+                                name,
+                                size,
+                                status: "uploading",
+                                sent,
+                                total,
+                            }));
+                        },
+                    });
+                    if (signal.aborted) return;
+                    attachmentPublish(id, () => ({
+                        id,
+                        name: file.name,
+                        size: file.size,
+                        status: "ready",
+                        file,
+                    }));
+                    uploads.delete(id);
+                    return;
+                } catch (error) {
+                    if (signal.aborted) return;
+                    if (attempt >= 2 || !messagingUploadRetryable(error)) throw error;
+                    await waitFor(600 * 2 ** attempt, signal);
+                }
+            }
+        } catch (error) {
+            if (signal.aborted) return;
+            attachmentPublish(id, ({ name, size }) => ({
+                id,
+                name,
+                size,
+                status: "failed",
+                message: happyAgentUserError(error).message,
+            }));
+        } finally {
+            delete entry.controller;
+        }
     };
 
     const memberIds = (): ReadonlySet<string> =>
@@ -447,6 +551,7 @@ export function happyMessagingChannelStoreCreate(
                             id: op.messageId,
                             text: op.text,
                             mentions: op.mentions,
+                            attachments: op.attachments,
                             createdAt: op.at,
                         });
                     continue;
@@ -512,10 +617,12 @@ export function happyMessagingChannelStoreCreate(
     };
 
     const missing = (): void => {
+        for (const { controller } of uploads.values()) controller?.abort();
+        uploads.clear();
         authoritative = new Map();
         ordered = NO_MESSAGES;
         deps.list?.channelGone(channelId);
-        republish({ status: "missing" });
+        republish({ status: "missing", draftAttachments: [] });
     };
 
     /** One page, or `undefined` when the reader can't see the channel. */
@@ -831,6 +938,11 @@ export function happyMessagingChannelStoreCreate(
                 id: op.messageId,
                 text: op.text,
                 mentions: op.mentions,
+                ...(op.attachments.length === 0
+                    ? {}
+                    : {
+                          attachments: op.attachments.map(({ digest, name }) => ({ digest, name })),
+                      }),
                 mutationId: entry.mutationId,
             });
         const messagePath = `${path}/messages/${encodeURIComponent(op.messageId)}`;
@@ -1071,27 +1183,87 @@ export function happyMessagingChannelStoreCreate(
             if (disposed || text === snapshot.draft) return;
             composerPublish({ draft: text });
         },
+        attachmentAdd(files) {
+            if (
+                disposed ||
+                snapshot.status === "missing" ||
+                snapshot.membership === null ||
+                snapshot.editing
+            )
+                return;
+            const available = HAPPY_MESSAGING_ATTACHMENTS_LIMIT - snapshot.draftAttachments.length;
+            const added = files.slice(0, available).map((file): HappyMessagingDraftAttachment => {
+                const id = idCreate();
+                uploads.set(id, { job: { input: file, started: false } });
+                return { id, name: file.name, size: file.size, status: "preparing" };
+            });
+            publish({
+                draftAttachments: [...snapshot.draftAttachments, ...added],
+                ...(files.length > available
+                    ? { failure: new UserError("A message can have up to 10 attachments.") }
+                    : {}),
+            });
+            for (const { id } of added) void attachmentUpload(id);
+        },
+        attachmentRemove(id) {
+            const next = snapshot.draftAttachments.filter((item) => item.id !== id);
+            if (next.length === snapshot.draftAttachments.length) return;
+            uploads.get(id)?.controller?.abort();
+            uploads.delete(id);
+            publish({ draftAttachments: next });
+        },
+        attachmentRetry(id) {
+            if (
+                snapshot.draftAttachments.some((item) => item.id === id && item.status === "failed")
+            )
+                void attachmentUpload(id);
+        },
+        async attachmentDownload(file) {
+            try {
+                if (!deps.fileSave) throw new UserError("File downloads are not available here.");
+                const bytes = await deps.request(
+                    "GET",
+                    attachmentPath(file.digest),
+                    undefined,
+                    { accept: "application/octet-stream" },
+                    life.signal,
+                );
+                if (!(bytes instanceof Blob))
+                    throw new UserError("The server didn’t return the file.");
+                deps.fileSave(bytes, file.name);
+            } catch (error) {
+                const refusal = happyAgentUserError(error);
+                if (!disposed) publish({ failure: refusal });
+                throw refusal;
+            }
+        },
         mentionSelect(userId) {
             if (disposed || !memberIds().has(userId)) return;
             (snapshot.editing ? editMentions : draftMentions).add(userId);
         },
         draftSubmit() {
             if (disposed || snapshot.status === "missing" || snapshot.membership === null) return;
-            const text = textClean(snapshot.draft);
-            if (text === undefined) {
+            const attachments: HappyMessagingFile[] = [];
+            for (const attachment of snapshot.draftAttachments) {
+                if (attachment.status !== "ready") return;
+                attachments.push(attachment.file);
+            }
+            const text = textClean(snapshot.draft) ?? "";
+            if (!text && attachments.length === 0) {
                 if (snapshot.draft !== "") composerPublish({ draft: "" });
                 draftMentions.clear();
                 return;
             }
             const mentions = mentionsOf(text, draftMentions, memberIds());
             draftMentions.clear();
-            snapshot = { ...snapshot, draft: "" };
-            composerPublish({});
+            const { mentionQuery: _query, ...rest } = snapshot;
+            snapshot = { ...rest, draft: "", draftAttachments: [], mentionCandidates: NO_MENTIONS };
             enqueue({
                 kind: "create",
                 messageId: idCreate() as HappyMessagingMessageId,
                 text,
                 mentions,
+                attachments,
                 at: now(),
             });
         },
@@ -1281,6 +1453,8 @@ export function happyMessagingChannelStoreCreate(
             disposed = true;
             stop();
             life.abort();
+            for (const { controller } of uploads.values()) controller?.abort();
+            uploads.clear();
             listeners.clear();
             queue = [];
         },

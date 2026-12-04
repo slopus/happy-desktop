@@ -3,6 +3,8 @@ import {
     type HappyMessagingChannel,
     type HappyMessagingChannelId,
     type HappyMessagingChannelSnapshot,
+    type HappyMessagingFile,
+    type HappyMessagingFileDigest,
     type HappyMessagingMessageId,
     type HappyMessagingPerson,
 } from "happy-desktop-state";
@@ -83,17 +85,23 @@ const snapshot = {
         createdAt: time + index * 60_000,
         editedAt: null,
         deletedAt: null,
+        attachments: [],
         version: "1",
     })),
     sending: [],
     older: "none",
     unreadFromSeq: 3,
     draft: "",
+    draftAttachments: [],
     mentionCandidates: [],
 } satisfies HappyMessagingChannelSnapshot;
 const handlers = {
     onDraftChange: noop,
     onDraftSubmit: noop,
+    onAttachmentsAdd: noop,
+    onAttachmentRemove: noop,
+    onAttachmentRetry: noop,
+    onAttachmentDownload: async () => undefined,
     onMentionSelect: noop,
     onOlderLoad: noop,
     onBottomVisibleChange: noop,
@@ -108,9 +116,74 @@ const handlers = {
     onSettingsOpen: noop,
 };
 
+const fixtureDigest = (character: string): HappyMessagingFileDigest =>
+    `sha256:${character.repeat(64)}`;
+const fixtureThumb = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
+const fixturePhoto: HappyMessagingFile = {
+    kind: "photo",
+    name: "North shore.jpg",
+    mime: "image/jpeg",
+    size: 1842000,
+    digest: fixtureDigest("a"),
+    photo: { width: 1440, height: 960, thumbhash: fixtureThumb, preview: null },
+};
+const fixturePhotoTwo: HappyMessagingFile = {
+    ...fixturePhoto,
+    name: "Trail overlook.jpg",
+    digest: fixtureDigest("b"),
+};
+const fixtureVideo: HappyMessagingFile = {
+    kind: "video",
+    name: "Release walkthrough.mp4",
+    mime: "video/mp4",
+    size: 67108864,
+    digest: fixtureDigest("c"),
+    video: {
+        width: 1280,
+        height: 720,
+        durationMs: 83250,
+        codec: "h264",
+        hasAudio: true,
+        poster: {
+            digest: fixtureDigest("d"),
+            mime: "image/jpeg",
+            width: 1280,
+            height: 720,
+            size: 41300,
+            thumbhash: fixtureThumb,
+        },
+    },
+};
+const fixturePdf: HappyMessagingFile = {
+    kind: "document",
+    name: "Launch checklist.pdf",
+    mime: "application/pdf",
+    size: 1560000,
+    digest: fixtureDigest("e"),
+    document: { pages: 8 },
+};
+// Simple synthetic images for the workbench only: no remote assets or timers.
+function fixturePicture(sky: string, back: string, front: string): string {
+    return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"><path fill="${sky}" d="M0 0h640v400H0z"/><path fill="${back}" d="M0 260 132 100l80 106 95-132 167 153 72-91 94 104v160H0z"/><path fill="${front}" d="M0 298q172-51 330 3t310-11v110H0z"/></svg>`)}`;
+}
+const fixturePictures = new Map([
+    [fixturePhoto.digest, fixturePicture("#d6ded5", "#7e9b99", "#426f75")],
+    [fixturePhotoTwo.digest, fixturePicture("#f1dce0", "#967f94", "#5e657b")],
+    [fixtureVideo.digest, fixturePicture("#cadbe5", "#7294ad", "#3a586f")],
+]);
+const attachmentExamples = [
+    { text: "Two photos from the scout.", attachments: [fixturePhoto, fixturePhotoTwo] },
+    { text: "", attachments: [fixtureVideo, fixturePdf] },
+];
+const attachmentMessages = snapshot.messages
+    .slice(0, 2)
+    .map((message, index) => ({ ...message, ...attachmentExamples[index]! }));
+
 function DialogWindow(props: { children: ReactNode }) {
     // Fixed overlays belong to this specimen's window, not the workbench.
-    return <div style={{ flex: 1, transform: "translateZ(0)" }}>{props.children}</div>;
+    return (
+        <div style={{ display: "flex", flex: 1, transform: "translateZ(0)" }}>{props.children}</div>
+    );
 }
 
 export function HappyMessagingBlueprintPage() {
@@ -121,6 +194,65 @@ export function HappyMessagingBlueprintPage() {
             title="Happy Messaging"
             summary="Channels and direct messages, unread messages, and the dialogs that find and manage conversations."
         >
+            <FullScreenSpecimen
+                detail="Two photo tiles, a video poster with duration, and a PDF card with its size and page count."
+                label="Message attachments"
+                number="09"
+                screen="message-attachments"
+                window={{ width: 1080, height: 860 }}
+            >
+                <DialogWindow>
+                    <HappyMessagingChannelPage
+                        channel={{ ...snapshot, messages: attachmentMessages, unreadFromSeq: 2 }}
+                        attachmentMediaSource={(digest) => fixturePictures.get(digest)}
+                        {...handlers}
+                    />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The draft reserves each file’s row through preparation, upload, failure, and completion."
+                label="Attachment uploads"
+                number="10"
+                screen="attachment-uploads"
+                window={windowSize}
+            >
+                <HappyMessagingChannelPage
+                    channel={{
+                        ...snapshot,
+                        draftAttachments: [
+                            {
+                                id: "ready",
+                                name: fixturePhoto.name,
+                                size: fixturePhoto.size,
+                                status: "ready",
+                                file: fixturePhoto,
+                            },
+                            {
+                                id: "uploading",
+                                name: fixtureVideo.name,
+                                size: fixtureVideo.size,
+                                status: "uploading",
+                                sent: 27262976,
+                                total: fixtureVideo.size,
+                            },
+                            {
+                                id: "failed",
+                                name: fixturePdf.name,
+                                size: fixturePdf.size,
+                                status: "failed",
+                                message: "Couldn’t reach the server.",
+                            },
+                            {
+                                id: "preparing",
+                                name: "Reference.heic",
+                                size: 3171140,
+                                status: "preparing",
+                            },
+                        ],
+                    }}
+                    {...handlers}
+                />
+            </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="The unread divider, a mention of the reader, and consecutive messages from one person."
                 label="Channel"
