@@ -360,9 +360,10 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                 }, noop)
                 .finally(() => {
                     reading = false;
-                    if (!readAgain || signal.aborted) return;
+                    // One asked again runs on the follow there is now, not this read's.
+                    if (!readAgain || !following) return;
                     readAgain = false;
-                    read(signal);
+                    read(following.signal);
                 });
         };
         const followLoop = async (signal: AbortSignal): Promise<void> => {
@@ -480,19 +481,21 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         let readingAll = false;
         let readAllAgain = false;
         let following: AbortController | undefined;
-        /** The last event taken in; the cursor never moves back. */
+        /**
+         * The last event taken in; the cursor never moves back. Only events
+         * move it, so no read skips one, a read-all's echo included.
+         */
         let cursor: string | undefined;
+        /** The newest first page laid over this list: an older answer is dropped. */
+        let firstAt: string | undefined;
+        /** Entries removed this visit, by the event that removed them. */
+        let removedAt = new Map<string, string>();
         /**
          * Reads on their way, and the entry events taken in meanwhile: each
          * answer is laid under the events newer than the cursor it is as of.
          */
         let reading = 0;
         let since: FeedEntryEvent[] = [];
-        /**
-         * The tasks the reader follows changed while every entry showed: the
-         * highlights held are not shown again until they are read over.
-         */
-        let highlightsStale = false;
         const filterShown = (): HappyAgentFeedFilter =>
             highlightsKept() && availability() === "available" ? filterChosen : "all";
         const feedQuery = (
@@ -539,11 +542,14 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
          * Takes in copies of entries: the greater `version` of each wins, and
          * an entry older than the last one held is left for paging to bring,
          * so the list never has a gap. Unchanged entries keep their objects.
+         * A read's copy says whether an entry is a highlight, whatever its
+         * version: following a task changes that and not the entry.
          */
         const upsert = (
             current: readonly HappyAgentFeedItem[],
             incoming: readonly HappyAgentFeedItem[],
             hasMore: boolean,
+            read = false,
         ): readonly HappyAgentFeedItem[] => {
             if (incoming.length === 0) return current;
             const byId = new Map(current.map((item) => [item.id, item]));
@@ -551,7 +557,13 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             let changed = false;
             for (const item of incoming) {
                 const known = byId.get(item.id);
-                if (known !== undefined && known.version >= item.version) continue;
+                if (
+                    known !== undefined &&
+                    (known.version > item.version ||
+                        (known.version === item.version &&
+                            !(read && known.highlight !== item.highlight)))
+                )
+                    continue;
                 if (known === undefined && hasMore && tail !== undefined && item.cursor < tail)
                     continue;
                 byId.set(item.id, item);
@@ -567,9 +579,11 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             current: readonly HappyAgentFeedItem[],
             event: FeedEntryEvent,
         ): readonly HappyAgentFeedItem[] => {
+            const itemId = event.kind === "item" ? event.item.id : event.itemId;
+            if (event.kind === "removed") removedAt.set(itemId, event.cursor);
+            else removedAt.delete(itemId);
             if (event.kind === "item" && heldHas(event.item))
                 return upsert(current, [event.item], snapshot.hasMore);
-            const itemId = event.kind === "item" ? event.item.id : event.itemId;
             return current.some((item) => item.id === itemId)
                 ? current.filter((item) => item.id !== itemId)
                 : current;
@@ -589,9 +603,12 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             reading -= 1;
             if (reading === 0) since = [];
         };
-        const cursorTake = (at: string): void => {
-            if (cursor === undefined || at.localeCompare(cursor) > 0) cursor = at;
-        };
+        /** A read's entries as of `at`, less those removed after it. */
+        const removedLeave = (
+            items: readonly HappyAgentFeedItem[],
+            at: string,
+        ): readonly HappyAgentFeedItem[] =>
+            items.filter((item) => (removedAt.get(item.id)?.localeCompare(at) ?? 0) <= 0);
         const throughTake = (items: readonly HappyAgentFeedItem[]): void => {
             for (const item of items)
                 if (through === undefined || item.cursor > through) through = item.cursor;
@@ -599,7 +616,16 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         /** Starts the list held over: answers on their way for the old one are dropped. */
         const generationBump = (): void => {
             generation += 1;
+            firstAt = undefined;
             snapshot = { ...snapshot, loadingMore: false };
+        };
+        /** Drops the list held, to be read again from its top; nothing cached shows meanwhile. */
+        const listRestart = (): void => {
+            generationBump();
+            heldSet([]);
+            firstAnswered = false;
+            firstSettling = true;
+            snapshot = { ...snapshot, hasMore: false };
         };
         /**
          * Marks every open entry of the reader read, as being on the page does,
@@ -653,29 +679,19 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         const queryAdopt = (): boolean => {
             const query = filterShown();
             if (query === heldQuery) return false;
-            generationBump();
+            // Either list is read from its top: the highlights are a part of
+            // every entry with gaps between, and the flags held may be stale.
+            listRestart();
             heldQuery = query;
-            if (query === "all" || highlightsStale) {
-                highlightsStale = false;
-                // The highlights are a part of every entry with gaps between.
-                // Stale highlights are read over before any shows.
-                heldSet([]);
-                firstAnswered = false;
-                firstSettling = true;
-                snapshot = { ...snapshot, hasMore: false };
-            } else {
-                // The highlights held are exactly the daemon's list, so they show at once.
-                heldSet(held.filter((item) => item.highlight));
-            }
             return true;
         };
         /**
          * Reads the newest page and lays it over what is held: entries newer
          * than its last one are exactly the page, and older ones already read
-         * stay, so a reader scrolled down keeps their place. `over` drops them
-         * instead, when the list itself changed underneath.
+         * stay, so a reader scrolled down keeps their place. An answer older
+         * than one already laid over is dropped.
          */
-        const firstRead = async (signal: AbortSignal, over = false): Promise<void> => {
+        const firstRead = async (signal: AbortSignal): Promise<void> => {
             const query = heldQuery;
             const at = generation;
             readStart();
@@ -692,21 +708,23 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                 );
                 const newestItems = (await newest)?.items ?? [];
                 if (signal.aborted || at !== generation) return;
-                const items = response.items.map(feedItemOf);
+                if (firstAt !== undefined && response.cursor.localeCompare(firstAt) < 0) return;
+                firstAt = response.cursor;
+                const items = removedLeave(response.items.map(feedItemOf), response.cursor);
                 throughTake([...items, ...newestItems.map(feedItemOf)]);
                 const floor = items.at(-1)?.cursor;
                 const ids = new Set(items.map((item) => item.id));
                 const older =
-                    over || floor === undefined || !response.hasMore
+                    floor === undefined || !response.hasMore
                         ? []
                         : held.filter((item) => item.cursor < floor && !ids.has(item.id));
                 const read = upsert(
                     held.filter((item) => ids.has(item.id) || older.includes(item)),
                     items,
                     false,
+                    true,
                 );
                 heldSet(sinceOver(read, response.cursor));
-                cursorTake(response.cursor);
                 firstAnswered = true;
                 openSeen(items);
                 // Entries open only on pages not read yet are read too.
@@ -770,14 +788,11 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                 } else if (event.type === "feed.item.removed") {
                     entryTake({ kind: "removed", cursor: at, itemId: event.payload.itemId });
                 } else if (event.type === "feed.highlights.updated") {
+                    // The tasks they follow changed: their highlights are read over. Every
+                    // entry shows the same, and Highlights is read anew when chosen.
                     if (heldQuery === "highlights") {
-                        // The tasks they follow changed: their highlights are read over.
-                        generationBump();
-                        void firstRead(signal, true).catch(noop);
-                    } else {
-                        // Every entry shows; the newest are read again for their flags, and
-                        // the highlights held wait for their own read.
-                        highlightsStale = true;
+                        listRestart();
+                        publish({});
                         void firstRead(signal).catch(noop);
                     }
                 }
@@ -797,11 +812,11 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                 .then(
                     (response) => {
                         if (signal.aborted || at !== generation) return;
-                        const items = response.items.map(feedItemOf);
+                        const items = removedLeave(response.items.map(feedItemOf), response.cursor);
                         const merged = [...held];
                         const ids = new Set(merged.map((item) => item.id));
                         for (const item of items) if (!ids.has(item.id)) merged.push(item);
-                        const read = upsert(merged.sort(byCursor), items, false);
+                        const read = upsert(merged.sort(byCursor), items, false, true);
                         heldSet(sinceOver(read, response.cursor));
                         openSeen(items);
                         publish({ hasMore: response.hasMore, loadingMore: false, error: null });
@@ -818,6 +833,7 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             visiting = true;
             newIds = NEW_NONE;
             visitReadAlls = new Set();
+            removedAt = new Map();
             // Before the first read answers, it does this with what it reads.
             if (firstAnswered) {
                 openSeen(held);

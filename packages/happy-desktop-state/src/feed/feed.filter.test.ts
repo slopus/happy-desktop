@@ -92,9 +92,11 @@ it("asks the daemon for the highlights, which leave when they stop being one", a
     feed.page.filterUpdate("highlights");
 
     expect(feed.kept).toEqual(["highlights"]);
-    // The highlights already held show at once while the daemon is asked.
+    // The flags held may be stale: nothing shows until the daemon answers.
+    expect(feed.page.get().loading).toBe(true);
+    await until(() => !feed.page.get().loading);
+    expect(highlightsAsked(feed.daemon)).toContain(true);
     expect(feed.page.get().items.map((entry) => entry.id)).toEqual(["item-4", "item-2"]);
-    await until(() => highlightsAsked(feed.daemon).includes(true));
 
     feed.deliver({ ...item(4, false, 9), version: "v-000099" });
     await until(() => feed.page.get().items.length === 1);
