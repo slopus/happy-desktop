@@ -410,6 +410,7 @@ function taskProject(task: TaskGroup): HappyAgentTask {
                       ...(task.owner.name === undefined ? {} : { name: task.owner.name }),
                       ...(task.owner.avatar === undefined ? {} : { avatar: task.owner.avatar }),
                   },
+        ownerLeftAt: task.ownerLeftAt,
         path: task.path,
         displayPath: task.path,
         createdAt: task.createdAt,

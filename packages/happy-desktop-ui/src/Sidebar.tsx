@@ -122,6 +122,11 @@ export type SidebarItem = {
      * settings category's mark is drawn. Absent keeps the bare glyph.
      */
     tile?: IconTileTone;
+    /**
+     * Draws a `person`/`agent`/`project` row's face in black and white, as a
+     * task wears its owner's once they have left it (`Avatar`).
+     */
+    grayscale?: boolean;
     id: string;
     imageUrl?: string;
     /** Unframed entity artwork in the existing 20px leading lane. */
@@ -2062,6 +2067,7 @@ function SidebarRow({
     const identityMark = () => {
         return (
             <Avatar
+                grayscale={item().grayscale}
                 icon={item().icon}
                 imageUrl={item().imageUrl}
                 initials={item().initials ?? item().label.slice(0, 1).toUpperCase()}

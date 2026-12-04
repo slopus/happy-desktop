@@ -6867,6 +6867,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     id: taskId,
                     name: name ?? "New Task",
                     ownerUserId: currentUserId ?? null,
+                    // The maker is its owner and is in it from the start.
+                    ownerLeftAt: null,
                     status: "active",
                     updatedAt: createdAt,
                     version: taskId,

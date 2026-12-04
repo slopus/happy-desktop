@@ -13,6 +13,8 @@ export interface HappyAgentHandbookPerson {
     readonly imageUrl?: string;
     /** The placeholder face its ID picks, for one with no picture, as every other place draws it. */
     readonly placeholderSeed?: string;
+    /** Draws the face in black and white, as a task wears its owner's once they left it. */
+    readonly grayscale?: boolean;
 }
 
 /** Two versions of an item's text to compare, as their Markdown, once both are read. */
@@ -48,6 +50,7 @@ export function HandbookFaces(props: {
                 <Avatar
                     aria-hidden
                     className="happy-handbook-faces__face"
+                    grayscale={person.grayscale}
                     initials={initialsOf(person.name)}
                     key={person.id}
                     size="xs"

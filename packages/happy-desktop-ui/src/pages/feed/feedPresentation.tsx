@@ -20,11 +20,12 @@ export type HappyAgentFeedSubjectKind = "task" | "bot" | "artifact" | "surface" 
 /**
  * What an avatar on the feed is drawn from: a photo or picture, the live
  * placeholder an id picks, or a glyph. People are round; agents and things
- * are rounded squares.
+ * are rounded squares. A task whose owner left it wears their face in black
+ * and white.
  */
 export type HappyAgentFeedFace = Pick<
     AvatarProps,
-    "icon" | "imageUrl" | "initials" | "placeholderSeed" | "type"
+    "grayscale" | "icon" | "imageUrl" | "initials" | "placeholderSeed" | "type"
 >;
 
 /** Someone who made a change an entry folds in: a person, or an agent working. */

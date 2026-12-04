@@ -102,10 +102,13 @@ export interface ConversationMessageProjection {
  * How an agent is pictured, the same way its own row pictures it: a bot's
  * picture or a team task's owner's photo, or for anything with no picture of
  * its own the live placeholder its seed picks — the ID the phone picks it by.
+ * `grayscale` draws it in black and white, as a task wears its owner's face
+ * once they have left it.
  */
-export type ConversationAgentFace =
+export type ConversationAgentFace = (
     | { readonly kind: "image"; readonly url: string }
-    | { readonly kind: "placeholder"; readonly seed: string };
+    | { readonly kind: "placeholder"; readonly seed: string }
+) & { readonly grayscale?: true };
 
 /** A known agent as a transcript names it. */
 export interface ConversationAgentIdentity {
@@ -716,8 +719,11 @@ interface ConversationNoticeEntryBase {
 
 /** The ordinary service line and the section boundary that closes a turn. */
 export interface ConversationServiceNoticeEntry extends ConversationNoticeEntryBase {
-    /** `divider` closes a section (a completed turn); `notice` is a service line. */
-    readonly variant: "notice" | "divider" | "configuration" | "ownerRequest";
+    /**
+     * `divider` closes a section (a completed turn); `notice` is a service line;
+     * `membership` is someone leaving the task or joining it, in the server's words.
+     */
+    readonly variant: "notice" | "divider" | "configuration" | "ownerRequest" | "membership";
     readonly level: "info" | "warning" | "error";
     /** Automatic recovery attempt represented by this notice. */
     readonly retry?: {

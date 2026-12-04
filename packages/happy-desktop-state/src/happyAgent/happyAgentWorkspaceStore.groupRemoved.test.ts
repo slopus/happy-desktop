@@ -58,6 +58,7 @@ const task = (name: string, archived = false): HappyAgentTask => ({
     },
     subtasks: [],
     owner: null,
+    ownerLeftAt: null,
     path: `/work/ws_${name}`,
     displayPath: `~/Tasks/${name}`,
     createdAt: 1_763_999_000_000,

@@ -166,6 +166,13 @@
     background: transparent;
 }
 
+/* A face for someone no longer there, such as a task whose owner left it, loses
+ * its colour and nothing else: a filter repaints the box it already has, so the
+ * mark and its neighbours keep every pixel of their geometry. */
+.happy-avatar[data-grayscale] {
+    filter: grayscale(1);
+}
+
 /* The placeholder, still or live, is drawn as a picture is: it fills the mark
  * and takes its corners, a circle for a person and the rounded square for an
  * agent. */

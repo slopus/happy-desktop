@@ -2,7 +2,10 @@ import type { HappyAgentBot, HappyAgentTask, HappyAgentTaskOwner } from "happy-d
 import type { AvatarProps } from "happy-desktop-ui";
 
 /** What an avatar of a bot, task, or person is drawn from. */
-export type AgentFace = Pick<AvatarProps, "imageUrl" | "initials" | "placeholderSeed">;
+export type AgentFace = Pick<
+    AvatarProps,
+    "grayscale" | "imageUrl" | "initials" | "placeholderSeed"
+>;
 
 /**
  * A bot's face: its picture, or the live placeholder its id picks, as the phone
@@ -16,10 +19,16 @@ export function botFace(bot: HappyAgentBot): Pick<AgentFace, "imageUrl" | "place
 /**
  * A task's face, as its row wears it and the phone draws it: in a team its
  * owner's face; a task nobody owns, or any task on a standalone machine, the
- * placeholder its own id picks.
+ * placeholder its own id picks. Once the owner has left the task it keeps
+ * their face, drawn in black and white, until they rejoin.
  */
 export function taskFace(task: HappyAgentTask): AgentFace {
-    return { initials: "", placeholderSeed: task.id, ...(task.owner && ownerFace(task.owner)) };
+    return {
+        initials: "",
+        placeholderSeed: task.id,
+        ...(task.owner && ownerFace(task.owner)),
+        ...(task.ownerLeftAt === null ? {} : { grayscale: true }),
+    };
 }
 
 /**

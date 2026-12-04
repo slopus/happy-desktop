@@ -1986,6 +1986,7 @@ function AgentMessageFace(props: { face: ConversationAgentFace }) {
     return (
         <Avatar
             {...(face.kind === "image" ? { imageUrl: face.url } : { placeholderSeed: face.seed })}
+            grayscale={face.grayscale}
             initials=""
             size="xs"
             style={{

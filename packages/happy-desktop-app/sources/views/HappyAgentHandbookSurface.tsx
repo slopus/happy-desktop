@@ -126,6 +126,7 @@ function agentOf(
             ...(face.placeholderSeed === undefined
                 ? {}
                 : { placeholderSeed: face.placeholderSeed }),
+            ...(face.grayscale === undefined ? {} : { grayscale: face.grayscale }),
         };
     }
     const title = messageReferenceEntities(list).agents.get(agentId)?.label;

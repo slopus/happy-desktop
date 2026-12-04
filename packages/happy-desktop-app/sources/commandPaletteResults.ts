@@ -65,6 +65,8 @@ export type CommandPaletteGlyph =
      */
     | {
           readonly kind: "avatar";
+          /** A task whose owner left it wears their face in black and white. */
+          readonly grayscale?: boolean;
           readonly initials: string;
           readonly imageUrl?: string;
           readonly icon?: IconName;
@@ -648,7 +650,8 @@ function initialsOf(name: string): string {
 /**
  * A task's face, as its sidebar row wears it: in a team the owner's photo,
  * else the owner's placeholder; a task nobody owns, or any task on a
- * standalone machine, the placeholder its own id picks.
+ * standalone machine, the placeholder its own id picks. Black and white once
+ * the owner has left it.
  */
 function taskGlyph(task: HappyAgentTask): CommandPaletteGlyph {
     const owner = task.owner;
@@ -658,6 +661,7 @@ function taskGlyph(task: HappyAgentTask): CommandPaletteGlyph {
         ...(owner?.avatar
             ? { imageUrl: owner.avatar.url }
             : { placeholderSeed: owner?.userId ?? task.id }),
+        ...(task.ownerLeftAt === null ? {} : { grayscale: true }),
     };
 }
 

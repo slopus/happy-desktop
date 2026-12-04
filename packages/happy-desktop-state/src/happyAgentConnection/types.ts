@@ -234,6 +234,9 @@ export interface SystemNoticeElement extends BaseChatElement {
     text: string;
     structured?:
         | { readonly kind: "owner_request" }
+        /** A member left the task, or joined or rejoined it; the text names them. */
+        | { readonly kind: "member_left"; readonly userId: string }
+        | { readonly kind: "member_joined"; readonly userId: string }
         | {
               kind: "compute_preparation";
               state:
@@ -865,6 +868,11 @@ export interface TaskGroup {
      * where every task is the viewer's own and no owner is shown.
      */
     owner: TaskOwner | null;
+    /**
+     * When the owner left the task, taking it off their own list; `null` while
+     * they are a member of it.
+     */
+    ownerLeftAt: number | null;
     /** The task's one conversation. */
     session: GroupSession;
     /** Active, user-interactive child tasks in the daemon's explicit tree order. */

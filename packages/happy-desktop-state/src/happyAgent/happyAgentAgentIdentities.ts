@@ -28,12 +28,14 @@ export interface HappyAgentAgentIdentitySource {
 /**
  * A task's face, by the same rules as its row: in a team its owner's photo,
  * else the owner's own placeholder; a task nobody owns, or every task on a
- * standalone machine, wears the placeholder its own id picks.
+ * standalone machine, wears the placeholder its own id picks. Once the owner
+ * has left the task it is drawn in black and white.
  */
 function taskFace(task: HappyAgentTask): ConversationAgentFace {
     const owner = task.owner;
-    if (owner?.avatar !== undefined) return { kind: "image", url: owner.avatar.url };
-    return { kind: "placeholder", seed: owner?.userId ?? task.id };
+    const left = task.ownerLeftAt === null ? {} : { grayscale: true as const };
+    if (owner?.avatar !== undefined) return { kind: "image", url: owner.avatar.url, ...left };
+    return { kind: "placeholder", seed: owner?.userId ?? task.id, ...left };
 }
 
 /**

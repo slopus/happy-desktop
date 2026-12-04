@@ -58,6 +58,7 @@ const TASK = {
     },
     subtasks: [],
     owner: null,
+    ownerLeftAt: null,
     path: "/tasks/alpha",
     displayPath: "~/tasks/alpha",
     createdAt: 1,

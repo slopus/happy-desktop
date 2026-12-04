@@ -168,6 +168,12 @@ export interface HappyAgentTask {
      * where every task is the reader's own and no owner is shown.
      */
     readonly owner: HappyAgentTaskOwner | null;
+    /**
+     * When the owner left the task, taking it off their own list; `null` while
+     * they are in it. The task keeps wearing their face, drawn muted, until
+     * they rejoin.
+     */
+    readonly ownerLeftAt: number | null;
     readonly path: string;
     readonly displayPath: string;
     readonly createdAt: number;

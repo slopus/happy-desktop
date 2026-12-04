@@ -20,6 +20,8 @@ export type HappyAgentTaskBrowseEntry = {
         imageUrl?: string;
         /** The owner's user id, or the task's own where nobody was identified (`Avatar`). */
         placeholderSeed?: string;
+        /** The owner has left the task, so their face is drawn in black and white. */
+        left?: boolean;
     };
     /** Whether the reader is already a member, which offers Open instead of Join. */
     joined: boolean;
@@ -116,6 +118,7 @@ export function HappyAgentTaskBrowseDialog(props: HappyAgentTaskBrowseDialogProp
                                 >
                                     {task.owner === undefined ? null : (
                                         <Avatar
+                                            grayscale={task.owner.left}
                                             imageUrl={task.owner.imageUrl}
                                             initials={ownerInitials(task.owner.name ?? "")}
                                             placeholderSeed={task.owner.placeholderSeed}

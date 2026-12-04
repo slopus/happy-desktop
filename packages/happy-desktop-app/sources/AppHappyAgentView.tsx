@@ -6009,6 +6009,9 @@ function paletteResultsRow(
                     avatar: {
                         initials: row.glyph.initials,
                         type: "agent" as const,
+                        ...(row.glyph.grayscale === undefined
+                            ? {}
+                            : { grayscale: row.glyph.grayscale }),
                         ...(row.glyph.imageUrl === undefined
                             ? {}
                             : { imageUrl: row.glyph.imageUrl }),
@@ -11814,6 +11817,7 @@ function happyAgentTaskBrowseDialog(
                               ...(task.owner.avatar === undefined
                                   ? {}
                                   : { imageUrl: task.owner.avatar.url }),
+                              ...(task.ownerLeftAt === null ? {} : { left: true }),
                           },
                       }),
             }))}

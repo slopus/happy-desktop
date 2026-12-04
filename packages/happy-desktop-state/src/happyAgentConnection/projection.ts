@@ -18,6 +18,7 @@ import type {
     Project,
     Question,
     Run,
+    ServiceNotice,
     SlashCommand,
     Task,
     TaskMembership,
@@ -43,6 +44,7 @@ import type {
     ProjectGroup,
     SessionState,
     SessionUsage,
+    SystemNoticeElement,
     TaskGroup,
     TaskOwner,
     ToolPresentation,
@@ -1232,6 +1234,7 @@ export function projectTasks(
                           },
                       }),
                 owner: ownerOf(task),
+                ownerLeftAt: task.ownerLeftAt,
                 session: taskSessionUnread(
                     projectAgent(
                         task.agent,
@@ -1794,6 +1797,25 @@ function projectMessage(
     return elements;
 }
 
+/** A task's membership notice: someone left the task, or joined or rejoined it. */
+type MemberNotice = Extract<
+    NonNullable<SystemNoticeElement["structured"]>,
+    { kind: "member_left" | "member_joined" }
+>;
+
+/**
+ * The member a service notice says left the task or joined it, by its typed
+ * kind and the user it names. Any other notice, or one of these kinds without
+ * its user, is not a membership notice and keeps its ordinary service line.
+ */
+function memberNoticeOf(notice: ServiceNotice | undefined): MemberNotice | undefined {
+    if (notice?.kind !== "member_left" && notice?.kind !== "member_joined") return undefined;
+    if (!("userId" in notice) || typeof notice.userId !== "string") return undefined;
+    return notice.kind === "member_left"
+        ? { kind: "member_left", userId: notice.userId }
+        : { kind: "member_joined", userId: notice.userId };
+}
+
 /** Everything a message says as one block of text, in the order it says it. */
 function messageText(message: Message): string {
     return message.content
@@ -1935,6 +1957,7 @@ function messageElementsProject(
               message.error === undefined &&
               (message.notice?.kind === "greeting_starter" ||
                   (message.notice === undefined && greetingMarker));
+    const memberNotice = message.role === "service" ? memberNoticeOf(message.notice) : undefined;
     const elements: ChatElement[] = [];
     for (let index = 0; index < message.content.length; index += 1) {
         const block = message.content[index];
@@ -1963,6 +1986,19 @@ function messageElementsProject(
                     kind: "system_notice",
                     text: block.text,
                     structured: { kind: "owner_request" },
+                });
+            } else if (
+                message.role === "service" &&
+                memberNotice !== undefined &&
+                message.failure === undefined &&
+                message.error === undefined
+            ) {
+                elements.push({
+                    ...base,
+                    id,
+                    kind: "system_notice",
+                    text: block.text,
+                    structured: memberNotice,
                 });
             } else if (
                 message.role === "service" &&

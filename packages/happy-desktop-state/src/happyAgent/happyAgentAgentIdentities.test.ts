@@ -59,6 +59,7 @@ const task = (id: string, name: string, owner: HappyAgentTask["owner"]): HappyAg
     conversation: conversation(`agent_${id}`, name),
     subtasks: [],
     owner,
+    ownerLeftAt: null,
     path: `/tasks/${id}`,
     displayPath: `~/tasks/${id}`,
     createdAt: 1,

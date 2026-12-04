@@ -642,6 +642,7 @@ function agentIdentityEqual(
     const other = right.face;
     return (
         left.name === right.name &&
+        face.grayscale === other.grayscale &&
         face.kind === other.kind &&
         (face.kind === "image" && other.kind === "image"
             ? face.url === other.url
