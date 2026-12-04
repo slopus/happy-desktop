@@ -35,19 +35,24 @@ const artifactTitles = {
  */
 function open(items: FeedItem[], unread: number) {
     let readAll: { resolve: (highlights: number) => void; reject: (error: Error) => void };
+    /** What the daemon counts now, and the event it is as of. */
+    let counted = { unread, cursor: "0001" };
     const client = {
         getFeed: vi.fn(async () => ({
             items,
             hasMore: false,
-            unread,
-            highlightsUnread: unread,
-            cursor: "0001",
+            unread: counted.unread,
+            highlightsUnread: counted.unread,
+            cursor: counted.cursor,
         })),
         markFeedReadAll: vi.fn(
             (_request: { through?: string }) =>
                 new Promise<{ unread: number; highlightsUnread: number }>((resolve, reject) => {
                     readAll = {
-                        resolve: (count) => resolve({ unread: count, highlightsUnread: count }),
+                        resolve: (count) => {
+                            counted = { unread: count, cursor: "0002" };
+                            resolve({ unread: count, highlightsUnread: count });
+                        },
                         reject,
                     };
                 }),
@@ -92,7 +97,7 @@ it("reads every entry when the reader comes to the page, keeping the open ones n
 
     await until(() => feed.page.get().items.length === 2);
     expect(feed.client.markFeedReadAll).toHaveBeenCalledTimes(1);
-    expect(feed.client.markFeedReadAll.mock.calls[0]![0].through).toBeUndefined();
+    expect(feed.client.markFeedReadAll.mock.calls[0]![0].through).toBe("0003");
     expect([...feed.page.get().newIds]).toEqual(["b"]);
     feed.answer(0);
     await until(() => feed.count.get().unread === 0);

@@ -91,6 +91,11 @@ function feedItemOf(item: FeedItem): HappyAgentFeedItem {
     };
 }
 
+/** An entry event the page took in, kept to lay over reads answered as of an older event. */
+type FeedEntryEvent =
+    | { readonly kind: "item"; readonly cursor: string; readonly item: HappyAgentFeedItem }
+    | { readonly kind: "removed"; readonly cursor: string; readonly itemId: string };
+
 /** The counts a daemon answers reads and mutations with. */
 interface FeedCounts {
     readonly highlightsUnread?: number;
@@ -321,7 +326,11 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         const listeners = new Set<() => void>();
         let snapshot: HappyAgentFeedUnreadSnapshot = { availability: "unknown", unread: 0 };
         let following: AbortController | undefined;
+        /** The event the count was last taken at: an older answer never replaces it. */
         let cursor: string | undefined;
+        /** A read of the count is on its way, and whether another is owed after it. */
+        let reading = false;
+        let readAgain = false;
         const publish = (next: Partial<HappyAgentFeedUnreadSnapshot>): void => {
             const merged = { ...snapshot, ...next };
             if (merged.availability === snapshot.availability && merged.unread === snapshot.unread)
@@ -329,18 +338,32 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             snapshot = merged;
             for (const listener of listeners) listener();
         };
-        /** The count a daemon answered; one without highlights counts none. */
-        const countsPublish = (counts: FeedCounts): void =>
+        /**
+         * The count as of the event `at`, unless one taken at a newer event
+         * stands; a daemon without highlights counts none.
+         */
+        const countsAt = (counts: FeedCounts, at: string): void => {
+            if (cursor !== undefined && at.localeCompare(cursor) < 0) return;
+            cursor = at;
             publish({ unread: highlightsKept() ? (counts.highlightsUnread ?? 0) : 0 });
-        const read = async (signal: AbortSignal): Promise<void> => {
-            const response = await happyAgentSyncRead(
-                signal,
-                () => client.getFeed({ limit: 1 }, { signal }),
-                noop,
-            );
-            if (signal.aborted) return;
-            cursor = response.cursor;
-            countsPublish(response);
+        };
+        /** Reads the count; one ask at a time, and one more after it when it was asked again. */
+        const read = (signal: AbortSignal): void => {
+            if (reading) {
+                readAgain = true;
+                return;
+            }
+            reading = true;
+            void happyAgentSyncRead(signal, () => client.getFeed({ limit: 1 }, { signal }), noop)
+                .then((response) => {
+                    if (!signal.aborted) countsAt(response, response.cursor);
+                }, noop)
+                .finally(() => {
+                    reading = false;
+                    if (!readAgain || signal.aborted) return;
+                    readAgain = false;
+                    read(signal);
+                });
         };
         const followLoop = async (signal: AbortSignal): Promise<void> => {
             for await (const input of sync.follow({
@@ -352,17 +375,15 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                     publish({ availability: available });
                     if (available !== "available") continue;
                     // The bootstrap counts every entry, which is not the badge.
-                    if (highlightsKept()) void read(signal).catch(noop);
+                    if (highlightsKept()) read(signal);
                     else publish({ unread: 0 });
                 } else if (
                     input.kind === "update" &&
                     input.update.kind === "event" &&
                     (input.update.event.type === "feed.unread.updated" ||
-                        input.update.event.type === "feed.highlights.updated") &&
-                    (cursor === undefined || input.update.cursor.localeCompare(cursor) > 0)
+                        input.update.event.type === "feed.highlights.updated")
                 ) {
-                    cursor = input.update.cursor;
-                    countsPublish(input.update.event.payload);
+                    countsAt(input.update.event.payload, input.update.cursor);
                 }
             }
         };
@@ -376,12 +397,25 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                         following = new AbortController();
                         void followLoop(following.signal).catch(noop);
                     }
-                    return () => void listeners.delete(listener);
+                    return () => {
+                        listeners.delete(listener);
+                        if (listeners.size > 0) return;
+                        // Nobody shows the count: it is followed again, from a read, when they do.
+                        following?.abort();
+                        following = undefined;
+                    };
                 },
             } satisfies HappyAgentFeedUnreadStore,
-            /** The counts the daemon answered a read or a mutation with. */
-            unreadReceived(counts: FeedCounts): void {
-                countsPublish(counts);
+            /** The counts a read answered with, as of its event `at`. */
+            unreadReceived(counts: FeedCounts, at: string): void {
+                countsAt(counts, at);
+            },
+            /**
+             * A mutation answered with counts but no event they are as of: the
+             * count is read again rather than taken from it.
+             */
+            unreadReconcile(): void {
+                if (following && highlightsKept()) read(following.signal);
             },
             [Symbol.dispose](): void {
                 following?.abort();
@@ -433,11 +467,32 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         /** Whether the reader is on the page: something has subscribed. */
         let visiting = false;
         let newIds: ReadonlySet<string> = NEW_NONE;
+        /**
+         * The read-alls of this visit, by mutation id: every entry one closes
+         * was open when the reader came, wherever it is listed.
+         */
+        let visitReadAlls = new Set<string>();
+        /** The newest entry cursor taken in: a read-all closes nothing newer. */
+        let through: string | undefined;
+        /** What the read-all on its way was sent with. */
+        let throughSent: string | undefined;
         /** A read-all is on its way, and whether another is owed after it. */
         let readingAll = false;
         let readAllAgain = false;
         let following: AbortController | undefined;
+        /** The last event taken in; the cursor never moves back. */
         let cursor: string | undefined;
+        /**
+         * Reads on their way, and the entry events taken in meanwhile: each
+         * answer is laid under the events newer than the cursor it is as of.
+         */
+        let reading = 0;
+        let since: FeedEntryEvent[] = [];
+        /**
+         * The tasks the reader follows changed while every entry showed: the
+         * highlights held are not shown again until they are read over.
+         */
+        let highlightsStale = false;
         const filterShown = (): HappyAgentFeedFilter =>
             highlightsKept() && availability() === "available" ? filterChosen : "all";
         const feedQuery = (
@@ -505,57 +560,112 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             return changed ? [...byId.values()].sort(byCursor) : current;
         };
         /**
-         * Marks every open entry of the reader read, as being on the page does;
-         * one ask at a time, and one more after it when more arrived meanwhile.
+         * Takes one entry event into `current`: a copy of an entry, which an
+         * entry no longer in the list held leaves by, or its removal.
+         */
+        const entryEventApply = (
+            current: readonly HappyAgentFeedItem[],
+            event: FeedEntryEvent,
+        ): readonly HappyAgentFeedItem[] => {
+            if (event.kind === "item" && heldHas(event.item))
+                return upsert(current, [event.item], snapshot.hasMore);
+            const itemId = event.kind === "item" ? event.item.id : event.itemId;
+            return current.some((item) => item.id === itemId)
+                ? current.filter((item) => item.id !== itemId)
+                : current;
+        };
+        /** The entry events newer than `at`, laid over an answer as of `at`. */
+        const sinceOver = (
+            list: readonly HappyAgentFeedItem[],
+            at: string,
+        ): readonly HappyAgentFeedItem[] =>
+            since
+                .filter((event) => event.cursor.localeCompare(at) > 0)
+                .reduce(entryEventApply, list);
+        const readStart = (): void => {
+            reading += 1;
+        };
+        const readEnd = (): void => {
+            reading -= 1;
+            if (reading === 0) since = [];
+        };
+        const cursorTake = (at: string): void => {
+            if (cursor === undefined || at.localeCompare(cursor) > 0) cursor = at;
+        };
+        const throughTake = (items: readonly HappyAgentFeedItem[]): void => {
+            for (const item of items)
+                if (through === undefined || item.cursor > through) through = item.cursor;
+        };
+        /** Starts the list held over: answers on their way for the old one are dropped. */
+        const generationBump = (): void => {
+            generation += 1;
+            snapshot = { ...snapshot, loadingMore: false };
+        };
+        /**
+         * Marks every open entry of the reader read, as being on the page does,
+         * through the newest one taken in; one ask at a time, and one more after
+         * it when newer entries arrived meanwhile.
          */
         const readAll = (): void => {
             if (!visiting || availability() !== "available") return;
             if (readingAll) {
-                readAllAgain = true;
+                if (through !== throughSent) readAllAgain = true;
                 return;
             }
             readingAll = true;
-            client.markFeedReadAll({ mutationId: mutationIdCreate() }).then(
-                (response) => {
-                    readingAll = false;
-                    if (disposed) return;
-                    unreadStore?.unreadReceived(response);
-                    if (snapshot.error !== null) publish({ error: null });
-                    if (!readAllAgain) return;
-                    readAllAgain = false;
-                    readAll();
-                },
-                (error: unknown) => {
-                    readingAll = false;
-                    readAllAgain = false;
-                    if (!disposed) publish({ error: happyAgentUserError(error) });
-                },
-            );
+            throughSent = through;
+            const mutationId = mutationIdCreate();
+            visitReadAlls.add(mutationId);
+            client
+                .markFeedReadAll({ mutationId, ...(through === undefined ? {} : { through }) })
+                .then(
+                    () => {
+                        readingAll = false;
+                        if (disposed) return;
+                        unreadStore?.unreadReconcile();
+                        if (snapshot.error !== null) publish({ error: null });
+                        if (!readAllAgain) return;
+                        readAllAgain = false;
+                        readAll();
+                    },
+                    (error: unknown) => {
+                        readingAll = false;
+                        readAllAgain = false;
+                        if (!disposed) publish({ error: happyAgentUserError(error) });
+                    },
+                );
+        };
+        /** Entries new to the reader on this visit; shown as new when they are drawn. */
+        const newIdsAdd = (ids: readonly string[]): void => {
+            const added = ids.filter((id) => !newIds.has(id));
+            if (added.length === 0) return;
+            newIds = new Set([...newIds, ...added]);
         };
         /** Open entries the reader is looking at now become new to them, and are read. */
         const openSeen = (items: readonly HappyAgentFeedItem[]): void => {
             if (!visiting) return;
             const open = items.filter((item) => item.seenAt === null && !newIds.has(item.id));
             if (open.length === 0) return;
-            newIds = new Set([...newIds, ...open.map((item) => item.id)]);
+            newIdsAdd(open.map((item) => item.id));
             readAll();
         };
         /** Makes `held` the list the daemon is asked for now. Whether it is another list. */
         const queryAdopt = (): boolean => {
             const query = filterShown();
             if (query === heldQuery) return false;
-            generation += 1;
+            generationBump();
             heldQuery = query;
-            if (query === "all") {
+            if (query === "all" || highlightsStale) {
+                highlightsStale = false;
                 // The highlights are a part of every entry with gaps between.
+                // Stale highlights are read over before any shows.
                 heldSet([]);
                 firstAnswered = false;
                 firstSettling = true;
-                snapshot = { ...snapshot, hasMore: false, loadingMore: false };
+                snapshot = { ...snapshot, hasMore: false };
             } else {
                 // The highlights held are exactly the daemon's list, so they show at once.
                 heldSet(held.filter((item) => item.highlight));
-                snapshot = { ...snapshot, loadingMore: false };
             }
             return true;
         };
@@ -568,36 +678,55 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         const firstRead = async (signal: AbortSignal, over = false): Promise<void> => {
             const query = heldQuery;
             const at = generation;
-            const response = await happyAgentSyncRead(
-                signal,
-                () => client.getFeed(feedQuery(query, { limit: PAGE }), { signal }),
-                (error) => publish({ error: happyAgentUserError(error) }),
-            );
-            if (signal.aborted || at !== generation) return;
-            cursor = response.cursor;
-            const items = response.items.map(feedItemOf);
-            const floor = items.at(-1)?.cursor;
-            const ids = new Set(items.map((item) => item.id));
-            const older =
-                over || floor === undefined || !response.hasMore
-                    ? []
-                    : held.filter((item) => item.cursor < floor && !ids.has(item.id));
-            heldSet(
-                upsert(
+            readStart();
+            try {
+                // The highlights leave out newer entries, which visiting reads all the same.
+                const newest =
+                    query === "highlights"
+                        ? client.getFeed({ limit: 1 }, { signal }).catch(() => undefined)
+                        : undefined;
+                const response = await happyAgentSyncRead(
+                    signal,
+                    () => client.getFeed(feedQuery(query, { limit: PAGE }), { signal }),
+                    (error) => publish({ error: happyAgentUserError(error) }),
+                );
+                const newestItems = (await newest)?.items ?? [];
+                if (signal.aborted || at !== generation) return;
+                const items = response.items.map(feedItemOf);
+                throughTake([...items, ...newestItems.map(feedItemOf)]);
+                const floor = items.at(-1)?.cursor;
+                const ids = new Set(items.map((item) => item.id));
+                const older =
+                    over || floor === undefined || !response.hasMore
+                        ? []
+                        : held.filter((item) => item.cursor < floor && !ids.has(item.id));
+                const read = upsert(
                     held.filter((item) => ids.has(item.id) || older.includes(item)),
                     items,
                     false,
-                ),
-            );
-            firstAnswered = true;
-            openSeen(items);
-            // Entries open only on pages not read yet are read too.
-            if (response.unread > 0 && !readingAll) readAll();
-            publish({
-                hasMore: older.length > 0 ? snapshot.hasMore : response.hasMore,
-                error: null,
-            });
-            unreadStore?.unreadReceived(response);
+                );
+                heldSet(sinceOver(read, response.cursor));
+                cursorTake(response.cursor);
+                firstAnswered = true;
+                openSeen(items);
+                // Entries open only on pages not read yet are read too.
+                if (response.unread > 0) readAll();
+                publish({
+                    hasMore: older.length > 0 ? snapshot.hasMore : response.hasMore,
+                    error: null,
+                });
+                unreadStore?.unreadReceived(response, response.cursor);
+            } finally {
+                readEnd();
+            }
+        };
+        /** Takes in an entry event, keeping it for the reads on their way. */
+        const entryTake = (event: FeedEntryEvent): void => {
+            if (reading > 0) since.push(event);
+            const next = entryEventApply(held, event);
+            if (next === held) return;
+            heldSet(next);
+            publish({});
         };
         const followLoop = async (signal: AbortSignal): Promise<void> => {
             for await (const input of sync.follow({
@@ -626,25 +755,31 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                 )
                     continue;
                 const { event } = input.update;
-                cursor = input.update.cursor;
+                const at = input.update.cursor;
+                cursor = at;
                 if (event.type === "feed.item.created" || event.type === "feed.item.updated") {
                     const item = feedItemOf(event.payload.item);
+                    throughTake([item]);
+                    // Closed by this visit's read-all: it was open when the reader came.
+                    const mutationId = event.payload.mutationId;
+                    if (mutationId !== undefined && visitReadAlls.has(mutationId))
+                        newIdsAdd([item.id]);
                     openSeen([item]);
                     // An entry that stopped being a highlight leaves their list.
-                    const next = heldHas(item)
-                        ? upsert(held, [item], snapshot.hasMore)
-                        : held.filter((each) => each.id !== item.id);
-                    heldSet(next);
-                    publish({});
+                    entryTake({ kind: "item", cursor: at, item });
                 } else if (event.type === "feed.item.removed") {
-                    const itemId = event.payload.itemId;
-                    if (!held.some((item) => item.id === itemId)) continue;
-                    heldSet(held.filter((item) => item.id !== itemId));
-                    publish({});
-                } else if (event.type === "feed.highlights.updated" && heldQuery === "highlights") {
-                    // The tasks they follow changed: their highlights are read over.
-                    generation += 1;
-                    void firstRead(signal, true).catch(noop);
+                    entryTake({ kind: "removed", cursor: at, itemId: event.payload.itemId });
+                } else if (event.type === "feed.highlights.updated") {
+                    if (heldQuery === "highlights") {
+                        // The tasks they follow changed: their highlights are read over.
+                        generationBump();
+                        void firstRead(signal, true).catch(noop);
+                    } else {
+                        // Every entry shows; the newest are read again for their flags, and
+                        // the highlights held wait for their own read.
+                        highlightsStale = true;
+                        void firstRead(signal).catch(noop);
+                    }
                 }
             }
         };
@@ -656,27 +791,33 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             const query = heldQuery;
             const at = generation;
             publish({ loadingMore: true });
-            client.getFeed(feedQuery(query, { before: last.cursor, limit: PAGE }), { signal }).then(
-                (response) => {
-                    if (signal.aborted || at !== generation) return;
-                    const items = response.items.map(feedItemOf);
-                    const merged = [...held];
-                    const ids = new Set(merged.map((item) => item.id));
-                    for (const item of items) if (!ids.has(item.id)) merged.push(item);
-                    heldSet(upsert(merged.sort(byCursor), items, false));
-                    openSeen(items);
-                    publish({ hasMore: response.hasMore, loadingMore: false, error: null });
-                },
-                (error: unknown) => {
-                    if (signal.aborted || at !== generation) return;
-                    publish({ loadingMore: false, error: happyAgentUserError(error) });
-                },
-            );
+            readStart();
+            client
+                .getFeed(feedQuery(query, { before: last.cursor, limit: PAGE }), { signal })
+                .then(
+                    (response) => {
+                        if (signal.aborted || at !== generation) return;
+                        const items = response.items.map(feedItemOf);
+                        const merged = [...held];
+                        const ids = new Set(merged.map((item) => item.id));
+                        for (const item of items) if (!ids.has(item.id)) merged.push(item);
+                        const read = upsert(merged.sort(byCursor), items, false);
+                        heldSet(sinceOver(read, response.cursor));
+                        openSeen(items);
+                        publish({ hasMore: response.hasMore, loadingMore: false, error: null });
+                    },
+                    (error: unknown) => {
+                        if (signal.aborted || at !== generation) return;
+                        publish({ loadingMore: false, error: happyAgentUserError(error) });
+                    },
+                )
+                .finally(readEnd);
         };
         /** The reader came to the page: what is new to them now is read. */
         const visitStart = (): void => {
             visiting = true;
             newIds = NEW_NONE;
+            visitReadAlls = new Set();
             // Before the first read answers, it does this with what it reads.
             if (firstAnswered) {
                 openSeen(held);
@@ -707,7 +848,13 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                     if (listeners.size === 1) visitStart();
                     return () => {
                         listeners.delete(listener);
-                        if (listeners.size === 0) visiting = false;
+                        if (listeners.size > 0) return;
+                        // The visit ended: nothing is followed until the next, which reads
+                        // the list again.
+                        visiting = false;
+                        following?.abort();
+                        following = undefined;
+                        snapshot = { ...snapshot, loadingMore: false };
                     };
                 },
                 filterUpdate(filter: HappyAgentFeedFilter) {
@@ -758,7 +905,7 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                         })
                         .then((response) => {
                             itemsReceived(response.items);
-                            unreadStore?.unreadReceived(response);
+                            unreadStore?.unreadReconcile();
                         }, noop);
                 },
             } satisfies HappyAgentFeedPageStore,
@@ -788,7 +935,7 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                 (response) => {
                     if (disposed || response.items.length === 0) return;
                     pageStore?.itemsReceived(response.items);
-                    unreadStore?.unreadReceived(response);
+                    unreadStore?.unreadReconcile();
                 },
                 // Seeing is a hint; the next change or read says where things stand.
                 noop,
