@@ -211,12 +211,8 @@ function Hint(props: {
     );
 }
 
-/**
- * Said on the steps that name the server and the reader: nothing chosen there
- * is final, and the person's own assistant can change it for them.
- */
-export const CLOUD_ONBOARDING_CHANGE_LATER =
-    "You can always ask your assistant Joy to change this later.";
+/** Said on the steps that name the server and the reader: nothing chosen there is final. */
+export const CLOUD_ONBOARDING_CHANGE_LATER = "You can always change this later.";
 
 /** The picture a step that asks for one draws above its title: a server's or a person's. */
 export const CLOUD_ONBOARDING_PICTURE_SIDE = 96;
@@ -237,7 +233,7 @@ function page(
             return {
                 title: "Create your profile",
                 // One paragraph, as on Create your server: who sees it, then
-                // that Joy can change it.
+                // that it can change.
                 copy: (
                     <>
                         How your team sees you on{" "}

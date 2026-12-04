@@ -15,7 +15,6 @@ import {
     happyAgentOnboardingFlowDerive,
     happyAgentOnboardingGatesRead,
     happyAgentOnboardingLanding,
-    happyAgentOnboardingLegacyBot,
     happyAgentOnboardingSummaryRead,
     type HappyAgentOnboardingFlow,
     type HappyAgentOnboardingGate,
@@ -358,7 +357,6 @@ export function happyAgentOnboardingStoreCreate(
             landing: HappyAgentOnboardingLanding,
             signal: AbortSignal,
         ) => Promise<void> | void;
-        readonly onLegacyFinished?: (bot: HappyAgentOnboardingLanding["bot"]) => void;
     } = {},
 ): HappyAgentOnboardingStore {
     let snapshot: HappyAgentOnboardingSnapshot = {
@@ -568,20 +566,8 @@ export function happyAgentOnboardingStoreCreate(
                 const landing = happyAgentOnboardingLanding(answer);
                 completed = landing ? { landing } : {};
             }
-            if (onFinished) {
-                if (completed.landing) await onFinished(completed.landing, active.signal);
-                else if (options.onLegacyFinished) {
-                    const permissions = await options
-                        .cloudRequest?.("GET", "v0/permissions")
-                        .catch(() => undefined);
-                    if (disposed || active.signal.aborted) return;
-                    // The legacy route cannot hold the cover while waiting for a bot
-                    // the server did not name.
-                    options.onLegacyFinished(
-                        happyAgentOnboardingLegacyBot(snapshot.state, permissions),
-                    );
-                }
-            }
+            // A reader the server sends home opens nothing.
+            if (onFinished && completed.landing) await onFinished(completed.landing, active.signal);
             if (disposed || active.signal.aborted) return;
             gatesFinish();
         })()

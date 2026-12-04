@@ -62,7 +62,12 @@ const WRITER = bot("writer", {
     revision: 3,
 });
 const LOCKED = bot("locked", { name: "Locked", kind: "personal", editable: false });
-const CHIEF = bot("chief", { name: "Chief of Staff", kind: "shared", editable: false });
+const CHIEF = bot("chief", {
+    name: "Chief of Staff",
+    kind: "personal",
+    systemKey: "chief_of_staff",
+    editable: false,
+});
 
 function store(
     botUpdate: (botId: HappyAgentBotId, update: HappyAgentBotUpdate) => Promise<void>,
@@ -161,7 +166,7 @@ it("opens an editable personal bot's settings with its name and instructions", (
     unsubscribe();
 });
 
-it("opens nothing for a shared bot or a personal bot the reader may not edit", () => {
+it("opens nothing for an admin bot or another bot the reader may not edit", () => {
     const { workspace, unsubscribe } = store(() => Promise.resolve());
     workspace.botSettingsOpen(CHIEF.id);
     expect(workspace.get().botSettings).toBeUndefined();

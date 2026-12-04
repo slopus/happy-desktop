@@ -788,7 +788,7 @@ export interface BotGroup {
     /** Daemon-provided built-in bot identity; null or absent for ordinary bots. */
     systemKey?: string | null;
     /** Happy Cloud's placement and editing facts; absent on a Happy Agent daemon. */
-    kind?: "shared" | "personal";
+    kind?: "personal";
     editable?: boolean;
     instructions?: string;
     revision?: number;

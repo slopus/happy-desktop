@@ -30,8 +30,8 @@ import {
     type AppHappyAgentEntry,
 } from "../../sources/AppHappyAgentView";
 
-/* Happy Cloud has an untitled bot section led by Chief of Staff and Joy.
- * Other shared bots remain destinations of the sidebar's first group.
+/* Happy Cloud has an untitled bot section led by the reader's own Chief of
+ * Staff; every bot there is personal, and none is a row of the first group.
  * Nobody makes a bot from the sidebar there, and only a bot the host reports
  * editable offers its settings. A Happy Agent daemon sends no kind, and its
  * bots are listed and offered exactly as before. */
@@ -67,8 +67,8 @@ function bot(id: string, name: string, fields: Partial<HappyAgentBot> = {}): Hap
     };
 }
 
-const CHIEF_SHARED = bot("chief", "Chief of Staff", {
-    kind: "shared",
+const CHIEF = bot("chief", "Chief of Staff", {
+    kind: "personal",
     editable: false,
     systemKey: "chief_of_staff",
 });
@@ -280,54 +280,28 @@ const menuLabels = () =>
 const menuClose = () =>
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 
-it("puts Chief of Staff first and Joy second in the owner's untitled bot section", () => {
-    const joy = bot("sys_joy", "Renamed Joy", { kind: "personal", systemKey: "joy" });
-    const namesake = bot("namesake", "Joy", { kind: "personal" });
-    const { container, onChatSelect } = view([WRITER, namesake, joy, CHIEF_SHARED], {
-        happyCloud: true,
-    });
+it("puts Chief of Staff first in the untitled bot section", () => {
+    const { container, onChatSelect } = view([WRITER, READER, CHIEF], { happyCloud: true });
     const [first, bots] = sections(container);
     expect(first!.rows).toEqual(["feed", "artifacts"]);
     expect(bots).toEqual({
         label: null,
-        rows: ["local/ws_chief", "local/ws_sys_joy", "local/ws_writer", "local/ws_namesake"],
+        rows: ["local/ws_chief", "local/ws_writer", "local/ws_reader"],
     });
 
     fireEvent.click(row(container, "ws_chief"));
     expect(onChatSelect).toHaveBeenLastCalledWith("local", "ws_chief", "ses_chief");
-    fireEvent.click(row(container, "ws_sys_joy"));
-    expect(onChatSelect).toHaveBeenLastCalledWith("local", "ws_sys_joy", "ses_sys_joy");
     fireEvent.click(row(container, "ws_writer"));
     expect(onChatSelect).toHaveBeenLastCalledWith("local", "ws_writer", "ses_writer");
 });
 
-it("closes the main group with the shared bot, after Pipelines; a joined Surface has no row", () => {
-    const shared = bot("lobby", "Lobby", { kind: "shared" });
-    const { container } = view([CHIEF_SHARED, WRITER, shared], {
-        happyCloud: true,
-        everyTopRow: true,
-    });
-    expect(sections(container)[0]!.rows).toEqual([
-        "feed",
-        "artifacts",
-        "pipelines",
-        "local/ws_lobby",
-    ]);
-});
-
-it("puts Joy first for a member who is not sent Chief of Staff", () => {
-    const joy = bot("sys_joy", "Joy", { kind: "personal", systemKey: "joy" });
-    const { container } = view([WRITER, READER, joy], { happyCloud: true });
-    const [first, bots] = sections(container);
-    expect(first!.rows).toEqual(["feed", "artifacts"]);
-    expect(bots).toEqual({
-        label: null,
-        rows: ["local/ws_sys_joy", "local/ws_writer", "local/ws_reader"],
-    });
+it("closes the main group with Pipelines and no bot; a joined Surface has no row", () => {
+    const { container } = view([CHIEF, WRITER], { happyCloud: true, everyTopRow: true });
+    expect(sections(container)[0]!.rows).toEqual(["feed", "artifacts", "pipelines"]);
 });
 
 it("offers no new bot on Happy Cloud and omits an empty bot section", () => {
-    const { container, unmount } = view([CHIEF_SHARED, WRITER], { happyCloud: true });
+    const { container, unmount } = view([CHIEF, WRITER], { happyCloud: true });
     expect(container.querySelector('[aria-label="New bot"]')).toBeNull();
     unmount();
 
@@ -337,14 +311,14 @@ it("offers no new bot on Happy Cloud and omits an empty bot section", () => {
     ]);
 });
 
-it("offers a shared bot no edits and an editable personal bot its settings", () => {
-    const { container, actions } = view([CHIEF_SHARED, WRITER, READER], { happyCloud: true });
+it("offers an admin bot no edits and an editable personal bot its settings", () => {
+    const { container, actions } = view([CHIEF, WRITER, READER], { happyCloud: true });
 
     fireEvent.contextMenu(row(container, "ws_chief"), { clientX: 40, clientY: 40 });
-    const shared = menuLabels();
-    expect(shared).toContain("Mute bot");
-    for (const edit of ["Rename bot", "Bot settings…", "Archive bot", "Hide from sidebar"])
-        expect(shared).not.toContain(edit);
+    const chief = menuLabels();
+    expect(chief).toEqual(expect.arrayContaining(["Mute bot", "Hide from sidebar"]));
+    for (const edit of ["Rename bot", "Bot settings…", "Archive bot"])
+        expect(chief).not.toContain(edit);
     menuClose();
 
     fireEvent.contextMenu(row(container, "ws_reader"), { clientX: 40, clientY: 40 });
@@ -383,7 +357,7 @@ it("lists a daemon's bots, which carry no kind, under Bots with New bot and Rena
 });
 
 it("edits a personal bot's name and instructions in its settings and saves them", () => {
-    const { actions } = view([CHIEF_SHARED, WRITER], {
+    const { actions } = view([CHIEF, WRITER], {
         happyCloud: true,
         botSettings: {
             botId: WRITER.id,
