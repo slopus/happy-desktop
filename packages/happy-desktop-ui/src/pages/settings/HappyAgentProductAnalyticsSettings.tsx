@@ -4,31 +4,31 @@ import { FormRow } from "../../FormRow";
 import { Switch } from "../../Switch";
 import { HappyAgentSettingsGroup, HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
+/** Where Happy's privacy policy is, as the phones link it. */
+const PRIVACY_POLICY_URL = "https://happy.engineering/privacy/";
+
 /** What product analytics sends and, above all, what it never sends. */
 const PRODUCT_ANALYTICS_DISCLOSURE: readonly DataDisclosureGroup[] = [
     {
         kind: "shared",
-        title: "Examples of what we send",
+        title: "What we send",
         items: [
-            "Happy opened, and how many Happy Agents it is connected to (up to 3 or more)",
-            "Which setup step you reached, roughly how long setup took, and which step failed if it did (a fixed code such as download failed or timed out, never the error message)",
-            "Which subscriptions are signed in when you continue past them",
-            "How you paired a phone, and whether pairing finished, failed (a fixed reason), or was cancelled",
-            "A conversation, project, workspace, bot, or task was created, and whether that worked",
-            "A message was sent, with its model family (such as Claude Opus or GPT, never the exact model), the kind of provider, the effort level, whether it went to a bot or a subtask, and whether it had an attachment",
-            "Errors you saw: a failed reply's kind (such as usage limit), which button you pressed on it (Retry, Switch, New chat, or Ask Chief of Staff), a lost connection to Happy Agent and how long it lasted, and a conversation, file, or update that failed to load (a fixed code only)",
-            "App and Happy Agent version numbers, the operating system and its version number, and the chip type (Apple silicon/ARM or Intel/AMD)",
+            "Actions such as onboarding steps, sign-ins, messages sent (not what they say), tasks created, and screens opened",
+            "Errors you saw, as a fixed code such as usage limit or timed out, never the message",
+            "The model family (such as Claude Opus or GPT), the kind of provider, and the effort level, never the exact model",
+            "App, Happy Agent, and operating system versions, and the device type",
+            "A random ID for this install. It stays the same whichever account you use, so PostHog can see which accounts are used on the same device",
+            "An ID for the account you're using. Happy Cloud: a hash of your server's ID and your user ID, which Happy can match to your Happy Cloud account. Your own computer: a hash of its Happy Agent's ID. A self-hosted team server: no account or server ID",
         ],
     },
     {
         kind: "withheld",
         title: "What we never send",
         items: [
-            "Your messages, prompts, or anything an agent writes",
-            "The exact model, or which provider account you used",
-            "Files, file paths, or folder names",
-            "Project, repository, branch, workspace, or bot names",
-            "Your name, email address, or computer name",
+            "Your messages, prompts, code, or anything an agent writes",
+            "File names or paths",
+            "Your name or email address",
+            "Project, repository, workspace, bot, server, or account names",
             "Error messages, logs, or anything else a failure says about your machine",
             "Screen recordings, clicks, keystrokes, or page addresses",
         ],
@@ -60,7 +60,7 @@ export function HappyAgentProductAnalyticsSettings(props: HappyAgentProductAnaly
                             size="small"
                         />
                     }
-                    description="Helps us see where setup gets stuck, which errors people hit, and which features they use. Events are tied to a random ID for this installation, not to you; turning this off deletes it, and turning it back on starts a new one. Our analytics provider, PostHog, receives your IP address with each event and may keep it; we turn off its location lookup and don't use your IP."
+                    description="Happy sends product analytics to PostHog so we can see which features people use, where onboarding loses people, and where the app breaks. PostHog receives your IP address with each event; we turn off its location lookup and don't use your IP for location. Turning this off stops sending at once and deletes the install ID."
                     htmlFor="happy-agent-settings-product-analytics"
                     label="Share product analytics"
                 />
@@ -68,6 +68,16 @@ export function HappyAgentProductAnalyticsSettings(props: HappyAgentProductAnaly
                     data-testid="happy-agent-settings-product-analytics-disclosure"
                     groups={PRODUCT_ANALYTICS_DISCLOSURE}
                 />
+                <p className="happy-product-analytics-policy">
+                    <a
+                        className="happy-product-analytics-policy__link"
+                        href={PRIVACY_POLICY_URL}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                    >
+                        Privacy policy
+                    </a>
+                </p>
             </HappyAgentSettingsGroup>
             {props.saveFailed ? (
                 <Banner tone="danger" title="Choice not saved">

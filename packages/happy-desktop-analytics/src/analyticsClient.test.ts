@@ -15,6 +15,10 @@ const appOpened = {
     device_class: "desktop",
     app_version: "1.2.3",
     is_cold_start: true,
+    happy_identity: null,
+    account_kind: "none",
+    connection_hash: null,
+    member_role: null,
     agents_connected: "2",
     $current_url: "file:///Users/alice/Happy.app/index.html",
     $referrer: "https://example.com",
@@ -79,8 +83,10 @@ it("sends only catalog properties inside the fixed envelope, without cookies or 
                 ANALYTICS_ENVELOPE_PROPERTY_NAMES.has(name),
             name,
         ).toBe(true);
+    expect(sent!.properties).not.toHaveProperty("agents_connected");
     expect(sent!.properties).toMatchObject({
-        agents_connected: "2",
+        happy_identity: INSTALL_ID,
+        account_kind: "none",
         distinct_id: INSTALL_ID,
         $lib: "happy-desktop",
         $process_person_profile: false,

@@ -49,6 +49,8 @@ export function desktopCloudInviteStoreCreate(input: {
     readonly left: (connectionId: string) => Promise<boolean>;
     /** A server from an invitation is on show: whatever else stood over the app gives way. */
     readonly entered?: () => void;
+    /** An accepted invitation's server was added to this app. */
+    readonly joined?: () => void;
 }): HappyCloudInviteStore {
     const { cloud, bridge } = input;
     const { invitePreview, inviteAccept } = cloud;
@@ -128,6 +130,7 @@ export function desktopCloudInviteStoreCreate(input: {
                 return added.code === "sign_in_required"
                     ? { kind: "signInRequired" }
                     : { kind: "failed", message: added.message };
+            input.joined?.();
             return { kind: "added", connection: added.value };
         },
         serverAddQuietly(server) {

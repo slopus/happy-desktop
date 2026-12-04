@@ -277,7 +277,7 @@ it("falls back to the stage when an older shell sends no failure code", () => {
     ).toBe("start_failed");
 });
 
-it("sends app_opened once, as soon as the Happy Agent's version is known", () => {
+it("sends app_opened once, as soon as the Happy Agent's version and instance are known", () => {
     vi.useFakeTimers();
     const client = clientCreate();
     const directory = directoryCreate([{ id: "local", status: "connecting", bots: [] }]);
@@ -290,14 +290,22 @@ it("sends app_opened once, as soon as the Happy Agent's version is known", () =>
     expect(client.captured).toEqual([]);
 
     directory.set([{ id: "local", status: "connected", version: "1.4.0", bots: [] }]);
-    directory.set([{ id: "local", status: "connected", version: "1.4.1", bots: [] }]);
+    expect(client.captured).toEqual([]);
+    const instanceId = "h7j3k9m2n5p8q1r4s6t0v3w5";
+    directory.set([{ id: "local", status: "connected", version: "1.4.0", instanceId, bots: [] }]);
+    directory.set([{ id: "local", status: "connected", version: "1.4.1", instanceId, bots: [] }]);
     vi.advanceTimersByTime(20_000);
     window.dispatchEvent(new Event("pagehide"));
 
     expect(client.captured).toHaveLength(1);
     expect(client.captured[0]).toMatchObject({
         event: "app_opened",
-        properties: { app_version: "0.0.0", happy_agent_version: "1.4.0" },
+        properties: {
+            app_version: "0.0.0",
+            happy_agent_version: "1.4.0",
+            happy_identity: "5557bc1b55d86ecf107cc178cc656c3d",
+            connection_hash: "ae1a514e954a010911c973b46fc98173",
+        },
     });
     analytics.dispose();
 });
@@ -847,5 +855,116 @@ it("reports which installs only a refreshed PATH found, as the person continues"
         ["custom", "not_signed_in", false],
     ]);
     unsubscribe();
+    analytics.dispose();
+});
+
+it("attributes each event to the account it happened in, else the one on screen, else none", async () => {
+    const SERVER = "k3x9q2m7p0a4b8c1d5e6f7g2";
+    const USER = "m4p8q2r6s0t3v7w1x5y9z2a4";
+    const AGENT = "h7j3k9m2n5p8q1r4s6t0v3w5";
+    const client = clientCreate();
+    const entry = (extra: Partial<HappyAgentDirectoryEntry>) =>
+        ({ status: "connected", bots: [], ...extra }) as HappyAgentDirectoryEntry;
+    let snapshot: HappyAgentDirectorySnapshot = {
+        activeHappyAgentId: "cloud-acme",
+        happyAgents: [
+            entry({ id: "local", instanceId: AGENT }),
+            entry({ id: "cloud-acme", happyCloud: true, instanceId: SERVER }),
+            entry({ id: "paired", authentication: "bearer", instanceId: "not-an-instance" }),
+            entry({ id: "team", authentication: "workos", instanceId: SERVER }),
+            // Kept from before the roster described it.
+            entry({ id: "unlisted" }),
+        ],
+    };
+    const directory = {
+        ...directoryCreate(),
+        get: () => snapshot,
+    };
+    let acknowledged = true;
+    const analytics = desktopAnalyticsCreate({
+        development: false,
+        happyAgents: directory,
+        client,
+        welcome: { get: () => ({ welcomeAcknowledged: acknowledged }) } as WelcomeStore,
+    });
+    analytics.cloudObserve("cloud-acme").viewerSource(async () => ({ userId: USER, owner: true }));
+    await vi.waitFor(() => {
+        analytics.cloudInviteJoined();
+        expect(client.captured.at(-1)?.properties.member_role).toBe("owner");
+    });
+    client.captured.length = 0;
+
+    const sent: HappyAgentActivity = {
+        kind: "messageSent",
+        target: "session",
+        botSystemKey: null,
+        taskDepth: 0,
+        source: "chat",
+        model: {},
+        hasAttachment: false,
+        steering: false,
+    };
+    for (const id of ["cloud-acme", "local", "paired", "team", "unlisted", "gone"])
+        analytics.activity(id, sent);
+    // No account of its own: the one on screen, and none while the welcome shows.
+    analytics.cloudInviteJoined();
+    acknowledged = false;
+    analytics.cloudInviteJoined();
+    analytics.wayChosen("happy_cloud");
+    acknowledged = true;
+    // The rail: the event is the account switched to's.
+    analytics.accountSelected("team");
+    analytics.accountSelected("cloud-acme");
+
+    const identity = ({ properties }: Captured) => ({
+        happy_identity: properties.happy_identity,
+        account_kind: properties.account_kind,
+        connection_hash: properties.connection_hash,
+        member_role: properties.member_role,
+    });
+    const cloud = {
+        happy_identity: "d57d4ddd717264c9f15936f7363c2967",
+        account_kind: "happy_cloud",
+        connection_hash: "b80a0513e78e12adeb67c08224c895fd",
+        member_role: "owner",
+    };
+    const install = (account_kind: string) => ({
+        happy_identity: null,
+        account_kind,
+        connection_hash: null,
+        member_role: null,
+    });
+    expect(client.captured.map(identity)).toEqual([
+        cloud,
+        {
+            happy_identity: "5557bc1b55d86ecf107cc178cc656c3d",
+            account_kind: "my_computer",
+            connection_hash: "ae1a514e954a010911c973b46fc98173",
+            member_role: null,
+        },
+        // A paired agent whose instance is not an id is unknown, not hashed.
+        install("my_computer"),
+        // A team server is never hashed, though its instance is known.
+        install("team_server"),
+        install("none"),
+        install("none"),
+        cloud,
+        install("none"),
+        install("none"),
+        install("team_server"),
+    ]);
+    expect(client.captured.at(-1)).toMatchObject({
+        event: "account_switched",
+        properties: { from_kind: "happy_cloud", to_kind: "team_server" },
+    });
+    // The install's own ID goes in as the event leaves.
+    const installId = "0190e0d4-0000-4000-8000-000000000001";
+    expect(
+        analyticsEnvelope("account_switched", client.captured.at(-1)!.properties, {
+            distinctId: installId,
+            insertId: "0190e0d4-0000-7000-8000-000000000000",
+            timestamp: "2026-01-01T00:00:00.000Z",
+        })?.properties,
+    ).toMatchObject({ happy_identity: installId, account_kind: "team_server" });
     analytics.dispose();
 });

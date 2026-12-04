@@ -104,7 +104,8 @@ export interface AnalyticsBatchEvent {
 /**
  * The event as it leaves: only the catalog properties its rules allow on this
  * event, inside the fixed envelope, which keeps the IP and location out and
- * makes no person profile. Undefined for an event the catalog does not name.
+ * makes no person profile. A null `happy_identity` becomes the install ID.
+ * Undefined for an event the catalog does not name.
  */
 export function analyticsEnvelope(
     event: string,
@@ -117,7 +118,12 @@ export function analyticsEnvelope(
 ): AnalyticsBatchEvent | undefined {
     if (!ANALYTICS_EVENT_NAMES.has(event)) return undefined;
     const allowed: Record<string, unknown> = {};
-    for (const [name, value] of Object.entries(properties)) {
+    // An event with no account hash of its own is this install's.
+    const identified =
+        properties.happy_identity === null
+            ? { ...properties, happy_identity: envelope.distinctId }
+            : properties;
+    for (const [name, value] of Object.entries(identified)) {
         const rule = analyticsRuleOf(event, name);
         if (rule && analyticsValueAllowed(rule, value)) allowed[name] = value;
     }

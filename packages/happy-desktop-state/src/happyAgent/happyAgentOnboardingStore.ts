@@ -356,6 +356,14 @@ export function happyAgentOnboardingStoreCreate(
             landing: HappyAgentOnboardingLanding,
             signal: AbortSignal,
         ) => Promise<void> | void;
+        /**
+         * The server took the completion of a setup it had not recorded as
+         * finished, with the conversation it lands on, if any. Not told for
+         * the completion a finished reader sends again on each start.
+         */
+        readonly onCompleted?: (completion: {
+            readonly landing?: HappyAgentOnboardingLanding;
+        }) => void;
     } = {},
 ): HappyAgentOnboardingStore {
     let snapshot: HappyAgentOnboardingSnapshot = {
@@ -547,11 +555,17 @@ export function happyAgentOnboardingStoreCreate(
                 if (active.signal.aborted || disposed || !snapshot.flow?.finishing) return;
             }
             if (!completed) {
+                const unfinished =
+                    happyAgentOnboardingSummaryRead(snapshot.state).finished !== true;
                 const answer = await client.completeOnboarding({ signal: active.signal });
                 if (disposed || active.signal.aborted) return;
                 if (answer.completed !== true)
                     throw new UserError("The server hasn’t finished setup.");
                 completed = happyAgentOnboardingCompletion(answer);
+                // Analytics hears only the completion that finished the
+                // reader's onboarding; for a server that does not say, the
+                // summary read before completing tells.
+                if (completed.first ?? unfinished) options.onCompleted?.(completed);
             }
             // Only the completion that finished the reader's onboarding opens
             // its conversation; every later one, on any device, opens nothing.
