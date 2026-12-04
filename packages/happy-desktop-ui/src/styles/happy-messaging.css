@@ -1,0 +1,409 @@
+/*
+ * Happy Messaging: a channel or direct message among people, and the dialogs
+ * that make, find, and change channels.
+ *
+ * A channel's transcript and composer are centred on the content column, as a
+ * conversation with an agent is; the scrollport stays full-bleed and only its
+ * content column is capped. The column is `CONTENT_MEASURE`, which the rows
+ * are laid out against.
+ *
+ * Layout is flexbox throughout; colors, radii, and type come only from theme
+ * roles.
+ */
+
+.happy-messaging-channel {
+    --happy-messaging-column: var(--happy-content-measure);
+    /* Where every message's text starts inside the column. */
+    --happy-messaging-column-inset: 20px;
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+/* ---- Header band --------------------------------------------------------
+   The band itself is the shared PanelHeader, so its height, inset, and drag
+   contract are a chat header's. These rules only lay out what it carries, on
+   the edges of the column the messages are read in. */
+
+.happy-messaging-header {
+    container-type: inline-size;
+    padding-inline: calc(
+        max(0px, (100% - var(--happy-messaging-column)) / 2) + var(--happy-messaging-column-inset)
+    );
+}
+
+/* The mark, name, and topic share one lane, which takes the band's free space
+   and pushes the members and settings to its far edge. */
+.happy-messaging-header__lead {
+    display: flex;
+    flex: 1 1 0%;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.happy-messaging-header__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: var(--text-secondary);
+}
+
+.happy-messaging-header__title {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-messaging-header__dot {
+    flex: none;
+    width: 3px;
+    height: 3px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--text-secondary);
+}
+
+/* Secondary to the name, so it gives up its width first. */
+.happy-messaging-header__topic {
+    flex: 0 4 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-messaging-header__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+}
+
+.happy-messaging-header__faces {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+}
+
+.happy-messaging-header__members {
+    gap: 6px;
+}
+
+.happy-messaging-header__count {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 479px) {
+    .happy-messaging-header__dot,
+    .happy-messaging-header__topic {
+        display: none;
+    }
+}
+
+/* ---- Transcript ---------------------------------------------------------- */
+
+.happy-messaging-channel .happy-message-list__content {
+    width: 100%;
+    max-width: var(--happy-messaging-column);
+    margin-inline: auto;
+}
+
+.happy-messaging-channel__empty {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: 24px;
+}
+
+.happy-messaging-channel__row {
+    position: relative;
+}
+
+/* The message being edited in the composer is marked where it stands. */
+.happy-messaging-channel__row[data-editing] .happy-message {
+    background: var(--surface-pressed);
+}
+
+/*
+ * A floating toolbar over a message. It leaves the flow on purpose: rows are
+ * laid out from their text alone, so controls that come and go with the
+ * pointer may not move anything. It straddles the row's top edge, over the
+ * padding between messages rather than over the text.
+ */
+.happy-messaging-channel__actions {
+    position: absolute;
+    top: -14px;
+    right: 20px;
+    z-index: 1;
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--divider);
+    /* Parallel to the small buttons' corners, 3px inside it. */
+    border-radius: calc(var(--happy-radius-sm) + 3px);
+    background: var(--surface);
+    box-shadow: 0 1px 3px var(--shadow-color);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.happy-messaging-channel__row:hover .happy-messaging-channel__actions,
+.happy-messaging-channel__actions:focus-within {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.happy-messaging-channel__above-composer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.happy-messaging-channel__editing {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-left: 12px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-messaging-channel__confirm {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* Where the composer would be, for a public channel the reader has not joined. */
+.happy-messaging-channel__join {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--happy-messaging-column);
+    margin-inline: auto;
+    padding: 16px var(--happy-messaging-column-inset) 24px;
+}
+
+.happy-messaging-channel__join-text {
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* ---- Dialogs ------------------------------------------------------------- */
+
+.happy-messaging-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.happy-messaging-form__field,
+.happy-messaging-form__group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.happy-messaging-form__label {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-messaging-form__note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-messaging-form__row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* ---- People picker ------------------------------------------------------- */
+
+.happy-messaging-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.happy-messaging-picker__search {
+    display: flex;
+}
+
+.happy-messaging-picker__none {
+    padding: 12px 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-messaging-picker__rows {
+    display: flex;
+    flex-direction: column;
+}
+
+.happy-messaging-picker__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-messaging-picker__row:last-child {
+    border-bottom: 0;
+}
+
+.happy-messaging-picker__label {
+    display: flex;
+    flex: 1 1 0%;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.happy-messaging-picker__label:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.happy-messaging-picker__name,
+.happy-messaging-members__name {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---- Members ------------------------------------------------------------- */
+
+.happy-messaging-members {
+    display: flex;
+    flex-direction: column;
+}
+
+.happy-messaging-members__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-messaging-members__row:last-child {
+    border-bottom: 0;
+}
+
+/* ---- Browse -------------------------------------------------------------- */
+
+.happy-messaging-browse__rows {
+    display: flex;
+    flex-direction: column;
+}
+
+.happy-messaging-browse__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-messaging-browse__row:last-child {
+    border-bottom: 0;
+}
+
+.happy-messaging-browse__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--happy-radius-sm);
+    background: var(--surface-ripple);
+    color: var(--text-secondary);
+}
+
+.happy-messaging-browse__text {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-messaging-browse__name {
+    overflow: hidden;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-messaging-browse__meta {
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

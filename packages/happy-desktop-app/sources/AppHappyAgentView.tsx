@@ -1,4 +1,20 @@
 import {
+    happyMessagingChannelTitle,
+    happyMessagingStoreNoop,
+    type HappyMessagingChannelId,
+    type HappyMessagingChannelStore,
+    type HappyMessagingSnapshot,
+    type HappyMessagingStore,
+} from "happy-desktop-state";
+import {
+    HappyMessagingDialogs,
+    HappyMessagingView,
+    messagingMenuItems,
+    messagingMenuSelect,
+    messagingRowId,
+    messagingSections,
+} from "./views/HappyMessagingView";
+import {
     createContext,
     use,
     useCallback,
@@ -243,7 +259,6 @@ import {
     type HappyAgentSurfaces,
     type HappyAgentViewers,
     type HappyAgentTodoListStore,
-    type HappyAgentSurfaceMessagesStore,
     type HappyAgentSurfaceDocumentStore,
     type HappyAgentCalendarStore,
     type HappyAgentVaultStore,
@@ -330,7 +345,6 @@ import {
     type HappyAgentSurfaceChatToggle,
     type HappyAgentSurfaceWidthToggle,
     HappyAgentTodoSurfacePage,
-    HappyAgentMessagesSurfacePage,
     HappyAgentDocumentSurfacePage,
     HappyAgentCalendarSurfacePage,
     HappyAgentVaultSurfacePage,
@@ -798,6 +812,10 @@ export interface AppHappyAgentSession {
         | undefined;
     /** Settings › Members, on a Happy Cloud server; absent or undefined elsewhere. */
     readonly members?: () => import("happy-desktop-state").HappyAgentMembersStore | undefined;
+    readonly messaging?: () => HappyMessagingStore | undefined;
+    readonly messagingChannel?: (
+        channelId: HappyMessagingChannelId,
+    ) => HappyMessagingChannelStore | undefined;
     /** One member's profile, on Happy Cloud; absent or undefined elsewhere. */
     readonly userProfile?: (
         userId: string,
@@ -1230,6 +1248,8 @@ export interface AppHappyAgentViewProps {
     onFeedOpen?(): void;
     /** The shared Surface the URL opens, on the addressed Happy Agent. */
     surfaceId?: string;
+    messagingChannelId?: string;
+    onMessagingChannelOpen?(happyAgentId: string, channelId: HappyMessagingChannelId): void;
     /** Addresses one Surface on one Happy Agent. */
     onSurfaceOpen?(happyAgentId: string, surfaceId: string): void;
     /** The open Surface's shared chat, when the URL opens it beside the Surface. */
@@ -3060,18 +3080,13 @@ const SURFACE_CREATE_OFFERS: readonly {
     readonly icon: IconName;
     readonly label: string;
 }[] = HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED
-    ? [
-          { kind: "chat", icon: "users", label: "New chat" },
-          { kind: "vault", icon: "vault", label: "New vault" },
-      ]
+    ? [{ kind: "vault", icon: "vault", label: "New vault" }]
     : [];
 
 /** The + menu: a chat or a vault only from a Happy Agent that serves them. */
 function surfaceCreateMenu(support: HappyAgentSurfaceSupportSnapshot): MenuItem[] {
     return SURFACE_CREATE_OFFERS.filter(
-        (offer) =>
-            (offer.kind !== "chat" || support.chats === "supported") &&
-            (offer.kind !== "vault" || support.vaults === "supported"),
+        (offer) => offer.kind !== "vault" || support.vaults === "supported",
     ).map((offer) => ({ kind: "item", id: offer.kind, icon: offer.icon, label: offer.label }));
 }
 
@@ -3949,6 +3964,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         surfaceCatalogStore.get,
         surfaceCatalogStore.get,
     );
+    const messagingStore = active?.session?.messaging?.() ?? happyMessagingStoreNoop;
+    const messaging = useSyncExternalStore(
+        messagingStore.subscribe,
+        messagingStore.get,
+        messagingStore.get,
+    );
+    const messagingEntries = [...messaging.channels, ...messaging.dms];
+    const messagingEntryOf = (rowId: string) =>
+        messagingEntries.find(({ channel }) => messagingRowId(channel.id) === rowId);
+    const messagingChannelOpen = (id: HappyMessagingChannelId) => {
+        if (active) props.onMessagingChannelOpen?.(active.id, id);
+    };
     // A Surface a message names opens as its sidebar row does.
     const referenceSurfaces: MessageReferenceSurfaces | undefined = active
         ? {
@@ -4282,9 +4309,28 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         />
     );
     const surfaceCreateSelect = (id: string): void => {
+        if (id === "messaging-channel") return messagingStore.channelCreateOpen();
+        if (id === "messaging-dm") return messagingStore.dmCreateOpen();
+        if (id === "messaging-browse") return messagingStore.browseOpen();
         const offer = SURFACE_CREATE_OFFERS.find((entry) => entry.kind === id);
         if (offer !== undefined) surfaceCatalogStore.createOpen(offer.kind);
     };
+    const createMenu: MenuItem[] =
+        surfaceCatalog.availability === "available" ? [...surfaceCreateMenu(surfaceSupport)] : [];
+    if (messaging.status === "ready") {
+        if (createMenu.length > 0) createMenu.push({ kind: "separator" });
+        if (messaging.channelCreate)
+            createMenu.push({
+                kind: "item",
+                id: "messaging-channel",
+                icon: "hash",
+                label: "New channel",
+            });
+        createMenu.push(
+            { kind: "item", id: "messaging-dm", icon: "users", label: "New direct message" },
+            { kind: "item", id: "messaging-browse", icon: "search", label: "Browse channels" },
+        );
+    }
     // A tab's "Reveal in sidebar": its chat is selected, so its row is the one
     // marked active, the sidebar opens if it was put away, whatever is folded
     // over the row opens, and the row is scrolled to even when it was already
@@ -4344,13 +4390,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 : {})}
             // A Surface is made from the sidebar's own heading, beside the
             // control that hides it, where there is one to make.
-            {...(surfaceCatalog.availability === "available" && SURFACE_CREATE_OFFERS.length > 0
+            {...(createMenu.length > 0
                 ? {
                       headerAction: {
                           disabled: active?.status !== "connected",
                           icon: "plus" as const,
                           label: "New…",
-                          menu: surfaceCreateMenu(surfaceSupport),
+                          menu: createMenu,
                       },
                       onHeaderMenuSelect: surfaceCreateSelect,
                   }
@@ -4362,25 +4408,27 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 addressedProject?.id,
             )}
             activeItemId={
-                experimental.inbox && props.inboxOpen
-                    ? INBOX_ITEM
-                    : props.artifactsOpen
-                      ? ARTIFACTS_ITEM
-                      : props.pipelinesOpen && pipelinesAvailable
-                        ? PIPELINES_ITEM
-                        : props.feedOpen
-                          ? FEED_ITEM
-                          : props.surfaceId === undefined && props.groupId
-                            ? happyAgentItemId(
-                                  props.happyAgentId,
-                                  activeRowId(
-                                      active?.bots ?? [],
-                                      active?.tasks ?? [],
-                                      props.groupId,
-                                      props.chatId,
-                                  ),
-                              )
-                            : ""
+                props.messagingChannelId !== undefined
+                    ? messagingRowId(props.messagingChannelId)
+                    : experimental.inbox && props.inboxOpen
+                      ? INBOX_ITEM
+                      : props.artifactsOpen
+                        ? ARTIFACTS_ITEM
+                        : props.pipelinesOpen && pipelinesAvailable
+                          ? PIPELINES_ITEM
+                          : props.feedOpen
+                            ? FEED_ITEM
+                            : props.surfaceId === undefined && props.groupId
+                              ? happyAgentItemId(
+                                    props.happyAgentId,
+                                    activeRowId(
+                                        active?.bots ?? [],
+                                        active?.tasks ?? [],
+                                        props.groupId,
+                                        props.chatId,
+                                    ),
+                                )
+                              : ""
             }
             // The integrated band holds the toggle and search in this lane, so
             // the product mark stands down.
@@ -4410,6 +4458,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 ) : undefined
             }
             itemMenuItems={(item) => {
+                const entry = messagingEntryOf(item.id);
+                if (entry) return messagingMenuItems(entry);
                 const row = happyAgentItemParse(item.id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return [];
@@ -4443,6 +4493,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             // names: a bot is named on a surface of its own, a project is chosen
             // from this machine's folders.
             onSectionAction={(sectionId, source) => {
+                if (sectionId === "messaging-channels") {
+                    if (source === "secondary") messagingStore.browseOpen();
+                    else messagingStore.channelCreateOpen();
+                    return;
+                }
+                if (sectionId === "messaging-dms") return messagingStore.dmCreateOpen();
                 const section = happyAgentSectionParse(sectionId);
                 if (!section) return;
                 // Folding the list is this window's own record, whatever the
@@ -4500,6 +4556,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 },
             }}
             onItemMenuSelect={(item, actionId) => {
+                const entry = messagingEntryOf(item.id);
+                if (entry) return messagingMenuSelect(messagingStore, entry.channel.id, actionId);
                 const row = happyAgentItemParse(item.id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
@@ -4619,6 +4677,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             // Once every remembered tab is gone, its first session is what the
             // group still has to show.
             onItemSelect={(id) => {
+                const entry = messagingEntryOf(id);
+                if (entry) return messagingChannelOpen(entry.channel.id);
                 if (id === INBOX_ITEM) {
                     props.onInboxOpen?.();
                     return;
@@ -4814,6 +4874,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     feedUnread,
                     pipelinesAvailable,
                 ),
+                ...messagingSections(messaging),
                 ...sectionsVoiceFocused(
                     happyAgentSections(
                         directory,
@@ -4861,6 +4922,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 : undefined,
         workspace: active?.session?.workspace,
         surfaceCatalog: surfaceCatalogStore,
+        messaging,
+        onMessagingChannelOpen: messagingChannelOpen,
         ...(active?.session?.artifacts ? { artifacts: active.session.artifacts.search() } : {}),
         ...(active?.session?.search ? { search: active.session.search } : {}),
         workspaceCreateProjectId: workspaceCreateTarget?.projectId,
@@ -4920,6 +4983,34 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // surface that answers on one route and not another is not a window-level
     // surface at all.
     const routeContent = (): ReactNode => {
+        if (props.messagingChannelId !== undefined) {
+            const id = props.messagingChannelId as HappyMessagingChannelId;
+            const store = active?.session?.messagingChannel?.(id);
+            const entry = messagingEntryOf(messagingRowId(id));
+            const title = entry
+                ? happyMessagingChannelTitle(entry.channel, messaging.people, messaging.viewerId)
+                : "Messaging";
+            return (
+                <CreationTabbedPane label={title}>
+                    {store ? (
+                        <HappyMessagingView
+                            key={id}
+                            store={store}
+                            owner={messaging.owner}
+                            {...(active?.status === "connected"
+                                ? {}
+                                : { unavailable: "This server is offline." })}
+                        />
+                    ) : (
+                        <EmptyState
+                            title="Messaging unavailable"
+                            description="This server does not offer messaging."
+                            icon="chat"
+                        />
+                    )}
+                </CreationTabbedPane>
+            );
+        }
         // The workbench belongs to no machine and needs no connection: it renders the
         // component pages themselves, so it is independent of every Happy Agent.
         if (props.blueprintOpen)
@@ -5456,6 +5547,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                         props.groupId,
                                         props.chatId,
                                         props.surfaceId,
+                                        props.messagingChannelId,
                                         props.artifactId,
                                         props.pipelineId,
                                         props.pipelineRunId,
@@ -5541,6 +5633,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             ) : null}
                             {/* Making a Surface is the sidebar's, so it belongs to the window
                 like the dialogs above, on whatever route is showing. */}
+                            {active && messaging.dialog ? (
+                                <HappyMessagingDialogs
+                                    store={messagingStore}
+                                    snapshot={messaging}
+                                    onOpen={messagingChannelOpen}
+                                />
+                            ) : null}
                             {active && surfaceCatalog.create.phase === "open" ? (
                                 <HappyAgentSurfaceCreateDialog
                                     kind={surfaceCatalog.create.kind}
@@ -5608,6 +5707,8 @@ interface HappyAgentPaletteSubject {
     workspace?: HappyAgentWorkspaceStore;
     /** The machine's Surfaces, which a typed query searches by name and by open todo. */
     surfaceCatalog?: HappyAgentSurfaceCatalogStore;
+    messaging?: HappyMessagingSnapshot;
+    onMessagingChannelOpen?(channelId: HappyMessagingChannelId): void;
     /**
      * The palette's own reading of the machine's artifacts. It reads only while
      * the palette is open, so a closed palette costs the connection nothing.
@@ -5863,6 +5964,7 @@ function HappyAgentCommandPalette(
     const search = useSyncExternalStore(searchStore.subscribe, searchStore.get, searchStore.get);
     const results = commandPaletteResults({
         ...paletteContext(props, props.facts),
+        ...(props.messaging ? { messaging: props.messaging } : {}),
         // An answer to another query is no answer to this one.
         ...(search.status === "ready" && search.query === palette.query.trim()
             ? { remote: search.hits }
@@ -6240,6 +6342,9 @@ function paletteCommandRun(
             return;
         case "sidebarHiddenUpdate":
             props.sidebarVisibility.sidebarHiddenUpdate(command.hidden);
+            return;
+        case "messagingChannelOpen":
+            props.onMessagingChannelOpen?.(command.channelId);
             return;
         case "surfaceOpen":
             props.onSurfaceOpen?.(command.happyAgentId, command.surfaceId);
@@ -6730,19 +6835,6 @@ function HappyAgentSurfaceContent(props: {
         />
     );
     const page = () => {
-        if (surface.type.kind === "chat")
-            return (
-                <HappyAgentMessagesSurface
-                    {...(chat ? { chat } : {})}
-                    viewers={viewers}
-                    focusOnType={!conversationShown}
-                    store={props.surfaces.messages(surface.id)}
-                    surface={view}
-                    {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
-                    {...(catalog.viewer ? { viewer: catalog.viewer } : {})}
-                    width={width}
-                />
-            );
         if (surface.type.kind === "vault")
             return (
                 <HappyAgentVaultSurface
@@ -7103,43 +7195,6 @@ function HappyAgentVaultSurface(props: {
             surface={props.surface}
             thumbnailOf={store.thumbnailOf}
             vault={vault}
-        />
-    );
-}
-
-/** A chat Surface, read from its own store for as long as it is on screen. */
-function HappyAgentMessagesSurface(props: {
-    /** Who else is looking at it, for its header. */
-    viewers?: ReactNode;
-    store: HappyAgentSurfaceMessagesStore;
-    surface: HappyAgentSurfaceView;
-    viewer?: { readonly userId: string | null };
-    unavailable?: string;
-    chat?: HappyAgentSurfaceChatToggle;
-    width: HappyAgentSurfaceWidthToggle;
-    focusOnType: boolean;
-}) {
-    const store = props.store;
-    const messages = useSyncExternalStore(store.subscribe, store.get, store.get);
-    return (
-        <HappyAgentMessagesSurfacePage
-            viewers={props.viewers}
-            {...(props.chat ? { chat: props.chat } : {})}
-            focusOnType={props.focusOnType}
-            messages={messages}
-            onDraftChange={store.draftUpdate}
-            onDraftSubmit={store.draftSubmit}
-            onFailureDismiss={store.failureDismiss}
-            onMessageDelete={store.messageDelete}
-            onMessageEditCancel={store.messageEditCancel}
-            onMessageEditCommit={store.messageEditCommit}
-            onMessageEditStart={store.messageEditStart}
-            onMessageEditTextChange={store.messageEditTextUpdate}
-            onOlderLoad={store.olderLoad}
-            surface={props.surface}
-            {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
-            {...(props.viewer ? { viewer: props.viewer } : {})}
-            width={props.width}
         />
     );
 }

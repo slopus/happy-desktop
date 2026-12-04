@@ -206,6 +206,16 @@ import {
 } from "./happyAgentMembersStore.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import {
+    happyMessagingChannelStoreCreate,
+    type HappyMessagingChannelStore,
+} from "../messaging/messagingChannelStore.js";
+import {
+    happyMessagingStoreCreate,
+    type HappyMessagingStore,
+    type HappyMessagingStoreWriter,
+} from "../messaging/messagingStore.js";
+import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
+import {
     happyAgentUserProfileStoreCreate,
     type HappyAgentUserProfileStore,
 } from "./happyAgentUserProfileStore.js";
@@ -420,6 +430,16 @@ export interface HappyAgentWorkspaceClient {
      * invites. Undefined anywhere but a Happy Cloud server.
      */
     members(): HappyAgentMembersStore | undefined;
+    /**
+     * Happy Messaging: the reader's channels and direct messages on a Happy
+     * Cloud server, for the sidebar. Undefined anywhere but Happy Cloud.
+     */
+    messaging(): HappyMessagingStore | undefined;
+    /**
+     * One channel or direct message, materialized per channel on first access
+     * and kept; undefined anywhere but Happy Cloud.
+     */
+    messagingChannel(channelId: HappyMessagingChannelId): HappyMessagingChannelStore | undefined;
     /**
      * One member's profile on Happy Cloud: who they are, what they used, and
      * their latest tasks. Materialized per member on first access and kept;
@@ -971,6 +991,16 @@ export function happyAgentWorkspaceClientCreate(
     let previewsStore: HappyAgentPreviewsStore | undefined;
     let dailyUsageStore: HappyAgentDailyUsageStore | undefined;
     let membersStore: HappyAgentMembersStore | undefined;
+    let messaging:
+        | { readonly store: HappyMessagingStore; readonly writer: HappyMessagingStoreWriter }
+        | undefined;
+    const messagingOf = (request: HappyCloudRequest) =>
+        (messaging ??= happyMessagingStoreCreate({
+            request,
+            sync: deps.connection.sync,
+            team: () => deps.connection.team(),
+        }));
+    const messagingChannelStores = new Map<HappyMessagingChannelId, HappyMessagingChannelStore>();
     const userProfileStores = new Map<string, HappyAgentUserProfileStore>();
     const checkoutStores = new Map<string, HappyAgentCheckoutsStore>();
     /** The last tree asked for, by its task's agent. */
@@ -1663,6 +1693,28 @@ export function happyAgentWorkspaceClientCreate(
             });
             return membersStore;
         },
+        messaging() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            return request ? messagingOf(request).store : undefined;
+        },
+        messagingChannel(channelId) {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            let store = messagingChannelStores.get(channelId);
+            if (!store) {
+                store = happyMessagingChannelStoreCreate({
+                    channelId,
+                    request,
+                    sync: deps.connection.sync,
+                    team: () => deps.connection.team(),
+                    list: messagingOf(request).writer,
+                });
+                messagingChannelStores.set(channelId, store);
+            }
+            return store;
+        },
         userProfile(userId) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -1972,6 +2024,10 @@ export function happyAgentWorkspaceClientCreate(
             dailyUsageStore = undefined;
             membersStore?.[Symbol.dispose]();
             membersStore = undefined;
+            messaging?.store[Symbol.dispose]();
+            messaging = undefined;
+            for (const store of messagingChannelStores.values()) store[Symbol.dispose]();
+            messagingChannelStores.clear();
             for (const store of userProfileStores.values()) store[Symbol.dispose]();
             userProfileStores.clear();
             for (const store of checkoutStores.values()) store[Symbol.dispose]();

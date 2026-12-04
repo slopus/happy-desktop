@@ -192,6 +192,8 @@ export interface HappyAgentSession {
     ) => import("happy-desktop-state").PipelineNodeLogStore | undefined;
     /** Everyone on the team, which names the people and agents pipelines credit. */
     readonly team: () => import("happy-desktop-state").HappyAgentTeamRoster;
+    readonly messaging: HappyAgentWorkspaceClient["messaging"];
+    readonly messagingChannel: HappyAgentWorkspaceClient["messagingChannel"];
     readonly payments: () => import("happy-desktop-state").HappyAgentPaymentsStore | undefined;
     readonly onboardingSettings: () =>
         | import("happy-desktop-state").HappyAgentOnboardingSettingsStore
@@ -833,6 +835,8 @@ export function happyAgentConnectionOpen(input: {
                     genUiActionResults: () => client.genUiActionResults(),
                     dailyUsage: () => client.dailyUsage(),
                     members: () => client.members(),
+                    messaging: () => client.messaging(),
+                    messagingChannel: (channelId) => client.messagingChannel(channelId),
                     userProfile: (userId) => client.userProfile(userId),
                     checkouts: (agentId) => client.checkouts(agentId),
                     taskCheckouts: (agentIds) => client.taskCheckouts(agentIds),
