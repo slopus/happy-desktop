@@ -895,8 +895,6 @@ export interface AppHappyAgentSession {
     readonly secrets?: () => HappyAgentSecretsStore;
     /** Happy Cloud's typed secret catalog; undefined on a Happy Agent daemon. */
     readonly clusterSecrets?: () => HappyAgentClusterSecretsStore | undefined;
-    /** Settings › Memory, on a Happy Cloud server; absent or undefined elsewhere. */
-    readonly memoryGraph?: () => import("happy-desktop-state").HappyAgentMemoryStore | undefined;
     /**
      * What this Happy Agent's agents and people have published. A Happy Agent
      * that keeps none reports so through its catalog, and every surface that

@@ -1249,7 +1249,6 @@ export {
 export {
     HappyAgentInstructionsSettings,
     type HappyAgentInstructionDocument,
-    type HappyAgentInstructionLink,
     type HappyAgentInstructionsSettingsProps,
 } from "./pages/settings/HappyAgentInstructionsSettings";
 export {
@@ -1590,18 +1589,6 @@ export {
 export type { GenUiInlineHost } from "./pages/artifacts/ArtifactInlineContent";
 export { messageSettingsPageFromHref } from "./messageReferences";
 export { GenUiMessage, type GenUiMessageHost } from "./genUi/GenUiMessage";
-export {
-    HappyAgentMemorySettings,
-    type HappyAgentMemorySettingsProps,
-    type HappyAgentMemorySettingsSelection,
-} from "./pages/settings/HappyAgentMemorySettings";
-export {
-    MemoryGraphCanvas,
-    type MemoryGraphCanvasProps,
-    type MemoryGraphEdge,
-    type MemoryGraphNode,
-} from "./memoryGraph/MemoryGraphCanvas";
-export { memoryGraphLayoutCreate, type MemoryGraphLayout } from "./memoryGraph/memoryGraphLayout";
 export {
     GenUiRenderView,
     type GenUiActionHandler,

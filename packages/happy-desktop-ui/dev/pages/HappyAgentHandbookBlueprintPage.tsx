@@ -19,7 +19,6 @@ import {
     HappyAgentHandbookReviewSheet,
     type HappyAgentHandbookReviewEntry,
 } from "../../src/pages/handbook/HappyAgentHandbookReviewSheet";
-import { HappyAgentInstructionsSettings } from "../../src/pages/settings/HappyAgentInstructionsSettings";
 import { HappyAgentSettingsShell } from "../../src/pages/settings/HappyAgentSettingsShell";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 import { useDocumentAlone, useDocumentPair, type DocumentWindow } from "./documentFixtures";
@@ -646,42 +645,6 @@ function ApplyWhileEditing() {
     );
 }
 
-function SettingsLink() {
-    const [opened, setOpened] = useState(0);
-    return (
-        <HappyAgentInstructionsSettings
-            documents={[
-                {
-                    kind: "link",
-                    id: "agents",
-                    label: "AGENTS.md",
-                    description:
-                        "Given to every agent on this team, on top of the project's own AGENTS.md.",
-                    title: "Instructions are now the Handbook",
-                    message:
-                        opened === 0
-                            ? "The team's instructions are items in its handbook, written together and applied when they're ready."
-                            : `Opened the Handbook ${String(opened)} time${opened === 1 ? "" : "s"}.`,
-                    action: "Open Handbook",
-                    onOpen: () => setOpened(opened + 1),
-                },
-                {
-                    kind: "link",
-                    id: "security",
-                    label: "SECURITY.md",
-                    description:
-                        "Applied when this server's agents are reviewed for whether an action is allowed.",
-                    title: "Security rules live in the Handbook",
-                    message:
-                        "The Auto reviewer follows every handbook page marked “Security document”. Owners mark them and apply them there.",
-                    action: "Open Handbook",
-                    onOpen: () => setOpened(opened + 1),
-                },
-            ]}
-        />
-    );
-}
-
 /** A page Joy made for Kirill, never applied, with Joy's session in its history. */
 function AgentPage() {
     const window = useDocumentAlone(
@@ -1132,20 +1095,6 @@ export function HappyAgentHandbookBlueprintPage() {
                             label: "Handbook",
                             tone: "orange",
                         },
-                        {
-                            group: "Agents",
-                            icon: "doc",
-                            id: "instructions",
-                            label: "Instructions",
-                            tone: "purple",
-                        },
-                        {
-                            group: "Agents",
-                            icon: "spark",
-                            id: "memory",
-                            label: "Memory",
-                            tone: "teal",
-                        },
                     ]}
                     description="The team's shared pages and its agents' instructions"
                     onCategorySelect={noop}
@@ -1211,18 +1160,9 @@ export function HappyAgentHandbookBlueprintPage() {
             <SecurityPage />
             <ReadOnly />
             <Specimen
-                detail="On a server with a handbook, Settings › Instructions sends the team's instructions there, and on one with security pages its security policy too: SECURITY.md says the Auto reviewer follows the pages marked “Security document”."
-                label="Settings › Instructions"
-                number="07"
-            >
-                <div style={{ width: 720 }}>
-                    <SettingsLink />
-                </div>
-            </Specimen>
-            <Specimen
                 detail="The review sheet by itself, while it applies."
                 label="Review, applying"
-                number="08"
+                number="07"
             >
                 <HappyAgentHandbookReviewSheet {...REVIEW} applying />
             </Specimen>

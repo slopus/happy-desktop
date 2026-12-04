@@ -94,7 +94,6 @@ import {
     type HappyAgentCredentialImportSnapshot,
     happyAgentSecretsStoreNoop,
     happyAgentClusterSecretsStoreNoop,
-    happyAgentMemoryStoreNoop,
     happyAgentVoiceSettingsStoreNoop,
     happyAgentWindowStoreNoop,
     happyAgentAttentionConnection,
@@ -169,7 +168,6 @@ import { AppPermissionsSettings, appPermissionsHeading } from "./AppPermissionsS
 import { AppTeamsSettings, appTeamsHeading } from "./AppTeamsSettings";
 import { AppRepositoriesSettings } from "./AppRepositoriesSettings";
 import { AppClusterSecretSettings } from "./AppClusterSecretSettings";
-import { AppMemorySettings } from "./AppMemorySettings";
 import { AppHandbookSettings } from "./AppHandbookSettings";
 import { AppSystemMonitorSettings } from "./AppSystemMonitorSettings";
 import { HappyAgentPluginsSurface } from "./HappyAgentPluginsSurface";
@@ -212,11 +210,8 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     { group: "Server", icon: "book", id: "handbook", label: "Handbook", tone: "orange" },
     // The machine the Happy Agent runs on, live; offered where it serves a monitor.
     { group: "Server", icon: "pulse", id: "system-monitor", label: "System monitor", tone: "teal" },
-    // What agents on this machine are told, know, run on, and may use.
+    // What agents on this machine are told, run on, and may use.
     { group: "Agents", icon: "doc", id: "instructions", label: "Instructions", tone: "purple" },
-    // What the server's agents know, as a graph; offered only on Happy Cloud.
-    // Teal like Usage, the one colour Agents repeats, as far from it as fits.
-    { group: "Agents", icon: "spark", id: "memory", label: "Memory", tone: "teal" },
     { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
     // The computers agents run on, beside the models they run; Happy Cloud only.
     { group: "Agents", icon: "terminal", id: "compute", label: "Compute", tone: "blue" },
@@ -518,7 +513,6 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     repositories: "The code this server's agents work on",
     compute: "The computers agents run on",
     permissions: "The server's security zones and who may join each",
-    memory: "What this server's agents know, and how it connects",
     administration: "How this server is set up for everyone on it",
     danger: "Deleting this server for everyone",
     payments: "Credit, the card on file and what agents spend",
@@ -722,30 +716,22 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     );
     // Subscribing is what starts the read, so the instructions are asked for
     // only while this window is open, and only once however often it is.
-    // A server with a handbook keeps its team instructions there, so the
-    // AGENTS.md tab points at it and nothing reads the old document.
+    // Happy Cloud lists no Instructions, so nothing reads them there.
     const handbook = host?.session?.handbook?.();
     const handbookPresent = handbook !== undefined;
-    const instructionsStore = handbookPresent ? undefined : host?.session?.instructions;
+    const instructionsStore = happyCloud ? undefined : host?.session?.instructions;
     const instructions = useSyncExternalStore(
         instructionsStore?.subscribe ?? noSubscribe,
         instructionsStore?.get ?? instructionsUnavailable,
         instructionsStore?.get ?? instructionsUnavailable,
     );
-    // Likewise its security policy, once the server keeps it as the handbook's
-    // security pages. That follows the server's health, which the store reads
-    // as it is made; nothing here needs its list.
-    const securityPagesPresent = handbook?.get().securityPages === true;
-    const securityPolicyStore = securityPagesPresent ? undefined : host?.session?.securityPolicy;
+    // Likewise its security policy, the Instructions category's other document.
+    const securityPolicyStore = happyCloud ? undefined : host?.session?.securityPolicy;
     const securityPolicy = useSyncExternalStore(
         securityPolicyStore?.subscribe ?? noSubscribe,
         securityPolicyStore?.get ?? securityPolicyUnavailable,
         securityPolicyStore?.get ?? securityPolicyUnavailable,
     );
-    // Instructions is left out only where Happy Cloud has no routes for the documents.
-    const instructionsShown = !happyCloud || instructions.access !== "unserved";
-    const instructionsReadOnly = happyCloud && instructions.access === "read";
-    const securityPolicyReadOnly = happyCloud && securityPolicy.access === "read";
     const paymentsAbsent = !paymentsStore || (!payments.loading && !payments.available);
     // A link to Administration on a server that reports no onboarding gate the
     // team may set opens the default category, once the server has said so.
@@ -764,8 +750,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     // Plugins is listed only where the machine serves them.
     const pluginsStore = host?.session?.plugins?.();
     const adminAbsent = !membersStore || (!members.loading && !owner);
-    // Memory is a Happy Cloud server's; a server without its routes says so on the page.
-    const memoryStore = host?.session?.memoryGraph?.();
     // The system monitor is listed once the Happy Agent says it serves its
     // machine's telemetry, directly or through a System Monitor Surface.
     const surfaces = host?.session?.surfaces;
@@ -786,10 +770,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         !(props.section === "payments" && paymentsAbsent) &&
         !(props.section === "plugins" && pluginsStore === undefined) &&
         !(props.section === "teams" && host?.session?.cloudTeams?.() === undefined) &&
-        !(props.section === "memory" && memoryStore === undefined) &&
         !(props.section === "handbook" && !handbookPresent) &&
-        !(props.section === "system-monitor" && !systemMonitorShown) &&
-        !(props.section === "instructions" && happyCloud && instructions.access === "unserved")
+        !(props.section === "system-monitor" && !systemMonitorShown)
             ? props.section
             : HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY;
     const stateOpen = section === "debug";
@@ -802,14 +784,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const categories = HAPPY_AGENT_SETTINGS_CATEGORIES.filter(
         (category) =>
             happyAgentSettingsCategoryAvailable(category.id, happyCloud) &&
-            (category.id !== "instructions" || instructionsShown) &&
             (category.id !== "members" || membersStore !== undefined) &&
             (category.id !== "repositories" || repositoriesStore !== undefined) &&
             (category.id !== "compute" || computeStore !== undefined) &&
             (category.id !== "plugins" || pluginsStore !== undefined) &&
             (category.id !== "permissions" || zonesStore !== undefined) &&
             (category.id !== "teams" || teamsStore !== undefined) &&
-            (category.id !== "memory" || memoryStore !== undefined) &&
             (category.id !== "handbook" || handbookPresent) &&
             (category.id !== "system-monitor" || systemMonitorShown) &&
             (!ADMIN_CATEGORIES.has(category.id) || owner) &&
@@ -916,10 +896,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         clusterSecretsStore.get,
         clusterSecretsStore.get,
     );
-    // The graph is read, and followed live, only while Memory is on screen.
-    const memoryShown =
-        (section === "memory" ? memoryStore : undefined) ?? happyAgentMemoryStoreNoop;
-    const memory = useSyncExternalStore(memoryShown.subscribe, memoryShown.get, memoryShown.get);
     // The Providers category is the only thing that reads this, and subscribing
     // is what starts the work: the daemon's configuration is read, and re-read
     // every few seconds, only while that category is the one on screen.
@@ -1186,10 +1162,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const content = (
         <HappyAgentSettingsShell
             activeCategoryId={section}
-            // The memory graph is a canvas and the handbook a page tree beside its
-            // editor; each takes the lane rather than the column.
-            {...(section === "memory" ||
-            section === "handbook" ||
+            // The handbook is a page tree beside its editor; it takes the lane
+            // rather than the column.
+            {...(section === "handbook" ||
             section === "system-monitor" ||
             computerMonitorStore !== undefined
                 ? { body: "fill" as const }
@@ -1200,9 +1175,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     ? subpageHeading.description
                     : section === "secrets" && happyCloud
                       ? "Keys and credentials agents use without seeing them"
-                      : section === "instructions" && happyCloud
-                        ? "Agent guidance and permission review for this server"
-                        : CATEGORY_DESCRIPTIONS[section]
+                      : CATEGORY_DESCRIPTIONS[section]
             }
             onCategorySelect={props.onCategorySelect}
             onClose={props.onClose}
@@ -1610,96 +1583,60 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ) : section === "instructions" ? (
                 <HappyAgentInstructionsSettings
                     documents={[
-                        handbookPresent && host
-                            ? {
-                                  kind: "link",
-                                  id: "agents",
-                                  label: "AGENTS.md",
-                                  description:
-                                      "Given to every agent on this server, on top of the project's own AGENTS.md.",
-                                  title: "Server instructions live in the Handbook",
-                                  message:
-                                      "Edit them together there, and apply a revision when it is ready for agents.",
-                                  action: "Open Handbook",
-                                  onOpen: () => props.onCategorySelect("handbook"),
-                              }
-                            : {
-                                  bytes: instructions.bytes,
-                                  description: happyCloud
-                                      ? `Given to every agent on this server, on top of the project's own AGENTS.md. ${OWNERS_ONLY}`
-                                      : "Given to every agent this machine starts, on top of the project's own AGENTS.md.",
-                                  dirty: instructions.dirty,
-                                  error: documentError(instructionsStore, instructions),
-                                  id: "agents",
-                                  label: "AGENTS.md",
-                                  loading: documentLoading(instructionsStore, instructions),
-                                  maximumBytes: HAPPY_AGENT_INSTRUCTIONS_MAX_BYTES,
-                                  onRevert: () => instructionsStore?.revert(),
-                                  onSave: () => {
-                                      if (happyAgentOnline()) instructionsStore?.save();
-                                  },
-                                  onValueChange: (value) => instructionsStore?.draftUpdate(value),
-                                  path: happyCloud ? "Server AGENTS.md" : INSTRUCTIONS_PATH,
-                                  placeholder: instructionsReadOnly
-                                      ? "No server instructions yet."
-                                      : happyCloud
-                                        ? "Anything every agent on this server should know…"
-                                        : "Anything every agent on this machine should know…",
-                                  readOnly: instructionsReadOnly,
-                                  saveError: instructions.saveError?.message,
-                                  saving: instructions.saving,
-                                  value: instructions.draft,
-                                  ...(unavailable === undefined
-                                      ? {}
-                                      : {
-                                            saveDisabled: true,
-                                            saveDisabledReason: unavailable,
-                                        }),
-                              },
-                        securityPagesPresent
-                            ? {
-                                  kind: "link",
-                                  id: "security",
-                                  label: "SECURITY.md",
-                                  description:
-                                      "Applied when this server's agents are reviewed for whether an action is allowed.",
-                                  title: "Security rules live in the Handbook",
-                                  message:
-                                      "The Auto reviewer follows every handbook page marked “Security document”. Owners mark them and apply them there.",
-                                  action: "Open Handbook",
-                                  onOpen: () => props.onCategorySelect("handbook"),
-                              }
-                            : {
-                                  bytes: securityPolicy.bytes,
-                                  description: happyCloud
-                                      ? `Applied when this server's agents are reviewed for whether an action is allowed. ${OWNERS_ONLY}`
-                                      : "Applied when this machine reviews whether an agent action is allowed.",
-                                  dirty: securityPolicy.dirty,
-                                  error: documentError(securityPolicyStore, securityPolicy),
-                                  id: "security",
-                                  label: "SECURITY.md",
-                                  loading: documentLoading(securityPolicyStore, securityPolicy),
-                                  maximumBytes: HAPPY_AGENT_SECURITY_POLICY_MAX_BYTES,
-                                  onRevert: () => securityPolicyStore?.revert(),
-                                  onSave: () => {
-                                      if (happyAgentOnline()) securityPolicyStore?.save();
-                                  },
-                                  onValueChange: (value) => securityPolicyStore?.draftUpdate(value),
-                                  path: happyCloud ? "Server SECURITY.md" : SECURITY_POLICY_PATH,
-                                  placeholder: securityPolicyReadOnly
-                                      ? "No server security policy yet."
-                                      : "Rules for deciding which agent actions are allowed…",
-                                  readOnly: securityPolicyReadOnly,
-                                  saveError: securityPolicy.saveError?.message,
-                                  saving: securityPolicy.saving,
-                                  value: securityPolicy.draft,
-                                  ...(unavailable === undefined
-                                      ? {}
-                                      : {
-                                            saveDisabled: true,
-                                            saveDisabledReason: unavailable,
-                                        }),
-                              },
+                        {
+                            bytes: instructions.bytes,
+                            description:
+                                "Given to every agent this machine starts, on top of the project's own AGENTS.md.",
+                            dirty: instructions.dirty,
+                            error: documentError(instructionsStore, instructions),
+                            id: "agents",
+                            label: "AGENTS.md",
+                            loading: documentLoading(instructionsStore, instructions),
+                            maximumBytes: HAPPY_AGENT_INSTRUCTIONS_MAX_BYTES,
+                            onRevert: () => instructionsStore?.revert(),
+                            onSave: () => {
+                                if (happyAgentOnline()) instructionsStore?.save();
+                            },
+                            onValueChange: (value) => instructionsStore?.draftUpdate(value),
+                            path: INSTRUCTIONS_PATH,
+                            placeholder: "Anything every agent on this machine should know…",
+                            saveError: instructions.saveError?.message,
+                            saving: instructions.saving,
+                            value: instructions.draft,
+                            ...(unavailable === undefined
+                                ? {}
+                                : {
+                                      saveDisabled: true,
+                                      saveDisabledReason: unavailable,
+                                  }),
+                        },
+                        {
+                            bytes: securityPolicy.bytes,
+                            description:
+                                "Applied when this machine reviews whether an agent action is allowed.",
+                            dirty: securityPolicy.dirty,
+                            error: documentError(securityPolicyStore, securityPolicy),
+                            id: "security",
+                            label: "SECURITY.md",
+                            loading: documentLoading(securityPolicyStore, securityPolicy),
+                            maximumBytes: HAPPY_AGENT_SECURITY_POLICY_MAX_BYTES,
+                            onRevert: () => securityPolicyStore?.revert(),
+                            onSave: () => {
+                                if (happyAgentOnline()) securityPolicyStore?.save();
+                            },
+                            onValueChange: (value) => securityPolicyStore?.draftUpdate(value),
+                            path: SECURITY_POLICY_PATH,
+                            placeholder: "Rules for deciding which agent actions are allowed…",
+                            saveError: securityPolicy.saveError?.message,
+                            saving: securityPolicy.saving,
+                            value: securityPolicy.draft,
+                            ...(unavailable === undefined
+                                ? {}
+                                : {
+                                      saveDisabled: true,
+                                      saveDisabledReason: unavailable,
+                                  }),
+                        },
                     ]}
                 />
             ) : section === "providers" ? (
@@ -2074,13 +2011,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 />
             ) : section === "system-monitor" && surfaces ? (
                 <AppSystemMonitorSettings store={surfaces.machineMonitor()} />
-            ) : section === "memory" ? (
-                <AppMemorySettings
-                    linkOpen={props.externalLinkOpen ?? openExternalLink}
-                    snapshot={memory}
-                    store={memoryShown}
-                    {...(unavailable === undefined ? {} : { unavailable })}
-                />
             ) : section === "secrets" && happyCloud ? (
                 <AppClusterSecretSettings
                     clock={sessionClock}
@@ -2376,8 +2306,6 @@ function stateReplacer(_key: string, value: unknown): unknown {
  * itself and is shown rather than asked for, so it is plain what a save changes.
  */
 const INSTRUCTIONS_PATH = "~/Happy/Config/AGENTS.md";
-/** Happy Cloud lets only owners change its global documents, and no agent. */
-const OWNERS_ONLY = "Only owners can change this. Agents can't.";
 const SECURITY_POLICY_PATH = "~/Happy/Config/SECURITY.md";
 
 const noSubscribe = () => () => undefined;

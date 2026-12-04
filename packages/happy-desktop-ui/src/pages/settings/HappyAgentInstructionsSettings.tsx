@@ -8,7 +8,6 @@ import { Tabs } from "../../Tabs";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 export type HappyAgentInstructionDocument = {
-    kind?: "document";
     /** Stable identity for switching between the peer global documents. */
     id: string;
     label: string;
@@ -32,8 +31,6 @@ export type HappyAgentInstructionDocument = {
     /** Why the local draft cannot currently be persisted. */
     saveDisabled?: boolean;
     saveDisabledReason?: string;
-    /** The reader may read the document but not change it. */
-    readOnly?: boolean;
     /** Bytes the draft occupies, and the most the machine will keep. */
     bytes: number;
     maximumBytes: number;
@@ -42,25 +39,8 @@ export type HappyAgentInstructionDocument = {
     onRevert: () => void;
 };
 
-/**
- * A tab whose document lives somewhere else now, such as a team's
- * instructions on a server with a handbook: it says where, and goes there.
- */
-export type HappyAgentInstructionLink = {
-    kind: "link";
-    id: string;
-    label: string;
-    /** What the tab's section says it controls. */
-    description: string;
-    title: string;
-    message: string;
-    /** Names where it goes, such as "Open Handbook". */
-    action: string;
-    onOpen: () => void;
-};
-
 export type HappyAgentInstructionsSettingsProps = {
-    documents: readonly (HappyAgentInstructionDocument | HappyAgentInstructionLink)[];
+    documents: readonly HappyAgentInstructionDocument[];
 };
 
 /**
@@ -86,24 +66,6 @@ export function HappyAgentInstructionsSettings(props: HappyAgentInstructionsSett
             tabs={props.documents.map(({ id, label }) => ({ id, label }))}
         />
     );
-    if (active.kind === "link")
-        return (
-            <HappyAgentSettingsSection
-                description={active.description}
-                rows="cards"
-                title="Global files"
-            >
-                {tabs}
-                <Banner
-                    action={{ label: active.action, onClick: active.onOpen }}
-                    icon="book"
-                    title={active.title}
-                    tone="info"
-                >
-                    {active.message}
-                </Banner>
-            </HappyAgentSettingsSection>
-        );
     const oversize = active.bytes > active.maximumBytes;
     return (
         <HappyAgentSettingsSection
@@ -143,12 +105,11 @@ export function HappyAgentInstructionsSettings(props: HappyAgentInstructionsSett
                         onValueChange={active.onValueChange}
                         path={active.path}
                         placeholder={active.placeholder}
-                        readOnly={active.readOnly}
                         rendered={<MarkdownDocument text={active.value} />}
                         saving={active.saving}
                         saveDisabled={active.saveDisabled}
                         status={
-                            (active.readOnly ? "Read only" : active.saveDisabledReason) ??
+                            active.saveDisabledReason ??
                             `${bytesLabel(active.bytes)} of ${bytesLabel(active.maximumBytes)}`
                         }
                         value={active.value}

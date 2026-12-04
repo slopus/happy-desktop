@@ -356,13 +356,6 @@ export function SystemMonitorPage() {
                             label: "System monitor",
                             tone: "teal",
                         },
-                        {
-                            group: "Agents",
-                            icon: "doc",
-                            id: "instructions",
-                            label: "Instructions",
-                            tone: "purple",
-                        },
                     ]}
                     description="The machine this Happy Agent runs on, live"
                     onCategorySelect={() => undefined}
