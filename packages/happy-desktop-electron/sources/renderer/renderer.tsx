@@ -832,9 +832,10 @@ function DesktopRenderer(props: DesktopRendererProps) {
         // Where Happy runs, as the phones ask it: Local sets this computer up;
         // Happy Cloud signs in, and this computer is never set up to run a
         // Happy Agent. The start page stays behind the sheet until a team is
-        // connected, so Back lands on it again. Only a shell that cannot reach
-        // Happy Cloud at all (main offers it to development, Nightly and
-        // preview builds) goes without the toggle.
+        // connected, so Back lands on it again. Every desktop shell reaches
+        // Happy Cloud; only a renderer without that bridge (the browser
+        // renderer, or this renderer on a shell from before every build
+        // offered Happy Cloud) goes without the toggle.
         return (
             <WelcomeScreen
                 appearance={appearance.mode}
@@ -1751,13 +1752,13 @@ if (mediaPreviewBridge) {
         const livePerformance = desktopBridge.debugMetricsEnabled
             ? desktopMetricsStoreCreate()
             : undefined;
-        // The console mark exists only in builds that are not production. The
-        // shell already says which those are: a development checkout has a
-        // build identity, and Nightly and previews are the builds it lets
-        // reach Happy Cloud. Created, it still observes nothing until the
-        // reader turns it on in Settings → Dev tools.
+        // The console mark exists only in builds that are not production: a
+        // development checkout has a build identity, and Nightly and previews
+        // are built as a `-preview.N` version. Created, it still observes
+        // nothing until the reader turns it on in Settings → Dev tools.
         const consoleWatch =
-            desktopBridge.buildIdentity !== undefined || desktopBridge.happyCloud !== undefined
+            desktopBridge.buildIdentity !== undefined ||
+            !/^\d+\.\d+\.\d+$/u.test(__HAPPY_RENDERER_VERSION__)
                 ? desktopConsoleWatchCreate()
                 : undefined;
         const profiler = desktopProfilerStoreCreate(desktopBridge);
