@@ -269,8 +269,24 @@ export function desktopCloudConnectStoreCreate(input: {
             });
         }
     };
-    /** Where create goes back to, and where a first look lands: the account's servers. */
-    const home = (): CloudConnectView => serversView();
+    /** The create step, its server's picture picked afresh. */
+    const createView = (): CloudConnectView => {
+        picture?.pictureClear();
+        return {
+            kind: "create",
+            name: "",
+            // Picked once here, so typing the name never changes it.
+            placeholderSeed: crypto.randomUUID(),
+            availability: "idle",
+            back: servers.length > 0,
+        };
+    };
+    /**
+     * Where a first look lands and create goes back to: the account's servers,
+     * or, for an account on none, straight to creating its first. There is no
+     * empty list; Back from that create step leaves the screen.
+     */
+    const home = (): CloudConnectView => (servers.length === 0 ? createView() : serversView());
 
     const list = async (asked: number): Promise<"signInRequired" | "done"> => {
         const answer = await cloud.serversList();
@@ -696,15 +712,7 @@ export function desktopCloudConnectStoreCreate(input: {
         },
         createOpen() {
             if (view?.kind !== "servers") return;
-            picture?.pictureClear();
-            set({
-                kind: "create",
-                name: "",
-                // Picked once here, so typing the name never changes it.
-                placeholderSeed: crypto.randomUUID(),
-                availability: "idle",
-                back: servers.length > 0,
-            });
+            set(createView());
         },
         back() {
             // Leaving the browser sign-in, the email step, or a failure lands
@@ -756,7 +764,15 @@ export function desktopCloudConnectStoreCreate(input: {
             }
             if (view?.kind !== "create" || view.busy) return;
             if (availabilityTimer) clearTimeout(availabilityTimer);
-            set(home());
+            // An account's first server has no list behind it: Back leaves
+            // for wherever the screen was opened, still signed in.
+            if (!view.back) {
+                generation += 1;
+                picture?.pictureClear();
+                set(undefined);
+                return;
+            }
+            set(serversView());
         },
         createNameUpdate(raw) {
             if (view?.kind !== "create" || view.busy) return;

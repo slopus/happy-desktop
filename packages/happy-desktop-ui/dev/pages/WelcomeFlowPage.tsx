@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { CloudConnectScreen } from "../../src/CloudConnectScreen";
+import { CloudConnectScreen, type CloudConnectView } from "../../src/CloudConnectScreen";
+import type { CloudOnboardingStep } from "../../src/CloudOnboardingScreen";
 import { OnboardingMore } from "../../src/OnboardingHelp";
 import { ThemeScope } from "../../src/ThemeScope";
 import type { WelcomeSlide } from "../../src/WelcomeDeck";
@@ -80,7 +81,30 @@ function welcome(appearance: "dark" | "light", initial: "local" | "cloud") {
  * The sheet is fixed to the window; a transform makes the specimen its window,
  * as the Cloud connect page does.
  */
-function cloudSignIn(appearance: "dark" | "light") {
+/** The steps a new server's setup asks, the create step first, as the app lists them. */
+const createSteps: readonly CloudOnboardingStep[] = [
+    { id: "server", label: "Create your server", done: false },
+    ...["Profile", "AI", "Tools", "Computer", "Team", "Phone"].map((label) => ({
+        id: label.toLowerCase(),
+        label,
+        done: false,
+    })),
+];
+
+/** Signed in to an account on no server yet: straight on to creating its first. */
+const firstServer: CloudConnectView = {
+    availability: "idle",
+    back: false,
+    kind: "create",
+    name: "",
+    placeholderSeed: "0193f2a4-7c1e-7d3b-9a52-3e8f1c6b2d40",
+    start: true,
+};
+
+function cloudSignIn(
+    appearance: "dark" | "light",
+    view: CloudConnectView = { emailSignIn: true, kind: "welcome", start: true },
+) {
     return (
         <div
             style={{
@@ -117,7 +141,18 @@ function cloudSignIn(appearance: "dark" | "light") {
                 onTestLoginChange={noop}
                 onTestPasswordChange={noop}
                 onTestSignIn={noop}
-                view={{ emailSignIn: true, kind: "welcome", start: true }}
+                view={view}
+                {...(view.kind === "create"
+                    ? {
+                          createSteps,
+                          picture: {
+                              onChoose: noop,
+                              onCropCancel: noop,
+                              onCropConfirm: noop,
+                              opening: false,
+                          },
+                      }
+                    : {})}
             />
         </div>
     );
@@ -164,6 +199,18 @@ const screens: readonly {
         id: "cloud-sign-in-dark",
         label: "Happy Cloud · sign in, from the welcome",
         render: () => cloudSignIn("dark"),
+    },
+    {
+        appearance: "light",
+        id: "cloud-first-server-light",
+        label: "Happy Cloud · signed in, no server yet: create the first",
+        render: () => cloudSignIn("light", firstServer),
+    },
+    {
+        appearance: "dark",
+        id: "cloud-first-server-dark",
+        label: "Happy Cloud · signed in, no server yet: create the first",
+        render: () => cloudSignIn("dark", firstServer),
     },
 ];
 

@@ -136,7 +136,10 @@ export type CloudConnectView = (
            */
           readonly placeholderSeed: string;
           readonly availability: CloudConnectAvailability;
-          /** The account already has servers; otherwise this is its first. Back lists them either way. */
+          /**
+           * The account already has servers, and Back lists them. Otherwise this
+           * is its first, opened straight after signing in, and Back leaves.
+           */
           readonly back: boolean;
           readonly busy?: boolean;
           readonly error?: string;
@@ -188,7 +191,8 @@ export interface CloudConnectScreenProps {
     onServersContinue(): void;
     onCreateOpen(): void;
     /**
-     * From create back to the servers; from the servers, as "Use another
+     * From create back to the servers (create for an account's first server
+     * has none behind it: its Back leaves, as the close button does); from the servers, as "Use another
      * account", back to the welcome, signed out; from the code back to the
      * email; and from the email, signing in or a failure back to the welcome.
      */
@@ -737,12 +741,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                               },
                                           }
                                         : {})}
-                                    copy={
-                                        view.servers.status === "ready" &&
-                                        view.servers.servers.length === 0
-                                            ? "Your account isn’t on a server yet. Create your own."
-                                            : "Open a server, join one your account is on, or create your own."
-                                    }
+                                    // An account on no server never lands here: it
+                                    // goes straight to creating its first.
+                                    copy="Open a server, join one your account is on, or create your own."
                                     placement="centered"
                                     {...(view.servers.status === "loading"
                                         ? { status: { busy: true, label: "Loading your servers…" } }
@@ -876,6 +877,8 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                 availabilityHint(view.availability, view.name);
                             // Step 0 of the server's setup, in its frame: its
                             // bar, Back in the corner, and no way to skip it.
+                            // An account's first server has no list behind it,
+                            // so Back leaves for wherever the screen was opened.
                             return (
                                 <SetupPage
                                     {...frame}
@@ -885,7 +888,15 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         label: "Create",
                                         onSelect: props.onCreate,
                                     }}
-                                    back={back(view.busy)}
+                                    back={
+                                        view.back
+                                            ? back(view.busy)
+                                            : {
+                                                  label: "Back",
+                                                  onSelect: dismiss,
+                                                  ...(view.busy ? { disabled: true } : {}),
+                                              }
+                                    }
                                     // Its bar is drawn as the server's setup draws it.
                                     className="happy-cloud-connect happy-cloud-onboarding"
                                     {...(picture

@@ -44,8 +44,14 @@ async function welcomeOpen(store: ReturnType<typeof desktopCloudConnectStoreCrea
     await vi.waitFor(() => expect(store.get()?.kind).toBe("welcome"));
 }
 
-/** The account's servers, none yet: where signing in lands. */
-const NO_SERVERS = { kind: "servers", servers: { status: "ready", servers: [] }, joins: new Map() };
+/** An account on no server yet: signing in lands on creating its first. */
+const FIRST_SERVER = {
+    kind: "create",
+    name: "",
+    placeholderSeed: expect.any(String),
+    availability: "idle",
+    back: false,
+};
 
 async function storeCreate(cloud: DesktopHappyCloud) {
     let clock = 0;
@@ -82,7 +88,7 @@ it("reveals test sign-in only after ten presses within four seconds", async () =
     expect(store.get()).toEqual({ kind: "welcome", testSignIn: { login: "", password: "" } });
 });
 
-it("sends the password once, keeps none of it, and lists the servers", async () => {
+it("sends the password once, keeps none of it, and goes on to create the first server", async () => {
     const cloud = cloudCreate(async () => ({ ok: true, value: undefined }));
     const { store, press } = await storeCreate(cloud);
     press(10, 10);
@@ -91,7 +97,7 @@ it("sends the password once, keeps none of it, and lists the servers", async () 
     store.testSignIn();
     expect(cloud.passwordSignIn).toHaveBeenCalledWith("qa-desktop", "hunter2");
     expect(JSON.stringify(store.get())).not.toContain("hunter2");
-    await vi.waitFor(() => expect(store.get()).toEqual(NO_SERVERS));
+    await vi.waitFor(() => expect(store.get()).toEqual(FIRST_SERVER));
 });
 
 it("says why a test sign-in was refused, with the password cleared", async () => {
@@ -166,7 +172,7 @@ it("offers email sign-in only where the shell has it", async () => {
     expect(store.get()).toEqual({ kind: "email", email: "" });
 });
 
-it("sends a code, signs in with it, and lists the servers under that address", async () => {
+it("sends a code, signs in with it, and goes on to create an empty account's first server", async () => {
     vi.useFakeTimers();
     const cloud = emailCloudCreate(async () => ({ ok: true }));
     const store = await emailStoreCreate(cloud);
@@ -186,9 +192,7 @@ it("sends a code, signs in with it, and lists the servers under that address", a
     store.emailCodeUpdate(" 123456 ");
     store.emailCodeVerify();
     expect(cloud.emailCodeVerify).toHaveBeenCalledWith("steve@example.com", "123456");
-    await vi.waitFor(() =>
-        expect(store.get()).toEqual({ ...NO_SERVERS, account: { email: "steve@example.com" } }),
-    );
+    await vi.waitFor(() => expect(store.get()).toEqual(FIRST_SERVER));
 });
 
 it("offers Resend after a minute, and Change email keeps the address", async () => {
@@ -310,7 +314,7 @@ it("opens the start page's way in on the welcome, signs in the way chosen, and C
     expect(bridge.serverSignInCancel).toHaveBeenCalledWith("a1");
 });
 
-it("lands a signed-in account from the start page on its servers", async () => {
+it("lands a signed-in account from the start page on creating its first server", async () => {
     const cloud = cloudCreate(async () => ({ ok: true, value: undefined }));
     cloud.account.signedIn = true;
     const store = desktopCloudConnectStoreCreate({
@@ -319,5 +323,36 @@ it("lands a signed-in account from the start page on its servers", async () => {
         connect: async () => ({ ok: true }),
     });
     store.welcomeConnectOpen();
-    await vi.waitFor(() => expect(store.get()).toEqual({ ...NO_SERVERS, start: true }));
+    await vi.waitFor(() => expect(store.get()).toEqual({ ...FIRST_SERVER, start: true }));
+    // No empty list behind it: Back leaves the screen, still signed in.
+    store.back();
+    expect(store.get()).toBeUndefined();
+    expect(cloud.accountSignOut).not.toHaveBeenCalled();
+});
+
+it("lists an account's servers, and create goes back to them", async () => {
+    const cloud = cloudCreate(async () => ({ ok: true, value: undefined }));
+    cloud.account.signedIn = true;
+    const server = { id: "s1", name: "acme", displayName: "Acme", url: "https://acme.example" };
+    vi.mocked(cloud.serversList).mockResolvedValue({ ok: true, value: [server] });
+    const store = desktopCloudConnectStoreCreate({
+        cloud,
+        bridge: {},
+        connect: async () => ({ ok: true }),
+    });
+    store.connectOpen();
+    await vi.waitFor(() =>
+        expect(store.get()).toEqual({
+            kind: "servers",
+            servers: {
+                status: "ready",
+                servers: [{ id: "s1", name: "acme", displayName: "Acme" }],
+            },
+            joins: new Map(),
+        }),
+    );
+    store.createOpen();
+    expect(store.get()).toMatchObject({ kind: "create", back: true });
+    store.back();
+    expect(store.get()?.kind).toBe("servers");
 });
