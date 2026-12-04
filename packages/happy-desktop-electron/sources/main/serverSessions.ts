@@ -143,6 +143,13 @@ export interface ServerSessions extends HappyAgentRemoteAuthorization {
     directRestore(): void;
     /** Whether Happy Cloud sign-ins outlive a restart on this computer. */
     directKept(): boolean;
+    /**
+     * The computer woke. Timers do not run while it sleeps, but tokens expire
+     * by the server's clock: every sign-in whose refresh came due meanwhile is
+     * refreshed now, and one waiting out an unreachable server is asked again
+     * at once.
+     */
+    wake(): void;
     /** Every current access token and its bound address, by connection, for the isolated transport. */
     tokens(): Readonly<Record<string, ServerRemoteCredential>>;
     get(): readonly ServerSessionSnapshot[];
@@ -320,10 +327,12 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 if (closed || !restoring.has(stored.connectionId)) return;
                 if (error instanceof HappyAgentOAuthError && error.code === "network_error") {
                     const entry = restoring.get(stored.connectionId)!;
-                    entry.timer = setTimeout(
-                        () => restoreRun(stored, Math.min(delay * 2, REFRESH_RETRY_MAX_MS)),
-                        delay,
-                    );
+                    entry.timer = setTimeout(() => {
+                        // Only a waiting entry has a timer, so a wake never sends
+                        // the refresh token twice at once.
+                        delete entry.timer;
+                        restoreRun(stored, Math.min(delay * 2, REFRESH_RETRY_MAX_MS));
+                    }, delay);
                     entry.timer.unref?.();
                     return;
                 }
@@ -843,6 +852,31 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             publish();
         },
         directKept: () => direct?.vault?.available() === true,
+        wake() {
+            if (closed) return;
+            for (const [connectionId, session] of sessions) {
+                const expiresAt = session.credential.expiresAt;
+                // The account's pass is never refreshed; its own timer ends it.
+                if (connectionId === direct?.account.connectionId) {
+                    if (expiresAt !== null && expiresAt <= now())
+                        sessionEnd(connectionId, undefined);
+                    continue;
+                }
+                session.retryDelay = REFRESH_RETRY_MIN_MS;
+                if (
+                    expiresAt !== null &&
+                    session.issuedAt + (expiresAt - session.issuedAt) * REFRESH_AT_LIFETIME <= now()
+                )
+                    void refreshRun(connectionId, undefined);
+            }
+            for (const [connectionId, entry] of restoring) {
+                const stored = restoreKept.get(connectionId);
+                if (!entry.timer || !stored) continue;
+                clearTimeout(entry.timer);
+                delete entry.timer;
+                restoreRun(stored, REFRESH_RETRY_MIN_MS);
+            }
+        },
         get: () => snapshot,
         subscribe(listener) {
             listeners.add(listener);

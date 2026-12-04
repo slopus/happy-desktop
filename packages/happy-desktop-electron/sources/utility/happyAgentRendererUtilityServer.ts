@@ -310,7 +310,7 @@ export async function happyAgentRendererUtilityServerCreate(
         }
         const cloud = happyCloudConnectionOf(path);
         if (cloud !== undefined) {
-            happyCloudForward(request, response, url, remoteTokens[cloud]);
+            happyCloudForward(request, response, url, cloud, remote);
             return;
         }
         if (!daemon) {
