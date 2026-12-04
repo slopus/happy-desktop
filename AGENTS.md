@@ -54,7 +54,9 @@ draws what the agent and the person decided.
 
 Agents link to settings pages as `happy://settings/<id>`, from prompts and tool
 descriptions in happy-cluster (`crates/hc-agent/src/instructions/`,
-`crates/hc-agent/src/tools/`). Before renaming or removing an entry of
+`crates/hc-agent/src/tools/`); a link opens only a page that both
+`HAPPY_SETTINGS_PAGES` in `@slopus/happy-agent-client` and
+`HAPPY_AGENT_SETTINGS_CATEGORIES` list. Before renaming or removing an entry of
 `HAPPY_AGENT_SETTINGS_CATEGORIES` or a link parser in
 `happy-desktop-state/src/happyAgent/`, search happy-cluster for the link and
 update it there too.
