@@ -53,6 +53,7 @@ import type {
     HappyAgentWorkspaceStore,
 } from "happy-desktop-state";
 import {
+    CloudServerAccessScreen,
     EmptyState,
     SplashScreen,
     ViewErrorFallback,
@@ -232,6 +233,11 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
         context.happyAgents.get,
         context.happyAgents.get,
     );
+    const appearance = useSyncExternalStore(
+        context.appearance.subscribe,
+        context.appearance.get,
+        context.appearance.get,
+    );
     const entry = directory.happyAgents[0];
     // Sessions survive reconnects. Only the first connection gets a splash;
     // an already materialized workspace must keep its mounted UI and drafts.
@@ -246,10 +252,21 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
         signIn?.phase === "browser"
             ? context.happyAgents.happyAgentSignInCancel
             : context.happyAgents.happyAgentSignIn;
+    // A Happy Cloud server that is not letting its member in says why, in its
+    // place, whatever else it has: the sign-in holds, and the directory asks
+    // the server again until it lets them in.
+    const access = entry?.access;
     // A server that wants a sign-in before its first workspace has nothing to
     // show but the way in, so the window says that rather than waiting.
     const content =
-        entry && signInEmpty ? (
+        entry && access ? (
+            <CloudServerAccessScreen
+                access={access.state}
+                appearance={appearance.mode}
+                {...(context.cloudServersShow ? { onBack: context.cloudServersShow } : {})}
+                {...(context.externalLinkOpen ? { onExternalOpen: context.externalLinkOpen } : {})}
+            />
+        ) : entry && signInEmpty ? (
             <>
                 <WindowDragRegion />
                 <EmptyState
@@ -296,7 +313,7 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
                 note={entry?.message ?? `Connecting to ${entry?.label ?? "Happy Agent"}…`}
             />
         );
-    if (!setup || signInEmpty) return content;
+    if (!setup || signInEmpty || access) return content;
     return (
         <HappyAgentOnboardingBoundary
             store={setup.onboarding}

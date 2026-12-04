@@ -7,6 +7,8 @@ import {
     happyAgentOnboardingCovers,
     happyAgentUserError,
     happyCloudRequestCreate,
+    serverAccessAnswer,
+    serverAccessRefusalOf,
     serverAuthenticationOutcome,
     serverAuthFailure,
     type HappyAgentAvatarImage,
@@ -15,6 +17,8 @@ import {
     type HappyAgentConnectionsStore,
     type HappyAgentNodeIdentity,
     type HappyAgentNodeStore,
+    type ServerAccessAnswer,
+    type ServerAccessRefused,
     type ServerSessionsStore,
     type ServerSource,
 } from "happy-desktop-state";
@@ -182,6 +186,11 @@ export interface HappyAgentDirectoryEntry {
     readonly setup?: HappyAgentConnectionHandle["setup"];
     /** The server refused this window's sign-in; absent while it holds. */
     readonly signIn?: HappyAgentDirectorySignIn;
+    /**
+     * A Happy Cloud server that is not letting its member in, and whether it
+     * is being asked again. The sign-in holds; absent while it lets them in.
+     */
+    readonly access?: { readonly state: ServerAccessRefused };
     /** Why the picture chosen when this server was created was not kept; until dismissed. */
     readonly pictureFailure?: string;
 }
@@ -395,8 +404,21 @@ interface LocalHappyAgent {
     url?: string;
     /** Opens this remote's connection afresh, with nothing carried over. */
     reopen?: () => void;
+    /** A Happy Cloud server's `GET /v0/server/access`, through its connection. */
+    accessRead?: () => Promise<ServerAccessAnswer>;
+    /** Stops asking a refusing server again. */
+    accessFollowStop?: () => void;
     entry: HappyAgentDirectoryEntry;
 }
+
+/**
+ * The capability every client of this window's Happy Agent transport sends;
+ * the transport, not the window, holds each server's own token.
+ */
+const LOCAL_CAPABILITY = "happy-local-capability";
+
+/** How often a waitlisted server on screen is asked again. */
+const ACCESS_POLL_MS = 15_000;
 
 function projectsRead(
     session: HappyAgentSession,
@@ -659,9 +681,76 @@ export function happyAgentDirectoryStoreCreate(
         if (!entry) return false;
         return (
             entry.signIn !== undefined ||
+            entry.access !== undefined ||
             entry.session !== undefined ||
             (entry.setup !== undefined && happyAgentOnboardingCovers(entry.setup.onboarding.get()))
         );
+    };
+
+    /**
+     * Says a Happy Cloud server is not letting its member in, and follows it
+     * until it does: asked again every 15 s while it is the server on screen
+     * and the window is shown, and at once whenever the window comes back.
+     * The sign-in and everything the window holds stay; once the server lets
+     * them in, its connection is opened afresh.
+     */
+    const accessRefused = (remote: LocalHappyAgent, state: ServerAccessRefused): void => {
+        if (remote.entry.access?.state !== state) {
+            remote.entry = { ...remote.entry, access: { state } };
+            publish();
+        }
+        if (remote.accessFollowStop) return;
+        let asking = false;
+        const ask = (): void => {
+            const read = remote.accessRead;
+            if (asking || !read || !remote.entry.access) return;
+            asking = true;
+            void read()
+                .then((answer) => {
+                    if (!remote.entry.access || remotes.get(remote.entry.id) !== remote) return;
+                    if (answer === "waitlisted" || answer === "banned") {
+                        accessRefused(remote, answer);
+                        return;
+                    }
+                    // Nothing it could read (an outage, a sign-in to finish)
+                    // keeps the screen as it is until the next try.
+                    if (answer !== "active") return;
+                    accessAdmitted(remote);
+                })
+                .catch(() => undefined)
+                .finally(() => {
+                    asking = false;
+                });
+        };
+        const tick = (): void => {
+            if (
+                remote.entry.access?.state === "waitlisted" &&
+                snapshot.activeHappyAgentId === remote.entry.id &&
+                document.visibilityState === "visible"
+            )
+                ask();
+        };
+        const timer = setInterval(tick, ACCESS_POLL_MS);
+        window.addEventListener("focus", ask);
+        remote.accessFollowStop = () => {
+            clearInterval(timer);
+            window.removeEventListener("focus", ask);
+            remote.accessFollowStop = undefined;
+        };
+    };
+
+    /** The server lets its member in again: its screen goes and it connects afresh. */
+    const accessAdmitted = (remote: LocalHappyAgent): void => {
+        remote.accessFollowStop?.();
+        if (!remote.entry.access) return;
+        const { access: _access, ...entry } = remote.entry;
+        remote.entry = {
+            ...entry,
+            status: "connecting",
+            message: "Connecting to this Happy Agent.",
+        };
+        remote.reopen?.();
+        publish();
     };
 
     /**
@@ -843,6 +932,7 @@ export function happyAgentDirectoryStoreCreate(
     };
 
     const connectionClose = (happyAgent: LocalHappyAgent): void => {
+        happyAgent.accessFollowStop?.();
         happyAgent.signInAbort?.abort();
         happyAgent.signInAbort = undefined;
         happyAgent.connectionUnsubscribe?.();
@@ -899,7 +989,7 @@ export function happyAgentDirectoryStoreCreate(
             failed(new Error("The server has no connection yet."));
             return;
         }
-        void happyCloudRequestCreate({ endpoint: url, token: "happy-local-capability" })(
+        void happyCloudRequestCreate({ endpoint: url, token: LOCAL_CAPABILITY })(
             "PUT",
             "v0/node/avatar",
             new Blob([picture.data], { type: picture.contentType }),
@@ -953,9 +1043,31 @@ export function happyAgentDirectoryStoreCreate(
             happyAgent.entry.remoteId === undefined
                 ? undefined
                 : happyCloudServerNameOf(happyAgent.entry.remoteId);
+        const access = happyAgent.entry.access;
         connectionClose(happyAgent);
         happyAgent.reopen = () => connectionOpen(happyAgent, client, hostServicesUrl);
         happyAgent.url = happyAgentHttpUrl;
+        // Only a Happy Cloud server says whether it lets its members in. The
+        // transport adds the server's token, and refreshes a refused one once.
+        happyAgent.accessRead =
+            cloudName === undefined
+                ? undefined
+                : async () => {
+                      const response = await fetch(`${happyAgentHttpUrl}/v0/server/access`, {
+                          headers: {
+                              accept: "application/json",
+                              authorization: `Bearer ${LOCAL_CAPABILITY}`,
+                          },
+                          redirect: "manual",
+                      });
+                      return serverAccessAnswer(
+                          response.status,
+                          response.headers.get("content-type"),
+                          await response.text(),
+                      );
+                  };
+        // Opened again while the server refuses, it is still followed.
+        if (access) accessRefused(happyAgent, access.state);
         happyAgent.connection = happyAgentConnectionOpen({
             cloudHost: deps.cloudHostFor(happyAgent.entry.id),
             guidedMobileSetup: happyAgent.entry.id === LOCAL_HAPPY_AGENT_ID,
@@ -1032,6 +1144,14 @@ export function happyAgentDirectoryStoreCreate(
                     publish();
                 },
                 unavailable: (error) => {
+                    // A Happy Cloud server refusing for its state is never a
+                    // sign-out: its screen says so, and it is asked again.
+                    const refusal =
+                        cloudName === undefined ? undefined : serverAccessRefusalOf(error);
+                    if (refusal) {
+                        accessRefused(happyAgent, refusal);
+                        return;
+                    }
                     if (happyAgent.connection?.get() || happyAgent.entry.session) return;
                     // Only a remote is signed in to; the local daemon's
                     // capability is the shell's and never expires this way.
@@ -1112,6 +1232,12 @@ export function happyAgentDirectoryStoreCreate(
                         };
                         publish();
                         return;
+                    }
+                    // A session that loads is a server letting its member in.
+                    if (happyAgent.entry.access) {
+                        happyAgent.accessFollowStop?.();
+                        const { access: _access, ...admitted } = happyAgent.entry;
+                        happyAgent.entry = admitted;
                     }
                     const sessionChanged = happyAgent.entry.session !== session;
                     if (sessionChanged) {
@@ -1230,7 +1356,7 @@ export function happyAgentDirectoryStoreCreate(
                 const base = value.directHttpUrl.replace(/\/$/u, "");
                 rosterOpen(
                     happyAgentConnectionsDirectStoreCreate(),
-                    new HappyAgentClient({ endpoint: base, token: "happy-local-capability" }),
+                    new HappyAgentClient({ endpoint: base, token: LOCAL_CAPABILITY }),
                     base,
                 );
             }
@@ -1280,7 +1406,7 @@ export function happyAgentDirectoryStoreCreate(
         if (happyAgent.url !== base) {
             const client = new HappyAgentClient({
                 endpoint: base,
-                token: "happy-local-capability",
+                token: LOCAL_CAPABILITY,
             });
             connectionOpen(happyAgent, client, base);
             rosterOpen(
@@ -1545,12 +1671,28 @@ export function happyAgentDirectoryStoreCreate(
                                         ok: false,
                                         message: "Happy couldn't finish signing in to this server.",
                                     };
+                                // Signed in, the server says whether it lets
+                                // its member in. A waitlist or a ban is shown
+                                // in the server's place, still signed in; one
+                                // that cannot be read is left to the
+                                // connection, as an older server is let in.
+                                const answer = await remotes
+                                    .get(item.id)
+                                    ?.accessRead?.()
+                                    .catch(() => undefined);
+                                if (answer === "forbidden")
+                                    return {
+                                        ok: false,
+                                        message: "You’re not a member of this server.",
+                                    };
+                                const remote = remotes.get(item.id);
+                                if (remote && (answer === "waitlisted" || answer === "banned"))
+                                    accessRefused(remote, answer);
                                 // Whoever asked may have moved on while the
                                 // shell's word was awaited: the server is in
                                 // the list, and the screen is left as it is.
                                 if (wanted && !wanted()) return { ok: true, selected: false };
                                 roster?.connectionSelect(item.id);
-                                const remote = remotes.get(item.id);
                                 if (created?.picture && remote) {
                                     remote.picturePending = created.picture;
                                     pictureFollow(remote);

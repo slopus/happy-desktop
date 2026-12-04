@@ -704,10 +704,20 @@ export interface AppHappyAgentEntry {
      * again has got to. Absent while the sign-in holds.
      */
     readonly signIn?: AppHappyAgentSignIn;
+    /**
+     * A Happy Cloud server that is not letting its member in: on its waitlist,
+     * or suspended. The sign-in holds; absent while the server lets them in.
+     */
+    readonly access?: AppHappyAgentAccess;
     /** The live stores for this Happy Agent, present once its connection is up. */
     readonly session?: AppHappyAgentSession;
     /** Authenticated setup is available before protected product stores load. */
     readonly setup?: AppHappyAgentSetup;
+}
+
+/** Why a Happy Cloud server is not letting its member in. */
+export interface AppHappyAgentAccess {
+    readonly state: "waitlisted" | "banned";
 }
 
 /** Where signing in again to one server stands. */
@@ -3409,14 +3419,16 @@ function happyAgentProjectsSection(
                                 icon: "plus" as const,
                                 title: "No projects yet",
                             }
-                          : happyAgent.signIn
-                            ? happyAgentSignInEmpty(happyAgent.signIn)
-                            : {
-                                  description: happyAgentEmptyDescription(happyAgent),
-                                  icon: "link" as const,
-                                  title: happyAgentStatusLabel(happyAgent),
-                                  actionLabel: "Open settings",
-                              },
+                          : happyAgent.access
+                            ? happyAgentAccessEmpty(happyAgent.access)
+                            : happyAgent.signIn
+                              ? happyAgentSignInEmpty(happyAgent.signIn)
+                              : {
+                                    description: happyAgentEmptyDescription(happyAgent),
+                                    icon: "link" as const,
+                                    title: happyAgentStatusLabel(happyAgent),
+                                    actionLabel: "Open settings",
+                                },
               }
             : {}),
     };
@@ -3516,6 +3528,26 @@ function happyAgentProjectsEmptyDescription(happyAgent: AppHappyAgentEntry): str
  * signing in, offered again after a failure; while the browser is already open
  * it is cancelling that sign-in instead.
  */
+/** What an empty list says for a Happy Cloud server that is not letting its member in. */
+function happyAgentAccessEmpty(access: AppHappyAgentAccess): {
+    readonly description: string;
+    readonly icon: "lock";
+    readonly title: string;
+} {
+    return access.state === "waitlisted"
+        ? {
+              description: "We’ll let you in as soon as there’s room. Check back soon.",
+              icon: "lock",
+              title: "You’re on the waitlist",
+          }
+        : {
+              description:
+                  "This Happy Cloud server has been suspended. Contact support if you think this is a mistake.",
+              icon: "lock",
+              title: "This server is unavailable",
+          };
+}
+
 export function happyAgentSignInEmpty(signIn: AppHappyAgentSignIn): {
     readonly actionLabel?: string;
     readonly description: string;

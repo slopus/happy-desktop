@@ -1,0 +1,39 @@
+/*
+ * C-374 CloudServerAccessScreen — a Happy Cloud server's waitlist or ban, in
+ * the server's place: one setup page on the onboarding sky, and the ⋯ in the
+ * top-right corner where the welcome and the Cloud sheet keep theirs (12px
+ * from the top, 16px from the right), above the page's drag lane.
+ */
+.happy-cloud-server-access {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+.happy-cloud-server-access > .happy-setup-page {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.happy-cloud-server-access__corner {
+    position: absolute;
+    z-index: 3;
+    top: 12px;
+    right: 16px;
+    display: flex;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+.happy-cloud-server-access__corner .happy-button {
+    border-radius: var(--happy-radius-pill);
+    color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
+}
+
+.happy-cloud-server-access__corner .happy-button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
+    color: var(--onboarding-foreground);
+}

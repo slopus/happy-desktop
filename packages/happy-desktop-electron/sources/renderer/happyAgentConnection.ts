@@ -1,5 +1,6 @@
 import { terminalDriverCreate, type AppHappyAgentSetup } from "happy-desktop-app";
 import {
+    serverAccessRefusalOf,
     connectHappyAgent,
     describeServerCompatibility,
     HappyAgentClient,
@@ -894,6 +895,10 @@ export function happyAgentConnectionOpen(input: {
                       : "Happy could not read this Happy Agent's model catalog.";
                 if (!starting) input.deps.unavailable?.(error);
                 input.deps.changed();
+                // A Happy Cloud server refusing for its state (a waitlist, a
+                // ban) is not asked every second: the directory asks it
+                // whether it lets its member in, and opens this afresh then.
+                if (serverAccessRefusalOf(error)) return;
                 retry = setTimeout(modelsLoad, RETRY_MS);
             },
         );
