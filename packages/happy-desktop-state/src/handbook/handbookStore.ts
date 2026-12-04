@@ -255,7 +255,6 @@ export function happyAgentHandbookStoreCreate(
         viewerId: null,
         edits: EDITS_NONE,
         historyOpen: false,
-        draftView: "diff",
     }));
     const listeners = new Set<() => void>();
     let disposed = false;
@@ -1107,10 +1106,6 @@ export function happyAgentHandbookStoreCreate(
         },
         historyToggle() {
             if (!disposed) store.setState({ historyOpen: !store.getState().historyOpen }, false);
-        },
-        draftViewUpdate(view) {
-            if (!disposed && store.getState().draftView !== view)
-                store.setState({ draftView: view }, false);
         },
         reviewOpen(itemIds) {
             const state = store.getState();

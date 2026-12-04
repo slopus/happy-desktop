@@ -98,7 +98,7 @@ export interface HappyAgentHandbookEditorProps {
     /**
      * How the body shows an unapplied draft: `diff`, the change from what
      * agents follow to the draft, inline; or `plain`, the draft alone, to
-     * write in. A page with unapplied edits opens on its diff.
+     * write in. Absent, the editor shows; the owner decides when the diff stands in.
      */
     readonly view?: HappyAgentHandbookEditorView;
     readonly onViewChange?: (view: HappyAgentHandbookEditorView) => void;
@@ -138,7 +138,7 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
     const content = props.content;
     // The draft's diff stands in for the editor while it is asked for.
     const diff =
-        props.pending && (props.view ?? "diff") === "diff" && props.comparison !== undefined
+        props.pending && (props.view ?? "plain") === "diff" && props.comparison !== undefined
             ? props.comparison
             : undefined;
     return (
@@ -344,7 +344,7 @@ export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorP
                         { value: "plain", label: "Plain" },
                     ]}
                     size="small"
-                    value={props.view ?? "diff"}
+                    value={props.view ?? "plain"}
                 />
             ) : null}
             <MenuButton

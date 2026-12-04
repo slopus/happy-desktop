@@ -60,6 +60,7 @@ const DRAFT_NONE: HappyAgentHandbookDraftStore = {
     subscribe: () => () => undefined,
     presenceUpdate: () => undefined,
     pointerPressUpdate: () => undefined,
+    viewUpdate: () => undefined,
     [Symbol.dispose]: () => undefined,
 };
 const HISTORY_NONE_SNAPSHOT: HappyAgentHandbookHistorySnapshot = {
@@ -277,10 +278,14 @@ export function HappyAgentHandbookSurface(props: {
             private: selected.private,
             content,
             historyOpen: snapshot.historyOpen,
-            view: snapshot.draftView,
-            onViewChange: handbook.draftViewUpdate,
-            ...(draft.status === "live" && draft.comparison !== undefined
-                ? { comparison: comparisonView(draft.comparison) }
+            ...(draft.status === "live"
+                ? {
+                      view: draft.view,
+                      onViewChange: draftStore.viewUpdate,
+                      ...(draft.comparison === undefined
+                          ? {}
+                          : { comparison: comparisonView(draft.comparison) }),
+                  }
                 : {}),
             onDescriptionChange: (value) => handbook.descriptionUpdate(itemId, value),
             onAlwaysInContextChange: (value) => handbook.alwaysInContextUpdate(itemId, value),

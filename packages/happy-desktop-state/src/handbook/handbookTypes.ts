@@ -335,11 +335,6 @@ export interface HappyAgentHandbookSnapshot {
     readonly edits: ReadonlyMap<HappyAgentHandbookItemId, HappyAgentHandbookMetadataEdit>;
     /** The history panel is open beside the editor. */
     readonly historyOpen: boolean;
-    /**
-     * How an open page with unapplied edits shows its draft: `diff`, the change
-     * from what agents follow, or `plain`, the draft alone to write in.
-     */
-    readonly draftView: HappyAgentHandbookDraftView;
     readonly review?: HappyAgentHandbookReview;
     readonly folderEdit?: HappyAgentHandbookFolderEdit;
     readonly move?: HappyAgentHandbookMove;
@@ -398,7 +393,6 @@ export interface HappyAgentHandbookStore {
     moveSubmit(folderId: HappyAgentHandbookFolderId | null): void;
     moveClose(): void;
     historyToggle(): void;
-    draftViewUpdate(view: HappyAgentHandbookDraftView): void;
     /** Opens the review of these items, each at the draft change it holds now. */
     reviewOpen(itemIds: readonly HappyAgentHandbookItemId[]): void;
     reviewNoteUpdate(value: string): void;
@@ -442,6 +436,12 @@ export type HappyAgentHandbookDraftSnapshot =
            * edits; absent once nothing is unapplied.
            */
           readonly comparison?: Loadable<HappyAgentHandbookComparison>;
+          /**
+           * How the draft shows while it has unapplied edits: `diff`, the change
+           * from what agents follow, or `plain`, the draft alone to write in.
+           * It opens on `diff` only for a page that had them when opened.
+           */
+          readonly view: HappyAgentHandbookDraftView;
       };
 
 export interface HappyAgentHandbookDraftStore {
@@ -450,6 +450,7 @@ export interface HappyAgentHandbookDraftStore {
     presenceUpdate(payload: HappyAgentHandbookDraftPresencePayload): void;
     /** While the reader's pointer is down in the draft, everyone else's changes wait. */
     pointerPressUpdate(pressed: boolean): void;
+    viewUpdate(view: HappyAgentHandbookDraftView): void;
     [Symbol.dispose](): void;
 }
 
