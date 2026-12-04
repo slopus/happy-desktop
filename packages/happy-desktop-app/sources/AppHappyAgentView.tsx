@@ -1617,7 +1617,7 @@ const ROW_MENU_ARCHIVE = "archive";
 /** Edits the existing sidebar label without changing the row's layout. */
 const ROW_MENU_RENAME = "rename";
 const ROW_MENU_SETTINGS = "settings";
-/** Opens a Happy Cloud personal bot's name, picture, and instructions. */
+/** Opens a Happy Cloud bot's name, picture, and instructions. */
 const ROW_MENU_BOT_SETTINGS = "bot-settings";
 /**
  * Starts another session in the row's project or worktree. The tab strip's
@@ -1715,7 +1715,7 @@ function rowAgentId(
  * record rather than anything asked of the machine, so they are offered
  * whether or not the machine is answering.
  */
-function botAttentionMenuItems(attention: HappyAgentBotAttention, bot?: HappyAgentBot): MenuItem[] {
+function botAttentionMenuItems(attention: HappyAgentBotAttention): MenuItem[] {
     return [
         {
             kind: "item",
@@ -1723,12 +1723,7 @@ function botAttentionMenuItems(attention: HappyAgentBotAttention, bot?: HappyAge
             label: attention === "muted" ? "Unmute bot" : "Mute bot",
             icon: "bell",
         },
-        // A shared bot can be quietened but not hidden.
-        ...(bot?.kind === "shared"
-            ? []
-            : ([
-                  { kind: "item", id: ROW_MENU_HIDE, label: "Hide from sidebar", icon: "eye-off" },
-              ] as const)),
+        { kind: "item", id: ROW_MENU_HIDE, label: "Hide from sidebar", icon: "eye-off" },
     ];
 }
 
@@ -1805,18 +1800,17 @@ export function rowMenuItems(
     const bot = bots.find((candidate) => candidate.workspaceId === item.id);
     if (bot) {
         // A bot Happy Cloud places is changed only where the host says the
-        // reader may change it: a personal bot's settings hold its name,
-        // picture, and instructions, and a shared bot offers no edits at all.
-        // Neither is archived from here; Happy Cloud's bots are the admin
-        // bot's to make and end. A Happy Agent daemon's bot, which has no
-        // kind, can always be renamed, and Happy Cloud's Chief of Staff from
-        // before kinds can be renamed and given a new face, but never archived.
+        // reader may change it: its settings hold its name, picture, and
+        // instructions, and an admin bot such as the Chief of Staff offers
+        // no edits at all. None is archived from here; Happy Cloud's bots are
+        // the admin bot's to make and end. A Happy Agent daemon's bot, which
+        // has no kind, can always be renamed, and Happy Cloud's Chief of Staff
+        // from before kinds can be renamed and given a new face, but never archived.
         const placed = bot.kind !== undefined;
-        const editable = bot.editable === true;
         const archivable = !placed && !(chiefOfStaffKept && bot.systemKey === "chief_of_staff");
         const groups: MenuItem[][] = [
             placed
-                ? editable && bot.kind === "personal"
+                ? bot.editable === true
                     ? [
                           {
                               kind: "item",
@@ -1827,7 +1821,7 @@ export function rowMenuItems(
                       ]
                     : []
                 : [{ kind: "item", id: ROW_MENU_RENAME, label: "Rename bot", icon: "edit" }],
-            botAttention ? botAttentionMenuItems(botAttention(bot), bot) : [],
+            botAttention ? botAttentionMenuItems(botAttention(bot)) : [],
             archivable
                 ? [
                       {
@@ -2839,18 +2833,16 @@ function voiceFocusInProjects(
     );
 }
 
-function cloudBotPriority(bot: HappyAgentBot): number {
-    if (bot.systemKey === "chief_of_staff") return 0;
-    if (bot.systemKey === "joy") return 1;
-    return 2;
+/** Happy Cloud lists the reader's own Chief of Staff first, and keeps it there. */
+function cloudBotLeads(bot: HappyAgentBot): boolean {
+    return bot.systemKey === "chief_of_staff";
 }
 
 function sidebarBots(happyAgent: AppHappyAgentEntry): readonly HappyAgentBot[] {
-    if (!happyAgent.happyCloud) return happyAgentSidebarTree(happyAgent).bots;
+    const bots = happyAgentSidebarTree(happyAgent).bots;
+    if (!happyAgent.happyCloud) return bots;
     // Sort a copy so the catalog and the relative order of other bots stay intact.
-    return happyAgent.bots
-        .filter((bot) => bot.kind !== "shared" || cloudBotPriority(bot) < 2)
-        .sort((a, b) => cloudBotPriority(a) - cloudBotPriority(b));
+    return [...bots].sort((a, b) => Number(cloudBotLeads(b)) - Number(cloudBotLeads(a)));
 }
 
 function happyAgentSections(
@@ -2897,7 +2889,7 @@ function happyAgentSections(
 
 /**
  * The bot list, with interactive subtasks nested beneath. Cloud has no
- * heading and gives Chief of Staff and Joy the first two positions.
+ * heading and gives Chief of Staff the first position.
  */
 function happyAgentBotsSection(
     happyAgent: AppHappyAgentEntry,
@@ -2914,9 +2906,9 @@ function happyAgentBotsSection(
                 // A hidden bot leaves the list with everything nested
                 // under it; a muted one stays, with its whole tree quiet.
                 const botAttention = happyAgentBotAttention(attention, happyAgent.id, bot.id);
-                if (botAttention === "hidden" && bot.kind !== "shared") return [];
+                if (botAttention === "hidden") return [];
                 const muted = botAttention === "muted";
-                const fixed = happyAgent.happyCloud && cloudBotPriority(bot) < 2;
+                const fixed = happyAgent.happyCloud && cloudBotLeads(bot);
                 return [
                     {
                         ...botSidebarItem(bot, titleShimmerEnabled, muted),
@@ -2930,7 +2922,6 @@ function happyAgentBotsSection(
                         happyAgent.taskRepositories,
                     ).map((item) => ({
                         ...item,
-                        ...(bot.kind === "shared" ? { reorderable: false } : {}),
                         ...(muted ? { muted: true } : {}),
                     })),
                 ];
@@ -3179,8 +3170,7 @@ function rowAgentLinkMenuItems(
  * Artifacts under it; both are always there, never move, and nothing is dragged
  * past them. Artifacts holds documents, todo lists and calendars. Then
  * Pipelines, where the server runs them. A machine's plugins are in Settings,
- * not here. Happy Cloud's shared bots close the group, each opening its one
- * conversation with its subtasks beneath. The reader's Surfaces have no rows:
+ * not here. The reader's Surfaces have no rows:
  * they open from links, ⌘K, and where they are made. A refused join — one
  * that opening a Surface asked for — is stated under the group, until the
  * next act on a Surface.
@@ -3189,10 +3179,8 @@ function happyAgentTopSection(
     happyAgentId: string,
     happyAgent: AppHappyAgentEntry | undefined,
     catalog: HappyAgentSurfaceCatalogSnapshot,
-    titleShimmerEnabled: boolean,
     feedUnread: number,
     pipelinesAvailable: boolean,
-    attention: HappyAgentAttentionSnapshot,
 ): SidebarSection {
     const failure = catalog.failure?.action === "join" ? catalog.failure : undefined;
     const refused =
@@ -3212,43 +3200,8 @@ function happyAgentTopSection(
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
                 ? [PIPELINES_SIDEBAR_ITEM]
                 : []),
-            ...(happyAgent
-                ? sharedBotSidebarItems(happyAgent, titleShimmerEnabled, attention)
-                : []),
         ],
     };
-}
-
-/**
- * The remaining shared bots as rows of the first group, addressed like any of
- * the Happy Agent's rows so selecting one opens its conversation the way a bot
- * under Bots opens. A shared bot is never hidden; muting quietens its tree.
- */
-function sharedBotSidebarItems(
-    happyAgent: AppHappyAgentEntry,
-    titleShimmerEnabled: boolean,
-    attention: HappyAgentAttentionSnapshot,
-): SidebarItem[] {
-    return happyAgentSidebarTree(happyAgent)
-        .sharedBots.filter((bot) => !happyAgent.happyCloud || cloudBotPriority(bot) === 2)
-        .flatMap((bot) => {
-            const muted = happyAgentBotAttention(attention, happyAgent.id, bot.id) === "muted";
-            return [
-                { ...botSidebarItem(bot, titleShimmerEnabled, muted), reorderable: false },
-                ...botSubtaskSidebarItems(
-                    bot.subtasks,
-                    happyAgent.projects,
-                    titleShimmerEnabled,
-                    1,
-                    happyAgent.taskRepositories,
-                ).map((item) => ({
-                    ...item,
-                    reorderable: false,
-                    ...(muted ? { muted: true } : {}),
-                })),
-            ];
-        })
-        .map((item) => ({ ...item, id: happyAgentItemId(happyAgent.id, item.id) }));
 }
 
 /**
@@ -4479,7 +4432,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     return bot && props.attention
                         ? botAttentionMenuItems(
                               happyAgentBotAttention(attention, happyAgent.id, bot.id),
-                              bot,
                           )
                         : [];
                 }
@@ -4871,10 +4823,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     active?.id ?? props.happyAgentId,
                     active,
                     surfaceCatalog,
-                    titleShimmerEnabled,
                     feedUnread,
                     pipelinesAvailable,
-                    attention,
                 ),
                 ...sectionsVoiceFocused(
                     happyAgentSections(

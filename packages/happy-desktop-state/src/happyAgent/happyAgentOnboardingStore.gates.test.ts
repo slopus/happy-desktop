@@ -22,12 +22,10 @@ function storeCreate(
         landing: HappyAgentOnboardingLanding,
         signal: AbortSignal,
     ) => void | Promise<void>,
-    landOn: "chief" | "joy" = "joy",
+    landOn: "chief" | "home" = "home",
     overrides: {
         complete?: () => object | Promise<object>;
         read?: () => object;
-        owner?: boolean;
-        legacy?: (bot: "chief" | "joy") => void;
     } = {},
 ) {
     const calls: string[] = [];
@@ -40,11 +38,10 @@ function storeCreate(
         completeOnboarding: async () => {
             calls.push("POST v0/onboarding/complete");
             return (
-                overrides.complete?.() ?? {
-                    completed: true,
-                    landOn,
-                    landingAgentId: `${landOn}-agent`,
-                }
+                overrides.complete?.() ??
+                (landOn === "chief"
+                    ? { completed: true, landOn, landingAgentId: "chief-agent" }
+                    : { completed: true, landOn })
             );
         },
     } as never;
@@ -52,10 +49,8 @@ function storeCreate(
     const store = happyAgentOnboardingStoreCreate(client, source, {
         setupActive: true,
         ...(onFinished ? { onFinished } : {}),
-        ...(overrides.legacy ? { onLegacyFinished: overrides.legacy } : {}),
         cloudRequest: async (method, path) => {
             calls.push(`${method} ${path}`);
-            if (path === "v0/permissions") return { owner: overrides.owner };
             // A skip answers with the onboarding, that gate now skipped.
             const skipped = /^v0\/onboarding\/gates\/(.+)\/skip$/u.exec(path)?.[1];
             const { gates } = onboarding as { gates?: readonly { id: string }[] };
@@ -82,45 +77,26 @@ function storeCreate(
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-it.each([
-    { owner: true, canTalk: true, expected: "chief" },
-    { owner: true, canTalk: false, expected: "joy" },
-    { owner: false, canTalk: true, expected: "joy" },
-] as const)(
-    "leaves old gated servers via $expected (owner: $owner, canTalk: $canTalk)",
-    async ({ owner, canTalk, expected }) => {
-        const open = vi.fn();
-        const legacy = vi.fn();
-        const { store, unsubscribe } = storeCreate(
-            {
-                finished: false,
-                completed: false,
-                gates: [mobileOpen],
-                steps: { ...steps, chiefOfStaff: { canTalk } },
-            },
-            open,
-            "joy",
-            {
-                complete: () => ({ completed: true }),
-                owner,
-                legacy,
-            },
-        );
-        await vi.waitFor(() => expect(store.get().flow?.current?.id).toBe("mobileApp"));
-        store.gateContinue("mobileApp");
-        await vi.waitFor(() => expect(happyAgentOnboardingCovers(store.get())).toBe(false));
-        expect(open).not.toHaveBeenCalled();
-        expect(legacy).toHaveBeenCalledExactlyOnceWith(expected);
-        unsubscribe();
-    },
-);
+it("leaves a reader the server sends home in no conversation", async () => {
+    const open = vi.fn();
+    const { store, calls, unsubscribe } = storeCreate(
+        { finished: false, completed: false, gates: [mobileOpen], steps },
+        open,
+    );
+    await vi.waitFor(() => expect(store.get().flow?.current?.id).toBe("mobileApp"));
+    store.gateContinue("mobileApp");
+    await vi.waitFor(() => expect(happyAgentOnboardingCovers(store.get())).toBe(false));
+    expect(calls).toContain("POST v0/onboarding/complete");
+    expect(open).not.toHaveBeenCalled();
+    unsubscribe();
+});
 
 it("refreshes stale gates before retrying a refused completion", async () => {
     const onboarding = { finished: false, completed: false, gates: [mobileOpen], steps };
     const complete = vi.fn(() => {
         throw new Error("409 onboarding_incomplete");
     });
-    const { store, calls, unsubscribe } = storeCreate(onboarding, vi.fn(), "joy", {
+    const { store, calls, unsubscribe } = storeCreate(onboarding, vi.fn(), "home", {
         complete,
         read: () =>
             complete.mock.calls.length === 0
@@ -259,41 +235,37 @@ it("shows nothing once the server says finished", async () => {
     unsubscribe();
 });
 
-/* Only whoever created the server lands in the Chief of Staff's greeting;
- * everyone who joined it, member or owner, lands in their own Joy. */
+/* An owner lands in their own Chief of Staff's greeting; everyone else lands home. */
 
-it("keeps the last gate visible until the server's Chief or Joy conversation opens", async () => {
-    for (const landOn of ["chief", "joy"] as const) {
-        let opened = () => {};
-        const opening = new Promise<void>((resolve) => {
-            opened = resolve;
-        });
-        const selected: HappyAgentOnboardingLanding[] = [];
-        const { store, calls, unsubscribe } = storeCreate(
-            { finished: false, completed: false, blocking: [], gates: [mobileOpen], steps },
-            (landing) => {
-                selected.push(landing);
-                return opening;
-            },
-            landOn,
-        );
-        await settle();
-        store.gateContinue("mobileApp");
-        await settle();
-        expect(calls).toContain("POST v0/onboarding/gates/mobileApp/skip");
-        expect(calls).toContain("POST v0/onboarding/complete");
-        expect(calls).not.toContain("GET v0/permissions");
-        expect(selected).toEqual([{ bot: landOn, agentId: `${landOn}-agent` }]);
-        expect(store.get().flow?.current?.id).toBe("mobileApp");
-        expect(happyAgentOnboardingCovers(store.get())).toBe(true);
-        opened();
-        await settle();
-        expect(happyAgentOnboardingCovers(store.get())).toBe(false);
-        unsubscribe();
-    }
+it("keeps the last gate visible until the owner's Chief of Staff conversation opens", async () => {
+    let opened = () => {};
+    const opening = new Promise<void>((resolve) => {
+        opened = resolve;
+    });
+    const selected: HappyAgentOnboardingLanding[] = [];
+    const { store, calls, unsubscribe } = storeCreate(
+        { finished: false, completed: false, blocking: [], gates: [mobileOpen], steps },
+        (landing) => {
+            selected.push(landing);
+            return opening;
+        },
+        "chief",
+    );
+    await settle();
+    store.gateContinue("mobileApp");
+    await settle();
+    expect(calls).toContain("POST v0/onboarding/gates/mobileApp/skip");
+    expect(calls).toContain("POST v0/onboarding/complete");
+    expect(selected).toEqual([{ agentId: "chief-agent" }]);
+    expect(store.get().flow?.current?.id).toBe("mobileApp");
+    expect(happyAgentOnboardingCovers(store.get())).toBe(true);
+    opened();
+    await settle();
+    expect(happyAgentOnboardingCovers(store.get())).toBe(false);
+    unsubscribe();
 });
 
-it("lands an owner who joined and walked a server gate in their Joy too", async () => {
+it("lands a reader the server sends home after walking a server gate in no conversation", async () => {
     const selected: HappyAgentOnboardingLanding[] = [];
     const { store, unsubscribe } = storeCreate(
         {
@@ -321,7 +293,8 @@ it("lands an owner who joined and walked a server gate in their Joy too", async 
     await settle();
     store.gateContinue("teammates");
     await settle();
-    expect(selected).toEqual([{ bot: "joy", agentId: "joy-agent" }]);
+    expect(selected).toEqual([]);
+    expect(happyAgentOnboardingCovers(store.get())).toBe(false);
     unsubscribe();
 });
 

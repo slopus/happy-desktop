@@ -8,10 +8,8 @@ import type {
 } from "./happyAgentTypes.js";
 
 /*
- * Happy Cloud places each bot by its kind: a shared bot is a destination of
- * the sidebar's first group and is not listed under Bots, a personal bot is.
- * A Happy Agent daemon sends no kind, and its bots are listed as they always
- * were. Placement follows the kind alone, whatever else the bot is.
+ * Every bot is listed under Bots: Happy Cloud's, which are all personal, and a
+ * Happy Agent daemon's, which carry no kind.
  */
 
 function bot(id: string, kind?: HappyAgentBotKind, systemKey?: string): HappyAgentBot {
@@ -37,34 +35,16 @@ function bot(id: string, kind?: HappyAgentBotKind, systemKey?: string): HappyAge
     };
 }
 
-it("lists an owner's shared bot apart from the Bots section", () => {
-    const chief = bot("chief", "shared", "chief_of_staff");
+it("lists Happy Cloud's personal bots, the Chief of Staff among them, under Bots", () => {
+    const chief = bot("chief", "personal", "chief_of_staff");
     const writer = bot("writer", "personal");
     const tree = happyAgentSidebarTree({ bots: [chief, writer], projects: [] });
-    expect(tree.sharedBots).toEqual([chief]);
-    expect(tree.bots).toEqual([writer]);
-});
-
-it("lists a member's personal bots under Bots and nothing in the first group", () => {
-    const writer = bot("writer", "personal");
-    const reviewer = bot("reviewer", "personal");
-    const tree = happyAgentSidebarTree({ bots: [writer, reviewer], projects: [] });
-    expect(tree.sharedBots).toEqual([]);
-    expect(tree.bots).toEqual([writer, reviewer]);
-});
-
-it("places by kind alone: a personal Chief of Staff stays under Bots, a shared ordinary bot leaves", () => {
-    const chief = bot("chief", "personal", "chief_of_staff");
-    const lobby = bot("lobby", "shared");
-    const tree = happyAgentSidebarTree({ bots: [chief, lobby], projects: [] });
-    expect(tree.sharedBots).toEqual([lobby]);
-    expect(tree.bots).toEqual([chief]);
+    expect(tree.bots).toEqual([chief, writer]);
 });
 
 it("leaves a daemon's bots, which carry no kind, exactly where they were", () => {
     const bots = [bot("chief", undefined, "chief_of_staff"), bot("helper")];
     const tree = happyAgentSidebarTree({ bots, projects: [] });
-    expect(tree.sharedBots).toEqual([]);
     // The very array it was given, so nothing under Bots re-renders.
     expect(tree.bots).toBe(bots);
 });
