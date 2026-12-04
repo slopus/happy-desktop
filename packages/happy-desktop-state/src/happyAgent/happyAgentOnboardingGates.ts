@@ -286,26 +286,17 @@ export function happyAgentOnboardingSummaryRead(onboarding: unknown): {
 }
 
 /**
- * The conversation a finished setup opens: the Chief of Staff's, whose
- * greeting is sent once, or the reader's own Joy.
+ * The conversation a finished setup opens: the reader's own Chief of Staff,
+ * whose welcome is sent once. A reader the server sends home opens none.
  */
 export interface HappyAgentOnboardingLanding {
-    readonly bot: "chief" | "joy";
     readonly agentId: string;
-}
-
-/** Older gated servers acknowledged completion without naming a conversation. */
-export function happyAgentOnboardingLegacyBot(
-    onboarding: unknown,
-    permissions: unknown,
-): HappyAgentOnboardingLanding["bot"] {
-    const chief = recordOf(recordOf(recordOf(onboarding)?.steps)?.chiefOfStaff);
-    return recordOf(permissions)?.owner === true && chief?.canTalk === true ? "chief" : "joy";
 }
 
 /**
  * The completion response chooses the conversation, not the reader's current
- * role. The SDK's response type predates these fields.
+ * role: `landOn: "chief"` names one, `landOn: "home"` none. The SDK's response
+ * type predates these fields.
  */
 export function happyAgentOnboardingLanding(
     answer: unknown,
@@ -313,12 +304,12 @@ export function happyAgentOnboardingLanding(
     const body = recordOf(answer);
     if (
         body?.completed !== true ||
-        (body.landOn !== "chief" && body.landOn !== "joy") ||
+        body.landOn !== "chief" ||
         typeof body.landingAgentId !== "string" ||
         body.landingAgentId === ""
     )
         return undefined;
-    return { bot: body.landOn, agentId: body.landingAgentId };
+    return { agentId: body.landingAgentId };
 }
 
 /**
