@@ -843,6 +843,8 @@ function boundedJson(value: ConversationJson): string | undefined {
 
 function ChildRow(props: {
     tone?: "muted" | "error";
+    /** A tool's output rather than its description: find passes over it. */
+    output?: boolean;
     /** Cut to one line, with the whole text on hover. */
     oneLine?: string;
     children: React.ReactNode;
@@ -850,6 +852,7 @@ function ChildRow(props: {
     return (
         <div
             className="happy-agent-activity__child"
+            data-find-skip={props.output ? "" : undefined}
             data-one-line={props.oneLine ? "" : undefined}
             data-tone={props.tone ?? "muted"}
             title={props.oneLine}
@@ -1502,7 +1505,9 @@ function AgentToolActivity(props: {
             {!singleLine && tool.review ? <PermissionReviewRow review={tool.review} /> : null}
 
             {!singleLine && genericResult !== undefined ? (
-                <ChildRow tone={tool.failed ? "error" : "muted"}>{genericResult}</ChildRow>
+                <ChildRow output tone={tool.failed ? "error" : "muted"}>
+                    {genericResult}
+                </ChildRow>
             ) : null}
 
             {!singleLine && compactionFailure !== undefined ? (
@@ -1510,7 +1515,7 @@ function AgentToolActivity(props: {
             ) : null}
 
             {!singleLine && mcpResult ? (
-                <div data-happy-desktop-ui="agent-activity-mcp-result">
+                <div data-find-skip="" data-happy-desktop-ui="agent-activity-mcp-result">
                     {mcpResult.rows.map((row, index) => (
                         <ChildRow key={index} tone={tool.failed ? "error" : "muted"}>
                             {row || "\u00a0"}
@@ -1523,6 +1528,7 @@ function AgentToolActivity(props: {
             {expanded && hasBody ? (
                 <div
                     className="happy-agent-activity__body"
+                    data-find-skip=""
                     data-happy-desktop-ui="agent-activity-body"
                 >
                     {presentation?.type === "fileDiff"
@@ -2129,6 +2135,7 @@ function AgentShellActivity(props: {
             {expanded && hasBody ? (
                 <div
                     className="happy-agent-activity__body"
+                    data-find-skip=""
                     data-happy-desktop-ui="agent-activity-body"
                 >
                     <pre

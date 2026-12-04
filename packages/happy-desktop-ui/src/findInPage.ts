@@ -3,7 +3,8 @@
  * typed. It walks only the roots it is handed — the shell hands it the main
  * workspace only, never the sidebar or the panel — and only text already in
  * the DOM, so anything virtualized away or not yet loaded is simply not there
- * to be found. Nothing here observes or polls: it runs when the person types or
+ * to be found. A tool call's name and description are searched like any other
+ * line; its output and arguments are not. Nothing here observes or polls: it runs when the person types or
  * steps, and paints with the CSS Custom Highlight API so the page's own DOM is
  * never touched.
  */
@@ -22,7 +23,19 @@ export function findInPageMatches(roots: readonly Element[], query: string): Ran
     if (needle === "") return matches;
     for (const root of roots) {
         if (root.closest("[inert]")) continue;
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        // A tool call's output and arguments are the agent's working, not the
+        // conversation: the parts that draw them are marked `data-find-skip`,
+        // and each such subtree is passed over without visiting its text.
+        const walker = document.createTreeWalker(
+            root,
+            NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+            (node) =>
+                node instanceof Element
+                    ? node.hasAttribute("data-find-skip")
+                        ? NodeFilter.FILTER_REJECT
+                        : NodeFilter.FILTER_SKIP
+                    : NodeFilter.FILTER_ACCEPT,
+        );
         for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
             const text = node as Text;
             const haystack = text.data.toLowerCase();

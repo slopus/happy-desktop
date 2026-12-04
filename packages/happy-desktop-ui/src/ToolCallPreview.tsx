@@ -155,6 +155,7 @@ export function ToolCallPreview(props: ToolCallPreviewProps) {
         <section
             className="happy-tool-call-preview"
             data-fills={known?.fills ? "" : undefined}
+            data-find-skip=""
             data-happy-desktop-ui="tool-call-preview"
             data-kind={presentation?.type ?? "generic"}
             data-tool={known === undefined ? undefined : tool.toolName}
