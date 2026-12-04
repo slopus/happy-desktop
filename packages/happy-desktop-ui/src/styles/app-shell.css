@@ -555,7 +555,10 @@
    under the veil is out of reach, as it was under the strip; the controls
    floating over it come later in the tree and punch their own holes. The
    veil comes before its own bar for the same reason: the bar's trailing
-   controls stay standing over it, and the veil used to take them back. */
+   controls stay standing over it, and the veil used to take them back. Only
+   the veil's band, the strip's height, holds the window: its fade reaches
+   32px further down, over the top of whatever lies there, and a side panel
+   taking over the workspace put its header's Copy link and Delete under it. */
 .happy-desktop-app-shell[data-window-controls]
     .happy-desktop-app-shell__workspace
     > .happy-tabbed-pane:not(.happy-panel-header ~ *)
@@ -563,7 +566,8 @@
 .happy-desktop-app-shell[data-window-controls]
     .happy-desktop-app-shell__workspace
     > .happy-tabbed-pane:not(.happy-panel-header ~ *)
-    > .happy-tabbed-pane__veil,
+    > .happy-tabbed-pane__veil
+    > .happy-tabbed-pane__veil-band,
 .happy-desktop-app-shell[data-window-controls]
     .happy-desktop-app-shell__panel-content
     > .happy-tabbed-pane

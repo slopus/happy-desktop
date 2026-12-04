@@ -294,13 +294,21 @@ export function TabbedPane(props: TabbedPaneProps) {
                 node ahead of the document. It comes before the bar because a
                 desktop window takes it as a drag band (app-shell.css), and of
                 two overlapping regions the later wins: the bar's trailing
-                controls, still standing over it, keep their holes. */}
+                controls, still standing over it, keep their holes. Only its
+                band, the strip's own height, is that drag band: the fade
+                below it lies over the top of the body, and a panel's header
+                there must stay pressable. */}
             {local.barOverlay ? (
                 <div
                     aria-hidden="true"
                     className="happy-tabbed-pane__veil"
                     data-happy-desktop-ui="tabbed-pane-veil"
-                />
+                >
+                    <div
+                        className="happy-tabbed-pane__veil-band"
+                        data-happy-desktop-ui="tabbed-pane-veil-band"
+                    />
+                </div>
             ) : null}
             <div className="happy-tabbed-pane__bar" data-happy-desktop-ui="tabbed-pane-bar">
                 <div
