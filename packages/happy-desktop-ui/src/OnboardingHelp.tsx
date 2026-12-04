@@ -32,3 +32,32 @@ export function OnboardingHelp(props: { onExternalOpen?(url: string): void }) {
         />
     );
 }
+
+/**
+ * The welcome's ⋯ in the window's top-right corner, as the phones have it:
+ * what is not the point of the screen, so far only where to get help, kept
+ * off the screen itself.
+ */
+export function OnboardingMore(props: {
+    readonly className?: string;
+    onExternalOpen?(url: string): void;
+}) {
+    return (
+        <MenuButton
+            align="end"
+            className={props.className}
+            data-testid="onboarding-more"
+            icon="more"
+            items={HELP_LINKS.map((link) => ({ id: link.id, kind: "item", label: link.label }))}
+            label="More"
+            menuLabel="Get help"
+            onSelect={(id) => {
+                const link = HELP_LINKS.find((candidate) => candidate.id === id);
+                if (link) props.onExternalOpen?.(link.url);
+            }}
+            placement="below"
+            size="medium"
+            variant="ghost"
+        />
+    );
+}

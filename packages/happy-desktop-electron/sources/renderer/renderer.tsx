@@ -15,10 +15,9 @@ import {
     DesktopStartupScreen,
     useAppMobilePairingOptions,
     happyAgentHistoryCreate,
-    happyAgentWelcomeChoiceCloud,
-    happyAgentWelcomeChoiceCopy,
-    happyAgentWelcomeChoiceLocal,
-    happyAgentWelcomeChoiceTitle,
+    happyAgentWelcomeWayCloud,
+    happyAgentWelcomeWayLocal,
+    happyAgentWelcomeWaysLabel,
     happyAgentWelcomeSlides,
     happyAgentRouterConversationOpen,
     happyAgentRouterGroupOpen,
@@ -104,7 +103,7 @@ import {
     SetupPage,
     ThemeScope,
     CloudWebSignInScreen,
-    WelcomeChoice,
+    OnboardingMore,
     WelcomeScreen,
     WindowZoomProvider,
     ZoomIndicator,
@@ -830,37 +829,44 @@ function DesktopRenderer(props: DesktopRendererProps) {
             props.welcome.welcomeAcknowledge();
         };
         const cloudConnect = props.cloudConnect;
-        // Where the shell reaches Happy Cloud (development, Nightly, previews)
-        // there are two ways in, side by side. Someone who only uses Happy
-        // Cloud goes straight to signing in, and this computer is never set up
-        // to run a Happy Agent; the start page stays behind the sheet until a
-        // team is connected, so Cancel lands on it again.
-        if (cloudConnect)
-            return (
-                <WelcomeChoice
-                    appearance={appearance.mode}
-                    cloud={{
-                        ...happyAgentWelcomeChoiceCloud,
-                        onAction: () => cloudConnect.welcomeConnectOpen(),
-                    }}
-                    copy={happyAgentWelcomeChoiceCopy}
-                    local={{ ...happyAgentWelcomeChoiceLocal, onAction: localBegin }}
-                    onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
-                    onExternalOpen={
-                        props.platform === "desktop"
-                            ? desktopExternalLinkOpen(props.bridge)
-                            : (url) => window.open(url, "_blank", "noopener,noreferrer")
-                    }
-                    title={happyAgentWelcomeChoiceTitle}
-                />
-            );
+        // Where Happy runs, as the phones ask it: Local sets this computer up;
+        // Happy Cloud signs in, and this computer is never set up to run a
+        // Happy Agent. The start page stays behind the sheet until a team is
+        // connected, so Back lands on it again. Only a shell that cannot reach
+        // Happy Cloud at all (main offers it to development, Nightly and
+        // preview builds) goes without the toggle.
         return (
             <WelcomeScreen
                 appearance={appearance.mode}
                 backdrop={{ kind: "sky" }}
-                onAction={localBegin}
+                menu={
+                    <OnboardingMore
+                        onExternalOpen={
+                            props.platform === "desktop"
+                                ? desktopExternalLinkOpen(props.bridge)
+                                : (url) => window.open(url, "_blank", "noopener,noreferrer")
+                        }
+                    />
+                }
                 onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
                 slides={happyAgentWelcomeSlides}
+                {...(cloudConnect
+                    ? {
+                          ways: {
+                              label: happyAgentWelcomeWaysLabel,
+                              ways: [
+                                  { ...happyAgentWelcomeWayLocal, onAction: localBegin },
+                                  {
+                                      ...happyAgentWelcomeWayCloud,
+                                      onAction: () => cloudConnect.welcomeConnectOpen(),
+                                  },
+                              ],
+                          },
+                      }
+                    : {
+                          actionLabel: happyAgentWelcomeWayLocal.actionLabel,
+                          onAction: localBegin,
+                      })}
             />
         );
     }

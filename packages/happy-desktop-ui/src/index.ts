@@ -846,13 +846,10 @@ export {
     WelcomeScreen,
     type WelcomeScreenBackdrop,
     type WelcomeScreenProps,
+    type WelcomeScreenWay,
 } from "./WelcomeScreen";
-export {
-    WelcomeChoice,
-    type WelcomeChoicePoint,
-    type WelcomeChoiceProps,
-    type WelcomeChoiceWay,
-} from "./WelcomeChoice";
+export { WelcomeWayToggle, type WelcomeWay, type WelcomeWayToggleProps } from "./WelcomeWayToggle";
+export { OnboardingMore } from "./OnboardingHelp";
 export { LiquidMetalMark, type LiquidMetalMarkProps } from "./LiquidMetalMark";
 export {
     WelcomeDeck,

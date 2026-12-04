@@ -1005,6 +1005,9 @@
     --onboarding-grain-still-average: #dedefe;
     --onboarding-foreground: #14112e;
     --onboarding-action-label: #ffffff;
+    /* The welcome toggle's Beta tag, the phones' in both appearances. */
+    --onboarding-tag: #7c3aed;
+    --onboarding-tag-label: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {

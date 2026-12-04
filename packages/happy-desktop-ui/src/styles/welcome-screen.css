@@ -128,6 +128,23 @@
     flex: none;
 }
 
+/*
+ * Where Happy runs, then the action that goes there: the toggle 16 over the
+ * action, as on the phones, both 280 wide so the action keeps its box
+ * whichever way's words it shows.
+ */
+.happy-welcome-screen__way {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+}
+
+.happy-welcome-screen__way > .happy-welcome-screen__action {
+    width: 280px;
+}
+
 /* The second way forward, as wide as the first. */
 .happy-welcome-screen__alternate {
     flex: none;
@@ -157,6 +174,36 @@
 
 .happy-welcome-screen[data-backdrop="sky"] .happy-welcome-screen__action:hover:not(:disabled) {
     background: color-mix(in srgb, var(--onboarding-action-label) 8%, var(--onboarding-foreground));
+}
+
+/* ---- More menu -------------------------------------------------------- */
+
+/*
+ * The ⋯ in the top-right corner, its mark where the Cloud sheet's close button
+ * and setup's "Save and exit" hold theirs: 12px from the top, 16px from the
+ * right. It sits inside the drag lane, so it is above it and takes the
+ * pointer back from it.
+ */
+.happy-welcome-screen__menu {
+    position: absolute;
+    z-index: 3;
+    top: 12px;
+    right: 16px;
+    display: flex;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+.happy-welcome-screen[data-backdrop="sky"] .happy-welcome-screen__menu .happy-button {
+    border-radius: var(--happy-radius-pill);
+    color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
+}
+
+.happy-welcome-screen[data-backdrop="sky"]
+    .happy-welcome-screen__menu
+    .happy-button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
+    color: var(--onboarding-foreground);
 }
 
 /* ---- Appearance switcher ---------------------------------------------- */

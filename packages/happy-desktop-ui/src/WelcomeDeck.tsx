@@ -39,6 +39,12 @@ export interface WelcomeDeckProps {
     readonly slides: readonly WelcomeSlide[];
     readonly tint?: WelcomeDeckTint;
     /**
+     * How long one slide holds, for a deck whose slides are shorter than the
+     * welcome's, such as Happy Cloud's (12 s, as on the phones). Defaults to
+     * fifteen seconds.
+     */
+    readonly advanceMs?: number;
+    /**
      * A press anywhere on the art's square. It is not announced: it is for
      * flows that hide something behind the picture.
      */
@@ -131,21 +137,22 @@ export function WelcomeDeck(props: WelcomeDeckProps) {
      * one timeout per slide rather than a repeating interval, so the effect's
      * own dependencies do the restarting — every advance, every dot, every arrow
      * key changes `activeIndex`, which tears the pending tick down and starts a
-     * full fifteen seconds afresh. The reduced-motion subscription it answers to
+     * full hold afresh. The reduced-motion subscription it answers to
      * is the `useSyncExternalStore` above, which React unsubscribes with the
      * component.
      */
+    const advanceMs = props.advanceMs ?? ADVANCE_MS;
     // eslint-disable-next-line happy-react/no-layout-effect -- the auto-advance timeout is an imperative browser resource with no declarative or event-driven equivalent
     useLayoutEffect(() => {
         // Nothing to advance to, or a reader who asked for less movement.
         if (reducedMotion || count < 2) return;
         const timer = globalThis.setTimeout(() => {
             setIndex((activeIndex + 1) % count);
-        }, ADVANCE_MS);
+        }, advanceMs);
         return () => {
             globalThis.clearTimeout(timer);
         };
-    }, [activeIndex, count, reducedMotion]);
+    }, [activeIndex, advanceMs, count, reducedMotion]);
 
     /*
      * On the dot rather than on the row: the row is a `tablist`, which is not

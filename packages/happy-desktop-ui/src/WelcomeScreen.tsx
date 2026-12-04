@@ -1,5 +1,5 @@
 import { partitionComponentProps } from "./componentProps";
-import { type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
@@ -16,6 +16,7 @@ import type { HappyAgentAppearanceChoice } from "./pages/settings/HappyAgentGene
 import { ScrollArea } from "./Scrollbar";
 import { WindowDragRegion } from "./TitleBar";
 import { Ionicon } from "./vectorIcons/VectorIcon";
+import { WelcomeWayToggle, type WelcomeWay } from "./WelcomeWayToggle";
 
 export type WelcomeScreenBackdrop =
     | {
@@ -26,12 +27,21 @@ export type WelcomeScreenBackdrop =
     /** Native iOS/Android grain gradient, with the matching light/dark palette. */
     | { readonly kind: "sky" };
 
+/** One way in, chosen on the toggle: the primary action says and does what it says. */
+export interface WelcomeScreenWay extends WelcomeWay {
+    readonly actionLabel: string;
+    readonly actionDisabled?: boolean;
+    onAction(): void;
+}
+
 export interface WelcomeScreenProps {
     readonly className?: string;
     readonly "data-testid"?: string;
     readonly style?: CSSProperties;
     /** At least one. The first is shown first. */
     readonly slides: readonly WelcomeSlide[];
+    /** How long each slide holds; the deck's own fifteen seconds when absent. */
+    readonly slideAdvanceMs?: number;
     /** Primary action label. Defaults to "Go Happy". */
     readonly actionLabel?: string;
     readonly actionDisabled?: boolean;
@@ -41,8 +51,23 @@ export interface WelcomeScreenProps {
     readonly backdrop?: WelcomeScreenBackdrop;
     /** Ambient pictures between the backdrop and the deck, never information. */
     readonly decoration?: ReactNode;
-    /** The primary action. Absent when `actions` draws the flow's own. */
+    /** The primary action. Absent when `actions` or `ways` draws the flow's own. */
     onAction?(): void;
+    /**
+     * Where Happy runs, as the phones' first screen asks it: a toggle over the
+     * primary action, whose words and press follow the way chosen. The first
+     * way is chosen when the screen opens; `onAction` and `actionLabel` are
+     * not used.
+     */
+    readonly ways?: {
+        /** What the toggle chooses between, for anyone who cannot see it. */
+        readonly label: string;
+        readonly ways: readonly WelcomeScreenWay[];
+        /** Opens on another way than the first, for a fixture that shows it. */
+        readonly initial?: string;
+    };
+    /** The window's top-right corner, for the ⋯ menu of what is not the point of the screen. */
+    readonly menu?: ReactNode;
     /**
      * The flow's own ways forward in place of the primary and alternate
      * actions, such as the ways to sign in; the secondary action follows them.
@@ -133,12 +158,15 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
         "data-testid",
         "style",
         "slides",
+        "slideAdvanceMs",
         "actionLabel",
         "actionDisabled",
         "actionAutoFocus",
         "backdrop",
         "decoration",
         "onAction",
+        "ways",
+        "menu",
         "actions",
         "alternateAction",
         "secondaryAction",
@@ -147,6 +175,13 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
         "appearance",
         "onAppearanceChange",
     ]);
+    // Which way the toggle is on: the screen's own, the press is what matters.
+    const [chosen, chosenSet] = useState(
+        () => local.ways?.initial ?? local.ways?.ways[0]?.id ?? "",
+    );
+    const way = local.ways
+        ? (local.ways.ways.find((candidate) => candidate.id === chosen) ?? local.ways.ways[0])
+        : undefined;
     return (
         <div
             className={["happy-welcome-screen", local.className].filter(Boolean).join(" ")}
@@ -182,6 +217,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
             >
                 <div className="happy-welcome-screen__body" data-happy-desktop-ui="welcome-body">
                     <WelcomeDeck
+                        advanceMs={local.slideAdvanceMs}
                         label="Welcome slides"
                         onArtPress={local.onArtPress}
                         slides={local.slides}
@@ -192,7 +228,28 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
 
                     <div className="happy-welcome-screen__actions">
                         {local.actions}
-                        {local.onAction && !local.actions ? (
+                        {local.ways && way && !local.actions ? (
+                            <div className="happy-welcome-screen__way">
+                                <WelcomeWayToggle
+                                    aria-label={local.ways.label}
+                                    chosen={way.id}
+                                    onChoose={chosenSet}
+                                    ways={local.ways.ways}
+                                />
+                                <Button
+                                    // eslint-disable-next-line jsx-a11y/no-autofocus -- a screen that asks one thing starts the keyboard there
+                                    autoFocus={local.actionAutoFocus}
+                                    className="happy-welcome-screen__action"
+                                    data-way={way.id}
+                                    disabled={way.actionDisabled}
+                                    onClick={way.onAction}
+                                    size="large"
+                                >
+                                    {way.actionLabel}
+                                </Button>
+                            </div>
+                        ) : null}
+                        {local.onAction && !local.actions && !local.ways ? (
                             <Button
                                 // eslint-disable-next-line jsx-a11y/no-autofocus -- a screen that asks one thing starts the keyboard there
                                 autoFocus={local.actionAutoFocus}
@@ -236,6 +293,8 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                     </div>
                 </div>
             </ScrollArea>
+
+            {local.menu ? <div className="happy-welcome-screen__menu">{local.menu}</div> : null}
 
             {/* Outside the scrollport as well as outside the flex flow: it is a
                 corner of the window rather than the last item of a column, and

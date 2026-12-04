@@ -110,25 +110,32 @@
 }
 
 /*
- * Top right, its mark exactly where setup's "Save and exit" holds its own
- * (setup-page.css: a 36px button 12px from the top and right, its 16px mark
- * inside 14px of padding), so the mark stays put when the sheet gives way to
- * the server's setup. A plain ghost button, round: the window and the class
- * together outrank the shared ghost shape, so the hover stays a circle rather
- * than a rounded square.
+ * Top right, the close button's mark exactly where setup's "Save and exit"
+ * holds its own (setup-page.css: a 36px button 12px from the top and right,
+ * its 16px mark inside 14px of padding), so the mark stays put when the sheet
+ * gives way to the server's setup. The welcome's ⋯ stands left of it, or in
+ * its place where there is no close button. Plain ghost buttons, round: the
+ * corner and the class together outrank the shared ghost shape, so the hover
+ * stays a circle rather than a rounded square.
  */
-.happy-cloud-connect__window > .happy-cloud-connect__close.happy-button {
+.happy-cloud-connect__corner {
     position: absolute;
     top: 12px;
     right: 16px;
     z-index: 3;
-    border-radius: var(--happy-radius-pill);
-    color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
+    display: flex;
+    align-items: center;
+    gap: 4px;
     -webkit-app-region: no-drag;
     app-region: no-drag;
 }
 
-.happy-cloud-connect__window > .happy-cloud-connect__close.happy-button:hover:not(:disabled) {
+.happy-cloud-connect__corner .happy-button {
+    border-radius: var(--happy-radius-pill);
+    color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
+}
+
+.happy-cloud-connect__corner .happy-button:hover:not(:disabled) {
     background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
     color: var(--onboarding-foreground);
 }

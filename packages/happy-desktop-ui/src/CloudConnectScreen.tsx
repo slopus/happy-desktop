@@ -7,7 +7,7 @@ import {
     cloudOnboardingStepsBar,
     type CloudOnboardingStep,
 } from "./CloudOnboardingScreen";
-import { OnboardingHelp } from "./OnboardingHelp";
+import { OnboardingHelp, OnboardingMore } from "./OnboardingHelp";
 import { PicturePicker, type PictureChoice } from "./PicturePicker";
 import { SetupDrift } from "./SetupDrift";
 import { SetupPage, type SetupPageProps } from "./SetupPage";
@@ -400,6 +400,9 @@ const CLOUD_SLIDES: readonly WelcomeSlide[] = [
     },
 ];
 
+/** How long each Cloud slide holds: shorter than the welcome's, as on the phones. */
+const CLOUD_ADVANCE_MS = 12_000;
+
 /** What drifts beside the Cloud's slides, the way it does beside the phone's. */
 const CLOUD_DRIFT = [
     "cloud-variation",
@@ -503,6 +506,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         onAction: dismiss,
                                         ...(test?.busy ? { disabled: true } : {}),
                                     }}
+                                    slideAdvanceMs={CLOUD_ADVANCE_MS}
                                     slides={CLOUD_SLIDES}
                                 >
                                     {test ? (
@@ -997,16 +1001,24 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             );
                     }
                 })()}
-                {view.start ? null : (
-                    <Button
-                        aria-label="Close"
-                        className="happy-cloud-connect__close"
-                        icon="close"
-                        iconOnly
-                        onClick={dismiss}
-                        variant="ghost"
-                    />
-                )}
+                {/* The top-right corner: the welcome's ⋯ with Get help, as on the
+                    phones, then the close button where the sheet is over the
+                    app. Close is the row's end, so the ⋯ going leaves it put. */}
+                <div className="happy-cloud-connect__corner">
+                    {view.kind === "welcome" ? (
+                        <OnboardingMore onExternalOpen={props.onExternalOpen} />
+                    ) : null}
+                    {view.start ? null : (
+                        <Button
+                            aria-label="Close"
+                            className="happy-cloud-connect__close"
+                            icon="close"
+                            iconOnly
+                            onClick={dismiss}
+                            variant="ghost"
+                        />
+                    )}
+                </div>
             </WindowOverlayHostContext>
             <div className="happy-cloud-connect__overlays" ref={overlaysSet} />
         </div>

@@ -1,0 +1,196 @@
+import type { ReactNode } from "react";
+import { CloudConnectScreen } from "../../src/CloudConnectScreen";
+import { OnboardingMore } from "../../src/OnboardingHelp";
+import { ThemeScope } from "../../src/ThemeScope";
+import type { WelcomeSlide } from "../../src/WelcomeDeck";
+import { WelcomeScreen } from "../../src/WelcomeScreen";
+import { ComponentPage, FullScreenSpecimen } from "../kit";
+
+/** The page plan this page documents. The selector and the page header read the same value. */
+export const componentNumber = "P-065";
+
+const noop = () => undefined;
+
+/** The window Happy opens at, and the smallest one it allows. */
+const windows = [
+    { id: "default", width: 1280, height: 792 },
+    { id: "minimum", width: 760, height: 670 },
+] as const;
+
+/* The app's deck, word for word, so the welcome reads as it ships. */
+const slides: readonly WelcomeSlide[] = [
+    {
+        art: { kind: "logo" },
+        copy: "Happy integrates models, teams, and compute into one open-source app.",
+        id: "happy",
+        title: "Any model. Your team. One app.",
+    },
+    {
+        art: { kind: "scene", name: "alien-monster" },
+        copy: "Bring your team into one session with every agent. Anyone can share context, steer the conversation, approve decisions, and take over in real time.",
+        id: "team",
+        title: "Natively multiplayer",
+    },
+    {
+        art: { kind: "scene", name: "llama" },
+        copy: "Let Claude plan, Codex build, and Grok review—or run them side by side and compare. The context stays together across every handoff.",
+        id: "mix",
+        title: "One app. Every agent.",
+    },
+    {
+        art: { kind: "scene", name: "wand" },
+        copy: "Happy is open source and built to be changed. Run it on your hardware, in your cloud, or in ours—then change Happy to fit your team’s needs.",
+        id: "open",
+        title: "Yours to run. Yours to change.",
+    },
+];
+
+function welcome(appearance: "dark" | "light", initial: "local" | "cloud") {
+    return (
+        <WelcomeScreen
+            appearance={appearance}
+            backdrop={{ kind: "sky" }}
+            menu={<OnboardingMore onExternalOpen={noop} />}
+            onAppearanceChange={noop}
+            slides={slides}
+            ways={{
+                initial,
+                label: "Where Happy runs",
+                ways: [
+                    {
+                        actionLabel: "Set up Happy on this computer",
+                        id: "local",
+                        label: "Local",
+                        onAction: noop,
+                    },
+                    {
+                        actionLabel: "Sign in to Happy Cloud",
+                        id: "cloud",
+                        label: "Happy Cloud",
+                        onAction: noop,
+                        tag: "Beta",
+                    },
+                ],
+            }}
+        />
+    );
+}
+
+/**
+ * The sheet is fixed to the window; a transform makes the specimen its window,
+ * as the Cloud connect page does.
+ */
+function cloudSignIn(appearance: "dark" | "light") {
+    return (
+        <div
+            style={{
+                height: "100%",
+                overflow: "hidden",
+                position: "relative",
+                transform: "translateZ(0)",
+                width: "100%",
+            }}
+        >
+            <CloudConnectScreen
+                appearance={appearance}
+                onBack={noop}
+                onClose={noop}
+                onContinue={noop}
+                onCreate={noop}
+                onCreateNameChange={noop}
+                onCreateOpen={noop}
+                onEmailChange={noop}
+                onEmailChangeOpen={noop}
+                onEmailCodeChange={noop}
+                onEmailCodeResend={noop}
+                onEmailCodeSend={noop}
+                onEmailCodeVerify={noop}
+                onEmailOpen={noop}
+                onExternalOpen={noop}
+                onForget={noop}
+                onLogoPress={noop}
+                onServerOpen={noop}
+                onServerPick={noop}
+                onServersContinue={noop}
+                onServersRetry={noop}
+                onSignIn={noop}
+                onTestLoginChange={noop}
+                onTestPasswordChange={noop}
+                onTestSignIn={noop}
+                view={{ emailSignIn: true, kind: "welcome", start: true }}
+            />
+        </div>
+    );
+}
+
+const screens: readonly {
+    appearance: "dark" | "light";
+    id: string;
+    label: string;
+    render: () => ReactNode;
+}[] = [
+    {
+        appearance: "light",
+        id: "start-local-light",
+        label: "Welcome · Local",
+        render: () => welcome("light", "local"),
+    },
+    {
+        appearance: "dark",
+        id: "start-local-dark",
+        label: "Welcome · Local",
+        render: () => welcome("dark", "local"),
+    },
+    {
+        appearance: "light",
+        id: "start-cloud-light",
+        label: "Welcome · Happy Cloud",
+        render: () => welcome("light", "cloud"),
+    },
+    {
+        appearance: "dark",
+        id: "start-cloud-dark",
+        label: "Welcome · Happy Cloud",
+        render: () => welcome("dark", "cloud"),
+    },
+    {
+        appearance: "light",
+        id: "cloud-sign-in-light",
+        label: "Happy Cloud · sign in, from the welcome",
+        render: () => cloudSignIn("light"),
+    },
+    {
+        appearance: "dark",
+        id: "cloud-sign-in-dark",
+        label: "Happy Cloud · sign in, from the welcome",
+        render: () => cloudSignIn("dark"),
+    },
+];
+
+export function WelcomeFlowPage() {
+    return (
+        <ComponentPage
+            number={componentNumber}
+            summary="The first launch's welcome, as the phones' first screen: Happy's slides, the Local / Happy Cloud (Beta) toggle, one action whose words follow it, and ⋯ with Get help in the top-right corner. Happy Cloud's action opens its sign-in in the welcome's place, with its own five slides and the same ⋯. Each viewport is named for `pnpm blueprint:screens`."
+            title="Welcome flow"
+        >
+            {windows.flatMap((window) =>
+                screens.map((screen, index) => {
+                    const number = String(index + 1).padStart(2, "0");
+                    return (
+                        <FullScreenSpecimen
+                            key={`${window.id}-${screen.id}`}
+                            detail={`${String(window.width)} × ${String(window.height)} · ${window.id} window · ${screen.appearance}`}
+                            label={screen.label}
+                            number={number}
+                            screen={`${number}-${screen.id}-${String(window.width)}x${String(window.height)}`}
+                            window={window}
+                        >
+                            <ThemeScope mode={screen.appearance}>{screen.render()}</ThemeScope>
+                        </FullScreenSpecimen>
+                    );
+                }),
+            )}
+        </ComponentPage>
+    );
+}
