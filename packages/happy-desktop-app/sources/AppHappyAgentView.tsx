@@ -348,7 +348,6 @@ import {
     Sidebar,
     SidebarFooter,
     SidebarConnectionAction,
-    SidebarSetupAction,
     SidebarErrorNotice,
     MenuButton,
     SidebarAgentUpdate,
@@ -3925,14 +3924,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // the count is to be seen while the reader is doing something else.
     const inboxStore = active?.session?.inbox ?? happyAgentInboxStoreNoop;
     const inbox = useSyncExternalStore(inboxStore.subscribe, inboxStore.get, inboxStore.get);
-    // A Happy Cloud server's setup, left for later with only optional steps
-    // open, is come back to from the footer. Only that one field is read.
-    const setupStore = active?.happyCloud ? active.session?.onboarding : undefined;
-    const setupFlow = useSyncExternalStore(
-        setupStore?.subscribe ?? setupSubscribeNone,
-        () => setupStore?.get().flow,
-        () => setupStore?.get().flow,
-    );
     const daemonStore = props.daemon ?? sidebarDaemonStoreNoop;
     const daemon = useSyncExternalStore(daemonStore.subscribe, daemonStore.get, daemonStore.get);
     const inboxPending = inbox.pending.length;
@@ -4214,17 +4205,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       messageId,
                       errors,
                   });
-    const sidebarSetup =
-        active && setupStore && setupFlow?.away && !setupFlow.blocked ? (
-            <SidebarSetupAction
-                key={active.id}
-                defaultOpen={setupFlow.away === "now"}
-                location={active.label}
-                onClose={setupStore.awayCardClose}
-                onResume={setupStore.onboardingResume}
-                stepsLeft={setupFlow.remaining}
-            />
-        ) : undefined;
     const sidebarFooter = (
         <SidebarFooter
             bugReport={
@@ -4259,7 +4239,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 <>
                     {sidebarOutage}
                     {remoteConnection}
-                    {sidebarSetup}
                     {sidebarUpdate}
                     {consoleWatch.enabled ? (
                         <SidebarConsoleAction
