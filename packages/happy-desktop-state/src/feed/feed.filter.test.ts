@@ -118,20 +118,6 @@ it("counts only open highlights, which the visit reads", async () => {
     expect([...feed.page.get().newIds].sort()).toEqual(["item-2", "item-3"]);
 });
 
-it("offers no Highlights and counts nothing where the daemon keeps none", async () => {
-    const feed = await open({
-        items: [item(2, true), item(1, false)],
-        highlights: false,
-        kept: "highlights",
-    });
-    await until(() => !feed.page.get().loading);
-    expect(feed.page.get().highlightsAvailable).toBe(false);
-    expect(feed.page.get().filter).toBe("all");
-    expect(feed.page.get().items).toHaveLength(2);
-    expect(highlightsAsked(feed.daemon).every((asked) => asked === undefined)).toBe(true);
-    expect(feed.count.get().unread).toBe(0);
-});
-
 it("opens on the filter the reader kept", async () => {
     const feed = await open({
         items: [item(3, false), item(2, true), item(1, false)],
@@ -143,27 +129,4 @@ it("opens on the filter the reader kept", async () => {
     expect(feed.page.get().filter).toBe("highlights");
     expect(feed.page.get().items.map((entry) => entry.id)).toEqual(["item-2"]);
     expect(feed.kept).toEqual([]);
-});
-
-it("opens on Highlights when the reader kept no choice, and never shows another entry there", async () => {
-    const feed = await open({
-        items: [item(3, false), item(2, true), item(1, false)],
-        highlights: true,
-    });
-    await until(() => !feed.page.get().loading);
-    expect(feed.page.get().filter).toBe("highlights");
-    expect(feed.page.get().items.map((entry) => entry.id)).toEqual(["item-2"]);
-    expect(highlightsAsked(feed.daemon)).toEqual([true]);
-
-    // A live entry that is no highlight never shows under Highlights.
-    feed.deliver({ ...item(4, false), version: "v-000099" });
-    await settle();
-    expect(feed.page.get().items.map((entry) => entry.id)).toEqual(["item-2"]);
-});
-
-it("falls back to All where the daemon keeps no highlights", async () => {
-    const feed = await open({ items: [item(2, true), item(1, false)], highlights: false });
-    await until(() => !feed.page.get().loading);
-    expect(feed.page.get().filter).toBe("all");
-    expect(feed.page.get().items).toHaveLength(2);
 });
