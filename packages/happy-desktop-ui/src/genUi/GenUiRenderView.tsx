@@ -79,6 +79,11 @@ export type GenUiRenderViewProps = {
     readonly onViewerOpen?: (elementKey: string, group: string, index: number) => void;
     /** Holds every loop on one frame, for fixtures and screenshots. */
     readonly still?: boolean;
+    /**
+     * Draws the whole document in one card's frame, whatever its root is. A
+     * root card then keeps its content but not a second frame.
+     */
+    readonly framed?: boolean;
 };
 
 /** Where "regular" layouts begin, in CSS pixels of the document's own width. */
@@ -918,7 +923,17 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
                     return () => observer.disconnect();
                 }}
             >
-                {document.root ? (
+                {document.root && props.framed ? (
+                    <div
+                        className="gen-ui-box"
+                        data-happy-desktop-ui="gen-ui-frame"
+                        data-role="card"
+                    >
+                        <InCardContext value>
+                            <Node node={document.root} />
+                        </InCardContext>
+                    </div>
+                ) : document.root ? (
                     <Node node={document.root} />
                 ) : document.fallback !== undefined ? (
                     <p className="gen-ui-fallback">{document.fallback}</p>

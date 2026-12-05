@@ -395,6 +395,8 @@ const ATTACHMENT_CARD_HEIGHT = 64;
 const ATTACHMENT_CARD_GAP = 4;
 /** Collapsed `.happy-agent-activity-row` heights, by activity kind. */
 const ACTIVITY_HEIGHT = { tool: 32, labeled: 32, reasoning: 40, agentMessage: 32 } as const;
+/** `.happy-agent-activity__line`, which a shown Gen UI card's row leaves out. */
+const ACTIVITY_LINE_HEIGHT = 20;
 /** Expanded reasoning: outer/header/gap chrome around its Markdown body. */
 const REASONING_ACTIVITY_CHROME = 44;
 /** The same chrome on an agent message, which rests on the tighter tool rhythm. */
@@ -1261,19 +1263,25 @@ export function conversationRowHeight(
                                     width - activityInset - 16,
                                     cache?.text,
                                 )
-                              : entry.activity.kind === "tool"
-                                ? ACTIVITY_HEIGHT.tool +
-                                  toolResultHeight(
-                                      entry,
-                                      width - activityInset,
-                                      context.inlinePage,
-                                      context.mediaRun,
-                                      context.mediaPlaced,
-                                      expanded,
-                                      context.references,
-                                      cache?.text,
-                                  )
-                                : conversationActivityHeight(entry.activity.kind);
+                              : entry.activity.kind === "tool" &&
+                                  entry.activity.tool.presentation?.type === "gen_ui" &&
+                                  context.inlinePage !== undefined
+                                ? ACTIVITY_HEIGHT.tool -
+                                  ACTIVITY_LINE_HEIGHT +
+                                  inlinePageHeight(context.inlinePage)
+                                : entry.activity.kind === "tool"
+                                  ? ACTIVITY_HEIGHT.tool +
+                                    toolResultHeight(
+                                        entry,
+                                        width - activityInset,
+                                        context.inlinePage,
+                                        context.mediaRun,
+                                        context.mediaPlaced,
+                                        expanded,
+                                        context.references,
+                                        cache?.text,
+                                    )
+                                  : conversationActivityHeight(entry.activity.kind);
                 if (activityHeight === undefined) return undefined;
                 return startsGroup
                     ? ACTIVITY_LEAD_CHROME + ACTIVITY_LEAD_RUN_SEPARATION + activityHeight

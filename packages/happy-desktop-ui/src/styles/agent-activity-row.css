@@ -402,9 +402,11 @@
 }
 
 /* A call whose result is something to look at — files it presented, the
-   artifact it published, or the page it showed — shows it 8px beneath its
-   line, in the row's own flow. `conversationRowHeight` reserves the same gap. */
+   artifact it published, the card it showed, or the page it showed — shows it
+   8px beneath its line, in the row's own flow. `conversationRowHeight`
+   reserves the same gap. */
 .happy-agent-activity-row[data-kind="tool"] .happy-agent-activity[data-presentation="media"],
+.happy-agent-activity-row[data-kind="tool"] .happy-agent-activity[data-presentation="gen_ui"],
 .happy-agent-activity-row[data-kind="tool"] .happy-agent-activity[data-presentation="artifact"],
 .happy-agent-activity-row[data-kind="tool"] .happy-agent-activity[data-presentation="page"] {
     gap: 8px;

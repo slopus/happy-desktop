@@ -942,6 +942,9 @@ function AgentToolActivity(props: {
         props.onExpandedChange,
     );
     const singleLine = props.singleLine ?? false;
+    /* A card the agent showed is the reply's own content, not a step of the
+       work: drawn alone, with no line naming the call above it. */
+    const contentOnly = presentation?.type === "gen_ui" && props.inlinePage !== undefined;
     const running = tool.status === "running";
     /* A call that holds the turn open without working — a scheduled wait, a
        question for the reader — keeps its still glyph while it runs. */
@@ -1377,76 +1380,78 @@ function AgentToolActivity(props: {
             {/* The copy action is a sibling of the header rather than part of
                 it: the header is itself a button in most variants, and a
                 nested button would be neither valid nor clickable. */}
-            <div
-                className="happy-agent-activity__line"
-                data-happy-desktop-ui="agent-activity-line"
-                onContextMenu={revealMenu.onContextMenu}
-            >
-                {revealMenu.menu}
-                {singleLine && (spawnedOpen || props.onSelect) ? (
-                    // A spawned agent opens itself, wherever its row is drawn.
-                    <button
-                        aria-label={spawnedOpen && spawned ? `Open ${spawned.name}` : undefined}
-                        className="happy-agent-activity__header"
-                        data-happy-desktop-ui="agent-activity-header"
-                        data-opens={spawnedOpen ? "agent" : undefined}
-                        onClick={() => (spawnedOpen ? spawnedOpen() : props.onSelect?.(tool))}
-                        title={rawCall}
-                        type="button"
-                    >
-                        {header}
-                    </button>
-                ) : singleLine ? (
-                    <div
-                        className="happy-agent-activity__header"
-                        data-happy-desktop-ui="agent-activity-header"
-                        title={rawCall}
-                    >
-                        {header}
-                    </div>
-                ) : (
-                    <button
-                        aria-expanded={hasBody ? (expanded ? "true" : "false") : undefined}
-                        aria-label={spawnedOpen && spawned ? `Open ${spawned.name}` : undefined}
-                        className="happy-agent-activity__header"
-                        data-happy-desktop-ui="agent-activity-header"
-                        data-opens={spawnedOpen ? "agent" : undefined}
-                        disabled={!hasBody && !spawnedOpen}
-                        onClick={(event) => {
-                            if (spawnedOpen) spawnedOpen();
-                            else if (hasBody) setExpanded(!expanded, event.currentTarget);
-                        }}
-                        type="button"
-                    >
-                        {header}
-                    </button>
-                )}
-                {filePath !== undefined && props.onFileOpen ? (
-                    /* A sibling of the header for the same reason the copy
+            {contentOnly ? null : (
+                <div
+                    className="happy-agent-activity__line"
+                    data-happy-desktop-ui="agent-activity-line"
+                    onContextMenu={revealMenu.onContextMenu}
+                >
+                    {revealMenu.menu}
+                    {singleLine && (spawnedOpen || props.onSelect) ? (
+                        // A spawned agent opens itself, wherever its row is drawn.
+                        <button
+                            aria-label={spawnedOpen && spawned ? `Open ${spawned.name}` : undefined}
+                            className="happy-agent-activity__header"
+                            data-happy-desktop-ui="agent-activity-header"
+                            data-opens={spawnedOpen ? "agent" : undefined}
+                            onClick={() => (spawnedOpen ? spawnedOpen() : props.onSelect?.(tool))}
+                            title={rawCall}
+                            type="button"
+                        >
+                            {header}
+                        </button>
+                    ) : singleLine ? (
+                        <div
+                            className="happy-agent-activity__header"
+                            data-happy-desktop-ui="agent-activity-header"
+                            title={rawCall}
+                        >
+                            {header}
+                        </div>
+                    ) : (
+                        <button
+                            aria-expanded={hasBody ? (expanded ? "true" : "false") : undefined}
+                            aria-label={spawnedOpen && spawned ? `Open ${spawned.name}` : undefined}
+                            className="happy-agent-activity__header"
+                            data-happy-desktop-ui="agent-activity-header"
+                            data-opens={spawnedOpen ? "agent" : undefined}
+                            disabled={!hasBody && !spawnedOpen}
+                            onClick={(event) => {
+                                if (spawnedOpen) spawnedOpen();
+                                else if (hasBody) setExpanded(!expanded, event.currentTarget);
+                            }}
+                            type="button"
+                        >
+                            {header}
+                        </button>
+                    )}
+                    {filePath !== undefined && props.onFileOpen ? (
+                        /* A sibling of the header for the same reason the copy
                        action is one: the header is itself a button in every
                        variant that opens something. */
-                    <button
-                        aria-label={`Open ${fileName(filePath)}`}
-                        className="happy-agent-activity__open"
-                        data-happy-desktop-ui="agent-activity-open"
-                        data-path={filePath}
-                        onClick={(event) => {
-                            event.stopPropagation();
-                            props.onFileOpen?.(filePath);
-                        }}
-                        type="button"
-                    >
-                        <Icon name="eye" size={14} />
-                    </button>
-                ) : null}
-                {focused ? null : (
-                    <CopyButton
-                        data-happy-desktop-ui="agent-activity-copy"
-                        label="Copy tool detail"
-                        text={copyText}
-                    />
-                )}
-            </div>
+                        <button
+                            aria-label={`Open ${fileName(filePath)}`}
+                            className="happy-agent-activity__open"
+                            data-happy-desktop-ui="agent-activity-open"
+                            data-path={filePath}
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                props.onFileOpen?.(filePath);
+                            }}
+                            type="button"
+                        >
+                            <Icon name="eye" size={14} />
+                        </button>
+                    ) : null}
+                    {focused ? null : (
+                        <CopyButton
+                            data-happy-desktop-ui="agent-activity-copy"
+                            label="Copy tool detail"
+                            text={copyText}
+                        />
+                    )}
+                </div>
+            )}
 
             {brief === undefined || tool.failed ? null : (
                 <AgentBrief
