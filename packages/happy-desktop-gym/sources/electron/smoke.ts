@@ -42,9 +42,18 @@ export async function gymSmokeRun(): Promise<GymSmokeResult> {
         throw new Error("Packaged smoke requires HAPPY_DESKTOP_ELECTRON_EXECUTABLE.");
     }
     const screenshotPath = process.env.HAPPY_DESKTOP_GYM_SCREENSHOT;
+    // A runner without a GPU can composite in software from the start. On
+    // GitHub's Linux runners Chromium's GPU process otherwise draws through a
+    // software GL stack whose first raster on a cold launch fails, and the
+    // welcome screen's copy then rejects with UnknownVizError.
+    const disableGpu = process.env.HAPPY_DESKTOP_GYM_DISABLE_GPU === "1";
     try {
         const exit = await gymElectronProcessRun({
-            args: [`--user-data-dir=${userData}`, ...(expectPackaged ? [] : [entrypoint.main])],
+            args: [
+                `--user-data-dir=${userData}`,
+                ...(disableGpu ? ["--disable-gpu"] : []),
+                ...(expectPackaged ? [] : [entrypoint.main]),
+            ],
             env: {
                 ...smokeEnvironment(home),
                 [desktopSmokeReportEnvironment]: reportPath,

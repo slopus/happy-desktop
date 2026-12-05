@@ -77,6 +77,8 @@ jobs:
                   HAPPY_DESKTOP_GYM_PACKAGED: "1"
                   HAPPY_DESKTOP_GYM_SCREENSHOT: ${{ runner.temp }}/happy-appimage.png
                   ELECTRON_DISABLE_SANDBOX: "1"
+                  # The runner has no GPU; composite in software (see smoke.ts).
+                  HAPPY_DESKTOP_GYM_DISABLE_GPU: "1"
                   RELEASE_ARCH: ${{ matrix.arch }}
                   RELEASE_VERSION: ${{ inputs.version }}
               run: |

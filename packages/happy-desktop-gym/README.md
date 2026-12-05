@@ -23,7 +23,9 @@ renders, lays out, composites, takes input, and produces screenshots and video.
   The `smoke` command instead runs it through
   `gymElectronProcessRun`, with the same hidden mode and owned user data, and
   reads the report the app writes for `HAPPY_DESKTOP_SMOKE_REPORT`
-  (`happy-desktop-electron` `sources/main/desktopSmokeReport.ts`).
+  (`happy-desktop-electron` `sources/main/desktopSmokeReport.ts`). On a
+  runner without a GPU, `HAPPY_DESKTOP_GYM_DISABLE_GPU=1` launches it with
+  `--disable-gpu` so it composites in software from the start.
 - On macOS both launchers run a gym-owned copy of the Electron bundle marked
   `LSUIElement` (`sources/electron/accessoryBundle.ts`: an APFS clone in the
   temp directory, signed again ad hoc like the stock bundle). AppKit checks the
