@@ -5,7 +5,6 @@
  */
 .happy-cloud-waitlist__founder {
     display: flex;
-    justify-content: center;
     align-items: center;
     gap: 6px;
     margin-bottom: 4px;
@@ -37,4 +36,24 @@
 .happy-cloud-waitlist .happy-button.happy-cloud-waitlist__founder-link:hover:not(:disabled) {
     background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
     color: var(--onboarding-foreground);
+}
+
+/*
+ * As on the phones, the waitlist's words read from one left edge: the title,
+ * the body, the founder's line and the line under the field all start where
+ * the field does, in one 440px column centred in the window.
+ */
+.happy-setup-page.happy-cloud-waitlist[data-placement] .happy-setup-page__title,
+.happy-setup-page.happy-cloud-waitlist[data-placement][data-art] .happy-setup-page__copy {
+    align-self: center;
+    width: min(440px, 100cqw - 80px);
+    text-align: left;
+}
+
+.happy-cloud-waitlist .happy-cloud-connect__column {
+    max-width: 440px;
+}
+
+.happy-cloud-waitlist .happy-cloud-connect__hint {
+    text-align: left;
 }
