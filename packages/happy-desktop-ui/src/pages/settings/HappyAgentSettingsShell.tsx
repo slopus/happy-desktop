@@ -56,7 +56,7 @@ export type HappyAgentSettingsShellProps = {
         readonly onOpen: () => void;
         readonly path?: readonly { readonly label: string; readonly icon?: IconName }[];
     };
-    /** The category's own controls, at the header's trailing edge, before Close. */
+    /** The category's own controls, at the header's trailing edge. */
     trailing?: ReactNode;
     /**
      * Which column the header's title and controls stand on: `column`, the
@@ -93,8 +93,7 @@ export type HappyAgentSettingsShellProps = {
  *
  * The column is not the workspace sidebar and does not collapse — settings is a
  * two-pane place with nothing to gain from hiding half of it. The way back out
- * is Close at the trailing edge of every page's header, on the content
- * column's edge like every other header control.
+ * is the back control before the column's title.
  */
 export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
     const narrow = useSyncExternalStore(narrowSubscribe, narrowRead, narrowServer);
@@ -111,11 +110,12 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
             tone={activeCategory(props)?.tone ?? "gray"}
         />
     );
-    // Close is the way out of settings, on every page, at the header's
-    // trailing edge; the rail's server picture and Escape leave it too.
+    // The column's back control is the way out of settings; the rail's server
+    // picture, Escape and the window's Back leave it too.
     const sidebar = (
         <Sidebar
             activeItemId={props.activeCategoryId}
+            onBack={props.onClose}
             onItemSelect={(id) => {
                 setCategoriesShown(false);
                 props.onCategorySelect(id);
@@ -130,6 +130,23 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
             <PanelHeader
                 className="happy-agent-settings__header"
                 data-inline={props.headerInline ?? "column"}
+                // Esc leaves settings wherever focus is, once whatever is open
+                // over the page has had the key.
+                ref={(element) => {
+                    if (!element) return;
+                    const document = element.ownerDocument;
+                    const keyDown = (event: KeyboardEvent) => {
+                        if (event.key !== "Escape" || event.defaultPrevented || event.isComposing)
+                            return;
+                        if (document.querySelector(SETTINGS_ESCAPE_OWNERS)) return;
+                        const target = event.target;
+                        if (target instanceof HTMLElement && target.isContentEditable) return;
+                        event.preventDefault();
+                        props.onClose();
+                    };
+                    document.addEventListener("keydown", keyDown);
+                    return () => document.removeEventListener("keydown", keyDown);
+                }}
             >
                 {back ? (
                     <button
@@ -205,19 +222,9 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
                         ) : null}
                     </Box>
                 )}
-                <Box className="happy-agent-settings__trailing">
-                    {props.trailing}
-                    <button
-                        aria-label="Close settings"
-                        className="happy-agent-settings__close"
-                        data-happy-desktop-ui="happy-agent-settings-close"
-                        onClick={props.onClose}
-                        title="Close settings"
-                        type="button"
-                    >
-                        <Icon name="close" size={16} />
-                    </button>
-                </Box>
+                {props.trailing ? (
+                    <Box className="happy-agent-settings__trailing">{props.trailing}</Box>
+                ) : null}
             </PanelHeader>
             {props.body === "fill" ? (
                 <Box
@@ -260,6 +267,12 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
         </AppShell>
     );
 }
+
+/**
+ * What takes Escape before settings does: a dialog, menu or list open over the
+ * page closes first, and settings stays.
+ */
+const SETTINGS_ESCAPE_OWNERS = '[aria-modal="true"], dialog[open], [role="menu"], [role="listbox"]';
 
 /** A page as narrow as a phone, where settings shows one pane at a time. */
 const NARROW_QUERY = "(max-width: 599px)";

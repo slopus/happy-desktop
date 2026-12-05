@@ -1196,9 +1196,13 @@ function HappyAgentSettingsRoute() {
             {...(context.keepAwake ? { keepAwake: context.keepAwake } : {})}
             {...(context.statusBar ? { statusBar: context.statusBar } : {})}
             {...(context.attention ? { attention: context.attention } : {})}
-            onCategorySelect={(section) =>
-                void navigate({ params: { section }, to: "/settings/$section" })
-            }
+            onCategorySelect={(section) => {
+                // Switching category takes the place of the one open, and of
+                // the pages opened inside it: Back leaves settings rather than
+                // walking through every category visited.
+                router.history.settingsPagesTrim();
+                void navigate({ params: { section }, replace: true, to: "/settings/$section" });
+            }}
             onClose={() => happyAgentRouterSettingsClose(router)}
             onPluginOpen={(pluginId) =>
                 void navigate({ params: { pluginId }, to: "/settings/plugins/$pluginId" })

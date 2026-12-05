@@ -80,7 +80,7 @@ function Guide(props: {
 const HANDBOOK_HOME_GUIDE = {
     header: ".happy-agent-settings__header",
     first: ".happy-agent-settings__header .happy-icon-tile",
-    last: ".happy-agent-settings__close .happy-icon",
+    last: ".happy-agent-settings__heading-title",
     contentStart: ".happy-handbook-home__search-row",
     contentEnd: ".happy-handbook-home__search-row",
 } as const;
@@ -88,14 +88,14 @@ const HANDBOOK_HOME_GUIDE = {
 const HANDBOOK_PAGE_GUIDE = {
     header: ".happy-agent-settings__header",
     first: ".happy-agent-settings__header .happy-icon-tile",
-    last: ".happy-agent-settings__close .happy-icon",
+    last: ".happy-agent-settings__heading-title",
     contentStart: ".happy-handbook-editor__description",
     contentEnd: ".happy-handbook-editor__description",
 } as const;
 
 /**
  * Settings › Handbook as the app composes it: one header, the shell's, on the
- * same column for the home and an open page, with Close at its end.
+ * same column for the home and an open page.
  */
 function HandbookInSettings(props: {
     readonly page?: Partial<HappyAgentHandbookPageProps>;

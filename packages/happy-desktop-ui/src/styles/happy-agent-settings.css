@@ -22,41 +22,13 @@
         );
 }
 
-/* The category's controls, then Close. Nothing in the band wraps: the heading
+/* The category's controls. Nothing in the band wraps: the heading
    before them gives way first. */
 .happy-agent-settings__trailing {
     display: flex;
     flex: none;
     align-items: center;
     gap: 8px;
-}
-
-/* Close's glyph, not its 28px hover box, stands on the column's edge. */
-.happy-agent-settings__close {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    margin-inline-end: -6px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--happy-hover-radius);
-    background: transparent;
-    color: var(--text-secondary);
-    cursor: pointer;
-    appearance: none;
-}
-
-.happy-agent-settings__close:hover {
-    background: var(--happy-hover-fill);
-    color: var(--text);
-}
-
-.happy-agent-settings__close:focus-visible {
-    outline: 2px solid var(--surface-selected);
-    outline-offset: -2px;
 }
 
 /* The band is one 20px line. A header never truncates, so when the column is
