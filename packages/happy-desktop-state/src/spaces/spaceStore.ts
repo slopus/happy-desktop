@@ -5,6 +5,7 @@ import {
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
+import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { listOf, recordOf } from "../handbook/handbookRead.js";
 import { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
@@ -247,9 +248,17 @@ export function happyAgentSpaceStoreCreate(deps: {
 
     // ---- Live frames -----------------------------------------------------
 
+    /**
+     * Live drag frames carry no cursor, which an event stream reader that does
+     * not know them refuses by reconnecting; so they are asked for only where
+     * the server says this client reads them.
+     */
+    const liveServed = (): boolean =>
+        happyAgentHealthCapability(deps.sync?.health(), "spaceLiveFrames");
+
     const liveSubscribe = (stream: string): void => {
         streamId = stream;
-        if (liveUnsupported) return;
+        if (liveUnsupported || !liveServed()) return;
         deps.request("POST", `${spacePath}/live`, { streamId: stream }).catch((error: unknown) => {
             const status = statusOf(error);
             if (status === 404 || status === 405 || status === 501) liveUnsupported = true;
@@ -628,7 +637,7 @@ export function happyAgentSpaceStoreCreate(deps: {
             void layoutSend(nodeId);
         },
         nodeMoving(nodeId, layout) {
-            if (disposed || liveUnsupported || !streamId || !edits()) return;
+            if (disposed || liveUnsupported || !streamId || !liveServed() || !edits()) return;
             movingNext = { nodeId, layout };
             if (movingTimer !== undefined) return;
             const wait = Math.max(0, movingSent + MOVING_INTERVAL_MS - now());
