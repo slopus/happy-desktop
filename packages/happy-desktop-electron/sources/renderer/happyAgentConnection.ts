@@ -1,5 +1,6 @@
 import { terminalDriverCreate, type AppHappyAgentSetup } from "happy-desktop-app";
 import {
+    serverAccessRefusalOf,
     connectHappyAgent,
     describeServerCompatibility,
     HappyAgentClient,
@@ -62,16 +63,15 @@ import {
     type TerminalColorScheme,
     UserError,
     userEnvironmentReportRead,
+    happyAgentProfileRead,
+    happyAgentProfileWireSaved,
 } from "happy-desktop-state";
 import { imageCropOpen } from "happy-desktop-ui";
 import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
 import { desktopScrollMemoryPersistence } from "./desktopScrollMemory";
 import { desktopViewPreferencesPersistence } from "./desktopViewPreferences";
 import { desktopWelcomePersistence } from "./desktopWelcome";
-import {
-    desktopCloudOnboardingAway,
-    desktopCloudOnboardingAwayUpdate,
-} from "./desktopCloudOnboardingAway";
+import { desktopOnboardingState, desktopOnboardingStateUpdate } from "./desktopOnboardingState";
 import {
     desktopCloudServerCreated,
     desktopCloudServerCreatedUpdate,
@@ -85,7 +85,7 @@ import { happyAgentHostServicesCreate } from "./happyAgentHostServices";
 import { happyAgentProfileSourceCreate } from "./happyAgentProfileSource";
 import { happyAgentTranscriptConnectCreate } from "./happyAgentTranscriptSource";
 import { happyAgentUsageSourceCreate } from "./happyAgentUsageSource";
-import type { HappyAgentMobilePairingObserve } from "./desktopAnalytics";
+import type { HappyAgentCloudObserve, HappyAgentMobilePairingObserve } from "./desktopAnalytics";
 
 export interface HappyAgentProtocolMismatch {
     readonly message: string;
@@ -176,10 +176,15 @@ export interface HappyAgentSession {
         | import("happy-desktop-state").HappyAgentRepositoriesStore
         | undefined;
     readonly compute: () => import("happy-desktop-state").HappyAgentComputeStore | undefined;
+    /** One Happy Cloud computer's live system monitor, opened from Settings › Compute. */
+    readonly computerMonitor: (
+        computerId: string,
+    ) => import("happy-desktop-state").HappyAgentSystemMonitorStore | undefined;
     readonly featureAvailability: () =>
         | import("happy-desktop-state").FeatureAvailabilityStore
         | undefined;
     readonly zones: () => import("happy-desktop-state").HappyAgentZonesStore | undefined;
+    readonly cloudTeams: () => import("happy-desktop-state").HappyCloudTeamsStore | undefined;
     readonly pipelines: () => import("happy-desktop-state").PipelinesStore | undefined;
     readonly handbook: () => import("happy-desktop-state").HappyAgentHandbookStore | undefined;
     readonly pipeline: (
@@ -259,6 +264,8 @@ export interface HappyAgentSessionDeps {
     readonly activity?: (activity: HappyAgentActivity) => void;
     /** Observes this connection's phone pairings while a pairing page shows them. */
     readonly mobilePairingObserve?: HappyAgentMobilePairingObserve;
+    /** Observes a Happy Cloud server's setup and invites while they are shown. */
+    readonly cloudObserve?: HappyAgentCloudObserve;
     /**
      * A top-level session on this connection finished a turn. Delegated
      * subagent runs never arrive here; whether the window says anything about
@@ -478,6 +485,8 @@ export function happyAgentConnectionOpen(input: {
 }): HappyAgentConnectionHandle {
     let disposed = false;
     let session: HappyAgentSession | undefined;
+    /** Waiting for the product stores, which come with the model catalog. */
+    const sessionWaiters: (() => void)[] = [];
     let sessionConnection: ReturnType<typeof streamConnectionStoreCreate> | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let compatibilityFailure: string | undefined;
@@ -564,8 +573,11 @@ export function happyAgentConnectionOpen(input: {
               token: "happy-local-capability",
           })
         : undefined;
+    const cachedOnboarding = desktopOnboardingState(input.happyAgentId);
     const onboardingStore = happyAgentOnboardingStoreCreate(directClient, agentConnection.sync, {
         setupActive: input.happyAgentId !== "local" && welcome.get().welcomeAcknowledged,
+        ...(cachedOnboarding ? { initialState: cachedOnboarding } : {}),
+        onStateChange: (state) => desktopOnboardingStateUpdate(input.happyAgentId, state),
         mobileSkipped: desktopHappyMobileOnboardingSkipped(input.happyAgentId),
         onMobileSkip: () => desktopHappyMobileOnboardingSkip(input.happyAgentId),
         guidedMobileSetup: input.guidedMobileSetup,
@@ -574,20 +586,19 @@ export function happyAgentConnectionOpen(input: {
             ? {
                   cloudRequest,
                   ...(input.computerJoinHost ? { computerJoin: input.computerJoinHost } : {}),
-                  away: desktopCloudOnboardingAway(input.happyAgentId),
-                  onAwayChange: (away) =>
-                      desktopCloudOnboardingAwayUpdate(input.happyAgentId, away),
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
-                  onLegacyFinished: (bot) => {
-                      desktopCloudServerCreatedUpdate(input.happyAgentId, false);
-                      if (bot === "chief") workspace?.chiefOfStaffOpen();
-                      else workspace?.joyOpen();
-                  },
+                  ...(input.deps.cloudObserve
+                      ? { onCompleted: input.deps.cloudObserve.onboardingCompleted }
+                      : {}),
                   onFinished: async (landing, signal) => {
                       // The workspace and its route are published when the model
                       // catalog loads. The last onboarding step stays visible meanwhile.
                       await client.models.load();
+                      // A completion read at start may be answered before the
+                      // stores the catalog brings are made.
+                      if (!session)
+                          await new Promise<void>((resolve) => sessionWaiters.push(resolve));
                       signal.throwIfAborted();
                       if (!session) throw new Error("Happy couldn’t open your conversation.");
                       await session.workspace.onboardingConversationOpen(
@@ -600,9 +611,58 @@ export function happyAgentConnectionOpen(input: {
               }
             : {}),
     });
-    const onboarding = pairingObserve
+    const onboardingPaired = pairingObserve
         ? { ...onboardingStore, mobile: pairingObserve.onboarding(onboardingStore.mobile) }
         : onboardingStore;
+    const cloudObserve = cloudRequest ? input.deps.cloudObserve : undefined;
+    if (cloudRequest)
+        // Who the reader is here: their user, absent until their first
+        // profile save, and whether they are an owner.
+        cloudObserve?.viewerSource(async () => {
+            const [userId, permissions] = await Promise.all([
+                happyAgentProfileRead(directClient).then(
+                    ({ profile }) =>
+                        happyAgentProfileWireSaved(profile) && profile.userId
+                            ? profile.userId
+                            : undefined,
+                    (error: unknown) => {
+                        // A member with no saved profile is refused one: no user
+                        // yet. Any other failure is no answer, and is asked again.
+                        if (
+                            error instanceof HappyAgentApiError &&
+                            error.code === "profile_required"
+                        )
+                            return undefined;
+                        throw error;
+                    },
+                ),
+                cloudRequest("GET", "v0/permissions"),
+            ]);
+            const owner =
+                typeof permissions === "object" && permissions !== null
+                    ? (permissions as { readonly owner?: unknown }).owner
+                    : undefined;
+            return {
+                ...(userId ? { userId } : {}),
+                // Anything but a boolean leaves the role unknown.
+                ...(typeof owner === "boolean" ? { owner } : {}),
+            };
+        });
+    const onboarding = cloudObserve?.onboarding(onboardingPaired) ?? onboardingPaired;
+    /** Settings' Members store, observed once for the connection. */
+    let membersObserved:
+        | {
+              readonly store: import("happy-desktop-state").HappyAgentMembersStore;
+              readonly observed: import("happy-desktop-state").HappyAgentMembersStore;
+          }
+        | undefined;
+    const membersOf = (): import("happy-desktop-state").HappyAgentMembersStore | undefined => {
+        const store = client.members();
+        if (!store || !cloudObserve) return store;
+        if (membersObserved?.store !== store)
+            membersObserved = { store, observed: cloudObserve.members(store) };
+        return membersObserved.observed;
+    };
     const client: HappyAgentWorkspaceClient = happyAgentWorkspaceClientCreate({
         client: directClient,
         providerCredentials: happyAgentProviderCredentialsApiCreate({
@@ -819,8 +879,10 @@ export function happyAgentConnectionOpen(input: {
                     cloudUsage: () => client.cloudUsage(),
                     repositories: () => client.repositories(),
                     compute: () => client.compute(),
+                    computerMonitor: (computerId) => client.computerMonitor(computerId),
                     featureAvailability: () => client.featureAvailability(),
                     zones: () => client.zones(),
+                    cloudTeams: () => client.cloudTeams(),
                     pipelines: () => client.pipelines(),
                     handbook: () => client.handbook(),
                     pipeline: (pipelineId) => client.pipeline(pipelineId),
@@ -833,7 +895,7 @@ export function happyAgentConnectionOpen(input: {
                     genUiActions: () => client.genUiActions(),
                     genUiActionResults: () => client.genUiActionResults(),
                     dailyUsage: () => client.dailyUsage(),
-                    members: () => client.members(),
+                    members: membersOf,
                     userProfile: (userId) => client.userProfile(userId),
                     checkouts: (agentId) => client.checkouts(agentId),
                     taskCheckouts: (agentIds) => client.taskCheckouts(agentIds),
@@ -866,6 +928,7 @@ export function happyAgentConnectionOpen(input: {
                 catalogFailure = undefined;
                 catalogStarting = false;
                 input.deps.changed();
+                for (const resolve of sessionWaiters.splice(0)) resolve();
                 // The directory now owns the live workspace subscription.
                 workspaceKeepWarm?.();
                 workspaceKeepWarm = undefined;
@@ -894,6 +957,10 @@ export function happyAgentConnectionOpen(input: {
                       : "Happy could not read this Happy Agent's model catalog.";
                 if (!starting) input.deps.unavailable?.(error);
                 input.deps.changed();
+                // A Happy Cloud server refusing for its state (a waitlist, a
+                // ban) is not asked every second: the directory asks it
+                // whether it lets its member in, and opens this afresh then.
+                if (serverAccessRefusalOf(error)) return;
                 retry = setTimeout(modelsLoad, RETRY_MS);
             },
         );

@@ -15,7 +15,10 @@ const NO_ACTIONS: ReadonlySet<GenUiActionType> = new Set();
 /* This presentation has no file namespace. Never resolve a document's paths or URLs. */
 const noFile = () => "data:,";
 
-/** The compiled document is the message content, not a reference to an artifact. */
+/**
+ * The compiled document is the message content, not a reference to an artifact:
+ * one card in the reply, drawn as it is, with nothing that opens it elsewhere.
+ */
 export function GenUiMessage(props: {
     readonly document: ConversationGenUiDocument;
     readonly host?: GenUiMessageHost;
@@ -41,6 +44,7 @@ export function GenUiMessage(props: {
                     actionsSupported={supported}
                     document={document}
                     fileUrl={noFile}
+                    framed
                     onAction={(key, action) => {
                         if (!supported.has(action.type)) return;
                         if (action.type === "open" && !genUiMessageLinkSafe(action.url)) return;

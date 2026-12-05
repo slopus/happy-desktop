@@ -58,6 +58,7 @@ const TASK = {
     },
     subtasks: [],
     owner: null,
+    ownerLeftAt: null,
     path: "/tasks/alpha",
     displayPath: "~/tasks/alpha",
     createdAt: 1,
@@ -362,7 +363,7 @@ it("turns the window to the new task and sends its first message before the host
     await vi.waitFor(() =>
         expect(outputs).toContainEqual({
             type: "activityRecorded",
-            activity: { kind: "taskCreated", result: { ok: true } },
+            activity: { kind: "taskCreated", source: "sidebar", result: { ok: true } },
         }),
     );
     // The host's answer moves nothing: no second turn, no removal, no surface.

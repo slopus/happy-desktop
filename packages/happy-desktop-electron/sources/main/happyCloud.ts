@@ -37,7 +37,8 @@ export interface HappyCloud {
     /**
      * Has the account API issue tokens for a server the account belongs to,
      * lists it as a connection signed in with them, and returns its
-     * connection ID.
+     * connection ID. The account's pass is spent on it: once the server's
+     * tokens are issued, the pass is revoked and forgotten.
      */
     serverConnect(serverId: string): Promise<DesktopServerSignInResult<string>>;
     /** A listed server's picture as a `data:` URL, read with the account token. */
@@ -593,6 +594,9 @@ export function happyCloudCreate(input: {
                         : failure(json, "Happy Cloud couldn't sign you in to this server."),
             );
             if ("ok" in issued) return issued;
+            // The account's pass exists only to be traded for a server's own
+            // sign-in; it is never kept or reused after that.
+            void signOut(HAPPY_CLOUD_ACCOUNT_ID);
             if (!names.includes(server.name)) {
                 names = [...names, server.name];
                 void writeFile(input.listPath, `${JSON.stringify(names)}\n`).catch(

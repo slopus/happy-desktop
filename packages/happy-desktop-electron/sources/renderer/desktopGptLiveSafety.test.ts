@@ -653,7 +653,7 @@ it.each(["empty", "restored"] as const)(
                     text: savedText,
                     effort: "medium",
                     modelId: "test-model",
-                    permissionMode: "read_only",
+                    permissionMode: "full_access",
                     providerId: "test-provider",
                     serviceTier: null,
                 },

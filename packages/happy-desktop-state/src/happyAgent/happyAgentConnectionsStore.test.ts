@@ -111,6 +111,7 @@ it("carries each remote's instance and a server's address, and remembers them", 
         remoteId: "team",
         instanceId: TEAM,
         url: "https://happy.example.com/",
+        authentication: "oauth",
     });
     // A remote the main daemon has not reached yet names none.
     expect(store.get().items[2]).not.toHaveProperty("instanceId");

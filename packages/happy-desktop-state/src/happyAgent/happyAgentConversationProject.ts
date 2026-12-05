@@ -34,6 +34,7 @@ import { agentAuthor, happyAgentOwnerAuthor } from "./happyAgentConversationAuth
 import { happyAgentCompactionSubject } from "./happyAgentTokenFormat.js";
 import { happyAgentConfigurationChanges } from "./happyAgentConfigurationChanges.js";
 import { happyAgentFailureProject } from "./happyAgentFailureProject.js";
+import { happyAgentPermissionModeRead } from "./happyAgentSupport.js";
 import { happyAgentGenUiConfirmationText } from "./happyAgentGenUiActionResult.js";
 import type { HappyAgentModel, HappyAgentModelProvider } from "./happyAgentTypes.js";
 
@@ -666,9 +667,9 @@ function happyAgentConnectGroupProject(
                             kind: "agentMessage",
                             agentId: collaborator.agentId,
                             ...senderOf(input, collaborator.agentId),
-                            ...(collaborator.explanation === undefined
+                            ...(collaborator.textShort === undefined
                                 ? {}
-                                : { explanation: collaborator.explanation }),
+                                : { textShort: collaborator.textShort }),
                             ...(collaborator.relation === "self" ? { self: true } : {}),
                             text: element.text,
                         },
@@ -742,9 +743,9 @@ function happyAgentConnectGroupProject(
                         kind: "agentMessage",
                         agentId: element.agentId,
                         ...sender,
-                        ...(element.explanation === undefined
+                        ...(element.textShort === undefined
                             ? {}
-                            : { explanation: element.explanation }),
+                            : { textShort: element.textShort }),
                         text,
                     },
                 });
@@ -782,7 +783,12 @@ function happyAgentConnectGroupProject(
                               kind: "notice",
                               id: element.id,
                               variant:
-                                  structured?.kind === "owner_request" ? "ownerRequest" : "notice",
+                                  structured?.kind === "owner_request"
+                                      ? "ownerRequest"
+                                      : structured?.kind === "member_left" ||
+                                          structured?.kind === "member_joined"
+                                        ? "membership"
+                                        : "notice",
                               level: "info",
                               text: element.text,
                               sequence,
@@ -1022,6 +1028,15 @@ function happyAgentConnectGroupProject(
                         : {
                               error: {
                                   ...element.error,
+                                  mode:
+                                      element.error.mode === null
+                                          ? null
+                                          : {
+                                                ...element.error.mode,
+                                                permissionMode: happyAgentPermissionModeRead(
+                                                    element.error.mode.permissionMode,
+                                                ),
+                                            },
                                   ...(modelName === undefined ? {} : { modelName }),
                               },
                           }),

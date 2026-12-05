@@ -93,9 +93,8 @@ it("names every conversation the sidebar can put away by its agent id, before an
     const listed = happyAgentArchivableConversations({
         bots: [
             bot("kwriter", {}, [subtask("kdraft", [subtask("knotes")])]),
-            // Kept in place everywhere, though the work under them is the person's.
-            bot("kchief", { systemKey: "chief_of_staff" }),
-            bot("klobby", { kind: "shared" }, [subtask("klobbytask")]),
+            // Chief of Staff stays, though the work under it is the person's.
+            bot("kchief", { systemKey: "chief_of_staff" }, [subtask("kchieftask")]),
         ],
         tasks: [task("klaunch", [subtask("kchecklist")])],
         projects: [
@@ -114,7 +113,7 @@ it("names every conversation the sidebar can put away by its agent id, before an
         kwriter: "bot",
         kdraft: "subtask",
         knotes: "subtask",
-        klobbytask: "subtask",
+        kchieftask: "subtask",
         klaunch: "task",
         kchecklist: "subtask",
         krootsession: "session",

@@ -1,9 +1,14 @@
 import {
+    ANALYTICS_COMMON_RULES,
     ANALYTICS_EVENT_NAMES,
+    ANALYTICS_EVENT_RULES,
+    ANALYTICS_INSTALL_ID_PATTERN,
+    ANALYTICS_VALUE_PATTERNS,
     analyticsRuleOf,
     analyticsValueAllowed,
     type AnalyticsEventName,
     type AnalyticsEventProperties,
+    type AnalyticsPropertyRule,
 } from "./analyticsCatalog";
 
 /** PostHog's US ingestion host, shared with the phones' project. */
@@ -102,9 +107,53 @@ export interface AnalyticsBatchEvent {
 }
 
 /**
+ * Whether the identity fields describe one account as the catalog's
+ * `identity` section does: an account with no hash of its own is the install
+ * ID's, and only a Happy Cloud server has a role.
+ */
+function identityConsistent(properties: Readonly<Record<string, unknown>>, distinctId: string) {
+    const identity = properties.happy_identity;
+    switch (properties.account_kind) {
+        case "happy_cloud":
+        case "my_computer":
+            if (
+                identity !== distinctId &&
+                !(typeof identity === "string" && ANALYTICS_VALUE_PATTERNS.hash.test(identity))
+            )
+                return false;
+            return properties.account_kind === "happy_cloud" || properties.member_role === null;
+        case "team_server":
+        case "none":
+            return (
+                identity === distinctId &&
+                properties.connection_hash === null &&
+                properties.member_role === null
+            );
+        default:
+            return false;
+    }
+}
+
+/** Whether every property `rules` requires is present with a value it allows. */
+function requiredPresent(
+    rules: Readonly<Record<string, AnalyticsPropertyRule>>,
+    properties: Readonly<Record<string, unknown>>,
+): boolean {
+    for (const [name, rule] of Object.entries(rules)) {
+        if (rule.optional === true) continue;
+        if (!Object.hasOwn(properties, name) || !analyticsValueAllowed(rule, properties[name]))
+            return false;
+    }
+    return true;
+}
+
+/**
  * The event as it leaves: only the catalog properties its rules allow on this
  * event, inside the fixed envelope, which keeps the IP and location out and
- * makes no person profile. Undefined for an event the catalog does not name.
+ * makes no person profile. A null `happy_identity` becomes the install ID.
+ * Undefined for an event the catalog does not name, and for one missing a
+ * property it requires or whose identity is not one account's: such an event
+ * is a bug here, and goes nowhere rather than half-described.
  */
 export function analyticsEnvelope(
     event: string,
@@ -116,8 +165,20 @@ export function analyticsEnvelope(
     },
 ): AnalyticsBatchEvent | undefined {
     if (!ANALYTICS_EVENT_NAMES.has(event)) return undefined;
+    if (!ANALYTICS_INSTALL_ID_PATTERN.test(envelope.distinctId)) return undefined;
     const allowed: Record<string, unknown> = {};
-    for (const [name, value] of Object.entries(properties)) {
+    // An event with no account hash of its own is this install's.
+    const identified =
+        properties.happy_identity === null
+            ? { ...properties, happy_identity: envelope.distinctId }
+            : properties;
+    if (
+        !requiredPresent(ANALYTICS_COMMON_RULES, identified) ||
+        !requiredPresent(ANALYTICS_EVENT_RULES[event as AnalyticsEventName], identified) ||
+        !identityConsistent(identified, envelope.distinctId)
+    )
+        return undefined;
+    for (const [name, value] of Object.entries(identified)) {
         const rule = analyticsRuleOf(event, name);
         if (rule && analyticsValueAllowed(rule, value)) allowed[name] = value;
     }

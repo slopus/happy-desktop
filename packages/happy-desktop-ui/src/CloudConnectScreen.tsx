@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
+import { CloudHandleField } from "./CloudHandleField";
+import { CloudWaitlist } from "./CloudWaitlist";
 import {
     CLOUD_ONBOARDING_CHANGE_LATER,
     CLOUD_ONBOARDING_PICTURE_SIDE,
     cloudOnboardingStepsBar,
     type CloudOnboardingStep,
 } from "./CloudOnboardingScreen";
-import { OnboardingHelp } from "./OnboardingHelp";
+import { OnboardingMore } from "./OnboardingHelp";
 import { PicturePicker, type PictureChoice } from "./PicturePicker";
 import { SetupDrift } from "./SetupDrift";
 import { SetupPage, type SetupPageProps } from "./SetupPage";
@@ -42,7 +44,9 @@ export type CloudConnectAvailability =
     | "available"
     | "taken"
     | "reserved"
-    | "invalid";
+    | "invalid"
+    /** The accounts service could not be asked. */
+    | "unreachable";
 
 /** The Happy Cloud account signed in, as far as this window knows it. */
 export interface CloudConnectAccount {
@@ -54,9 +58,9 @@ export interface CloudConnectAccount {
 export type CloudConnectSignInMethod = "apple" | "google" | "github" | "email";
 
 /**
- * The last sign-in on this device, kept until Forget: the account's email and
- * the way it was made, so the welcome can mark that way "Last used" and fill
- * in the address. A label only; the session is never kept with it.
+ * The last sign-in on this device: the account's email and the way it was
+ * made, so the welcome can mark that way "Last used" and fill in the address.
+ * The next sign-in replaces it. A label only; the session is never kept with it.
  */
 export interface CloudConnectRemembered {
     readonly email?: string;
@@ -71,7 +75,7 @@ export type CloudConnectView = (
           readonly kind: "welcome";
           /** The shell can sign in by a code sent to the person's email: offered under the deck. */
           readonly emailSignIn?: true;
-          /** The last sign-in on this device, until Forget. */
+          /** The last sign-in on this device. */
           readonly remembered?: CloudConnectRemembered;
           /**
            * Test-account sign-in, revealed by pressing the logo ten times
@@ -136,10 +140,19 @@ export type CloudConnectView = (
            */
           readonly placeholderSeed: string;
           readonly availability: CloudConnectAvailability;
-          /** The account already has servers; otherwise this is its first. Back lists them either way. */
+          /**
+           * The account already has servers, and Back lists them. Otherwise this
+           * is its first, opened straight after signing in, and Back leaves.
+           */
           readonly back: boolean;
           readonly busy?: boolean;
           readonly error?: string;
+          /**
+           * An account on no server reserves its first server's handle and
+           * joins the waitlist instead: "Reserve server handle", without the
+           * picture or the setup's bar. `email` is where its turn is told.
+           */
+          readonly waitlist?: { readonly email?: string; readonly joined?: true };
       }
     /** Signing in to the chosen server; once in, the screen is gone. */
     | { readonly kind: "connecting"; readonly server: CloudConnectServer }
@@ -176,8 +189,6 @@ export interface CloudConnectScreenProps {
     onContinue(): void;
     /** The welcome's Sign in with Apple or GitHub, in the browser. */
     onSignIn(method: Exclude<CloudConnectSignInMethod, "email">): void;
-    /** Drops the last sign-in's label from this device. */
-    onForget(): void;
     /** A server row's Join. */
     onServerPick(id: string): void;
     /** Try again, when the account's servers could not be read. */
@@ -188,7 +199,8 @@ export interface CloudConnectScreenProps {
     onServersContinue(): void;
     onCreateOpen(): void;
     /**
-     * From create back to the servers; from the servers, as "Use another
+     * From create back to the servers (create for an account's first server
+     * has none behind it: its Back leaves, as the close button does); from the servers, as "Use another
      * account", back to the welcome, signed out; from the code back to the
      * email; and from the email, signing in or a failure back to the welcome.
      */
@@ -240,6 +252,8 @@ function availabilityHint(
             return `@${name} is reserved.`;
         case "invalid":
             return "3–32 lowercase letters, digits or dashes, not starting or ending with a dash.";
+        case "unreachable":
+            return `Couldn’t check @${name}. Check your connection.`;
     }
 }
 
@@ -288,9 +302,7 @@ const SIGN_IN_WAYS = [
  * The welcome's ways to sign in, the accounts service's own sign-in page's,
  * as the phones draw them: one pill each, as wide as each other, every mark
  * in one column. The way the last sign-in was made wears "Last used" on its
- * top edge, and under them its email sits with Forget. That line is kept
- * whether or not there is anything to show, and the badge hangs over the
- * pill's edge, so forgetting moves nothing.
+ * top edge; the badge hangs over the pill's edge, so it moves nothing.
  */
 function CloudSignInWays(props: {
     readonly autoFocus: boolean;
@@ -300,7 +312,6 @@ function CloudSignInWays(props: {
     readonly remembered?: CloudConnectRemembered;
     onSignIn(method: Exclude<CloudConnectSignInMethod, "email">): void;
     onEmailOpen(): void;
-    onForget(): void;
 }) {
     const remembered = props.remembered;
     return (
@@ -338,26 +349,6 @@ function CloudSignInWays(props: {
                     </div>
                 );
             })}
-            <div className="happy-cloud-connect__remembered">
-                {remembered ? (
-                    <>
-                        {remembered.email ? (
-                            <span className="happy-cloud-connect__remembered-email">
-                                {remembered.email}
-                            </span>
-                        ) : null}
-                        <Button
-                            aria-label={remembered.email ? `Forget ${remembered.email}` : "Forget"}
-                            disabled={props.disabled}
-                            onClick={props.onForget}
-                            size="small"
-                            variant="ghost"
-                        >
-                            Forget
-                        </Button>
-                    </>
-                ) : null}
-            </div>
         </>
     );
 }
@@ -375,8 +366,14 @@ const CLOUD_SLIDES: readonly WelcomeSlide[] = [
         tag: "Beta",
     },
     {
+        art: { kind: "scene", name: "alien-monster" },
+        copy: "Collaborate with your team on tasks and documents, and share a feed.",
+        id: "teams",
+        title: "Built for teams",
+    },
+    {
         art: { kind: "scene", name: "robot" },
-        copy: "Happy Cloud helps you unlock running any number of agents, unattended.",
+        copy: "Run any number of agents, unattended. They keep working even with your laptop closed.",
         id: "scale",
         title: "Built for lots of agents",
     },
@@ -399,6 +396,9 @@ const CLOUD_SLIDES: readonly WelcomeSlide[] = [
         title: "Private open source",
     },
 ];
+
+/** How long each Cloud slide holds: shorter than the welcome's, as on the phones. */
+const CLOUD_ADVANCE_MS = 12_000;
 
 /** What drifts beside the Cloud's slides, the way it does beside the phone's. */
 const CLOUD_DRIFT = [
@@ -485,7 +485,6 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                             disabled={test?.busy}
                                             email={view.emailSignIn && !test ? true : undefined}
                                             onEmailOpen={props.onEmailOpen}
-                                            onForget={props.onForget}
                                             onSignIn={props.onSignIn}
                                             remembered={view.remembered}
                                         />
@@ -503,6 +502,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         onAction: dismiss,
                                         ...(test?.busy ? { disabled: true } : {}),
                                     }}
+                                    slideAdvanceMs={CLOUD_ADVANCE_MS}
                                     slides={CLOUD_SLIDES}
                                 >
                                     {test ? (
@@ -534,7 +534,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                             />
                                             <p
                                                 className="happy-cloud-connect__hint"
-                                                data-tone={test.error ? "attention" : undefined}
+                                                data-tone={test.error ? "problem" : undefined}
                                                 role="status"
                                             >
                                                 {test.error}
@@ -602,7 +602,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         />
                                         <p
                                             className="happy-cloud-connect__hint"
-                                            data-tone={view.error ? "attention" : undefined}
+                                            data-tone={view.error ? "problem" : undefined}
                                             role="status"
                                         >
                                             {emailHint(view.error, view.wait)}
@@ -653,7 +653,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         />
                                         <p
                                             className="happy-cloud-connect__hint"
-                                            data-tone={view.error ? "attention" : undefined}
+                                            data-tone={view.error ? "problem" : undefined}
                                             role="status"
                                         >
                                             {emailHint(view.error, view.wait) ??
@@ -733,12 +733,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                               },
                                           }
                                         : {})}
-                                    copy={
-                                        view.servers.status === "ready" &&
-                                        view.servers.servers.length === 0
-                                            ? "Your account isn’t on a server yet. Create your own."
-                                            : "Open a server, join one your account is on, or create your own."
-                                    }
+                                    // An account on no server never lands here: it
+                                    // goes straight to creating its first.
+                                    copy="Open a server, join one your account is on, or create your own."
                                     placement="centered"
                                     {...(view.servers.status === "loading"
                                         ? { status: { busy: true, label: "Loading your servers…" } }
@@ -865,6 +862,38 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             );
                         }
                         case "create": {
+                            if (view.waitlist)
+                                return (
+                                    <CloudWaitlist
+                                        appearance={props.appearance}
+                                        availability={view.availability}
+                                        back={{
+                                            label: "Back",
+                                            onSelect: view.back ? props.onBack : dismiss,
+                                            ...(view.busy ? { disabled: true } : {}),
+                                        }}
+                                        className={frame.className}
+                                        data-testid={frame["data-testid"]}
+                                        {...(view.waitlist.email
+                                            ? { email: view.waitlist.email }
+                                            : {})}
+                                        {...(view.error ? { error: view.error } : {})}
+                                        handle={view.name}
+                                        onHandleChange={props.onCreateNameChange}
+                                        {...(props.onExternalOpen
+                                            ? { onExternalOpen: props.onExternalOpen }
+                                            : {})}
+                                        onReserve={props.onCreate}
+                                        state={
+                                            view.waitlist.joined
+                                                ? "joined"
+                                                : view.busy
+                                                  ? "reserving"
+                                                  : "open"
+                                        }
+                                        transitionKey={frame.transitionKey}
+                                    />
+                                );
                             const picture = props.picture;
                             const hint =
                                 view.error ??
@@ -872,6 +901,8 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                 availabilityHint(view.availability, view.name);
                             // Step 0 of the server's setup, in its frame: its
                             // bar, Back in the corner, and no way to skip it.
+                            // An account's first server has no list behind it,
+                            // so Back leaves for wherever the screen was opened.
                             return (
                                 <SetupPage
                                     {...frame}
@@ -881,7 +912,15 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         label: "Create",
                                         onSelect: props.onCreate,
                                     }}
-                                    back={back(view.busy)}
+                                    back={
+                                        view.back
+                                            ? back(view.busy)
+                                            : {
+                                                  label: "Back",
+                                                  onSelect: dismiss,
+                                                  ...(view.busy ? { disabled: true } : {}),
+                                              }
+                                    }
                                     // Its bar is drawn as the server's setup draws it.
                                     className="happy-cloud-connect happy-cloud-onboarding"
                                     {...(picture
@@ -933,7 +972,6 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                             ? "Name your team’s new server."
                                             : "Name your team’s first server."
                                     } ${CLOUD_ONBOARDING_CHANGE_LATER}`}
-                                    help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
                                     placement="top"
                                     {...(props.createSteps
                                         ? {
@@ -946,36 +984,24 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     title="Create your server"
                                 >
                                     <div className="happy-cloud-connect__column">
-                                        <TextField
-                                            aria-label="Server name"
+                                        <CloudHandleField
                                             autoFocus
-                                            className="happy-cloud-connect__handle"
                                             disabled={view.busy}
-                                            fullWidth
-                                            leadingText="@"
+                                            {...(hint === undefined ? {} : { hint })}
                                             onSubmit={props.onCreate}
                                             onValueChange={props.onCreateNameChange}
-                                            placeholder="acme"
-                                            size="large"
+                                            {...(view.error !== undefined ||
+                                            picture?.error !== undefined ||
+                                            view.availability === "taken" ||
+                                            view.availability === "reserved" ||
+                                            view.availability === "invalid" ||
+                                            view.availability === "unreachable"
+                                                ? { tone: "problem" as const }
+                                                : view.availability === "available"
+                                                  ? { tone: "positive" as const }
+                                                  : {})}
                                             value={view.name}
                                         />
-                                        {/* Under the field, in a line kept whether or not it
-                                        says anything, so typing never moves the page. */}
-                                        <p
-                                            className="happy-cloud-connect__hint"
-                                            data-tone={
-                                                view.error !== undefined ||
-                                                picture?.error !== undefined ||
-                                                view.availability === "taken" ||
-                                                view.availability === "reserved" ||
-                                                view.availability === "invalid"
-                                                    ? "attention"
-                                                    : undefined
-                                            }
-                                            role="status"
-                                        >
-                                            {hint}
-                                        </p>
                                     </div>
                                 </SetupPage>
                             );
@@ -997,16 +1023,22 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             );
                     }
                 })()}
-                {view.start ? null : (
-                    <Button
-                        aria-label="Close"
-                        className="happy-cloud-connect__close"
-                        icon="close"
-                        iconOnly
-                        onClick={dismiss}
-                        variant="ghost"
-                    />
-                )}
+                {/* The top-right corner, the same on every Cloud step: ⋯ with Get
+                    help, as on the phones, then the close button where the sheet
+                    is over the app. */}
+                <div className="happy-cloud-connect__corner">
+                    <OnboardingMore onExternalOpen={props.onExternalOpen} />
+                    {view.start ? null : (
+                        <Button
+                            aria-label="Close"
+                            className="happy-cloud-connect__close"
+                            icon="close"
+                            iconOnly
+                            onClick={dismiss}
+                            variant="ghost"
+                        />
+                    )}
+                </div>
             </WindowOverlayHostContext>
             <div className="happy-cloud-connect__overlays" ref={overlaysSet} />
         </div>

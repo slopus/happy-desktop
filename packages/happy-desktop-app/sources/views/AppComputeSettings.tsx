@@ -139,6 +139,12 @@ function machineRow(machine: HappyAgentComputeMachine): HappyAgentComputeMachine
     ]
         .filter(Boolean)
         .join(" · ");
+    const versions = [
+        machine.supervisorVersion ? `Supervisor ${machine.supervisorVersion}` : undefined,
+        machine.bootVersion ? `Boot ${machine.bootVersion}` : undefined,
+    ]
+        .filter(Boolean)
+        .join(" · ");
     const owner = machine.access.kind === "private" ? machine.access.owner : null;
     const full = machine.concurrency > 0 && machine.agents.length >= machine.concurrency;
     return {
@@ -151,6 +157,7 @@ function machineRow(machine: HappyAgentComputeMachine): HappyAgentComputeMachine
                 : "other",
         access: machine.access.kind,
         detail: detail || "No details yet",
+        ...(versions ? { versions } : {}),
         ...(machine.description ? { description: machine.description } : {}),
         ...(owner
             ? {

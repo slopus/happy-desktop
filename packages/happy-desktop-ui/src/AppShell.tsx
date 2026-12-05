@@ -10,7 +10,17 @@ import {
     type HTMLAttributes,
     type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { KeyCap } from "./Badge";
+import { FindBar } from "./FindBar";
+import {
+    FIND_MATCH_LIMIT,
+    findInPageClear,
+    findInPageMatches,
+    findInPagePaint,
+    findStartOf,
+    findStepFrom,
+} from "./findInPage";
 import { Icon } from "./Icon";
 import { LinkContextMenu } from "./LinkContextMenu";
 import {
@@ -70,6 +80,17 @@ export type AppShellProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     /** Integrated controls occupy the header only when navigation is collapsed. */
     sidebarCollapsedLayout?: "lane" | "overlay";
     /**
+     * Back and forward through the places the window showed, as a browser's
+     * arrows, at the trailing edge of the integrated sidebar band. An arrow with
+     * nowhere to go stays in its place, dimmed.
+     */
+    navigationHistory?: {
+        readonly canGoBack: boolean;
+        readonly canGoForward: boolean;
+        readonly onBack: () => void;
+        readonly onForward: () => void;
+    };
+    /**
      * A connection rail stands between the window's left edge and this shell,
      * holding most of the traffic lights' lane itself. The chrome inset closes
      * as in full screen, but in a window the lights still reach past the rail,
@@ -114,6 +135,11 @@ export type AppShellProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     sidebarResizeLabel?: string;
     /** Bind Command-S to toggle the sidebar unless a focused control handles it. */
     sidebarShortcut?: boolean;
+    /**
+     * Bind Command-F to a find bar over the workspace alone — never the
+     * sidebar or the panel — matching only text already drawn in it.
+     */
+    findShortcut?: boolean;
     /**
      * Enables pointer/keyboard resize of the right inspector panel. When omitted the
      * panel keeps its existing `panelWidth`/clamp contract and renders no handle.
@@ -224,6 +250,7 @@ function laneMaxWidthOf(
     return Math.max(min, Math.min(cap, viewport - occupied - workspaceMin));
 }
 const SIDEBAR_SHORTCUT = commandShortcut("s");
+const FIND_SHORTCUT = commandShortcut("f");
 /**
  * The chord this shell folds its sidebar on. Exported so a surface that offers
  * the same fold elsewhere — the command palette's row — shows the cap the shell
@@ -391,6 +418,7 @@ export function AppShell(props: AppShellProps) {
         "connectionRail",
         "sidebarCollapsible",
         "sidebarDefaultWidth",
+        "navigationHistory",
         "onSidebarWidthChange",
         "sidebarMinWidth",
         "sidebarMaxWidth",
@@ -402,6 +430,7 @@ export function AppShell(props: AppShellProps) {
         "sidebarExpandLabel",
         "sidebarResizeLabel",
         "sidebarShortcut",
+        "findShortcut",
         "panelResizable",
         "onPanelWidthChange",
         "panelDefaultShare",
@@ -507,6 +536,58 @@ export function AppShell(props: AppShellProps) {
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
     }, [onSidebarCollapsedChange, sidebarShortcut, sidebarCollapsed, sidebarCollapsedControlled]);
+    const findShortcut = local.findShortcut === true;
+    const [find, setFind] = useState<{
+        open: boolean;
+        query: string;
+        count: number;
+        index: number | undefined;
+        /** Where the bar is drawn: the top of the workspace it searches. */
+        host: Element | null;
+    }>({ open: false, query: "", count: 0, index: undefined, host: null });
+    const findInput = useRef<HTMLInputElement>(null);
+    // The match being shown, kept as its live Range rather than its number:
+    // older pages loading above it shift every number, but not the Range.
+    const findCurrent = useRef<Range | undefined>(undefined);
+    // Matches are found afresh on every keystroke and step, never kept current
+    // in the background: content that loaded since simply shows up next time.
+    const findRun = (query: string, step: 0 | 1 | -1) => {
+        const current = shell.current;
+        // The innermost workspace: a surface may nest its own shell, with its
+        // own sidebar and panel, inside this one's workspace.
+        const roots = current
+            ? [...current.querySelectorAll('[data-app-shell-pane="workspace"]')].filter(
+                  (pane) => pane.querySelector('[data-app-shell-pane="workspace"]') === null,
+              )
+            : [];
+        const matches = findInPageMatches(roots, query);
+        const anchor = findCurrent.current;
+        const index =
+            matches.length === 0
+                ? undefined
+                : step !== 0 && anchor !== undefined && anchor.startContainer.isConnected
+                  ? findStepFrom(matches, anchor, step)
+                  : findStartOf(matches);
+        findCurrent.current = index === undefined ? undefined : matches[index];
+        findInPagePaint(matches, index);
+        setFind({ open: true, query, count: matches.length, index, host: roots[0] ?? null });
+    };
+    const findClose = () => {
+        findInPageClear();
+        setFind({ open: false, query: find.query, count: 0, index: undefined, host: null });
+    };
+    // eslint-disable-next-line happy-react/no-layout-effect -- the window-wide find chord works regardless of which descendant control owns focus
+    useLayoutEffect(() => {
+        if (!findShortcut) return;
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (!commandShortcutMatches(event, FIND_SHORTCUT) || windowShortcutBlocked()) return;
+            event.preventDefault();
+            if (!find.open) findRun(find.query, 0);
+            requestAnimationFrame(() => findInput.current?.select());
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    });
     const panelResizable = local.panelResizable === true;
     // A panel nobody has sized takes its share of the room beside the sidebar.
     const panelWidthGiven =
@@ -758,6 +839,29 @@ export function AppShell(props: AppShellProps) {
                     </button>
                 </Tooltip>
             ) : null}
+            {local.navigationHistory ? (
+                <span
+                    className="happy-desktop-app-shell__history"
+                    data-happy-desktop-ui="app-shell-history"
+                >
+                    <button
+                        aria-label="Back"
+                        disabled={!local.navigationHistory.canGoBack}
+                        onClick={local.navigationHistory.onBack}
+                        type="button"
+                    >
+                        <Icon name="arrow-left" size={16} />
+                    </button>
+                    <button
+                        aria-label="Forward"
+                        disabled={!local.navigationHistory.canGoForward}
+                        onClick={local.navigationHistory.onForward}
+                        type="button"
+                    >
+                        <Icon name="arrow-right" size={16} />
+                    </button>
+                </span>
+            ) : null}
             <span aria-hidden="true" className="happy-desktop-app-shell__sidebar-controls-rule" />
         </div>
     ) : null;
@@ -979,6 +1083,22 @@ export function AppShell(props: AppShellProps) {
                         ) : null}
                     </div>
                 </div>
+                {find.open && find.host
+                    ? createPortal(
+                          <FindBar
+                              inputRef={findInput}
+                              matchCount={find.count}
+                              matchCountLimited={find.count >= FIND_MATCH_LIMIT}
+                              matchIndex={find.index}
+                              onClose={findClose}
+                              onNext={() => findRun(find.query, 1)}
+                              onPrevious={() => findRun(find.query, -1)}
+                              onQueryUpdate={(query) => findRun(query, 0)}
+                              query={find.query}
+                          />,
+                          find.host,
+                      )
+                    : null}
                 {local.panelToggleAction ? (
                     <div
                         className="happy-desktop-app-shell__panel-controls"

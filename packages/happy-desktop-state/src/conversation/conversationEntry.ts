@@ -102,10 +102,13 @@ export interface ConversationMessageProjection {
  * How an agent is pictured, the same way its own row pictures it: a bot's
  * picture or a team task's owner's photo, or for anything with no picture of
  * its own the live placeholder its seed picks — the ID the phone picks it by.
+ * `grayscale` draws it in black and white, as a task wears its owner's face
+ * once they have left it.
  */
-export type ConversationAgentFace =
+export type ConversationAgentFace = (
     | { readonly kind: "image"; readonly url: string }
-    | { readonly kind: "placeholder"; readonly seed: string };
+    | { readonly kind: "placeholder"; readonly seed: string }
+) & { readonly grayscale?: true };
 
 /** A known agent as a transcript names it. */
 export interface ConversationAgentIdentity {
@@ -549,8 +552,8 @@ export type ConversationActivity =
           readonly agentName?: string;
           /** How that agent is pictured wherever else it is listed, when known. */
           readonly agentFace?: ConversationAgentFace;
-          /** The sender's one-line account of what the message is, when it gave one. */
-          readonly explanation?: string;
+          /** The message in far fewer words by its sender, up to 4 lines, when it gave one. */
+          readonly textShort?: string;
           /**
            * The agent sent it to itself: a goal continuation, a message it
            * scheduled for itself, or a result it is owed, such as a pipeline's.
@@ -716,8 +719,11 @@ interface ConversationNoticeEntryBase {
 
 /** The ordinary service line and the section boundary that closes a turn. */
 export interface ConversationServiceNoticeEntry extends ConversationNoticeEntryBase {
-    /** `divider` closes a section (a completed turn); `notice` is a service line. */
-    readonly variant: "notice" | "divider" | "configuration" | "ownerRequest";
+    /**
+     * `divider` closes a section (a completed turn); `notice` is a service line;
+     * `membership` is someone leaving the task or joining it, in the server's words.
+     */
+    readonly variant: "notice" | "divider" | "configuration" | "ownerRequest" | "membership";
     readonly level: "info" | "warning" | "error";
     /** Automatic recovery attempt represented by this notice. */
     readonly retry?: {
@@ -875,7 +881,7 @@ export interface ConversationExecutionMode {
     readonly modelId: string;
     readonly effort: string;
     readonly serviceTier: string | null;
-    readonly permissionMode: "read_only" | "workspace_write" | "auto" | "full_access";
+    readonly permissionMode: "auto" | "full_access";
 }
 
 /** Public, read-only execution evidence; commands are manual copy-only suggestions. */

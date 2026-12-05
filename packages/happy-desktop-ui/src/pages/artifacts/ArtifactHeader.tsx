@@ -36,8 +36,10 @@ export function ArtifactHeader(props: ArtifactHeaderProps) {
     const content = (
         <>
             {props.leading}
-            {props.mark}
             <div className="happy-agent-artifact-header__heading">
+                {props.mark ? (
+                    <span className="happy-agent-artifact-header__mark-slot">{props.mark}</span>
+                ) : null}
                 <h1 className="happy-agent-artifact-header__title">{props.title}</h1>
                 {props.subtitle ? (
                     <span className="happy-agent-artifact-header__subtitle">{props.subtitle}</span>

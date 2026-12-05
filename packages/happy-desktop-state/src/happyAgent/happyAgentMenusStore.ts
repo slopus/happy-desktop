@@ -22,12 +22,7 @@ import type {
     HappyAgentThinkingLevel,
 } from "./happyAgentTypes.js";
 
-const PERMISSION_MODES: readonly HappyAgentPermissionMode[] = [
-    "auto",
-    "workspace_write",
-    "read_only",
-    "full_access",
-];
+const PERMISSION_MODES: readonly HappyAgentPermissionMode[] = ["auto", "full_access"];
 
 /**
  * Pure derivation of picker options from the model catalog and the current

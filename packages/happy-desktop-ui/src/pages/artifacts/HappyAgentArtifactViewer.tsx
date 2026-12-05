@@ -23,6 +23,7 @@ import {
     type HappyAgentArtifactVersion,
     type HappyAgentArtifactViewerSnapshot,
 } from "happy-desktop-state";
+import { Avatar } from "../../Avatar";
 import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -30,9 +31,9 @@ import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { GenUiArtifact } from "../../genUi/GenUiArtifact";
 import { HtmlPreviewFrame } from "../../HtmlPreviewFrame";
+import { Icon } from "../../Icon";
 import type { HtmlPreviewRenderer } from "../../htmlPreview";
 import { ImageViewer } from "../../ImageViewer";
-import { MediaImageTile } from "../../ConversationMedia";
 import { LinkCopyContext } from "../../LinkContextMenu";
 import { Lightbox } from "../../Lightbox";
 import { MarkdownDiff } from "../../MarkdownDiff";
@@ -44,7 +45,7 @@ import { ModalOverlay } from "../../ModalOverlay";
 import { ScrollArea } from "../../Scrollbar";
 import { SegmentedControl } from "../../SegmentedControl";
 import { TextField } from "../../TextField";
-import { thumbhashDataUrl } from "../../thumbhashDataUrl";
+import { Tooltip } from "../../Tooltip";
 import { VideoViewer } from "../../VideoViewer";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
 import {
@@ -129,16 +130,6 @@ export interface HappyAgentArtifactViewerProps {
     editor?: ReactNode;
     /** Who else is looking at the artifact, as a `ViewerStack`. */
     viewers?: ReactNode;
-    /**
-     * Gives the artifact a picture of its own, or takes it away; how that
-     * stands is the viewer snapshot's `imageChange`. Absent where the Happy
-     * Agent keeps no artifact pictures, in which case none is offered.
-     */
-    image?: {
-        readonly onSet: (picture: File) => void;
-        readonly onRemove: () => void;
-        readonly onFailureDismiss: () => void;
-    };
     /**
      * Renames a document, todo list, or calendar; how that stands is the
      * viewer snapshot's `rename`. Absent, none is offered.
@@ -236,6 +227,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
     const back = props.onBack ? (
         <Button
             aria-label="Back"
+            className="happy-agent-artifact-header__back"
             iconOnly
             onClick={props.onBack}
             size="small"
@@ -258,55 +250,24 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                         className="happy-agent-artifact-viewer__header"
                         {...(props.tab ? { compact: true } : {})}
                         {...(back ? { leading: back } : {})}
-                        {...(artifact.image !== null && artifact.status === "active"
-                            ? {
-                                  mark: (
-                                      <MediaImageTile
-                                          alt=""
-                                          className="happy-agent-artifact-header__mark"
-                                          fit="cover"
-                                          height={24}
-                                          placeholderUrl={thumbhashDataUrl(
-                                              artifact.image.thumbhash,
-                                          )}
-                                          still
-                                          url={artifact.image.url}
-                                          width={24}
-                                      />
-                                  ),
-                              }
-                            : {})}
-                        subtitle={app ? "App" : happyAgentArtifactTypeLabel(artifact.type)}
+                        // Who made it stands before its title, and is named
+                        // after what it is: the person or agent an artifact
+                        // is asked about.
+                        mark={
+                            <Avatar
+                                {...props.labels.face(artifact.createdBy)}
+                                size="xs"
+                                title={props.labels.author(artifact.createdBy)}
+                            />
+                        }
+                        subtitle={`${app ? "App" : happyAgentArtifactTypeLabel(artifact.type)} · ${props.labels.author(artifact.createdBy)}`}
                         title={artifact.title || "Untitled"}
                         trailing={
                             <>
-                                {/* First, so the controls after it stay where
-                                    they were when the version turns out to be
-                                    an app. */}
-                                {app ? (
-                                    <Button
-                                        data-testid="happy-agent-artifact-full-screen"
-                                        icon="full-screen"
-                                        onClick={fullScreenEnter}
-                                        size="small"
-                                        title="Show full screen · Esc exits"
-                                        variant="ghost"
-                                    >
-                                        Full screen
-                                    </Button>
-                                ) : null}
-                                {live && onLiveOpen ? (
-                                    <Button
-                                        data-testid="happy-agent-artifact-live-open"
-                                        icon="open-external"
-                                        onClick={() => onLiveOpen(live)}
-                                        size="small"
-                                        title="Open this page in a browser tab"
-                                        variant="ghost"
-                                    >
-                                        Open in tab
-                                    </Button>
-                                ) : null}
+                                {props.viewers}
+                                {/* The one control of the artifact's own kind,
+                                    before the link and `…`, which every
+                                    artifact has and which never move. */}
                                 {diffOffered ? (
                                     <SegmentedControl
                                         aria-label="How this version is shown"
@@ -334,70 +295,48 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                         value={viewer.markdownView}
                                     />
                                 ) : null}
-                                {props.viewers}
-                                {collaborative && props.rename ? (
+                                {app ? (
                                     <Button
-                                        data-testid="happy-agent-artifact-rename"
-                                        disabled={viewer.rename.phase !== "closed"}
-                                        icon="edit"
-                                        onClick={props.rename.onOpen}
+                                        data-testid="happy-agent-artifact-full-screen"
+                                        icon="full-screen"
+                                        onClick={fullScreenEnter}
                                         size="small"
+                                        title="Show full screen · Esc exits"
                                         variant="ghost"
                                     >
-                                        Rename
+                                        Full screen
                                     </Button>
                                 ) : null}
-                                {artifact.status === "active" && !collaborative ? (
-                                    <Button
-                                        aria-pressed={historyShown}
-                                        icon="history"
-                                        onClick={() => setHistoryShown(!historyShown)}
-                                        size="small"
-                                        variant="ghost"
-                                    >
-                                        History
-                                    </Button>
-                                ) : null}
-                                {artifact.status === "active" &&
-                                viewer.imagesKept &&
-                                props.image ? (
-                                    <ArtifactImageMenu
-                                        has={artifact.image !== null}
-                                        image={props.image}
-                                        pending={viewer.imageChange.phase === "pending"}
+                                {artifact.status === "active" ? (
+                                    <ArtifactLinkAndMore
+                                        artifactId={artifact.id}
+                                        deleting={viewer.deletion.phase !== "idle"}
+                                        history={
+                                            collaborative
+                                                ? undefined
+                                                : {
+                                                      shown: historyShown,
+                                                      onToggle: () =>
+                                                          setHistoryShown(!historyShown),
+                                                  }
+                                        }
+                                        {...(collaborative && props.rename
+                                            ? {
+                                                  rename: {
+                                                      busy: viewer.rename.phase !== "closed",
+                                                      onOpen: props.rename.onOpen,
+                                                  },
+                                              }
+                                            : {})}
+                                        {...(live && onLiveOpen
+                                            ? { onLiveOpen: () => onLiveOpen(live) }
+                                            : {})}
+                                        onDelete={props.onDeletionRequest}
                                     />
-                                ) : null}
-                                {artifact.status === "active" ? (
-                                    <ArtifactLinkCopy artifactId={artifact.id} />
-                                ) : null}
-                                {artifact.status === "active" ? (
-                                    <Button
-                                        data-testid="happy-agent-artifact-delete"
-                                        disabled={viewer.deletion.phase !== "idle"}
-                                        icon="trash"
-                                        onClick={props.onDeletionRequest}
-                                        size="small"
-                                        variant="ghost"
-                                    >
-                                        Delete
-                                    </Button>
                                 ) : null}
                             </>
                         }
                     />
-                    {viewer.imageChange.phase === "failed" && artifact.status === "active" ? (
-                        <div className="happy-agent-artifact-viewer__note">
-                            <Banner
-                                {...(props.image
-                                    ? { onDismiss: props.image.onFailureDismiss }
-                                    : {})}
-                                tone="danger"
-                                title="The picture was not changed"
-                            >
-                                {viewer.imageChange.error.message}
-                            </Banner>
-                        </div>
-                    ) : null}
                     {viewer.versionSelected !== undefined &&
                     artifact.status === "active" &&
                     !collaborative ? (
@@ -527,112 +466,157 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
     );
 }
 
-/** The pictures the daemon takes. */
-const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp";
+const MORE_LINK = "artifact-link";
+const MORE_HISTORY = "artifact-history";
+const MORE_RENAME = "artifact-rename";
+const MORE_LIVE_OPEN = "artifact-live-open";
+const MORE_DELETE = "artifact-delete";
 
 /**
- * Chooses the artifact's own picture, or takes it away. The file is picked
- * from a hidden field the menu opens; what becomes of it is the owner's.
+ * The header's last controls: the link icon, which copies the artifact's
+ * link, and `…` with what is done to the artifact rather than with the version
+ * on screen — copying its link again, showing its versions, renaming a
+ * document, todo list, or calendar, opening a live page in a browser tab, and
+ * deleting it, which asks first. `…` is the one control at the trailing edge, so it never
+ * moves as the controls before it come and go.
  */
-function ArtifactImageMenu(props: {
-    has: boolean;
-    pending: boolean;
-    image: NonNullable<HappyAgentArtifactViewerProps["image"]>;
+function ArtifactLinkAndMore(props: {
+    readonly artifactId: HappyAgentArtifactId;
+    /** Absent for an artifact edited live, which keeps no versions to read. */
+    readonly history?: { readonly shown: boolean; readonly onToggle: () => void };
+    /** A document, todo list, or calendar, renamed in a dialog. */
+    readonly rename?: { readonly busy: boolean; readonly onOpen: () => void };
+    /** A live page, opened as a browser tab bound to the artifact. */
+    readonly onLiveOpen?: () => void;
+    readonly deleting: boolean;
+    readonly onDelete: () => void;
 }) {
-    const field = useRef<HTMLInputElement | null>(null);
+    const link = useArtifactLinkCopy(props.artifactId);
+    const history = props.history;
+    const rename = props.rename;
+    const onLiveOpen = props.onLiveOpen;
     return (
         <>
+            {link ? (
+                <Tooltip label={link.copied ? "Copied" : "Copy link"} placement="bottom">
+                    <Button
+                        aria-label="Copy link"
+                        data-testid="happy-agent-artifact-link-copy"
+                        iconOnly
+                        onClick={link.copy}
+                        size="small"
+                        variant="ghost"
+                    >
+                        <Icon name={link.copied ? "check" : "link"} size={14} />
+                    </Button>
+                </Tooltip>
+            ) : null}
             <MenuButton
-                data-testid="happy-agent-artifact-image"
-                disabled={props.pending}
-                icon="image"
+                align="end"
+                className="happy-agent-artifact-header__more"
+                data-testid="happy-agent-artifact-more"
+                icon="more"
                 items={[
-                    {
-                        kind: "item",
-                        id: IMAGE_CHOOSE,
-                        label: props.has ? "Change picture…" : "Choose picture…",
-                        icon: "image",
-                    },
-                    ...(props.has
+                    ...(link
                         ? [
                               {
                                   kind: "item" as const,
-                                  id: IMAGE_REMOVE,
-                                  label: "Remove picture",
-                                  icon: "trash" as const,
+                                  id: MORE_LINK,
+                                  label: "Copy link",
+                                  icon: "link" as const,
                               },
                           ]
                         : []),
+                    ...(history
+                        ? [
+                              {
+                                  kind: "item" as const,
+                                  id: MORE_HISTORY,
+                                  label: "History",
+                                  icon: "history" as const,
+                                  checked: history.shown,
+                              },
+                          ]
+                        : []),
+                    ...(rename
+                        ? [
+                              {
+                                  kind: "item" as const,
+                                  id: MORE_RENAME,
+                                  label: "Rename…",
+                                  icon: "edit" as const,
+                                  ...(rename.busy ? { disabled: true } : {}),
+                              },
+                          ]
+                        : []),
+                    ...(onLiveOpen
+                        ? [
+                              {
+                                  kind: "item" as const,
+                                  id: MORE_LIVE_OPEN,
+                                  label: "Open in tab",
+                                  icon: "open-external" as const,
+                              },
+                          ]
+                        : []),
+                    ...(link || history || rename || onLiveOpen
+                        ? [{ kind: "separator" as const }]
+                        : []),
+                    {
+                        kind: "item" as const,
+                        id: MORE_DELETE,
+                        label: "Delete…",
+                        icon: "trash" as const,
+                        danger: true,
+                        ...(props.deleting ? { disabled: true } : {}),
+                    },
                 ]}
-                label="Picture"
+                label="More actions"
+                selected={history?.shown === true}
                 onSelect={(id) => {
-                    if (id === IMAGE_CHOOSE) field.current?.click();
-                    if (id === IMAGE_REMOVE) props.image.onRemove();
+                    if (id === MORE_LINK) link?.copy();
+                    else if (id === MORE_HISTORY) history?.onToggle();
+                    else if (id === MORE_RENAME) rename?.onOpen();
+                    else if (id === MORE_LIVE_OPEN) onLiveOpen?.();
+                    else if (id === MORE_DELETE) props.onDelete();
                 }}
-                align="end"
                 size="small"
-                text="Picture"
                 variant="ghost"
-            />
-            <input
-                accept={IMAGE_ACCEPT}
-                className="happy-agent-artifact-viewer__image-field"
-                onChange={(event) => {
-                    const file = event.currentTarget.files?.[0];
-                    // Cleared, so choosing the same file again is a change too.
-                    event.currentTarget.value = "";
-                    if (file) props.image.onSet(file);
-                }}
-                ref={field}
-                tabIndex={-1}
-                type="file"
             />
         </>
     );
 }
-
-const IMAGE_CHOOSE = "artifact-image-choose";
-const IMAGE_REMOVE = "artifact-image-remove";
 
 /** How long the copied check stays before the button offers the link again. */
 const LINK_COPIED_MS = 1_600;
 
 /**
  * Copies the artifact's link, in the form the window writes for a link that
- * leaves it: its share link. The check confirms the copy for a moment; the
- * label stays, so the controls beside it never move. A server with no link
- * that leaves the app offers nothing to copy.
+ * leaves it: its share link. `copied` confirms the copy for a moment. A server
+ * with no link that leaves the app offers nothing to copy.
  */
-function ArtifactLinkCopy(props: { artifactId: HappyAgentArtifactId }) {
-    const link = useContext(LinkCopyContext)(`happy://artifacts/${props.artifactId}`);
+function useArtifactLinkCopy(
+    artifactId: HappyAgentArtifactId,
+): { readonly copied: boolean; readonly copy: () => void } | undefined {
+    const link = useContext(LinkCopyContext)(`happy://artifacts/${artifactId}`);
     const [copied, setCopied] = useState(false);
     const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-    if (link === undefined) return null;
-    const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(link);
-            setCopied(true);
-            if (copiedTimer.current !== undefined) clearTimeout(copiedTimer.current);
-            copiedTimer.current = setTimeout(() => {
-                copiedTimer.current = undefined;
-                setCopied(false);
-            }, LINK_COPIED_MS);
-        } catch {
+    if (link === undefined) return undefined;
+    const copy = () => {
+        navigator.clipboard.writeText(link).then(
+            () => {
+                setCopied(true);
+                if (copiedTimer.current !== undefined) clearTimeout(copiedTimer.current);
+                copiedTimer.current = setTimeout(() => {
+                    copiedTimer.current = undefined;
+                    setCopied(false);
+                }, LINK_COPIED_MS);
+            },
             // The browser owns clipboard permission; keep the action retryable.
-        }
+            () => undefined,
+        );
     };
-    return (
-        <Button
-            data-testid="happy-agent-artifact-link-copy"
-            icon={copied ? "check" : "link"}
-            onClick={() => void copy()}
-            size="small"
-            title={copied ? "Copied" : "Copy link to artifact"}
-            variant="ghost"
-        >
-            Copy link
-        </Button>
-    );
+    return { copied, copy };
 }
 
 function deletedSentence(artifact: HappyAgentArtifact, labels: HappyAgentArtifactLabels): string {

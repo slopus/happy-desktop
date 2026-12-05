@@ -8,14 +8,14 @@ import {
     type DocumentEditorUser,
 } from "../../DocumentEditor";
 import { EmptyState } from "../../EmptyState";
-import { Icon } from "../../Icon";
 import { MenuButton } from "../../MenuButton";
 import { ScrollArea } from "../../Scrollbar";
+import { SegmentedControl } from "../../SegmentedControl";
 import { Switch } from "../../Switch";
+import { HandbookComparison } from "./HandbookComparison";
 import {
     HandbookFaces,
-    handbookActorName,
-    handbookNames,
+    type HappyAgentHandbookComparisonView,
     type HappyAgentHandbookPerson,
 } from "./handbookPresentation";
 
@@ -64,7 +64,7 @@ export interface HappyAgentHandbookEditorProps {
     readonly pending: boolean;
     /** Whose edits are not applied yet. */
     readonly pendingPeople: readonly HappyAgentHandbookPerson[];
-    /** When the draft last changed, as "edited 2 min ago". */
+    /** When the draft last changed, as "Edited 2 min ago". */
     readonly editedLabel?: string;
     /** Why the last title, description or always-in-context change was refused. */
     readonly metadataError?: string;
@@ -81,18 +81,12 @@ export interface HappyAgentHandbookEditorProps {
     readonly ownerApplies?: boolean;
     readonly content: HappyAgentHandbookEditorContent;
     readonly historyOpen: boolean;
-    /** Puts the caret in the title whenever it changes, as for an item just made. */
-    readonly focusKey?: string;
-    readonly onTitleChange: (value: string) => void;
     readonly onDescriptionChange: (value: string) => void;
     readonly onAlwaysInContextChange: (value: boolean) => void;
     readonly onHistoryToggle: () => void;
     readonly onApply: () => void;
     readonly onDiscard: () => void;
     readonly onRemove: () => void;
-    /** Who made the page: a person, or an agent for the person in `creatorFor`. */
-    readonly creator?: HappyAgentHandbookPerson;
-    readonly creatorFor?: HappyAgentHandbookPerson;
     /** In the reader's private tree: only they and their agents read it. */
     readonly private?: boolean;
     /** Where the page is filed, from its category down; empty at the root. */
@@ -101,7 +95,18 @@ export interface HappyAgentHandbookEditorProps {
     readonly onHandbookOpen?: () => void;
     /** Opens "Move to…"; offered with `canEdit`. */
     readonly onMove?: () => void;
+    /**
+     * How the body shows an unapplied draft: `diff`, the change from what
+     * agents follow to the draft, inline; or `plain`, the draft alone, to
+     * write in. Absent, the editor shows; the owner decides when the diff stands in.
+     */
+    readonly view?: HappyAgentHandbookEditorView;
+    readonly onViewChange?: (view: HappyAgentHandbookEditorView) => void;
+    /** What agents follow, and the draft, for the diff. */
+    readonly comparison?: HappyAgentHandbookComparisonView;
 }
+
+export type HappyAgentHandbookEditorView = "diff" | "plain";
 
 const SYNC_LABELS = {
     saved: "Saved",
@@ -115,24 +120,13 @@ const SECURITY_DESCRIPTIONS = {
     owner: "The Auto reviewer follows it when it decides whether an agent's action is allowed. Only an owner can change this.",
 } as const;
 
-const DISCARD = "discard";
-const MOVE = "move";
-const REMOVE = "remove";
-
-/** "Applied · revision 5", "Not applied yet", with who has unapplied edits. */
-function stateText(props: HappyAgentHandbookEditorProps): string {
-    if (props.revision === null) return "New · not applied yet";
-    if (!props.pending) return `Applied · revision ${String(props.revision)}`;
-    const names = handbookNames(props.pendingPeople);
-    return names.length === 0 ? "Unapplied edits" : `Unapplied edits by ${names}`;
-}
-
 /**
  * HappyAgentHandbookEditor — one handbook item: its title and description,
  * typed in place; whether it is always in agents' context, and whether the
- * Auto reviewer follows it as a security document; then its draft,
- * written by everyone at once with each person's caret. There is no Save: the
- * footer says only whether what was written here has reached the server.
+ * Auto reviewer follows it as a security document, above the body in both
+ * Diff and Plain; then its draft, written by everyone at once with each
+ * person's caret. There is no Save: the header says only whether what was
+ * written here has reached the server, and when it last changed.
  *
  * Nothing here changes what agents follow. The header says whether the draft
  * is applied, and Apply opens the review that publishes it. Without
@@ -143,32 +137,11 @@ function stateText(props: HappyAgentHandbookEditorProps): string {
  */
 export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
     const content = props.content;
-    const menuItems = [
-        ...(props.canEdit && props.onMove !== undefined
-            ? [{ kind: "item" as const, id: MOVE, label: "Move to…", icon: "folder-open" as const }]
-            : []),
-        ...(props.canEdit && props.pending && props.revision !== null
-            ? [
-                  {
-                      kind: "item" as const,
-                      id: DISCARD,
-                      label: "Discard unapplied changes",
-                      icon: "repeat" as const,
-                  },
-              ]
-            : []),
-        ...(props.canApply && props.ownerApplies !== true
-            ? [
-                  {
-                      kind: "item" as const,
-                      id: REMOVE,
-                      label: "Remove from handbook",
-                      icon: "trash" as const,
-                      danger: true,
-                  },
-              ]
-            : []),
-    ];
+    // The draft's diff stands in for the editor while it is asked for.
+    const diff =
+        props.pending && (props.view ?? "plain") === "diff" && props.comparison !== undefined
+            ? props.comparison
+            : undefined;
     return (
         <section
             className="happy-handbook-editor"
@@ -180,169 +153,8 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                 viewportClassName="happy-handbook-editor__viewport"
             >
                 <div className="happy-handbook-editor__column">
+                    {/* The page's title is its first heading; the header above names it. */}
                     <header className="happy-handbook-editor__header">
-                        {props.breadcrumb === undefined ? null : (
-                            <nav aria-label="Where this page is filed">
-                                <ol
-                                    className="happy-handbook-breadcrumb"
-                                    data-testid="happy-handbook-breadcrumb"
-                                >
-                                    <li>
-                                        {props.onHandbookOpen === undefined ? (
-                                            "Handbook"
-                                        ) : (
-                                            <button
-                                                className="happy-handbook-breadcrumb__home"
-                                                onClick={props.onHandbookOpen}
-                                                type="button"
-                                            >
-                                                Handbook
-                                            </button>
-                                        )}
-                                    </li>
-                                    {props.breadcrumb.map((name, index) => (
-                                        // Two folders on one path may share a name; their place tells them apart.
-                                        <li key={`${String(index)}-${name}`}>
-                                            <Icon
-                                                className="happy-handbook-breadcrumb__separator"
-                                                name="chevron-right"
-                                                size={12}
-                                            />
-                                            {/* A private page's first step is the reader's private folder. */}
-                                            {props.private === true && index === 0 ? (
-                                                <Icon
-                                                    className="happy-handbook-breadcrumb__lock"
-                                                    name="lock"
-                                                    size={12}
-                                                />
-                                            ) : null}
-                                            {name}
-                                        </li>
-                                    ))}
-                                </ol>
-                            </nav>
-                        )}
-                        <div className="happy-handbook-editor__heading">
-                            <input
-                                aria-label="Title"
-                                className="happy-handbook-editor__title"
-                                data-testid="happy-handbook-title"
-                                key={`title-${props.focusKey ?? props.itemId}`}
-                                autoFocus={props.focusKey !== undefined}
-                                onChange={(event) => props.onTitleChange(event.currentTarget.value)}
-                                placeholder="Untitled"
-                                readOnly={!props.canEdit}
-                                value={props.title}
-                            />
-                            <div className="happy-handbook-editor__actions">
-                                <Button
-                                    aria-pressed={props.historyOpen}
-                                    icon="history"
-                                    onClick={props.onHistoryToggle}
-                                    size="small"
-                                    variant={props.historyOpen ? "secondary" : "ghost"}
-                                >
-                                    History
-                                </Button>
-                                {props.canApply ? (
-                                    <Button
-                                        data-testid="happy-handbook-apply"
-                                        disabled={!props.pending || props.ownerApplies === true}
-                                        {...(props.ownerApplies === true
-                                            ? {
-                                                  title: "Only an owner can apply a security document",
-                                              }
-                                            : {})}
-                                        onClick={props.onApply}
-                                        size="small"
-                                        variant="primary"
-                                    >
-                                        Apply
-                                    </Button>
-                                ) : null}
-                                {menuItems.length > 0 ? (
-                                    <MenuButton
-                                        align="end"
-                                        icon="more"
-                                        items={menuItems}
-                                        label="More actions"
-                                        onSelect={(id) => {
-                                            if (id === MOVE) props.onMove?.();
-                                            else if (id === DISCARD) props.onDiscard();
-                                            else if (id === REMOVE) props.onRemove();
-                                        }}
-                                        size="small"
-                                        variant="ghost"
-                                    />
-                                ) : null}
-                            </div>
-                        </div>
-                        <input
-                            aria-label="Description"
-                            className="happy-handbook-editor__description"
-                            data-testid="happy-handbook-description"
-                            onChange={(event) =>
-                                props.onDescriptionChange(event.currentTarget.value)
-                            }
-                            placeholder={
-                                props.canEdit
-                                    ? "What this covers, so agents know when to read it"
-                                    : "No description"
-                            }
-                            readOnly={!props.canEdit}
-                            value={props.description}
-                        />
-                        <div className="happy-handbook-editor__meta">
-                            {props.private === true ? (
-                                <span
-                                    className="happy-handbook-editor__private"
-                                    data-testid="happy-handbook-private"
-                                    title="Only you and your agents read this page"
-                                >
-                                    <Icon name="lock" size={12} />
-                                    Private
-                                </span>
-                            ) : null}
-                            <span
-                                className="happy-handbook-editor__state"
-                                data-pending={props.pending ? "true" : "false"}
-                                data-testid="happy-handbook-state"
-                            >
-                                {props.pending ? (
-                                    <span aria-hidden className="happy-handbook-editor__dot" />
-                                ) : null}
-                                {stateText(props)}
-                            </span>
-                            {props.pending ? <HandbookFaces people={props.pendingPeople} /> : null}
-                            {props.creator === undefined ? null : (
-                                <span
-                                    className="happy-handbook-editor__creator"
-                                    data-testid="happy-handbook-creator"
-                                >
-                                    Created by {handbookActorName(props.creator, props.creatorFor)}
-                                </span>
-                            )}
-                        </div>
-                        <Switch
-                            checked={props.alwaysInContext}
-                            data-testid="happy-handbook-always"
-                            description="Given to every agent in full. Other items are listed by their description, and agents read them when the work calls for it."
-                            disabled={!props.canEdit}
-                            label="Always in context"
-                            onChange={props.onAlwaysInContextChange}
-                            size="small"
-                        />
-                        {props.security === undefined ? null : (
-                            <Switch
-                                checked={props.security.value}
-                                data-testid="happy-handbook-security"
-                                description={SECURITY_DESCRIPTIONS[props.security.locked ?? "open"]}
-                                disabled={!props.canEdit || props.security.locked !== undefined}
-                                label="Security document"
-                                onChange={props.security.onChange}
-                                size="small"
-                            />
-                        )}
                         {props.canEdit && props.ownerApplies === true ? (
                             <Banner tone="neutral" icon="shield">
                                 {props.security?.value === false
@@ -367,6 +179,53 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                             </Banner>
                         ) : null}
                     </header>
+                    {content.kind === "missing" ? null : (
+                        <div className="happy-handbook-editor__settings">
+                            <label
+                                className="happy-handbook-editor__field-label"
+                                htmlFor={`description-${props.itemId}`}
+                            >
+                                Description
+                            </label>
+                            <input
+                                className="happy-handbook-editor__description"
+                                id={`description-${props.itemId}`}
+                                data-testid="happy-handbook-description"
+                                onChange={(event) =>
+                                    props.onDescriptionChange(event.currentTarget.value)
+                                }
+                                placeholder={
+                                    props.canEdit
+                                        ? "What this covers, so agents know when to read it"
+                                        : "No description"
+                                }
+                                readOnly={!props.canEdit}
+                                value={props.description}
+                            />
+                            <Switch
+                                checked={props.alwaysInContext}
+                                data-testid="happy-handbook-always"
+                                description="Given to every agent in full. Other items are listed by their description, and agents read them when the work calls for it."
+                                disabled={!props.canEdit}
+                                label="Always in context"
+                                onChange={props.onAlwaysInContextChange}
+                                size="small"
+                            />
+                            {props.security === undefined ? null : (
+                                <Switch
+                                    checked={props.security.value}
+                                    data-testid="happy-handbook-security"
+                                    description={
+                                        SECURITY_DESCRIPTIONS[props.security.locked ?? "open"]
+                                    }
+                                    disabled={!props.canEdit || props.security.locked !== undefined}
+                                    label="Security document"
+                                    onChange={props.security.onChange}
+                                    size="small"
+                                />
+                            )}
+                        </div>
+                    )}
                     {content.kind === "missing" ? (
                         <EmptyState
                             description="It may have been removed from the handbook."
@@ -376,6 +235,10 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                         />
                     ) : content.kind === "loading" ? (
                         <div className="happy-handbook-editor__reading" />
+                    ) : diff ? (
+                        <div className="happy-handbook-editor__diff">
+                            <HandbookComparison comparison={diff} />
+                        </div>
                     ) : (
                         <DocumentEditor
                             data-testid="happy-handbook-document"
@@ -393,16 +256,112 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                     )}
                 </div>
             </ScrollArea>
-            <footer className="happy-handbook-editor__footer" data-testid="happy-handbook-sync">
-                {content.kind === "live"
-                    ? [
-                          SYNC_LABELS[content.sync],
-                          content.sync === "saved" ? props.editedLabel : undefined,
-                      ]
-                          .filter((part) => part !== undefined)
-                          .join(" · ")
-                    : null}
-            </footer>
         </section>
+    );
+}
+
+const HISTORY = "history";
+const DISCARD = "discard";
+const MOVE = "move";
+const REMOVE = "remove";
+
+/**
+ * An open page's controls, for the trailing edge of the header that names it:
+ * who has unapplied edits and Apply while there are any; Diff or Plain for
+ * how the draft is shown; whether the draft has reached the server and when
+ * it last changed; and `…` with History, Move to…, Discard unapplied changes,
+ * and Delete.
+ */
+export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorProps) {
+    const menuItems = [
+        {
+            kind: "item" as const,
+            id: HISTORY,
+            label: "History",
+            icon: "history" as const,
+            checked: props.historyOpen,
+        },
+        ...(props.canEdit && props.onMove !== undefined
+            ? [{ kind: "item" as const, id: MOVE, label: "Move to…", icon: "folder-open" as const }]
+            : []),
+        ...(props.canEdit && props.pending && props.revision !== null
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: DISCARD,
+                      label: "Discard pending changes",
+                      icon: "repeat" as const,
+                  },
+              ]
+            : []),
+        ...(props.canApply && props.ownerApplies !== true
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: REMOVE,
+                      label: "Delete",
+                      icon: "trash" as const,
+                      danger: true,
+                  },
+              ]
+            : []),
+    ];
+    return (
+        <>
+            {props.pending ? (
+                <span className="happy-handbook-editor__pending">
+                    <HandbookFaces people={props.pendingPeople} />
+                    {props.canApply ? (
+                        <Button
+                            data-testid="happy-handbook-apply"
+                            disabled={props.ownerApplies === true}
+                            {...(props.ownerApplies === true
+                                ? { title: "Only an owner can apply a security document" }
+                                : {})}
+                            onClick={props.onApply}
+                            size="small"
+                            variant="primary"
+                        >
+                            Apply
+                        </Button>
+                    ) : null}
+                </span>
+            ) : null}
+            {props.pending && props.comparison !== undefined ? (
+                <SegmentedControl
+                    aria-label="How the draft is shown"
+                    onChange={(value) => props.onViewChange?.(value === "plain" ? "plain" : "diff")}
+                    segments={[
+                        { value: "diff", label: "Diff" },
+                        { value: "plain", label: "Plain" },
+                    ]}
+                    size="small"
+                    value={props.view ?? "plain"}
+                />
+            ) : null}
+            {props.content.kind === "live" ? (
+                <span className="happy-handbook-editor__edited" data-testid="happy-handbook-sync">
+                    {props.content.sync === "saved" && props.editedLabel !== undefined
+                        ? props.editedLabel
+                        : SYNC_LABELS[props.content.sync]}
+                </span>
+            ) : null}
+            <MenuButton
+                align="end"
+                className="happy-handbook-editor__more"
+                icon="more"
+                items={menuItems}
+                label="More actions"
+                selected={props.historyOpen}
+                onSelect={(id) => {
+                    if (id === HISTORY) props.onHistoryToggle();
+                    else if (id === MOVE) props.onMove?.();
+                    else if (id === DISCARD) props.onDiscard();
+                    else if (id === REMOVE) props.onRemove();
+                }}
+                size="small"
+                variant="ghost"
+            />
+        </>
     );
 }

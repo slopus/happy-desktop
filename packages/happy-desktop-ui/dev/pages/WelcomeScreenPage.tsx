@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { HappyAgentAppearanceChoice } from "../../src/pages/settings/HappyAgentGeneralSettings";
+import { OnboardingMore } from "../../src/OnboardingHelp";
 import { ThemeScope } from "../../src/ThemeScope";
 import { WelcomeScreen } from "../../src/WelcomeScreen";
 import { type WelcomeSlide } from "../../src/WelcomeDeck";
@@ -104,23 +105,36 @@ export function WelcomeScreenPage() {
             </Specimen>
 
             <Specimen
-                detail="a quieter second way in under the primary action · ghost button 8px below it · offered when this shell can connect to Happy Cloud without setting up this computer"
-                label="Second way in"
+                detail="where Happy runs, as the phones ask it: a 280 × 44 toggle 16px over a 280px action whose words and press follow the half chosen · ⋯ with Get help 12px from the top and 16px from the right"
+                label="Where Happy runs"
                 number="01b"
                 stage="surface"
             >
                 <WindowFrame>
                     <WelcomeScreen
-                        actionLabel="Get started"
                         appearance="system"
-                        onAction={noop}
+                        backdrop={{ kind: "sky" }}
+                        menu={<OnboardingMore onExternalOpen={noop} />}
                         onAppearanceChange={noop}
-                        secondaryAction={{
-                            label: "Connect to Happy Cloud",
-                            tag: "Beta",
-                            onAction: noop,
-                        }}
                         slides={[brand, agents, build, clear]}
+                        ways={{
+                            label: "Where Happy runs",
+                            ways: [
+                                {
+                                    actionLabel: "Set up Happy on this computer",
+                                    id: "local",
+                                    label: "Local",
+                                    onAction: noop,
+                                },
+                                {
+                                    actionLabel: "Sign up",
+                                    id: "cloud",
+                                    label: "Happy Cloud",
+                                    onAction: noop,
+                                    tag: "Beta",
+                                },
+                            ],
+                        }}
                     />
                 </WindowFrame>
             </Specimen>

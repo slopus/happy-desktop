@@ -70,7 +70,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Welcome remembered",
-        detail: "the last sign-in on this device · Last used on its way, its email with Forget",
+        detail: "the last sign-in on this device · Last used on its way",
         view: {
             kind: "welcome",
             emailSignIn: true,
@@ -215,6 +215,55 @@ const SPECIMENS: readonly {
         },
     },
     {
+        label: "Waitlist",
+        detail: "an account on no server reserves its handle and joins the waitlist",
+        view: {
+            kind: "create",
+            name: "",
+            placeholderSeed: CREATE_SEED,
+            availability: "idle",
+            back: false,
+            waitlist: { email: "you@x.com" },
+        },
+    },
+    {
+        label: "Waitlist available",
+        detail: "the handle is free · Reserve and join waitlist",
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: false,
+            waitlist: { email: "you@x.com" },
+        },
+    },
+    {
+        label: "Waitlist joined",
+        detail: "reserved and on the waitlist · nothing moved",
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: false,
+            waitlist: { email: "you@x.com", joined: true },
+        },
+    },
+    {
+        label: "Waitlist failed",
+        detail: "reserving failed · the notice at the foot",
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: false,
+            waitlist: { email: "you@x.com" },
+            error: "Couldn’t join the waitlist, so @acme isn’t reserved yet. Try again.",
+        },
+    },
+    {
         label: "Create available",
         detail: "the accounts service said the name is free",
         view: {
@@ -296,7 +345,6 @@ export function CloudConnectScreenPage() {
                                     onClose={noop}
                                     onContinue={noop}
                                     onSignIn={noop}
-                                    onForget={noop}
                                     onCreate={noop}
                                     onCreateNameChange={noop}
                                     onCreateOpen={noop}

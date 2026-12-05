@@ -103,6 +103,7 @@ const TASK: HappyAgentTask = {
         },
     ],
     owner: null,
+    ownerLeftAt: null,
     path: "/Users/happy/Tasks/launch",
     displayPath: "~/Tasks/launch",
     createdAt: 1_763_999_000_000,

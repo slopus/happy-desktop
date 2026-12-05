@@ -110,25 +110,32 @@
 }
 
 /*
- * Top right, its mark exactly where setup's "Save and exit" holds its own
- * (setup-page.css: a 36px button 12px from the top and right, its 16px mark
- * inside 14px of padding), so the mark stays put when the sheet gives way to
- * the server's setup. A plain ghost button, round: the window and the class
- * together outrank the shared ghost shape, so the hover stays a circle rather
- * than a rounded square.
+ * Top right, the close button's mark exactly where setup's "Save and exit"
+ * holds its own (setup-page.css: a 36px button 12px from the top and right,
+ * its 16px mark inside 14px of padding), so the mark stays put when the sheet
+ * gives way to the server's setup. The welcome's ⋯ stands left of it, or in
+ * its place where there is no close button. Plain ghost buttons, round: the
+ * corner and the class together outrank the shared ghost shape, so the hover
+ * stays a circle rather than a rounded square.
  */
-.happy-cloud-connect__window > .happy-cloud-connect__close.happy-button {
+.happy-cloud-connect__corner {
     position: absolute;
     top: 12px;
     right: 16px;
     z-index: 3;
-    border-radius: var(--happy-radius-pill);
-    color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
+    display: flex;
+    align-items: center;
+    gap: 4px;
     -webkit-app-region: no-drag;
     app-region: no-drag;
 }
 
-.happy-cloud-connect__window > .happy-cloud-connect__close.happy-button:hover:not(:disabled) {
+.happy-cloud-connect__corner .happy-button {
+    border-radius: var(--happy-radius-pill);
+    color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
+}
+
+.happy-cloud-connect__corner .happy-button:hover:not(:disabled) {
     background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
     color: var(--onboarding-foreground);
 }
@@ -324,16 +331,23 @@
     text-align: center;
 }
 
-.happy-cloud-connect__hint[data-tone="attention"] {
-    color: var(--onboarding-foreground);
+/* Quiet colours on the sky, the same on every Cloud step: good news in deep
+   violet, a problem in muted rose, anything else in the secondary ink. */
+.happy-cloud-connect__hint[data-tone="positive"] {
+    color: var(--onboarding-positive);
+    font-weight: 600;
+}
+
+.happy-cloud-connect__hint[data-tone="problem"] {
+    color: var(--onboarding-problem);
     font-weight: 600;
 }
 
 /*
  * The welcome's ways to sign in: one pill each, 280 wide, the marks in one
  * column and the words starting at one x, the lot centred on the widest
- * label ("Continue with email"). Sign in with Apple is white with black
- * words in both appearances, as Apple asks of its button.
+ * label ("Continue with email"). Every way wears the same glass, none
+ * highlighted over the others.
  */
 .happy-cloud-connect__way {
     position: relative;
@@ -370,17 +384,6 @@
     background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
 }
 
-.happy-welcome-screen[data-backdrop="sky"] .happy-cloud-connect__way-button[data-method="apple"] {
-    border-color: color-mix(in srgb, #000 12%, transparent);
-    background: #fff;
-    color: #000;
-}
-
-.happy-welcome-screen[data-backdrop="sky"]
-    .happy-cloud-connect__way-button[data-method="apple"]:hover:not(:disabled) {
-    background: #f2f2f2;
-}
-
 /* Last used: a small capsule over the pill's top edge, toward its end; it takes no room. */
 .happy-cloud-connect__last-used {
     position: absolute;
@@ -395,30 +398,4 @@
     font-weight: 700;
     line-height: 16px;
     pointer-events: none;
-}
-
-/* The last sign-in's email and Forget: its line is kept when empty, so Forget moves nothing. */
-.happy-cloud-connect__remembered {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    width: 280px;
-    height: 28px;
-}
-
-.happy-cloud-connect__remembered-email {
-    overflow: hidden;
-    min-width: 0;
-    color: color-mix(in srgb, var(--onboarding-foreground) 64%, transparent);
-    font-family: var(--happy-font-ui);
-    font-size: 13px;
-    line-height: 18px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.happy-cloud-connect__remembered .happy-button[data-variant="ghost"] {
-    color: var(--onboarding-foreground);
 }

@@ -694,6 +694,7 @@ export {
     type CloudOnboardingInvite,
     type CloudOnboardingScreenProps,
     type CloudOnboardingStep,
+    type CloudOnboardingStepGroup,
     type CloudOnboardingView,
 } from "./CloudOnboardingScreen";
 export {
@@ -719,6 +720,16 @@ export {
     type CloudConnectServer,
     type CloudConnectView,
 } from "./CloudConnectScreen";
+export {
+    CloudServerAccessScreen,
+    type CloudServerAccessScreenProps,
+    type CloudServerAccessState,
+} from "./CloudServerAccessScreen";
+export {
+    CloudWaitlist,
+    type CloudWaitlistAvailability,
+    type CloudWaitlistProps,
+} from "./CloudWaitlist";
 export { CloudInviteScreen, type CloudInviteScreenProps } from "./CloudInviteScreen";
 export {
     HappyLinkNoticeDialog,
@@ -846,13 +857,10 @@ export {
     WelcomeScreen,
     type WelcomeScreenBackdrop,
     type WelcomeScreenProps,
+    type WelcomeScreenWay,
 } from "./WelcomeScreen";
-export {
-    WelcomeChoice,
-    type WelcomeChoicePoint,
-    type WelcomeChoiceProps,
-    type WelcomeChoiceWay,
-} from "./WelcomeChoice";
+export { WelcomeWayToggle, type WelcomeWay, type WelcomeWayToggleProps } from "./WelcomeWayToggle";
+export { OnboardingMore } from "./OnboardingHelp";
 export { LiquidMetalMark, type LiquidMetalMarkProps } from "./LiquidMetalMark";
 export {
     WelcomeDeck,
@@ -924,6 +932,7 @@ export {
 export { WindowCover } from "./WindowOverlay";
 export { SetupCover } from "./SetupCover";
 export { ZoomIndicator } from "./ZoomIndicator";
+export { FindBar, type FindBarProps } from "./FindBar";
 export { WindowZoomProvider, useWindowZoom } from "./WindowZoom";
 export {
     HappyAgentInboxPage,
@@ -937,6 +946,7 @@ export {
     type HappyAgentUserProfileView,
 } from "./pages/people/HappyAgentUserProfilePage";
 export {
+    type HappyAgentArtifactFace,
     type HappyAgentArtifactLabels,
     type HappyAgentArtifactSourceChoice,
 } from "./pages/artifacts/artifactPresentation";
@@ -959,7 +969,9 @@ export {
     type HappyAgentPipelinesPageProps,
 } from "./pages/pipelines/HappyAgentPipelinesPage";
 export {
+    HappyAgentHandbookHeaderActions,
     HappyAgentHandbookPage,
+    type HappyAgentHandbookHeaderActionsProps,
     type HappyAgentHandbookPageProps,
 } from "./pages/handbook/HappyAgentHandbookPage";
 export {
@@ -1048,9 +1060,6 @@ export {
     feedActorsText,
     feedSubjectLabel,
     type HappyAgentFeedActor,
-    type HappyAgentFeedCluster,
-    type HappyAgentFeedClusterKind,
-    type HappyAgentFeedClusterState,
     type HappyAgentFeedCover,
     type HappyAgentFeedEntry,
     type HappyAgentFeedFace,
@@ -1061,7 +1070,6 @@ export {
     HappyAgentFeedPage,
     type HappyAgentFeedFilter,
     type HappyAgentFeedPageProps,
-    type HappyAgentFeedView,
 } from "./pages/feed/HappyAgentFeedPage";
 export type { FeedScrollPosition } from "./pages/feed/FeedVirtualList";
 export { REORDERING_LIST_STATIC, ReorderingList, type ReorderingListProps } from "./ReorderingList";
@@ -1424,13 +1432,15 @@ export {
 } from "./pages/settings/HappyAgentCredentialImport";
 export {
     HappyAgentAiProviders,
-    type HappyAgentAiProviderBlock,
     type HappyAgentAiProviderPool,
+    type HappyAgentAiProviderRow,
     type HappyAgentAiProvidersProps,
     type HappyAgentAiProvidersScope,
 } from "./pages/settings/HappyAgentAiProviders";
 export {
     HappyAgentCloudAccounts,
+    HappyAgentCloudPoolTotal,
+    HappyAgentCloudWindowBars,
     happyAgentCloudPoolDetail,
     type HappyAgentCloudAccount,
     type HappyAgentCloudAccountsProps,
@@ -1440,11 +1450,12 @@ export {
     type HappyAgentCloudWindowId,
 } from "./pages/settings/HappyAgentCloudAccounts";
 export {
-    HappyAgentAiProviderDialogs,
-    type HappyAgentAiProviderAction,
+    HappyAgentAiProviderSheet,
     type HappyAgentAiProviderCredentialRow,
-    type HappyAgentAiProviderDialogsProps,
-} from "./pages/settings/HappyAgentAiProviderDialogs";
+    type HappyAgentAiProviderCredentialState,
+    type HappyAgentAiProviderSheetAction,
+    type HappyAgentAiProviderSheetProps,
+} from "./pages/settings/HappyAgentAiProviderSheet";
 export {
     HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS,
     HappyAgentProviderAddDialog,
@@ -1457,10 +1468,6 @@ export {
     type HappyAgentProviderTokenDialogProps,
     type HappyAgentProviderKeyVendor,
 } from "./pages/settings/HappyAgentProviderAddDialog";
-export {
-    HappyAgentProviderConnectDialog,
-    type HappyAgentProviderConnectDialogProps,
-} from "./pages/settings/HappyAgentProviderConnectDialog";
 export {
     HappyAgentProviderAuthSelect,
     HappyAgentProviderConnectionDialog,

@@ -183,13 +183,13 @@ export interface FakeHappyAgentDaemon {
     /** The viewer's feed as held now, entries seen or read included, newest first. */
     feedItems(): readonly FeedItem[];
     /**
-     * Whether this daemon reads the feed for some kinds of subject only:
-     * health reports `capabilities.feedSubjectFilter`, `getFeed` and
-     * read-all honour `subjects`, and `getFeed` answers `filteredUnread`.
-     * Turned off, as by default, `subjects` is ignored as an older daemon's
+     * Whether this daemon keeps highlights: health reports
+     * `capabilities.feedHighlights`, `getFeed` honours `highlights` by each
+     * entry's own `highlight`, and every answer counts `highlightsUnread`.
+     * Turned off, as by default, `highlights` is ignored as an older daemon's
      * would be.
      */
-    feedSubjectFilterSet(supported: boolean): void;
+    feedHighlightsSet(supported: boolean): void;
     /**
      * Whether this daemon takes environment reports and a device on sends: health reports
      * `capabilities.userEnvironment` and `reportEnvironment` stores the report. Off by default,
@@ -452,7 +452,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
 
     let usage: DaemonUsageResponse = { hour: {}, day: {}, week: {}, month: {} };
     let feed: FeedItem[] | undefined;
-    let feedSubjectFilter = false;
+    let feedHighlights = false;
     let userEnvironment = false;
     let messagePartials = false;
     let usageRefreshSupported = true;
@@ -635,6 +635,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
             folderName: id,
             name,
             ownerUserId: profile.userId ?? null,
+            ownerLeftAt: null,
             status: "active",
             updatedAt: 1,
             version: versionOf((versionCounter += 1)),
@@ -733,7 +734,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
         const capabilities = {
             ...(desktopLiveControl === undefined ? {} : { desktopLiveControl }),
             ...(feed === undefined ? {} : { feed: true }),
-            ...(feedSubjectFilter ? { feedSubjectFilter: true } : {}),
+            ...(feedHighlights ? { feedHighlights: true } : {}),
             ...(userEnvironment ? { userEnvironment: true } : {}),
             ...(messagePartials ? { messagePartials: true } : {}),
         };
@@ -750,11 +751,21 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
         if (feed === undefined) throw new HappyAgentApiError(404, "Not found.", "not_found", null);
         return feed;
     };
-    /** Whether an entry is one `subjects` names, when this daemon honours the list. */
-    const feedMatches = (item: FeedItem, subjects: readonly string[] | undefined): boolean =>
-        !feedSubjectFilter || subjects === undefined || subjects.includes(item.subject.type);
-    const feedUnread = (subjects?: readonly string[]): number =>
-        feedRequired().filter((item) => item.seenAt === null && feedMatches(item, subjects)).length;
+    /** Whether an entry is in the list asked for: a highlight, when this daemon keeps them. */
+    const feedMatches = (item: FeedItem, highlights: boolean | undefined): boolean =>
+        !feedHighlights || highlights !== true || item.highlight === true;
+    const feedUnread = (): number => feedRequired().filter((item) => item.seenAt === null).length;
+    /** The counts every feed answer carries. */
+    const feedCounts = () => ({
+        unread: feedUnread(),
+        ...(feedHighlights
+            ? {
+                  highlightsUnread: feedRequired().filter(
+                      (item) => item.seenAt === null && item.highlight === true,
+                  ).length,
+              }
+            : {}),
+    });
     /** Closes an open entry, as the daemon's seen and read-all do. */
     const feedClose = (item: FeedItem): FeedItem => {
         const closed = { ...item, seenAt: 1, version: versionOf((versionCounter += 1)) };
@@ -789,7 +800,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
             query: {
                 readonly before?: string;
                 readonly limit?: number;
-                readonly subjects?: readonly string[];
+                readonly highlights?: boolean;
             } = {},
             ...rest: unknown[]
         ) {
@@ -798,17 +809,14 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
                 .sort((left, right) => right.cursor.localeCompare(left.cursor))
                 .filter(
                     (item) =>
-                        feedMatches(item, query.subjects) &&
+                        feedMatches(item, query.highlights) &&
                         (query.before === undefined || item.cursor < query.before),
                 );
             const limit = query.limit ?? 50;
             return {
                 items: matching.slice(0, limit),
                 hasMore: matching.length > limit,
-                unread: feedUnread(),
-                ...(feedSubjectFilter && query.subjects !== undefined
-                    ? { filteredUnread: feedUnread(query.subjects) }
-                    : {}),
+                ...feedCounts(),
                 cursor: latestCursor,
             };
         },
@@ -825,21 +833,17 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
                 );
                 if (open !== undefined) closed.push(feedClose(open));
             }
-            return { items: closed, unread: feedUnread() };
+            return { items: closed, ...feedCounts() };
         },
-        async markFeedReadAll(
-            request: FeedReadAllRequest & { readonly subjects?: readonly string[] } = {},
-            ...rest: unknown[]
-        ) {
+        async markFeedReadAll(request: FeedReadAllRequest = {}, ...rest: unknown[]) {
             await record("markFeedReadAll", [request, ...rest]);
             for (const item of feedRequired())
                 if (
                     item.seenAt === null &&
-                    feedMatches(item, request.subjects) &&
                     (request.through === undefined || item.cursor <= request.through)
                 )
                     feedClose(item);
-            return { unread: feedUnread() };
+            return feedCounts();
         },
         async getConfig(...args: unknown[]) {
             await record("getConfig", args);
@@ -1581,6 +1585,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
             folderName: id,
             name: id,
             ownerUserId: null,
+            ownerLeftAt: null,
             status: "active",
             updatedAt: 1,
             version: versionOf((versionCounter += 1)),
@@ -1698,8 +1703,8 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
         },
         feedItems: () =>
             [...(feed ?? [])].sort((left, right) => right.cursor.localeCompare(left.cursor)),
-        feedSubjectFilterSet(supported) {
-            feedSubjectFilter = supported;
+        feedHighlightsSet(supported) {
+            feedHighlights = supported;
         },
         userEnvironmentSupportedSet(supported) {
             userEnvironment = supported;

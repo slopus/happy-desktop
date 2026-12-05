@@ -1687,16 +1687,6 @@ export interface HappyAgentWorkspaceStore {
      * and the draft keeps the Chief of Staff's own model and access mode.
      */
     chiefOfStaffDraftAppend(request: HappyAgentChiefOfStaffRequest): Promise<void>;
-    /**
-     * Opens the Chief of Staff's conversation, as soon as its bot is listed
-     * when it is not yet: the first one after onboarding is the bot's own.
-     */
-    chiefOfStaffOpen(): void;
-    /**
-     * Opens the reader's own conversation with Joy, as soon as its bot is
-     * listed when it is not yet: where someone who joined lands after setup.
-     */
-    joyOpen(): void;
     /** Replaces one explicitly addressed conversation's composer draft. */
     draftUpdate(sessionId: HappyAgentSessionId, message: string): Promise<void>;
     /** Adds an unsent suggestion without replacing an existing draft or duplicating an unchanged retry. */
@@ -2564,8 +2554,6 @@ export function happyAgentWorkspaceStoreCreate(
     const listeners = new Set<() => void>();
     let active = false;
     let disposed = false;
-    /** Stops waiting for a system bot (the Chief of Staff, or Joy) to be listed. */
-    let systemBotWait: (() => void) | undefined;
     let unsubscribeList: (() => void) | undefined;
     let unsubscribeWorkspaceFiles: (() => void) | undefined;
     let unsubscribeComputeRunners: (() => void) | undefined;
@@ -6664,13 +6652,21 @@ export function happyAgentWorkspaceStoreCreate(
         output({ type: "conversationOpenRequested", location });
         const created = creating.created.then(
             () => {
-                activityRecord({ kind: "taskCreated", result: HAPPY_AGENT_ACTION_OK });
+                activityRecord({
+                    kind: "taskCreated",
+                    source: "sidebar",
+                    result: HAPPY_AGENT_ACTION_OK,
+                });
                 // Its words are the conversation's now; the composer that sent
                 // them hears the send settle and is let go of.
                 if (createDraftsSent.delete(held)) held.unsubscribeSessionDraft?.();
             },
             (error: unknown) => {
-                activityRecord({ kind: "taskCreated", result: happyAgentActionFailed(error) });
+                activityRecord({
+                    kind: "taskCreated",
+                    source: "sidebar",
+                    result: happyAgentActionFailed(error),
+                });
                 if (createDraftsSent.delete(held) && !disposed) {
                     createDraftReturn(purpose, held);
                 }
@@ -8165,34 +8161,6 @@ export function happyAgentWorkspaceStoreCreate(
         );
     };
 
-    /**
-     * Opens the conversation of the system bot with this key, as soon as it is
-     * listed when it is not yet. A later ask replaces one still waiting.
-     */
-    const systemBotOpen = (systemKey: "chief_of_staff" | "joy"): void => {
-        systemBotWait?.();
-        systemBotWait = undefined;
-        const open = (): boolean => {
-            const bot = list.get().bots.find((entry) => entry.systemKey === systemKey);
-            if (!bot || disposed) return false;
-            output({
-                type: "conversationOpenRequested",
-                location: {
-                    sessionId: bot.conversation.id as HappyAgentSessionId,
-                    groupId: bot.workspaceId,
-                },
-            });
-            return true;
-        };
-        if (open()) return;
-        const unsubscribe = list.subscribe(() => {
-            if (!open()) return;
-            unsubscribe();
-            systemBotWait = undefined;
-        });
-        systemBotWait = unsubscribe;
-    };
-
     return {
         get: () => snapshotStore.getState(),
         previews: () => client.previews(),
@@ -8610,12 +8578,6 @@ export function happyAgentWorkspaceStoreCreate(
             }
             if (!disposed) output({ type: "conversationOpenRequested", location });
         },
-        chiefOfStaffOpen() {
-            systemBotOpen("chief_of_staff");
-        },
-        joyOpen() {
-            systemBotOpen("joy");
-        },
         async voiceSessionAcquire(sessionId) {
             const acquired = await client.chat(sessionId);
             let released = false;
@@ -8706,10 +8668,14 @@ export function happyAgentWorkspaceStoreCreate(
                 await creating.ready;
                 created = { taskId: creating.taskId, location: creating.location };
             } catch (error) {
-                activityRecord({ kind: "taskCreated", result: happyAgentActionFailed(error) });
+                activityRecord({
+                    kind: "taskCreated",
+                    source: "voice",
+                    result: happyAgentActionFailed(error),
+                });
                 throw error;
             }
-            activityRecord({ kind: "taskCreated", result: HAPPY_AGENT_ACTION_OK });
+            activityRecord({ kind: "taskCreated", source: "voice", result: HAPPY_AGENT_ACTION_OK });
             return created;
         },
         draftUpdate: (sessionId, message) =>
@@ -10308,8 +10274,6 @@ export function happyAgentWorkspaceStoreCreate(
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
-            systemBotWait?.();
-            systemBotWait = undefined;
             stop();
             botCreateRelease(true);
             for (const parked of [...createDraftsParked.values(), ...createDraftsSent])

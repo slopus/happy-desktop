@@ -175,6 +175,12 @@
     user-select: none;
 }
 
+/* The strip's own height within the veil: the part a desktop window is held
+   by. The fade below it is paint only. */
+.happy-tabbed-pane__veil-band {
+    height: var(--happy-tabbed-pane-bar-height);
+}
+
 .happy-tabbed-pane__scroller {
     display: flex;
     flex: 0 1 auto;

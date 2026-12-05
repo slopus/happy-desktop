@@ -27,6 +27,7 @@ const task = (
     },
     subtasks: [],
     owner: {},
+    ownerLeftAt: null,
     path: `/tasks/${id}`,
     displayPath: `~/tasks/${id}`,
     createdAt: 1,
@@ -127,7 +128,7 @@ it.each([false, true])(
             modelId: "sol",
             effort: "low",
             serviceTier: "priority",
-            permissionMode: "read_only",
+            permissionMode: "full_access",
         } as const;
         const creation = harness.list.taskCreate({ name: "New", selection });
         // The connection is told what the conversation runs on with the

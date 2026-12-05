@@ -28,6 +28,7 @@ import type { HappyAgentDebugLogInput } from "../happyAgent/happyAgentDebugLogSt
 import type {
     HappyAgentAnsweredUserInput,
     HappyAgentAvatarImage,
+    HappyAgentPermissionMode,
     HappyAgentSubtaskActivity,
 } from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
@@ -200,8 +201,11 @@ export interface UserMessageElement extends BaseChatElement {
         readonly agentId: string;
         /** This agent driving itself, or any other agent, the one managing it included. */
         readonly relation: "self" | "other";
-        /** That agent's one-line account of what the message is, when it gave one. */
-        readonly explanation?: string;
+        /**
+         * The message in far fewer words, by the agent that sent it: up to 4 lines,
+         * shown with the sender line by line. Present when it gave one.
+         */
+        readonly textShort?: string;
     };
 }
 
@@ -219,8 +223,8 @@ export interface InboundAgentMessageElement extends BaseChatElement {
     messageId: string;
     /** The agent that sent it, as Happy Agent identified it. */
     agentId: string;
-    /** The sender's one-line account of what the message is, when it gave one. */
-    explanation?: string;
+    /** The message in far fewer words by its sender, up to 4 lines, when it gave one. */
+    textShort?: string;
     /** The message as it arrived, addressing envelope included. */
     text: string;
 }
@@ -230,6 +234,9 @@ export interface SystemNoticeElement extends BaseChatElement {
     text: string;
     structured?:
         | { readonly kind: "owner_request" }
+        /** A member left the task, or joined or rejoined it; the text names them. */
+        | { readonly kind: "member_left"; readonly userId: string }
+        | { readonly kind: "member_joined"; readonly userId: string }
         | {
               kind: "compute_preparation";
               state:
@@ -788,7 +795,7 @@ export interface BotGroup {
     /** Daemon-provided built-in bot identity; null or absent for ordinary bots. */
     systemKey?: string | null;
     /** Happy Cloud's placement and editing facts; absent on a Happy Agent daemon. */
-    kind?: "shared" | "personal";
+    kind?: "personal";
     editable?: boolean;
     instructions?: string;
     revision?: number;
@@ -861,6 +868,11 @@ export interface TaskGroup {
      * where every task is the viewer's own and no owner is shown.
      */
     owner: TaskOwner | null;
+    /**
+     * When the owner left the task, taking it off their own list; `null` while
+     * they are a member of it.
+     */
+    ownerLeftAt: number | null;
     /** The task's one conversation. */
     session: GroupSession;
     /** Active, user-interactive child tasks in the daemon's explicit tree order. */
@@ -1058,7 +1070,7 @@ export interface CreateSessionInput {
     cwd: string;
     effort?: string;
     modelId?: string;
-    permissionMode?: string;
+    permissionMode?: HappyAgentPermissionMode;
     projectId?: string;
     providerId?: string;
     serviceTier?: HappyAgentServiceTier;
@@ -1350,7 +1362,7 @@ export interface HappyAgentConnection {
     switchModel(sessionId: string, selection: string | ModelSelection): MutationId;
     setEffort(sessionId: string, effort?: string): MutationId;
     setServiceTier(sessionId: string, serviceTier?: HappyAgentServiceTier): MutationId;
-    setPermissionMode(sessionId: string, permissionMode: string): MutationId;
+    setPermissionMode(sessionId: string, permissionMode: HappyAgentPermissionMode): MutationId;
     answerUserInput(sessionId: string, requestId: string, response: UserInputAnswers): MutationId;
     setSessionArchived(sessionId: string, archived: boolean): MutationId;
     renameGroup(target: GroupTarget, name: string): MutationId;

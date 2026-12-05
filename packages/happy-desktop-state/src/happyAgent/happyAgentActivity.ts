@@ -59,7 +59,12 @@ export type HappyAgentActivity =
           readonly result: HappyAgentActionResult;
       }
     | { readonly kind: "workspaceCreated"; readonly result: HappyAgentActionResult }
-    | { readonly kind: "taskCreated"; readonly result: HappyAgentActionResult }
+    | {
+          readonly kind: "taskCreated";
+          /** The New task page (the sidebar's, or its shortcut), or a voice call. */
+          readonly source: "sidebar" | "voice";
+          readonly result: HappyAgentActionResult;
+      }
     | {
           readonly kind: "failureActionClicked";
           /** Retry, Switch to another account, New chat, or Ask Chief of Staff. */

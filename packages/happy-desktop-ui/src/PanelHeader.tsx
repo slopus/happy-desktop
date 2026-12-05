@@ -1,5 +1,5 @@
 import { partitionComponentProps } from "./componentProps";
-import { type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
+import { type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from "react";
 
 export type PanelHeaderProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
     /**
@@ -10,6 +10,7 @@ export type PanelHeaderProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
     children?: ReactNode;
     /** Uses the 12px chrome inset when the band carries an edge-docked control. */
     edgeControl?: boolean;
+    ref?: Ref<HTMLElement>;
     style?: CSSProperties;
 };
 

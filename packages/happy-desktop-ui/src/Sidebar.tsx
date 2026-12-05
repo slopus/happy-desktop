@@ -122,6 +122,11 @@ export type SidebarItem = {
      * settings category's mark is drawn. Absent keeps the bare glyph.
      */
     tile?: IconTileTone;
+    /**
+     * Draws a `person`/`agent`/`project` row's face in black and white, as a
+     * task wears its owner's once they have left it (`Avatar`).
+     */
+    grayscale?: boolean;
     id: string;
     imageUrl?: string;
     /** Unframed entity artwork in the existing 20px leading lane. */
@@ -643,6 +648,8 @@ export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
     style?: CSSProperties;
     subtitle?: string;
     title?: string;
+    /** The chevron after the title, for a title that opens a menu. Defaults to true. */
+    titleChevron?: boolean;
 };
 function leadingIcon(item: SidebarItem): IconName {
     if (item.kind === "workspace") return item.icon ?? "branch";
@@ -2067,6 +2074,7 @@ function SidebarRow({
     const identityMark = () => {
         return (
             <Avatar
+                grayscale={item().grayscale}
                 icon={item().icon}
                 imageUrl={item().imageUrl}
                 initials={item().initials ?? item().label.slice(0, 1).toUpperCase()}
@@ -2899,6 +2907,7 @@ export function Sidebar(props: SidebarProps) {
         "sections",
         "style",
         "subtitle",
+        "titleChevron",
         "title",
     ]);
     const interactionEnabled = props.interactionEnabled !== false;
@@ -4631,9 +4640,14 @@ export function Sidebar(props: SidebarProps) {
                                 >
                                     {local.title}
                                 </span>
-                                <span className="happy-sidebar__title-chevron" aria-hidden="true">
-                                    <Icon name="chevron-down" size={14} />
-                                </span>
+                                {local.titleChevron === false ? null : (
+                                    <span
+                                        className="happy-sidebar__title-chevron"
+                                        aria-hidden="true"
+                                    >
+                                        <Icon name="chevron-down" size={14} />
+                                    </span>
+                                )}
                             </span>
                         ) : null}
                         {local.subtitle ? (

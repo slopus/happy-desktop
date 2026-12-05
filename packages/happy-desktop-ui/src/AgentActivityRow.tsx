@@ -843,6 +843,8 @@ function boundedJson(value: ConversationJson): string | undefined {
 
 function ChildRow(props: {
     tone?: "muted" | "error";
+    /** A tool's output rather than its description: find passes over it. */
+    output?: boolean;
     /** Cut to one line, with the whole text on hover. */
     oneLine?: string;
     children: React.ReactNode;
@@ -850,6 +852,7 @@ function ChildRow(props: {
     return (
         <div
             className="happy-agent-activity__child"
+            data-find-skip={props.output ? "" : undefined}
             data-one-line={props.oneLine ? "" : undefined}
             data-tone={props.tone ?? "muted"}
             title={props.oneLine}
@@ -939,6 +942,9 @@ function AgentToolActivity(props: {
         props.onExpandedChange,
     );
     const singleLine = props.singleLine ?? false;
+    /* A card the agent showed is the reply's own content, not a step of the
+       work: drawn alone, with no line naming the call above it. */
+    const contentOnly = presentation?.type === "gen_ui" && props.inlinePage !== undefined;
     const running = tool.status === "running";
     /* A call that holds the turn open without working — a scheduled wait, a
        question for the reader — keeps its still glyph while it runs. */
@@ -1374,76 +1380,78 @@ function AgentToolActivity(props: {
             {/* The copy action is a sibling of the header rather than part of
                 it: the header is itself a button in most variants, and a
                 nested button would be neither valid nor clickable. */}
-            <div
-                className="happy-agent-activity__line"
-                data-happy-desktop-ui="agent-activity-line"
-                onContextMenu={revealMenu.onContextMenu}
-            >
-                {revealMenu.menu}
-                {singleLine && (spawnedOpen || props.onSelect) ? (
-                    // A spawned agent opens itself, wherever its row is drawn.
-                    <button
-                        aria-label={spawnedOpen && spawned ? `Open ${spawned.name}` : undefined}
-                        className="happy-agent-activity__header"
-                        data-happy-desktop-ui="agent-activity-header"
-                        data-opens={spawnedOpen ? "agent" : undefined}
-                        onClick={() => (spawnedOpen ? spawnedOpen() : props.onSelect?.(tool))}
-                        title={rawCall}
-                        type="button"
-                    >
-                        {header}
-                    </button>
-                ) : singleLine ? (
-                    <div
-                        className="happy-agent-activity__header"
-                        data-happy-desktop-ui="agent-activity-header"
-                        title={rawCall}
-                    >
-                        {header}
-                    </div>
-                ) : (
-                    <button
-                        aria-expanded={hasBody ? (expanded ? "true" : "false") : undefined}
-                        aria-label={spawnedOpen && spawned ? `Open ${spawned.name}` : undefined}
-                        className="happy-agent-activity__header"
-                        data-happy-desktop-ui="agent-activity-header"
-                        data-opens={spawnedOpen ? "agent" : undefined}
-                        disabled={!hasBody && !spawnedOpen}
-                        onClick={(event) => {
-                            if (spawnedOpen) spawnedOpen();
-                            else if (hasBody) setExpanded(!expanded, event.currentTarget);
-                        }}
-                        type="button"
-                    >
-                        {header}
-                    </button>
-                )}
-                {filePath !== undefined && props.onFileOpen ? (
-                    /* A sibling of the header for the same reason the copy
+            {contentOnly ? null : (
+                <div
+                    className="happy-agent-activity__line"
+                    data-happy-desktop-ui="agent-activity-line"
+                    onContextMenu={revealMenu.onContextMenu}
+                >
+                    {revealMenu.menu}
+                    {singleLine && (spawnedOpen || props.onSelect) ? (
+                        // A spawned agent opens itself, wherever its row is drawn.
+                        <button
+                            aria-label={spawnedOpen && spawned ? `Open ${spawned.name}` : undefined}
+                            className="happy-agent-activity__header"
+                            data-happy-desktop-ui="agent-activity-header"
+                            data-opens={spawnedOpen ? "agent" : undefined}
+                            onClick={() => (spawnedOpen ? spawnedOpen() : props.onSelect?.(tool))}
+                            title={rawCall}
+                            type="button"
+                        >
+                            {header}
+                        </button>
+                    ) : singleLine ? (
+                        <div
+                            className="happy-agent-activity__header"
+                            data-happy-desktop-ui="agent-activity-header"
+                            title={rawCall}
+                        >
+                            {header}
+                        </div>
+                    ) : (
+                        <button
+                            aria-expanded={hasBody ? (expanded ? "true" : "false") : undefined}
+                            aria-label={spawnedOpen && spawned ? `Open ${spawned.name}` : undefined}
+                            className="happy-agent-activity__header"
+                            data-happy-desktop-ui="agent-activity-header"
+                            data-opens={spawnedOpen ? "agent" : undefined}
+                            disabled={!hasBody && !spawnedOpen}
+                            onClick={(event) => {
+                                if (spawnedOpen) spawnedOpen();
+                                else if (hasBody) setExpanded(!expanded, event.currentTarget);
+                            }}
+                            type="button"
+                        >
+                            {header}
+                        </button>
+                    )}
+                    {filePath !== undefined && props.onFileOpen ? (
+                        /* A sibling of the header for the same reason the copy
                        action is one: the header is itself a button in every
                        variant that opens something. */
-                    <button
-                        aria-label={`Open ${fileName(filePath)}`}
-                        className="happy-agent-activity__open"
-                        data-happy-desktop-ui="agent-activity-open"
-                        data-path={filePath}
-                        onClick={(event) => {
-                            event.stopPropagation();
-                            props.onFileOpen?.(filePath);
-                        }}
-                        type="button"
-                    >
-                        <Icon name="eye" size={14} />
-                    </button>
-                ) : null}
-                {focused ? null : (
-                    <CopyButton
-                        data-happy-desktop-ui="agent-activity-copy"
-                        label="Copy tool detail"
-                        text={copyText}
-                    />
-                )}
-            </div>
+                        <button
+                            aria-label={`Open ${fileName(filePath)}`}
+                            className="happy-agent-activity__open"
+                            data-happy-desktop-ui="agent-activity-open"
+                            data-path={filePath}
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                props.onFileOpen?.(filePath);
+                            }}
+                            type="button"
+                        >
+                            <Icon name="eye" size={14} />
+                        </button>
+                    ) : null}
+                    {focused ? null : (
+                        <CopyButton
+                            data-happy-desktop-ui="agent-activity-copy"
+                            label="Copy tool detail"
+                            text={copyText}
+                        />
+                    )}
+                </div>
+            )}
 
             {brief === undefined || tool.failed ? null : (
                 <AgentBrief
@@ -1502,7 +1510,9 @@ function AgentToolActivity(props: {
             {!singleLine && tool.review ? <PermissionReviewRow review={tool.review} /> : null}
 
             {!singleLine && genericResult !== undefined ? (
-                <ChildRow tone={tool.failed ? "error" : "muted"}>{genericResult}</ChildRow>
+                <ChildRow output tone={tool.failed ? "error" : "muted"}>
+                    {genericResult}
+                </ChildRow>
             ) : null}
 
             {!singleLine && compactionFailure !== undefined ? (
@@ -1510,7 +1520,7 @@ function AgentToolActivity(props: {
             ) : null}
 
             {!singleLine && mcpResult ? (
-                <div data-happy-desktop-ui="agent-activity-mcp-result">
+                <div data-find-skip="" data-happy-desktop-ui="agent-activity-mcp-result">
                     {mcpResult.rows.map((row, index) => (
                         <ChildRow key={index} tone={tool.failed ? "error" : "muted"}>
                             {row || "\u00a0"}
@@ -1523,6 +1533,7 @@ function AgentToolActivity(props: {
             {expanded && hasBody ? (
                 <div
                     className="happy-agent-activity__body"
+                    data-find-skip=""
                     data-happy-desktop-ui="agent-activity-body"
                 >
                     {presentation?.type === "fileDiff"
@@ -1843,8 +1854,8 @@ function AgentMessageActivity(props: {
     agentId: string;
     agentName?: string;
     agentFace?: ConversationAgentFace;
-    /** The sender's one line on what the message is; without it the row names the sender. */
-    explanation?: string;
+    /** The sender's few lines on what the message is; without them the row names the sender. */
+    textShort?: string;
     /** The agent sent it to itself, so the row names no sender and no reply. */
     self?: true;
     references?: MessageReferences;
@@ -1862,13 +1873,13 @@ function AgentMessageActivity(props: {
     const hasBody = props.text.trim().length > 0;
     /* A summed-up message names its sender on its line and shows the summary
        beneath it, with the whole message one click away there. */
-    const brief = props.explanation !== undefined && hasBody ? props.explanation : undefined;
+    const brief = props.textShort !== undefined && hasBody ? props.textShort : undefined;
     const verb =
-        props.explanation === undefined || brief !== undefined
+        props.textShort === undefined || brief !== undefined
             ? "Message"
             : // A line that names its sender already says who it is from, and an
               // agent's note to itself has no one else to name.
-              props.self || props.explanation.includes(props.agentId)
+              props.self || props.textShort.includes(props.agentId)
               ? null
               : `${props.agentName ?? agentIdShort(props.agentId)} replied`;
     const opens = hasBody && brief === undefined;
@@ -1914,7 +1925,7 @@ function AgentMessageActivity(props: {
                     className="happy-agent-activity__text"
                     data-happy-desktop-ui="agent-activity-text"
                 >
-                    {props.explanation === undefined || brief !== undefined ? (
+                    {props.textShort === undefined || brief !== undefined ? (
                         props.self ? (
                             "to itself"
                         ) : (
@@ -1923,7 +1934,11 @@ function AgentMessageActivity(props: {
                     ) : (
                         <AgentMessageExplanation
                             references={props.references}
-                            text={props.explanation}
+                            // A message with no body has no brief beneath it, so its lines share the row.
+                            text={props.textShort
+                                .split("\n")
+                                .map((line) => line.trim().replace(/^- /, ""))
+                                .join(" · ")}
                         />
                     )}
                 </ScrollingText>
@@ -1976,6 +1991,7 @@ function AgentMessageFace(props: { face: ConversationAgentFace }) {
     return (
         <Avatar
             {...(face.kind === "image" ? { imageUrl: face.url } : { placeholderSeed: face.seed })}
+            grayscale={face.grayscale}
             initials=""
             size="xs"
             style={{
@@ -2125,6 +2141,7 @@ function AgentShellActivity(props: {
             {expanded && hasBody ? (
                 <div
                     className="happy-agent-activity__body"
+                    data-find-skip=""
                     data-happy-desktop-ui="agent-activity-body"
                 >
                     <pre
@@ -2245,9 +2262,7 @@ export function AgentActivityRow(props: AgentActivityRowProps) {
                     agentId={activity.agentId}
                     {...(activity.agentName === undefined ? {} : { agentName: activity.agentName })}
                     {...(activity.agentFace === undefined ? {} : { agentFace: activity.agentFace })}
-                    {...(activity.explanation === undefined
-                        ? {}
-                        : { explanation: activity.explanation })}
+                    {...(activity.textShort === undefined ? {} : { textShort: activity.textShort })}
                     {...(activity.self ? { self: true } : {})}
                     defaultExpanded={props.defaultExpanded}
                     expanded={props.expanded}

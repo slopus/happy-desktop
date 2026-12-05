@@ -36,7 +36,7 @@
 
 /* The header's title and controls stand on the column's edges. */
 .happy-agent-feed__header {
-    padding-inline: var(--happy-content-inline);
+    padding-inline: var(--happy-content-inline-start) var(--happy-content-inline-end);
 }
 
 /* The view switch sits on the column's gutter too, so the title, the switch,
@@ -60,30 +60,6 @@
     box-sizing: border-box;
     width: 100%;
     padding: 0 var(--happy-content-inline) 12px;
-}
-
-/* Back docks 4px nearer the column's edge than the title, as it does in a
-   header, so its glyph rather than its hover box is on the gutter. */
-.happy-agent-feed__peek {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 8px;
-    box-sizing: border-box;
-    width: 100%;
-    padding: 0 var(--happy-content-inline) 8px calc(var(--happy-content-inline) - 4px);
-}
-
-.happy-agent-feed__peek-label {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--text);
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 20px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .happy-agent-feed__scroll {
@@ -227,10 +203,6 @@
     background: var(--divider);
     content: "";
     pointer-events: none;
-}
-
-.happy-agent-feed-cluster.happy-agent-feed-card-row:not([data-last])::after {
-    left: 56px;
 }
 
 .happy-agent-feed-card-row__text {
@@ -466,28 +438,4 @@
     font-weight: 500;
     line-height: 16px;
     font-variant-numeric: tabular-nums;
-}
-
-/* ---- Cluster row ------------------------------------------------------- */
-
-.happy-agent-feed-cluster__label {
-    min-width: 0;
-    overflow: hidden;
-    color: var(--text);
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 20px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.happy-agent-feed-cluster[data-state="muted"] .happy-agent-feed-cluster__label {
-    color: var(--text-secondary);
-}
-
-.happy-agent-feed-cluster__actions {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 8px;
 }

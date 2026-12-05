@@ -439,8 +439,6 @@ export function settingsMenus(
         effortOptions: [],
         permissionModeOptions: [
             { mode: "auto", label: "Auto", current: true },
-            { mode: "workspace_write", label: "Workspace write", current: false },
-            { mode: "read_only", label: "Read only", current: false },
             { mode: "full_access", label: "Full access", current: false },
         ],
         serviceTierOptions: [],

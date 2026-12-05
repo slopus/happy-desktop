@@ -75,6 +75,22 @@ export interface HappyAgentRouterHistory extends RouterHistory {
      * settings is all this window has been.
      */
     settingsForget(): boolean;
+    /**
+     * Steps back to the category page the reader entered settings on, dropping
+     * the pages opened inside it and everything ahead, without telling the
+     * router: the caller replaces that entry next. Answers whether it moved.
+     */
+    settingsPagesTrim(): boolean;
+}
+
+function settingsRoute(route: HappyAgentRoute): boolean {
+    return (
+        route.kind === "settings" ||
+        route.kind === "settingsSection" ||
+        route.kind === "settingsPlugin" ||
+        route.kind === "settingsHandbookItem" ||
+        route.kind === "settingsComputerMonitor"
+    );
 }
 
 function locationOf(route: HappyAgentRoute, state: LocationState): HistoryLocation {
@@ -778,15 +794,19 @@ export function happyAgentHistoryCreate(
                 (route) => happyAgentRouteInConnection(route, happyAgentId),
                 HAPPY_AGENT_ROUTE_HOME,
             ),
-        settingsForget: (): boolean =>
-            forget(
-                (route) =>
-                    route.kind === "settings" ||
-                    route.kind === "settingsSection" ||
-                    route.kind === "settingsPlugin" ||
-                    route.kind === "settingsHandbookItem" ||
-                    route.kind === "settingsComputerMonitor",
-                HAPPY_AGENT_ROUTE_HOME,
-            ),
+        settingsForget: (): boolean => forget(settingsRoute, HAPPY_AGENT_ROUTE_HOME),
+        settingsPagesTrim: (): boolean => {
+            if (!settingsRoute(entries[index])) return false;
+            let start = index;
+            while (start > 0 && settingsRoute(entries[start - 1])) start -= 1;
+            if (start === entries.length - 1) return false;
+            entries.splice(start + 1);
+            states.splice(start + 1);
+            for (const slot of slots.splice(start + 1)) if (slot !== undefined) forgotten.add(slot);
+            const moved = index !== start;
+            index = start;
+            settle();
+            return moved;
+        },
     });
 }

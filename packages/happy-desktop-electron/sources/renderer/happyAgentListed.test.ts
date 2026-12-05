@@ -44,13 +44,13 @@ const ENTRY = {
             conversation: conversation("kwriter", true),
             subtasks: [subtask("kdraft")],
         },
-        // A shared bot stays put whatever a key says; its subtasks can go.
+        // Chief of Staff stays put whatever a key says; its subtasks can go.
         {
-            id: "bot_lobby",
-            kind: "shared",
-            workspaceId: "ws_lobby",
-            conversation: conversation("klobby", true),
-            subtasks: [subtask("klobbytask")],
+            id: "bot_chief",
+            systemKey: "chief_of_staff",
+            workspaceId: "ws_chief",
+            conversation: conversation("kchief", true),
+            subtasks: [subtask("kchieftask")],
         },
     ] as unknown as HappyAgentBot[],
     tasks: [
@@ -97,19 +97,19 @@ const listed = (archived: HappyAgentArchivedAgentsSnapshot) =>
 it("leaves out what was put away, with everything nested under it, and nothing the sidebar keeps", () => {
     const everything = [
         "kwriter",
-        "klobby",
+        "kchief",
         "klaunch",
         "kdraft",
-        "klobbytask",
+        "kchieftask",
         "kchecklist",
         "knotes",
         "kroot",
         "kfix",
     ];
     expect(listed(putAway([]))).toEqual(everything);
-    expect(listed(putAway(["klaunch", "kdraft", "kfix", "klobby", "klobbytask"]))).toEqual([
+    expect(listed(putAway(["klaunch", "kdraft", "kfix", "kchief", "kchieftask"]))).toEqual([
         "kwriter",
-        "klobby",
+        "kchief",
         "kroot",
     ]);
     // A subtask alone takes only itself and what is under it.

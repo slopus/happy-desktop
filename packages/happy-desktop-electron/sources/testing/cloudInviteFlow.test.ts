@@ -226,11 +226,14 @@ it("opens an invite link in the app and finishes it there, signing in on the way
     expect(happy.connected).toEqual(["cloud-acme"]);
     expect(happy.signedInAs("cloud-acme")).toBe("kirill@example.com");
     expect(happy.entered).toHaveBeenCalledTimes(1);
+    // The account's pass was spent on the server and revoked straight after.
     expect(happy.account.requests.map((request) => request.path)).toEqual([
         "/v1/invites/preview",
         "/v1/invites/accept",
         "/v1/servers/s1/token",
+        "/revoke",
     ]);
+    expect(happy.sessions.credential(HAPPY_CLOUD_ACCOUNT_ID)).toBeUndefined();
     // The token went to the preview and the accept, in their bodies, and nowhere else.
     for (const request of happy.account.requests) {
         expect(request.url).not.toContain(TOKEN);
@@ -290,6 +293,7 @@ it("signs in to a server saved under another account as the account that joined"
     // Nothing of Alice's is touched by opening the link.
     expect(happy.signedInAs("cloud-acme")).toBe("alice@example.com");
     const before = happy.account.requests.length;
+    const bob = happy.sessions.credential(HAPPY_CLOUD_ACCOUNT_ID)?.accessToken;
     happy.store.inviteJoin();
     await vi.waitFor(() => expect(happy.store.get()).toBeUndefined());
     // Bob is in as Bob: Alice's sign-in ended and was revoked, the window let
@@ -301,11 +305,10 @@ it("signs in to a server saved under another account as the account that joined"
         "/v1/invites/accept",
         "/revoke",
         "/v1/servers/s1/token",
+        "/revoke",
     ]);
     expect(after[1]!.body).toContain(encodeURIComponent(String(alice.refreshToken)));
-    expect(after[2]!.authorization).toBe(
-        `Bearer ${String(happy.sessions.credential(HAPPY_CLOUD_ACCOUNT_ID)?.accessToken)}`,
-    );
+    expect(after[2]!.authorization).toBe(`Bearer ${String(bob)}`);
     expect(happy.connected).toEqual(["cloud-acme"]);
     expect(happy.entered).toHaveBeenCalledTimes(1);
 });
@@ -334,6 +337,8 @@ it("asks for the account's own sign-in even when the saved one is that account's
     await happy.shell.serverConnect("s1");
     happy.inApp.add("cloud-acme");
     const saved = happy.sessions.credential("cloud-acme")!.accessToken;
+    // Joining spent the account's pass; the same account signs in again.
+    happy.accountSignIn("kirill@example.com");
     happy.systemOpen(LINK);
     await vi.waitFor(() => expect(kind(happy)).toBe("offered"));
     happy.store.inviteJoin();

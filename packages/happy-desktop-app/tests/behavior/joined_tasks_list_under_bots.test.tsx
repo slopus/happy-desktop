@@ -100,6 +100,7 @@ const task = (
     conversation: conversation(`ses_${id}`, name),
     subtasks: options.subtasks ?? [],
     owner,
+    ownerLeftAt: null,
     path: `/Users/happy/Tasks/${id}`,
     displayPath: `~/Tasks/${id}`,
     createdAt: 1,

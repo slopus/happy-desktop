@@ -44,6 +44,24 @@ export interface CloudOnboardingStep {
      * steps back sees the steps ahead they already finished.
      */
     readonly done: boolean;
+    /**
+     * The bar's segment this step shares with others, such as creating the
+     * server and the creator's profile. Every step naming the same group is one
+     * segment, at its first step's place, filling by the share of its steps
+     * done. A group the server asks only one step of draws as that step.
+     */
+    readonly group?: CloudOnboardingStepGroup;
+    /**
+     * Not on the bar, as the phone step is: a last screen after it. While it
+     * is the step on screen there is no bar.
+     */
+    readonly barHidden?: true;
+}
+
+/** One segment of the bar standing for several steps. */
+export interface CloudOnboardingStepGroup {
+    readonly id: string;
+    readonly label: string;
 }
 
 /** An invite sent from the teammates gate. The caller lists them newest first. */
@@ -211,12 +229,8 @@ function Hint(props: {
     );
 }
 
-/**
- * Said on the steps that name the server and the reader: nothing chosen there
- * is final, and the person's own assistant can change it for them.
- */
-export const CLOUD_ONBOARDING_CHANGE_LATER =
-    "You can always ask your assistant Joy to change this later.";
+/** Said on the steps that name the server and the reader: nothing chosen there is final. */
+export const CLOUD_ONBOARDING_CHANGE_LATER = "You can always change this later.";
 
 /** The picture a step that asks for one draws above its title: a server's or a person's. */
 export const CLOUD_ONBOARDING_PICTURE_SIDE = 96;
@@ -237,7 +251,7 @@ function page(
             return {
                 title: "Create your profile",
                 // One paragraph, as on Create your server: who sees it, then
-                // that Joy can change it.
+                // that it can change.
                 copy: (
                     <>
                         How your team sees you on{" "}
@@ -600,35 +614,58 @@ function NoticeMark(props: {
 }
 
 /**
- * The bar across the top of setup: one segment per step, the one the reader
- * is on full in the strongest ink. Nothing for a single step.
+ * The bar across the top of setup: one segment per step, or per group of
+ * steps, the one the reader is on in the strongest ink. A step on its own
+ * fills its whole segment while it is on screen: the person sets the pace, so
+ * there is no share of it to draw. A group fills by the share of its steps
+ * done, so creating the server fills half of the segment it shares with the
+ * profile. A step left off the bar has no bar while it is on screen, and
+ * there is none for a single segment.
  */
 export function cloudOnboardingStepsBar(
     steps: readonly CloudOnboardingStep[],
     currentStep: string,
 ): ReactNode {
-    if (steps.length <= 1) return undefined;
+    if (steps.find((step) => step.id === currentStep)?.barHidden) return undefined;
+    const segments: {
+        readonly id: string;
+        readonly label: string;
+        readonly parts: CloudOnboardingStep[];
+    }[] = [];
+    for (const step of steps) {
+        if (step.barHidden) continue;
+        const group = step.group;
+        const joined = group ? segments.find((segment) => segment.id === group.id) : undefined;
+        if (joined) joined.parts.push(step);
+        else
+            segments.push({
+                id: group?.id ?? step.id,
+                label: group?.label ?? step.label,
+                parts: [step],
+            });
+    }
+    if (segments.length <= 1) return undefined;
     return (
         <SegmentedProgress
             label="Setup"
             mode="steps"
-            segments={steps.map((step) =>
-                step.id === currentStep
-                    ? // The step you are on fills its whole segment, in
-                      // the strongest ink: the person sets the pace, so
-                      // there is no share of it to draw.
-                      {
-                          id: step.id,
-                          label: step.label,
-                          state: "running" as const,
-                          fraction: 1,
-                      }
-                    : {
-                          id: step.id,
-                          label: step.label,
-                          state: step.done ? ("done" as const) : ("pending" as const),
-                      },
-            )}
+            segments={segments.map((segment) => {
+                const only = segment.parts.length === 1 ? segment.parts[0] : undefined;
+                const label = only ? only.label : segment.label;
+                const done = segment.parts.filter((part) => part.done).length;
+                if (segment.parts.some((part) => part.id === currentStep))
+                    return {
+                        id: segment.id,
+                        label,
+                        state: "running" as const,
+                        fraction: only ? 1 : done / segment.parts.length,
+                    };
+                return {
+                    id: segment.id,
+                    label,
+                    state: done === segment.parts.length ? ("done" as const) : ("pending" as const),
+                };
+            })}
             // The sky follows the appearance, and so does the ink on it.
             tone="default"
         />

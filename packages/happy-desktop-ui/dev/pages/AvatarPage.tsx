@@ -244,6 +244,37 @@ export function AvatarPage() {
             </Specimen>
 
             <Specimen
+                number="05B"
+                label="Grayscale"
+                detail="filter: grayscale(1) · same box and corners · a task whose owner left it"
+                stage="app"
+            >
+                <div style={row}>
+                    {(
+                        [
+                            { label: "image", face: { imageUrl: FIXTURE_IMAGE } },
+                            { label: "placeholder", face: { placeholderSeed: "task-owner-left" } },
+                            { label: "initials", face: { tone: "ember" as ToneName } },
+                        ] as const
+                    ).map((entry) => (
+                        <div key={entry.label} style={cell}>
+                            <div style={{ display: "flex", gap: "8px" }}>
+                                <Avatar {...entry.face} initials="AL" size="md" type="agent" />
+                                <Avatar
+                                    {...entry.face}
+                                    grayscale
+                                    initials="AL"
+                                    size="md"
+                                    type="agent"
+                                />
+                            </div>
+                            <DimensionRule label={`${entry.label} · colour / grayscale`} />
+                        </div>
+                    ))}
+                </div>
+            </Specimen>
+
+            <Specimen
                 number="06"
                 label="In context"
                 detail="Facepile overlap −6px with chrome ring · humans and agents mixed"

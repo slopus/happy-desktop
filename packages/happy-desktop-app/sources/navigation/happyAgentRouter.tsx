@@ -6,6 +6,7 @@ import {
     Navigate,
     Outlet,
     redirect,
+    type RouterHistory,
     useMatches,
     useNavigate,
     useParams,
@@ -54,6 +55,7 @@ import type {
     HappyAgentWorkspaceStore,
 } from "happy-desktop-state";
 import {
+    CloudServerAccessScreen,
     EmptyState,
     SplashScreen,
     ViewErrorFallback,
@@ -131,6 +133,11 @@ export interface HappyAgentRouterContext {
      * shell that signs in to Happy Cloud.
      */
     readonly cloudServersShow?: () => void;
+    /**
+     * A Happy Cloud server's handle and the account's email, for its
+     * waitlist screen. Present only for a Happy Cloud server.
+     */
+    readonly cloudWaitlist?: { readonly handle: string; readonly email?: string };
     readonly debug?: AppHappyAgentDebugStore;
     /** Live renderer diagnostics, present only in an explicitly debug-launched desktop window. */
     readonly performance?: LivePerformanceStore;
@@ -240,6 +247,11 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
         context.happyAgents.get,
         context.happyAgents.get,
     );
+    const appearance = useSyncExternalStore(
+        context.appearance.subscribe,
+        context.appearance.get,
+        context.appearance.get,
+    );
     const entry = directory.happyAgents[0];
     // Sessions survive reconnects. Only the first connection gets a splash;
     // an already materialized workspace must keep its mounted UI and drafts.
@@ -254,10 +266,28 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
         signIn?.phase === "browser"
             ? context.happyAgents.happyAgentSignInCancel
             : context.happyAgents.happyAgentSignIn;
+    // A Happy Cloud server that is not letting its member in says why, in its
+    // place, whatever else it has: the sign-in holds, and the directory asks
+    // the server again until it lets them in.
+    const access = entry?.access;
     // A server that wants a sign-in before its first workspace has nothing to
     // show but the way in, so the window says that rather than waiting.
     const content =
-        entry && signInEmpty ? (
+        entry && access ? (
+            <CloudServerAccessScreen
+                access={access.state}
+                appearance={appearance.mode}
+                {...(context.cloudWaitlist
+                    ? {
+                          handle: context.cloudWaitlist.handle,
+                          ...(context.cloudWaitlist.email
+                              ? { email: context.cloudWaitlist.email }
+                              : {}),
+                      }
+                    : {})}
+                {...(context.externalLinkOpen ? { onExternalOpen: context.externalLinkOpen } : {})}
+            />
+        ) : entry && signInEmpty ? (
             <>
                 <WindowDragRegion />
                 <EmptyState
@@ -304,7 +334,7 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
                 note={entry?.message ?? `Connecting to ${entry?.label ?? "Happy Agent"}…`}
             />
         );
-    if (!setup || signInEmpty) return content;
+    if (!setup || signInEmpty || access) return content;
     return (
         <HappyAgentOnboardingBoundary
             store={setup.onboarding}
@@ -855,6 +885,12 @@ function surfaceAbsent(catalog: HappyAgentSurfaceCatalogSnapshot, surfaceId: str
     );
 }
 
+/** Whether the window's stack has a place behind and ahead of the one shown, as `0|1` flags. */
+function historySteps(history: RouterHistory): string {
+    const index = history.location.state.__TSR_index;
+    return `${index > 0 ? "1" : "0"}|${index < history.length - 1 ? "1" : "0"}`;
+}
+
 function HappyAgentWorkspaceLayout() {
     // Read loosely because this component renders under several routes, which
     // makes every context member optional; the provider supplies all of them
@@ -862,6 +898,13 @@ function HappyAgentWorkspaceLayout() {
     const context = useRouteContext({ strict: false }) as unknown as HappyAgentRouterContext;
     const navigate = useNavigate();
     const router = useRouter();
+    // Where Back and Forward can go in this window's own stack, as `back|forward`
+    // so the snapshot is a stable value between moves.
+    const steps = useSyncExternalStore(
+        router.history.subscribe,
+        () => historySteps(router.history),
+        () => historySteps(router.history),
+    );
     // `strict: false` because a Happy Agent's list carries only `happyAgentId`, and a group
     // carries no `chatId`.
     const params = useParams({ strict: false });
@@ -889,6 +932,12 @@ function HappyAgentWorkspaceLayout() {
     if (!context.happyAgents) return null;
     const view = (
         <AppHappyAgentView
+            navigationHistory={{
+                canGoBack: steps.startsWith("1"),
+                canGoForward: steps.endsWith("1"),
+                onBack: () => router.history.back(),
+                onForward: () => router.history.forward(),
+            }}
             appearance={context.appearance}
             browserContent={context.browserContent}
             buildIdentity={context.buildIdentity}
@@ -1168,9 +1217,13 @@ function HappyAgentSettingsRoute() {
             {...(context.keepAwake ? { keepAwake: context.keepAwake } : {})}
             {...(context.statusBar ? { statusBar: context.statusBar } : {})}
             {...(context.attention ? { attention: context.attention } : {})}
-            onCategorySelect={(section) =>
-                void navigate({ params: { section }, to: "/settings/$section" })
-            }
+            onCategorySelect={(section) => {
+                // Switching category takes the place of the one open, and of
+                // the pages opened inside it: Back leaves settings rather than
+                // walking through every category visited.
+                router.history.settingsPagesTrim();
+                void navigate({ params: { section }, replace: true, to: "/settings/$section" });
+            }}
             onClose={() => happyAgentRouterSettingsClose(router)}
             onPluginOpen={(pluginId) =>
                 void navigate({ params: { pluginId }, to: "/settings/plugins/$pluginId" })

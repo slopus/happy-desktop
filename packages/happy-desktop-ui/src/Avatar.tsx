@@ -13,6 +13,12 @@ export type ToneName = "violet" | "ember" | "mint" | "ocean" | "rose" | "amber" 
 export type AvatarTint = "blue" | "green" | "orange" | "indigo" | "purple" | "red" | "teal";
 export type AvatarProps = Omit<HTMLAttributes<HTMLSpanElement>, "style"> & {
     /**
+     * Draws the face in black and white, for one that stands for someone no
+     * longer there — a task whose owner left it. Only the colour changes; the
+     * box, and everything beside it, stays exactly where it was.
+     */
+    grayscale?: boolean;
+    /**
      * Marks an entity that is named by a symbol rather than by a person or a
      * picture — the home project, say. It replaces the initials, and an
      * `imageUrl` still wins over it.
@@ -49,6 +55,7 @@ export function Avatar(props: AvatarProps) {
     const [local, rest] = partitionComponentProps(props, [
         "children",
         "className",
+        "grayscale",
         "icon",
         "imageTheme",
         "imageUrl",
@@ -72,6 +79,7 @@ export function Avatar(props: AvatarProps) {
         <span
             {...rest}
             className={["happy-avatar", local.className].filter(Boolean).join(" ")}
+            data-grayscale={local.grayscale ? "" : undefined}
             data-image={local.imageUrl ? "" : undefined}
             data-image-theme={local.imageTheme}
             data-placeholder={placeholder === undefined ? undefined : ""}

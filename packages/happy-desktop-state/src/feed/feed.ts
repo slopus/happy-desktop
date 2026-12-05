@@ -1,10 +1,7 @@
 import type {
     FeedActor,
-    FeedCluster,
-    FeedEntry,
     FeedItem,
     FeedQuery,
-    FeedReadAllRequest,
     FeedSubject,
     HappyAgentClient,
 } from "@slopus/happy-agent-client";
@@ -26,12 +23,15 @@ export type { FeedActor, FeedSubject } from "@slopus/happy-agent-client";
 export * from "./feedReferences.js";
 
 /**
- * One subject's folded changes, as references only. Nothing about the
- * subject itself is held: its name, face, and type are read from the stores
- * that sync it, so a rename shows at once. An older daemon still sends a copy
- * of the subject frozen at the change; it is never kept.
+ * One entry in the reader's feed: one subject's folded changes, as references
+ * only. Nothing about the subject itself is held: its name, face, and type are
+ * read from the stores that sync it, so a rename shows at once.
  */
-export interface HappyAgentFeedPeekEntry {
+export interface HappyAgentFeedItem {
+    /** Minted when the entry opened; stable as the entry moves up. Key rows by it. */
+    readonly id: string;
+    /** Minted at every change to the entry; of two copies, the greater is current. */
+    readonly version: string;
     /** The newest change folded in; entries sort newest `cursor` first. */
     readonly cursor: string;
     readonly subject: FeedSubject;
@@ -49,88 +49,56 @@ export interface HappyAgentFeedPeekEntry {
     readonly todo?: HappyAgentFeedTodoReference;
     readonly firstAt: number;
     readonly lastAt: number;
-}
-
-/**
- * Which of the reader's feeds an entry is in: their own, or other people's
- * tasks on the team. Fixed when the entry is written.
- */
-export type HappyAgentFeedList = "main" | "team";
-
-/** One entry in the reader's feed. */
-export interface HappyAgentFeedItem extends HappyAgentFeedPeekEntry {
-    /** Minted when the entry opened; stable as the entry moves up. Key rows by it. */
-    readonly id: string;
-    /** Which feed it is in; absent from a Happy Agent that keeps one feed. */
-    readonly list?: HappyAgentFeedList;
-    /** Minted at every change to the entry; of two copies, the greater is current. */
-    readonly version: string;
     /** When the reader saw it; `null` while open. */
     readonly seenAt: number | null;
-}
-
-/** One place the feed gathers from, by reference: `*`, `team`, or `<kind>:<id>`. */
-export interface HappyAgentFeedPlace {
-    readonly cluster: string;
-    /** `everything` is `*`; an unknown kind is an opaque name. */
-    readonly kind: string;
-    /** The reader's own choice; `null` follows `*`. */
-    readonly state: FeedCluster["state"];
-    readonly lastAt: number | null;
+    /**
+     * One of the reader's highlights, as the daemon said when it wrote this
+     * copy: a rich preview made in a task they follow. Always `false` from a
+     * Happy Agent without highlights.
+     */
+    readonly highlight: boolean;
 }
 
 /**
  * The todo an entry's newest change added, from the daemon's reference to it.
  * A daemon from before entries named their newest change sends none.
  */
-function feedTodoOf(entry: FeedEntry): HappyAgentFeedTodoReference | undefined {
-    const latest = entry.latest;
-    const subject = entry.subject.type;
-    if (subject !== "artifact" || latest?.type !== "todo.created") return undefined;
+function feedTodoOf(item: FeedItem): HappyAgentFeedTodoReference | undefined {
+    const latest = item.latest;
+    if (item.subject.type !== "artifact" || latest?.type !== "todo.created") return undefined;
     return latest.todoId === undefined
         ? undefined
-        : { artifactId: entry.subject.id, todoId: latest.todoId };
-}
-
-function feedPeekEntryOf(entry: FeedEntry): HappyAgentFeedPeekEntry {
-    const todo = feedTodoOf(entry);
-    return {
-        cursor: entry.cursor,
-        subject: { type: entry.subject.type, id: entry.subject.id },
-        cluster: entry.cluster,
-        created: entry.created,
-        updates: entry.updates,
-        actors: entry.actors.map((actor) => ({ userId: actor.userId, agentId: actor.agentId })),
-        actorCount: entry.actorCount,
-        ...(todo === undefined ? {} : { todo }),
-        firstAt: entry.firstAt,
-        lastAt: entry.lastAt,
-    };
+        : { artifactId: item.subject.id, todoId: latest.todoId };
 }
 
 function feedItemOf(item: FeedItem): HappyAgentFeedItem {
+    const todo = feedTodoOf(item);
     return {
-        ...feedPeekEntryOf(item),
         id: item.id,
         version: item.version,
+        cursor: item.cursor,
+        subject: { type: item.subject.type, id: item.subject.id },
+        cluster: item.cluster,
+        created: item.created,
+        updates: item.updates,
+        actors: item.actors.map((actor) => ({ userId: actor.userId, agentId: actor.agentId })),
+        actorCount: item.actorCount,
+        ...(todo === undefined ? {} : { todo }),
+        firstAt: item.firstAt,
+        lastAt: item.lastAt,
         seenAt: item.seenAt,
-        ...(item.view === undefined ? {} : { list: item.view === "team" ? "team" : "main" }),
+        highlight: item.highlight === true,
     };
 }
 
-/** What the daemon counts unread, overall and in each feed where it keeps two. */
-interface FeedUnreadCounts {
-    readonly unread: number;
-    readonly unreadByView?: { readonly main: number; readonly team: number };
-}
+/** An entry event the page took in, kept to lay over reads answered as of an older event. */
+type FeedEntryEvent =
+    | { readonly kind: "item"; readonly cursor: string; readonly item: HappyAgentFeedItem }
+    | { readonly kind: "removed"; readonly cursor: string; readonly itemId: string };
 
-function feedPlaceOf(cluster: FeedCluster): HappyAgentFeedPlace {
-    return {
-        cluster: cluster.cluster,
-        kind: cluster.kind,
-        state: cluster.state,
-        lastAt: cluster.lastAt,
-    };
+/** The counts a daemon answers reads and mutations with. */
+interface FeedCounts {
+    readonly highlightsUnread?: number;
 }
 
 /**
@@ -139,41 +107,22 @@ function feedPlaceOf(cluster: FeedCluster): HappyAgentFeedPlace {
  */
 export type HappyAgentFeedAvailability = "unknown" | "available" | "unsupported";
 
-/** The reader's count of entries they have not looked at, for the sidebar's Feed row. */
+/** The sidebar's Activity count. */
 export interface HappyAgentFeedUnreadSnapshot {
     readonly availability: HappyAgentFeedAvailability;
     /**
-     * The reader's own feed: everything but other people's tasks, where the
-     * Happy Agent keeps those apart, and every entry where it does not.
+     * The reader's open highlights, and nothing else: every other entry is
+     * read by opening Activity and never counted. `0` where the Happy Agent
+     * keeps no highlights.
      */
     readonly unread: number;
-    /** Other people's tasks; `null` where the Happy Agent keeps one feed. */
-    readonly teamUnread: number | null;
 }
 
 /**
- * Which of the Feed page's lists is on screen: the reader's own activity,
- * other people's tasks on the team (only where the Happy Agent keeps them
- * apart), or the places the feed gathers from.
- */
-export type HappyAgentFeedView = "activity" | "team" | "following";
-
-/**
- * Which entries the Activity list shows: every one, or the highlights — the
- * artifacts and tasks, which are the work someone would want to see.
+ * Which entries Activity shows: everything on the team, or the reader's
+ * highlights — the rich previews made in the tasks they follow.
  */
 export type HappyAgentFeedFilter = "all" | "highlights";
-
-/** The kinds of subject the Highlights filter keeps, as the daemon names them. */
-export const HAPPY_AGENT_FEED_HIGHLIGHT_SUBJECTS: readonly string[] = ["artifact", "task"];
-
-/** Whether an entry about `subject` belongs in the list `filter` shows. */
-export function happyAgentFeedFilterHas(
-    filter: HappyAgentFeedFilter,
-    subject: FeedSubject,
-): boolean {
-    return filter === "all" || HAPPY_AGENT_FEED_HIGHLIGHT_SUBJECTS.includes(subject.type);
-}
 
 /** Where the reader's filter for one Happy Agent is kept between runs. */
 export interface HappyAgentFeedFilterPersistence {
@@ -196,18 +145,16 @@ export interface HappyAgentFeedScrollPosition {
     readonly offset: number;
 }
 
-/** The reader's feed as the Feed page shows it. */
+/** The reader's feed as the Activity page shows it. */
 export interface HappyAgentFeedPageSnapshot {
     readonly availability: HappyAgentFeedAvailability;
-    readonly view: HappyAgentFeedView;
-    /** Which entries `items` holds; the reader's choice, kept for this Happy Agent. */
-    readonly filter: HappyAgentFeedFilter;
+    /** Whether this Happy Agent keeps highlights, which is what offers the filter. */
+    readonly highlightsAvailable: boolean;
     /**
-     * Under a filter, how many of its entries the reader has not looked at:
-     * the daemon's count where it filters, else those held. `null` for All,
-     * whose count is the unread store's.
+     * Which entries `items` holds: the reader's choice, kept for this Happy
+     * Agent; always `all` where highlights are not available.
      */
-    readonly filteredUnread: number | null;
+    readonly filter: HappyAgentFeedFilter;
     /**
      * Newest `cursor` first; an entry that takes in a change keeps its object
      * identity only while unchanged. An entry is here only once everything it
@@ -215,6 +162,12 @@ export interface HappyAgentFeedPageSnapshot {
      * artifact, a todo — has been read, so a row never shows a stand-in name.
      */
     readonly items: readonly HappyAgentFeedItem[];
+    /**
+     * Entries that were new to the reader on this visit: open when they came
+     * to the page, or arriving while they are on it. Coming to the page reads
+     * every entry, so these are shown as new for the visit though read.
+     */
+    readonly newIds: ReadonlySet<string>;
     /** The first read, and what its entries name, have not answered yet. */
     readonly loading: boolean;
     /** Older entries exist beyond the last one held. */
@@ -223,11 +176,6 @@ export interface HappyAgentFeedPageSnapshot {
     /** The last read or act that failed, until the next one succeeds. */
     readonly error: UserError | null;
     /**
-     * Entries the reader opened or marked read whose closing the daemon has
-     * not confirmed yet. They read as seen; the confirmed copy replaces them.
-     */
-    readonly seenPending: ReadonlySet<string>;
-    /**
      * Where the reader left the Activity list under this filter, so coming
      * back to the page finds the row they opened where it was. `null` until
      * they scroll, and again whenever the filter changes.
@@ -235,63 +183,27 @@ export interface HappyAgentFeedPageSnapshot {
     readonly scrollPosition: HappyAgentFeedScrollPosition | null;
 }
 
-/** One cluster looked into without following it. */
-export interface HappyAgentFeedPeek {
-    readonly cluster: string;
-    /** Only entries whose references have been read, as for the page. */
-    readonly entries: readonly HappyAgentFeedPeekEntry[];
-    readonly loading: boolean;
-    readonly error: UserError | null;
-}
-
-/** The places the reader's feed gathers from, and one of them peeked into. */
-export interface HappyAgentFeedClustersSnapshot {
-    readonly availability: HappyAgentFeedAvailability;
-    readonly clusters: readonly HappyAgentFeedPlace[];
-    readonly loading: boolean;
-    readonly error: UserError | null;
-    /** Clusters whose follow or mute is on its way. */
-    readonly pending: ReadonlySet<string>;
-    readonly peek: HappyAgentFeedPeek | null;
-}
-
 export interface HappyAgentFeedUnreadStore {
     get(): HappyAgentFeedUnreadSnapshot;
     subscribe(listener: () => void): () => void;
 }
 
+/**
+ * The Activity page. Subscribing is the reader's visit: every entry open
+ * then, and every one arriving while it lasts, is marked read and listed in
+ * `newIds`. The visit ends when the last subscriber leaves.
+ */
 export interface HappyAgentFeedPageStore {
     get(): HappyAgentFeedPageSnapshot;
     subscribe(listener: () => void): () => void;
-    viewUpdate(view: HappyAgentFeedView): void;
     /** Shows every entry, or only the highlights; the choice is kept. */
     filterUpdate(filter: HappyAgentFeedFilter): void;
     /** Records where the reader is in the Activity list, for coming back to it. */
     scrollPositionUpdate(position: HappyAgentFeedScrollPosition | null): void;
     /** Reads the next page of older entries. */
     pageNextLoad(): void;
-    /**
-     * The reader opened an entry: its subject is marked seen through the
-     * change the entry was showing, so a newer one keeps it open.
-     */
+    /** The reader opened an entry: it is no longer new to them. */
     entryOpen(itemId: string): void;
-    /**
-     * Marks every entry under the filter seen up to the newest one on screen,
-     * older pages not read yet included. A daemon that cannot close only
-     * highlights has the ones held closed by name instead, so nothing outside
-     * the filter is ever closed.
-     */
-    readAll(): void;
-}
-
-export interface HappyAgentFeedClustersStore {
-    get(): HappyAgentFeedClustersSnapshot;
-    subscribe(listener: () => void): () => void;
-    /** Follows a cluster, or mutes it. */
-    clusterFollowUpdate(cluster: string, following: boolean): void;
-    /** Looks into one cluster without following it. */
-    peekOpen(cluster: string): void;
-    peekClose(): void;
 }
 
 /**
@@ -299,12 +211,10 @@ export interface HappyAgentFeedClustersStore {
  * access and opens nothing until something subscribes to it.
  */
 export interface HappyAgentFeed {
-    /** The unread count, followed from the startup data and live events. */
+    /** The highlights count, followed from the daemon's answers and live events. */
     unread(): HappyAgentFeedUnreadStore;
     /** The entries, followed live while anything has subscribed. */
     page(): HappyAgentFeedPageStore;
-    /** The clusters, read while subscribed. */
-    clusters(): HappyAgentFeedClustersStore;
     /**
      * The people, agents, bots, and todos entries name, read as entries
      * arrive and kept current while subscribed.
@@ -325,10 +235,6 @@ export interface HappyAgentFeedDeps {
         | "getFeed"
         | "markFeedSeen"
         | "markFeedReadAll"
-        | "listFeedClusters"
-        | "subscribeFeedCluster"
-        | "muteFeedCluster"
-        | "peekFeedCluster"
         | "getUsers"
         | "getAgent"
         | "listBots"
@@ -346,15 +252,7 @@ export interface HappyAgentFeedDeps {
 
 /** How many entries one read takes. */
 const PAGE = 50;
-/**
- * How many entries fill a screen. Under a filter the daemon cannot apply,
- * older pages are read until this many show or none are left.
- */
-const SCREEN = 20;
-/** How long the clusters wait after the last change before being read again. */
-const CLUSTERS_SETTLE_MS = 1_500;
-const PEEK_LIMIT = 200;
-const SEEN_PENDING_NONE: ReadonlySet<string> = new Set();
+const NEW_NONE: ReadonlySet<string> = new Set();
 const noop = () => undefined;
 const mutationIdCreate = (): string => globalThis.crypto.randomUUID();
 
@@ -371,7 +269,7 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
     let disposed = false;
     const references = happyAgentFeedReferencesCreate({ client, sync });
     /** Asks for everything entries name that is read by id. */
-    const referencesRequest = (entries: readonly HappyAgentFeedPeekEntry[]): void => {
+    const referencesRequest = (entries: readonly HappyAgentFeedItem[]): void => {
         const userIds: string[] = [];
         const agentIds: string[] = [];
         const todos: HappyAgentFeedTodoReference[] = [];
@@ -389,7 +287,7 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         if (artifactIds.length > 0) deps.artifactTitles().request(artifactIds);
     };
     /** Whether everything an entry names that is read by id has been read. */
-    const entrySettled = (entry: HappyAgentFeedPeekEntry): boolean => {
+    const entrySettled = (entry: HappyAgentFeedItem): boolean => {
         const held = references.get();
         for (const actor of entry.actors) {
             if (actor.agentId !== null) {
@@ -410,91 +308,83 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         if (entry.todo !== undefined && !held.todos.has(feedTodoKey(entry.todo))) return false;
         return true;
     };
-    /**
-     * Follows the stores entries are read from while `signal` lives, calling
-     * `changed` whenever something they hold may have settled.
-     */
-    const referencesFollow = (signal: AbortSignal, changed: () => void): void => {
-        const releases = [references.subscribe(changed), deps.artifactTitles().subscribe(changed)];
-        signal.addEventListener("abort", () => releases.forEach((release) => release()), {
-            once: true,
-        });
-    };
     const availability = (): HappyAgentFeedAvailability => {
         const health = sync.health();
         if (health === undefined) return "unknown";
         return health.capabilities?.feed === true ? "available" : "unsupported";
     };
-    /** Whether the daemon keeps other people's tasks in a feed of their own. */
-    const listsKept = (): boolean => happyAgentHealthCapability(sync.health(), "feedViews");
+    /** Whether the daemon keeps highlights: their list, their count, and their events. */
+    const highlightsKept = (): boolean =>
+        happyAgentHealthCapability(sync.health(), "feedHighlights");
 
     let unreadStore: ReturnType<typeof unreadCreate> | undefined;
     let pageStore: ReturnType<typeof pageCreate> | undefined;
-    let clustersStore: ReturnType<typeof clustersCreate> | undefined;
 
     /* ---- Unread ------------------------------------------------------- */
 
     function unreadCreate() {
         const listeners = new Set<() => void>();
-        let snapshot: HappyAgentFeedUnreadSnapshot = {
-            availability: "unknown",
-            unread: 0,
-            teamUnread: null,
-        };
+        let snapshot: HappyAgentFeedUnreadSnapshot = { availability: "unknown", unread: 0 };
         let following: AbortController | undefined;
+        /** The event the count was last taken at: an older answer never replaces it. */
         let cursor: string | undefined;
+        /** A read of the count is on its way, and whether another is owed after it. */
+        let reading = false;
+        let readAgain = false;
         const publish = (next: Partial<HappyAgentFeedUnreadSnapshot>): void => {
             const merged = { ...snapshot, ...next };
-            if (
-                merged.availability === snapshot.availability &&
-                merged.unread === snapshot.unread &&
-                merged.teamUnread === snapshot.teamUnread
-            )
+            if (merged.availability === snapshot.availability && merged.unread === snapshot.unread)
                 return;
             snapshot = merged;
             for (const listener of listeners) listener();
         };
-        /** The counts a daemon answered, split where it keeps two feeds. */
-        const countsPublish = (counts: FeedUnreadCounts): void =>
-            publish(
-                listsKept() && counts.unreadByView !== undefined
-                    ? { unread: counts.unreadByView.main, teamUnread: counts.unreadByView.team }
-                    : { unread: counts.unread, teamUnread: null },
-            );
-        const read = async (signal: AbortSignal): Promise<void> => {
-            const response = await happyAgentSyncRead(
-                signal,
-                () => client.getFeed({ limit: 1 }, { signal }),
-                noop,
-            );
-            if (signal.aborted) return;
-            cursor = response.cursor;
-            countsPublish(response);
+        /**
+         * The count as of the event `at`, unless one taken at a newer event
+         * stands; a daemon without highlights counts none.
+         */
+        const countsAt = (counts: FeedCounts, at: string): void => {
+            if (cursor !== undefined && at.localeCompare(cursor) < 0) return;
+            cursor = at;
+            publish({ unread: highlightsKept() ? (counts.highlightsUnread ?? 0) : 0 });
+        };
+        /** Reads the count; one ask at a time, and one more after it when it was asked again. */
+        const read = (signal: AbortSignal): void => {
+            if (reading) {
+                readAgain = true;
+                return;
+            }
+            reading = true;
+            void happyAgentSyncRead(signal, () => client.getFeed({ limit: 1 }, { signal }), noop)
+                .then((response) => {
+                    if (!signal.aborted) countsAt(response, response.cursor);
+                }, noop)
+                .finally(() => {
+                    reading = false;
+                    // One asked again runs on the follow there is now, not this read's.
+                    if (!readAgain || !following) return;
+                    readAgain = false;
+                    read(following.signal);
+                });
         };
         const followLoop = async (signal: AbortSignal): Promise<void> => {
-            for await (const input of sync.follow({ signal, events: ["feed.unread.updated"] })) {
+            for await (const input of sync.follow({
+                signal,
+                events: ["feed.unread.updated", "feed.highlights.updated"],
+            })) {
                 if (input.kind === "bootstrap" || input.kind === "reconcile") {
                     const available = availability();
                     publish({ availability: available });
                     if (available !== "available") continue;
-                    // The bootstrap counts every entry together, so a daemon
-                    // that keeps two feeds is asked for each.
-                    if (
-                        input.kind === "bootstrap" &&
-                        input.bootstrap.feedUnread !== undefined &&
-                        !listsKept()
-                    ) {
-                        cursor = input.bootstrap.cursor;
-                        publish({ unread: input.bootstrap.feedUnread, teamUnread: null });
-                    } else void read(signal).catch(noop);
+                    // The bootstrap counts every entry, which is not the badge.
+                    if (highlightsKept()) read(signal);
+                    else publish({ unread: 0 });
                 } else if (
                     input.kind === "update" &&
                     input.update.kind === "event" &&
-                    input.update.event.type === "feed.unread.updated" &&
-                    (cursor === undefined || input.update.cursor.localeCompare(cursor) > 0)
+                    (input.update.event.type === "feed.unread.updated" ||
+                        input.update.event.type === "feed.highlights.updated")
                 ) {
-                    cursor = input.update.cursor;
-                    countsPublish(input.update.event.payload);
+                    countsAt(input.update.event.payload, input.update.cursor);
                 }
             }
         };
@@ -508,12 +398,25 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                         following = new AbortController();
                         void followLoop(following.signal).catch(noop);
                     }
-                    return () => void listeners.delete(listener);
+                    return () => {
+                        listeners.delete(listener);
+                        if (listeners.size > 0) return;
+                        // Nobody shows the count: it is followed again, from a read, when they do.
+                        following?.abort();
+                        following = undefined;
+                    };
                 },
             } satisfies HappyAgentFeedUnreadStore,
-            /** The counts the daemon answered a mutation with. */
-            unreadReceived(counts: FeedUnreadCounts): void {
-                countsPublish(counts);
+            /** The counts a read answered with, as of its event `at`. */
+            unreadReceived(counts: FeedCounts, at: string): void {
+                countsAt(counts, at);
+            },
+            /**
+             * A mutation answered with counts but no event they are as of: the
+             * count is read again rather than taken from it.
+             */
+            unreadReconcile(): void {
+                if (following && highlightsKept()) read(following.signal);
             },
             [Symbol.dispose](): void {
                 following?.abort();
@@ -533,120 +436,101 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                 return undefined;
             }
         })();
+        /**
+         * The reader's choice, Highlights until they make one; it shows only
+         * where the daemon keeps highlights, and every entry shows elsewhere.
+         */
+        let filterChosen: HappyAgentFeedFilter = filterKept ?? "highlights";
         let snapshot: HappyAgentFeedPageSnapshot = {
             availability: "unknown",
-            view: "activity",
-            filter: filterKept ?? "all",
-            filteredUnread: null,
+            highlightsAvailable: false,
+            filter: "all",
             items: [],
+            newIds: NEW_NONE,
             loading: true,
             hasMore: false,
             loadingMore: false,
             error: null,
-            seenPending: SEEN_PENDING_NONE,
             scrollPosition: null,
         };
         /**
          * Every entry read, newest first, whether or not what it names has
-         * been read yet; `items` is the settled part of it under the filter.
+         * been read yet; `items` is the settled part of it.
          */
         let held: readonly HappyAgentFeedItem[] = [];
-        /**
-         * Which list `held` is: every entry, or the highlights as the daemon
-         * filtered them. Under a filter the daemon cannot apply, `held` is
-         * every entry and the filter is applied here.
-         */
+        /** Which list `held` is: every entry, or the daemon's highlights. */
         let heldQuery: HappyAgentFeedFilter = "all";
-        /**
-         * Which feed `held` is, where the daemon keeps two: the reader's own,
-         * or other people's tasks. `null` where it keeps one.
-         */
-        let heldList: HappyAgentFeedList | null = null;
-        /** The feed the reader last looked at, which Following keeps underneath it. */
-        let listShown: HappyAgentFeedList = "main";
-        /** Bumped whenever `held` starts over as another list; answers for the old one are dropped. */
+        /** Bumped whenever `held` starts over; answers for the old list are dropped. */
         let generation = 0;
-        /** The daemon's count of unread highlights, from its last answer about them. */
-        let highlightsUnread: number | undefined;
-        let highlightsCounting = false;
-        let highlightsCountAgain = false;
         /** The first read has answered, but what its entries name has not been read yet. */
         let firstSettling = true;
         let firstAnswered = false;
-        /** The version each pending entry had when it was opened or read. */
-        const pending = new Map<string, string>();
-        /** A read-all is on its way; another would ask the same. */
-        let readingAll = false;
-        let following: AbortController | undefined;
-        let cursor: string | undefined;
-        /** The list the daemon is asked for under `filter`. */
-        const queryOf = (filter: HappyAgentFeedFilter): HappyAgentFeedFilter =>
-            filter === "highlights" &&
-            happyAgentHealthCapability(sync.health(), "feedSubjectFilter")
-                ? "highlights"
-                : "all";
+        /** Whether the reader is on the page: something has subscribed. */
+        let visiting = false;
+        let newIds: ReadonlySet<string> = NEW_NONE;
         /**
-         * The filter that applies to the feed shown: the team's holds only
-         * tasks, which every filter keeps, so it is never narrowed.
+         * The read-alls of this visit, by mutation id: every entry one closes
+         * was open when the reader came, wherever it is listed.
          */
-        const filterShown = (filter: HappyAgentFeedFilter): HappyAgentFeedFilter =>
-            listShown === "team" ? "all" : filter;
+        let visitReadAlls = new Set<string>();
+        /** The newest entry cursor taken in: a read-all closes nothing newer. */
+        let through: string | undefined;
+        /** What the read-all on its way was sent with. */
+        let throughSent: string | undefined;
+        /** A read-all is on its way, and whether another is owed after it. */
+        let readingAll = false;
+        let readAllAgain = false;
+        let following: AbortController | undefined;
+        /**
+         * The last event taken in; the cursor never moves back. Only events
+         * move it, so no read skips one, a read-all's echo included.
+         */
+        let cursor: string | undefined;
+        /** The newest first page laid over this list: an older answer is dropped. */
+        let firstAt: string | undefined;
+        /** Entries removed this visit, by the event that removed them. */
+        let removedAt = new Map<string, string>();
+        /**
+         * Reads on their way, and the entry events taken in meanwhile: each
+         * answer is laid under the events newer than the cursor it is as of.
+         */
+        let reading = 0;
+        let since: FeedEntryEvent[] = [];
+        const filterShown = (): HappyAgentFeedFilter =>
+            highlightsKept() && availability() === "available" ? filterChosen : "all";
         const feedQuery = (
             query: HappyAgentFeedFilter,
-            list: HappyAgentFeedList | null,
             page: { readonly before?: string; readonly limit: number },
-        ): FeedQuery => ({
-            ...page,
-            ...(list === null ? {} : { view: list }),
-            ...(query === "all" ? {} : { subjects: [...HAPPY_AGENT_FEED_HIGHLIGHT_SUBJECTS] }),
-        });
-        /** Whether an entry belongs in the feed held, as far as its own word goes. */
-        const listHas = (item: HappyAgentFeedItem): boolean =>
-            heldList === null || item.list === undefined || item.list === heldList;
-        const shownOf = (filter: HappyAgentFeedFilter): readonly HappyAgentFeedItem[] =>
-            filter === "all"
-                ? held
-                : held.filter((item) => happyAgentFeedFilterHas(filter, item.subject));
-        /** Whether older pages are still to be read before a filtered list fills a screen. */
-        const filling = (
-            filter: HappyAgentFeedFilter,
-            shown: readonly HappyAgentFeedItem[],
-            hasMore: boolean,
-        ): boolean => filter !== "all" && hasMore && shown.length < SCREEN;
+        ): FeedQuery => ({ ...page, ...(query === "highlights" ? { highlights: true } : {}) });
+        /** Whether an entry belongs in the list held, as far as its own copy says. */
+        const heldHas = (item: HappyAgentFeedItem): boolean =>
+            heldQuery === "all" || item.highlight;
         const publish = (next: Partial<HappyAgentFeedPageSnapshot>): void => {
             const merged = { ...snapshot, ...next };
-            const filter = filterShown(merged.filter);
-            const shown = shownOf(filter);
+            // Highlights never show anything but a rich preview, whatever was taken in.
+            const shown = heldQuery === "all" ? held : held.filter((item) => item.highlight);
             const settled = shown.filter(entrySettled);
             // The first page shows at once, with every name it needs.
             if (firstSettling && firstAnswered && settled.length === shown.length)
                 firstSettling = false;
             const items = sameEntries(settled, snapshot.items) ? snapshot.items : settled;
-            const loading =
-                !firstAnswered ||
-                firstSettling ||
-                (items.length === 0 && filling(filter, shown, merged.hasMore));
-            const filteredUnread =
-                filter === "all"
-                    ? null
-                    : heldQuery !== "all" && highlightsUnread !== undefined
-                      ? highlightsUnread
-                      : shown.filter((item) => item.seenAt === null && !pending.has(item.id))
-                            .length;
-            snapshot = { ...merged, items, loading, filteredUnread };
+            snapshot = {
+                ...merged,
+                highlightsAvailable: highlightsKept(),
+                filter: filterShown(),
+                items,
+                newIds,
+                loading: !firstAnswered || firstSettling,
+            };
             for (const listener of listeners) listener();
         };
         /** Something an entry names was read: the entries it held back may show now. */
         const referencesChanged = (): void => {
-            const settled = shownOf(filterShown(snapshot.filter)).filter(entrySettled);
+            const shown = heldQuery === "all" ? held : held.filter((item) => item.highlight);
+            const settled = shown.filter(entrySettled);
             if (sameEntries(settled, snapshot.items) && !firstSettling) return;
             publish({});
         };
-        /** The pending set as it now stands, to publish beside whatever changed it. */
-        const seenPendingNow = (): Pick<HappyAgentFeedPageSnapshot, "seenPending"> => ({
-            seenPending: pending.size === 0 ? SEEN_PENDING_NONE : new Set(pending.keys()),
-        });
-        const pendingPublish = (): void => publish(seenPendingNow());
         /** Sets what is held, asking for everything new entries name. */
         const heldSet = (next: readonly HappyAgentFeedItem[]): void => {
             if (next === held) return;
@@ -658,11 +542,14 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
          * Takes in copies of entries: the greater `version` of each wins, and
          * an entry older than the last one held is left for paging to bring,
          * so the list never has a gap. Unchanged entries keep their objects.
+         * A read's copy says whether an entry is a highlight, whatever its
+         * version: following a task changes that and not the entry.
          */
         const upsert = (
             current: readonly HappyAgentFeedItem[],
             incoming: readonly HappyAgentFeedItem[],
             hasMore: boolean,
+            read = false,
         ): readonly HappyAgentFeedItem[] => {
             if (incoming.length === 0) return current;
             const byId = new Map(current.map((item) => [item.id, item]));
@@ -670,113 +557,194 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             let changed = false;
             for (const item of incoming) {
                 const known = byId.get(item.id);
-                if (known !== undefined && known.version >= item.version) continue;
+                if (
+                    known !== undefined &&
+                    (known.version > item.version ||
+                        (known.version === item.version &&
+                            !(read && known.highlight !== item.highlight)))
+                )
+                    continue;
                 if (known === undefined && hasMore && tail !== undefined && item.cursor < tail)
                     continue;
                 byId.set(item.id, item);
                 changed = true;
-                const opened = pending.get(item.id);
-                if (opened !== undefined && item.version > opened) pending.delete(item.id);
             }
             return changed ? [...byId.values()].sort(byCursor) : current;
         };
-        const remove = (itemId: string): void => {
-            if (!held.some((item) => item.id === itemId)) return;
-            pending.delete(itemId);
-            heldSet(held.filter((item) => item.id !== itemId));
-            publish(seenPendingNow());
+        /**
+         * Takes one entry event into `current`: a copy of an entry, which an
+         * entry no longer in the list held leaves by, or its removal.
+         */
+        const entryEventApply = (
+            current: readonly HappyAgentFeedItem[],
+            event: FeedEntryEvent,
+        ): readonly HappyAgentFeedItem[] => {
+            const itemId = event.kind === "item" ? event.item.id : event.itemId;
+            if (event.kind === "removed") removedAt.set(itemId, event.cursor);
+            else removedAt.delete(itemId);
+            if (event.kind === "item" && heldHas(event.item))
+                return upsert(current, [event.item], snapshot.hasMore);
+            return current.some((item) => item.id === itemId)
+                ? current.filter((item) => item.id !== itemId)
+                : current;
+        };
+        /** The entry events newer than `at`, laid over an answer as of `at`. */
+        const sinceOver = (
+            list: readonly HappyAgentFeedItem[],
+            at: string,
+        ): readonly HappyAgentFeedItem[] =>
+            since
+                .filter((event) => event.cursor.localeCompare(at) > 0)
+                .reduce(entryEventApply, list);
+        const readStart = (): void => {
+            reading += 1;
+        };
+        const readEnd = (): void => {
+            reading -= 1;
+            if (reading === 0) since = [];
+        };
+        /** A read's entries as of `at`, less those removed after it. */
+        const removedLeave = (
+            items: readonly HappyAgentFeedItem[],
+            at: string,
+        ): readonly HappyAgentFeedItem[] =>
+            items.filter((item) => (removedAt.get(item.id)?.localeCompare(at) ?? 0) <= 0);
+        const throughTake = (items: readonly HappyAgentFeedItem[]): void => {
+            for (const item of items)
+                if (through === undefined || item.cursor > through) through = item.cursor;
+        };
+        /** Starts the list held over: answers on their way for the old one are dropped. */
+        const generationBump = (): void => {
+            generation += 1;
+            firstAt = undefined;
+            snapshot = { ...snapshot, loadingMore: false };
+        };
+        /** Drops the list held, to be read again from its top; nothing cached shows meanwhile. */
+        const listRestart = (): void => {
+            generationBump();
+            heldSet([]);
+            firstAnswered = false;
+            firstSettling = true;
+            snapshot = { ...snapshot, hasMore: false };
         };
         /**
-         * Makes `held` the list the daemon is asked for under `filter`. Going
-         * to the daemon's highlights keeps the highlights held, which are
-         * exactly its list down to the last one, so they show at once; going
-         * back to every entry starts over, since the filtered list has gaps
-         * for every other kind. Answers whether `held` is now another list.
+         * Marks every open entry of the reader read, as being on the page does,
+         * through the newest one taken in; one ask at a time, and one more after
+         * it when newer entries arrived meanwhile.
          */
-        const queryAdopt = (filter: HappyAgentFeedFilter): boolean => {
-            const list = listsKept() ? listShown : null;
-            const query = queryOf(filterShown(filter));
-            if (query === heldQuery && list === heldList) return false;
-            // Another feed has nothing in common with the one held.
-            const listChanged = list !== heldList;
-            generation += 1;
-            highlightsUnread = undefined;
-            heldQuery = query;
-            heldList = list;
-            if (query === "all" || listChanged) {
-                heldSet([]);
-                firstAnswered = false;
-                firstSettling = true;
-                snapshot = { ...snapshot, hasMore: false, loadingMore: false };
-            } else {
-                heldSet(shownOf(query));
-                snapshot = { ...snapshot, loadingMore: false };
+        const readAll = (): void => {
+            if (!visiting || availability() !== "available") return;
+            if (readingAll) {
+                if (through !== throughSent) readAllAgain = true;
+                return;
             }
+            readingAll = true;
+            throughSent = through;
+            const mutationId = mutationIdCreate();
+            visitReadAlls.add(mutationId);
+            client
+                .markFeedReadAll({ mutationId, ...(through === undefined ? {} : { through }) })
+                .then(
+                    () => {
+                        readingAll = false;
+                        if (disposed) return;
+                        unreadStore?.unreadReconcile();
+                        if (snapshot.error !== null) publish({ error: null });
+                        if (!readAllAgain) return;
+                        readAllAgain = false;
+                        readAll();
+                    },
+                    (error: unknown) => {
+                        readingAll = false;
+                        readAllAgain = false;
+                        if (!disposed) publish({ error: happyAgentUserError(error) });
+                    },
+                );
+        };
+        /** Entries new to the reader on this visit; shown as new when they are drawn. */
+        const newIdsAdd = (ids: readonly string[]): void => {
+            const added = ids.filter((id) => !newIds.has(id));
+            if (added.length === 0) return;
+            newIds = new Set([...newIds, ...added]);
+        };
+        /** Open entries the reader is looking at now become new to them, and are read. */
+        const openSeen = (items: readonly HappyAgentFeedItem[]): void => {
+            if (!visiting) return;
+            const open = items.filter((item) => item.seenAt === null && !newIds.has(item.id));
+            if (open.length === 0) return;
+            newIdsAdd(open.map((item) => item.id));
+            readAll();
+        };
+        /** Makes `held` the list the daemon is asked for now. Whether it is another list. */
+        const queryAdopt = (): boolean => {
+            const query = filterShown();
+            if (query === heldQuery) return false;
+            // Either list is read from its top: the highlights are a part of
+            // every entry with gaps between, and the flags held may be stale.
+            listRestart();
+            heldQuery = query;
             return true;
         };
         /**
          * Reads the newest page and lays it over what is held: entries newer
          * than its last one are exactly the page, and older ones already read
-         * stay, so a reader scrolled down keeps their place.
+         * stay, so a reader scrolled down keeps their place. An answer older
+         * than one already laid over is dropped.
          */
         const firstRead = async (signal: AbortSignal): Promise<void> => {
             const query = heldQuery;
-            const list = heldList;
             const at = generation;
-            const response = await happyAgentSyncRead(
-                signal,
-                () => client.getFeed(feedQuery(query, list, { limit: PAGE }), { signal }),
-                (error) => publish({ error: happyAgentUserError(error) }),
-            );
-            if (signal.aborted || at !== generation) return;
-            cursor = response.cursor;
-            const items = response.items.map(feedItemOf);
-            const floor = items.at(-1)?.cursor;
-            const ids = new Set(items.map((item) => item.id));
-            const older =
-                floor === undefined || !response.hasMore
-                    ? []
-                    : held.filter((item) => item.cursor < floor && !ids.has(item.id));
-            heldSet(
-                upsert(
+            readStart();
+            try {
+                // The highlights leave out newer entries, which visiting reads all the same.
+                const newest =
+                    query === "highlights"
+                        ? client.getFeed({ limit: 1 }, { signal }).catch(() => undefined)
+                        : undefined;
+                const response = await happyAgentSyncRead(
+                    signal,
+                    () => client.getFeed(feedQuery(query, { limit: PAGE }), { signal }),
+                    (error) => publish({ error: happyAgentUserError(error) }),
+                );
+                const newestItems = (await newest)?.items ?? [];
+                if (signal.aborted || at !== generation) return;
+                if (firstAt !== undefined && response.cursor.localeCompare(firstAt) < 0) return;
+                firstAt = response.cursor;
+                const items = removedLeave(response.items.map(feedItemOf), response.cursor);
+                throughTake([...items, ...newestItems.map(feedItemOf)]);
+                const floor = items.at(-1)?.cursor;
+                const ids = new Set(items.map((item) => item.id));
+                const older =
+                    floor === undefined || !response.hasMore
+                        ? []
+                        : held.filter((item) => item.cursor < floor && !ids.has(item.id));
+                const read = upsert(
                     held.filter((item) => ids.has(item.id) || older.includes(item)),
                     items,
                     false,
-                ),
-            );
-            if (query !== "all") highlightsUnread = response.filteredUnread;
-            firstAnswered = true;
-            publish({
-                hasMore: older.length > 0 ? snapshot.hasMore : response.hasMore,
-                error: null,
-                ...seenPendingNow(),
-            });
-            unreadStore?.unreadReceived(response);
-            fill();
-        };
-        /** Reads the daemon's count of unread highlights again, one read at a time. */
-        const highlightsCount = (signal: AbortSignal): void => {
-            if (heldQuery === "all") return;
-            if (highlightsCounting) {
-                highlightsCountAgain = true;
-                return;
-            }
-            highlightsCounting = true;
-            const at = generation;
-            client
-                .getFeed(feedQuery(heldQuery, heldList, { limit: 1 }), { signal })
-                .then((response) => {
-                    const count = response.filteredUnread;
-                    if (signal.aborted || at !== generation || count === highlightsUnread) return;
-                    highlightsUnread = count;
-                    publish({});
-                }, noop)
-                .finally(() => {
-                    highlightsCounting = false;
-                    if (!highlightsCountAgain || signal.aborted) return;
-                    highlightsCountAgain = false;
-                    highlightsCount(signal);
+                    true,
+                );
+                heldSet(sinceOver(read, response.cursor));
+                firstAnswered = true;
+                openSeen(items);
+                // Entries open only on pages not read yet are read too.
+                if (response.unread > 0) readAll();
+                publish({
+                    hasMore: older.length > 0 ? snapshot.hasMore : response.hasMore,
+                    error: null,
                 });
+                unreadStore?.unreadReceived(response, response.cursor);
+            } finally {
+                readEnd();
+            }
+        };
+        /** Takes in an entry event, keeping it for the reads on their way. */
+        const entryTake = (event: FeedEntryEvent): void => {
+            if (reading > 0) since.push(event);
+            const next = entryEventApply(held, event);
+            if (next === held) return;
+            heldSet(next);
+            publish({});
         };
         const followLoop = async (signal: AbortSignal): Promise<void> => {
             for await (const input of sync.follow({
@@ -785,14 +753,14 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                     "feed.item.created",
                     "feed.item.updated",
                     "feed.item.removed",
-                    "feed.unread.updated",
+                    "feed.highlights.updated",
                 ],
             })) {
                 if (input.kind === "bootstrap" || input.kind === "reconcile") {
                     const available = availability();
                     if (available === "available") {
-                        // What the daemon can filter is known only now.
-                        queryAdopt(snapshot.filter);
+                        // What the daemon keeps is known only now.
+                        queryAdopt();
                         void firstRead(signal).catch(noop);
                     } else firstAnswered = available === "unsupported";
                     publish({ availability: available });
@@ -805,59 +773,30 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                 )
                     continue;
                 const { event } = input.update;
-                cursor = input.update.cursor;
+                const at = input.update.cursor;
+                cursor = at;
                 if (event.type === "feed.item.created" || event.type === "feed.item.updated") {
                     const item = feedItemOf(event.payload.item);
-                    // The daemon's filtered list never holds another kind, nor
-                    // the other feed's entries.
-                    if (!happyAgentFeedFilterHas(heldQuery, item.subject) || !listHas(item))
-                        continue;
-                    const next = upsert(held, [item], snapshot.hasMore);
-                    if (next !== held) {
-                        heldSet(next);
-                        publish(seenPendingNow());
+                    throughTake([item]);
+                    // Closed by this visit's read-all: it was open when the reader came.
+                    const mutationId = event.payload.mutationId;
+                    if (mutationId !== undefined && visitReadAlls.has(mutationId))
+                        newIdsAdd([item.id]);
+                    openSeen([item]);
+                    // An entry that stopped being a highlight leaves their list.
+                    entryTake({ kind: "item", cursor: at, item });
+                } else if (event.type === "feed.item.removed") {
+                    entryTake({ kind: "removed", cursor: at, itemId: event.payload.itemId });
+                } else if (event.type === "feed.highlights.updated") {
+                    // The tasks they follow changed: their highlights are read over. Every
+                    // entry shows the same, and Highlights is read anew when chosen.
+                    if (heldQuery === "highlights") {
+                        listRestart();
+                        publish({});
+                        void firstRead(signal).catch(noop);
                     }
-                } else if (event.type === "feed.item.removed") remove(event.payload.itemId);
-                else if (event.type === "feed.unread.updated") highlightsCount(signal);
+                }
             }
-        };
-        /**
-         * The daemon answered a read-all: by its contract every entry of the
-         * list asked about that was open at or before `through` is now
-         * closed, whether or not its own event has arrived yet. The held
-         * copies say so; a later change to one arrives with a greater version
-         * and replaces it.
-         */
-        const readAllConfirmed = (through: string, at: number): void => {
-            let changed = false;
-            const next = held.map((item) => {
-                if (item.cursor > through) return item;
-                pending.delete(item.id);
-                if (item.seenAt !== null) return item;
-                changed = true;
-                return { ...item, seenAt: at };
-            });
-            if (changed) heldSet(next);
-            publish(seenPendingNow());
-        };
-        const seenFailed = (ids: readonly string[], error: unknown): void => {
-            for (const id of ids) pending.delete(id);
-            publish({ error: happyAgentUserError(error), ...seenPendingNow() });
-        };
-        /**
-         * The daemon closed the entries asked about by name that it could: one
-         * a newer change kept open reads unread again.
-         */
-        const seenAnswered = (
-            asked: readonly string[],
-            response: { readonly items: readonly FeedItem[]; readonly unread: number },
-        ): void => {
-            const closed = new Set(response.items.map((item) => item.id));
-            for (const id of asked) if (!closed.has(id)) pending.delete(id);
-            heldSet(upsert(held, response.items.map(feedItemOf), false));
-            publish(seenPendingNow());
-            unreadStore?.unreadReceived(response);
-            if (following) highlightsCount(following.signal);
         };
         /** Reads the next page of older entries of the list held. */
         const pageNextLoad = (): void => {
@@ -865,43 +804,43 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             const signal = following?.signal;
             if (!signal || !last || !snapshot.hasMore || snapshot.loadingMore) return;
             const query = heldQuery;
-            const list = heldList;
             const at = generation;
             publish({ loadingMore: true });
+            readStart();
             client
-                .getFeed(feedQuery(query, list, { before: last.cursor, limit: PAGE }), { signal })
+                .getFeed(feedQuery(query, { before: last.cursor, limit: PAGE }), { signal })
                 .then(
                     (response) => {
                         if (signal.aborted || at !== generation) return;
-                        const items = response.items.map(feedItemOf);
+                        const items = removedLeave(response.items.map(feedItemOf), response.cursor);
                         const merged = [...held];
                         const ids = new Set(merged.map((item) => item.id));
                         for (const item of items) if (!ids.has(item.id)) merged.push(item);
-                        heldSet(upsert(merged.sort(byCursor), items, false));
-                        if (query !== "all")
-                            highlightsUnread = response.filteredUnread ?? highlightsUnread;
-                        publish({
-                            hasMore: response.hasMore,
-                            loadingMore: false,
-                            error: null,
-                        });
-                        fill();
+                        const read = upsert(merged.sort(byCursor), items, false, true);
+                        heldSet(sinceOver(read, response.cursor));
+                        openSeen(items);
+                        publish({ hasMore: response.hasMore, loadingMore: false, error: null });
                     },
                     (error: unknown) => {
                         if (signal.aborted || at !== generation) return;
                         publish({ loadingMore: false, error: happyAgentUserError(error) });
                     },
-                );
+                )
+                .finally(readEnd);
         };
-        /**
-         * Under a filter, a page of every entry may hold few of the filtered
-         * ones, and the reader has nothing to scroll to read more: older pages
-         * are read until a screen of them shows.
-         */
-        function fill(): void {
-            const filter = filterShown(snapshot.filter);
-            if (filling(filter, shownOf(filter), snapshot.hasMore)) pageNextLoad();
-        }
+        /** The reader came to the page: what is new to them now is read. */
+        const visitStart = (): void => {
+            visiting = true;
+            newIds = NEW_NONE;
+            visitReadAlls = new Set();
+            removedAt = new Map();
+            // Before the first read answers, it does this with what it reads.
+            if (firstAnswered) {
+                openSeen(held);
+                readAll();
+            }
+            publish({});
+        };
         return {
             store: {
                 get: () => snapshot,
@@ -910,45 +849,43 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                     listeners.add(listener);
                     if (!following) {
                         following = new AbortController();
-                        referencesFollow(following.signal, referencesChanged);
-                        void followLoop(following.signal).catch(noop);
+                        const signal = following.signal;
+                        const releases = [
+                            references.subscribe(referencesChanged),
+                            deps.artifactTitles().subscribe(referencesChanged),
+                        ];
+                        signal.addEventListener(
+                            "abort",
+                            () => releases.forEach((release) => release()),
+                            { once: true },
+                        );
+                        void followLoop(signal).catch(noop);
                     }
-                    return () => void listeners.delete(listener);
-                },
-                viewUpdate(view: HappyAgentFeedView) {
-                    if (view === snapshot.view) return;
-                    // Following keeps the feed underneath it as it was.
-                    if (view === "following") {
-                        publish({ view });
-                        return;
-                    }
-                    // A Happy Agent that keeps one feed has no Team to show.
-                    if (view === "team" && !listsKept()) return;
-                    listShown = view === "team" ? "team" : "main";
-                    const restarted = availability() === "available" && queryAdopt(snapshot.filter);
-                    // Another feed starts at its top.
-                    publish({
-                        view,
-                        ...(restarted ? { scrollPosition: null } : {}),
-                        ...seenPendingNow(),
-                    });
-                    const signal = following?.signal;
-                    if (restarted && signal) void firstRead(signal).catch(noop);
-                    else fill();
+                    if (listeners.size === 1) visitStart();
+                    return () => {
+                        listeners.delete(listener);
+                        if (listeners.size > 0) return;
+                        // The visit ended: nothing is followed until the next, which reads
+                        // the list again.
+                        visiting = false;
+                        following?.abort();
+                        following = undefined;
+                        snapshot = { ...snapshot, loadingMore: false };
+                    };
                 },
                 filterUpdate(filter: HappyAgentFeedFilter) {
-                    if (filter === snapshot.filter) return;
+                    if (filter === filterChosen) return;
+                    filterChosen = filter;
                     try {
                         deps.filterPersistence?.write(filter);
                     } catch {
                         // A choice that cannot be kept still holds for this run.
                     }
-                    const restarted = availability() === "available" && queryAdopt(filter);
+                    const restarted = availability() === "available" && queryAdopt();
                     // Another list starts at its top.
-                    publish({ filter, scrollPosition: null, ...seenPendingNow() });
+                    publish({ scrollPosition: null });
                     const signal = following?.signal;
                     if (restarted && signal) void firstRead(signal).catch(noop);
-                    else fill();
                 },
                 scrollPositionUpdate(position: HappyAgentFeedScrollPosition | null) {
                     const was = snapshot.scrollPosition;
@@ -968,291 +905,45 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                 pageNextLoad,
                 entryOpen(itemId: string) {
                     const item = held.find((entry) => entry.id === itemId);
-                    if (!item || item.seenAt !== null || pending.has(itemId)) return;
-                    pending.set(itemId, item.version);
-                    pendingPublish();
+                    if (!item) return;
+                    if (newIds.has(itemId)) {
+                        const next = new Set(newIds);
+                        next.delete(itemId);
+                        newIds = next.size === 0 ? NEW_NONE : next;
+                        publish({});
+                    }
+                    // Normally read already by the visit; one that is not closes by name.
+                    if (item.seenAt !== null) return;
                     client
                         .markFeedSeen({
                             subjects: [{ ...item.subject, through: item.cursor }],
                             mutationId: mutationIdCreate(),
                         })
-                        .then(
-                            (response) => seenAnswered([itemId], response),
-                            (error: unknown) => seenFailed([itemId], error),
-                        );
-                },
-                readAll() {
-                    const newest = snapshot.items[0];
-                    if (!newest || readingAll) return;
-                    const open = snapshot.items.filter(
-                        (item) => item.seenAt === null && !pending.has(item.id),
-                    );
-                    const counts = unreadStore?.store.get();
-                    const unread =
-                        snapshot.filteredUnread ??
-                        (heldList === "team" ? counts?.teamUnread : counts?.unread) ??
-                        0;
-                    // Open entries may lie only on pages not read yet; the count knows of them.
-                    if (open.length === 0 && unread === 0) return;
-                    const asked = open.map((item) => item.id);
-                    if (filterShown(snapshot.filter) !== "all" && heldQuery === "all") {
-                        // This daemon cannot close only the filtered entries, so
-                        // the ones shown are closed by name.
-                        if (open.length === 0) return;
-                        readingAll = true;
-                        for (const item of open) pending.set(item.id, item.version);
-                        pendingPublish();
-                        client
-                            .markFeedSeen({
-                                subjects: open.map((item) => ({
-                                    ...item.subject,
-                                    through: item.cursor,
-                                })),
-                                mutationId: mutationIdCreate(),
-                            })
-                            .then(
-                                (response) => {
-                                    readingAll = false;
-                                    seenAnswered(asked, response);
-                                },
-                                (error: unknown) => {
-                                    readingAll = false;
-                                    seenFailed(asked, error);
-                                },
-                            );
-                        return;
-                    }
-                    readingAll = true;
-                    for (const item of open) pending.set(item.id, item.version);
-                    pendingPublish();
-                    const through = newest.cursor;
-                    const query = heldQuery;
-                    const at = generation;
-                    const request: FeedReadAllRequest = {
-                        through,
-                        mutationId: mutationIdCreate(),
-                        ...(heldList === null ? {} : { view: heldList }),
-                        ...(query === "all"
-                            ? {}
-                            : { subjects: [...HAPPY_AGENT_FEED_HIGHLIGHT_SUBJECTS] }),
-                    };
-                    client.markFeedReadAll(request).then(
-                        (response) => {
-                            readingAll = false;
-                            unreadStore?.unreadReceived(response);
-                            // The list asked about is gone: its own read says where it stands.
-                            if (at !== generation) return;
-                            if (query !== "all") highlightsUnread = undefined;
-                            readAllConfirmed(through, Date.now());
-                            if (query !== "all" && following) highlightsCount(following.signal);
-                        },
-                        (error: unknown) => {
-                            readingAll = false;
-                            seenFailed(asked, error);
-                        },
-                    );
+                        .then((response) => {
+                            itemsReceived(response.items);
+                            unreadStore?.unreadReconcile();
+                        }, noop);
                 },
             } satisfies HappyAgentFeedPageStore,
-            /** Entries a mutation elsewhere closed, as the daemon answered it. */
-            itemsReceived(items: readonly FeedItem[]): void {
-                const next = upsert(
-                    held,
-                    items
-                        .map(feedItemOf)
-                        .filter(
-                            (item) =>
-                                happyAgentFeedFilterHas(heldQuery, item.subject) && listHas(item),
-                        ),
-                    false,
-                );
-                if (next === held) return;
-                heldSet(next);
-                publish(seenPendingNow());
-            },
+            itemsReceived,
             [Symbol.dispose](): void {
                 following?.abort();
                 listeners.clear();
             },
         };
-    }
-
-    /* ---- Clusters ----------------------------------------------------- */
-
-    function clustersCreate() {
-        const listeners = new Set<() => void>();
-        let snapshot: HappyAgentFeedClustersSnapshot = {
-            availability: "unknown",
-            clusters: [],
-            loading: true,
-            error: null,
-            pending: SEEN_PENDING_NONE,
-            peek: null,
-        };
-        /** The peeked cluster's entries as read, whether or not what they name has been. */
-        let peekHeld: readonly HappyAgentFeedPeekEntry[] = [];
-        let peekAnswered = false;
-        let following: AbortController | undefined;
-        let settle: ReturnType<typeof setTimeout> | undefined;
-        const publish = (next: Partial<HappyAgentFeedClustersSnapshot>): void => {
-            snapshot = { ...snapshot, ...next };
-            for (const listener of listeners) listener();
-        };
-        /**
-         * The peek as it stands: its settled entries, and loading until the
-         * read and everything its entries name have answered.
-         */
-        const peekOf = (peek: HappyAgentFeedPeek): HappyAgentFeedPeek => {
-            const settled = peekHeld.filter(entrySettled);
-            const loading = !peekAnswered || (peek.loading && settled.length < peekHeld.length);
-            return {
-                ...peek,
-                entries: sameEntries(settled, peek.entries) ? peek.entries : settled,
-                loading,
-            };
-        };
-        const peekChanged = (): void => {
-            const peek = snapshot.peek;
-            if (!peek) return;
-            const next = peekOf(peek);
-            if (next.entries !== peek.entries || next.loading !== peek.loading)
-                publish({ peek: next });
-        };
-        const clusterAdopt = (cluster: HappyAgentFeedPlace): void =>
-            publish({
-                clusters: snapshot.clusters.map((known) =>
-                    known.cluster === cluster.cluster ? cluster : known,
-                ),
-            });
-        const clustersRead = async (signal: AbortSignal): Promise<void> => {
-            const response = await happyAgentSyncRead(
-                signal,
-                () => client.listFeedClusters({ signal }),
-                (error) => publish({ error: happyAgentUserError(error) }),
-            );
-            if (signal.aborted) return;
-            publish({
-                clusters: response.clusters.map(feedPlaceOf),
-                loading: false,
-                error: null,
-            });
-        };
-        const peekRead = (signal: AbortSignal, cluster: string): void => {
-            client.peekFeedCluster(cluster, { limit: PEEK_LIMIT }, { signal }).then(
-                (response) => {
-                    if (signal.aborted || snapshot.peek?.cluster !== cluster) return;
-                    peekHeld = response.entries.map(feedPeekEntryOf);
-                    peekAnswered = true;
-                    referencesRequest(peekHeld);
-                    publish({ peek: peekOf({ ...snapshot.peek, error: null }) });
-                },
-                (error: unknown) => {
-                    if (signal.aborted || snapshot.peek?.cluster !== cluster) return;
-                    peekAnswered = true;
-                    publish({
-                        peek: peekOf({
-                            ...snapshot.peek,
-                            loading: false,
-                            error: happyAgentUserError(error),
-                        }),
-                    });
-                },
-            );
-        };
-        /** Something happened: what the clusters say about it is read once it settles. */
-        const changed = (signal: AbortSignal): void => {
-            clearTimeout(settle);
-            settle = setTimeout(() => {
-                if (signal.aborted) return;
-                void clustersRead(signal).catch(noop);
-                if (snapshot.peek) peekRead(signal, snapshot.peek.cluster);
-            }, CLUSTERS_SETTLE_MS);
-        };
-        const followLoop = async (signal: AbortSignal): Promise<void> => {
-            for await (const input of sync.follow({
-                signal,
-                events: ["feed.item.created", "feed.item.updated"],
-            })) {
-                if (input.kind === "bootstrap" || input.kind === "reconcile") {
-                    const available = availability();
-                    publish({ availability: available });
-                    if (available !== "available") continue;
-                    void clustersRead(signal).catch(noop);
-                    if (snapshot.peek) peekRead(signal, snapshot.peek.cluster);
-                } else if (input.kind === "update" && input.update.kind === "event")
-                    changed(signal);
-            }
-        };
-        const pendingSet = (cluster: string, on: boolean): void => {
-            const next = new Set(snapshot.pending);
-            if (on) next.add(cluster);
-            else next.delete(cluster);
-            publish({ pending: next.size === 0 ? SEEN_PENDING_NONE : next });
-        };
-        return {
-            store: {
-                get: () => snapshot,
-                subscribe(listener: () => void) {
-                    if (disposed) return noop;
-                    listeners.add(listener);
-                    if (!following) {
-                        following = new AbortController();
-                        referencesFollow(following.signal, peekChanged);
-                        void followLoop(following.signal).catch(noop);
-                    }
-                    return () => {
-                        listeners.delete(listener);
-                        // A secondary list: nobody looking, nothing followed.
-                        if (listeners.size > 0) return;
-                        clearTimeout(settle);
-                        following?.abort();
-                        following = undefined;
-                    };
-                },
-                clusterFollowUpdate(cluster: string, follow: boolean) {
-                    if (snapshot.pending.has(cluster)) return;
-                    pendingSet(cluster, true);
-                    const options = { mutationId: mutationIdCreate() };
-                    (follow
-                        ? client.subscribeFeedCluster(cluster, options)
-                        : client.muteFeedCluster(cluster, options)
-                    ).then(
-                        (response) => {
-                            clusterAdopt(feedPlaceOf(response.cluster));
-                            pendingSet(cluster, false);
-                            publish({ error: null });
-                        },
-                        (error: unknown) => {
-                            pendingSet(cluster, false);
-                            publish({ error: happyAgentUserError(error) });
-                        },
-                    );
-                },
-                peekOpen(cluster: string) {
-                    const signal = following?.signal;
-                    if (!signal) return;
-                    peekHeld = [];
-                    peekAnswered = false;
-                    publish({ peek: { cluster, entries: [], loading: true, error: null } });
-                    peekRead(signal, cluster);
-                },
-                peekClose() {
-                    peekHeld = [];
-                    if (snapshot.peek) publish({ peek: null });
-                },
-            } satisfies HappyAgentFeedClustersStore,
-            [Symbol.dispose](): void {
-                clearTimeout(settle);
-                following?.abort();
-                listeners.clear();
-            },
-        };
+        /** Entries a mutation closed, as the daemon answered it. */
+        function itemsReceived(items: readonly FeedItem[]): void {
+            const next = upsert(held, items.map(feedItemOf).filter(heldHas), false);
+            if (next === held) return;
+            heldSet(next);
+            publish({});
+        }
     }
 
     const unreadOf = () => (unreadStore ??= unreadCreate());
     return {
         unread: () => unreadOf().store,
         page: () => (pageStore ??= pageCreate()).store,
-        clusters: () => (clustersStore ??= clustersCreate()).store,
         references: () => references,
         subjectSeen(subject) {
             if (disposed || availability() !== "available") return;
@@ -1260,7 +951,7 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                 (response) => {
                     if (disposed || response.items.length === 0) return;
                     pageStore?.itemsReceived(response.items);
-                    unreadStore?.unreadReceived(response);
+                    unreadStore?.unreadReconcile();
                 },
                 // Seeing is a hint; the next change or read says where things stand.
                 noop,
@@ -1271,7 +962,6 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             disposed = true;
             unreadStore?.[Symbol.dispose]();
             pageStore?.[Symbol.dispose]();
-            clustersStore?.[Symbol.dispose]();
             references[Symbol.dispose]();
         },
     };

@@ -21,6 +21,8 @@ export type CommandPaletteRowEmphasis = "update";
  * project's does.
  */
 export type CommandPaletteResultsAvatar = {
+    /** Draws the face in black and white, as a task wears its owner's once they left it. */
+    grayscale?: boolean;
     initials: string;
     imageUrl?: string;
     icon?: IconName;
@@ -153,6 +155,7 @@ function commandRowContent(row: CommandPaletteCommandRow) {
                     />
                 ) : row.avatar ? (
                     <Avatar
+                        grayscale={row.avatar.grayscale}
                         icon={row.avatar.icon}
                         imageUrl={row.avatar.imageUrl}
                         initials={row.avatar.initials}

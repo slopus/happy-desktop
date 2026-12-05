@@ -141,18 +141,29 @@ button.happy-file-attachment {
 }
 
 .happy-file-attachment__meta {
-    display: block;
-    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
     color: var(--text-secondary);
     font-size: 12px;
     font-weight: 450;
     line-height: 18px;
+}
+
+/* Both lines stay in layout, stacked in the one 18px row, and hover only swaps
+   which one is visible: the card's intrinsic width is the wider of the two, so
+   it never resizes when the pointer enters or leaves. */
+.happy-file-attachment__meta-default,
+.happy-file-attachment__meta-hover {
+    display: block;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .happy-file-attachment__meta-hover {
-    display: none;
+    margin-top: -18px;
+    visibility: hidden;
 }
 
 .happy-file-attachment__action {
@@ -178,14 +189,14 @@ button.happy-file-attachment {
 .happy-file-attachment[data-variant="chat"]:focus-visible .happy-file-attachment__meta-default,
 .happy-file-attachment[data-variant="chat"][data-actions-visible]
     .happy-file-attachment__meta-default {
-    display: none;
+    visibility: hidden;
 }
 
 .happy-file-attachment[data-variant="chat"]:hover .happy-file-attachment__meta-hover,
 .happy-file-attachment[data-variant="chat"]:focus-visible .happy-file-attachment__meta-hover,
 .happy-file-attachment[data-variant="chat"][data-actions-visible]
     .happy-file-attachment__meta-hover {
-    display: inline;
+    visibility: visible;
 }
 
 .happy-file-attachment[data-variant="chat"]:hover .happy-file-attachment__action,

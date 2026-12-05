@@ -71,6 +71,10 @@ export interface HappyAgentComputeMachine {
     /** `macos`, `linux` or `windows`, as the machine reported it. */
     readonly os: string | null;
     readonly arch: string | null;
+    /** The Happy supervisor version it runs, as it last reported it. */
+    readonly supervisorVersion: string | null;
+    /** The version of happy-supervisor-boot, which starts and updates the supervisor; null without it. */
+    readonly bootVersion: string | null;
     readonly access: HappyAgentComputeMachineAccessView;
     /**
      * How many agents it takes at once; it is full once that many are on it.
@@ -411,6 +415,8 @@ function computerRead(value: unknown, reader: Reader): HappyAgentComputeMachine 
         hostname: textOrNull(computer.hostname),
         os: textOrNull(computer.os),
         arch: textOrNull(computer.arch),
+        supervisorVersion: textOrNull(computer.version),
+        bootVersion: textOrNull(recordOf(computer.boot)?.bootVersion),
         access,
         concurrency: limitOrNull(computer.concurrency) ?? 1,
         maxConcurrency: countOrNull(computer.maxConcurrency),

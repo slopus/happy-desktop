@@ -13,12 +13,10 @@ import {
     type WelcomeStore,
 } from "happy-desktop-state";
 import {
-    EmptyState,
     LocalOnboardingScreen,
     ProfileSetupScreen,
     SetupCover,
     WelcomeScreen,
-    WindowDragRegion,
     type LocalOnboardingView,
 } from "happy-desktop-ui";
 import { happyAgentWelcomeSlides } from "../onboarding/happyAgentWelcomeSlides";
@@ -82,32 +80,13 @@ export function HappyAgentOnboardingBoundary(props: {
         ...(online ? {} : { unavailable: "Happy can't reach this Happy Agent right now." }),
     });
     // A server with onboarding gates decides every step; the reader is in once
-    // none is left on screen. With only optional steps left and the reader
-    // away, the workspace offers the way back. A Happy Cloud member is in once
-    // their profile is saved; the server's own setup, naming its Chief of
-    // Staff, happens in that bot's chat.
+    // none is left on screen, and the server stays closed until then. A Happy
+    // Cloud member is in once their profile is saved; the server's own setup,
+    // naming its Chief of Staff, happens in that bot's chat.
     if (!happyAgentOnboardingCovers(snapshot)) return props.children;
     if (snapshot.flow) {
         // Setup takes the whole window, the connection rail included, and
-        // gives it back when the reader finishes or leaves.
-        if (snapshot.flow.away) {
-            // A required step still holds the server shut, so its surface
-            // says so and nothing else.
-            const left = snapshot.flow.remaining;
-            return (
-                <>
-                    <WindowDragRegion />
-                    <EmptyState
-                        action={{ label: "Continue setup", onClick: props.store.onboardingResume }}
-                        data-testid="cloud-onboarding-hold"
-                        description={`${String(left)} ${left === 1 ? "step" : "steps"} left. What you finished is saved.`}
-                        icon="spark"
-                        size="panel"
-                        title={`Finish setting up ${props.serverLabel ?? "this server"}`}
-                    />
-                </>
-            );
-        }
+        // gives it back when the reader finishes.
         return (
             <SetupCover>
                 <AppCloudOnboarding

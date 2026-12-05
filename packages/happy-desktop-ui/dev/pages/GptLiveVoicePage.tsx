@@ -130,7 +130,7 @@ const menus = (modelId: string): HappyAgentMenusSnapshot => {
         currentAccount: "available",
         currentOption: modelOptions.find((item) => item.current)!,
         currentEffort: "low",
-        currentPermissionMode: "read_only",
+        currentPermissionMode: "auto",
     };
 };
 

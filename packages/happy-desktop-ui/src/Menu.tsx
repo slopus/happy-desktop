@@ -16,6 +16,11 @@ export type MenuItem =
           danger?: boolean;
           disabled?: boolean;
           checked?: boolean;
+          /**
+           * Draws `checked` as a switch at the row's trailing edge instead of a
+           * check in the icon gutter, for a setting the row turns on and off.
+           */
+          toggle?: boolean;
           shortcut?: string;
           /**
            * A quiet word after the label that says something about the row
@@ -55,7 +60,9 @@ export function Menu(props: MenuProps) {
     const hasIcons = items.some(
         (item) =>
             item.kind === "item" &&
-            (item.icon !== undefined || item.iconUrl !== undefined || item.checked !== undefined),
+            (item.icon !== undefined ||
+                item.iconUrl !== undefined ||
+                (item.checked !== undefined && item.toggle !== true)),
     );
     return (
         <div
@@ -120,7 +127,7 @@ export function Menu(props: MenuProps) {
                                         className="happy-menu__item-icon"
                                         data-happy-desktop-ui="menu-item-icon"
                                     >
-                                        {item.checked ? (
+                                        {item.checked && item.toggle !== true ? (
                                             <Icon name="check" size={16} />
                                         ) : item.iconUrl ? (
                                             <img
@@ -146,6 +153,19 @@ export function Menu(props: MenuProps) {
                                         data-happy-desktop-ui="menu-item-detail"
                                     >
                                         {item.detail}
+                                    </span>
+                                ) : null}
+                                {item.toggle ? (
+                                    <span
+                                        aria-hidden="true"
+                                        className="happy-switch happy-menu__item-switch"
+                                        data-checked={item.checked ? "" : undefined}
+                                        data-disabled={item.disabled ? "" : undefined}
+                                        data-size="small"
+                                    >
+                                        <span className="happy-switch__track">
+                                            <span className="happy-switch__thumb" />
+                                        </span>
                                     </span>
                                 ) : null}
                                 {item.shortcut ? (

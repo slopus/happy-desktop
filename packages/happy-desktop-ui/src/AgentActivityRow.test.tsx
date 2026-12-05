@@ -470,7 +470,7 @@ it("reads a call and a message in their own few words, naming the agents they me
                         kind: "agentMessage",
                         agentId: "zsyz6h9mborjt94esaykcqjs",
                         agentName: "Tool descriptions",
-                        explanation: "zsyz6h9mborjt94esaykcqjs finished the daemon work",
+                        textShort: "zsyz6h9mborjt94esaykcqjs finished the daemon work",
                         text: "Done.",
                     }}
                     data-testid="message"
@@ -481,7 +481,7 @@ it("reads a call and a message in their own few words, naming the agents they me
                         kind: "agentMessage",
                         agentId: "zsyz6h9mborjt94esaykcqjs",
                         agentName: "Tool descriptions",
-                        explanation: "zsyz6h9mborjt94esaykcqjs finished the daemon work",
+                        textShort: "zsyz6h9mborjt94esaykcqjs finished the daemon work",
                         text: "",
                     }}
                     data-testid="message-without-body"

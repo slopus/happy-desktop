@@ -5,8 +5,9 @@
  * drops any property it does not know, or whose value its rule does not allow,
  * before an event leaves the window.
  *
- * Only enums, counts, booleans, and version numbers: never a model id, an
- * IP, a name, an id, a path, a URL, or any text the reader or an agent wrote.
+ * Only enums, counts, booleans, version numbers, and the identity hashes the
+ * catalog defines: never a model id, an IP, a name, a raw id, a path, a URL,
+ * or any text the reader or an agent wrote.
  */
 
 /** Operating-system family of a Happy Agent, shared with the phone. */
@@ -125,25 +126,38 @@ export const ANALYTICS_MODEL_FAMILY_RULES: readonly (readonly [string, Analytics
     ["moonshotai/kimi", "kimi"],
 ];
 
-/** A small count, bucketed so it cannot single anyone out. */
-export const ANALYTICS_BUCKETS = ["0", "1", "2", "3+"] as const;
-export type AnalyticsBucket = (typeof ANALYTICS_BUCKETS)[number];
-
 /** Why a create failed: `HappyAgentActionFailure`. */
 export const ANALYTICS_CREATE_ERROR_CODES = ["refused", "offline", "unknown"] as const;
+export type AnalyticsCreateErrorCode = (typeof ANALYTICS_CREATE_ERROR_CODES)[number];
 
 /** How an action ended. `error_code` is a closed kind, never message text. */
 export type AnalyticsOutcome =
     | { readonly result: "ok" }
     | {
           readonly result: "failed";
-          readonly error_code: (typeof ANALYTICS_CREATE_ERROR_CODES)[number];
+          readonly error_code: AnalyticsCreateErrorCode;
       };
 
 export const ANALYTICS_FLAVORS = ["standard", "nightly", "preview"] as const;
 export type AnalyticsFlavor = (typeof ANALYTICS_FLAVORS)[number];
 export const ANALYTICS_AGENT_LOCATIONS = ["local", "remote"] as const;
 export const ANALYTICS_ARCHES = ["arm64", "x64", "other"] as const;
+
+/**
+ * What kind of account an event belongs to. The desktop has no Happy relay
+ * accounts, so it never says `happy_relay`.
+ */
+export const ANALYTICS_ACCOUNT_KINDS = [
+    "happy_cloud",
+    "team_server",
+    "my_computer",
+    "none",
+] as const;
+export type AnalyticsAccountKind = (typeof ANALYTICS_ACCOUNT_KINDS)[number];
+
+/** The reader's role on a Happy Cloud server. */
+export const ANALYTICS_MEMBER_ROLES = ["owner", "member"] as const;
+export type AnalyticsMemberRole = (typeof ANALYTICS_MEMBER_ROLES)[number];
 
 /** Carried by every desktop event. The `agent_*` fields describe the Happy Agent it happened on. */
 export interface AnalyticsCommonProperties {
@@ -162,6 +176,16 @@ export interface AnalyticsCommonProperties {
     readonly agent_os: AnalyticsOs | null;
     readonly agent_location: (typeof ANALYTICS_AGENT_LOCATIONS)[number] | null;
     readonly happy_agent_version: string | null;
+    /**
+     * Who did it: an `H()` hash of the account's ids, or null for this
+     * install's own ID, which the envelope puts in as the event leaves.
+     */
+    readonly happy_identity: string | null;
+    readonly account_kind: AnalyticsAccountKind;
+    /** An `H()` hash of the server or agent; null for a team server or no account. */
+    readonly connection_hash: string | null;
+    /** On a Happy Cloud server once read; null everywhere else. */
+    readonly member_role: AnalyticsMemberRole | null;
 }
 
 /** The model fields `conversation_created` shares with `message_sent`. */
@@ -185,6 +209,8 @@ export const ANALYTICS_CONVERSATION_SOURCES = [
 ] as const;
 export const ANALYTICS_PROJECT_SOURCES = ["open_folder", "clone_github"] as const;
 export const ANALYTICS_BOT_SOURCES = ["sidebar", "voice"] as const;
+/** Where a task was asked for: the sidebar's New task, or a voice call. */
+export const ANALYTICS_TASK_SOURCES = ["sidebar", "voice"] as const;
 
 /** What one Subscriptions card says about its assistant as the person continues. */
 export const ANALYTICS_ASSISTANT_STATUSES = [
@@ -317,13 +343,112 @@ export const ANALYTICS_ERROR_AREAS = [
 ] as const;
 export type AnalyticsErrorArea = (typeof ANALYTICS_ERROR_AREAS)[number];
 
+/** How a sign-in failed, from the shell's typed code, never its message. */
+export const ANALYTICS_SIGN_IN_ERROR_CODES = [
+    "invalid_address",
+    "no_sign_in",
+    "edge_blocked",
+    "unreachable",
+    "denied",
+    "expired",
+    "invalid_token",
+    "rejected",
+    "profile_required",
+    "wrong_server",
+    "rate_limited",
+    "server_error",
+    "invalid_response",
+    "storage_failed",
+    "unknown",
+] as const;
+export type AnalyticsSignInErrorCode = (typeof ANALYTICS_SIGN_IN_ERROR_CODES)[number];
+
+/** The desktop's sign-ins: Happy Cloud's account, and a team server's. */
+export const ANALYTICS_SIGN_IN_METHODS = ["happy_cloud", "team_server"] as const;
+export type AnalyticsSignInMethod = (typeof ANALYTICS_SIGN_IN_METHODS)[number];
+
+/**
+ * Where a sign-in began: the welcome with no account here yet, adding another
+ * account, or an account whose session ended signed in again.
+ */
+export const ANALYTICS_SIGN_IN_SURFACES = ["first_launch", "add_account", "sign_in_again"] as const;
+export type AnalyticsSignInSurface = (typeof ANALYTICS_SIGN_IN_SURFACES)[number];
+
+/** The ways the desktop's welcome offers: this computer, or Happy Cloud. */
+export const ANALYTICS_WAYS = ["happy_cloud", "my_computer"] as const;
+export type AnalyticsWay = (typeof ANALYTICS_WAYS)[number];
+
+/** How a Happy Cloud server came to this app other than by creating it. */
+export const ANALYTICS_JOIN_VIAS = ["invite_link", "sign_in"] as const;
+
+/** A Happy Cloud server's onboarding gate; one this client does not know is `unknown`. */
+export const ANALYTICS_ONBOARDING_GATES = [
+    "profile",
+    "computer",
+    "mobile_app",
+    "inference",
+    "plugins",
+    "teammates",
+    "payment_method",
+    "payment",
+    "unknown",
+] as const;
+export type AnalyticsOnboardingGate = (typeof ANALYTICS_ONBOARDING_GATES)[number];
+
+/** Whose a gate is: the person's own (`member`), or the organization's (`server`). */
+export const ANALYTICS_ONBOARDING_PARTS = ["person", "organization"] as const;
+export type AnalyticsOnboardingPart = (typeof ANALYTICS_ONBOARDING_PARTS)[number];
+
+export const ANALYTICS_GATE_BLOCKS = [
+    "waiting_on_owner",
+    "unavailable",
+    "update_required",
+] as const;
+export type AnalyticsGateBlock = (typeof ANALYTICS_GATE_BLOCKS)[number];
+
+/** Where a finished onboarding opens: the server's Chief of Staff, or home. */
+export const ANALYTICS_LANDINGS = ["chief_of_staff", "home"] as const;
+export type AnalyticsLanding = (typeof ANALYTICS_LANDINGS)[number];
+
+export const ANALYTICS_INVITE_SURFACES = ["onboarding", "settings"] as const;
+export type AnalyticsInviteSurface = (typeof ANALYTICS_INVITE_SURFACES)[number];
+
+/** The screens `screen_viewed` names; any other sends nothing. */
+export const ANALYTICS_SCREENS = [
+    "home",
+    "conversation",
+    "activity",
+    "artifacts",
+    "artifact",
+    "account_add",
+    "settings",
+    "team_members",
+    "teams",
+    "computers",
+    "model_providers",
+    "plugins",
+    "handbook",
+] as const;
+export type AnalyticsScreen = (typeof ANALYTICS_SCREENS)[number];
+
+export const ANALYTICS_CONVERSATION_KINDS = ["chief_of_staff", "bot", "task", "session"] as const;
+export type AnalyticsConversationKind = (typeof ANALYTICS_CONVERSATION_KINDS)[number];
+
+export const ANALYTICS_ARTIFACT_TYPES = [
+    "markdown",
+    "html",
+    "gen_ui",
+    "image",
+    "video",
+    "document",
+] as const;
+export type AnalyticsArtifactType = (typeof ANALYTICS_ARTIFACT_TYPES)[number];
+
 /** Event-specific properties, by event name. */
 export interface AnalyticsEvents {
     readonly app_opened: {
         /** Every desktop launch is a cold start: the renderer has no background state. */
         readonly is_cold_start: true;
-        /** Happy Agent connections this window has, local included. */
-        readonly agents_connected: AnalyticsBucket;
     };
     readonly onboarding_step_viewed: {
         readonly step: (typeof ANALYTICS_ONBOARDING_STEPS)[number];
@@ -350,7 +475,84 @@ export interface AnalyticsEvents {
         readonly path_refreshed: boolean;
     };
     readonly onboarding_mobile: { readonly action: "paired" | "skipped" };
-    readonly onboarding_completed: Readonly<Record<never, never>>;
+    /**
+     * Empty: the desktop's own local setup reached its end. Otherwise a Happy
+     * Cloud server's onboarding ended, `POST /v0/onboarding/complete` answering.
+     */
+    readonly onboarding_completed:
+        | Readonly<Record<never, never>>
+        | {
+              /** `organization` when the walk had a server-scope gate. */
+              readonly part: AnalyticsOnboardingPart;
+              readonly lands_on: AnalyticsLanding;
+              /** From the walk's first gate on screen here; absent when none showed. */
+              readonly duration?: AnalyticsDuration;
+          };
+    /** The person continued from the welcome with one of its ways. */
+    readonly onboarding_way_chosen: {
+        readonly way: AnalyticsWay;
+        /** The welcome shows only while this window has no account yet. */
+        readonly surface: "first_launch";
+    };
+    /** A sign-in succeeded, and the account is kept on this device. */
+    readonly sign_in_completed: {
+        readonly method: AnalyticsSignInMethod;
+        /**
+         * Happy Cloud: whether the servers listed right after signing in were
+         * none; omitted when the flow listed none.
+         */
+        readonly is_new_account?: boolean;
+        readonly surface: AnalyticsSignInSurface;
+    };
+    /** A sign-in failed; leaving it sends nothing. */
+    readonly sign_in_failed: {
+        readonly method: AnalyticsSignInMethod;
+        readonly error_code: AnalyticsSignInErrorCode;
+    };
+    /** Creating a Happy Cloud server was answered, from the request to its answer. */
+    readonly cloud_server_created: AnalyticsOutcome & { readonly duration: AnalyticsDuration };
+    /** A Happy Cloud server was added to this app, other than by creating it. */
+    readonly cloud_server_joined: { readonly via: (typeof ANALYTICS_JOIN_VIAS)[number] };
+    /** A server onboarding gate came on screen, once per arrival. */
+    readonly onboarding_gate_viewed: {
+        readonly gate: AnalyticsOnboardingGate;
+        readonly part: AnalyticsOnboardingPart;
+        readonly requirement: "required" | "optional";
+    };
+    /** The person finished or skipped a gate and the server took it. */
+    readonly onboarding_gate_completed: {
+        readonly gate: AnalyticsOnboardingGate;
+        readonly part: AnalyticsOnboardingPart;
+        readonly outcome: "done" | "skipped";
+        /** From the gate's last `onboarding_gate_viewed` here. */
+        readonly duration: AnalyticsDuration;
+        /** The inference gate's provider connected; absent elsewhere and when skipped. */
+        readonly provider_kind?: AnalyticsProviderKind;
+    };
+    /** A gate came on screen that the person cannot pass, once per arrival. */
+    readonly onboarding_gate_blocked: {
+        readonly gate: AnalyticsOnboardingGate;
+        readonly reason: AnalyticsGateBlock;
+    };
+    /** The server took a new invite: one per request, never a count of addresses. */
+    readonly invite_created: {
+        readonly method: "link" | "email";
+        readonly role: AnalyticsMemberRole;
+        readonly surface: AnalyticsInviteSurface;
+    };
+    /** A screen became the top one, once per arrival. */
+    readonly screen_viewed: {
+        readonly screen: AnalyticsScreen;
+        /** For `conversation` only. */
+        readonly conversation_kind?: AnalyticsConversationKind;
+        /** For `artifact` only, and only a type the catalog names. */
+        readonly artifact_type?: AnalyticsArtifactType;
+    };
+    /** The person opened another account than the one on screen. */
+    readonly account_switched: {
+        readonly from_kind: AnalyticsAccountKind;
+        readonly to_kind: AnalyticsAccountKind;
+    };
     /** A phone pairing page showed its Relay | Direct choice. */
     readonly mobile_pairing_options_shown: {
         readonly options: "relay_direct";
@@ -382,7 +584,9 @@ export interface AnalyticsEvents {
     readonly bot_created: {
         readonly source: (typeof ANALYTICS_BOT_SOURCES)[number];
     } & AnalyticsOutcome;
-    readonly task_created: AnalyticsOutcome;
+    readonly task_created: {
+        readonly source: (typeof ANALYTICS_TASK_SOURCES)[number];
+    } & AnalyticsOutcome;
     /**
      * One event across phone and desktop with the same property names; the
      * denominator for failure rates.
@@ -437,7 +641,9 @@ export type AnalyticsEventProperties<E extends AnalyticsEventName> = AnalyticsCo
 /** How one property's value is checked as an event leaves, as `catalog.json` states it. */
 export type AnalyticsPropertyRule = (
     | { readonly type: "enum"; readonly values: readonly string[] }
-    | { readonly type: "bool" | "count" | "version" | "os_version" }
+    | {
+          readonly type: "bool" | "count" | "version" | "os_version" | "hash" | "happy_identity";
+      }
 ) & { readonly nullable?: true; readonly optional?: true };
 
 type AllKeys<T> = T extends unknown ? keyof T : never;
@@ -461,7 +667,6 @@ const OUTCOME_RULES = {
     result: oneOf(["ok", "failed"]),
     error_code: optional(oneOf(ANALYTICS_CREATE_ERROR_CODES)),
 } as const;
-const NONE = {} as const;
 
 export const ANALYTICS_COMMON_RULES: AnalyticsPropertyRules<AnalyticsCommonProperties> = {
     client: oneOf(["desktop"]),
@@ -474,16 +679,17 @@ export const ANALYTICS_COMMON_RULES: AnalyticsPropertyRules<AnalyticsCommonPrope
     agent_os: nullable(oneOf(ANALYTICS_AGENT_OS)),
     agent_location: nullable(oneOf(ANALYTICS_AGENT_LOCATIONS)),
     happy_agent_version: nullable({ type: "version" }),
+    happy_identity: { type: "happy_identity" },
+    account_kind: oneOf(ANALYTICS_ACCOUNT_KINDS),
+    connection_hash: nullable({ type: "hash" }),
+    member_role: nullable(oneOf(ANALYTICS_MEMBER_ROLES)),
 };
 
 /** Each event's own properties and their rules. */
 export const ANALYTICS_EVENT_RULES: {
     readonly [E in AnalyticsEventName]: AnalyticsPropertyRules<AnalyticsEvents[E]>;
 } = {
-    app_opened: {
-        is_cold_start: BOOL,
-        agents_connected: oneOf(ANALYTICS_BUCKETS),
-    },
+    app_opened: { is_cold_start: BOOL },
     onboarding_step_viewed: { step: oneOf(ANALYTICS_ONBOARDING_STEPS) },
     onboarding_setup_result: {
         result: oneOf(["ok", "failed"]),
@@ -499,7 +705,53 @@ export const ANALYTICS_EVENT_RULES: {
         path_refreshed: BOOL,
     },
     onboarding_mobile: { action: oneOf(["paired", "skipped"]) },
-    onboarding_completed: NONE,
+    onboarding_completed: {
+        part: optional(oneOf(ANALYTICS_ONBOARDING_PARTS)),
+        lands_on: optional(oneOf(ANALYTICS_LANDINGS)),
+        duration: optional(oneOf(ANALYTICS_DURATIONS)),
+    },
+    onboarding_way_chosen: { way: oneOf(ANALYTICS_WAYS), surface: oneOf(["first_launch"]) },
+    sign_in_completed: {
+        method: oneOf(ANALYTICS_SIGN_IN_METHODS),
+        is_new_account: optional(BOOL),
+        surface: oneOf(ANALYTICS_SIGN_IN_SURFACES),
+    },
+    sign_in_failed: {
+        method: oneOf(ANALYTICS_SIGN_IN_METHODS),
+        error_code: oneOf(ANALYTICS_SIGN_IN_ERROR_CODES),
+    },
+    cloud_server_created: { ...OUTCOME_RULES, duration: oneOf(ANALYTICS_DURATIONS) },
+    cloud_server_joined: { via: oneOf(ANALYTICS_JOIN_VIAS) },
+    onboarding_gate_viewed: {
+        gate: oneOf(ANALYTICS_ONBOARDING_GATES),
+        part: oneOf(ANALYTICS_ONBOARDING_PARTS),
+        requirement: oneOf(["required", "optional"]),
+    },
+    onboarding_gate_completed: {
+        gate: oneOf(ANALYTICS_ONBOARDING_GATES),
+        part: oneOf(ANALYTICS_ONBOARDING_PARTS),
+        outcome: oneOf(["done", "skipped"]),
+        duration: oneOf(ANALYTICS_DURATIONS),
+        provider_kind: optional(oneOf(ANALYTICS_PROVIDER_KINDS)),
+    },
+    onboarding_gate_blocked: {
+        gate: oneOf(ANALYTICS_ONBOARDING_GATES),
+        reason: oneOf(ANALYTICS_GATE_BLOCKS),
+    },
+    invite_created: {
+        method: oneOf(["link", "email"]),
+        role: oneOf(ANALYTICS_MEMBER_ROLES),
+        surface: oneOf(ANALYTICS_INVITE_SURFACES),
+    },
+    screen_viewed: {
+        screen: oneOf(ANALYTICS_SCREENS),
+        conversation_kind: optional(oneOf(ANALYTICS_CONVERSATION_KINDS)),
+        artifact_type: optional(oneOf(ANALYTICS_ARTIFACT_TYPES)),
+    },
+    account_switched: {
+        from_kind: oneOf(ANALYTICS_ACCOUNT_KINDS),
+        to_kind: oneOf(ANALYTICS_ACCOUNT_KINDS),
+    },
     mobile_pairing_options_shown: {
         options: oneOf(["relay_direct"]),
         default_method: oneOf(ANALYTICS_PAIRING_METHODS),
@@ -520,7 +772,7 @@ export const ANALYTICS_EVENT_RULES: {
     project_added: { source: oneOf(ANALYTICS_PROJECT_SOURCES), ...OUTCOME_RULES },
     workspace_created: OUTCOME_RULES,
     bot_created: { source: oneOf(ANALYTICS_BOT_SOURCES), ...OUTCOME_RULES },
-    task_created: OUTCOME_RULES,
+    task_created: { source: oneOf(ANALYTICS_TASK_SOURCES), ...OUTCOME_RULES },
     message_sent: {
         ...MODEL_RULES,
         source: oneOf(ANALYTICS_MESSAGE_SOURCES),
@@ -564,10 +816,15 @@ export const ANALYTICS_EVENT_NAMES: ReadonlySet<string> = new Set(
 export const ANALYTICS_VALUE_PATTERNS = {
     version: /^[0-9]+(\.[0-9]+){0,3}$/,
     os_version: /^[0-9]+(\.[0-9]+)?$/,
+    hash: /^[0-9a-f]{32}$/,
+    happy_identity:
+        /^([0-9a-f]{32}|[0-9a-f]{16}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/,
 } as const;
+/** The install ID: a lowercase UUID, the only `distinct_id` an event may carry. */
+export const ANALYTICS_INSTALL_ID_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const VERSION = ANALYTICS_VALUE_PATTERNS.version;
 const VERSION_MAX_LENGTH = 32;
-const OS_VERSION = ANALYTICS_VALUE_PATTERNS.os_version;
 const COUNT_MAX = 1_000_000;
 
 /** Whether a value is one `rule` allows. */
@@ -589,7 +846,9 @@ export function analyticsValueAllowed(rule: AnalyticsPropertyRule, value: unknow
                 VERSION.test(value)
             );
         case "os_version":
-            return typeof value === "string" && OS_VERSION.test(value);
+        case "hash":
+        case "happy_identity":
+            return typeof value === "string" && ANALYTICS_VALUE_PATTERNS[rule.type].test(value);
     }
 }
 
@@ -695,11 +954,6 @@ export function analyticsFlavor(build: {
 export function analyticsOsVersion(version: string | null | undefined): string | null {
     const match = version ? /^([0-9]+)(\.[0-9]+)?/.exec(version) : null;
     return match ? `${match[1]}${match[2] ?? ""}` : null;
-}
-
-/** A count as the catalog's small buckets. */
-export function analyticsBucket(count: number): AnalyticsBucket {
-    return count >= 3 ? "3+" : (String(count) as AnalyticsBucket);
 }
 
 /** How long something lasted, as the catalog's coarse band. */

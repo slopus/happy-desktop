@@ -594,6 +594,7 @@ export function MessagePage() {
                                 variant="ownerRequest"
                                 text="Mia asked the owners to connect PostHog for growth reporting."
                             />
+                            <SystemNotice align="start" icon="users" text="Ada left the task." />
                             <SystemNotice text="@bob joined the server" />
                             <SystemNotice text="@caroline-ng was added to #announcements by @ada" />
                         </>,

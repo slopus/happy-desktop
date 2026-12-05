@@ -176,7 +176,7 @@ export interface SetupPageProps {
      * One quiet line in that same slot when it holds no secondary action, such
      * as why the primary action is not available yet.
      */
-    readonly footnote?: string;
+    readonly footnote?: ReactNode;
     /** Pinned to the bottom-right corner, outside the page's own bands. */
     readonly help?: ReactNode;
     /** The step before this one, pinned to the bottom-left corner. Omitted on the first. */

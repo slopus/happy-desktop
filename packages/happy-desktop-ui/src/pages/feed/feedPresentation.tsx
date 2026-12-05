@@ -20,11 +20,12 @@ export type HappyAgentFeedSubjectKind = "task" | "bot" | "artifact" | "surface" 
 /**
  * What an avatar on the feed is drawn from: a photo or picture, the live
  * placeholder an id picks, or a glyph. People are round; agents and things
- * are rounded squares.
+ * are rounded squares. A task whose owner left it wears their face in black
+ * and white.
  */
 export type HappyAgentFeedFace = Pick<
     AvatarProps,
-    "icon" | "imageUrl" | "initials" | "placeholderSeed" | "type"
+    "grayscale" | "icon" | "imageUrl" | "initials" | "placeholderSeed" | "type"
 >;
 
 /** Someone who made a change an entry folds in: a person, or an agent working. */
@@ -93,32 +94,6 @@ export interface HappyAgentFeedEntry {
     /** When the latest change happened. */
     readonly lastAt: number;
     readonly unread: boolean;
-}
-
-/** Whether the reader follows a cluster: subscribed, or muted. */
-export type HappyAgentFeedClusterState = "subscribed" | "muted";
-
-/** What a cluster gathers, for its glyph. */
-export type HappyAgentFeedClusterKind =
-    | "everything"
-    | "team"
-    | "task"
-    | "bot"
-    | "surface"
-    | "project"
-    | "workspace"
-    | "unknown";
-
-/** One place the feed gathers from, which the reader can mute, follow, or peek into. */
-export interface HappyAgentFeedCluster {
-    readonly id: string;
-    readonly kind: HappyAgentFeedClusterKind;
-    readonly label: string;
-    /** The place's own avatar, as for an entry; without one it wears its kind's glyph. */
-    readonly face?: HappyAgentFeedFace;
-    readonly state: HappyAgentFeedClusterState;
-    /** A change of state the reader asked for that has not been confirmed yet. */
-    readonly pending?: boolean;
 }
 
 /** How a list the page shows is being read. */
@@ -202,27 +177,6 @@ export function FeedActorFaces(props: { actors: readonly HappyAgentFeedActor[]; 
             ) : null}
         </span>
     );
-}
-
-export function FeedClusterGlyph(props: { kind: HappyAgentFeedClusterKind; size: 16 | 18 }) {
-    switch (props.kind) {
-        case "everything":
-            return <Icon name="feed" size={props.size} />;
-        case "team":
-            return <Icon name="users" size={props.size} />;
-        case "task":
-            return <Icon name="tasks" size={props.size} />;
-        case "bot":
-            return <Icon name="agents" size={props.size} />;
-        case "surface":
-            return <Icon name="files" size={props.size} />;
-        case "project":
-            return <Icon name="code" size={props.size} />;
-        case "workspace":
-            return <Icon name="branch" size={props.size} />;
-        case "unknown":
-            return <Icon name="feed" size={props.size} />;
-    }
 }
 
 /** The kind of thing an entry is about, in a word or two. */

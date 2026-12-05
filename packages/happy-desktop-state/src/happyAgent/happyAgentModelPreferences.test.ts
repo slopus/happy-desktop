@@ -53,3 +53,19 @@ it("keeps where new sessions start as the person's own setting, followed by ever
     );
     expect(second.read()?.newSessionStart).toBeUndefined();
 });
+
+it("reads a retired default access level saved by an older client as Auto", async () => {
+    const daemon = fakeHappyAgentDaemonCreate();
+    await daemon.client.saveUserSetting("happy-desktop.model.access", { value: "read_only" });
+    const device = deviceOpen(daemon);
+    await vi.waitFor(() => expect(device.read()).toBeDefined());
+    expect(device.read()?.defaultPermissionMode).toBe("auto");
+
+    await daemon.client.saveUserSetting("happy-desktop.model.access", { value: "full_access" });
+    await vi.waitFor(() => expect(device.read()?.defaultPermissionMode).toBe("full_access"));
+
+    await daemon.client.saveUserSetting("happy-desktop.model.access", {
+        value: "workspace_write",
+    });
+    await vi.waitFor(() => expect(device.read()?.defaultPermissionMode).toBe("auto"));
+});

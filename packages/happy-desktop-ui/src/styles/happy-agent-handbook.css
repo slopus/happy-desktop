@@ -23,10 +23,6 @@
     font-synthesis: none;
 }
 
-.happy-handbook__header {
-    padding-inline: var(--happy-content-inline);
-}
-
 .happy-handbook__banner {
     flex: none;
     padding: 0 16px 8px;
@@ -36,7 +32,6 @@
     display: flex;
     flex: 1 1 auto;
     min-height: 0;
-    border-top: 1px solid var(--divider);
 }
 
 /* ---- Home -------------------------------------------------------------- */
@@ -54,19 +49,19 @@
 }
 
 /*
- * The categories are a two-dimensional grid, so the home keeps a wider column
- * of its own than the reading measure: three tiles across at the design
- * window, two or one as the lane narrows. The search spans the same column.
+ * The categories are a grid on the same column as an open page: three tiles
+ * across at the design window, two or one as the lane narrows. The search
+ * spans the same column.
  */
 .happy-handbook-home {
     display: flex;
     flex-direction: column;
     gap: 16px;
-    align-self: center;
     box-sizing: border-box;
     width: 100%;
-    max-width: 1120px;
-    padding: 16px var(--happy-content-gutter) 32px;
+    /* The column the header and an open page stand on, so the home and a page
+       share one leading and one trailing edge. */
+    padding: 16px max(var(--happy-content-inline), var(--happy-editor-inset-inline)) 32px;
 }
 
 .happy-handbook-home__search-row {
@@ -313,29 +308,9 @@
     visibility: hidden;
 }
 
-.happy-handbook-editor__private {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    height: 20px;
-    padding-inline: 8px;
-    border-radius: 10px;
-    background: var(--surface-high);
-    color: var(--text-secondary);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 16px;
-}
-
 .happy-handbook-result__lock,
 .happy-handbook-breadcrumb__lock {
     color: var(--text-secondary);
-}
-
-.happy-handbook-editor__creator {
-    color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 16px;
 }
 
 .happy-handbook-tree__star,
@@ -351,8 +326,7 @@
     font-size: 12px;
 }
 
-.happy-handbook-tree__dot,
-.happy-handbook-editor__dot {
+.happy-handbook-tree__dot {
     flex: none;
     width: 8px;
     height: 8px;
@@ -624,7 +598,7 @@
 /* ---- Editor ------------------------------------------------------------ */
 
 .happy-handbook-editor {
-    --happy-handbook-column-inset: 64px;
+    --happy-handbook-column-inset: var(--happy-editor-inset-inline);
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
@@ -666,21 +640,62 @@
     padding: 24px var(--happy-handbook-column-inset) 0;
 }
 
-.happy-handbook-editor__heading {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
+/* Without a notice to show, the page opens on its title. */
+.happy-handbook-editor__header:empty {
+    display: none;
 }
 
-.happy-handbook-editor__actions {
+/* What agents read about the page, above what they follow, in Diff and Plain alike. */
+.happy-handbook-editor__settings {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 12px;
+    align-self: center;
+    box-sizing: border-box;
+    /* The rule spans the text, not the column's gutters. */
+    width: calc(100% - 2 * var(--happy-handbook-column-inset));
+    max-width: calc(var(--happy-document-measure) - 2 * var(--happy-document-inset-inline));
+    padding: 24px 0;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-handbook-editor__field-label {
+    margin-bottom: -8px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+/* The menu's glyph, not its hover box, ends on the column's right edge. */
+.happy-handbook-editor__more {
+    margin-inline-end: -6px;
+}
+
+/* Whose edits are unapplied, beside the Apply that publishes them. */
+.happy-handbook-editor__pending {
     display: flex;
     flex: none;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
 }
 
-.happy-handbook-editor__title,
+/* The draft's change, read where the text is written. */
+.happy-handbook-editor__diff {
+    display: flex;
+    flex-direction: column;
+    align-self: center;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(
+        var(--happy-document-measure) + 2 *
+            (var(--happy-handbook-column-inset) - var(--happy-document-inset-inline))
+    );
+    /* Its title stands where the editor's does, so Diff ⇄ Plain moves nothing. */
+    padding: 40px var(--happy-handbook-column-inset) 48px;
+}
+
 .happy-handbook-editor__description {
     flex: 1 1 auto;
     box-sizing: border-box;
@@ -696,13 +711,6 @@
     font-family: var(--happy-font-ui);
 }
 
-.happy-handbook-editor__title {
-    height: 32px;
-    font-size: 24px;
-    font-weight: 600;
-    line-height: 32px;
-}
-
 .happy-handbook-editor__description {
     height: 20px;
     color: var(--text-secondary);
@@ -710,31 +718,9 @@
     line-height: 20px;
 }
 
-.happy-handbook-editor__title::placeholder,
 .happy-handbook-editor__description::placeholder {
     color: var(--text-secondary);
     opacity: 0.6;
-}
-
-.happy-handbook-editor__meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    min-height: 20px;
-}
-
-.happy-handbook-editor__state {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 18px;
-}
-
-.happy-handbook-editor__state[data-pending="true"] {
-    color: var(--text);
 }
 
 .happy-handbook-editor__reading {
@@ -745,18 +731,20 @@
     padding-inline: var(--happy-handbook-column-inset);
 }
 
-.happy-handbook-editor__footer {
-    display: flex;
+/* Whether the draft reached the server and when it changed, beside `…`. */
+.happy-handbook-editor__edited {
     flex: none;
-    align-items: center;
-    justify-content: flex-end;
-    box-sizing: border-box;
-    height: 32px;
-    padding: 0 16px;
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 16px;
     white-space: nowrap;
+}
+
+/* In a narrow header it steps aside so the page's title keeps its room. */
+@container happy-agent-settings-header (max-width: 639px) {
+    .happy-handbook-editor__edited {
+        display: none;
+    }
 }
 
 /* ---- History ----------------------------------------------------------- */

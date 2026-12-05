@@ -19,9 +19,10 @@ import type { HappyAgentActivity, WelcomeStore } from "happy-desktop-state";
 import { desktopAnalyticsCreate, setupDownloadFailureOf, setupFailureOf } from "./desktopAnalytics";
 
 /** An event as it would leave the window. */
+const INSTALL_ID = "0190e0d4-0000-4000-8000-000000000002";
 const envelopeOf = (event: string, properties: Readonly<Record<string, unknown>>) =>
     analyticsEnvelope(event, properties, {
-        distinctId: "install",
+        distinctId: INSTALL_ID,
         insertId: "0190e0d4-0000-7000-8000-000000000000",
         timestamp: "2026-01-01T00:00:00.000Z",
     });
@@ -277,7 +278,7 @@ it("falls back to the stage when an older shell sends no failure code", () => {
     ).toBe("start_failed");
 });
 
-it("sends app_opened once, as soon as the Happy Agent's version is known", () => {
+it("sends app_opened once, as soon as the Happy Agent's version and instance are known", () => {
     vi.useFakeTimers();
     const client = clientCreate();
     const directory = directoryCreate([{ id: "local", status: "connecting", bots: [] }]);
@@ -290,14 +291,22 @@ it("sends app_opened once, as soon as the Happy Agent's version is known", () =>
     expect(client.captured).toEqual([]);
 
     directory.set([{ id: "local", status: "connected", version: "1.4.0", bots: [] }]);
-    directory.set([{ id: "local", status: "connected", version: "1.4.1", bots: [] }]);
+    expect(client.captured).toEqual([]);
+    const instanceId = "h7j3k9m2n5p8q1r4s6t0v3w5";
+    directory.set([{ id: "local", status: "connected", version: "1.4.0", instanceId, bots: [] }]);
+    directory.set([{ id: "local", status: "connected", version: "1.4.1", instanceId, bots: [] }]);
     vi.advanceTimersByTime(20_000);
     window.dispatchEvent(new Event("pagehide"));
 
     expect(client.captured).toHaveLength(1);
     expect(client.captured[0]).toMatchObject({
         event: "app_opened",
-        properties: { app_version: "0.0.0", happy_agent_version: "1.4.0" },
+        properties: {
+            app_version: "0.0.0",
+            happy_agent_version: "1.4.0",
+            happy_identity: "5557bc1b55d86ecf107cc178cc656c3d",
+            connection_hash: "ae1a514e954a010911c973b46fc98173",
+        },
     });
     analytics.dispose();
 });
@@ -383,7 +392,22 @@ it("keeps a DO_NOT_TRACK run silent from its first event, and leaves the Setting
 });
 
 it("drops every property the catalog does not name", () => {
+    const common = {
+        client: "desktop",
+        device_class: "desktop",
+        app_version: "1.2.3",
+        flavor: "standard",
+        os: "mac",
+        agent_os: null,
+        agent_location: null,
+        happy_agent_version: null,
+        happy_identity: null,
+        account_kind: "none",
+        connection_hash: null,
+        member_role: null,
+    };
     const sent = envelopeOf("app_opened", {
+        ...common,
         token: "phc_test",
         distinct_id: "someone-else",
         is_cold_start: true,
@@ -402,10 +426,12 @@ it("drops every property the catalog does not name", () => {
     });
 
     expect(sent?.properties).toEqual({
+        ...common,
+        happy_identity: INSTALL_ID,
         is_cold_start: true,
         os_version: "15.6",
         arch: "arm64",
-        distinct_id: "install",
+        distinct_id: INSTALL_ID,
         $insert_id: "0190e0d4-0000-7000-8000-000000000000",
         $lib: "happy-desktop",
         $process_person_profile: false,
@@ -539,11 +565,13 @@ it("never sends free text, whatever the machine says about its failures", () => 
     ];
     for (const captured of client.captured) {
         const sent = envelopeOf(captured.event, captured.properties);
+        expect(sent, captured.event).toBeDefined();
         const serialized = JSON.stringify(sent);
         for (const secret of PRIVATE) expect(serialized).not.toContain(secret);
         expect(serialized).not.toContain("alice");
         for (const [name, value] of Object.entries(sent?.properties ?? {})) {
-            if (ANALYTICS_ENVELOPE_PROPERTY_NAMES.has(name)) continue;
+            // The install's own random ID, or an account hash.
+            if (ANALYTICS_ENVELOPE_PROPERTY_NAMES.has(name) || name === "happy_identity") continue;
             if (value === null || typeof value === "boolean" || typeof value === "number") continue;
             expect(typeof value, `${captured.event}.${name}`).toBe("string");
             expect(
@@ -847,5 +875,177 @@ it("reports which installs only a refreshed PATH found, as the person continues"
         ["custom", "not_signed_in", false],
     ]);
     unsubscribe();
+    analytics.dispose();
+});
+
+it("attributes each event to the account it happened in, else the one on screen, else none", async () => {
+    vi.useFakeTimers();
+    const SERVER = "k3x9q2m7p0a4b8c1d5e6f7g2";
+    const USER = "m4p8q2r6s0t3v7w1x5y9z2a4";
+    const AGENT = "h7j3k9m2n5p8q1r4s6t0v3w5";
+    const client = clientCreate();
+    const entry = (extra: Partial<HappyAgentDirectoryEntry>) =>
+        ({ status: "connected", bots: [], ...extra }) as HappyAgentDirectoryEntry;
+    const listeners = new Set<() => void>();
+    let snapshot: HappyAgentDirectorySnapshot = {
+        activeHappyAgentId: "cloud-acme",
+        happyAgents: [
+            entry({ id: "local", instanceId: AGENT }),
+            entry({ id: "cloud-acme", happyCloud: true, instanceId: SERVER }),
+            entry({ id: "paired", authentication: "bearer", instanceId: "not-an-instance" }),
+            entry({ id: "team", authentication: "workos", instanceId: SERVER }),
+            // Kept from before the roster described it.
+            entry({ id: "unlisted" }),
+        ],
+    };
+    const publish = (next: HappyAgentDirectorySnapshot) => {
+        snapshot = next;
+        for (const listener of listeners) listener();
+    };
+    const directory = {
+        ...directoryCreate(),
+        get: () => snapshot,
+        subscribe(listener: () => void) {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+    };
+    let acknowledged = true;
+    const analytics = desktopAnalyticsCreate({
+        development: false,
+        happyAgents: directory,
+        client,
+        welcome: { get: () => ({ welcomeAcknowledged: acknowledged }) } as WelcomeStore,
+    });
+    analytics.cloudObserve("cloud-acme").viewerSource(async () => ({ userId: USER, owner: true }));
+    await vi.advanceTimersByTimeAsync(0);
+
+    const sent: HappyAgentActivity = {
+        kind: "messageSent",
+        target: "session",
+        botSystemKey: null,
+        taskDepth: 0,
+        source: "chat",
+        model: {},
+        hasAttachment: false,
+        steering: false,
+    };
+    for (const id of ["cloud-acme", "local", "paired", "team", "unlisted", "gone"])
+        analytics.activity(id, sent);
+    // The Happy Cloud account's sign-in and a failed create belong to no server.
+    analytics.cloudConnectReport({ kind: "signInCompleted", surface: "add_account" });
+    analytics.cloudConnectReport({
+        kind: "serverCreated",
+        result: { ok: false, code: "unreachable" },
+        durationMs: 2_000,
+    });
+    // The welcome shows before any account is on screen.
+    acknowledged = false;
+    analytics.wayChosen("happy_cloud");
+    acknowledged = true;
+
+    const identity = ({ properties }: Captured) => ({
+        happy_identity: properties.happy_identity,
+        account_kind: properties.account_kind,
+        connection_hash: properties.connection_hash,
+        member_role: properties.member_role,
+    });
+    const cloud = {
+        happy_identity: "d57d4ddd717264c9f15936f7363c2967",
+        account_kind: "happy_cloud",
+        connection_hash: "b80a0513e78e12adeb67c08224c895fd",
+        member_role: "owner",
+    };
+    const install = (account_kind: string) => ({
+        happy_identity: null,
+        account_kind,
+        connection_hash: null,
+        member_role: null,
+    });
+    expect(client.captured.map(identity)).toEqual([
+        cloud,
+        {
+            happy_identity: "5557bc1b55d86ecf107cc178cc656c3d",
+            account_kind: "my_computer",
+            connection_hash: "ae1a514e954a010911c973b46fc98173",
+            member_role: null,
+        },
+        // A paired agent whose instance is not an id is unknown, not hashed.
+        install("my_computer"),
+        // A team server is never hashed, though its instance is known.
+        install("team_server"),
+        install("none"),
+        install("none"),
+        install("happy_cloud"),
+        install("happy_cloud"),
+        install("none"),
+    ]);
+    expect(client.captured[6]!.properties).not.toHaveProperty("is_new_account");
+    client.captured.length = 0;
+
+    // A server made is the new connection's once its server ID is read.
+    analytics.cloudConnectReport({
+        kind: "serverCreated",
+        result: { ok: true, connectionId: "cloud-new" },
+        durationMs: 2_000,
+    });
+    // A server joined whose ID never comes goes with no server.
+    analytics.cloudInviteReport({ kind: "joined", connectionId: "cloud-slow" });
+    expect(client.captured).toEqual([]);
+    publish({
+        ...snapshot,
+        happyAgents: [
+            ...snapshot.happyAgents,
+            entry({ id: "cloud-new", happyCloud: true }),
+            entry({ id: "cloud-slow", happyCloud: true }),
+        ],
+    });
+    expect(client.captured).toEqual([]);
+    publish({
+        ...snapshot,
+        happyAgents: snapshot.happyAgents.map((item) =>
+            item.id === "cloud-new" ? { ...item, instanceId: SERVER } : item,
+        ),
+    });
+    expect(client.captured.map(({ event }) => event)).toEqual(["cloud_server_created"]);
+    expect(identity(client.captured[0]!)).toEqual({
+        happy_identity: null,
+        account_kind: "happy_cloud",
+        connection_hash: "b80a0513e78e12adeb67c08224c895fd",
+        member_role: null,
+    });
+    vi.advanceTimersByTime(10_001);
+    expect(client.captured.map(({ event }) => event)).toEqual([
+        "cloud_server_created",
+        "cloud_server_joined",
+    ]);
+    expect(identity(client.captured[1]!)).toEqual(install("happy_cloud"));
+    client.captured.length = 0;
+
+    // The rail: said once the account picked is open, and it is the event's account.
+    analytics.accountSelected("team");
+    expect(client.captured).toEqual([]);
+    publish({ ...snapshot, activeHappyAgentId: "team" });
+    publish({ ...snapshot });
+    // Picking the open account, or one that never opens, says nothing.
+    analytics.accountSelected("team");
+    analytics.accountSelected("local");
+    vi.advanceTimersByTime(10_001);
+    publish({ ...snapshot, activeHappyAgentId: "local" });
+    expect(client.captured).toHaveLength(1);
+    expect(client.captured[0]).toMatchObject({
+        event: "account_switched",
+        properties: { from_kind: "happy_cloud", to_kind: "team_server" },
+    });
+    expect(identity(client.captured[0]!)).toEqual(install("team_server"));
+    // The install's own ID goes in as the event leaves.
+    const installId = "0190e0d4-0000-4000-8000-000000000001";
+    expect(
+        analyticsEnvelope("account_switched", client.captured[0]!.properties, {
+            distinctId: installId,
+            insertId: "0190e0d4-0000-7000-8000-000000000000",
+            timestamp: "2026-01-01T00:00:00.000Z",
+        })?.properties,
+    ).toMatchObject({ happy_identity: installId, account_kind: "team_server" });
     analytics.dispose();
 });

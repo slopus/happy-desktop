@@ -1,0 +1,70 @@
+/*
+ * FindBar — the browser's find-in-page bar, floating at the top-right of the
+ * workspace it searches, below its tab band, so it never covers the panel. The menus' raised surface (hairline, 10px
+ * corners, soft shadow), 36px tall on the 4px grid: a 28px field, the count,
+ * and three 28px ghost buttons.
+ */
+
+.happy-find-bar,
+.happy-find-bar * {
+    box-sizing: border-box;
+}
+
+.happy-find-bar {
+    position: absolute;
+    z-index: var(--happy-z-overlay);
+    top: calc(var(--happy-integrated-band-height, 40px) + 8px);
+    right: 16px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 36px;
+    padding: 0 4px;
+    border: 1px solid var(--modal-border);
+    border-radius: var(--happy-radius-md);
+    background: var(--surface);
+    box-shadow: 0 2px 8px var(--shadow-color);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-find-bar__input {
+    width: 200px;
+    height: 28px;
+    padding: 0 8px;
+    border: none;
+    border-radius: var(--happy-radius-sm);
+    outline: none;
+    background: var(--input-background);
+    color: var(--input-text);
+    font: inherit;
+    font-size: 13px;
+    line-height: 28px;
+}
+
+.happy-find-bar__input::placeholder {
+    color: var(--input-placeholder);
+}
+
+.happy-find-bar__count {
+    min-width: 40px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 16px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.happy-find-bar__count[data-empty] {
+    color: var(--text-destructive);
+}
+
+::highlight(happy-find) {
+    background-color: var(--find-match);
+}
+
+::highlight(happy-find-current) {
+    background-color: var(--find-match-current);
+}

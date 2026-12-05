@@ -7,8 +7,29 @@
    sits on the same grouped ground as the body, so the band and the groups
    below it read as one page. */
 .happy-agent-settings__header {
-    padding-inline: var(--happy-content-inline);
+    container: happy-agent-settings-header / inline-size;
+    padding-inline: var(--happy-content-inline-start) var(--happy-content-inline-end);
     background: var(--groupped-background);
+}
+
+/* A document editor's text stands on the content column, but never nearer a
+   narrow lane's edge than the room its block handles take; the header's
+   title and controls stand where the text does. */
+.happy-agent-settings__header[data-inline="editor"] {
+    padding-inline: max(var(--happy-content-inline-start), var(--happy-editor-inset-inline))
+        calc(
+            max(var(--happy-content-inline-start), var(--happy-editor-inset-inline)) +
+                var(--happy-scrollbar-track)
+        );
+}
+
+/* The category's controls. Nothing in the band wraps: the heading
+   before them gives way first. */
+.happy-agent-settings__trailing {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
 }
 
 /* The band is one 20px line. A header never truncates, so when the column is
@@ -64,6 +85,73 @@
 .happy-agent-settings__back:focus-visible {
     outline: 2px solid var(--surface-selected);
     outline-offset: -2px;
+}
+
+/* A page inside the category: `Category › title`. The category's name stands
+   where the title stands on the category's home; the page's title after it is
+   the reader's own and ends in an ellipsis rather than pushing the controls. */
+.happy-agent-settings__heading[data-crumb] {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+}
+
+/* The tile keeps the 8px it has before the category's name on the home. */
+.happy-agent-settings__heading[data-crumb] > .happy-agent-settings__heading-tile {
+    align-self: center;
+    margin-inline-end: 2px;
+}
+
+.happy-agent-settings__crumb-step {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.happy-agent-settings__crumb {
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+    cursor: pointer;
+    appearance: none;
+}
+
+/* Underlined under the pointer, so it reads as the way back to the home. */
+.happy-agent-settings__crumb:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.happy-agent-settings__crumb:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid var(--surface-selected);
+    outline-offset: 2px;
+}
+
+.happy-agent-settings__crumb-separator {
+    flex: none;
+    color: var(--text-secondary);
+}
+
+.happy-agent-settings__heading[data-crumb] .happy-agent-settings__heading-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .happy-agent-settings__heading-title {
@@ -1180,11 +1268,11 @@ button.happy-agent-members__row:focus-visible {
 .happy-agent-ai-providers {
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 16px;
 }
 
 /* Every pool at the page's head, two to a line in one card, as the
-   providers' cards below: each a 40px dial with its provider and one
+   providers' list below: each a 40px dial with its provider and one
    sentence, clear of the card's edges. */
 .happy-agent-ai-providers__pools {
     box-sizing: border-box;
@@ -1210,14 +1298,84 @@ button.happy-agent-members__row:focus-visible {
     gap: 12px;
 }
 
-.happy-agent-ai-provider-dialogs__text {
+.happy-agent-ai-provider-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.happy-agent-ai-provider-sheet__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 28px;
+}
+
+.happy-agent-ai-provider-sheet__meta,
+.happy-agent-ai-provider-sheet__note {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-ai-provider-sheet__note {
+    padding-block: 12px;
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-agent-ai-provider-sheet__text {
     color: var(--text);
     font-size: 13px;
     line-height: 18px;
 }
 
-/* An action's dialog over the page: its note or fields, stacked. */
-.happy-agent-ai-provider-dialogs__dialog {
+.happy-agent-ai-provider-sheet__credentials {
+    display: flex;
+    flex-direction: column;
+}
+
+/* A token owns its hairline: its line of status, what it has used, and its
+   actions under it. */
+.happy-agent-ai-provider-sheet__credential {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-block: 10px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-agent-ai-provider-sheet__credential-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 36px;
+    color: var(--text-secondary);
+}
+
+/* A subscription's windows start under the token's name, past its lock. */
+.happy-agent-ai-provider-sheet__credential-usage {
+    display: flex;
+    flex-direction: column;
+    padding-block: 2px 4px;
+    padding-inline-start: 26px;
+}
+
+/* The actions start under the token's name; a ghost button's own 8px of
+   padding is taken back so its words line up with the name. */
+.happy-agent-ai-provider-sheet__credential-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    padding-inline-start: 18px;
+}
+
+/* An action's dialog over the sheet: its note or fields, stacked. */
+.happy-agent-ai-provider-sheet__dialog {
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -2424,10 +2582,4 @@ button.happy-agent-members__row:focus-visible {
 .happy-agent-settings__page[data-pane="categories"] > .happy-sidebar {
     flex: 1 1 auto;
     width: 100%;
-}
-
-.happy-agent-provider-connect__copy {
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 18px;
 }

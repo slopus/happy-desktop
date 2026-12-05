@@ -286,39 +286,40 @@ export function happyAgentOnboardingSummaryRead(onboarding: unknown): {
 }
 
 /**
- * The conversation a finished setup opens: the Chief of Staff's, whose
- * greeting is sent once, or the reader's own Joy.
+ * The conversation a finished setup opens: the reader's own Chief of Staff,
+ * whose welcome is sent once. A reader the server sends home opens none.
  */
 export interface HappyAgentOnboardingLanding {
-    readonly bot: "chief" | "joy";
     readonly agentId: string;
 }
 
-/** Older gated servers acknowledged completion without naming a conversation. */
-export function happyAgentOnboardingLegacyBot(
-    onboarding: unknown,
-    permissions: unknown,
-): HappyAgentOnboardingLanding["bot"] {
-    const chief = recordOf(recordOf(recordOf(onboarding)?.steps)?.chiefOfStaff);
-    return recordOf(permissions)?.owner === true && chief?.canTalk === true ? "chief" : "joy";
+/** What `POST /v0/onboarding/complete` answered. */
+export interface HappyAgentOnboardingCompletion {
+    /**
+     * This call finished the reader's onboarding: the only one that opens its
+     * landing. `undefined` from a server that predates the field.
+     */
+    readonly first: boolean | undefined;
+    readonly landing?: HappyAgentOnboardingLanding;
 }
 
 /**
  * The completion response chooses the conversation, not the reader's current
- * role. The SDK's response type predates these fields.
+ * role: `landOn: "chief"` names one, `landOn: "home"` none. It also says
+ * whether it is the one that finished onboarding. The SDK's response type
+ * predates these fields.
  */
-export function happyAgentOnboardingLanding(
-    answer: unknown,
-): HappyAgentOnboardingLanding | undefined {
+export function happyAgentOnboardingCompletion(answer: unknown): HappyAgentOnboardingCompletion {
     const body = recordOf(answer);
+    const first = typeof body?.firstCompletion === "boolean" ? body.firstCompletion : undefined;
     if (
         body?.completed !== true ||
-        (body.landOn !== "chief" && body.landOn !== "joy") ||
+        body.landOn !== "chief" ||
         typeof body.landingAgentId !== "string" ||
         body.landingAgentId === ""
     )
-        return undefined;
-    return { bot: body.landOn, agentId: body.landingAgentId };
+        return { first };
+    return { first, landing: { agentId: body.landingAgentId } };
 }
 
 /**
@@ -340,18 +341,6 @@ export function happyAgentOnboardingGateStop(gate: HappyAgentOnboardingGate): bo
  */
 export function happyAgentOnboardingGateShown(gate: HappyAgentOnboardingGate): boolean {
     return happyAgentOnboardingGateStop(gate) && (gate.blocking || gate.status === "open");
-}
-
-/**
- * Whether the flow stops on this gate for the reader walking it, though it
- * may be done: their profile, which a server can already hold from another of
- * their devices, leads every walk of the flow, prefilled, so they see how the
- * team will see them before going on. Every other gate as
- * `happyAgentOnboardingGateShown`.
- */
-function happyAgentOnboardingGateWalked(gate: HappyAgentOnboardingGate): boolean {
-    if (gate.kind === "profile") return happyAgentOnboardingGateStop(gate);
-    return happyAgentOnboardingGateShown(gate);
 }
 
 /** What the reader can do about the gate on screen. */
@@ -392,12 +381,6 @@ export interface HappyAgentOnboardingFlow {
     readonly blocked: boolean;
     /** How many steps still ask something of the reader. */
     readonly remaining: number;
-    /**
-     * The reader left setup to finish later, on this run of the app (`now`) or
-     * an earlier one. Steps are still left: what shows in their place is the
-     * caller's, by `blocked`. Absent while they are in setup.
-     */
-    readonly away?: "now" | "earlier";
     readonly stance?: HappyAgentOnboardingGateStance;
     /** The owners' names, for a reader waiting on one of them. */
     readonly owners: readonly string[];
@@ -430,8 +413,6 @@ export function happyAgentOnboardingFlowDerive(input: {
     readonly owners?: readonly string[];
     readonly pinned: string | undefined;
     readonly passed: ReadonlySet<string>;
-    /** The reader left setup for later, and when. */
-    readonly away?: "now" | "earlier";
     readonly pending?: string;
     readonly error?: { readonly gate: string; readonly message: string };
 }): HappyAgentOnboardingFlow {
@@ -445,7 +426,7 @@ export function happyAgentOnboardingFlowDerive(input: {
         (input.finished === true
             ? blocker
             : (gates.find(
-                  (gate) => happyAgentOnboardingGateWalked(gate) && !input.passed.has(gate.id),
+                  (gate) => happyAgentOnboardingGateShown(gate) && !input.passed.has(gate.id),
               ) ??
               // A gate that blocks is shown whether or not it was passed: the server
               // decides, and passing it here was only this client's guess.
@@ -469,7 +450,6 @@ export function happyAgentOnboardingFlowDerive(input: {
               }
             : { continuable: false }),
         ...(previous === undefined ? {} : { previous }),
-        ...(input.away && current ? { away: input.away } : {}),
         ...(input.pending === undefined ? {} : { pending: input.pending }),
         ...(input.error && input.error.gate === current?.id ? { error: input.error.message } : {}),
     };

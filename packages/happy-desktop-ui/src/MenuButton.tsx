@@ -37,6 +37,11 @@ export interface MenuButtonProps {
      */
     readonly overlay?: boolean;
     readonly disabled?: boolean;
+    /**
+     * Something the menu opened is on screen, such as a History panel: the
+     * trigger stays drawn as selected until it is closed again.
+     */
+    readonly selected?: boolean;
     /** Caps a long menu to a scrollable viewport while keeping its trigger fixed. */
     readonly menuMaxHeight?: number;
     /** Fixed heading above the menu's scrollable rows. */
@@ -294,7 +299,8 @@ export function MenuButton(props: MenuButtonProps) {
                     }
                 }}
                 size={props.size ?? "small"}
-                variant={props.variant ?? "ghost"}
+                variant={props.selected ? "secondary" : (props.variant ?? "ghost")}
+                {...(props.selected ? { "aria-pressed": true } : {})}
             >
                 {props.iconSize === undefined ? null : (
                     <Icon name={props.icon} size={props.iconSize} />

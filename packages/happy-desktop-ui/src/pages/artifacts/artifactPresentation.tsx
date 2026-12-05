@@ -4,6 +4,7 @@ import type {
     HappyAgentArtifactSourceKind,
     HappyAgentArtifactType,
 } from "happy-desktop-state";
+import type { AvatarProps } from "../../Avatar";
 import { Icon } from "../../Icon";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
 
@@ -18,9 +19,17 @@ export interface HappyAgentArtifactLabels {
     readonly source: (source: HappyAgentArtifactSource | null) => string;
     /** Who made a change. */
     readonly author: (author: HappyAgentArtifactAuthor) => string;
+    /** How that author is pictured: their photo, their bot's, or their placeholder. */
+    readonly face: (author: HappyAgentArtifactAuthor) => HappyAgentArtifactFace;
     /** When something happened, as the window writes a moment. */
     readonly time: (at: number) => string;
 }
+
+/** What an author's avatar is drawn from. */
+export type HappyAgentArtifactFace = Pick<
+    AvatarProps,
+    "grayscale" | "imageUrl" | "initials" | "placeholderSeed" | "type"
+>;
 
 /** One place the catalog can be narrowed to: every place of a kind, or one of them. */
 export interface HappyAgentArtifactSourceChoice {

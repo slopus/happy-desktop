@@ -1,6 +1,6 @@
 import type { ConfigurationBlock } from "@slopus/happy-agent-client";
 import type { HappyAgentModel, HappyAgentModelProvider } from "./happyAgentTypes.js";
-import { happyAgentPermissionLabel } from "./happyAgentSupport.js";
+import { happyAgentPermissionLabel, happyAgentPermissionModeRead } from "./happyAgentSupport.js";
 
 const EFFORT_LABELS: Readonly<Record<string, string>> = {
     none: "None",
@@ -72,10 +72,13 @@ export function happyAgentConfigurationChanges(
             field: "effort",
             text: `Effort ${EFFORT_LABELS[before.effort] ?? before.effort} → ${EFFORT_LABELS[after.effort] ?? after.effort}`,
         });
-    if (before.permissionMode !== after.permissionMode)
+    // Retired modes read as Auto, so a change to or from one may state nothing.
+    const accessBefore = happyAgentPermissionModeRead(before.permissionMode);
+    const accessAfter = happyAgentPermissionModeRead(after.permissionMode);
+    if (accessBefore !== accessAfter)
         changes.push({
             field: "permissions",
-            text: `Permissions ${happyAgentPermissionLabel(before.permissionMode)} → ${happyAgentPermissionLabel(after.permissionMode)}`,
+            text: `Permissions ${happyAgentPermissionLabel(accessBefore)} → ${happyAgentPermissionLabel(accessAfter)}`,
         });
     if (before.serviceTier !== after.serviceTier)
         changes.push({

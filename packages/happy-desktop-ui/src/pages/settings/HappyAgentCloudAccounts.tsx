@@ -153,7 +153,7 @@ export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
                 ) : null}
             </Box>
             <Box className="happy-agent-cloud-accounts__card">
-                {pool ? <PoolTotal pool={pool} /> : null}
+                {pool ? <HappyAgentCloudPoolTotal pool={pool} /> : null}
                 <Box
                     className="happy-agent-cloud-accounts__list"
                     data-happy-desktop-ui="happy-agent-cloud-accounts-list"
@@ -206,7 +206,7 @@ export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
 }
 
 /** The pool's total on its dial, and each window's share beside it. */
-function PoolTotal(props: { readonly pool: HappyAgentCloudPool }) {
+export function HappyAgentCloudPoolTotal(props: { readonly pool: HappyAgentCloudPool }) {
     const { pool } = props;
     return (
         <Box
@@ -221,7 +221,7 @@ function PoolTotal(props: { readonly pool: HappyAgentCloudPool }) {
                         {`Mean of ${String(pool.accounts)} accounts`}
                     </span>
                 </span>
-                <WindowBars windows={pool.windows} />
+                <HappyAgentCloudWindowBars windows={pool.windows} />
             </Box>
         </Box>
     );
@@ -231,7 +231,7 @@ function PoolTotal(props: { readonly pool: HappyAgentCloudPool }) {
  * Each window on its own line: its name, its share on a bar and in numbers,
  * and, for an account's, when it resets.
  */
-function WindowBars(props: {
+export function HappyAgentCloudWindowBars(props: {
     readonly windows: readonly (HappyAgentCloudPoolWindow & {
         readonly resetsAt?: number | null;
     })[];
@@ -351,7 +351,7 @@ function AccountDetail(props: {
                 </span>
             ) : null}
             {account.windows.length > 0 ? (
-                <WindowBars now={now} windows={account.windows} zone={zone} />
+                <HappyAgentCloudWindowBars now={now} windows={account.windows} zone={zone} />
             ) : (
                 <span className="happy-agent-cloud-account__note">
                     It reports no plan windows, so it is not counted in the pool.

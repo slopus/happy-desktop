@@ -43,7 +43,7 @@ const menusListed: Omit<HappyAgentMenusSnapshot, "currentOption"> = {
     ],
     permissionModeOptions: [
         { mode: "auto", label: "Auto", current: true },
-        { mode: "read_only", label: "Read only", current: false },
+        { mode: "full_access", label: "Full access", current: false },
     ],
     serviceTierOptions: [
         { tier: null, label: "Standard", current: true },

@@ -18,6 +18,7 @@ import type {
     Project,
     Question,
     Run,
+    ServiceNotice,
     SlashCommand,
     Task,
     TaskMembership,
@@ -43,6 +44,7 @@ import type {
     ProjectGroup,
     SessionState,
     SessionUsage,
+    SystemNoticeElement,
     TaskGroup,
     TaskOwner,
     ToolPresentation,
@@ -52,7 +54,7 @@ import type {
 } from "./types.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import { clusterBotFields } from "./clusterBot.js";
-import { deepEqual } from "../happyAgent/happyAgentSupport.js";
+import { deepEqual, happyAgentPermissionModeRead } from "../happyAgent/happyAgentSupport.js";
 import { sortedPatch } from "../utils/sortedPatch.js";
 
 export interface TranscriptMessage {
@@ -115,12 +117,21 @@ export function defaultMode(config: DaemonConfig): MessageMode {
     const mode: MessageMode = {
         effort: config.defaults.effort,
         modelId: config.defaults.modelId,
-        permissionMode: config.defaults.permissionMode,
+        permissionMode: happyAgentPermissionModeRead(config.defaults.permissionMode),
         providerId: config.defaults.providerId,
         serviceTier: null,
     };
     defaultModes.set(config, mode);
     return mode;
+}
+
+/**
+ * A mode as this client keeps and sends it. An older daemon may still report
+ * a retired access level; it reads as Auto, so it is never shown or sent back.
+ */
+function modeCurrent(mode: MessageMode): MessageMode {
+    const permissionMode = happyAgentPermissionModeRead(mode.permissionMode);
+    return mode.permissionMode === permissionMode ? mode : { ...mode, permissionMode };
 }
 
 /** Whether two modes select the same route; every catalog row is checked with it. */
@@ -155,11 +166,11 @@ export function modeOf(
         return {
             effort: draft.value.effort,
             modelId: draft.value.modelId,
-            permissionMode: draft.value.permissionMode,
+            permissionMode: happyAgentPermissionModeRead(draft.value.permissionMode),
             providerId: draft.value.providerId,
             serviceTier: draft.value.serviceTier,
         };
-    return stored ?? defaultMode(config);
+    return stored ? modeCurrent(stored) : defaultMode(config);
 }
 
 /**
@@ -1223,6 +1234,8 @@ export function projectTasks(
                           },
                       }),
                 owner: ownerOf(task),
+                // A host that predates owners leaving never says; its owners are all in.
+                ownerLeftAt: task.ownerLeftAt ?? null,
                 session: taskSessionUnread(
                     projectAgent(
                         task.agent,
@@ -1785,6 +1798,25 @@ function projectMessage(
     return elements;
 }
 
+/** A task's membership notice: someone left the task, or joined or rejoined it. */
+type MemberNotice = Extract<
+    NonNullable<SystemNoticeElement["structured"]>,
+    { kind: "member_left" | "member_joined" }
+>;
+
+/**
+ * The member a service notice says left the task or joined it, by its typed
+ * kind and the user it names. Any other notice, or one of these kinds without
+ * its user, is not a membership notice and keeps its ordinary service line.
+ */
+function memberNoticeOf(notice: ServiceNotice | undefined): MemberNotice | undefined {
+    if (notice?.kind !== "member_left" && notice?.kind !== "member_joined") return undefined;
+    if (notice.userId === undefined) return undefined;
+    return notice.kind === "member_left"
+        ? { kind: "member_left", userId: notice.userId }
+        : { kind: "member_joined", userId: notice.userId };
+}
+
 /** Everything a message says as one block of text, in the order it says it. */
 function messageText(message: Message): string {
     return message.content
@@ -1816,6 +1848,8 @@ function userMessageFiles(message: Message): readonly UserMessageFile[] {
 /**
  * The sender stamped on a message, placed relative to the agent reading it. A
  * message with no stamp was typed by the owner and has no sending agent at all.
+ * Its short text is the sender's `senderAgentTextShort`, or, from a server
+ * that does not send one, its one-line `senderAgentExplanation`.
  */
 function senderAgentOf(
     message: Message,
@@ -1823,10 +1857,11 @@ function senderAgentOf(
 ): Extract<ChatElement, { kind: "user_message" }>["senderAgent"] {
     const agentId = message.metadata.senderAgentId;
     if (agentId === undefined) return undefined;
-    const explanation = message.metadata.senderAgentExplanation;
+    const textShort =
+        message.metadata.senderAgentTextShort ?? message.metadata.senderAgentExplanation;
     return {
         agentId,
-        ...(explanation === undefined ? {} : { explanation }),
+        ...(textShort === undefined ? {} : { textShort }),
         relation: agentId === reader.agentId ? "self" : "other",
     };
 }
@@ -1905,9 +1940,9 @@ function messageElementsProject(
                     kind: "inbound_agent_message",
                     messageId: message.id,
                     agentId: senderAgent.agentId,
-                    ...(senderAgent.explanation === undefined
+                    ...(senderAgent.textShort === undefined
                         ? {}
-                        : { explanation: senderAgent.explanation }),
+                        : { textShort: senderAgent.textShort }),
                     text: messageText(message),
                 },
             ];
@@ -1923,6 +1958,7 @@ function messageElementsProject(
               message.error === undefined &&
               (message.notice?.kind === "greeting_starter" ||
                   (message.notice === undefined && greetingMarker));
+    const memberNotice = message.role === "service" ? memberNoticeOf(message.notice) : undefined;
     const elements: ChatElement[] = [];
     for (let index = 0; index < message.content.length; index += 1) {
         const block = message.content[index];
@@ -1951,6 +1987,19 @@ function messageElementsProject(
                     kind: "system_notice",
                     text: block.text,
                     structured: { kind: "owner_request" },
+                });
+            } else if (
+                message.role === "service" &&
+                memberNotice !== undefined &&
+                message.failure === undefined &&
+                message.error === undefined
+            ) {
+                elements.push({
+                    ...base,
+                    id,
+                    kind: "system_notice",
+                    text: block.text,
+                    structured: memberNotice,
                 });
             } else if (
                 message.role === "service" &&

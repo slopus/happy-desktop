@@ -1,7 +1,6 @@
 import type {
     HappyAgentModelPreferenceDocument,
     HappyAgentModelPreferencePersistence,
-    HappyAgentPermissionMode,
     HappyAgentServiceTier,
     HappyAgentSettingsDesktop,
     HappyAgentSettingsInitial,
@@ -9,7 +8,10 @@ import type {
     HappyAgentThinkingLevel,
     TitleShimmerPersistence,
 } from "happy-desktop-state";
-import { HAPPY_AGENT_DEFAULT_THINKING_LEVEL } from "happy-desktop-state";
+import {
+    HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
+    happyAgentPermissionModeRead,
+} from "happy-desktop-state";
 import type {
     DesktopAppearanceMode,
     DesktopConfig,
@@ -165,7 +167,7 @@ function settingsInitial(config: DesktopConfig): HappyAgentSettingsInitial {
     return {
         ...(config.defaultModel ? { defaultModelId: config.defaultModel.modelId } : {}),
         defaultEffort: effort,
-        defaultPermissionMode: permissionMode(config.defaultPermissionMode),
+        defaultPermissionMode: happyAgentPermissionModeRead(config.defaultPermissionMode),
         ...settingsDesktop(config),
     };
 }
@@ -196,7 +198,7 @@ function preferenceDocument(config: DesktopConfig): HappyAgentModelPreferenceDoc
         ...(config.lastPickedModel
             ? { lastPickedProviderId: config.lastPickedModel.providerId }
             : {}),
-        defaultPermissionMode: permissionMode(config.defaultPermissionMode),
+        defaultPermissionMode: happyAgentPermissionModeRead(config.defaultPermissionMode),
         preferences,
     };
 }
@@ -265,15 +267,4 @@ function configFromPreferenceDocument(
 
 function thinkingLevel(value: string | undefined): HappyAgentThinkingLevel | undefined {
     return value && THINKING_LEVELS.has(value) ? (value as HappyAgentThinkingLevel) : undefined;
-}
-
-function permissionMode(value: string | undefined): HappyAgentPermissionMode {
-    switch (value) {
-        case "workspace_write":
-        case "read_only":
-        case "full_access":
-            return value;
-        default:
-            return "auto";
-    }
 }

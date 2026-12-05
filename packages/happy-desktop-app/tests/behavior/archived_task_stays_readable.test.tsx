@@ -45,6 +45,7 @@ const task = (id: string, name: string, archived: boolean): HappyAgentTask => ({
     },
     subtasks: [],
     owner: null,
+    ownerLeftAt: null,
     path: `/Users/happy/Tasks/${id}`,
     displayPath: `~/Tasks/${id}`,
     createdAt: 1,

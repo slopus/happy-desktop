@@ -173,7 +173,8 @@ export interface DesktopHappyCloud {
     /**
      * Signs in to a server the account was seen to belong to, by its ID, with
      * tokens the accounts service issues; lists it as a connection of this
-     * app and answers its connection ID.
+     * app and answers its connection ID. It spends the account's pass: the
+     * next server needs a new sign-in.
      */
     serverConnect(serverId: string): Promise<DesktopServerSignInResult<string>>;
     /** A listed server's picture as a `data:` URL, or `undefined` when it can't be read. */

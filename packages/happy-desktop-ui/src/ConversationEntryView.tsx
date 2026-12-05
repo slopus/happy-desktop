@@ -191,6 +191,8 @@ export type ConversationEntryViewProps = {
 const NOTICE_ICON = { info: "dot", warning: "shield" } as const;
 /** A configuration notice records a setting the turn ran with being changed. */
 const CONFIGURATION_NOTICE_ICON = "settings" as const;
+/** A membership notice records someone leaving the task or joining it again. */
+const MEMBERSHIP_NOTICE_ICON = "users" as const;
 
 /**
  * Whether a turn has settled into something worth revealing. A running turn
@@ -507,11 +509,15 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     icon={
                         entry.variant === "configuration"
                             ? CONFIGURATION_NOTICE_ICON
-                            : NOTICE_ICON[entry.level]
+                            : entry.variant === "membership"
+                              ? MEMBERSHIP_NOTICE_ICON
+                              : NOTICE_ICON[entry.level]
                     }
                     style={props.activityAuthor ? undefined : props.style}
                     text={
-                        entry.variant === "configuration" || entry.variant === "ownerRequest"
+                        entry.variant === "configuration" ||
+                        entry.variant === "ownerRequest" ||
+                        entry.variant === "membership"
                             ? entry.text
                             : SYSTEM_NOTIFICATION_LABEL
                     }

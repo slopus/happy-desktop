@@ -192,6 +192,7 @@ const inline: HappyAgentInlineArtifactsSnapshot = new Map([
 const labels: HappyAgentArtifactLabels = {
     source: () => "Trip planning",
     author: () => "Happy",
+    face: () => ({ initials: "H", type: "agent" }),
     time: () => "Nov 12, 2026, 10:12",
 };
 
@@ -257,9 +258,7 @@ function genUiViewer(
         },
         markdownView: "document",
         deletion: { phase: "idle" },
-        imageChange: { phase: "idle" },
         rename: { phase: "closed" },
-        imagesKept: false,
     };
 }
 

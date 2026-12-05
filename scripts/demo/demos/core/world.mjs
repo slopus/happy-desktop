@@ -31,7 +31,7 @@ export const id = "core";
 export const seedMode = {
     effort: "high",
     modelId: "openai/gpt-6-astra",
-    permissionMode: "workspace_write",
+    permissionMode: "auto",
     providerId: "codex",
     serviceTier: null,
 };

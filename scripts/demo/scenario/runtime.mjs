@@ -76,7 +76,7 @@ export async function nativeCredentialsClear() {
 export const seedMode = {
     effort: "medium",
     modelId: "anthropic/fable-5",
-    permissionMode: "workspace_write",
+    permissionMode: "auto",
     providerId: "claude",
     serviceTier: null,
 };

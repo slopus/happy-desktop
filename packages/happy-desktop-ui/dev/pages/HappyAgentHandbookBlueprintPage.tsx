@@ -59,10 +59,10 @@ const JOY_STEVE: HappyAgentHandbookPerson = {
     placeholderSeed: "a_joy_steve",
 };
 
-const STEVE_WRITING: DocumentEditorUser = { name: "Steve", tone: "ocean" };
+export const STEVE_WRITING: DocumentEditorUser = { name: "Steve", tone: "ocean" };
 const KIRILL_WRITING: DocumentEditorUser = { name: "Kirill", tone: "ember" };
 
-const APPLIED_DEPLOYS = `## Deploying
+export const APPLIED_DEPLOYS = `# Deploys
 
 Deploy straight to production after CI passes.
 
@@ -70,7 +70,7 @@ Deploy straight to production after CI passes.
 - Never deploy on a Friday afternoon.
 `;
 
-const DRAFT_DEPLOYS = `## Deploying
+export const DRAFT_DEPLOYS = `# Deploys
 
 Deploy to staging first; promote to production after a smoke test.
 
@@ -349,7 +349,7 @@ const LIBRARY = ((): {
 const RELIABILITY = "hf_engineering-reliability";
 const TREE = handbookTreeOf(LIBRARY.folders, LIBRARY.items);
 
-const PAGE: HappyAgentHandbookPageProps = {
+export const PAGE: HappyAgentHandbookPageProps = {
     status: "ready",
     folders: LIBRARY.folders,
     items: LIBRARY.items,
@@ -366,7 +366,6 @@ const PAGE: HappyAgentHandbookPageProps = {
     onFolderEdit: noop,
     onFolderMove: noop,
     onFolderDelete: noop,
-    onApplyAll: noop,
 };
 
 /** The home, with its search typed into for real. */
@@ -386,7 +385,7 @@ function Home(props: Partial<HappyAgentHandbookPageProps>) {
     );
 }
 
-function editorFor(
+export function editorFor(
     window: DocumentWindow,
     change: Partial<HappyAgentHandbookEditorProps> = {},
 ): HappyAgentHandbookEditorProps {
@@ -398,13 +397,12 @@ function editorFor(
         revision: 5,
         pending: true,
         pendingPeople: [KIRILL, STEVE, JOY],
-        editedLabel: "edited 2 min ago",
+        editedLabel: "Edited 2 min ago",
         canEdit: true,
         canApply: true,
         security: { value: false, onChange: noop },
         content: { kind: "live", ...window },
         historyOpen: false,
-        onTitleChange: noop,
         onDescriptionChange: noop,
         onAlwaysInContextChange: noop,
         onHistoryToggle: noop,
@@ -469,7 +467,7 @@ const HISTORY_ROWS: readonly HappyAgentHandbookHistoryRow[] = [
     },
 ];
 
-const HISTORY: HappyAgentHandbookHistoryPanelProps = {
+export const HISTORY: HappyAgentHandbookHistoryPanelProps = {
     status: "ready",
     rows: HISTORY_ROWS,
     expanded: new Map([
@@ -667,10 +665,8 @@ function AgentPage() {
                     description: "Who says what, where, while an incident is open",
                     revision: null,
                     pendingPeople: [KIRILL, JOY],
-                    creator: JOY,
-                    creatorFor: KIRILL,
                     historyOpen: true,
-                    editedLabel: "edited just now",
+                    editedLabel: "Edited just now",
                 })}
                 history={{
                     ...HISTORY,
@@ -708,7 +704,9 @@ function AgentPage() {
     );
 }
 
-const CHECKLIST = `## Before I approve
+const CHECKLIST = `# My review checklist
+
+## Before I approve
 
 - The description says why, not only what.
 - Every new endpoint has a test that calls it.
@@ -745,7 +743,7 @@ function PrivatePage(props: { readonly plain?: boolean }) {
                     security: { value: false, locked: "private", onChange: noop },
                     breadcrumb: ["Private", "Notes"],
                     historyOpen: !plain,
-                    editedLabel: "edited 4 min ago",
+                    editedLabel: "Edited 4 min ago",
                 })}
                 {...(plain
                     ? {}
@@ -799,7 +797,9 @@ function PrivatePage(props: { readonly plain?: boolean }) {
     );
 }
 
-const SECURITY_POLICY_TEXT = `## Production
+const SECURITY_POLICY_TEXT = `# Security policy
+
+## Production
 
 - Never run a command that writes to a production database.
 - Reading production logs is allowed; copying them out of the cluster is not.
@@ -819,7 +819,7 @@ function SecurityPage() {
         revision: 1,
         pendingPeople: [KIRILL],
         breadcrumb: [],
-        editedLabel: "edited 6 min ago",
+        editedLabel: "Edited 6 min ago",
     } as const;
     return (
         <>

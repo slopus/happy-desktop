@@ -52,7 +52,7 @@ export type HappyAgentBotId = string & { readonly [happyAgentBotIdBrand]: true }
 export type HappyAgentTaskId = string & { readonly [happyAgentTaskIdBrand]: true };
 
 /** Where Happy Cloud places a bot; see `HappyAgentBot.kind`. */
-export type HappyAgentBotKind = "shared" | "personal";
+export type HappyAgentBotKind = "personal";
 
 /**
  * A bot: one persistent assistant, one dedicated workspace, one conversation
@@ -87,10 +87,9 @@ export interface HappyAgentBot {
     /** Daemon-provided built-in bot identity; null or absent for ordinary bots. */
     readonly systemKey?: string | null;
     /**
-     * Where Happy Cloud places the bot: `shared`, one conversation listed with
-     * Activity and Artifacts, or `personal`, listed under Bots with each member
-     * talking to it in a conversation of their own. Absent on a Happy Agent
-     * daemon, whose bots are all listed under Bots.
+     * Where Happy Cloud places the bot: always `personal`, listed under Bots
+     * with each member talking to it in a conversation of their own, the
+     * Chief of Staff included. Absent on a Happy Agent daemon.
      */
     readonly kind?: HappyAgentBotKind;
     /** Whether the reader may change the bot's name, picture, and instructions. Happy Cloud only. */
@@ -169,6 +168,12 @@ export interface HappyAgentTask {
      * where every task is the reader's own and no owner is shown.
      */
     readonly owner: HappyAgentTaskOwner | null;
+    /**
+     * When the owner left the task, taking it off their own list; `null` while
+     * they are in it. The task keeps wearing their face, drawn muted, until
+     * they rejoin.
+     */
+    readonly ownerLeftAt: number | null;
     readonly path: string;
     readonly displayPath: string;
     readonly createdAt: number;
@@ -226,7 +231,7 @@ export interface HappyAgentTerminal {
     readonly exitCode: number | null;
 }
 
-export type HappyAgentPermissionMode = "auto" | "workspace_write" | "read_only" | "full_access";
+export type HappyAgentPermissionMode = "auto" | "full_access";
 
 export type HappyAgentSessionStatus =
     | "idle"

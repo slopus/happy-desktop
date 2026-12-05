@@ -2,14 +2,12 @@ import { useState } from "react";
 import { Button } from "../../src/Button";
 import type {
     HappyAgentFeedActor,
-    HappyAgentFeedCluster,
     HappyAgentFeedEntry,
     HappyAgentFeedListState,
 } from "../../src/pages/feed/feedPresentation";
 import {
     HappyAgentFeedPage,
     type HappyAgentFeedFilter,
-    type HappyAgentFeedView,
 } from "../../src/pages/feed/HappyAgentFeedPage";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 
@@ -234,88 +232,47 @@ const history: readonly HappyAgentFeedEntry[] = Array.from({ length: 400 }, (_, 
     unread: false,
 }));
 
-const entries = [...lead, ...history];
+export const entries = [...lead, ...history];
 
 /** The artifacts and tasks, as the Highlights filter keeps them. */
-const highlights = entries.filter(
+export const highlights = entries.filter(
     (entry) => entry.subject === "artifact" || entry.subject === "task",
 );
 
-const ready = <Item,>(items: readonly Item[]): HappyAgentFeedListState<Item> => ({
+export const ready = <Item,>(items: readonly Item[]): HappyAgentFeedListState<Item> => ({
     items,
     loading: false,
     hasMore: false,
     loadingMore: false,
 });
 
-const clusters: readonly HappyAgentFeedCluster[] = [
-    { id: "*", kind: "everything", label: "Everything", state: "subscribed" },
-    { id: "team", kind: "team", label: "Team", state: "subscribed" },
-    {
-        id: "task:billing",
-        kind: "task",
-        label: "Migrate the billing tables",
-        face: steve.face,
-        state: "subscribed",
-    },
-    {
-        id: "bot:release",
-        kind: "bot",
-        label: "Release coordinator",
-        face: { type: "agent", initials: "RC", placeholderSeed: "bot-release-coordinator" },
-        state: "muted",
-    },
-    {
-        id: "surface:shopping",
-        kind: "surface",
-        label: "Shopping",
-        state: "subscribed",
-        pending: true,
-    },
-    { id: "workspace:feed", kind: "workspace", label: "happy-desktop / feed", state: "subscribed" },
-];
-
 const handlers = {
-    onClusterFollowChange: () => undefined,
-    onClusterPeek: () => undefined,
     onEntryOpen: () => undefined,
     onLoadMore: () => undefined,
-    onPeekClose: () => undefined,
-    onPeekEntryOpen: () => undefined,
-    onPeekLoadMore: () => undefined,
     onFilterChange: () => undefined,
-    onReadAll: () => undefined,
-    onViewChange: () => undefined,
 };
 
-const base = {
+export const base = {
     ...handlers,
-    clusters: ready(clusters),
     feed: { ...ready(entries), hasMore: true },
     filter: "all" as HappyAgentFeedFilter,
+    highlights: true,
     now: NOW,
     unread: 3,
-    teamUnread: 2,
-    view: "activity" as HappyAgentFeedView,
     zone: ZONE,
 };
 
 /**
  * The feed as a reader would live with it: folding a change into an entry
- * lifts it to the top, opening one reads it, and the view and filter switches
- * work.
+ * lifts it to the top, opening one reads it, and the filter switch works.
  */
 function LiveFeed() {
     const [items, itemsSet] = useState<readonly HappyAgentFeedEntry[]>(entries.slice(0, 24));
-    const [view, viewSet] = useState<HappyAgentFeedView>("activity");
     const [filter, filterSet] = useState<HappyAgentFeedFilter>("all");
     const shown =
-        view === "team"
-            ? items.filter((item) => item.subject === "task")
-            : filter === "all"
-              ? items
-              : items.filter((item) => item.subject === "artifact" || item.subject === "task");
-    const [peek, peekSet] = useState<string | undefined>(undefined);
+        filter === "all"
+            ? items
+            : items.filter((item) => item.cover !== undefined || item.summary !== undefined);
     const [turn, turnSet] = useState(0);
     const fold = () => {
         const at = 2 + ((turn * 5) % (items.length - 2));
@@ -328,7 +285,6 @@ function LiveFeed() {
     };
     const open = (id: string) =>
         itemsSet(items.map((item) => (item.id === id ? { ...item, unread: false } : item)));
-    const peeked = clusters.find((cluster) => cluster.id === peek);
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
             <div style={{ display: "flex", gap: 8, padding: 8 }}>
@@ -340,17 +296,9 @@ function LiveFeed() {
                 {...base}
                 feed={ready(shown)}
                 filter={filter}
-                onClusterPeek={peekSet}
                 onEntryOpen={open}
                 onFilterChange={filterSet}
-                onPeekClose={() => peekSet(undefined)}
-                onReadAll={() => itemsSet(items.map((item) => ({ ...item, unread: false })))}
-                onViewChange={viewSet}
-                {...(peeked
-                    ? { peek: { label: peeked.label, list: ready(lead.slice(0, 3)) } }
-                    : {})}
                 unread={shown.filter((item) => item.unread).length}
-                view={view}
             />
         </div>
     );
@@ -361,7 +309,7 @@ export function HappyAgentFeedBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="What happened on a Happy Agent, for one reader: new tasks, bots, Surfaces, and artifacts, and changes to them, newest change first. Unseen changes fold into one entry per subject; an artifact with a cover or a summary is a post, its long summary opened in place; Highlights keeps the artifacts and tasks; the places activity gathers from can be muted, followed, or peeked into."
+            summary="What happened on a Happy Agent, for one reader: new tasks, bots, Surfaces, and artifacts, and changes to them, newest change first. Unseen changes fold into one entry per subject; an artifact with a cover or a summary is a post, its long summary opened in place; Highlights keeps the posts made in the tasks the reader follows."
             title="HappyAgentFeed"
         >
             <FullScreenSpecimen
@@ -385,7 +333,7 @@ export function HappyAgentFeedBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="Highlights: only the artifacts and tasks, covered artifacts as posts."
+                detail="Highlights: only the posts — artifacts with a cover or a summary — from the tasks the reader follows."
                 label="Highlights"
                 number="10"
                 screen="10-highlights-1100x760"
@@ -465,7 +413,7 @@ export function HappyAgentFeedBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="No artifacts or tasks yet."
+                detail="No highlights yet: what Highlights are, and that All shows everything on the team. Highlights stays the default."
                 label="Highlights, empty"
                 number="12"
                 screen="12-highlights-empty-1100x760"
@@ -475,7 +423,7 @@ export function HappyAgentFeedBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="Everything read: Mark all read has nothing left to do."
+                detail="Nothing new since the reader last looked."
                 label="Up to date"
                 number="03"
                 screen="03-read-1100x760"
@@ -527,54 +475,12 @@ export function HappyAgentFeedBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="Where activity gathers from. A muted cluster reads quieter; one whose change is on its way holds its switch."
-                label="Following"
-                number="07"
-                screen="07-following-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <HappyAgentFeedPage {...base} view="following" />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="Looking into one cluster without following it: what happened there, one entry per subject."
-                label="Peek"
-                number="08"
-                screen="08-peek-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <HappyAgentFeedPage
-                    {...base}
-                    peek={{
-                        label: "Migrate the billing tables",
-                        list: ready(lead.map((entry) => ({ ...entry, unread: false }))),
-                    }}
-                    view="following"
-                />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
                 detail="Interactive: fold a change and the entry glides to the top while the rows it passes glide aside; open one to read it."
                 label="Live"
                 number="09"
                 window={{ width: 1100, height: 760 }}
             >
                 <LiveFeed />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="Other people's tasks, kept out of Activity. Its tab counts what the reader has not looked at."
-                label="Team"
-                number="16"
-                screen="16-team-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <HappyAgentFeedPage
-                    {...base}
-                    feed={ready(entries.filter((entry) => entry.subject === "task"))}
-                    unread={2}
-                    view="team"
-                />
             </FullScreenSpecimen>
         </ComponentPage>
     );

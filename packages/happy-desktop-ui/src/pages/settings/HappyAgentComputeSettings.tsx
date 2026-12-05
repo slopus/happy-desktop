@@ -30,6 +30,8 @@ export interface HappyAgentComputeMachineRow {
     readonly access: HappyAgentComputeAccessName;
     /** Already worded, for example "build-01.acme.internal · Linux x86_64". */
     readonly detail: string;
+    /** Already worded, for example "Supervisor 2026.12.1 · Boot 2026.11.2"; absent before it reports one. */
+    readonly versions?: string;
     /** What agents read about it. */
     readonly description?: string;
     /** Whose private machine it is: the reader's, or a member's by name where they saved one. */
@@ -255,7 +257,9 @@ function HappyAgentComputeMachineItem(props: {
                     <HappyAgentComputeTags machine={machine} />
                 </span>
                 <span className="happy-agent-compute__meta">
-                    {`${machine.detail} · ${agentsText(machine)}`}
+                    {[machine.detail, machine.versions, agentsText(machine)]
+                        .filter(Boolean)
+                        .join(" · ")}
                 </span>
                 {machine.description ? (
                     <span className="happy-agent-compute__description" title={machine.description}>
@@ -539,6 +543,11 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                         <span className="happy-agent-compute__meta" data-wrap="">
                             {machine.detail}
                         </span>
+                        {machine.versions ? (
+                            <span className="happy-agent-compute__meta" data-wrap="">
+                                {machine.versions}
+                            </span>
+                        ) : null}
                     </Box>
                     {machine.boundary ? (
                         <Banner tone="warning" title="Restricted commands can't run here">

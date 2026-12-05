@@ -26,7 +26,7 @@
         "lint": "oxlint ."
     },
     "dependencies": {
-        "@slopus/happy-agent-client": "0.0.176",
+        "@slopus/happy-agent-client": "0.0.191",
         "happy-desktop-state": "workspace:*"
     },
     "devDependencies": {

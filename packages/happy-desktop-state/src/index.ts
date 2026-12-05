@@ -32,6 +32,7 @@ export * from "./happyLinks/happyCloudInviteLink.js";
 export * from "./happyCloudInvite/happyCloudInviteStore.js";
 export * from "./happyLinks/happyShareLink.js";
 export * from "./happyLinks/happyLinkInboxStore.js";
+export * from "./servers/serverAccess.js";
 export * from "./servers/serverSource.js";
 export * from "./servers/serverSourceHost.js";
 export * from "./servers/serverSessionsStore.js";
@@ -93,7 +94,6 @@ export type {
     HappyAgentArtifactPage,
     HappyAgentArtifactStaticReason,
     HappyAgentArtifactDeletion,
-    HappyAgentArtifactImageChange,
     HappyAgentArtifactRename,
     HappyAgentArtifactFileLink,
     HappyAgentArtifactMarkdownBefore,

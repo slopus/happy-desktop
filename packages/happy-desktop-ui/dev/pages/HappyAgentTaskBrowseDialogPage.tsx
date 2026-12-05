@@ -53,7 +53,8 @@ const TASKS: readonly HappyAgentTaskBrowseEntry[] = [
         id: "task-docs",
         joined: false,
         name: "Rewrite the onboarding guide so it reads well end to end for new members",
-        owner: { imageUrl: PHOTO, name: "Grace Lin" },
+        // Grace left it, so her face is drawn in black and white.
+        owner: { imageUrl: PHOTO, left: true, name: "Grace Lin" },
     },
     { id: "task-orphan", joined: false, name: "Triage nightly failures", owner: {} },
 ];

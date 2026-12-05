@@ -200,6 +200,16 @@ const agentSections: SidebarSection[] = [
                 unread: true,
             },
             {
+                action: { icon: "close", label: "Leave Migrate the exports", reveal: "hover" },
+                // Its owner left it: the same face, in black and white.
+                grayscale: true,
+                id: "task-exports",
+                imageUrl: PHOTO,
+                initials: "GL",
+                kind: "project",
+                label: "Migrate the exports",
+            },
+            {
                 action: { icon: "close", label: "Leave Triage nightly failures", reveal: "hover" },
                 icon: "tasks",
                 id: "task-orphan",
@@ -1944,7 +1954,7 @@ export function SidebarPage() {
             </Specimen>
 
             <Specimen
-                detail="Bots, then the reader's joined tasks in their own order, then projects. A task wears its owner's photo, their initials, or the bot placeholder; Leave waits for hover, and Browse tasks heads the list."
+                detail="Bots, then the reader's joined tasks in their own order, then projects. A task wears its owner's photo, their initials, or the bot placeholder, in black and white once the owner left it; Leave waits for hover, and Browse tasks heads the list."
                 label="Bots, tasks, and projects"
                 number="02f"
                 stage="app"

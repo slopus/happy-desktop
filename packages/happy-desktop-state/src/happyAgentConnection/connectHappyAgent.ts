@@ -66,7 +66,7 @@ import { gitSnapshotStateUpdate, type GitSnapshotState } from "./gitSnapshotStat
 import { CHECKING_SERVER_COMPATIBILITY, serverCompatibility } from "./compatibility.js";
 import { MessageRefusedError, projectRegistrationError } from "./errors.js";
 import type { UserEnvironmentReport } from "./userEnvironment.js";
-import { deepEqual } from "../happyAgent/happyAgentSupport.js";
+import { deepEqual, happyAgentPermissionModeRead } from "../happyAgent/happyAgentSupport.js";
 import { happyAgentDraftAppended } from "../happyAgent/happyAgentChatDraftAppend.js";
 import type { HappyAgentDebugLogInput } from "../happyAgent/happyAgentDebugLogStore.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
@@ -5138,7 +5138,17 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             save.mutationId,
             async () => {
                 const request = {
-                    draft: save.draft.value,
+                    // A draft restated from an older daemon's mode may still
+                    // name a retired access level; it is saved as Auto.
+                    draft:
+                        save.draft.value === null
+                            ? null
+                            : {
+                                  ...save.draft.value,
+                                  permissionMode: happyAgentPermissionModeRead(
+                                      save.draft.value.permissionMode,
+                                  ),
+                              },
                     mutationId: save.mutationId,
                     updatedAt: save.updatedAt,
                 };
@@ -6514,7 +6524,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         setPermissionMode(sessionId, permissionMode) {
             return saveMode(sessionId, "set_permission_mode", (mode) => ({
                 ...mode,
-                permissionMode: permissionMode as MessageMode["permissionMode"],
+                permissionMode,
             }));
         },
         answerUserInput(sessionId, requestId, response) {
@@ -6857,6 +6867,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     id: taskId,
                     name: name ?? "New Task",
                     ownerUserId: currentUserId ?? null,
+                    // The maker is its owner and is in it from the start.
+                    ownerLeftAt: null,
                     status: "active",
                     updatedAt: createdAt,
                     version: taskId,
@@ -7334,9 +7346,7 @@ function modeFromInput(input: CreateTaskMode, config: DaemonConfig): MessageMode
     return {
         effort: input.effort ?? defaults.effort,
         modelId: input.modelId ?? defaults.modelId,
-        permissionMode:
-            (input.permissionMode as MessageMode["permissionMode"] | undefined) ??
-            defaults.permissionMode,
+        permissionMode: input.permissionMode ?? defaults.permissionMode,
         providerId: input.providerId ?? defaults.providerId,
         serviceTier:
             input.serviceTier === undefined

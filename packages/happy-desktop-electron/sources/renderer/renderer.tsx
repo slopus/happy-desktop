@@ -15,10 +15,10 @@ import {
     DesktopStartupScreen,
     useAppMobilePairingOptions,
     happyAgentHistoryCreate,
-    happyAgentWelcomeChoiceCloud,
-    happyAgentWelcomeChoiceCopy,
-    happyAgentWelcomeChoiceLocal,
-    happyAgentWelcomeChoiceTitle,
+    happyAgentRoutePathParse,
+    happyAgentWelcomeWayCloud,
+    happyAgentWelcomeWayLocal,
+    happyAgentWelcomeWaysLabel,
     happyAgentWelcomeSlides,
     happyAgentRouterConversationOpen,
     happyAgentRouterGroupOpen,
@@ -29,6 +29,7 @@ import {
     happyAgentRouterCreate,
     HappyAgentConnectionBoundary,
     happyAgentRouterConnectionChanged,
+    happyAgentRouterSettingsClose,
     gptLiveDropSoundConnect,
     type AppHappyAgentDaemonStore,
     type AppHappyAgentUpdateStore,
@@ -107,7 +108,7 @@ import {
     SetupPage,
     ThemeScope,
     CloudWebSignInScreen,
-    WelcomeChoice,
+    OnboardingMore,
     WelcomeScreen,
     WindowZoomProvider,
     ZoomIndicator,
@@ -220,7 +221,7 @@ import { desktopWelcomePersistence } from "./desktopWelcome";
 import { desktopNavigationOrderPersistence } from "./desktopNavigationOrder";
 import { desktopSidebarCollapsePersistence } from "./desktopSidebarCollapse";
 import { DesktopBootGate, desktopBootSkip } from "./DesktopBootGate";
-import { desktopAnalyticsCreate, desktopOs } from "./desktopAnalytics";
+import { desktopAnalyticsCreate, desktopOs, type DesktopAnalytics } from "./desktopAnalytics";
 import { desktopAgentUpdateStoreCreate } from "./desktopAgentUpdateStore";
 import {
     DesktopAgentBrokenGate,
@@ -333,13 +334,11 @@ function completionSoundMenuItems(current: HappyAgentCompletionSound): MenuItem[
     ];
 }
 
-const CLOUD_SIGN_OUT_ACTION = "happy-cloud-sign-out";
-const CLOUD_SERVER_SIGN_OUT_ACTION = "happy-cloud-server-sign-out";
+// The Happy Cloud account's sign-in only gets the person onto a server, so a
+// server's menu has nothing to sign out of: removing it is the one way out.
 const CLOUD_REMOVE_ACTION = "happy-cloud-remove";
 const CLOUD_SERVER_MENU_ITEMS: readonly MenuItem[] = [
     { kind: "separator" },
-    { kind: "item", id: CLOUD_SERVER_SIGN_OUT_ACTION, label: "Sign out of this server" },
-    { kind: "item", id: CLOUD_SIGN_OUT_ACTION, label: "Sign out of Happy Cloud" },
     { kind: "item", id: CLOUD_REMOVE_ACTION, label: "Remove from Happy", danger: true },
 ];
 
@@ -523,6 +522,8 @@ function HappyAgentBoundary(props: {
     windowState: HappyAgentWindowStore;
     /** A Happy Cloud server's: its account's servers, from its setup's first step. */
     cloudServersShow?: () => void;
+    /** A Happy Cloud server's: its handle and the account's email, for its waitlist. */
+    cloudWaitlist?: { readonly handle: string; readonly email?: string };
 }) {
     const update = props.update;
     return (
@@ -554,6 +555,7 @@ function HappyAgentBoundary(props: {
                     ? { externalLinkOpen: desktopExternalLinkOpen(props.bridge) }
                     : {}),
                 ...(props.cloudServersShow ? { cloudServersShow: props.cloudServersShow } : {}),
+                ...(props.cloudWaitlist ? { cloudWaitlist: props.cloudWaitlist } : {}),
                 ...(update
                     ? {
                           onUpdateApply: () => {
@@ -757,6 +759,8 @@ function desktopLocalSetupShown(snapshot: LocalOnboardingViewSnapshot): boolean 
 }
 
 interface DesktopRendererProps {
+    /** Told which way the person took on the welcome, and which account they opened on the rail. */
+    analytics: Pick<DesktopAnalytics, "wayChosen" | "accountSelected">;
     connectionUis: ReadonlyMap<string, DesktopConnectionUi>;
     appearance: AppearanceStore;
     commandPalette: CommandPaletteStore;
@@ -832,42 +836,54 @@ function DesktopRenderer(props: DesktopRendererProps) {
     // enables the renderer-owned automatic download and launch.
     if (!welcome.welcomeAcknowledged) {
         const localBegin = () => {
+            props.analytics.wayChosen("my_computer");
             desktopBootSkip();
             props.onboarding.agentSetupBegin();
             props.welcome.welcomeAcknowledge();
         };
         const cloudConnect = props.cloudConnect;
-        // Where the shell reaches Happy Cloud (development, Nightly, previews)
-        // there are two ways in, side by side. Someone who only uses Happy
-        // Cloud goes straight to signing in, and this computer is never set up
-        // to run a Happy Agent; the start page stays behind the sheet until a
-        // team is connected, so Cancel lands on it again.
-        if (cloudConnect)
-            return (
-                <WelcomeChoice
-                    appearance={appearance.mode}
-                    cloud={{
-                        ...happyAgentWelcomeChoiceCloud,
-                        onAction: () => cloudConnect.welcomeConnectOpen(),
-                    }}
-                    copy={happyAgentWelcomeChoiceCopy}
-                    local={{ ...happyAgentWelcomeChoiceLocal, onAction: localBegin }}
-                    onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
-                    onExternalOpen={
-                        props.platform === "desktop"
-                            ? desktopExternalLinkOpen(props.bridge)
-                            : (url) => window.open(url, "_blank", "noopener,noreferrer")
-                    }
-                    title={happyAgentWelcomeChoiceTitle}
-                />
-            );
+        // Where Happy runs, as the phones ask it: Local sets this computer up;
+        // Happy Cloud signs in, and this computer is never set up to run a
+        // Happy Agent. The start page stays behind the sheet until a team is
+        // connected, so Back lands on it again. Every desktop shell reaches
+        // Happy Cloud; only a renderer without that bridge (the browser
+        // renderer, or this renderer on a shell from before every build
+        // offered Happy Cloud) goes without the toggle.
         return (
             <WelcomeScreen
                 appearance={appearance.mode}
                 backdrop={{ kind: "sky" }}
-                onAction={localBegin}
+                menu={
+                    <OnboardingMore
+                        onExternalOpen={
+                            props.platform === "desktop"
+                                ? desktopExternalLinkOpen(props.bridge)
+                                : (url) => window.open(url, "_blank", "noopener,noreferrer")
+                        }
+                    />
+                }
                 onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
                 slides={happyAgentWelcomeSlides}
+                {...(cloudConnect
+                    ? {
+                          ways: {
+                              label: happyAgentWelcomeWaysLabel,
+                              ways: [
+                                  { ...happyAgentWelcomeWayLocal, onAction: localBegin },
+                                  {
+                                      ...happyAgentWelcomeWayCloud,
+                                      onAction: () => {
+                                          props.analytics.wayChosen("happy_cloud");
+                                          cloudConnect.welcomeConnectOpen();
+                                      },
+                                  },
+                              ],
+                          },
+                      }
+                    : {
+                          actionLabel: happyAgentWelcomeWayLocal.actionLabel,
+                          onAction: localBegin,
+                      })}
             />
         );
     }
@@ -996,7 +1012,20 @@ function DesktopScreens(props: DesktopRendererProps) {
                     };
                 })}
                 selectedId={activeId}
-                onSelect={props.happyAgents.happyAgentActivate}
+                onSelect={(id) => {
+                    // The picture of the machine on screen leads out of its
+                    // settings, back to where the reader was.
+                    const router = props.connectionUis.get(id)?.router;
+                    if (
+                        id === activeId &&
+                        router?.history.location.pathname.startsWith("/settings")
+                    )
+                        happyAgentRouterSettingsClose(router);
+                    else {
+                        props.analytics.accountSelected(id);
+                        props.happyAgents.happyAgentActivate(id);
+                    }
+                }}
                 itemMenuItems={(item) => [
                     ...completionSoundMenuItems(
                         happyAgentAttentionConnection(attention, item.id).completionSound,
@@ -1011,11 +1040,6 @@ function DesktopScreens(props: DesktopRendererProps) {
                     const cloud = props.bridge.happyCloud;
                     const connectionId = cloudServerConnectionOf(id);
                     if (!cloud || connectionId === undefined) return;
-                    if (actionId === CLOUD_SIGN_OUT_ACTION) void cloud.accountSignOut();
-                    if (actionId === CLOUD_SERVER_SIGN_OUT_ACTION) {
-                        const name = happyCloudServerNameOf(connectionId);
-                        if (name !== undefined) void cloud.serverSignOut(name);
-                    }
                     if (actionId === CLOUD_REMOVE_ACTION) {
                         const name = happyCloudServerNameOf(connectionId);
                         if (name === undefined) return;
@@ -1064,6 +1088,8 @@ function DesktopScreens(props: DesktopRendererProps) {
                     .map((entry) => {
                         const ui = props.connectionUis.get(entry.id);
                         if (!ui) return null;
+                        const cloudHandle = cloudServerNameOf(entry.id);
+                        const cloudEmail = props.cloudConnect?.accountEmail();
                         return (
                             <ConnectionSurface key={entry.id} active={activeId === entry.id}>
                                 <HappyAgentConnectionBoundary
@@ -1088,6 +1114,16 @@ function DesktopScreens(props: DesktopRendererProps) {
                                                       props.cloudConnect.setupServersOpen,
                                               }
                                             : {})}
+                                        {...(cloudHandle === undefined
+                                            ? {}
+                                            : {
+                                                  cloudWaitlist: {
+                                                      handle: cloudHandle,
+                                                      ...(cloudEmail === undefined
+                                                          ? {}
+                                                          : { email: cloudEmail }),
+                                                  },
+                                              })}
                                         experiments={props.experiments}
                                         projectsVisibility={props.projectsVisibility}
                                         statusBar={props.statusBar}
@@ -1519,7 +1555,6 @@ function DesktopCloudConnect(props: {
             onClose={props.store.connectCancel}
             onContinue={props.store.connectConfirm}
             onSignIn={props.store.signInStart}
-            onForget={props.store.signInForget}
             onCreate={props.store.serverCreate}
             onCreateNameChange={props.store.createNameUpdate}
             onCreateOpen={props.store.createOpen}
@@ -1766,13 +1801,13 @@ if (mediaPreviewBridge) {
         const livePerformance = desktopBridge.debugMetricsEnabled
             ? desktopMetricsStoreCreate()
             : undefined;
-        // The console mark exists only in builds that are not production. The
-        // shell already says which those are: a development checkout has a
-        // build identity, and Nightly and previews are the builds it lets
-        // reach Happy Cloud. Created, it still observes nothing until the
-        // reader turns it on in Settings → Dev tools.
+        // The console mark exists only in builds that are not production: a
+        // development checkout has a build identity, and Nightly and previews
+        // are built as a `-preview.N` version. Created, it still observes
+        // nothing until the reader turns it on in Settings → Dev tools.
         const consoleWatch =
-            desktopBridge.buildIdentity !== undefined || desktopBridge.happyCloud !== undefined
+            desktopBridge.buildIdentity !== undefined ||
+            !/^\d+\.\d+\.\d+$/u.test(__HAPPY_RENDERER_VERSION__)
                 ? desktopConsoleWatchCreate()
                 : undefined;
         const profiler = desktopProfilerStoreCreate(desktopBridge);
@@ -1967,6 +2002,8 @@ if (mediaPreviewBridge) {
             // Reported through `analytics`, which is made once the directory exists.
             mobilePairingObserve: (happyAgentId) =>
                 analytics.mobilePairingObserve(happyAgentId, mobilePairingMethod),
+            cloudObserve: (happyAgentId) => analytics.cloudObserve(happyAgentId),
+            signInEnded: (happyAgentId, result) => analytics.signInEnded(happyAgentId, result),
             subtasksForget: (happyAgentId, removed, open) =>
                 happyAgentRouterSubtasksForget(
                     connectionUis.get(happyAgentId)?.router ?? happyAgentRouter,
@@ -2075,6 +2112,7 @@ if (mediaPreviewBridge) {
                             }
                           : {}),
                       connect: cloudServerConnect(cloudConnectAction),
+                      report: (report) => analytics.cloudConnectReport(report),
                   })
                 : undefined;
         // An invitation opened from its link: shown over whatever the window
@@ -2104,6 +2142,7 @@ if (mediaPreviewBridge) {
                       // The server is open behind it: the Cloud's screen, if
                       // one was up, has nothing left to ask.
                       entered: cloudConnect.connectCancel,
+                      report: (report) => analytics.cloudInviteReport(report),
                   })
                 : undefined;
         if (cloudConnect) {
@@ -2120,6 +2159,8 @@ if (mediaPreviewBridge) {
             happyAgents,
             ...(desktopBridge.system ? { system: desktopBridge.system } : {}),
             doNotTrack: desktopBridge.doNotTrack === true,
+            tenantOrigin: cloudWeb,
+            welcome,
         });
         appDisposers.push(analytics.dispose);
         analytics.appOpened();
@@ -2278,6 +2319,25 @@ if (mediaPreviewBridge) {
         };
         appDisposers.push(happyAgents.subscribe(uisReconcile));
         uisReconcile();
+        // Which screen is on top, for the screens analytics names. Local setup
+        // is read, never subscribed: subscribing it starts setup's machine
+        // work, and its own observer says when it changes.
+        analytics.screensFollow({
+            history: () => activeRouter().history,
+            routeOf: happyAgentRoutePathParse,
+            ...(cloudConnect ? { cloudConnect } : {}),
+            covered: () =>
+                !welcome.get().welcomeAcknowledged || desktopLocalSetupShown(onboardingStore.get()),
+            coveredSubscribe: (listener) => {
+                const welcomeUnsubscribe = welcome.subscribe(listener);
+                // After the connection UIs are reconciled, so a new account's router is there.
+                const directoryUnsubscribe = happyAgents.subscribe(listener);
+                return () => {
+                    welcomeUnsubscribe();
+                    directoryUnsubscribe();
+                };
+            },
+        });
         appDisposers.push(() => {
             for (const ui of connectionUis.values()) ui.dispose();
             connectionUis.clear();
@@ -2429,6 +2489,7 @@ if (mediaPreviewBridge) {
                         <CodeHighlightWorkers>
                             <DesktopWindowZoom reported={!browserLocal}>
                                 <DesktopRenderer
+                                    analytics={analytics}
                                     connectionUis={connectionUis}
                                     appearance={appearance}
                                     commandPalette={commandPalette}

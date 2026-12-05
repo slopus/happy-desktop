@@ -119,13 +119,21 @@ export function happyAgentThinkingLabel(level: HappyAgentThinkingLevel): string 
 
 const PERMISSION_LABELS: Record<HappyAgentPermissionMode, string> = {
     auto: "Auto",
-    workspace_write: "Workspace write",
-    read_only: "Read only",
     full_access: "Full access",
 };
 
 export function happyAgentPermissionLabel(mode: HappyAgentPermissionMode): string {
     return PERMISSION_LABELS[mode];
+}
+
+/**
+ * The access a stored or received value grants. Older daemons, clouds and saved
+ * preferences may still name the retired `read_only` and `workspace_write`
+ * modes; those, and anything unknown, read as Auto, so a retired mode is never
+ * shown or sent back.
+ */
+export function happyAgentPermissionModeRead(value: unknown): HappyAgentPermissionMode {
+    return value === "full_access" ? "full_access" : "auto";
 }
 
 /** Display names for the provider types the daemon configures. */

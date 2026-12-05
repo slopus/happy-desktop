@@ -3,8 +3,6 @@ import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { ModalOverlay } from "../../ModalOverlay";
 import { ScrollArea } from "../../Scrollbar";
-import { ArtifactHeader } from "../artifacts/ArtifactHeader";
-import { Ionicon } from "../../vectorIcons/VectorIcon";
 import {
     handbookTreeOf,
     type HappyAgentHandbookFolderView,
@@ -21,6 +19,7 @@ import {
 } from "./HappyAgentHandbookMovePicker";
 import {
     HappyAgentHandbookEditor,
+    HappyAgentHandbookEditorActions,
     type HappyAgentHandbookEditorProps,
 } from "./HappyAgentHandbookEditor";
 import {
@@ -65,11 +64,6 @@ export interface HappyAgentHandbookPageProps {
     readonly onFolderEdit: (folderId: string) => void;
     readonly onFolderMove: (folderId: string) => void;
     readonly onFolderDelete: (folderId: string) => void;
-    /**
-     * Opens one review of every page with unapplied changes in one tree: the
-     * team's, or the reader's private one. One apply never holds both.
-     */
-    readonly onApplyAll: (tree: "team" | "private") => void;
     /** The open page. */
     readonly editor?: HappyAgentHandbookEditorProps;
     /** The open page's history, while it is open. */
@@ -87,7 +81,9 @@ export interface HappyAgentHandbookPageProps {
 
 /**
  * HappyAgentHandbookPage — the team's handbook: how work is done here, filed
- * in folders by team.
+ * in folders by team. It has no header of its own: it is a category of
+ * Settings, whose header names it, leads back from an open page through
+ * `Handbook › title`, and carries `HappyAgentHandbookHeaderActions`.
  *
  * The home is a search over every page and a tile for each category, holding
  * a small tree of its folders and pages; pages filed nowhere close the grid
@@ -95,7 +91,7 @@ export interface HappyAgentHandbookPageProps {
  * its history when that is open.
  *
  * People write in the drafts together and nothing reaches agents until
- * someone applies it; Apply all reviews every unapplied page at once.
+ * someone applies it.
  * Folders are organization: making, renaming and moving them, and moving
  * pages between them, take effect at once. Without `handbook.edit` the team's
  * pages read only; without `handbook.apply` nothing there can apply or
@@ -104,28 +100,7 @@ export interface HappyAgentHandbookPageProps {
  */
 export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
     const tree = handbookTreeOf(props.folders, props.items);
-    const pending = props.items.filter((item) => item.pending).length;
-    const privatePending = props.items.filter(
-        (item) => item.pending && item.private === true,
-    ).length;
-    // Security documents only an owner applies stay out of Apply all.
-    const teamPending = props.items.filter(
-        (item) => item.pending && item.private !== true && item.ownerApplies !== true,
-    ).length;
-    const count = props.items.length;
     const open = props.editor;
-    const back = (
-        <Button
-            aria-label="Handbook"
-            iconOnly
-            onClick={props.onHome}
-            size="small"
-            title="Back to the handbook"
-            variant="ghost"
-        >
-            <Ionicon name="arrow-back" size={14} />
-        </Button>
-    );
     return (
         <div
             className={["happy-handbook", props.className].filter(Boolean).join(" ")}
@@ -133,65 +108,6 @@ export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            <ArtifactHeader
-                className="happy-handbook__header"
-                {...(open === undefined ? {} : { leading: back })}
-                subtitle={
-                    props.status === "loading"
-                        ? "Loading…"
-                        : `${String(count)} ${count === 1 ? "page" : "pages"}${
-                              pending > 0 ? ` · ${String(pending)} unapplied` : ""
-                          }`
-                }
-                title="Handbook"
-                trailing={
-                    <>
-                        {privatePending > 0 ? (
-                            <Button
-                                data-testid="happy-handbook-apply-private"
-                                icon="lock"
-                                onClick={() => props.onApplyAll("private")}
-                                size="small"
-                                variant="secondary"
-                            >
-                                {`Apply private (${String(privatePending)})`}
-                            </Button>
-                        ) : null}
-                        {props.canApply && teamPending > 0 ? (
-                            <Button
-                                data-testid="happy-handbook-apply-all"
-                                onClick={() => props.onApplyAll("team")}
-                                size="small"
-                                variant="secondary"
-                            >
-                                {`Apply all (${String(teamPending)})`}
-                            </Button>
-                        ) : null}
-                        {props.canEdit && open === undefined ? (
-                            <>
-                                <Button
-                                    data-testid="happy-handbook-folder-create"
-                                    icon="folder"
-                                    onClick={() => props.onFolderCreate(null)}
-                                    size="small"
-                                    variant="secondary"
-                                >
-                                    New folder
-                                </Button>
-                                <Button
-                                    data-testid="happy-handbook-create"
-                                    icon="plus"
-                                    onClick={() => props.onItemCreate(null)}
-                                    size="small"
-                                    variant="primary"
-                                >
-                                    New page
-                                </Button>
-                            </>
-                        ) : null}
-                    </>
-                }
-            />
             {props.error === undefined && props.failure === undefined ? null : (
                 <div className="happy-handbook__banner">
                     {props.error === undefined ? null : (
@@ -262,5 +178,46 @@ export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
                 </ModalOverlay>
             )}
         </div>
+    );
+}
+
+export interface HappyAgentHandbookHeaderActionsProps {
+    readonly canEdit: boolean;
+    /** The open page, whose own controls the header carries instead. */
+    readonly editor?: HappyAgentHandbookEditorProps;
+    readonly onFolderCreate: (parentId: string | null) => void;
+    readonly onItemCreate: (folderId: string | null) => void;
+}
+
+/**
+ * The handbook's controls, for the trailing edge of the header that names it:
+ * on the home, New folder and New page for someone who may edit; with a page
+ * open, that page's own. Applying every page at once is asked of Your Joy,
+ * not offered here.
+ */
+export function HappyAgentHandbookHeaderActions(props: HappyAgentHandbookHeaderActionsProps) {
+    if (props.editor) return <HappyAgentHandbookEditorActions {...props.editor} />;
+    if (!props.canEdit) return null;
+    return (
+        <>
+            <Button
+                data-testid="happy-handbook-folder-create"
+                icon="folder"
+                onClick={() => props.onFolderCreate(null)}
+                size="small"
+                variant="secondary"
+            >
+                New folder
+            </Button>
+            <Button
+                data-testid="happy-handbook-create"
+                icon="plus"
+                onClick={() => props.onItemCreate(null)}
+                size="small"
+                variant="primary"
+            >
+                New page
+            </Button>
+        </>
     );
 }

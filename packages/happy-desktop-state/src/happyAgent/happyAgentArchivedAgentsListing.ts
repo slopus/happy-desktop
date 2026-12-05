@@ -15,11 +15,11 @@ export type HappyAgentArchivableKind = "bot" | "task" | "subtask" | "session";
 
 /**
  * Whether a bot's own conversation can be put away. The person's own bots
- * can; a bot their team shares and Chief of Staff stay where every client
- * keeps them. Their subtasks are the person's work and can, like any other.
+ * can; Chief of Staff stays where every client keeps it. Its subtasks are
+ * the person's work and can, like any other.
  */
 export function happyAgentBotArchivable(bot: HappyAgentBot): boolean {
-    return bot.kind !== "shared" && bot.systemKey !== "chief_of_staff";
+    return bot.systemKey !== "chief_of_staff";
 }
 
 const archivables = new WeakMap<object, ReadonlyMap<string, HappyAgentArchivableKind>>();
@@ -49,7 +49,7 @@ export function happyAgentArchivableConversations(
             subtasksAdd(subtask.subtasks);
         }
     };
-    for (const bot of [...tree.sharedBots, ...tree.bots]) {
+    for (const bot of tree.bots) {
         if (happyAgentBotArchivable(bot)) listed.set(bot.conversation.id, "bot");
         subtasksAdd(bot.subtasks);
     }

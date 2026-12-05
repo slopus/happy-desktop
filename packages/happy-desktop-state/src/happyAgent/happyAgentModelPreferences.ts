@@ -59,10 +59,12 @@ function effortParse(value: unknown): HappyAgentThinkingLevel | undefined {
 function accessParse(value: unknown): HappyAgentPermissionMode | undefined {
     switch (value) {
         case "auto":
-        case "workspace_write":
-        case "read_only":
         case "full_access":
             return value;
+        // Retired modes a document saved by an older client may still name.
+        case "read_only":
+        case "workspace_write":
+            return "auto";
         default:
             return undefined;
     }

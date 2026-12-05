@@ -149,7 +149,7 @@ it("revokes the account's session at the account API when signing out", async ()
 });
 
 it("lists servers and signs in to one at the account API", async () => {
-    const { cloud, directSignIn, fetch } = cloudCreate(
+    const { cloud, directSignIn, directSignOut, fetch } = cloudCreate(
         () => new Response("", { status: 404 }),
         (url) =>
             url.pathname === "/v1/servers"
@@ -165,9 +165,13 @@ it("lists servers and signs in to one at the account API", async () => {
         value: [{ id: "s1", name: "acme" }],
     });
     expect(await cloud.serverConnect("s1")).toEqual({ ok: true, value: "cloud-acme" });
+    // The account's pass is spent on the server: forgotten and revoked.
+    expect(directSignOut).toHaveBeenCalledWith(HAPPY_CLOUD_ACCOUNT_ID);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
     expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
         "https://api.happy-clusters.com/v1/servers",
         "https://api.happy-clusters.com/v1/servers/s1/token",
+        "https://api.happy-clusters.com/revoke",
     ]);
     expect(directSignIn).toHaveBeenCalledWith(
         "cloud-acme",
@@ -341,6 +345,10 @@ function inviteCloudCreate(email: string | null = "steve@acme.com") {
         sessions: () =>
             ({
                 directSignIn,
+                directSignOut: () => {
+                    accessToken = undefined;
+                    return null;
+                },
                 directChanged: () => undefined,
                 signInRequire,
                 credential: () => (accessToken === undefined ? undefined : { accessToken }),
@@ -474,13 +482,15 @@ it("accepts an invitation as the account, after which the server is one of its o
         authorization: `Bearer ${String(accessToken())}`,
         body: JSON.stringify({ token: INVITE }),
     });
+    // Accepting again while the link still stands changes nothing and is not refused.
+    expect(await cloud.inviteAccept(INVITE)).toMatchObject({ kind: "joined" });
     expect(await cloud.serverConnect("s1")).toEqual({ ok: true, value: "cloud-acme" });
     expect(directSignIn).toHaveBeenCalledWith(
         "cloud-acme",
         expect.objectContaining({ accessToken: "server-access-s1-1" }),
     );
-    // Accepting again while the link still stands changes nothing and is not refused.
-    expect(await cloud.inviteAccept(INVITE)).toMatchObject({ kind: "joined" });
+    // Joining spent the account's pass.
+    expect(accessToken()).toBeUndefined();
     // The token was in two bodies and in no address.
     for (const request of account.requests) expect(request.url).not.toContain(INVITE);
 });

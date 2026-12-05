@@ -435,33 +435,38 @@ it("holds the window by the veil where a one-tab workspace hides its strip", asy
 
     const box = (selector: string) => view.$(selector).element.getBoundingClientRect();
     const veil = box('[data-happy-desktop-ui="tabbed-pane-veil"]');
+    const band = box('[data-happy-desktop-ui="tabbed-pane-veil-band"]');
     const body = box('[data-happy-desktop-ui="tabbed-pane-body"]');
     const toggle = box('button[aria-label="Show secondary pane"]');
     const onToggle = (x: number, y: number) =>
         x >= toggle.left && x < toggle.right && y >= toggle.top && y < toggle.bottom;
     expect(veil.top).toBe(body.top);
-    expect(veil.height).toBeGreaterThan(0);
+    expect(band.top).toBe(veil.top);
+    expect(band.height).toBeGreaterThan(0);
+    expect(band.bottom).toBeLessThan(veil.bottom);
     expect(view.$('[data-happy-desktop-ui="tabbed-pane-veil"]').computedStyle("user-select")).toBe(
         "none",
     );
 
-    // The toggle really floats over the veil.
-    expect(toggle.top).toBeLessThan(veil.bottom);
-    expect(toggle.left).toBeGreaterThan(veil.left);
+    // The toggle really floats over the band.
+    expect(toggle.top).toBeLessThan(band.bottom);
+    expect(toggle.left).toBeGreaterThan(band.left);
 
-    // Every point of the veil holds the window, over text and controls alike.
+    // Every point of the band holds the window, over text and controls alike.
     const holes: string[] = [];
-    for (let x = Math.ceil(veil.left); x < veil.right; x += 4)
-        for (const y of [veil.top + 1, veil.top + veil.height / 2, veil.bottom - 1])
+    for (let x = Math.ceil(band.left); x < band.right; x += 4)
+        for (const y of [band.top + 1, band.top + band.height / 2, band.bottom - 1])
             if (!onToggle(x, y) && !nativeDragAt(x, y)) holes.push(`${String(x)},${String(y)}`);
     expect(holes).toEqual([]);
 
     // The pane toggle riding the band still takes presses.
     expect(nativeDragAt(toggle.x + toggle.width / 2, toggle.y + toggle.height / 2)).toBe(false);
 
-    // Below the veil the transcript is the page's again, to scroll, select, and press.
-    for (let y = veil.bottom + 1; y < body.bottom; y += 16)
-        expect(nativeDragAt(veil.left + veil.width / 2, y)).toBe(false);
+    // The fade below the band is paint only: a header lying under it, as a side
+    // panel taking over the workspace, keeps its controls. Below that the
+    // transcript is the page's again, to scroll, select, and press.
+    for (let y = band.bottom + 1; y < body.bottom; y += 16)
+        expect(nativeDragAt(band.left + band.width / 2, y)).toBe(false);
 });
 
 it("reserves a non-overlapping drag row for a standalone desktop surface", async () => {

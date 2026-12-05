@@ -56,9 +56,17 @@ const MOMENTS = new Map<number, string>([
     [1_760_100_000_000, "Oct 10, 2025, 14:40"],
 ]);
 
-const labels: HappyAgentArtifactLabels = {
+export const labels: HappyAgentArtifactLabels = {
     source: (source) => happyAgentArtifactSourceLabel(source, names),
     author: (author) => happyAgentArtifactAuthorLabel(author, names),
+    face: (author) =>
+        author.kind === "user"
+            ? { initials: "", placeholderSeed: author.userId ?? "user", type: "human" }
+            : {
+                  initials: "",
+                  placeholderSeed: author.kind === "agent" ? author.agentId : "agent",
+                  type: "agent",
+              },
     time: (at) => MOMENTS.get(at) ?? "Oct 9, 2025",
 };
 
@@ -333,7 +341,7 @@ const pageHandlers = {
     onSourceChange: noop,
     onTypeChange: noop,
 };
-const viewerHandlers = {
+export const viewerHandlers = {
     onDeletionCancel: noop,
     onDeletionConfirm: noop,
     onDeletionRequest: noop,
@@ -392,9 +400,7 @@ function viewerOf(
         content,
         markdownView: "document",
         deletion: { phase: "idle" },
-        imageChange: { phase: "idle" },
         rename: { phase: "closed" },
-        imagesKept: false,
         ...overrides,
     };
 }
@@ -412,7 +418,7 @@ const launchVersions = [
     version(launchPost, 1, launchFiles.slice(0, 1)),
 ];
 const heroUrl = svg("teal", "hero");
-const launchViewer = viewerOf(
+export const launchViewer = viewerOf(
     launchPost,
     launchVersions,
     {
@@ -1255,12 +1261,8 @@ export function HappyAgentArtifactsBlueprintPage() {
                             onTodoMove={noop}
                         />
                     }
-                    image={{ onSet: noop, onRemove: noop, onFailureDismiss: noop }}
                     labels={labels}
-                    viewer={{
-                        ...viewerOf(groceries, [], { type: "collaborative", kind: "todo" }, []),
-                        imagesKept: true,
-                    }}
+                    viewer={viewerOf(groceries, [], { type: "collaborative", kind: "todo" }, [])}
                 />
             </FullScreenSpecimen>
         </ComponentPage>

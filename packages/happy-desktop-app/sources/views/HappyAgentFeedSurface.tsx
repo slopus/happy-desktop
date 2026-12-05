@@ -12,10 +12,7 @@ import {
     type HappyAgentClockStore,
     type HappyAgentFeed,
     type HappyAgentFeedBot,
-    type HappyAgentFeedClustersSnapshot,
-    type HappyAgentFeedClustersStore,
-    type HappyAgentFeedPeekEntry,
-    type HappyAgentFeedPlace,
+    type HappyAgentFeedItem,
     type HappyAgentFeedReferencesSnapshot,
     type HappyAgentProjectGroup,
     type HappyAgentSurface,
@@ -28,28 +25,12 @@ import {
     EmptyState,
     HappyAgentFeedPage,
     type HappyAgentFeedActor,
-    type HappyAgentFeedCluster,
-    type HappyAgentFeedClusterKind,
     type HappyAgentFeedEntry,
     type HappyAgentFeedFace,
     type HappyAgentFeedSubjectKind,
 } from "happy-desktop-ui";
 import { botFace, ownerInitials, taskFace } from "../agentFaces";
 import { reactFrameSubscribe } from "../reactFrameSubscribe";
-
-/** The clusters of a page showing its other list: nothing is read for them. */
-const CLUSTERS_UNREAD: HappyAgentFeedClustersSnapshot = {
-    availability: "unknown",
-    clusters: [],
-    loading: true,
-    error: null,
-    pending: new Set(),
-    peek: null,
-};
-const clustersStoreIdle: Pick<HappyAgentFeedClustersStore, "get" | "subscribe"> = {
-    get: () => CLUSTERS_UNREAD,
-    subscribe: () => () => undefined,
-};
 
 /** People are named from the feed's own references, so the shared lookup is given none. */
 const PEOPLE_NAMES_NONE: ReadonlyMap<string, string> = new Map();
@@ -236,15 +217,14 @@ function feedSubjectOf(subject: FeedSubject, world: FeedWorld): FeedSubjectShown
 }
 
 /** The todo an entry's newest change added, in its current words. */
-function feedDetailOf(entry: HappyAgentFeedPeekEntry, world: FeedWorld): string | undefined {
+function feedDetailOf(entry: HappyAgentFeedItem, world: FeedWorld): string | undefined {
     if (entry.todo === undefined) return undefined;
     const todo = world.references.todos.get(feedTodoKey(entry.todo));
     return todo?.type === "ready" && todo.value.text.trim() !== "" ? todo.value.text : undefined;
 }
 
 function feedEntryOf(
-    id: string,
-    entry: HappyAgentFeedPeekEntry,
+    entry: HappyAgentFeedItem,
     unread: boolean,
     world: FeedWorld,
 ): HappyAgentFeedEntry | undefined {
@@ -252,7 +232,7 @@ function feedEntryOf(
     if (!subject) return undefined;
     const detail = feedDetailOf(entry, world);
     return {
-        id,
+        id: entry.id,
         subject: subject.kind,
         ...(subject.artifactType ? { artifactType: subject.artifactType } : {}),
         title: subject.title,
@@ -269,101 +249,12 @@ function feedEntryOf(
     };
 }
 
-function feedClusterKind(kind: string): HappyAgentFeedClusterKind {
-    switch (kind) {
-        case "everything":
-        case "team":
-        case "task":
-        case "bot":
-        case "surface":
-        case "project":
-        case "workspace":
-            return kind;
-        default:
-            return "unknown";
-    }
-}
-
-/** What a cluster is called and wears, from the place it names. */
-interface FeedPlaceShown {
-    readonly label: string;
-    readonly face?: HappyAgentFeedFace;
-}
-
-/**
- * A cluster in words: everything and the team by their own names, and a
- * place by its task's, bot's, Surface's, project's, or workspace's current
- * name and face. The daemon names a place's cluster `<kind>:<id>`; one the
- * window does not hold is not shown.
- */
-function feedPlaceOf(place: HappyAgentFeedPlace, world: FeedWorld): FeedPlaceShown | undefined {
-    if (place.kind === "everything") return { label: "Everything" };
-    if (place.kind === "team") return { label: "Team" };
-    const prefix = `${place.kind}:`;
-    if (!place.cluster.startsWith(prefix)) return undefined;
-    const id = place.cluster.slice(prefix.length);
-    switch (place.kind) {
-        case "bot":
-        case "task":
-        case "surface": {
-            const subject = feedSubjectOf({ type: place.kind, id }, world);
-            return (
-                subject && { label: subject.title, ...(subject.face ? { face: subject.face } : {}) }
-            );
-        }
-        case "project": {
-            const project = world.projects.find((each) => each.id === id);
-            if (!project) return undefined;
-            return {
-                label: project.name,
-                face: {
-                    type: "agent",
-                    initials: ownerInitials(project.name),
-                    placeholderSeed: project.id,
-                    ...(project.avatar ? { imageUrl: project.avatar.url } : {}),
-                },
-            };
-        }
-        case "workspace": {
-            const label = world.names.workspace?.(id);
-            return label === undefined ? undefined : { label };
-        }
-        default:
-            return undefined;
-    }
-}
-
-/**
- * A cluster as the reader follows it. One they made no choice about follows
- * everything, so it is followed exactly when everything is.
- */
-function feedClusterOf(
-    place: HappyAgentFeedPlace,
-    everything: HappyAgentFeedPlace["state"],
-    pending: boolean,
-    world: FeedWorld,
-): HappyAgentFeedCluster | undefined {
-    const shown = feedPlaceOf(place, world);
-    if (!shown) return undefined;
-    return {
-        id: place.cluster,
-        kind: feedClusterKind(place.kind),
-        label: shown.label,
-        ...(shown.face ? { face: shown.face } : {}),
-        state: place.state ?? everything ?? "subscribed",
-        ...(pending ? { pending } : {}),
-    };
-}
-
-/** A peek entry has no id of its own: its subject names it. */
-const peekEntryId = (entry: HappyAgentFeedPeekEntry): string =>
-    `${entry.subject.type}:${entry.subject.id}`;
-
 /**
  * The reader's feed on one Happy Agent, in the window's content area. The
  * feed holds references only; every name, face, and picture on it is read
  * here from the stores that sync that thing, so it is never out of date.
- * Opening an entry marks it seen and goes to its subject.
+ * Being on it reads every entry; those new to the reader stay marked for the
+ * visit. Opening an entry goes to its subject.
  */
 export function HappyAgentFeedSurface(props: {
     feed: HappyAgentFeed;
@@ -381,15 +272,6 @@ export function HappyAgentFeedSurface(props: {
 }) {
     const pageStore = props.feed.page();
     const page = useSyncExternalStore(pageStore.subscribe, pageStore.get, pageStore.get);
-    const unreadStore = props.feed.unread();
-    const unread = useSyncExternalStore(unreadStore.subscribe, unreadStore.get, unreadStore.get);
-    // The clusters are read only while their list is on screen.
-    const clustersStore = page.view === "following" ? props.feed.clusters() : clustersStoreIdle;
-    const clusters = useSyncExternalStore(
-        clustersStore.subscribe,
-        clustersStore.get,
-        clustersStore.get,
-    );
     const referencesStore = props.feed.references();
     const references = useSyncExternalStore(
         referencesStore.subscribe,
@@ -429,92 +311,35 @@ export function HappyAgentFeedSurface(props: {
         references,
         names: happyAgentArtifactNames({ projects, bots: list.bots, tasks }, PEOPLE_NAMES_NONE),
     };
-    const everything = clusters.clusters.find((cluster) => cluster.cluster === "*")?.state ?? null;
-    const peek = clusters.peek;
-    const peekPlace = peek && clusters.clusters.find((cluster) => cluster.cluster === peek.cluster);
-    const peekShown = peekPlace ? feedPlaceOf(peekPlace, world) : undefined;
-    const clustersStoreLive = props.feed.clusters();
+    const entries = page.items.flatMap(
+        (item) => feedEntryOf(item, item.seenAt === null || page.newIds.has(item.id), world) ?? [],
+    );
     return (
         <HappyAgentFeedPage
-            clusters={{
-                items: clusters.clusters.flatMap(
-                    (cluster) =>
-                        feedClusterOf(
-                            cluster,
-                            everything,
-                            clusters.pending.has(cluster.cluster),
-                            world,
-                        ) ?? [],
-                ),
-                loading: clusters.loading,
-                hasMore: false,
-                loadingMore: false,
-                ...(clusters.error ? { error: clusters.error.message } : {}),
-            }}
             feed={{
-                items: page.items.flatMap(
-                    (item) =>
-                        feedEntryOf(
-                            item.id,
-                            item,
-                            item.seenAt === null && !page.seenPending.has(item.id),
-                            world,
-                        ) ?? [],
-                ),
+                items: entries,
                 loading: page.loading,
                 hasMore: page.hasMore,
                 loadingMore: page.loadingMore,
                 ...(page.error ? { error: page.error.message } : {}),
             }}
+            filter={page.filter}
+            highlights={page.highlightsAvailable}
             now={now}
-            onClusterFollowChange={clustersStoreLive.clusterFollowUpdate}
-            onClusterPeek={clustersStoreLive.peekOpen}
             onEntryOpen={(itemId) => {
                 const item = page.items.find((entry) => entry.id === itemId);
                 if (!item) return;
                 pageStore.entryOpen(itemId);
                 props.onSubjectOpen(item.subject);
             }}
+            onFilterChange={pageStore.filterUpdate}
             onLoadMore={pageStore.pageNextLoad}
             // Where the reader left the list is kept with it, so going back from
             // what they opened finds that entry where it was.
             scrollPosition={page.scrollPosition}
             onScrollPositionChange={pageStore.scrollPositionUpdate}
-            onPeekClose={clustersStoreLive.peekClose}
-            onPeekEntryOpen={(entryId) => {
-                const entry = peek?.entries.find((candidate) => peekEntryId(candidate) === entryId);
-                if (entry) props.onSubjectOpen(entry.subject);
-            }}
-            onPeekLoadMore={() => undefined}
-            onReadAll={pageStore.readAll}
-            onViewChange={pageStore.viewUpdate}
-            filter={page.filter}
-            onFilterChange={pageStore.filterUpdate}
-            {...(peek && peekShown
-                ? {
-                      peek: {
-                          label: peekShown.label,
-                          list: {
-                              items: peek.entries.flatMap(
-                                  (entry) =>
-                                      feedEntryOf(peekEntryId(entry), entry, false, world) ?? [],
-                              ),
-                              loading: peek.loading,
-                              hasMore: false,
-                              loadingMore: false,
-                              ...(peek.error ? { error: peek.error.message } : {}),
-                          },
-                      },
-                  }
-                : {})}
-            unread={
-                page.filteredUnread ??
-                (page.view === "team" ? (unread.teamUnread ?? 0) : unread.unread)
-            }
-            // Team is offered only where the Happy Agent keeps other people's tasks apart.
-            {...(unread.teamUnread === null ? {} : { teamUnread: unread.teamUnread })}
+            unread={entries.filter((entry) => entry.unread).length}
             {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
-            view={page.view}
         />
     );
 }

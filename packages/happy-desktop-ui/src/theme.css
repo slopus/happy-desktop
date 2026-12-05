@@ -179,6 +179,8 @@
     --box-warning-background: #fff8f0;
     --box-warning-border: #ff9500;
     --box-warning-text: #ff9500;
+    --find-match: rgb(255 204 0 / 0.4);
+    --find-match-current: rgb(255 149 0 / 0.75);
     --box-error-background: #fff0f0;
     --box-error-border: #ff3b30;
     --box-error-text: #ff3b30;
@@ -415,6 +417,20 @@
     --happy-content-inline: calc(
         max(0px, (100% - var(--happy-content-measure)) / 2) + var(--happy-content-gutter)
     );
+    /* The same column, for a header over a scrollport that keeps its 8px bar
+       lane on the right: the column below is centred in what the lane leaves,
+       so the header's start sits half a lane left of the plain value and its
+       end a lane and that half in from the right. */
+    --happy-content-inline-start: calc(
+        max(0px, (100% - var(--happy-scrollbar-track) - var(--happy-content-measure)) / 2) +
+            var(--happy-content-gutter)
+    );
+    --happy-content-inline-end: calc(
+        var(--happy-content-inline-start) + var(--happy-scrollbar-track)
+    );
+    /* The least room a document editor keeps between a lane's edge and its
+       text, for the block handles that hang left of a paragraph. */
+    --happy-editor-inset-inline: 64px;
     /* How far a frame in a transcript — a card's border, a code block's
        background — stands out from the text column on the left and on the
        right. What the frame holds stays on the column, so its inset inside the
@@ -536,6 +552,8 @@
         --box-warning-background: rgb(255 159 10 / 0.15);
         --box-warning-border: #ff9f0a;
         --box-warning-text: #ffab00;
+        --find-match: rgb(255 214 10 / 0.35);
+        --find-match-current: rgb(255 159 10 / 0.8);
         --box-error-background: rgb(255 69 58 / 0.15);
         --box-error-border: #ff453a;
         --box-error-text: #ff6b6b;
@@ -772,6 +790,8 @@
     --box-warning-background: rgb(255 159 10 / 0.15);
     --box-warning-border: #ff9f0a;
     --box-warning-text: #ffab00;
+    --find-match: rgb(255 214 10 / 0.35);
+    --find-match-current: rgb(255 159 10 / 0.8);
     --box-error-background: rgb(255 69 58 / 0.15);
     --box-error-border: #ff453a;
     --box-error-text: #ff6b6b;
@@ -1005,6 +1025,11 @@
     --onboarding-grain-still-average: #dedefe;
     --onboarding-foreground: #14112e;
     --onboarding-action-label: #ffffff;
+    --onboarding-positive: #5b21b6;
+    --onboarding-problem: #9f3a5c;
+    /* The welcome toggle's Beta tag, the phones' in both appearances. */
+    --onboarding-tag: #7c3aed;
+    --onboarding-tag-label: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1023,6 +1048,8 @@
         --onboarding-grain-still-average: #17124a;
         --onboarding-foreground: #ffffff;
         --onboarding-action-label: #14112e;
+        --onboarding-positive: #c4b5fd;
+        --onboarding-problem: #f0a3bc;
     }
 }
 
@@ -1044,6 +1071,8 @@
     --onboarding-grain-still-average: #17124a;
     --onboarding-foreground: #ffffff;
     --onboarding-action-label: #14112e;
+    --onboarding-positive: #c4b5fd;
+    --onboarding-problem: #f0a3bc;
 }
 
 /* ThemeScope intentionally has no layout box. */

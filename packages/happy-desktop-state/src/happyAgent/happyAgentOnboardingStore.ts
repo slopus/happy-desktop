@@ -14,8 +14,8 @@ import {
 import {
     happyAgentOnboardingFlowDerive,
     happyAgentOnboardingGatesRead,
-    happyAgentOnboardingLanding,
-    happyAgentOnboardingLegacyBot,
+    happyAgentOnboardingCompletion,
+    type HappyAgentOnboardingCompletion,
     happyAgentOnboardingSummaryRead,
     type HappyAgentOnboardingFlow,
     type HappyAgentOnboardingGate,
@@ -171,10 +171,7 @@ export interface HappyAgentOnboardingSnapshot {
  * a member still has to do. Nothing is decided before the first read.
  */
 export function happyAgentOnboardingCovers(snapshot: HappyAgentOnboardingSnapshot): boolean {
-    if (snapshot.flow)
-        return (
-            snapshot.flow.current !== undefined && (!snapshot.flow.away || snapshot.flow.blocked)
-        );
+    if (snapshot.flow) return snapshot.flow.current !== undefined;
     return (
         snapshot.state !== undefined &&
         !snapshot.state.completed &&
@@ -200,14 +197,10 @@ export interface HappyAgentOnboardingStore {
     /** Puts the step before the one on screen back on screen; nothing on the first. */
     gateBack(): void;
     /**
-     * Leaves setup to finish later. Nothing is sent: what is done is the
-     * server's already, and the steps still open stay open.
+     * Finished setup whose conversation could not be opened: the server
+     * already recorded the completion, so the reader goes on to the workspace.
      */
-    onboardingExit(): void;
-    /** Returns to setup at the first step still open. */
-    onboardingResume(): void;
-    /** The card that opened as the reader left setup was closed; it no longer opens by itself. */
-    awayCardClose(): void;
+    onboardingFinishWithoutChat(): void;
     inviteEmailUpdate(value: string): void;
     /** Emails an invite to the typed address; a server without email makes a link instead. */
     inviteEmailSend(): void;
@@ -341,30 +334,45 @@ export function happyAgentOnboardingStoreCreate(
         readonly computerJoin?: HappyAgentOnboardingComputerJoinHost;
         /** The server's plugins, which the plugins gate installs. */
         readonly plugins?: () => HappyAgentPluginsStore | undefined;
-        /** The reader left this server's setup to finish later, on an earlier run. */
-        readonly away?: boolean;
-        /** The reader left setup for later, or came back to it. */
-        readonly onAwayChange?: (away: boolean) => void;
+        /**
+         * The onboarding the server last answered, kept by the window, so the
+         * first frame already shows the reader's step, or none once finished.
+         */
+        readonly initialState?: HappyAgentOnboardingState;
+        /** The server answered a different onboarding: what the window keeps for the next start. */
+        readonly onStateChange?: (state: HappyAgentOnboardingState) => void;
         /**
          * Whether the reader created this server, here or on an earlier run
          * of this window: shown in the setup progress bar.
          */
         readonly creator?: () => boolean;
         /**
-         * Open the server's chosen conversation. The last gate stays on
-         * screen until the addressed chat has its initial transcript.
+         * Open the server's chosen conversation, once: only after the
+         * completion that finished the reader's onboarding. When the reader
+         * walked to the end, the last gate stays on screen until the addressed
+         * chat has its initial transcript.
          */
         readonly onFinished?: (
             landing: HappyAgentOnboardingLanding,
             signal: AbortSignal,
         ) => Promise<void> | void;
-        readonly onLegacyFinished?: (bot: HappyAgentOnboardingLanding["bot"]) => void;
+        /**
+         * The server answered a completion with 200: the conversation it
+         * lands on, if it named one, and whether that completion finished
+         * the reader's onboarding (the server's `firstCompletion`, or, from a
+         * server that does not say, whether it was unfinished before).
+         */
+        readonly onCompleted?: (completion: {
+            readonly landing?: HappyAgentOnboardingLanding;
+            readonly first: boolean;
+        }) => void;
     } = {},
 ): HappyAgentOnboardingStore {
     let snapshot: HappyAgentOnboardingSnapshot = {
         available: false,
         pending: false,
         invites: { email: "", sent: [] },
+        ...(options.initialState ? { state: options.initialState } : {}),
     };
     const listeners = new Set<() => void>();
     let controller: AbortController | undefined;
@@ -396,14 +404,11 @@ export function happyAgentOnboardingStoreCreate(
      * forward one step at a time, so Back then Continue is where the reader was.
      */
     let returnTo: string | undefined;
-    let away: "now" | "earlier" | undefined = options.away ? "earlier" : undefined;
-    /** The flow ended while the reader was away: they are at work in the app, not walking it. */
-    let finishedAway = false;
     let gatePending: string | undefined;
     let gateError: { readonly gate: string; readonly message: string } | undefined;
     let gateAction: AbortController | undefined;
     let gatesCompleted = false;
-    let completed: { readonly landing?: HappyAgentOnboardingLanding } | undefined;
+    let completed: HappyAgentOnboardingCompletion | undefined;
     let finishGate: HappyAgentOnboardingGate | undefined;
     let gatesCompletion: AbortController | undefined;
     let gatesRetry: ReturnType<typeof setTimeout> | undefined;
@@ -421,20 +426,13 @@ export function happyAgentOnboardingStoreCreate(
             owners,
             pinned,
             passed,
-            ...(away ? { away } : {}),
             ...(gatePending === undefined ? {} : { pending: gatePending }),
             ...(gateError ? { error: gateError } : {}),
         });
-        // Nothing is held on screen while the reader is away: they return to
-        // the first step still open, and to none once the rest was done elsewhere.
-        pinned = away ? undefined : flow.current?.id;
+        pinned = flow.current?.id;
         if (returnTo !== undefined && !flow.sequence.includes(returnTo)) returnTo = undefined;
-        if (away && !flow.current) {
-            finishedAway = true;
-            awaySet(undefined);
-        }
         if (flow.current) finishGate = undefined;
-        else if (leaving && !away && !finishedAway && options.onFinished) finishGate = leaving;
+        else if (leaving && options.onFinished) finishGate = leaving;
         return {
             ...flow,
             ...(options.creator?.() === true ? { creator: true } : {}),
@@ -450,10 +448,10 @@ export function happyAgentOnboardingStoreCreate(
                 : {}),
         };
     };
-    function awaySet(next: "now" | undefined): void {
-        if (away === next) return;
-        away = next;
-        options.onAwayChange?.(next !== undefined);
+    // The kept onboarding draws the first frame; the server's answer replaces it.
+    if (snapshot.state) {
+        const flow = flowOf(snapshot.state);
+        if (flow) snapshot = { ...snapshot, flow };
     }
     /** `local` says the flow's own position changed, whatever the server said. */
     const publish = (
@@ -473,6 +471,7 @@ export function happyAgentOnboardingStoreCreate(
         )
             return;
         const flow = local || state !== snapshot.state ? flowOf(state, leaving) : snapshot.flow;
+        if (state && state !== snapshot.state) options.onStateChange?.(state);
         const { flow: _previous, pluginDialog, ...rest } = next;
         // GitHub sent the person back connected: the dialog that sent them there is done.
         const gate = flow?.current;
@@ -535,7 +534,7 @@ export function happyAgentOnboardingStoreCreate(
     /**
      * Once no gate is left to show, the server is told the reader finished.
      * The call is idempotent, so a reader who had nothing to do sends it too;
-     * where they go after is `happyAgentOnboardingLanding`.
+     * where they go after is `happyAgentOnboardingCompletion`.
      */
     function gatesSynchronize(refresh = false): void {
         const flow = snapshot.flow;
@@ -551,36 +550,38 @@ export function happyAgentOnboardingStoreCreate(
             return;
         const active = new AbortController();
         gatesCompletion = active;
-        // A reader whose last steps were finished elsewhere while they were
-        // away is at work in the app, and is not taken out of it.
-        const onFinished =
-            !away && !finishedAway && flow.finishing ? options.onFinished : undefined;
+        const finishing = flow.finishing === true;
         void (async () => {
             if (refresh && !completed) {
                 await gatesRead(active.signal);
                 if (active.signal.aborted || disposed || !snapshot.flow?.finishing) return;
             }
             if (!completed) {
+                const unfinished =
+                    happyAgentOnboardingSummaryRead(snapshot.state).finished !== true;
                 const answer = await client.completeOnboarding({ signal: active.signal });
                 if (disposed || active.signal.aborted) return;
                 if (answer.completed !== true)
                     throw new UserError("The server hasn’t finished setup.");
-                const landing = happyAgentOnboardingLanding(answer);
-                completed = landing ? { landing } : {};
+                completed = happyAgentOnboardingCompletion(answer);
+                options.onCompleted?.({
+                    ...(completed.landing ? { landing: completed.landing } : {}),
+                    first: completed.first ?? unfinished,
+                });
             }
-            if (onFinished) {
-                if (completed.landing) await onFinished(completed.landing, active.signal);
-                else if (options.onLegacyFinished) {
-                    const permissions = await options
-                        .cloudRequest?.("GET", "v0/permissions")
+            // Only the completion that finished the reader's onboarding opens
+            // its conversation; every later one, on any device, opens nothing.
+            // A server that does not say opens it only for a reader who just
+            // walked the steps to their end, as it always did.
+            const { landing } = completed;
+            const first = completed.first ?? finishing;
+            if (first && landing && options.onFinished) {
+                if (finishing) await options.onFinished(landing, active.signal);
+                else
+                    // Nothing was walked, so nothing is held on screen meanwhile.
+                    void Promise.resolve()
+                        .then(() => options.onFinished?.(landing, active.signal))
                         .catch(() => undefined);
-                    if (disposed || active.signal.aborted) return;
-                    // The legacy route cannot hold the cover while waiting for a bot
-                    // the server did not name.
-                    options.onLegacyFinished(
-                        happyAgentOnboardingLegacyBot(snapshot.state, permissions),
-                    );
-                }
             }
             if (disposed || active.signal.aborted) return;
             gatesFinish();
@@ -994,34 +995,11 @@ export function happyAgentOnboardingStoreCreate(
             publish(snapshot, true);
             setupSynchronize();
         },
-        onboardingExit() {
+        onboardingFinishWithoutChat() {
             const flow = snapshot.flow;
-            if (flow?.finishing) {
-                if (flow.canFinishWithoutChat) {
-                    gatesCompletion?.abort();
-                    gatesFinish();
-                }
-                return;
-            }
-            if (!flow?.current || away) return;
-            finishGate = undefined;
-            awaySet("now");
-            pinned = undefined;
-            returnTo = undefined;
-            publish(snapshot, true);
-            // Leaving on a last step already done ends the flow here.
-            setupSynchronize();
-        },
-        awayCardClose() {
-            if (away !== "now") return;
-            away = "earlier";
-            publish(snapshot, true);
-        },
-        onboardingResume() {
-            if (!away) return;
-            awaySet(undefined);
-            publish(snapshot, true);
-            setupSynchronize();
+            if (!flow?.finishing || !flow.canFinishWithoutChat) return;
+            gatesCompletion?.abort();
+            gatesFinish();
         },
         inviteEmailUpdate(value) {
             const { error: _cleared, ...invites } = snapshot.invites;

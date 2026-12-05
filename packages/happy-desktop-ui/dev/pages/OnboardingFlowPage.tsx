@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { LocalOnboardingScreen, type LocalOnboardingView } from "../../src/LocalOnboardingScreen";
 import type { OnboardingNodeIdentity } from "../../src/OnboardingNode";
 import type { OnboardingStage } from "../../src/OnboardingSteps";
+import { OnboardingMore } from "../../src/OnboardingHelp";
 import { ThemeScope } from "../../src/ThemeScope";
 import type { WelcomeSlide } from "../../src/WelcomeDeck";
 import { WelcomeScreen } from "../../src/WelcomeScreen";
@@ -46,11 +47,31 @@ const windows = [
 const pitch: readonly WelcomeSlide[] = [
     {
         art: { kind: "logo" },
-        copy: "Happy is open source, so anyone can check what it does. Run it on hardware you trust, and reach it from your phone with end-to-end encryption.",
+        copy: "Happy integrates models, teams, and compute into one open-source app.",
         id: "happy",
-        title: "Work with AI as a team. Safely.",
+        title: "Any model. Your team. One app.",
     },
 ];
+
+/** The welcome's toggle as the app words it; Local is the way into this flow. */
+const welcomeWays = {
+    label: "Where Happy runs",
+    ways: [
+        {
+            actionLabel: "Set up Happy on this computer",
+            id: "local",
+            label: "Local",
+            onAction: noop,
+        },
+        {
+            actionLabel: "Sign up",
+            id: "cloud",
+            label: "Happy Cloud",
+            onAction: noop,
+            tag: "Beta",
+        },
+    ],
+} as const;
 
 /** The machine being set up, as its Happy Agent names itself; no picture, so its placeholder. */
 const node: OnboardingNodeIdentity = { name: "Studio Mac", placeholderSeed: "Studio Mac" };
@@ -271,9 +292,10 @@ const screens: readonly {
             <WelcomeScreen
                 appearance="dark"
                 backdrop={{ kind: "sky" }}
-                onAction={noop}
+                menu={<OnboardingMore onExternalOpen={noop} />}
                 onAppearanceChange={noop}
                 slides={pitch}
+                ways={welcomeWays}
             />
         ),
     },
@@ -285,9 +307,10 @@ const screens: readonly {
             <WelcomeScreen
                 appearance="light"
                 backdrop={{ kind: "sky" }}
-                onAction={noop}
+                menu={<OnboardingMore onExternalOpen={noop} />}
                 onAppearanceChange={noop}
                 slides={pitch}
+                ways={welcomeWays}
             />
         ),
     },

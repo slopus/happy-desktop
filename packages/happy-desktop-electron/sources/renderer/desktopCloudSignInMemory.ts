@@ -5,7 +5,7 @@ import type { CloudConnectRemembered, CloudConnectSignInMethod } from "happy-des
  * CloudLastSignIn: the account's email and the way it was made, so the
  * welcome can mark that way "Last used" and fill in the address. A label and
  * nothing more: the account's session is never kept with it, so choosing it
- * always starts a real sign-in. Kept until Forget, as a computer can be shared.
+ * always starts a real sign-in. The next sign-in replaces it.
  */
 export interface DesktopCloudSignInMemory {
     get(): CloudConnectRemembered | undefined;
@@ -14,7 +14,6 @@ export interface DesktopCloudSignInMemory {
      * password) keeps the email alone; an email not known keeps the way.
      */
     remember(label: CloudConnectRemembered): void;
-    forget(): void;
 }
 
 const KEY = "happy.cloud.last-sign-in.v1";
@@ -58,14 +57,6 @@ export function desktopCloudSignInMemoryCreate(storage: Storage): DesktopCloudSi
                 storage.setItem(KEY, JSON.stringify(cleaned));
             } catch {
                 // Storage full or refused: the label lives for this window only.
-            }
-        },
-        forget() {
-            label = undefined;
-            try {
-                storage.removeItem(KEY);
-            } catch {
-                // Nothing kept to drop.
             }
         },
     };

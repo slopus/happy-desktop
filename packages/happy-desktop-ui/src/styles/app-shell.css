@@ -231,6 +231,50 @@
     outline-offset: 1px;
 }
 
+/* Back and forward stand at the band's trailing edge, over the sidebar's own
+   12px inset; folded, they follow the toggle. */
+.happy-desktop-app-shell__history {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    margin-left: auto;
+    padding-right: 12px;
+}
+
+.happy-desktop-app-shell__sidebar-controls[data-collapsed] > .happy-desktop-app-shell__history {
+    margin-left: 0;
+    padding-right: 0;
+}
+
+.happy-desktop-app-shell__history > button {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--happy-hover-radius);
+    background: transparent;
+    color: var(--header-tint-secondary);
+    cursor: pointer;
+    pointer-events: auto;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+.happy-desktop-app-shell__history > button:hover:not(:disabled) {
+    background: var(--happy-hover-fill);
+    color: var(--text);
+}
+
+.happy-desktop-app-shell__history > button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
 /* The toggle's bubble hangs under the toggle itself. */
 .happy-desktop-app-shell__sidebar-tip {
     flex: none;
@@ -242,6 +286,12 @@
 
 .happy-desktop-app-shell__sidebar-controls[data-collapsed] {
     width: calc(var(--happy-integrated-leading-inset) + 60px + 56px);
+}
+
+.happy-desktop-app-shell__sidebar-controls[data-collapsed]:has(
+    > .happy-desktop-app-shell__history
+) {
+    width: calc(var(--happy-integrated-leading-inset) + 60px + 56px + 64px);
 }
 
 /* A short hairline between the toggle and the tabs, clear of the band's top
@@ -505,7 +555,10 @@
    under the veil is out of reach, as it was under the strip; the controls
    floating over it come later in the tree and punch their own holes. The
    veil comes before its own bar for the same reason: the bar's trailing
-   controls stay standing over it, and the veil used to take them back. */
+   controls stay standing over it, and the veil used to take them back. Only
+   the veil's band, the strip's height, holds the window: its fade reaches
+   32px further down, over the top of whatever lies there, and a side panel
+   taking over the workspace put its header's Copy link and Delete under it. */
 .happy-desktop-app-shell[data-window-controls]
     .happy-desktop-app-shell__workspace
     > .happy-tabbed-pane:not(.happy-panel-header ~ *)
@@ -513,7 +566,8 @@
 .happy-desktop-app-shell[data-window-controls]
     .happy-desktop-app-shell__workspace
     > .happy-tabbed-pane:not(.happy-panel-header ~ *)
-    > .happy-tabbed-pane__veil,
+    > .happy-tabbed-pane__veil
+    > .happy-tabbed-pane__veil-band,
 .happy-desktop-app-shell[data-window-controls]
     .happy-desktop-app-shell__panel-content
     > .happy-tabbed-pane
@@ -553,7 +607,8 @@
    and punched an undraggable hole there — beside a running chat's tab, whose
    transcript keeps scrolling. The body sits wholly below its bar, so none of
    its controls is ever visibly in a drag band — except inside a header or tab
-   bar nested in it, which is a band of its own. */
+   bar nested in it, which is a band of its own, or a tab's toolbar, which a
+   one-tab workspace stands right under its hidden strip's band. */
 .happy-desktop-app-shell[data-window-controls]
     :is(
         button:not(
@@ -568,7 +623,10 @@
         select,
         textarea,
         [contenteditable="true"]
-    ):is(:not(.happy-tabbed-pane__body *), :is(.happy-panel-header, .happy-tabbed-pane__bar) *) {
+    ):is(
+        :not(.happy-tabbed-pane__body *),
+        :is(.happy-panel-header, .happy-tabbed-pane__bar, .happy-agent-artifact-header--compact) *
+    ) {
     -webkit-app-region: no-drag;
     app-region: no-drag;
 }
@@ -725,16 +783,17 @@
     );
 }
 
-/* The viewer's header spans the pane at a header's own inset; under a tab
-   strip it is a toolbar, which the lights never reach. */
+/* The viewer's header keeps its title over the page's column, unless that
+   would put it under the lights; under a tab strip it is a toolbar, which the
+   lights never reach. */
 .happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
-    .happy-panel-header.happy-agent-artifact-viewer__header {
-    padding-left: max(calc(var(--happy-desktop-app-shell-chrome-inset) + 44px), 16px);
-}
-
+    .happy-panel-header.happy-agent-artifact-viewer__header,
 .happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
     .happy-panel-header.happy-agent-artifact-viewer__header[data-edge-control] {
-    padding-left: max(calc(var(--happy-desktop-app-shell-chrome-inset) + 44px), 12px);
+    padding-left: max(
+        calc(var(--happy-desktop-app-shell-chrome-inset) + 44px),
+        var(--happy-content-inline)
+    );
 }
 
 /* A Surface's header keeps its name over the page's text, unless that would

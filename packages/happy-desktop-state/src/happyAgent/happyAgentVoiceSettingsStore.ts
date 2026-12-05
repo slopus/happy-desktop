@@ -161,8 +161,8 @@ export function happyAgentVoiceSettingsStoreCreate(
                       providerId: effective.providerId ?? catalog.defaultProviderId,
                       modelId: effective.modelId,
                       effort: effective.effort as HappyAgentThinkingLevel,
-                      // The controller only reads; it never asks for access.
-                      permissionMode: "read_only",
+                      // The controller never asks for access; no access picker is shown.
+                      permissionMode: "auto",
                       ...(effective.serviceTier === null
                           ? {}
                           : { serviceTier: effective.serviceTier }),

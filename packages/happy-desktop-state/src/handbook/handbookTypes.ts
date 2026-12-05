@@ -406,6 +406,8 @@ export interface HappyAgentHandbookStore {
     [Symbol.dispose](): void;
 }
 
+export type HappyAgentHandbookDraftView = "diff" | "plain";
+
 export type HappyAgentHandbookDraftSync = CollaborativeDocumentSyncState;
 export type HappyAgentHandbookDraftPresence = CollaborativeDocumentPresence;
 export type HappyAgentHandbookDraftPresencePayload = CollaborativeDocumentPresencePayload;
@@ -429,6 +431,19 @@ export type HappyAgentHandbookDraftSnapshot =
           readonly presence: readonly HappyAgentHandbookDraftPresence[];
           /** The server refused a change, which was undone; cleared by the next one. */
           readonly failure?: UserError;
+          /**
+           * What agents follow against the draft, while the item has unapplied
+           * edits; absent once nothing is unapplied.
+           */
+          readonly comparison?: Loadable<HappyAgentHandbookComparison>;
+          /**
+           * How the draft shows while it has unapplied edits: `diff`, the change
+           * from what agents follow, or `plain`, the draft alone to write in.
+           * It opens on `diff` only for a page that had them when opened.
+           */
+          readonly view: HappyAgentHandbookDraftView;
+          /** The draft's first level-1 heading as it stands now: the page's title. */
+          readonly heading?: string;
       };
 
 export interface HappyAgentHandbookDraftStore {
@@ -437,6 +452,7 @@ export interface HappyAgentHandbookDraftStore {
     presenceUpdate(payload: HappyAgentHandbookDraftPresencePayload): void;
     /** While the reader's pointer is down in the draft, everyone else's changes wait. */
     pointerPressUpdate(pressed: boolean): void;
+    viewUpdate(view: HappyAgentHandbookDraftView): void;
     [Symbol.dispose](): void;
 }
 
