@@ -645,9 +645,10 @@
     display: none;
 }
 
-/* What agents read about the page, below what they follow. */
+/* What agents read about the page, above what they follow, in Diff and Plain alike. */
 .happy-handbook-editor__settings {
     display: flex;
+    flex: none;
     flex-direction: column;
     gap: 12px;
     align-self: center;
@@ -655,9 +656,8 @@
     /* The rule spans the text, not the column's gutters. */
     width: calc(100% - 2 * var(--happy-handbook-column-inset));
     max-width: calc(var(--happy-document-measure) - 2 * var(--happy-document-inset-inline));
-    margin-top: 24px;
-    padding: 24px 0 48px;
-    border-top: 1px solid var(--divider);
+    padding: 24px 0;
+    border-bottom: 1px solid var(--divider);
 }
 
 .happy-handbook-editor__field-label {
@@ -731,18 +731,20 @@
     padding-inline: var(--happy-handbook-column-inset);
 }
 
-.happy-handbook-editor__footer {
-    display: flex;
+/* Whether the draft reached the server and when it changed, beside `…`. */
+.happy-handbook-editor__edited {
     flex: none;
-    align-items: center;
-    justify-content: flex-end;
-    box-sizing: border-box;
-    height: 32px;
-    padding: 0 16px;
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 16px;
     white-space: nowrap;
+}
+
+/* In a narrow header it steps aside so the page's title keeps its room. */
+@container happy-agent-settings-header (max-width: 639px) {
+    .happy-handbook-editor__edited {
+        display: none;
+    }
 }
 
 /* ---- History ----------------------------------------------------------- */

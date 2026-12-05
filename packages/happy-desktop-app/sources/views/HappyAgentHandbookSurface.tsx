@@ -266,7 +266,7 @@ export function HappyAgentHandbookSurface(props: {
             revision: selected.applied?.revision ?? null,
             pending: selected.pending,
             pendingPeople: editors(selected.pendingUserIds, selected.pendingAgentIds),
-            editedLabel: `edited ${localAgoTime(selected.updatedAt, now)}`,
+            editedLabel: `Edited ${localAgoTime(selected.updatedAt, now)}`,
             ...(edit?.error === undefined ? {} : { metadataError: edit.error.message }),
             canEdit: pageAccess.edit,
             canApply: pageAccess.apply,

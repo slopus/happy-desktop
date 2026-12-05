@@ -7,6 +7,7 @@
    sits on the same grouped ground as the body, so the band and the groups
    below it read as one page. */
 .happy-agent-settings__header {
+    container: happy-agent-settings-header / inline-size;
     padding-inline: var(--happy-content-inline-start) var(--happy-content-inline-end);
     background: var(--groupped-background);
 }

@@ -64,7 +64,7 @@ export interface HappyAgentHandbookEditorProps {
     readonly pending: boolean;
     /** Whose edits are not applied yet. */
     readonly pendingPeople: readonly HappyAgentHandbookPerson[];
-    /** When the draft last changed, as "edited 2 min ago". */
+    /** When the draft last changed, as "Edited 2 min ago". */
     readonly editedLabel?: string;
     /** Why the last title, description or always-in-context change was refused. */
     readonly metadataError?: string;
@@ -123,9 +123,10 @@ const SECURITY_DESCRIPTIONS = {
 /**
  * HappyAgentHandbookEditor — one handbook item: its title and description,
  * typed in place; whether it is always in agents' context, and whether the
- * Auto reviewer follows it as a security document; then its draft,
- * written by everyone at once with each person's caret. There is no Save: the
- * footer says only whether what was written here has reached the server.
+ * Auto reviewer follows it as a security document, above the body in both
+ * Diff and Plain; then its draft, written by everyone at once with each
+ * person's caret. There is no Save: the header says only whether what was
+ * written here has reached the server, and when it last changed.
  *
  * Nothing here changes what agents follow. The header says whether the draft
  * is applied, and Apply opens the review that publishes it. Without
@@ -178,34 +179,6 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                             </Banner>
                         ) : null}
                     </header>
-                    {content.kind === "missing" ? (
-                        <EmptyState
-                            description="It may have been removed from the handbook."
-                            icon="doc"
-                            size="panel"
-                            title="This page isn’t here"
-                        />
-                    ) : content.kind === "loading" ? (
-                        <div className="happy-handbook-editor__reading" />
-                    ) : diff ? (
-                        <div className="happy-handbook-editor__diff">
-                            <HandbookComparison comparison={diff} />
-                        </div>
-                    ) : (
-                        <DocumentEditor
-                            data-testid="happy-handbook-document"
-                            editable={props.canEdit}
-                            focusOnType={props.canEdit}
-                            key={props.itemId}
-                            {...(content.onPointerPress === undefined
-                                ? {}
-                                : { onPointerPress: content.onPointerPress })}
-                            onPresence={content.onPresence}
-                            presence={content.presence}
-                            user={content.user}
-                            ydoc={content.ydoc}
-                        />
-                    )}
                     {content.kind === "missing" ? null : (
                         <div className="happy-handbook-editor__settings">
                             <label
@@ -253,18 +226,36 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                             )}
                         </div>
                     )}
+                    {content.kind === "missing" ? (
+                        <EmptyState
+                            description="It may have been removed from the handbook."
+                            icon="doc"
+                            size="panel"
+                            title="This page isn’t here"
+                        />
+                    ) : content.kind === "loading" ? (
+                        <div className="happy-handbook-editor__reading" />
+                    ) : diff ? (
+                        <div className="happy-handbook-editor__diff">
+                            <HandbookComparison comparison={diff} />
+                        </div>
+                    ) : (
+                        <DocumentEditor
+                            data-testid="happy-handbook-document"
+                            editable={props.canEdit}
+                            focusOnType={props.canEdit}
+                            key={props.itemId}
+                            {...(content.onPointerPress === undefined
+                                ? {}
+                                : { onPointerPress: content.onPointerPress })}
+                            onPresence={content.onPresence}
+                            presence={content.presence}
+                            user={content.user}
+                            ydoc={content.ydoc}
+                        />
+                    )}
                 </div>
             </ScrollArea>
-            <footer className="happy-handbook-editor__footer" data-testid="happy-handbook-sync">
-                {content.kind === "live"
-                    ? [
-                          SYNC_LABELS[content.sync],
-                          content.sync === "saved" ? props.editedLabel : undefined,
-                      ]
-                          .filter((part) => part !== undefined)
-                          .join(" · ")
-                    : null}
-            </footer>
         </section>
     );
 }
@@ -277,8 +268,9 @@ const REMOVE = "remove";
 /**
  * An open page's controls, for the trailing edge of the header that names it:
  * who has unapplied edits and Apply while there are any; Diff or Plain for
- * how the draft is shown; and `…` with History, Move to…, Discard unapplied
- * changes, and Delete.
+ * how the draft is shown; whether the draft has reached the server and when
+ * it last changed; and `…` with History, Move to…, Discard unapplied changes,
+ * and Delete.
  */
 export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorProps) {
     const menuItems = [
@@ -346,6 +338,13 @@ export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorP
                     size="small"
                     value={props.view ?? "plain"}
                 />
+            ) : null}
+            {props.content.kind === "live" ? (
+                <span className="happy-handbook-editor__edited" data-testid="happy-handbook-sync">
+                    {props.content.sync === "saved" && props.editedLabel !== undefined
+                        ? props.editedLabel
+                        : SYNC_LABELS[props.content.sync]}
+                </span>
             ) : null}
             <MenuButton
                 align="end"

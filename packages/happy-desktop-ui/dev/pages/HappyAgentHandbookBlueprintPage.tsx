@@ -397,7 +397,7 @@ export function editorFor(
         revision: 5,
         pending: true,
         pendingPeople: [KIRILL, STEVE, JOY],
-        editedLabel: "edited 2 min ago",
+        editedLabel: "Edited 2 min ago",
         canEdit: true,
         canApply: true,
         security: { value: false, onChange: noop },
@@ -666,7 +666,7 @@ function AgentPage() {
                     revision: null,
                     pendingPeople: [KIRILL, JOY],
                     historyOpen: true,
-                    editedLabel: "edited just now",
+                    editedLabel: "Edited just now",
                 })}
                 history={{
                     ...HISTORY,
@@ -743,7 +743,7 @@ function PrivatePage(props: { readonly plain?: boolean }) {
                     security: { value: false, locked: "private", onChange: noop },
                     breadcrumb: ["Private", "Notes"],
                     historyOpen: !plain,
-                    editedLabel: "edited 4 min ago",
+                    editedLabel: "Edited 4 min ago",
                 })}
                 {...(plain
                     ? {}
@@ -819,7 +819,7 @@ function SecurityPage() {
         revision: 1,
         pendingPeople: [KIRILL],
         breadcrumb: [],
-        editedLabel: "edited 6 min ago",
+        editedLabel: "Edited 6 min ago",
     } as const;
     return (
         <>
