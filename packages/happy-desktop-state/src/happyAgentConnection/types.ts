@@ -1168,6 +1168,11 @@ export interface ConnectHappyAgentOptions {
      */
     memberProfileRequired?: boolean;
     /**
+     * A Happy Cloud server. It has no projects or workspaces: its conversations are bots and
+     * tasks, each named by its own ID, and nothing here calls a project or workspace route.
+     */
+    happyCloud?: boolean;
+    /**
      * How many sessions to read ahead, ranked by where their rows stand in the sidebar (see
      * `sidebarRowsUpdate`), once no session is loading, so opening one shows its transcript at
      * once. The live update feed keeps them current from then on. Defaults to none.

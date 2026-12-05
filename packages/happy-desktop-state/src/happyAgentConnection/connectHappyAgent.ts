@@ -65,12 +65,14 @@ import { happyAgentSyncRead } from "./happyAgentSyncRead.js";
 import { gitSnapshotStateUpdate, type GitSnapshotState } from "./gitSnapshotState.js";
 import { CHECKING_SERVER_COMPATIBILITY, serverCompatibility } from "./compatibility.js";
 import { MessageRefusedError, projectRegistrationError } from "./errors.js";
+import { UserError } from "../types.js";
 import {
-    agentWorkspaced,
-    botWorkspaced,
-    desktopBootstrapWorkspaced,
-    eventWorkspaced,
-    taskWorkspaced,
+    agentOwnerNamed,
+    agentRootId,
+    botOwnerNamed,
+    desktopBootstrapCloud,
+    eventCloud,
+    taskOwnerNamed,
 } from "./workspaceless.js";
 import type { UserEnvironmentReport } from "./userEnvironment.js";
 import { deepEqual, happyAgentPermissionModeRead } from "../happyAgent/happyAgentSupport.js";
@@ -163,6 +165,9 @@ const SNAPSHOT_RESPONSE_TIMEOUT_MS = 60_000;
 const UPDATE_SLICE_MS = 8;
 /** How long a timestamp-only agent version may wait before it is announced. */
 const QUIET_AGENT_PUBLISH_MS = 1_000;
+
+/** Why a Happy Cloud server refuses project and workspace actions it has no routes for. */
+const HAPPY_CLOUD_NO_PROJECTS = "Happy Cloud has no projects or workspaces.";
 
 /**
  * The desktop bootstrap as a current daemon serves it: beside the owners and their active
@@ -391,6 +396,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const now = options.now ?? Date.now;
     const reportDebug = (entry: HappyAgentDebugLogInput): void => options.onDebugEntry?.(entry);
     const nextId = cuid2Create(now);
+    const happyCloud = options.happyCloud === true;
     const sessions = new Map<string, SessionEntry>();
     const userSessions = new Map<string, Set<SessionEntry>>();
     let userProfilesRevision = 0;
@@ -1448,6 +1454,31 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         return at === undefined ? undefined : index.catalog.tasks[at];
     };
 
+    /**
+     * On Happy Cloud, `agent` named by the bot or task that owns its root agent, or by that root
+     * agent while no owner is held; the owner's arrival names its whole tree again.
+     */
+    const agentOwned = (agent: Agent): Agent => {
+        if (!happyCloud) return agent;
+        const root = agentRootId(agent);
+        const index = agentIndexCurrent();
+        const rank = index.found.get(root)?.rank;
+        const { bots, tasks } = index.catalog;
+        const owner =
+            rank === undefined
+                ? undefined
+                : rank < bots.length
+                  ? bots[rank]
+                  : rank < bots.length + tasks.length
+                    ? tasks[rank - bots.length]
+                    : undefined;
+        return agentOwnerNamed(agent, owner?.agent.id === root ? owner.id : root);
+    };
+    /** On Happy Cloud, the bot and its tree named by its own ID. */
+    const botOwned = (bot: Bot): Bot => (happyCloud ? botOwnerNamed(bot) : bot);
+    /** On Happy Cloud, the task and its tree named by its own ID. */
+    const taskOwned = (task: Task): Task => (happyCloud ? taskOwnerNamed(task) : task);
+
     const agentOf = (agentId: string): Agent | undefined => {
         const held = agentIndexCurrent().found.get(agentId);
         if (held !== undefined) return held.agent;
@@ -1469,7 +1500,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         current.version.localeCompare(updated.version) <= 0;
 
     const replaceAgent = (agent: Agent): void => {
-        announceAgent(storeAgent(agentWorkspaced(agent)));
+        announceAgent(storeAgent(agentOwned(agent)));
         publishGroups();
     };
 
@@ -2521,12 +2552,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             source: "sync",
         });
         const running = (async (): Promise<void> => {
-            const bootstrap: DesktopBootstrapCurrent = desktopBootstrapWorkspaced(
+            const received: DesktopBootstrapCurrent =
                 read ??
-                    (await client.getDesktopBootstrap({
-                        signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
-                    })),
-            );
+                (await client.getDesktopBootstrap({
+                    signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
+                }));
+            const bootstrap = happyCloud ? desktopBootstrapCloud(received) : received;
             if (rootController.signal.aborted) return;
             // A current daemon's bootstrap is its health as well, and the freshest one.
             if (bootstrap.health !== undefined) sync.writer.healthReceived(bootstrap.health);
@@ -2707,6 +2738,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      * comparisons settle almost every agent update; the lookup runs only for one that may count.
      */
     const gitWatchReach = (agent: Agent): void => {
+        if (happyCloud) return;
         if (agent.updatedAt <= gitWatched.floor || gitWatched.named.has(agent.workspaceId)) return;
         const workspace = workspaceOf(agent.workspaceId);
         // Judged by what the selection itself ranks on, so a renewal always takes the workspace in.
@@ -2731,6 +2763,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      * `git.updated`, a workspace gone) is not set back by it.
      */
     const gitWatchStart = (workspaceIds: readonly string[]): void => {
+        // Happy Cloud keeps no git watch: it has no workspaces to scan.
+        if (happyCloud) return;
         const generation = ++gitWatchGeneration;
         const sent = new Map(gitStates);
         background(
@@ -2775,7 +2809,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     };
 
     const renewGitWatch = async (): Promise<void> => {
-        if (config === undefined) return;
+        if (config === undefined || happyCloud) return;
         const watched = groupsStore.getState();
         const workspaceIds = gitWatchSelectNow(watched.projects, watched.workspaces);
         const watchedGit = await optional(() =>
@@ -2903,7 +2937,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 
     /** Reads one project whole, adopting it unless a newer version landed meanwhile. */
     const projectRefetch = (projectId: string): void =>
-        refetchCoalesced(`project:${projectId}`, () =>
+        // Happy Cloud has no projects to read.
+        happyCloud
+            ? undefined
+            : refetchCoalesced(`project:${projectId}`, () =>
             client.getProject(projectId, { signal: rootController.signal }).then(({ project }) => {
                 const latest = groupsStore
                     .getState()
@@ -2922,7 +2959,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 
     /** Reads one workspace whole, adopting it unless a newer version landed meanwhile. */
     const workspaceRefetch = (workspaceId: string): void =>
-        refetchCoalesced(`workspace:${workspaceId}`, () =>
+        // Happy Cloud has no workspaces to read.
+        happyCloud
+            ? undefined
+            : refetchCoalesced(`workspace:${workspaceId}`, () =>
             client
                 .getWorkspace(workspaceId, { signal: rootController.signal })
                 .then(({ workspace }) => {
@@ -2985,7 +3025,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         readonly task: Task;
         readonly membership: TaskMembership | null;
     }): void => {
-        const task = taskWorkspaced(response.task);
+        const task = taskOwned(response.task);
         const { membership } = response;
         const latest = taskOf(task.id);
         const adoptTask =
@@ -3058,7 +3098,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 
     /** Applies one event; what it changes is published with the rest of its burst. */
     const applyEventNow = (event: HappyAgentEvent): void =>
-        publishDefer(() => applyEventPayload(eventWorkspaced(event)));
+        publishDefer(() =>
+            applyEventPayload(happyCloud ? eventCloud(event, agentOwned) : event),
+        );
 
     const applyEventPayload = (event: HappyAgentEvent): void => {
         // Happy Cloud's repository events are not in the protocol package's union.
@@ -3161,7 +3203,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     refetchCoalesced(`bot:${botId}`, () =>
                         client.getBot(botId, { signal: rootController.signal }).then(({ bot }) => {
                             groupsStore.setState((state) => ({
-                                bots: replaceResource(state.bots, botWorkspaced(bot)),
+                                bots: replaceResource(state.bots, botOwned(bot)),
                             }));
                             publishGroups();
                         }),
@@ -3174,7 +3216,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 };
                 if (!ownerUpdate("bot", bot.id, () => bot))
                     groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, botWorkspaced(bot)),
+                        bots: replaceResource(state.bots, botOwned(bot)),
                     }));
                 publishGroups();
                 return;
@@ -5581,6 +5623,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         },
         projects: {
             async add(path, addOptions = {}) {
+                if (happyCloud) throw new UserError(HAPPY_CLOUD_NO_PROJECTS);
                 try {
                     const response = await client.registerProject(
                         {
@@ -5642,7 +5685,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     "create_project",
                     projectId,
                     () =>
-                        client.cloneProject(
+                        happyCloud
+                            ? Promise.reject(new UserError(HAPPY_CLOUD_NO_PROJECTS))
+                            : client.cloneProject(
                             {
                                 name: input.name,
                                 projectId,
@@ -5657,6 +5702,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         },
         createWorkspace(input) {
             const workspaceId = nextId();
+            if (happyCloud)
+                return mutation("create_workspace", workspaceId, () =>
+                    Promise.reject(new UserError(HAPPY_CLOUD_NO_PROJECTS)),
+                );
             const project = groupsStore
                 .getState()
                 .projects.find((candidate) => candidate.id === input.projectId);
@@ -6606,7 +6655,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             // mutation key, so a request repeated after a dropped answer
             // settles on the bot that was already made rather than a second.
             const botId = nextId();
-            const workspaceId = nextId();
+            // Happy Cloud has no workspace: its bot is named by its own ID.
+            const workspaceId = happyCloud ? botId : nextId();
             const agentId = nextId();
             const bot = (async () => {
                 const { bot: created } = await client.createBot(
@@ -6618,11 +6668,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         // absent name as "name it from the first message", and
                         // an empty string as a name it must refuse.
                         ...(name === undefined ? {} : { name }),
-                        workspaceId,
+                        ...(happyCloud ? {} : { workspaceId }),
                     },
                     { signal: rootController.signal },
                 );
-                const bot = botWorkspaced(created);
+                const bot = botOwned(created);
                 groupsStore.setState((state) => ({ bots: replaceResource(state.bots, bot) }));
                 // The same delta `bot.created` publishes. The event will arrive
                 // too and land on the identical record; announcing it here is
@@ -6661,7 +6711,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     ),
                 ({ bot: updated }) => {
                     groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, botWorkspaced(updated)),
+                        bots: replaceResource(state.bots, botOwned(updated)),
                     }));
                     publishGroups();
                 },
@@ -6702,7 +6752,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 },
                 ({ bot }) => {
                     groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, botWorkspaced(bot)),
+                        bots: replaceResource(state.bots, botOwned(bot)),
                     }));
                     adoptAgent(bot.agent);
                     publishGroups();
@@ -6737,7 +6787,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     }),
                 ({ bot: updated }) => {
                     groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, botWorkspaced(updated)),
+                        bots: replaceResource(state.bots, botOwned(updated)),
                     }));
                     publishGroups();
                 },
@@ -6774,7 +6824,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     ),
                 ({ bot: updated }) => {
                     groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, botWorkspaced(updated)),
+                        bots: replaceResource(state.bots, botOwned(updated)),
                     }));
                     publishGroups();
                 },
@@ -6843,7 +6893,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             // id doubles as the mutation key so a request repeated after a
             // dropped answer settles on the task already made.
             const taskId = nextId();
-            const workspaceId = nextId();
+            // Happy Cloud has no workspace: its task is named by its own ID.
+            const workspaceId = happyCloud ? taskId : nextId();
             const agentId = nextId();
             const createdAt = now();
             // Publish all three identities before requesting creation.
@@ -6921,7 +6972,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         // Left out rather than sent blank: an absent name is
                         // what asks the host to name it from the first message.
                         ...(name === undefined ? {} : { name }),
-                        workspaceId,
+                        ...(happyCloud ? {} : { workspaceId }),
                     },
                     { signal: rootController.signal },
                 )
@@ -7222,7 +7273,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 },
                 ({ bot }) => {
                     groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, botWorkspaced(bot)),
+                        bots: replaceResource(state.bots, botOwned(bot)),
                     }));
                     adoptAgent(bot.agent);
                     publishGroups();

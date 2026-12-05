@@ -2,57 +2,57 @@ import type { Agent, Bot, HappyAgentEvent, Task } from "@slopus/happy-agent-clie
 
 /*
  * Happy Cloud has no workspaces (happy-cluster 879dff0ad): its desktop bootstrap carries no
- * `workspaces`, and its agents, bots and tasks no `workspaceId`. Each conversation is instead
- * named by its root agent, which every agent states as `rootAgentId` and which a bot or task
- * carries inline as `agent`. The published client this package pins still describes the
- * workspace fields as required, so the connection fills them here, where the cloud's objects
- * arrive, with the conversation's root agent ID: the key a workspace used to stand for. A
- * daemon that still sends workspaces passes through unchanged.
+ * `workspaces`, and its agents, bots and tasks no `workspaceId`. A conversation there is a bot or
+ * a task: the owner of one root agent, which every agent names as `rootAgentId` and which a bot
+ * or task carries inline as `agent`. The published client this package pins still describes the
+ * workspace fields as required and the desktop keys a conversation's rows by them, so on a
+ * Happy Cloud connection the connection states them here, where the cloud's objects arrive:
+ * a bot's or task's `workspaceId` is its own ID, and an agent's is the ID of the bot or task
+ * that owns its root agent. These run only on a connection opened with `happyCloud`; a Happy
+ * Agent daemon's workspaces pass through untouched.
  */
 
 /** An agent as Happy Cloud sends it: its conversation named by its root agent. */
-type WireAgent = Omit<Agent, "subtasks" | "workspaceId"> & {
-    readonly rootAgentId?: string;
-    readonly subtasks?: readonly WireAgent[];
-    readonly workspaceId?: string;
-};
+type CloudAgent = Agent & { readonly rootAgentId?: string };
 
-/** The agent with `workspaceId` stated, as its conversation's root agent ID when absent. */
-export function agentWorkspaced(agent: Agent): Agent {
-    const wire = agent as WireAgent;
-    const subtasks = wire.subtasks?.map((subtask) => agentWorkspaced(subtask as Agent));
-    const changed =
-        wire.workspaceId === undefined ||
-        (subtasks !== undefined && subtasks.some((subtask, at) => subtask !== wire.subtasks![at]));
-    if (!changed) return agent;
+/** The root agent of `agent`'s conversation; a root is its own. */
+export function agentRootId(agent: Agent): string {
+    return (agent as CloudAgent).rootAgentId ?? agent.id;
+}
+
+/** `agent` and its subtasks, each naming `ownerId` as its `workspaceId`. Unchanged ones are kept. */
+export function agentOwnerNamed(agent: Agent, ownerId: string): Agent {
+    const subtasks = agent.subtasks?.map((subtask) => agentOwnerNamed(subtask, ownerId));
+    const subtasksSame =
+        subtasks === undefined || subtasks.every((subtask, at) => subtask === agent.subtasks![at]);
+    if (agent.workspaceId === ownerId && subtasksSame) return agent;
     return {
         ...agent,
-        workspaceId: wire.workspaceId ?? wire.rootAgentId ?? agent.id,
-        ...(subtasks === undefined ? {} : { subtasks }),
+        workspaceId: ownerId,
+        ...(subtasks === undefined || subtasksSame ? {} : { subtasks }),
     };
 }
 
-/** The bot with its own and its agent's `workspaceId` stated: its agent's conversation. */
-export function botWorkspaced(bot: Bot): Bot {
-    const agent = agentWorkspaced(bot.agent);
-    const workspaceId = (bot as { readonly workspaceId?: string }).workspaceId;
-    if (agent === bot.agent && workspaceId !== undefined) return bot;
-    return { ...bot, agent, workspaceId: workspaceId ?? agent.workspaceId };
+/** The bot named by its own ID, as its conversation's agents are. */
+export function botOwnerNamed(bot: Bot): Bot {
+    const agent = agentOwnerNamed(bot.agent, bot.id);
+    if (bot.workspaceId === bot.id && agent === bot.agent) return bot;
+    return { ...bot, agent, workspaceId: bot.id };
 }
 
-/** The task with its own and its agent's `workspaceId` stated: its agent's conversation. */
-export function taskWorkspaced(task: Task): Task {
-    const agent = agentWorkspaced(task.agent);
-    const workspaceId = (task as { readonly workspaceId?: string }).workspaceId;
-    if (agent === task.agent && workspaceId !== undefined) return task;
-    return { ...task, agent, workspaceId: workspaceId ?? agent.workspaceId };
+/** The task named by its own ID, as its conversation's agents are. */
+export function taskOwnerNamed(task: Task): Task {
+    const agent = agentOwnerNamed(task.agent, task.id);
+    if (task.workspaceId === task.id && agent === task.agent) return task;
+    return { ...task, agent, workspaceId: task.id };
 }
 
 /**
- * The desktop bootstrap with every owner list present and every agent, bot and task naming
- * its conversation. Happy Cloud keeps sending an empty `projects` but no `workspaces`.
+ * Happy Cloud's desktop bootstrap with no projects or workspaces, its bots and tasks named by
+ * their own IDs, and each archived agent by the bot or task that owns its root agent, or by
+ * that root agent when this bootstrap lists no such owner.
  */
-export function desktopBootstrapWorkspaced<
+export function desktopBootstrapCloud<
     T extends {
         readonly archivedAgents?: readonly Agent[];
         readonly bots?: readonly Bot[];
@@ -61,53 +61,70 @@ export function desktopBootstrapWorkspaced<
         readonly workspaces: readonly unknown[];
     },
 >(bootstrap: T): T {
-    const wire = bootstrap as Partial<T>;
+    const owners = new Map<string, string>();
+    for (const owner of [...(bootstrap.bots ?? []), ...(bootstrap.tasks ?? [])])
+        owners.set(owner.agent.id, owner.id);
     return {
         ...bootstrap,
-        projects: wire.projects ?? [],
-        workspaces: wire.workspaces ?? [],
-        ...(bootstrap.bots === undefined ? {} : { bots: bootstrap.bots.map(botWorkspaced) }),
-        ...(bootstrap.tasks === undefined ? {} : { tasks: bootstrap.tasks.map(taskWorkspaced) }),
+        projects: [],
+        workspaces: [],
+        ...(bootstrap.bots === undefined ? {} : { bots: bootstrap.bots.map(botOwnerNamed) }),
+        ...(bootstrap.tasks === undefined ? {} : { tasks: bootstrap.tasks.map(taskOwnerNamed) }),
         ...(bootstrap.archivedAgents === undefined
             ? {}
-            : { archivedAgents: bootstrap.archivedAgents.map(agentWorkspaced) }),
+            : {
+                  archivedAgents: bootstrap.archivedAgents.map((agent) =>
+                      agentOwnerNamed(
+                          agent,
+                          owners.get(agentRootId(agent)) ?? agentRootId(agent),
+                      ),
+                  ),
+              }),
     };
 }
 
-/** The event with every agent, bot or task it carries naming its conversation. */
-export function eventWorkspaced(event: HappyAgentEvent): HappyAgentEvent {
+/**
+ * A Happy Cloud event with every agent, bot or task it carries named by its owner.
+ * `agentOwned` names a lone agent, which only the connection's catalog can place.
+ */
+export function eventCloud(
+    event: HappyAgentEvent,
+    agentOwned: (agent: Agent) => Agent,
+): HappyAgentEvent {
     switch (event.type) {
         case "agent.created":
             return {
                 ...event,
-                payload: { ...event.payload, agent: agentWorkspaced(event.payload.agent) },
+                payload: { ...event.payload, agent: agentOwned(event.payload.agent) },
             };
         case "agent.updated": {
             const { subtasks } = event.payload.changes;
             if (subtasks === undefined) return event;
-            const changes = { ...event.payload.changes, subtasks: subtasks.map(agentWorkspaced) };
+            const changes = { ...event.payload.changes, subtasks: subtasks.map(agentOwned) };
             return { ...event, payload: { ...event.payload, changes } };
         }
         case "bot.created":
             return {
                 ...event,
-                payload: { ...event.payload, bot: botWorkspaced(event.payload.bot) },
+                payload: { ...event.payload, bot: botOwnerNamed(event.payload.bot) },
             };
         case "bot.updated": {
             const { agent } = event.payload.changes;
             if (agent === undefined) return event;
-            const changes = { ...event.payload.changes, agent: agentWorkspaced(agent) };
+            const named = agentOwnerNamed(agent, event.payload.botId);
+            const changes = { ...event.payload.changes, agent: named };
             return { ...event, payload: { ...event.payload, changes } };
         }
         case "task.created":
             return {
                 ...event,
-                payload: { ...event.payload, task: taskWorkspaced(event.payload.task) },
+                payload: { ...event.payload, task: taskOwnerNamed(event.payload.task) },
             };
         case "task.updated": {
             const { agent } = event.payload.changes;
             if (agent === undefined) return event;
-            const changes = { ...event.payload.changes, agent: agentWorkspaced(agent) };
+            const named = agentOwnerNamed(agent, event.payload.taskId);
+            const changes = { ...event.payload.changes, agent: named };
             return { ...event, payload: { ...event.payload, changes } };
         }
         default:
