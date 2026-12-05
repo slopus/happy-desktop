@@ -66,8 +66,10 @@ import type {
     HappyAgentGitChangedFile,
     AppearanceStore,
     CommandPaletteStore,
+    HappyAgentArtifactAuthor,
     HappyAgentArtifactCatalogStore,
     HappyAgentArtifactChatContext,
+    HappyAgentArtifactPeopleStore,
     HappyAgentArtifactId,
     HappyAgentArtifactLive,
     HappyAgentArtifactPlaces,
@@ -359,6 +361,7 @@ import {
     HappyAgentArtifactsPage,
     HappyAgentArtifactsPanel,
     HappyAgentArtifactViewer,
+    type HappyAgentArtifactFace,
     type HappyAgentArtifactLabels,
     type HappyAgentArtifactSourceChoice,
     TabbedPane,
@@ -6350,13 +6353,47 @@ function artifactTime(value: number): string {
 function artifactLabels(
     places: HappyAgentArtifactPlaces,
     people: ReadonlyMap<string, string>,
+    peopleStore: HappyAgentArtifactPeopleStore,
 ): HappyAgentArtifactLabels {
     const names = happyAgentArtifactNames(places, people);
     return {
         author: (author) => happyAgentArtifactAuthorLabel(author, names),
+        face: (author) => artifactFace(places, peopleStore, author),
         source: (source) => happyAgentArtifactSourceLabel(source, names),
         time: artifactTime,
     };
+}
+
+/**
+ * An author's face, as the window draws them elsewhere: a person's photo or
+ * their placeholder; an agent's bot, or its task's owner, or the placeholder
+ * its conversation picks.
+ */
+function artifactFace(
+    places: HappyAgentArtifactPlaces,
+    peopleStore: HappyAgentArtifactPeopleStore,
+    author: HappyAgentArtifactAuthor,
+): HappyAgentArtifactFace {
+    if (author.kind === "user") {
+        if (author.userId === null) return { initials: "", type: "human" };
+        const person = peopleStore.person(author.userId);
+        return {
+            initials: person ? ownerInitials(person.name) : "",
+            placeholderSeed: author.userId,
+            type: "human",
+            ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
+        };
+    }
+    if (author.kind === "agent") {
+        const bot = places.bots.find(
+            (entry) => entry.id === author.botId || entry.conversation.id === author.agentId,
+        );
+        if (bot) return { initials: ownerInitials(bot.name), type: "agent", ...botFace(bot) };
+        const task = places.tasks.find((entry) => entry.conversation.id === author.agentId);
+        if (task) return { ...taskFace(task), type: "agent" };
+        return { initials: "", placeholderSeed: author.agentId, type: "agent" };
+    }
+    return { initials: "", type: "human" };
 }
 
 /**
@@ -6413,7 +6450,7 @@ function HappyAgentArtifactsSurface(props: {
 }) {
     const peopleStore = props.artifacts.people();
     const people = useSyncExternalStore(peopleStore.subscribe, peopleStore.get, peopleStore.get);
-    const labels = artifactLabels(props.places, people);
+    const labels = artifactLabels(props.places, people, peopleStore);
     // Only the view on screen is given content: the catalog out of sight keeps
     // what it last drew, or nothing when it was never on screen.
     const views =
@@ -7340,7 +7377,7 @@ function HappyAgentArtifactPanelViewerSurface(props: {
             genUi={genUiViewerHost}
             {...editing}
             {...(props.entities ? { entities: props.entities } : {})}
-            labels={artifactLabels(props.places, people)}
+            labels={artifactLabels(props.places, people, peopleStore)}
             onDeletionCancel={store.deletionCancel}
             onDeletionConfirm={store.deletionConfirm}
             onDeletionRequest={store.deletionRequest}
@@ -7413,7 +7450,7 @@ function HappyAgentArtifactTabSurface(props: {
             genUi={genUiViewerHost}
             {...editing}
             {...(props.entities ? { entities: props.entities } : {})}
-            labels={artifactLabels(props.places, people)}
+            labels={artifactLabels(props.places, people, peopleStore)}
             onDeletionCancel={store.deletionCancel}
             onDeletionConfirm={store.deletionConfirm}
             onDeletionRequest={store.deletionRequest}
@@ -7509,7 +7546,7 @@ function HappyAgentArtifactsPanelSurface(props: {
     return (
         <HappyAgentArtifactsPanel
             catalog={catalog}
-            labels={artifactLabels(props.places, people)}
+            labels={artifactLabels(props.places, people, peopleStore)}
             onArtifactOpen={props.onArtifactOpen}
             onLoadMore={store.pageNextLoad}
             onScopeChange={store.scopeUpdate}

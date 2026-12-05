@@ -941,6 +941,7 @@ export {
     type HappyAgentUserProfileView,
 } from "./pages/people/HappyAgentUserProfilePage";
 export {
+    type HappyAgentArtifactFace,
     type HappyAgentArtifactLabels,
     type HappyAgentArtifactSourceChoice,
 } from "./pages/artifacts/artifactPresentation";

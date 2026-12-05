@@ -59,6 +59,14 @@ const MOMENTS = new Map<number, string>([
 export const labels: HappyAgentArtifactLabels = {
     source: (source) => happyAgentArtifactSourceLabel(source, names),
     author: (author) => happyAgentArtifactAuthorLabel(author, names),
+    face: (author) =>
+        author.kind === "user"
+            ? { initials: "", placeholderSeed: author.userId ?? "user", type: "human" }
+            : {
+                  initials: "",
+                  placeholderSeed: author.kind === "agent" ? author.agentId : "agent",
+                  type: "agent",
+              },
     time: (at) => MOMENTS.get(at) ?? "Oct 9, 2025",
 };
 

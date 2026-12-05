@@ -23,6 +23,7 @@ import {
     type HappyAgentArtifactVersion,
     type HappyAgentArtifactViewerSnapshot,
 } from "happy-desktop-state";
+import { Avatar } from "../../Avatar";
 import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -249,8 +250,16 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                         className="happy-agent-artifact-viewer__header"
                         {...(props.tab ? { compact: true } : {})}
                         {...(back ? { leading: back } : {})}
-                        // Who made it, after what it is: the person or agent
-                        // an artifact is asked about.
+                        // Who made it stands before its title, and is named
+                        // after what it is: the person or agent an artifact
+                        // is asked about.
+                        mark={
+                            <Avatar
+                                {...props.labels.face(artifact.createdBy)}
+                                size="xs"
+                                title={props.labels.author(artifact.createdBy)}
+                            />
+                        }
                         subtitle={`${app ? "App" : happyAgentArtifactTypeLabel(artifact.type)} · ${props.labels.author(artifact.createdBy)}`}
                         title={artifact.title || "Untitled"}
                         trailing={

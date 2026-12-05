@@ -46,6 +46,7 @@ const COMPOSER: ComposerSnapshot = {
 const labels: HappyAgentArtifactLabels = {
     source: () => "Paddle game",
     author: () => "Happy",
+    face: () => ({ initials: "H", type: "agent" }),
     time: () => "Nov 5, 2026, 10:12",
 };
 
