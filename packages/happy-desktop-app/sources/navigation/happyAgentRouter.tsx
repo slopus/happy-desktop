@@ -264,7 +264,6 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
             <CloudServerAccessScreen
                 access={access.state}
                 appearance={appearance.mode}
-                {...(context.cloudServersShow ? { onBack: context.cloudServersShow } : {})}
                 {...(context.externalLinkOpen ? { onExternalOpen: context.externalLinkOpen } : {})}
             />
         ) : entry && signInEmpty ? (

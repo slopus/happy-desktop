@@ -43,7 +43,7 @@ export function CloudServerAccessScreenPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="A Happy Cloud server that will not let its member in, in that server's place: on its waitlist (asked again every 15 s while shown and when the window comes back, gone once it lets them in) or suspended. Back to servers on both, ⋯ with Get help in the top-right corner. The person stays signed in."
+            summary="A Happy Cloud server that will not let its member in, in that server's place: on its waitlist (asked again every 15 s while shown and when the window comes back, gone once it lets them in) or suspended. No way back on the screen itself (the sidebar is the way elsewhere), ⋯ with Get help in the top-right corner. The person stays signed in."
             title="CloudServerAccessScreen"
         >
             {windows.flatMap((window) =>
@@ -63,7 +63,6 @@ export function CloudServerAccessScreenPage() {
                                     <CloudServerAccessScreen
                                         access={screen.access}
                                         appearance={screen.appearance}
-                                        onBack={noop}
                                         onExternalOpen={noop}
                                     />
                                 </Place>

@@ -698,13 +698,19 @@ export function desktopCloudConnectStoreCreate(input: {
                 .then((answer) => {
                     if (answer.ok && adding) report({ kind: "serverJoined", connectionId });
                     if (!current(asked)) return;
-                    joinsSet(id, answer.ok ? "joined" : undefined);
-                    if (!answer.ok && "code" in answer && answer.code === "sign_in_required") {
+                    // Joining spends the account's sign-in, so the screen goes
+                    // onto the server joined, already selected behind it.
+                    if (answer.ok) {
+                        generation += 1;
+                        set(undefined);
+                        return;
+                    }
+                    joinsSet(id, undefined);
+                    if ("code" in answer && answer.code === "sign_in_required") {
                         signInAgain();
                         return;
                     }
-                    if (view?.kind === "servers")
-                        set(answer.ok ? { ...view, joins } : serversView(answer.message));
+                    if (view?.kind === "servers") set(serversView(answer.message));
                 });
         },
         serverOpen(id) {

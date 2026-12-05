@@ -330,13 +330,11 @@ function completionSoundMenuItems(current: HappyAgentCompletionSound): MenuItem[
     ];
 }
 
-const CLOUD_SIGN_OUT_ACTION = "happy-cloud-sign-out";
-const CLOUD_SERVER_SIGN_OUT_ACTION = "happy-cloud-server-sign-out";
+// The Happy Cloud account's sign-in only gets the person onto a server, so a
+// server's menu has nothing to sign out of: removing it is the one way out.
 const CLOUD_REMOVE_ACTION = "happy-cloud-remove";
 const CLOUD_SERVER_MENU_ITEMS: readonly MenuItem[] = [
     { kind: "separator" },
-    { kind: "item", id: CLOUD_SERVER_SIGN_OUT_ACTION, label: "Sign out of this server" },
-    { kind: "item", id: CLOUD_SIGN_OUT_ACTION, label: "Sign out of Happy Cloud" },
     { kind: "item", id: CLOUD_REMOVE_ACTION, label: "Remove from Happy", danger: true },
 ];
 
@@ -1020,11 +1018,6 @@ function DesktopScreens(props: DesktopRendererProps) {
                     const cloud = props.bridge.happyCloud;
                     const connectionId = cloudServerConnectionOf(id);
                     if (!cloud || connectionId === undefined) return;
-                    if (actionId === CLOUD_SIGN_OUT_ACTION) void cloud.accountSignOut();
-                    if (actionId === CLOUD_SERVER_SIGN_OUT_ACTION) {
-                        const name = happyCloudServerNameOf(connectionId);
-                        if (name !== undefined) void cloud.serverSignOut(name);
-                    }
                     if (actionId === CLOUD_REMOVE_ACTION) {
                         const name = happyCloudServerNameOf(connectionId);
                         if (name === undefined) return;
