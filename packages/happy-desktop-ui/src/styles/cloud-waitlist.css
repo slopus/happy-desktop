@@ -40,8 +40,8 @@
 
 /*
  * As on the phones, the waitlist's words read from one left edge: the title,
- * the body, the founder's line and the line under the field all start where
- * the field does, in one 440px column centred in the window.
+ * the body and the founder's line all start where the field does, in one
+ * 440px column centred in the window; the line under the field stays centred.
  */
 .happy-setup-page.happy-cloud-waitlist[data-placement] .happy-setup-page__title,
 .happy-setup-page.happy-cloud-waitlist[data-placement][data-art] .happy-setup-page__copy {
@@ -52,8 +52,4 @@
 
 .happy-cloud-waitlist .happy-cloud-connect__column {
     max-width: 440px;
-}
-
-.happy-cloud-waitlist .happy-cloud-connect__hint {
-    text-align: left;
 }
