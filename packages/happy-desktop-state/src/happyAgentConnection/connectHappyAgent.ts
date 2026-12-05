@@ -7030,7 +7030,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     adoptAgent(response.task.agent);
                     const entry = sessions.get(agentId);
                     if (entry !== undefined) background(requestSessionLoad(entry));
-                    return response.task;
+                    return taskOwned(response.task);
                 });
             // Both task actions and agent writes depend on successful creation.
             const created = task.then(() => undefined);
