@@ -98,6 +98,7 @@ export type CommandPaletteCommand =
       }
     | { readonly kind: "workspaceOpen"; readonly happyAgentId: string; readonly groupId: string }
     | { readonly kind: "surfaceOpen"; readonly happyAgentId: string; readonly surfaceId: string }
+    | { readonly kind: "spaceOpen"; readonly happyAgentId: string; readonly spaceId: string }
     | { readonly kind: "artifactOpen"; readonly happyAgentId: string; readonly artifactId: string }
     /** A person's profile on a Happy Cloud server. */
     | { readonly kind: "userProfileOpen"; readonly happyAgentId: string; readonly userId: string }
@@ -1667,6 +1668,17 @@ function remoteRow(
                 },
             };
         }
+        case "space":
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: hit.name,
+                    meta: hit.description.trim() === "" ? "Space" : `Space · ${hit.description}`,
+                    glyph: { kind: "icon", name: "space" },
+                    command: { kind: "spaceOpen", happyAgentId, spaceId: hit.spaceId },
+                },
+            };
     }
 }
 

@@ -186,6 +186,10 @@ export interface HappyAgentSession {
     readonly zones: () => import("happy-desktop-state").HappyAgentZonesStore | undefined;
     readonly cloudTeams: () => import("happy-desktop-state").HappyCloudTeamsStore | undefined;
     readonly pipelines: () => import("happy-desktop-state").PipelinesStore | undefined;
+    readonly spaces: () => import("happy-desktop-state").HappyAgentSpacesStore | undefined;
+    readonly space: (
+        spaceId: import("happy-desktop-state").HappyAgentSpaceId,
+    ) => import("happy-desktop-state").HappyAgentSpaceStore | undefined;
     readonly handbook: () => import("happy-desktop-state").HappyAgentHandbookStore | undefined;
     readonly pipeline: (
         pipelineId: string,
@@ -884,6 +888,8 @@ export function happyAgentConnectionOpen(input: {
                     zones: () => client.zones(),
                     cloudTeams: () => client.cloudTeams(),
                     pipelines: () => client.pipelines(),
+                    spaces: () => client.spaces(),
+                    space: (spaceId) => client.space(spaceId),
                     handbook: () => client.handbook(),
                     pipeline: (pipelineId) => client.pipeline(pipelineId),
                     pipelineRun: (runId) => client.pipelineRun(runId),

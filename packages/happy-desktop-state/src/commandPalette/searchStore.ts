@@ -17,6 +17,7 @@ import {
     type HappyAgentSurfaceTodoId,
 } from "../surfaces/surfaceTypes.js";
 import type { HappyAgentVaultItemId } from "../surfaces/surfaceVaultTypes.js";
+import type { HappyAgentSpaceId } from "../spaces/spaceTypes.js";
 import type { HappyAgentSearchHit, HappyAgentSearchSnapshot } from "./searchTypes.js";
 
 export interface HappyAgentSearchStore {
@@ -86,11 +87,35 @@ function resultShown(result: SearchResult): boolean {
     }
 }
 
+/**
+ * A Space result, which the published client does not name yet: read at this
+ * boundary from its own fields, or nothing when it is not one.
+ */
+function spaceHitOf(result: SearchResult): HappyAgentSearchHit | undefined {
+    const sent = result as {
+        readonly type: string;
+        readonly spaceId?: unknown;
+        readonly name?: unknown;
+        readonly description?: unknown;
+    };
+    if (sent.type !== "space" || typeof sent.spaceId !== "string") return undefined;
+    return {
+        key: result.key,
+        rank: result.rank,
+        type: "space",
+        spaceId: sent.spaceId as HappyAgentSpaceId,
+        name: typeof sent.name === "string" ? sent.name : sent.spaceId,
+        description: typeof sent.description === "string" ? sent.description : "",
+    };
+}
+
 /** One wire result as its product variant; a person takes their photo from the team. */
 function hitProject(
     result: SearchResult,
     photos: ReadonlyMap<string, string | undefined>,
-): HappyAgentSearchHit {
+): HappyAgentSearchHit | undefined {
+    const space = spaceHitOf(result);
+    if (space) return space;
     const base = { key: result.key, rank: result.rank };
     switch (result.type) {
         case "vault_file":
@@ -272,7 +297,7 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
                     query,
                     hits: response.results
                         .filter(resultShown)
-                        .map((result) => hitProject(result, photos)),
+                        .flatMap((result) => hitProject(result, photos) ?? []),
                     partial: response.partial,
                 });
             },

@@ -15,6 +15,9 @@ import {
     type HappyAgentFeedItem,
     type HappyAgentFeedReferencesSnapshot,
     type HappyAgentProjectGroup,
+    type HappyAgentSpace,
+    type HappyAgentSpacesSnapshot,
+    type HappyAgentSpacesStore,
     type HappyAgentSurface,
     type HappyAgentSurfacePerson,
     type HappyAgentTask,
@@ -41,6 +44,13 @@ const PROJECTS_NONE: readonly HappyAgentProjectGroup[] = [];
  * each kind of thing, never a copy the feed was sent. A rename anywhere shows
  * here as soon as its own store has it.
  */
+/** The Spaces of a server that has none: nothing to name. */
+const SPACES_NONE: HappyAgentSpacesSnapshot = { loading: false, spaces: [] };
+const spacesStoreNone: Pick<HappyAgentSpacesStore, "get" | "subscribe"> = {
+    get: () => SPACES_NONE,
+    subscribe: () => () => undefined,
+};
+
 interface FeedWorld {
     readonly projects: readonly HappyAgentProjectGroup[];
     /** The active bots, as the sidebar shows them. */
@@ -48,6 +58,8 @@ interface FeedWorld {
     /** Every task, joined or not, archived or not. */
     readonly tasks: readonly HappyAgentTask[];
     readonly surfaces: readonly HappyAgentSurface[];
+    /** The Spaces the reader is in, which Space entries are named by. */
+    readonly spaces: readonly HappyAgentSpace[];
     readonly titles: HappyAgentArtifactTitlesSnapshot;
     /** People, agents, archived bots, todos, and the reader, read as entries name them. */
     readonly references: HappyAgentFeedReferencesSnapshot;
@@ -188,6 +200,10 @@ function feedSubjectOf(subject: FeedSubject, world: FeedWorld): FeedSubjectShown
                     : {}),
             };
         }
+        case "space": {
+            const space = world.spaces.find((each) => each.id === id);
+            return space && { kind: "space", title: space.name };
+        }
         case "artifact": {
             const artifact = world.titles.get(id as HappyAgentArtifactId);
             if (artifact?.type !== "ready") return undefined;
@@ -265,6 +281,8 @@ export function HappyAgentFeedSurface(props: {
     artifactTitles: HappyAgentArtifactTitlesStore;
     /** The Happy Agent's Surfaces, whose names and pictures their entries wear. */
     surfaces: readonly HappyAgentSurface[];
+    /** The Spaces the reader is in, whose names their entries wear; absent where the server has none. */
+    spaces?: HappyAgentSpacesStore;
     /** Why this Happy Agent cannot take the reader's changes right now. */
     unavailable?: string;
     /** Goes to what an entry is about; an unknown kind of subject goes nowhere. */
@@ -290,6 +308,8 @@ export function HappyAgentFeedSurface(props: {
         props.workspace.get,
     );
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
+    const spacesStore = props.spaces ?? spacesStoreNone;
+    const spaces = useSyncExternalStore(spacesStore.subscribe, spacesStore.get, spacesStore.get);
     if (page.availability === "unsupported")
         return (
             <EmptyState
@@ -307,6 +327,7 @@ export function HappyAgentFeedSurface(props: {
         bots: list.bots,
         tasks,
         surfaces: props.surfaces,
+        spaces: spaces.spaces,
         titles,
         references,
         names: happyAgentArtifactNames({ projects, bots: list.bots, tasks }, PEOPLE_NAMES_NONE),

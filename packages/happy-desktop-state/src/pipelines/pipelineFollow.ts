@@ -28,7 +28,7 @@ export interface PipelineFollow {
  */
 export function pipelineFollowCreate(deps: {
     readonly sync: HappyAgentSync | undefined;
-    readonly events: readonly (typeof PIPELINE_EVENTS)[number][];
+    readonly events: readonly HappyCloudEventType[];
     readonly read: () => Promise<void>;
     readonly failed: (error: unknown) => void;
 }): PipelineFollow {

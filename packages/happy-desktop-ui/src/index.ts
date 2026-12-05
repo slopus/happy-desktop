@@ -1041,6 +1041,20 @@ export {
 } from "./pages/pipelines/pipelineGraphLayout";
 export { type PipelineLabels } from "./pages/pipelines/pipelinePresentation";
 export {
+    HappyAgentSpacePage,
+    spaceNodeTitle,
+    type HappyAgentSpacePageProps,
+} from "./pages/spaces/HappyAgentSpacePage";
+export { HappyAgentSpacesPage } from "./pages/spaces/HappyAgentSpacesPage";
+export { HappyAgentSpaceMembersDialog } from "./pages/spaces/HappyAgentSpaceMembersDialog";
+export {
+    SpaceCanvas,
+    type SpaceCanvasItem,
+    type SpaceCanvasLayout,
+    type SpaceCanvasProps,
+} from "./pages/spaces/SpaceCanvas";
+export { type SpaceLabels } from "./pages/spaces/spacePresentation";
+export {
     HappyAgentArtifactsPanel,
     type HappyAgentArtifactsPanelProps,
 } from "./pages/artifacts/HappyAgentArtifactsPanel";

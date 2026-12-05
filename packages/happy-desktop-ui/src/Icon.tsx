@@ -86,6 +86,9 @@ export type IconName =
     | "unlink"
     | "plugin"
     | "pipeline"
+    | "space"
+    | "minus"
+    | "fit"
     | "package"
     | "dice"
     | "calendar"
@@ -241,6 +244,12 @@ const glyphs: Record<IconName, IconGlyph> = {
     // A pipeline: a fixed graph of steps the server runs on its own, branching
     // and joining. The network of nodes, not a chat or a single task.
     pipeline: { set: "ionicons", name: "git-network-outline" },
+    // A Space: a shared canvas that nodes of every shape are laid out on.
+    space: { set: "ionicons", name: "shapes-outline" },
+    // A bare dash, the plus's pair: one step smaller, such as zooming out.
+    minus: { set: "ionicons", name: "remove-outline", minimumSize: 16 },
+    // Framing what there is: a viewfinder's corners, for fitting a view to its content.
+    fit: { set: "ionicons", name: "scan-outline" },
     // The shipped thing a contribution arrives in: a version of some code that
     // can be installed, updated, or removed. Distinct from the puzzle piece on
     // purpose, so managing packages never wears the glyph of using one.

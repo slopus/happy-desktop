@@ -184,6 +184,13 @@ import { happyCloudTeamsStoreCreate, type HappyCloudTeamsStore } from "./happyCl
 import { happyAgentHandbookStoreCreate } from "../handbook/handbookStore.js";
 import type { HappyAgentHandbookStore } from "../handbook/handbookTypes.js";
 import { pipelinesStoreCreate, type PipelinesStore } from "../pipelines/pipelinesStore.js";
+import { happyAgentSpaceStoreCreate } from "../spaces/spaceStore.js";
+import { happyAgentSpacesStoreCreate } from "../spaces/spacesStore.js";
+import type {
+    HappyAgentSpaceId,
+    HappyAgentSpaceStore,
+    HappyAgentSpacesStore,
+} from "../spaces/spaceTypes.js";
 import { pipelineStoreCreate, type PipelineStore } from "../pipelines/pipelineStore.js";
 import { pipelineRunStoreCreate, type PipelineRunStore } from "../pipelines/pipelineRunStore.js";
 import { pipelineRunCacheCreate, type PipelineRunCache } from "../pipelines/pipelineRunCache.js";
@@ -406,6 +413,13 @@ export interface HappyAgentWorkspaceClient {
     pipelineRunPreload(runId: string): void;
     /** One node's log in one run, live; materialized per node run and kept. Undefined where `pipelines()` is. */
     pipelineNodeLog(runId: string, nodeId: string): PipelineNodeLogStore | undefined;
+    /**
+     * The Spaces the reader may see, on a Happy Cloud server whose health says
+     * `capabilities.spaces`; undefined anywhere else.
+     */
+    spaces(): HappyAgentSpacesStore | undefined;
+    /** One Space's canvas; materialized per Space and kept. Undefined where `spaces()` is. */
+    space(spaceId: HappyAgentSpaceId): HappyAgentSpaceStore | undefined;
     /**
      * The team's handbook; undefined on a server whose health does not say
      * `capabilities.handbook`, which keeps its global instructions instead.
@@ -956,6 +970,8 @@ export function happyAgentWorkspaceClientCreate(
     let cloudTeamsStore: HappyCloudTeamsStore | undefined;
     let handbookStore: HappyAgentHandbookStore | undefined;
     let pipelinesStore: PipelinesStore | undefined;
+    let spacesStore: HappyAgentSpacesStore | undefined;
+    const spaceStores = new Map<HappyAgentSpaceId, HappyAgentSpaceStore>();
     const pipelineStores = new Map<string, PipelineStore>();
     let pipelineRunCache: PipelineRunCache | undefined;
     const pipelineRunCacheOf = (request: HappyCloudRequest): PipelineRunCache =>
@@ -1569,6 +1585,36 @@ export function happyAgentWorkspaceClientCreate(
             });
             return handbookStore;
         },
+        spaces() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            if (!happyAgentHealthCapability(deps.connection.sync.health(), "spaces"))
+                return undefined;
+            spacesStore ??= happyAgentSpacesStoreCreate({
+                request,
+                sync: deps.connection.sync,
+            });
+            return spacesStore;
+        },
+        space(spaceId) {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            if (!happyAgentHealthCapability(deps.connection.sync.health(), "spaces"))
+                return undefined;
+            let store = spaceStores.get(spaceId);
+            if (!store) {
+                store = happyAgentSpaceStoreCreate({
+                    request,
+                    sync: deps.connection.sync,
+                    endpoint: deps.client.endpoint,
+                    spaceId,
+                });
+                spaceStores.set(spaceId, store);
+            }
+            return store;
+        },
         pipelines() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -1960,6 +2006,10 @@ export function happyAgentWorkspaceClientCreate(
             handbookStore = undefined;
             pipelinesStore?.[Symbol.dispose]();
             pipelinesStore = undefined;
+            spacesStore?.[Symbol.dispose]();
+            spacesStore = undefined;
+            for (const store of spaceStores.values()) store[Symbol.dispose]();
+            spaceStores.clear();
             for (const store of pipelineStores.values()) store[Symbol.dispose]();
             pipelineStores.clear();
             pipelineRunCache?.[Symbol.dispose]();

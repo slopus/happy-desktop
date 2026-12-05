@@ -1,3 +1,4 @@
+import type { HappyAgentSpaceId } from "../spaces/spaceTypes.js";
 /**
  * What the Happy Agent's search finds, as closed product variants. The
  * wire results are projected here at the state boundary; each keeps its
@@ -118,6 +119,13 @@ export type HappyAgentSearchHit =
           /** The catalog's Surface type as the Happy Agent names it; the set grows. */
           readonly surfaceType: string;
           readonly name: string;
+      })
+    | (HappyAgentSearchHitFields & {
+          readonly type: "space";
+          readonly spaceId: HappyAgentSpaceId;
+          readonly name: string;
+          /** `""` when the Space has none. */
+          readonly description: string;
       })
     | (HappyAgentSearchHitFields & {
           readonly type: "agent";

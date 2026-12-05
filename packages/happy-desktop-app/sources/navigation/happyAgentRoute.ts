@@ -62,6 +62,10 @@ export type HappyAgentRoute =
      * open when `itemId` names it. It lives in Settings › Handbook now.
      */
     | { readonly kind: "handbook"; readonly happyAgentId: string; readonly itemId?: string }
+    /** The Spaces a Happy Cloud server holds that the reader is in. */
+    | { readonly kind: "spaces"; readonly happyAgentId: string }
+    /** One Space's canvas on one server. */
+    | { readonly kind: "space"; readonly happyAgentId: string; readonly spaceId: string }
     /** One pipeline on one server: its graph and history. */
     | { readonly kind: "pipeline"; readonly happyAgentId: string; readonly pipelineId: string }
     /** One run of a pipeline on one server, live. A run is addressed alone, as a child run's parent links to it. */
@@ -139,6 +143,10 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
                 : `/handbook/${part(route.happyAgentId)}/${part(route.itemId)}`;
         case "pipeline":
             return `/pipelines/${part(route.happyAgentId)}/${part(route.pipelineId)}`;
+        case "spaces":
+            return `/spaces/${part(route.happyAgentId)}`;
+        case "space":
+            return `/spaces/${part(route.happyAgentId)}/${part(route.spaceId)}`;
         case "pipelineRun":
             return `/pipeline-runs/${part(route.happyAgentId)}/${part(route.runId)}`;
         case "happyAgent":
@@ -263,6 +271,11 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
             return second === undefined
                 ? { kind: "pipelines", happyAgentId: first }
                 : { kind: "pipeline", happyAgentId: first, pipelineId: second };
+        case "spaces":
+            if (first === undefined || segments.length > 3) return undefined;
+            return second === undefined
+                ? { kind: "spaces", happyAgentId: first }
+                : { kind: "space", happyAgentId: first, spaceId: second };
         case "handbook":
             if (first === undefined || segments.length > 3) return undefined;
             return second === undefined
@@ -375,6 +388,15 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
         case "pipelines": {
             const happyAgentId = fieldOf(record, "happyAgentId");
             return happyAgentId ? { kind: "pipelines", happyAgentId } : undefined;
+        }
+        case "spaces": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            return happyAgentId ? { kind: "spaces", happyAgentId } : undefined;
+        }
+        case "space": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            const spaceId = fieldOf(record, "spaceId");
+            return happyAgentId && spaceId ? { kind: "space", happyAgentId, spaceId } : undefined;
         }
         case "handbook": {
             const happyAgentId = fieldOf(record, "happyAgentId");

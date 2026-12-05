@@ -15,7 +15,13 @@ import { ArtifactTypeGlyph } from "../artifacts/artifactPresentation";
  * What a feed entry is about, as far as its glyph and its kind's name go. The
  * owner decides which one a subject is; the row only draws it.
  */
-export type HappyAgentFeedSubjectKind = "task" | "bot" | "artifact" | "surface" | "unknown";
+export type HappyAgentFeedSubjectKind =
+    | "task"
+    | "bot"
+    | "artifact"
+    | "surface"
+    | "space"
+    | "unknown";
 
 /**
  * What an avatar on the feed is drawn from: a photo or picture, the live
@@ -123,6 +129,8 @@ export function FeedSubjectGlyph(props: {
             return <ArtifactTypeGlyph size={props.size} type={props.artifactType ?? "unknown"} />;
         case "surface":
             return <Icon name="files" size={props.size} />;
+        case "space":
+            return <Icon name="space" size={props.size} />;
         case "unknown":
             return <Icon name="feed" size={props.size} />;
     }
@@ -190,6 +198,8 @@ export function feedSubjectLabel(subject: HappyAgentFeedSubjectKind): string {
             return "Artifact";
         case "surface":
             return "Surface";
+        case "space":
+            return "Space";
         case "unknown":
             return "Update";
     }

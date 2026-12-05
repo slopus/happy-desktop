@@ -1,0 +1,644 @@
+/*
+ * Spaces: the list of the Spaces a reader is in, one Space's infinite canvas
+ * of Gen UI and agent nodes, a node's history beside it, and the members
+ * dialog.
+ *
+ * The canvas is the one place nodes are placed by coordinates: each node sits
+ * where the Space says, in canvas units, inside a world layer that the view
+ * pans and scales as a whole. Everything inside a node, and every page around
+ * the canvas, is flexbox. Colors, radii, and type come only from theme roles.
+ *
+ *   canvas      dot grid every 24 canvas units, on the grouped background
+ *   node        surface, 1px hairline, 10px radius, 36px header that drags it
+ *   history     320px column beside the canvas
+ */
+
+/* ---- List -------------------------------------------------------------- */
+
+.happy-spaces,
+.happy-space-page {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-spaces__header,
+.happy-space-page__header {
+    padding-inline: var(--happy-content-inline);
+}
+
+.happy-spaces__banner,
+.happy-space-page__banner {
+    flex: none;
+    padding: 0 16px 8px;
+}
+
+.happy-spaces__empty,
+.happy-space-page__state {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+}
+
+.happy-spaces__scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-spaces__viewport {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.happy-spaces__list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 8px;
+    list-style: none;
+}
+
+.happy-spaces__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-spaces__row:hover {
+    background: var(--happy-hover-fill);
+}
+
+.happy-spaces__row:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: -2px;
+}
+
+.happy-spaces__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--happy-tile-indigo-fill);
+    color: var(--happy-tile-indigo);
+}
+
+.happy-spaces__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-spaces__name {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-spaces__description,
+.happy-spaces__facts {
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-spaces__facts {
+    flex: none;
+}
+
+.happy-spaces__role {
+    flex: none;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-high);
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+/* ---- One Space --------------------------------------------------------- */
+
+.happy-space-page__body {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-space-canvas {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background-color: var(--groupped-background);
+    background-image: radial-gradient(
+        circle at 1px 1px,
+        color-mix(in srgb, var(--text) 14%, transparent) 1px,
+        transparent 0
+    );
+    cursor: default;
+    touch-action: none;
+    user-select: none;
+}
+
+.happy-space-canvas[data-panning] {
+    cursor: grabbing;
+}
+
+.happy-space-canvas__world {
+    /* Not flex: the world is the canvas's coordinate origin, which the view translates and scales as one layer. */
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 0;
+    height: 0;
+    visibility: hidden;
+    transform-origin: 0 0;
+}
+
+.happy-space-canvas__world[data-measured] {
+    visibility: visible;
+}
+
+.happy-space-canvas__empty {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.happy-space-canvas__controls {
+    /* Not flex placement: the zoom controls float over the canvas's lower trailing corner. */
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border: 1px solid var(--divider);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: var(--shadow-subtle);
+}
+
+.happy-space-canvas__zoom {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 52px;
+    height: 28px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.happy-space-canvas__zoom:hover {
+    background: var(--happy-hover-fill);
+    color: var(--text);
+}
+
+/* ---- Nodes ------------------------------------------------------------- */
+
+.happy-space-node {
+    /* Not flex placement: a node sits at the canvas coordinates the Space gives it, a free two-dimensional position. */
+    position: absolute;
+    inset: 0 auto auto 0;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    border: 1px solid var(--divider);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: var(--shadow-subtle);
+    user-select: text;
+    /* Nobody here is holding it: a new place is one glide, never a jump. */
+    transition:
+        transform 180ms var(--happy-motion-ease-out),
+        width 180ms var(--happy-motion-ease-out),
+        height 180ms var(--happy-motion-ease-out);
+}
+
+.happy-space-node[data-held] {
+    box-shadow: var(--shadow-elevated);
+    transition: none;
+    user-select: none;
+}
+
+.happy-space-node[data-selected] {
+    border-color: var(--text-link);
+}
+
+.happy-space-node[data-kind="agent"] {
+    border-color: color-mix(in srgb, var(--happy-tile-indigo) 40%, var(--divider));
+}
+
+.happy-space-node[data-kind="agent"][data-selected] {
+    border-color: var(--text-link);
+}
+
+.happy-space-node__header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 4px 0 12px;
+    border-bottom: 1px solid var(--divider);
+    user-select: none;
+}
+
+.happy-space-node[data-movable] > .happy-space-node__header {
+    cursor: grab;
+}
+
+.happy-space-node[data-held] > .happy-space-node__header {
+    cursor: grabbing;
+}
+
+.happy-space-node__icon {
+    display: flex;
+    flex: none;
+    color: var(--text-secondary);
+}
+
+.happy-space-node__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-space-node__mode {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--box-warning-background);
+    color: var(--box-warning-text);
+    font-size: 11px;
+    line-height: 16px;
+}
+
+.happy-space-node__status {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-space-node__status-dot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--status-default);
+}
+
+.happy-space-node__status[data-tone="busy"] .happy-space-node__status-dot {
+    background: var(--status-connected);
+    animation: happy-space-node-busy 1.4s ease-in-out infinite;
+}
+
+.happy-space-node__status[data-tone="archived"] .happy-space-node__status-dot {
+    background: var(--status-disconnected);
+}
+
+@keyframes happy-space-node-busy {
+    50% {
+        opacity: 0.35;
+    }
+}
+
+.happy-space-node__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0;
+}
+
+.happy-space-node__body {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+    border-radius: 0 0 9px 9px;
+}
+
+.happy-space-node-gen-ui {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+}
+
+.happy-space-node__placeholder {
+    margin: 0;
+    padding: 16px 12px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-space-node__confirm {
+    /* Not flex placement: the question is asked over the node it is about, from its top trailing corner. */
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+    display: flex;
+}
+
+.happy-space-node__resize {
+    /* Not flex placement: the resize grip sits on the node's lower trailing corner. */
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 16px;
+    height: 16px;
+    border-radius: 0 0 9px;
+    background: linear-gradient(
+        135deg,
+        transparent 50%,
+        color-mix(in srgb, var(--text) 22%, transparent) 50% 58%,
+        transparent 58% 70%,
+        color-mix(in srgb, var(--text) 22%, transparent) 70% 78%,
+        transparent 78%
+    );
+    cursor: nwse-resize;
+}
+
+/* ---- History ----------------------------------------------------------- */
+
+.happy-space-history {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 320px;
+    min-height: 0;
+    border-left: 1px solid var(--divider);
+    background: var(--surface);
+}
+
+.happy-space-history__header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 8px 12px 16px;
+}
+
+.happy-space-history__heading {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-space-history__eyebrow {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-space-history__title {
+    margin: 0;
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-space-history__banner {
+    flex: none;
+    padding: 0 16px 8px;
+}
+
+.happy-space-history__scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.happy-space-history__viewport {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.happy-space-history__loading {
+    display: flex;
+    justify-content: center;
+    padding: 24px;
+}
+
+.happy-space-history__none {
+    margin: 0;
+    padding: 16px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-space-history__list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0 16px 16px;
+    list-style: none;
+}
+
+.happy-space-history__change {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 0;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-space-history__meta {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-space-history__op {
+    flex: none;
+    font-weight: 600;
+}
+
+.happy-space-history__by {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-space-history__version {
+    flex: none;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-space-history__description {
+    margin: 0;
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+}
+
+.happy-space-history__reason {
+    display: flex;
+    gap: 6px;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+}
+
+.happy-space-history__reason-label {
+    flex: none;
+    font-weight: 600;
+}
+
+/* ---- Members ----------------------------------------------------------- */
+
+.happy-space-members {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+}
+
+.happy-space-members__note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-space-members__scroll {
+    max-height: 420px;
+    min-height: 0;
+}
+
+.happy-space-members__viewport {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.happy-space-members__list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.happy-space-members__row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+}
+
+.happy-space-members__name {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-space-members__label {
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-space-members__detail,
+.happy-space-members__role,
+.happy-space-members__none {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-space-members__none {
+    margin: 0;
+    padding: 8px 0;
+}
+
+.happy-space-members__add {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-space-members__add-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}

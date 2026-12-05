@@ -611,6 +611,18 @@ const pipelinesRoute = createRoute({
     path: "/pipelines/$happyAgentId",
 });
 
+/** The Spaces a Happy Cloud server holds that the reader is in. */
+const spacesRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/spaces/$happyAgentId",
+});
+
+/** One Space's canvas on the server that holds it. */
+const spaceRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/spaces/$happyAgentId/$spaceId",
+});
+
 /** One pipeline on the server that runs it. */
 const pipelineRoute = createRoute({
     getParentRoute: () => workspaceRoute,
@@ -793,6 +805,8 @@ const routeTree = rootRoute.addChildren([
         artifactRoute,
         pipelinesRoute,
         pipelineRoute,
+        spacesRoute,
+        spaceRoute,
         pipelineRunRoute,
         feedRoute,
         userProfileRoute,
@@ -913,6 +927,7 @@ function HappyAgentWorkspaceLayout() {
             matched.has(pipelinesRoute.id) ||
             matched.has(pipelineRoute.id) ||
             matched.has(pipelineRunRoute.id),
+        spaces: matched.has(spacesRoute.id) || matched.has(spaceRoute.id),
         surface: matched.has(surfaceRoute.id),
         taskCreate: matched.has(taskCreateRoute.id),
         bugReportCreate: matched.has(bugReportCreateRoute.id),
@@ -984,6 +999,17 @@ function HappyAgentWorkspaceLayout() {
                 void navigate({
                     params: { happyAgentId, runId },
                     to: "/pipeline-runs/$happyAgentId/$runId",
+                })
+            }
+            spacesOpen={shows.spaces}
+            {...(shows.spaces && params.spaceId !== undefined ? { spaceId: params.spaceId } : {})}
+            onSpacesOpen={(happyAgentId) =>
+                void navigate({ params: { happyAgentId }, to: "/spaces/$happyAgentId" })
+            }
+            onSpaceOpen={(happyAgentId, spaceId) =>
+                void navigate({
+                    params: { happyAgentId, spaceId },
+                    to: "/spaces/$happyAgentId/$spaceId",
                 })
             }
             onPipelinesOpen={(happyAgentId) =>

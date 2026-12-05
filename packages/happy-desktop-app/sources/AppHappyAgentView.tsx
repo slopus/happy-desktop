@@ -240,6 +240,7 @@ import {
     type HappyAgentSurfaceCreateKind,
     type HappyAgentSurfaceSupportSnapshot,
     type HappyAgentSurfaceId,
+    type HappyAgentSpaceId,
     type HappyAgentVaultItemId,
     type HappyAgentSearchStore,
     type HappyAgentSurfaces,
@@ -435,6 +436,7 @@ import {
 } from "./views/HappyAgentToolMediaPreview";
 import { BlueprintView } from "./views/BlueprintView";
 import { HappyAgentPipelinesSurface } from "./views/HappyAgentPipelinesSurface";
+import { HappyAgentSpacesSurface } from "./views/HappyAgentSpacesSurface";
 import { useFeatureAvailable } from "./featureAvailable";
 import { HappyAgentUserProfileSurface } from "./views/HappyAgentUserProfileSurface";
 import { HappyAgentFeedSurface } from "./views/HappyAgentFeedSurface";
@@ -821,6 +823,12 @@ export interface AppHappyAgentSession {
         | undefined;
     /** The pipelines a Happy Cloud server runs; absent or undefined anywhere it runs none. */
     readonly pipelines?: () => import("happy-desktop-state").PipelinesStore | undefined;
+    /** The Spaces the reader is in on a Happy Cloud server; absent or undefined where it has none. */
+    readonly spaces?: () => import("happy-desktop-state").HappyAgentSpacesStore | undefined;
+    /** One Space's canvas; undefined wherever `spaces` is. */
+    readonly space?: (
+        spaceId: import("happy-desktop-state").HappyAgentSpaceId,
+    ) => import("happy-desktop-state").HappyAgentSpaceStore | undefined;
     /**
      * The team's handbook on a Happy Cloud server whose health says
      * `capabilities.handbook`; absent or undefined elsewhere, which keeps the
@@ -1221,6 +1229,14 @@ export interface AppHappyAgentViewProps {
     pipelineRunId?: string;
     /** Addresses one pipeline run on one server. */
     onPipelineRunOpen?(happyAgentId: string, runId: string): void;
+    /** Whether the URL addresses the addressed Happy Cloud server's Spaces. */
+    spacesOpen?: boolean;
+    /** The Space the URL opens, within those Spaces. */
+    spaceId?: string;
+    /** Addresses one server's Spaces. */
+    onSpacesOpen?(happyAgentId: string): void;
+    /** Addresses one Space on one server. */
+    onSpaceOpen?(happyAgentId: string, spaceId: string): void;
     /** Leaves the open artifact for wherever it was opened from. */
     onArtifactClose?(happyAgentId: string): void;
     /** The person whose profile the URL opens, on the addressed Happy Agent. */
@@ -3181,7 +3197,8 @@ function rowAgentLinkMenuItems(
  * The first group in the sidebar, under no heading. Activity leads it,
  * Artifacts under it; both are always there, never move, and nothing is dragged
  * past them. Artifacts holds documents, todo lists and calendars. Then
- * Pipelines, where the server runs them. A machine's plugins are in Settings,
+ * Pipelines, where the server runs them, then Spaces, where the server has
+ * them. A machine's plugins are in Settings,
  * not here. The reader's Surfaces have no rows:
  * they open from links, ⌘K, and where they are made. A refused join — one
  * that opening a Surface asked for — is stated under the group, until the
@@ -3212,6 +3229,7 @@ function happyAgentTopSection(
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
                 ? [PIPELINES_SIDEBAR_ITEM]
                 : []),
+            ...(happyAgent?.session?.spaces?.() ? [SPACES_SIDEBAR_ITEM] : []),
         ],
     };
 }
@@ -3582,6 +3600,14 @@ const ARTIFACTS_ITEM = "artifacts";
 const PIPELINES_ITEM = "pipelines";
 
 /**
+ * The row that opens a Happy Cloud server's Spaces, directly under Pipelines.
+ * A Space is shared by its members rather than kept in any one chat, so the
+ * row belongs to the machine and never moves. It is there only where the
+ * server has Spaces.
+ */
+const SPACES_ITEM = "spaces";
+
+/**
  * The row that opens the reader's feed on the addressed Happy Agent: what
  * happened there, newest change first. It heads the sidebar's first group and,
  * like Artifacts under it, never moves; it counts what the reader has not
@@ -3677,6 +3703,15 @@ const PIPELINES_SIDEBAR_ITEM: SidebarItem = {
     id: PIPELINES_ITEM,
     kind: "project",
     label: "Pipelines",
+    reorderable: false,
+};
+
+const SPACES_SIDEBAR_ITEM: SidebarItem = {
+    icon: "space",
+    tint: "indigo",
+    id: SPACES_ITEM,
+    kind: "project",
+    label: "Spaces",
     reorderable: false,
 };
 
@@ -3865,6 +3900,23 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             .taskJoin(taskId)
             .then(() => taskJoinedThen(session.workspace, taskId, open))
             .catch(() => undefined);
+    };
+    /**
+     * Opens the conversation of an agent on a Space's canvas: one the reader
+     * lists opens where it is, and a task agent they are not in is joined, as
+     * a task opened from the feed is.
+     */
+    const spaceAgentOpen = (agentId: HappyAgentSessionId): void => {
+        const session = active?.session;
+        if (!active || !session) return;
+        const list = session.workspace.get().list;
+        const entity = messageReferenceEntities(list).agents.get(agentId);
+        if (entity !== undefined) {
+            props.onChatSelect(active.id, entity.groupId, agentId);
+            return;
+        }
+        const task = list.taskDirectory.find((entry) => entry.conversation.id === agentId);
+        if (task) taskOpen(task.id);
     };
     /**
      * Opens a live artifact's page from the Artifacts page as a browser tab
@@ -4371,19 +4423,21 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       ? ARTIFACTS_ITEM
                       : props.pipelinesOpen && pipelinesAvailable
                         ? PIPELINES_ITEM
-                        : props.feedOpen
-                          ? FEED_ITEM
-                          : props.surfaceId === undefined && props.groupId
-                            ? happyAgentItemId(
-                                  props.happyAgentId,
-                                  activeRowId(
-                                      active?.bots ?? [],
-                                      active?.tasks ?? [],
-                                      props.groupId,
-                                      props.chatId,
-                                  ),
-                              )
-                            : ""
+                        : props.spacesOpen
+                          ? SPACES_ITEM
+                          : props.feedOpen
+                            ? FEED_ITEM
+                            : props.surfaceId === undefined && props.groupId
+                              ? happyAgentItemId(
+                                    props.happyAgentId,
+                                    activeRowId(
+                                        active?.bots ?? [],
+                                        active?.tasks ?? [],
+                                        props.groupId,
+                                        props.chatId,
+                                    ),
+                                )
+                              : ""
             }
             // The integrated band holds the toggle and search in this lane, so
             // the product mark stands down.
@@ -4636,6 +4690,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 }
                 if (id === PIPELINES_ITEM) {
                     props.onPipelinesOpen?.(active?.id ?? props.happyAgentId);
+                    return;
+                }
+                if (id === SPACES_ITEM) {
+                    props.onSpacesOpen?.(active?.id ?? props.happyAgentId);
                     return;
                 }
                 const row = happyAgentItemParse(id);
@@ -4899,6 +4957,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         onUpdateApply: props.onUpdateApply,
         onTaskCreateOpen: props.onTaskCreateOpen,
         onSurfaceOpen: props.onSurfaceOpen,
+        ...(props.onSpaceOpen ? { onSpaceOpen: props.onSpaceOpen } : {}),
         ...(artifactOpen ? { onArtifactOpen: artifactOpen } : {}),
         ...(props.onUserProfileOpen ? { onUserProfileOpen: props.onUserProfileOpen } : {}),
         ...(props.onSurfaceOpen && active?.session?.surfaces
@@ -5072,10 +5131,49 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             );
         }
 
+        // The Spaces belong to the addressed Happy Cloud server. A server that
+        // has none says so, in case its address was reached some other way than
+        // its sidebar row.
+        if (props.spacesOpen && active?.session) {
+            const session = active.session;
+            const spaces = session.spaces?.();
+            if (!spaces)
+                return (
+                    <EmptyState
+                        description="This server does not have Spaces."
+                        icon="space"
+                        size="panel"
+                        title="No Spaces here"
+                    />
+                );
+            const space =
+                props.spaceId === undefined
+                    ? undefined
+                    : session.space?.(props.spaceId as HappyAgentSpaceId);
+            return (
+                <HappyAgentSpacesSurface
+                    key={props.spaceId}
+                    clock={session.clock}
+                    onAgentOpen={(agentId) => spaceAgentOpen(agentId)}
+                    onExternalLinkOpen={props.onExternalLinkOpen ?? openExternalLink}
+                    {...(props.onPluginOpen && session.plugins?.()
+                        ? { onPluginOpen: (pluginId: string) => props.onPluginOpen?.(pluginId) }
+                        : {})}
+                    onSpaceOpen={(spaceId) => props.onSpaceOpen?.(active.id, spaceId)}
+                    onSpacesOpen={() => props.onSpacesOpen?.(active.id)}
+                    {...(space ? { space } : {})}
+                    spaces={spaces}
+                    {...(session.team ? { team: session.team() } : {})}
+                    workspace={session.workspace}
+                />
+            );
+        }
+
         // The feed belongs to the addressed machine, like its artifacts. Its
         // header carries Mark all read, so the header is the window's drag band.
         if (props.feedOpen && active?.session) {
             const session = active.session;
+            const feedSpaces = session.spaces?.();
             if (!session.feed)
                 return (
                     <EmptyState
@@ -5089,6 +5187,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 <HappyAgentFeedSurface
                     clock={session.clock}
                     feed={session.feed}
+                    {...(feedSpaces ? { spaces: feedSpaces } : {})}
                     onSubjectOpen={(subject) => {
                         switch (subject.type) {
                             case "artifact":
@@ -5096,6 +5195,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 return;
                             case "surface":
                                 props.onSurfaceOpen?.(active.id, subject.id);
+                                return;
+                            case "space":
+                                props.onSpaceOpen?.(active.id, subject.id);
                                 return;
                             case "bot": {
                                 const bot = active.bots.find((entry) => entry.id === subject.id);
@@ -5651,6 +5753,7 @@ interface HappyAgentPaletteActions {
     onUpdateApply?(): void;
     onTaskCreateOpen?(happyAgentId: string): void;
     onSurfaceOpen?(happyAgentId: string, surfaceId: string): void;
+    onSpaceOpen?(happyAgentId: string, spaceId: string): void;
     onArtifactOpen?(happyAgentId: string, artifactId: string): void;
     /** Opens a vault on one of its folders or files. */
     onVaultItemOpen?(happyAgentId: string, surfaceId: string, itemId: string): void;
@@ -6250,6 +6353,9 @@ function paletteCommandRun(
             return;
         case "surfaceOpen":
             props.onSurfaceOpen?.(command.happyAgentId, command.surfaceId);
+            return;
+        case "spaceOpen":
+            props.onSpaceOpen?.(command.happyAgentId, command.spaceId);
             return;
         case "artifactOpen":
             props.onArtifactOpen?.(command.happyAgentId, command.artifactId);
