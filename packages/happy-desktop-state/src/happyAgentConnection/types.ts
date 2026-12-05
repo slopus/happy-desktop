@@ -1251,6 +1251,15 @@ export interface HappyAgentConnection {
      */
     team: () => HappyAgentTeamRoster;
     compatibility: () => ServerCompatibility;
+    /** Whether this is a Happy Cloud server, which has no projects or workspaces. */
+    readonly happyCloud: boolean;
+    /**
+     * The conversation of a Happy Cloud bot or task, by its ID: its root agent, and the computer
+     * that agent's files are on, or null while it has no compute. Undefined for any other ID.
+     */
+    conversationAt(
+        groupId: string,
+    ): { readonly agentId: string; readonly computerId: string | null } | undefined;
     /**
      * The daemon configuration this connection holds, from its bootstrap or the read that
      * followed the latest `config.updated`. Undefined before the first bootstrap and while a

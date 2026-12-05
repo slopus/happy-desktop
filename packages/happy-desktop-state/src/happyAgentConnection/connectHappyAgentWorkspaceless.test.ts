@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { Agent, Bot, HappyAgentClient, Task } from "@slopus/happy-agent-client";
+import { HappyAgentClient, type Agent, type Bot, type Task } from "@slopus/happy-agent-client";
+import { happyAgentCloudFileTreeRead } from "../happyAgent/happyAgentClient.js";
 import { connectHappyAgent } from "./connectHappyAgent.js";
 import type { BotGroup, HappyAgentConnection, TaskGroup } from "./types.js";
 import { fakeHappyAgentDaemonCreate } from "../testing/fakeHappyAgentDaemon.js";
@@ -61,7 +62,13 @@ it("lists the cloud's bots and tasks from a bootstrap without workspaces", async
         "agent_bot",
     );
     const botAgent = cloudAgent(
-        { ...seededTask.agent, id: "agent_bot", title: "Helper", subtasks: [botSubtask] },
+        {
+            ...seededTask.agent,
+            id: "agent_bot",
+            title: "Helper",
+            subtasks: [botSubtask],
+            compute: { type: "computer", computerId: "cmp_1" },
+        } as unknown as Agent,
         "agent_bot",
     );
     const archived = cloudAgent(
@@ -152,4 +159,46 @@ it("lists the cloud's bots and tasks from a bootstrap without workspaces", async
         .map((call) => call.method)
         .filter((method) => PROJECT_OR_WORKSPACE_ROUTES.has(method));
     expect(owned).toEqual([]);
+
+    // The Files panel reads the bot's folder through its agent, on the computer it is on.
+    expect(connection.conversationAt("bot_cloud")).toEqual({
+        agentId: "agent_bot",
+        computerId: "cmp_1",
+    });
+    expect(connection.conversationAt("task_cloud")).toEqual({
+        agentId: seededTask.agent.id,
+        computerId: null,
+    });
+    const requested: string[] = [];
+    const files = new HappyAgentClient({
+        endpoint: "http://happy-agent.test/",
+        token: "token",
+        fetch: async (input) => {
+            requested.push(String(input instanceof Request ? input.url : input));
+            return Response.json({
+                entries: [{ name: "README.md", path: "README.md", type: "file" }],
+                nextCursor: null,
+            });
+        },
+    });
+    const at = connection.conversationAt("bot_cloud")!;
+    const read = await happyAgentCloudFileTreeRead(
+        files,
+        { agentId: at.agentId, computerId: at.computerId! },
+        "",
+    );
+    expect(read).toEqual({
+        kind: "page",
+        page: { entries: [{ kind: "file", name: "README.md", path: "README.md" }] },
+    });
+    expect(requested).toHaveLength(1);
+    const url = new URL(requested[0]!);
+    expect(url.pathname).toBe("/v0/agents/agent_bot/file-tree");
+    expect(url.searchParams.get("computerId")).toBe("cmp_1");
+    // A task with no compute has no folder yet, and nothing is asked.
+    expect(await happyAgentCloudFileTreeRead(files, null, "")).toEqual({
+        kind: "unavailable",
+        reason: "noCompute",
+    });
+    expect(requested).toHaveLength(1);
 });

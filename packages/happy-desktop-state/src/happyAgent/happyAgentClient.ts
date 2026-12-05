@@ -827,6 +827,38 @@ export async function happyAgentWorkspaceFileTreeRead(
     };
 }
 
+/** A Happy Cloud conversation's files: its root agent's, on the computer they are on. */
+export interface HappyAgentCloudFilesAt {
+    readonly agentId: string;
+    readonly computerId: string;
+}
+
+/**
+ * Reads one page of a Happy Cloud conversation's folder through the agent's own route; the
+ * cloud has no workspaces. A conversation with no compute has no folder to list yet.
+ */
+export async function happyAgentCloudFileTreeRead(
+    client: Pick<HappyAgentClient, "getAgentFileTree">,
+    at: HappyAgentCloudFilesAt | null,
+    path: string,
+    cursor?: string,
+): Promise<HappyAgentWorkspaceFileTreeRead> {
+    if (at === null) return { kind: "unavailable", reason: "noCompute" };
+    return happyAgentWorkspaceFileTreeRead(
+        {
+            getFileTree: (_groupId, query, options) =>
+                client.getAgentFileTree(
+                    at.agentId,
+                    { ...query, computerId: at.computerId },
+                    options,
+                ),
+        },
+        at.agentId as HappyAgentGroupId,
+        path,
+        cursor,
+    );
+}
+
 /** Why a changed file shows no diff on a server that cannot read its old side. */
 export const HAPPY_AGENT_DIFF_UNAVAILABLE = "Diff not available on this server yet.";
 
@@ -1104,23 +1136,73 @@ export function happyAgentWorkspaceClientCreate(
         archivedRead();
     };
 
+    /**
+     * Where a Happy Cloud conversation's files are read: undefined anywhere but Happy Cloud, and
+     * null while the conversation has no compute attached, so no folder to read.
+     */
+    const cloudFilesAt = (
+        groupId: HappyAgentGroupId,
+    ): HappyAgentCloudFilesAt | null | undefined => {
+        if (!deps.connection.happyCloud) return undefined;
+        const at = deps.connection.conversationAt(groupId);
+        return at?.computerId == null ? null : { agentId: at.agentId, computerId: at.computerId };
+    };
+    /** The cloud's agent file routes in the shape the workspace reads take. */
+    const cloudFilesClient = (
+        at: HappyAgentCloudFilesAt | null,
+    ): Pick<HappyAgentClient, "readFile" | "readFileRevision"> => {
+        if (at === null) {
+            const refuse = () =>
+                Promise.reject(new UserError("This conversation has no computer attached."));
+            return { readFile: refuse, readFileRevision: refuse };
+        }
+        return {
+            readFile: (_groupId, path, options) =>
+                deps.client.readAgentFile(at.agentId, { computerId: at.computerId, path }, options),
+            readFileRevision: (_groupId, query, options) =>
+                deps.client.readAgentFileRevision(
+                    at.agentId,
+                    { ...query, computerId: at.computerId },
+                    options,
+                ),
+        };
+    };
+
     const workspace: HappyAgentWorkspaceClient = {
         models,
         memory,
         catalogRead: () => models.load().then((snapshot) => snapshot.catalog),
-        changedFileRead: (groupId, path, change, signal) =>
-            changedFileRead(deps.client, groupId, path, change, signal),
-        workspaceFileTreeRead: (groupId, path, cursor) =>
-            happyAgentWorkspaceFileTreeRead(deps.client, groupId, path, cursor),
+        changedFileRead: (groupId, path, change, signal) => {
+            const cloud = cloudFilesAt(groupId);
+            return changedFileRead(
+                cloud === undefined ? deps.client : cloudFilesClient(cloud),
+                groupId,
+                path,
+                change,
+                signal,
+            );
+        },
+        workspaceFileTreeRead: (groupId, path, cursor) => {
+            const cloud = cloudFilesAt(groupId);
+            return cloud === undefined
+                ? happyAgentWorkspaceFileTreeRead(deps.client, groupId, path, cursor)
+                : happyAgentCloudFileTreeRead(deps.client, cloud, path, cursor);
+        },
         filesSearch: async (groupId, query, limit) =>
-            (
-                await deps.client.searchFiles(groupId, {
-                    query,
-                    ...(limit === undefined ? {} : { limit }),
-                })
-            ).files.map((file) => ({ fileName: file.fileName, path: file.path })),
+            // Happy Cloud has no file search route: it offers no file to mention.
+            deps.connection.happyCloud
+                ? []
+                : (
+                      await deps.client.searchFiles(groupId, {
+                          query,
+                          ...(limit === undefined ? {} : { limit }),
+                      })
+                  ).files.map((file) => ({ fileName: file.fileName, path: file.path })),
         workspaceFileRead: async (groupId, path, signal) => {
-            const file = await deps.client.readFile(groupId, path, { signal });
+            const cloud = cloudFilesAt(groupId);
+            const file = await (
+                cloud === undefined ? deps.client : cloudFilesClient(cloud)
+            ).readFile(groupId, path, { signal });
             return { path, content: happyAgentTextDecodeBase64(file.content), hash: file.hash };
         },
         workspaceFilesSubscribe(listener) {
@@ -1160,6 +1242,8 @@ export function happyAgentWorkspaceClientCreate(
             happyAgentFileLinkWorkspaceResolve(deps.client, target),
         htmlPreviewOpen: (groupId, path) => deps.hostServices.htmlPreviewOpen(groupId, path),
         workspaceFileWrite: async (groupId, path, content, expectedHash) => {
+            if (deps.connection.happyCloud)
+                throw new UserError("Happy Cloud cannot save files here yet.");
             const written = await deps.client.writeFile(groupId, {
                 path,
                 content: happyAgentTextEncodeBase64(content),

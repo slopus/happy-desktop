@@ -107,6 +107,7 @@ import {
     type SessionProjectionInput,
     type TranscriptInvalidMessage,
     type TranscriptMessage,
+    computeProject,
 } from "./projection.js";
 import { messageAdmission, messageProblem } from "./messageValidate.js";
 import { happyAgentProfileRead } from "../happyAgent/happyAgentProfileContract.js";
@@ -5470,6 +5471,16 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     background(runGitWatchRenewal());
 
     return {
+        happyCloud,
+        conversationAt(groupId) {
+            const agent = (botOf(groupId) ?? taskOf(groupId))?.agent;
+            if (agent === undefined) return undefined;
+            const compute = agent.compute === undefined ? undefined : computeProject(agent.compute);
+            return {
+                agentId: agent.id,
+                computerId: compute?.kind === "computer" ? compute.computerId : null,
+            };
+        },
         compatibility: () => compatibility,
         teammates: () =>
             teammates.flatMap((teammate) =>
