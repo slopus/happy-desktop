@@ -63,6 +63,9 @@ export function CloudServerAccessScreenPage() {
                                     <CloudServerAccessScreen
                                         access={screen.access}
                                         appearance={screen.appearance}
+                                        {...(screen.access === "waitlisted"
+                                            ? { email: "you@x.com", handle: "acme" }
+                                            : {})}
                                         onExternalOpen={noop}
                                     />
                                 </Place>

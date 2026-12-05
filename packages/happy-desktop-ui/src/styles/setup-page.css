@@ -252,7 +252,7 @@
 
 .happy-setup-page[data-placement="top"][data-art] .happy-setup-page__copy {
     width: min(520px, 100cqw - 80px);
-    height: 48px;
+    min-height: 48px;
 }
 
 /* One height for every picture here, the tallest picker's (picture, button
@@ -665,6 +665,17 @@
 
 .happy-setup-page[data-backdrop="sky"] .happy-setup-page__footnote {
     color: color-mix(in srgb, var(--onboarding-foreground) 64%, transparent);
+}
+
+/* A footnote may name something, such as an address, in the page's own ink. */
+.happy-setup-page__footnote strong {
+    color: var(--text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.happy-setup-page[data-backdrop="sky"] .happy-setup-page__footnote strong {
+    color: var(--onboarding-foreground);
 }
 
 .happy-setup-page__footer-secondary > .happy-button[data-variant="ghost"] {

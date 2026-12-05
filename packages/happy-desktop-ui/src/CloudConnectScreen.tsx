@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
+import { CloudHandleField } from "./CloudHandleField";
 import { CloudWaitlist } from "./CloudWaitlist";
 import {
     CLOUD_ONBOARDING_CHANGE_LATER,
@@ -8,7 +9,7 @@ import {
     cloudOnboardingStepsBar,
     type CloudOnboardingStep,
 } from "./CloudOnboardingScreen";
-import { OnboardingHelp, OnboardingMore } from "./OnboardingHelp";
+import { OnboardingMore } from "./OnboardingHelp";
 import { PicturePicker, type PictureChoice } from "./PicturePicker";
 import { SetupDrift } from "./SetupDrift";
 import { SetupPage, type SetupPageProps } from "./SetupPage";
@@ -533,7 +534,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                             />
                                             <p
                                                 className="happy-cloud-connect__hint"
-                                                data-tone={test.error ? "attention" : undefined}
+                                                data-tone={test.error ? "problem" : undefined}
                                                 role="status"
                                             >
                                                 {test.error}
@@ -601,7 +602,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         />
                                         <p
                                             className="happy-cloud-connect__hint"
-                                            data-tone={view.error ? "attention" : undefined}
+                                            data-tone={view.error ? "problem" : undefined}
                                             role="status"
                                         >
                                             {emailHint(view.error, view.wait)}
@@ -652,7 +653,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         />
                                         <p
                                             className="happy-cloud-connect__hint"
-                                            data-tone={view.error ? "attention" : undefined}
+                                            data-tone={view.error ? "problem" : undefined}
                                             role="status"
                                         >
                                             {emailHint(view.error, view.wait) ??
@@ -866,7 +867,13 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     <CloudWaitlist
                                         appearance={props.appearance}
                                         availability={view.availability}
-                                        data-testid="cloud-connect"
+                                        back={{
+                                            label: "Back",
+                                            onSelect: view.back ? props.onBack : dismiss,
+                                            ...(view.busy ? { disabled: true } : {}),
+                                        }}
+                                        className={frame.className}
+                                        data-testid={frame["data-testid"]}
                                         {...(view.waitlist.email
                                             ? { email: view.waitlist.email }
                                             : {})}
@@ -884,6 +891,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                   ? "reserving"
                                                   : "open"
                                         }
+                                        transitionKey={frame.transitionKey}
                                     />
                                 );
                             const picture = props.picture;
@@ -964,7 +972,6 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                             ? "Name your team’s new server."
                                             : "Name your team’s first server."
                                     } ${CLOUD_ONBOARDING_CHANGE_LATER}`}
-                                    help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
                                     placement="top"
                                     {...(props.createSteps
                                         ? {
@@ -977,36 +984,24 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     title="Create your server"
                                 >
                                     <div className="happy-cloud-connect__column">
-                                        <TextField
-                                            aria-label="Server name"
+                                        <CloudHandleField
                                             autoFocus
-                                            className="happy-cloud-connect__handle"
                                             disabled={view.busy}
-                                            fullWidth
-                                            leadingText="@"
+                                            {...(hint === undefined ? {} : { hint })}
                                             onSubmit={props.onCreate}
                                             onValueChange={props.onCreateNameChange}
-                                            placeholder="acme"
-                                            size="large"
+                                            {...(view.error !== undefined ||
+                                            picture?.error !== undefined ||
+                                            view.availability === "taken" ||
+                                            view.availability === "reserved" ||
+                                            view.availability === "invalid" ||
+                                            view.availability === "unreachable"
+                                                ? { tone: "problem" as const }
+                                                : view.availability === "available"
+                                                  ? { tone: "positive" as const }
+                                                  : {})}
                                             value={view.name}
                                         />
-                                        {/* Under the field, in a line kept whether or not it
-                                        says anything, so typing never moves the page. */}
-                                        <p
-                                            className="happy-cloud-connect__hint"
-                                            data-tone={
-                                                view.error !== undefined ||
-                                                picture?.error !== undefined ||
-                                                view.availability === "taken" ||
-                                                view.availability === "reserved" ||
-                                                view.availability === "invalid"
-                                                    ? "attention"
-                                                    : undefined
-                                            }
-                                            role="status"
-                                        >
-                                            {hint}
-                                        </p>
                                     </div>
                                 </SetupPage>
                             );
@@ -1028,13 +1023,11 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             );
                     }
                 })()}
-                {/* The top-right corner: the welcome's ⋯ with Get help, as on the
-                    phones, then the close button where the sheet is over the
-                    app. Close is the row's end, so the ⋯ going leaves it put. */}
+                {/* The top-right corner, the same on every Cloud step: ⋯ with Get
+                    help, as on the phones, then the close button where the sheet
+                    is over the app. */}
                 <div className="happy-cloud-connect__corner">
-                    {view.kind === "welcome" ? (
-                        <OnboardingMore onExternalOpen={props.onExternalOpen} />
-                    ) : null}
+                    <OnboardingMore onExternalOpen={props.onExternalOpen} />
                     {view.start ? null : (
                         <Button
                             aria-label="Close"

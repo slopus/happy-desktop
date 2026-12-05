@@ -331,8 +331,15 @@
     text-align: center;
 }
 
-.happy-cloud-connect__hint[data-tone="attention"] {
-    color: var(--onboarding-foreground);
+/* Quiet colours on the sky, the same on every Cloud step: good news in deep
+   violet, a problem in muted rose, anything else in the secondary ink. */
+.happy-cloud-connect__hint[data-tone="positive"] {
+    color: var(--onboarding-positive);
+    font-weight: 600;
+}
+
+.happy-cloud-connect__hint[data-tone="problem"] {
+    color: var(--onboarding-problem);
     font-weight: 600;
 }
 
