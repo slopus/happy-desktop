@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
+import { CloudWaitlist } from "./CloudWaitlist";
 import {
     CLOUD_ONBOARDING_CHANGE_LATER,
     CLOUD_ONBOARDING_PICTURE_SIDE,
@@ -42,7 +43,9 @@ export type CloudConnectAvailability =
     | "available"
     | "taken"
     | "reserved"
-    | "invalid";
+    | "invalid"
+    /** The accounts service could not be asked. */
+    | "unreachable";
 
 /** The Happy Cloud account signed in, as far as this window knows it. */
 export interface CloudConnectAccount {
@@ -143,6 +146,12 @@ export type CloudConnectView = (
           readonly back: boolean;
           readonly busy?: boolean;
           readonly error?: string;
+          /**
+           * An account on no server reserves its first server's handle and
+           * joins the waitlist instead: "Reserve server handle", without the
+           * picture or the setup's bar. `email` is where its turn is told.
+           */
+          readonly waitlist?: { readonly email?: string; readonly joined?: true };
       }
     /** Signing in to the chosen server; once in, the screen is gone. */
     | { readonly kind: "connecting"; readonly server: CloudConnectServer }
@@ -242,6 +251,8 @@ function availabilityHint(
             return `@${name} is reserved.`;
         case "invalid":
             return "3–32 lowercase letters, digits or dashes, not starting or ending with a dash.";
+        case "unreachable":
+            return `Couldn’t check @${name}. Check your connection.`;
     }
 }
 
@@ -354,8 +365,14 @@ const CLOUD_SLIDES: readonly WelcomeSlide[] = [
         tag: "Beta",
     },
     {
+        art: { kind: "scene", name: "alien-monster" },
+        copy: "Collaborate with your team on tasks and documents, and share a feed.",
+        id: "teams",
+        title: "Built for teams",
+    },
+    {
         art: { kind: "scene", name: "robot" },
-        copy: "Happy Cloud helps you unlock running any number of agents, unattended.",
+        copy: "Run any number of agents, unattended. They keep working even with your laptop closed.",
         id: "scale",
         title: "Built for lots of agents",
     },
@@ -844,6 +861,31 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             );
                         }
                         case "create": {
+                            if (view.waitlist)
+                                return (
+                                    <CloudWaitlist
+                                        appearance={props.appearance}
+                                        availability={view.availability}
+                                        data-testid="cloud-connect"
+                                        {...(view.waitlist.email
+                                            ? { email: view.waitlist.email }
+                                            : {})}
+                                        {...(view.error ? { error: view.error } : {})}
+                                        handle={view.name}
+                                        onHandleChange={props.onCreateNameChange}
+                                        {...(props.onExternalOpen
+                                            ? { onExternalOpen: props.onExternalOpen }
+                                            : {})}
+                                        onReserve={props.onCreate}
+                                        state={
+                                            view.waitlist.joined
+                                                ? "joined"
+                                                : view.busy
+                                                  ? "reserving"
+                                                  : "open"
+                                        }
+                                    />
+                                );
                             const picture = props.picture;
                             const hint =
                                 view.error ??

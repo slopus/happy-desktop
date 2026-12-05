@@ -65,7 +65,7 @@ function welcome(appearance: "dark" | "light", initial: "local" | "cloud") {
                         onAction: noop,
                     },
                     {
-                        actionLabel: "Sign in to Happy Cloud",
+                        actionLabel: "Sign up",
                         id: "cloud",
                         label: "Happy Cloud",
                         onAction: noop,
@@ -94,7 +94,7 @@ const createSteps: readonly CloudOnboardingStep[] = [
     { id: "mobileApp", label: "Phone", done: false, barHidden: true },
 ];
 
-/** Signed in to an account on no server yet: straight on to creating its first. */
+/** Signed in to an account on no server yet: straight on to reserving its first's handle. */
 const firstServer: CloudConnectView = {
     availability: "idle",
     back: false,
@@ -102,6 +102,7 @@ const firstServer: CloudConnectView = {
     name: "",
     placeholderSeed: "0193f2a4-7c1e-7d3b-9a52-3e8f1c6b2d40",
     start: true,
+    waitlist: { email: "you@x.com" },
 };
 
 function cloudSignIn(

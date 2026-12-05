@@ -44,13 +44,14 @@ async function welcomeOpen(store: ReturnType<typeof desktopCloudConnectStoreCrea
     await vi.waitFor(() => expect(store.get()?.kind).toBe("welcome"));
 }
 
-/** An account on no server yet: signing in lands on creating its first. */
+/** An account on no server yet: signing in lands on reserving its first's handle. */
 const FIRST_SERVER = {
     kind: "create",
     name: "",
     placeholderSeed: expect.any(String),
     availability: "idle",
     back: false,
+    waitlist: {},
 };
 
 async function storeCreate(cloud: DesktopHappyCloud) {
@@ -192,7 +193,9 @@ it("sends a code, signs in with it, and goes on to create an empty account's fir
     store.emailCodeUpdate(" 123456 ");
     store.emailCodeVerify();
     expect(cloud.emailCodeVerify).toHaveBeenCalledWith("steve@example.com", "123456");
-    await vi.waitFor(() => expect(store.get()).toEqual(FIRST_SERVER));
+    await vi.waitFor(() =>
+        expect(store.get()).toEqual({ ...FIRST_SERVER, waitlist: { email: "steve@example.com" } }),
+    );
 });
 
 it("offers Resend after a minute, and Change email keeps the address", async () => {

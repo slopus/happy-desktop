@@ -50,6 +50,11 @@ export interface DesktopCloudConnectStore {
     setupServersOpen(): void;
     /** The close button, Esc and Cancel. */
     connectCancel(): void;
+    /**
+     * The address the signed-in account uses, where known: the one a
+     * waitlisted server's screen says its turn is emailed to.
+     */
+    accountEmail(): string | undefined;
     /** Try again after a failure: signs in the way last chosen, then lists the servers. */
     connectConfirm(): void;
     /** The welcome's Apple, Google or GitHub: that provider's sign-in in the browser. */
@@ -153,6 +158,10 @@ const LOGO_WINDOW_MS = 4000;
 const RESEND_COOLDOWN_MS = 60_000;
 /** How often the email steps' countdowns are read again. */
 const COUNTDOWN_TICK_MS = 250;
+
+const unreachable = { message: "Happy Cloud isn't reachable right now." } as const;
+/** What the shell says when creating a server failed without the service saying why. */
+const CREATE_FAILED = "The server couldn't be created.";
 
 /** How long typing pauses before a new server name is checked. */
 const AVAILABILITY_DELAY_MS = 300;
@@ -304,9 +313,13 @@ export function desktopCloudConnectStoreCreate(input: {
             });
         }
     };
-    /** The create step, its server's picture picked afresh. */
+    /**
+     * The create step, its server's picture picked afresh. An account on no
+     * server reserves its first server's handle and joins the waitlist there.
+     */
     const createView = (): CloudConnectView => {
         picture?.pictureClear();
+        const email = accountEmail ?? memory?.get()?.email;
         return {
             kind: "create",
             name: "",
@@ -314,6 +327,7 @@ export function desktopCloudConnectStoreCreate(input: {
             placeholderSeed: crypto.randomUUID(),
             availability: "idle",
             back: servers.length > 0,
+            ...(servers.length === 0 ? { waitlist: email === undefined ? {} : { email } } : {}),
         };
     };
     /**
@@ -415,7 +429,14 @@ export function desktopCloudConnectStoreCreate(input: {
 
     /** A failed create stays on its own step, saying why. */
     const failed = (message: string): void => {
-        if (view?.kind === "create") set({ ...view, busy: undefined, error: message });
+        if (view?.kind !== "create") return;
+        // The waitlist says its own words, unless the accounts service gave
+        // one of its own (such as one server per account while waiting).
+        const said =
+            view.waitlist && (message === CREATE_FAILED || message === unreachable.message)
+                ? `Couldn’t join the waitlist, so @${view.name} isn’t reserved yet. Try again.`
+                : message;
+        set({ ...view, busy: undefined, error: said });
     };
 
     /**
@@ -482,7 +503,9 @@ export function desktopCloudConnectStoreCreate(input: {
         if (!current(asked)) return;
         if (!answer.ok) {
             if ("code" in answer && answer.code === "sign_in_required") signInAgain();
-            else if (view?.kind === "create") {
+            else if (view?.kind === "create" && view.waitlist?.joined) {
+                // Reserved and waiting its turn: the step keeps saying so.
+            } else if (view?.kind === "create") {
                 // The server exists, so its name is taken now: it waits on
                 // the account's servers, saying why, to be joined from its row.
                 if (!servers.some((entry) => entry.id === server.id))
@@ -576,7 +599,6 @@ export function desktopCloudConnectStoreCreate(input: {
             waiting = { until: now() + answer.retryAfter * 1000, message: answer.message };
         emailSet({ ...next, error: answer.message });
     };
-    const unreachable = { message: "Happy Cloud isn't reachable right now." } as const;
     /** Sends a code; `resend` stays on the code step either way. */
     const emailCodeRequest = (email: string, from: EmailView, resend: boolean): void => {
         if (!emailSignIn) return;
@@ -651,6 +673,7 @@ export function desktopCloudConnectStoreCreate(input: {
         welcomeConnectOpen() {
             if (view === undefined) serversOpen(true, true);
         },
+        accountEmail: () => accountEmail ?? memory?.get()?.email,
         connectCancel() {
             generation += 1;
             countdownStop();
@@ -839,7 +862,7 @@ export function desktopCloudConnectStoreCreate(input: {
             set(serversView());
         },
         createNameUpdate(raw) {
-            if (view?.kind !== "create" || view.busy) return;
+            if (view?.kind !== "create" || view.busy || view.waitlist?.joined) return;
             const name = raw.trim().toLowerCase();
             if (availabilityTimer) clearTimeout(availabilityTimer);
             const availability: CloudConnectAvailability =
@@ -861,17 +884,20 @@ export function desktopCloudConnectStoreCreate(input: {
                         set({
                             ...view,
                             availability: !answer.ok
-                                ? "idle"
+                                ? view.waitlist
+                                    ? "unreachable"
+                                    : "idle"
                                 : answer.value.available
                                   ? "available"
                                   : answer.value.reason,
-                            ...(answer.ok ? {} : { error: answer.message }),
+                            ...(answer.ok || view.waitlist ? {} : { error: answer.message }),
                         });
                     });
             }, AVAILABILITY_DELAY_MS);
         },
         serverCreate() {
             if (view?.kind !== "create" || view.busy || view.availability !== "available") return;
+            if (view.waitlist?.joined) return;
             const { name, placeholderSeed } = view;
             const asked = generation;
             set({ ...view, busy: true, error: undefined });
@@ -889,7 +915,19 @@ export function desktopCloudConnectStoreCreate(input: {
                     });
                     if (!current(asked)) return;
                     if (!answer.ok) refused(answer);
-                    else void connect(answer.value, placeholderSeed);
+                    else if (view?.kind === "create" && view.waitlist) {
+                        // Reserved: the step says so where it stands, and the
+                        // server is signed in to behind it. Waitlisted, it
+                        // keeps its turn's screen in its place; let in, its
+                        // setup is there once the screen goes.
+                        servers = [answer.value];
+                        set({
+                            ...view,
+                            busy: undefined,
+                            waitlist: { ...view.waitlist, joined: true },
+                        });
+                        void connect(answer.value, placeholderSeed);
+                    } else void connect(answer.value, placeholderSeed);
                 });
         },
         logoPress() {

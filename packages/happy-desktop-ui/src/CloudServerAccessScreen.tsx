@@ -1,3 +1,4 @@
+import { CloudWaitlist } from "./CloudWaitlist";
 import { OnboardingMore } from "./OnboardingHelp";
 import { SetupPage } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
@@ -8,6 +9,13 @@ export type CloudServerAccessState = "waitlisted" | "banned";
 export interface CloudServerAccessScreenProps {
     readonly appearance: ThemeMode;
     readonly access: CloudServerAccessState;
+    /**
+     * The waitlisted server's handle. Known, the waitlist is the one its
+     * handle was reserved on, joined; absent, it only says the server waits.
+     */
+    readonly handle?: string;
+    /** Where the person's turn is emailed, shown under the waitlist's button. */
+    readonly email?: string;
     /** Opens a Get help link from the ⋯ in the browser. */
     onExternalOpen?(url: string): void;
 }
@@ -33,7 +41,16 @@ export function CloudServerAccessScreen(props: CloudServerAccessScreenProps) {
             data-happy-desktop-ui="cloud-server-access"
             data-testid={waitlisted ? "cloud-server-waitlisted" : "cloud-server-banned"}
         >
-            {waitlisted ? (
+            {waitlisted && props.handle !== undefined ? (
+                <CloudWaitlist
+                    appearance={props.appearance}
+                    availability="available"
+                    {...(props.email ? { email: props.email } : {})}
+                    handle={props.handle}
+                    {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
+                    state="joined"
+                />
+            ) : waitlisted ? (
                 <SetupPage
                     backdrop={{ appearance: props.appearance, kind: "sky" }}
                     copy="We’ll let you in as soon as there’s room. Check back soon."

@@ -1025,6 +1025,8 @@
     --onboarding-grain-still-average: #dedefe;
     --onboarding-foreground: #14112e;
     --onboarding-action-label: #ffffff;
+    --onboarding-positive: #5b21b6;
+    --onboarding-problem: #9f3a5c;
     /* The welcome toggle's Beta tag, the phones' in both appearances. */
     --onboarding-tag: #7c3aed;
     --onboarding-tag-label: #ffffff;
@@ -1046,6 +1048,8 @@
         --onboarding-grain-still-average: #17124a;
         --onboarding-foreground: #ffffff;
         --onboarding-action-label: #14112e;
+        --onboarding-positive: #c4b5fd;
+        --onboarding-problem: #f0a3bc;
     }
 }
 
@@ -1067,6 +1071,8 @@
     --onboarding-grain-still-average: #17124a;
     --onboarding-foreground: #ffffff;
     --onboarding-action-label: #14112e;
+    --onboarding-positive: #c4b5fd;
+    --onboarding-problem: #f0a3bc;
 }
 
 /* ThemeScope intentionally has no layout box. */

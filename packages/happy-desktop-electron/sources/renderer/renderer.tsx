@@ -517,6 +517,8 @@ function HappyAgentBoundary(props: {
     windowState: HappyAgentWindowStore;
     /** A Happy Cloud server's: its account's servers, from its setup's first step. */
     cloudServersShow?: () => void;
+    /** A Happy Cloud server's: its handle and the account's email, for its waitlist. */
+    cloudWaitlist?: { readonly handle: string; readonly email?: string };
 }) {
     const update = props.update;
     return (
@@ -548,6 +550,7 @@ function HappyAgentBoundary(props: {
                     ? { externalLinkOpen: desktopExternalLinkOpen(props.bridge) }
                     : {}),
                 ...(props.cloudServersShow ? { cloudServersShow: props.cloudServersShow } : {}),
+                ...(props.cloudWaitlist ? { cloudWaitlist: props.cloudWaitlist } : {}),
                 ...(update
                     ? {
                           onUpdateApply: () => {
@@ -1066,6 +1069,8 @@ function DesktopScreens(props: DesktopRendererProps) {
                     .map((entry) => {
                         const ui = props.connectionUis.get(entry.id);
                         if (!ui) return null;
+                        const cloudHandle = cloudServerNameOf(entry.id);
+                        const cloudEmail = props.cloudConnect?.accountEmail();
                         return (
                             <ConnectionSurface key={entry.id} active={activeId === entry.id}>
                                 <HappyAgentConnectionBoundary
@@ -1090,6 +1095,16 @@ function DesktopScreens(props: DesktopRendererProps) {
                                                       props.cloudConnect.setupServersOpen,
                                               }
                                             : {})}
+                                        {...(cloudHandle === undefined
+                                            ? {}
+                                            : {
+                                                  cloudWaitlist: {
+                                                      handle: cloudHandle,
+                                                      ...(cloudEmail === undefined
+                                                          ? {}
+                                                          : { email: cloudEmail }),
+                                                  },
+                                              })}
                                         experiments={props.experiments}
                                         projectsVisibility={props.projectsVisibility}
                                         statusBar={props.statusBar}

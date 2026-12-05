@@ -127,7 +127,7 @@ export function WelcomeScreenPage() {
                                     onAction: noop,
                                 },
                                 {
-                                    actionLabel: "Sign in to Happy Cloud",
+                                    actionLabel: "Sign up",
                                     id: "cloud",
                                     label: "Happy Cloud",
                                     onAction: noop,

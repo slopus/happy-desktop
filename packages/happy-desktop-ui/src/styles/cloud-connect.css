@@ -339,8 +339,8 @@
 /*
  * The welcome's ways to sign in: one pill each, 280 wide, the marks in one
  * column and the words starting at one x, the lot centred on the widest
- * label ("Continue with email"). Sign in with Apple is white with black
- * words in both appearances, as Apple asks of its button.
+ * label ("Continue with email"). Every way wears the same glass, none
+ * highlighted over the others.
  */
 .happy-cloud-connect__way {
     position: relative;
@@ -375,17 +375,6 @@
 
 .happy-welcome-screen[data-backdrop="sky"] .happy-cloud-connect__way-button:hover:not(:disabled) {
     background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
-}
-
-.happy-welcome-screen[data-backdrop="sky"] .happy-cloud-connect__way-button[data-method="apple"] {
-    border-color: color-mix(in srgb, #000 12%, transparent);
-    background: #fff;
-    color: #000;
-}
-
-.happy-welcome-screen[data-backdrop="sky"]
-    .happy-cloud-connect__way-button[data-method="apple"]:hover:not(:disabled) {
-    background: #f2f2f2;
 }
 
 /* Last used: a small capsule over the pill's top edge, toward its end; it takes no room. */

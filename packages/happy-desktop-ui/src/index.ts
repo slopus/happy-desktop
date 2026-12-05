@@ -725,6 +725,11 @@ export {
     type CloudServerAccessScreenProps,
     type CloudServerAccessState,
 } from "./CloudServerAccessScreen";
+export {
+    CloudWaitlist,
+    type CloudWaitlistAvailability,
+    type CloudWaitlistProps,
+} from "./CloudWaitlist";
 export { CloudInviteScreen, type CloudInviteScreenProps } from "./CloudInviteScreen";
 export {
     HappyLinkNoticeDialog,

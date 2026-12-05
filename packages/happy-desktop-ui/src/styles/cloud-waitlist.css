@@ -1,0 +1,162 @@
+/*
+ * C-391 CloudWaitlist — "Reserve server handle" on the onboarding sky: one
+ * left-aligned column of prose, 440 wide, centred in the window. The
+ * availability and email lines keep their one line of room when empty, so
+ * typing, checking and joining never move anything.
+ */
+.happy-cloud-waitlist {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    color: var(--onboarding-foreground);
+    font-family: var(--happy-font-ui);
+}
+
+.happy-cloud-waitlist__scroll {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.happy-cloud-waitlist__viewport {
+    display: flex;
+}
+
+.happy-cloud-waitlist__column {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    max-width: 440px;
+    margin: auto;
+    padding: 64px 0;
+}
+
+.happy-cloud-waitlist__scene {
+    display: flex;
+    width: 96px;
+    height: 96px;
+    margin-left: -8px;
+}
+
+.happy-cloud-waitlist__title {
+    margin: 16px 0 0;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 34px;
+    letter-spacing: -0.01em;
+}
+
+.happy-cloud-waitlist__body {
+    margin: 12px 0 0;
+    font-size: 15px;
+    line-height: 22px;
+    color: color-mix(in srgb, var(--onboarding-foreground) 82%, transparent);
+}
+
+.happy-cloud-waitlist__founder {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-cloud-waitlist__founder-face {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.happy-cloud-waitlist__founder-name {
+    margin-left: 2px;
+    margin-right: 2px;
+    font-weight: 600;
+}
+
+.happy-cloud-waitlist .happy-button.happy-cloud-waitlist__founder-link {
+    border-radius: var(--happy-radius-pill);
+    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+}
+
+.happy-cloud-waitlist .happy-button.happy-cloud-waitlist__founder-link:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
+    color: var(--onboarding-foreground);
+}
+
+.happy-cloud-waitlist__form {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    margin-top: 28px;
+}
+
+.happy-cloud-waitlist__availability,
+.happy-cloud-waitlist__email {
+    min-height: 18px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 18px;
+    text-align: center;
+    color: color-mix(in srgb, var(--onboarding-foreground) 64%, transparent);
+}
+
+.happy-cloud-waitlist__availability {
+    margin-bottom: 8px;
+}
+
+.happy-cloud-waitlist__availability[data-tone="available"] {
+    color: var(--onboarding-positive);
+    font-weight: 600;
+}
+
+.happy-cloud-waitlist__availability[data-tone="problem"] {
+    color: var(--onboarding-problem);
+    font-weight: 600;
+}
+
+.happy-cloud-waitlist__email strong {
+    color: var(--onboarding-foreground);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.happy-cloud-waitlist .happy-button[data-variant="primary"] {
+    background: var(--onboarding-foreground);
+    color: var(--onboarding-action-label);
+}
+
+.happy-cloud-waitlist .happy-button[data-variant="primary"] .happy-spinner {
+    color: var(--onboarding-action-label);
+}
+
+.happy-cloud-waitlist .happy-button[data-variant="primary"]:disabled:not([data-loading]) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 14%, transparent);
+    color: color-mix(in srgb, var(--onboarding-foreground) 48%, transparent);
+    opacity: 1;
+}
+
+/* A failed reservation, over the window's foot: it takes no room. */
+.happy-cloud-waitlist__notice {
+    position: absolute;
+    z-index: 2;
+    bottom: 24px;
+    left: 50%;
+    max-width: min(480px, calc(100% - 48px));
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: var(--onboarding-foreground);
+    color: var(--onboarding-action-label);
+    font-size: 13px;
+    line-height: 18px;
+    transform: translateX(-50%);
+}
