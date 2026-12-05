@@ -1,7 +1,11 @@
 import {
+    happyAgentArchivedAgentsConnection,
+    happyAgentBotArchivable,
     happyAgentBotAttention,
     happyAgentBotSubtasks,
+    happyAgentSubtasksUnarchived,
     projectsVisibilityConnection,
+    type HappyAgentArchivedAgentsSnapshot,
     type HappyAgentAttentionSnapshot,
     type ConversationSummary,
     type ProjectsVisibilitySnapshot,
@@ -15,7 +19,9 @@ import type {
  * The conversations this window's sidebar lists for one Happy Agent: its bots
  * the reader has not hidden, the tasks the reader has joined, the subtasks
  * nested under either at any depth, and — unless the reader hid the Projects
- * section — every session in its projects and their worktrees.
+ * section — every session in its projects and their worktrees. A conversation
+ * the reader put away is not listed, and nor is anything nested under it: it
+ * sits under Archived instead, as quiet as a hidden bot.
  *
  * It is the one answer to "is this on screen" for everything that speaks for
  * the window as a whole: the connection rail's spinner and dot, the Dock's
@@ -38,17 +44,21 @@ export function happyAgentListedConversations(
     entry: HappyAgentDirectoryEntry,
     visibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
+    archived: HappyAgentArchivedAgentsSnapshot,
 ): readonly ConversationSummary[] {
+    const away: ReadonlySet<string> = happyAgentArchivedAgentsConnection(archived, entry.id).agents;
     const listed = new Map<string, ConversationSummary>();
     const add = (conversation: ConversationSummary): void => {
         if (!listed.has(conversation.id)) listed.set(conversation.id, conversation);
     };
     const roots = [
         ...entry.bots.filter(
-            (bot) => happyAgentBotAttention(attention, entry.id, bot.id) !== "hidden",
+            (bot) =>
+                happyAgentBotAttention(attention, entry.id, bot.id) !== "hidden" &&
+                !(happyAgentBotArchivable(bot) && away.has(bot.conversation.id)),
         ),
-        ...entry.tasks,
-    ];
+        ...entry.tasks.filter((task) => !away.has(task.conversation.id)),
+    ].map((root) => ({ ...root, subtasks: happyAgentSubtasksUnarchived(root.subtasks, away) }));
     for (const root of roots) add(root.conversation);
     for (const subtask of happyAgentBotSubtasks(roots)) add(subtask.conversation);
     if (projectsVisibilityConnection(visibility, entry.id).projectsHidden)
@@ -59,10 +69,12 @@ export function happyAgentListedConversations(
         happyAgentBotSubtasks([...entry.bots, ...entry.tasks]).map((task) => task.workspaceId),
     );
     for (const project of entry.projects) {
-        for (const conversation of project.conversations) add(conversation);
+        for (const conversation of project.conversations)
+            if (!away.has(conversation.id)) add(conversation);
         for (const worktree of project.worktrees)
             if (!subtaskWorkspaceIds.has(worktree.id))
-                for (const conversation of worktree.conversations) add(conversation);
+                for (const conversation of worktree.conversations)
+                    if (!away.has(conversation.id)) add(conversation);
     }
     return [...listed.values()];
 }
@@ -76,6 +88,7 @@ export function happyAgentNotifyingConversations(
     entry: HappyAgentDirectoryEntry,
     visibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
+    archived: HappyAgentArchivedAgentsSnapshot,
 ): readonly ConversationSummary[] {
     const quietBots = entry.bots.filter(
         (bot) => happyAgentBotAttention(attention, entry.id, bot.id) !== "normal",
@@ -84,7 +97,7 @@ export function happyAgentNotifyingConversations(
         ...quietBots.map((bot) => bot.conversation.id),
         ...happyAgentBotSubtasks(quietBots).map((task) => task.conversation.id),
     ]);
-    return happyAgentListedConversations(entry, visibility, attention).filter(
+    return happyAgentListedConversations(entry, visibility, attention, archived).filter(
         (conversation) => !quiet.has(conversation.id),
     );
 }
@@ -98,12 +111,13 @@ export function happyAgentDirectoryNotifies(
     snapshot: HappyAgentDirectorySnapshot,
     visibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
+    archived: HappyAgentArchivedAgentsSnapshot,
     happyAgentId: string,
     sessionId: string,
 ): boolean {
     const entry = snapshot.happyAgents.find((candidate) => candidate.id === happyAgentId);
     if (!entry) return false;
-    return happyAgentNotifyingConversations(entry, visibility, attention).some(
+    return happyAgentNotifyingConversations(entry, visibility, attention, archived).some(
         (conversation) => conversation.id === sessionId,
     );
 }
