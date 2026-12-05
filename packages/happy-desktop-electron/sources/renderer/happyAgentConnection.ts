@@ -176,6 +176,10 @@ export interface HappyAgentSession {
         | import("happy-desktop-state").HappyAgentRepositoriesStore
         | undefined;
     readonly compute: () => import("happy-desktop-state").HappyAgentComputeStore | undefined;
+    /** One Happy Cloud computer's live system monitor, opened from Settings › Compute. */
+    readonly computerMonitor: (
+        computerId: string,
+    ) => import("happy-desktop-state").HappyAgentSystemMonitorStore | undefined;
     readonly featureAvailability: () =>
         | import("happy-desktop-state").FeatureAvailabilityStore
         | undefined;
@@ -875,6 +879,7 @@ export function happyAgentConnectionOpen(input: {
                     cloudUsage: () => client.cloudUsage(),
                     repositories: () => client.repositories(),
                     compute: () => client.compute(),
+                    computerMonitor: (computerId) => client.computerMonitor(computerId),
                     featureAvailability: () => client.featureAvailability(),
                     zones: () => client.zones(),
                     cloudTeams: () => client.cloudTeams(),
