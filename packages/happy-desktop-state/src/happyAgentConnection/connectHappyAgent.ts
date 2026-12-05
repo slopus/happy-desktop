@@ -65,6 +65,13 @@ import { happyAgentSyncRead } from "./happyAgentSyncRead.js";
 import { gitSnapshotStateUpdate, type GitSnapshotState } from "./gitSnapshotState.js";
 import { CHECKING_SERVER_COMPATIBILITY, serverCompatibility } from "./compatibility.js";
 import { MessageRefusedError, projectRegistrationError } from "./errors.js";
+import {
+    agentWorkspaced,
+    botWorkspaced,
+    desktopBootstrapWorkspaced,
+    eventWorkspaced,
+    taskWorkspaced,
+} from "./workspaceless.js";
 import type { UserEnvironmentReport } from "./userEnvironment.js";
 import { deepEqual, happyAgentPermissionModeRead } from "../happyAgent/happyAgentSupport.js";
 import { happyAgentDraftAppended } from "../happyAgent/happyAgentChatDraftAppend.js";
@@ -1462,7 +1469,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         current.version.localeCompare(updated.version) <= 0;
 
     const replaceAgent = (agent: Agent): void => {
-        announceAgent(storeAgent(agent));
+        announceAgent(storeAgent(agentWorkspaced(agent)));
         publishGroups();
     };
 
@@ -2514,11 +2521,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             source: "sync",
         });
         const running = (async (): Promise<void> => {
-            const bootstrap: DesktopBootstrapCurrent =
+            const bootstrap: DesktopBootstrapCurrent = desktopBootstrapWorkspaced(
                 read ??
-                (await client.getDesktopBootstrap({
-                    signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
-                }));
+                    (await client.getDesktopBootstrap({
+                        signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
+                    })),
+            );
             if (rootController.signal.aborted) return;
             // A current daemon's bootstrap is its health as well, and the freshest one.
             if (bootstrap.health !== undefined) sync.writer.healthReceived(bootstrap.health);
@@ -2973,13 +2981,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     };
 
     /** Adopts a task route's answer: the task, and the caller's place in it or none. */
-    const taskResponseAdopt = ({
-        task,
-        membership,
-    }: {
+    const taskResponseAdopt = (response: {
         readonly task: Task;
         readonly membership: TaskMembership | null;
     }): void => {
+        const task = taskWorkspaced(response.task);
+        const { membership } = response;
         const latest = taskOf(task.id);
         const adoptTask =
             latest === undefined ||
@@ -3051,7 +3058,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 
     /** Applies one event; what it changes is published with the rest of its burst. */
     const applyEventNow = (event: HappyAgentEvent): void =>
-        publishDefer(() => applyEventPayload(event));
+        publishDefer(() => applyEventPayload(eventWorkspaced(event)));
 
     const applyEventPayload = (event: HappyAgentEvent): void => {
         // Happy Cloud's repository events are not in the protocol package's union.
@@ -3154,7 +3161,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     refetchCoalesced(`bot:${botId}`, () =>
                         client.getBot(botId, { signal: rootController.signal }).then(({ bot }) => {
                             groupsStore.setState((state) => ({
-                                bots: replaceResource(state.bots, bot),
+                                bots: replaceResource(state.bots, botWorkspaced(bot)),
                             }));
                             publishGroups();
                         }),
@@ -3166,7 +3173,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     version: event.payload.version,
                 };
                 if (!ownerUpdate("bot", bot.id, () => bot))
-                    groupsStore.setState((state) => ({ bots: replaceResource(state.bots, bot) }));
+                    groupsStore.setState((state) => ({
+                        bots: replaceResource(state.bots, botWorkspaced(bot)),
+                    }));
                 publishGroups();
                 return;
             }
@@ -6600,7 +6609,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const workspaceId = nextId();
             const agentId = nextId();
             const bot = (async () => {
-                const { bot } = await client.createBot(
+                const { bot: created } = await client.createBot(
                     {
                         agentId,
                         id: botId,
@@ -6613,6 +6622,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     },
                     { signal: rootController.signal },
                 );
+                const bot = botWorkspaced(created);
                 groupsStore.setState((state) => ({ bots: replaceResource(state.bots, bot) }));
                 // The same delta `bot.created` publishes. The event will arrive
                 // too and land on the identical record; announcing it here is
@@ -6651,7 +6661,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     ),
                 ({ bot: updated }) => {
                     groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, updated),
+                        bots: replaceResource(state.bots, botWorkspaced(updated)),
                     }));
                     publishGroups();
                 },
@@ -6691,7 +6701,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     }
                 },
                 ({ bot }) => {
-                    groupsStore.setState((state) => ({ bots: replaceResource(state.bots, bot) }));
+                    groupsStore.setState((state) => ({
+                        bots: replaceResource(state.bots, botWorkspaced(bot)),
+                    }));
                     adoptAgent(bot.agent);
                     publishGroups();
                 },
@@ -6725,7 +6737,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     }),
                 ({ bot: updated }) => {
                     groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, updated),
+                        bots: replaceResource(state.bots, botWorkspaced(updated)),
                     }));
                     publishGroups();
                 },
@@ -6762,7 +6774,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     ),
                 ({ bot: updated }) => {
                     groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, updated),
+                        bots: replaceResource(state.bots, botWorkspaced(updated)),
                     }));
                     publishGroups();
                 },
@@ -7209,7 +7221,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     );
                 },
                 ({ bot }) => {
-                    groupsStore.setState((state) => ({ bots: replaceResource(state.bots, bot) }));
+                    groupsStore.setState((state) => ({
+                        bots: replaceResource(state.bots, botWorkspaced(bot)),
+                    }));
                     adoptAgent(bot.agent);
                     publishGroups();
                 },
