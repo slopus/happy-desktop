@@ -144,8 +144,6 @@ export interface HappyAgentArtifactsDeps {
         | "deleteArtifact"
         | "createArtifact"
         | "getUsers"
-        | "setArtifactImage"
-        | "removeArtifactImage"
         | "updateArtifact"
     > &
         HappyAgentArtifactTodoClient &

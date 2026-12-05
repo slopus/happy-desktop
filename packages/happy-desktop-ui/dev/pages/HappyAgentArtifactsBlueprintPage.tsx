@@ -392,9 +392,7 @@ function viewerOf(
         content,
         markdownView: "document",
         deletion: { phase: "idle" },
-        imageChange: { phase: "idle" },
         rename: { phase: "closed" },
-        imagesKept: false,
         ...overrides,
     };
 }
@@ -1255,12 +1253,8 @@ export function HappyAgentArtifactsBlueprintPage() {
                             onTodoMove={noop}
                         />
                     }
-                    image={{ onSet: noop, onRemove: noop, onFailureDismiss: noop }}
                     labels={labels}
-                    viewer={{
-                        ...viewerOf(groceries, [], { type: "collaborative", kind: "todo" }, []),
-                        imagesKept: true,
-                    }}
+                    viewer={viewerOf(groceries, [], { type: "collaborative", kind: "todo" }, [])}
                 />
             </FullScreenSpecimen>
         </ComponentPage>

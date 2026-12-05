@@ -6579,11 +6579,6 @@ function HappyAgentArtifactViewerSurface(props: {
                     () => undefined,
                 );
             }}
-            image={{
-                onSet: store.imageSet,
-                onRemove: store.imageRemove,
-                onFailureDismiss: store.imageFailureDismiss,
-            }}
             rename={{
                 onOpen: store.renameOpen,
                 onCancel: store.renameCancel,
@@ -7354,11 +7349,6 @@ function HappyAgentArtifactPanelViewerSurface(props: {
                     () => undefined,
                 );
             }}
-            image={{
-                onSet: store.imageSet,
-                onRemove: store.imageRemove,
-                onFailureDismiss: store.imageFailureDismiss,
-            }}
             rename={{
                 onOpen: store.renameOpen,
                 onCancel: store.renameCancel,
@@ -7432,11 +7422,6 @@ function HappyAgentArtifactTabSurface(props: {
                     () => undefined,
                 );
             }}
-            image={{
-                onSet: store.imageSet,
-                onRemove: store.imageRemove,
-                onFailureDismiss: store.imageFailureDismiss,
-            }}
             rename={{
                 onOpen: store.renameOpen,
                 onCancel: store.renameCancel,
@@ -7487,9 +7472,7 @@ const VIEWER_OPENING = {
     content: { type: "loading" },
     markdownView: "document",
     deletion: { phase: "idle" },
-    imageChange: { phase: "idle" },
     rename: { phase: "closed" },
-    imagesKept: false,
 } as const satisfies import("happy-desktop-state").HappyAgentArtifactViewerSnapshot;
 
 /** The identity of a chat's narrowing, so the list is told only when it changes. */

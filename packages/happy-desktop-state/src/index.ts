@@ -94,7 +94,6 @@ export type {
     HappyAgentArtifactPage,
     HappyAgentArtifactStaticReason,
     HappyAgentArtifactDeletion,
-    HappyAgentArtifactImageChange,
     HappyAgentArtifactRename,
     HappyAgentArtifactFileLink,
     HappyAgentArtifactMarkdownBefore,
