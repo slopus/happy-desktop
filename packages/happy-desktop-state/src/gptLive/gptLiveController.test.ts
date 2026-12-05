@@ -80,7 +80,7 @@ function fixture(
             bots: [
                 {
                     id: "bot-1",
-                    workspaceId: "bot-ws",
+                    groupId: "bot-ws",
                     name: "Release bot",
                     conversation: {
                         id: "bot-session",

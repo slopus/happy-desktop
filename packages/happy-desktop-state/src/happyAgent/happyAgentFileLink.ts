@@ -4,6 +4,7 @@ import {
     type HappyAgentClient,
 } from "@slopus/happy-agent-client";
 import { UserError } from "../types.js";
+import { computeProject } from "../happyAgentConnection/index.js";
 import { happyAgentActionFailed, happyAgentUserError } from "./happyAgentSupport.js";
 import type { HappyAgentGroupId, HappyAgentSessionId } from "./happyAgentTypes.js";
 import type { HappyAgentFileLineRange } from "./happyAgentWorkspaceStore.js";
@@ -118,6 +119,32 @@ export async function happyAgentFileLinkWorkspaceResolve(
     if (workspace.initialization.status === "failed")
         throw new UserError("That workspace could not be created, so it has no files to show.");
     return workspaceId as HappyAgentGroupId;
+}
+
+/**
+ * The Happy Cloud agent a link's file is read through, and the computer it is
+ * on now, once the server has said the agent is there and not archived. Happy
+ * Cloud has no workspaces, so only a link naming an agent can be followed
+ * there. `computerId` is absent while the agent has nowhere to run.
+ */
+export async function happyAgentFileLinkAgentResolve(
+    client: HappyAgentClient,
+    target: HappyAgentFileLinkTarget,
+): Promise<{ readonly agentId: HappyAgentGroupId; readonly computerId?: string }> {
+    if (target.type !== "agent")
+        throw new UserError("Happy Cloud has no workspaces, so that link names no files here.");
+    let agent;
+    try {
+        agent = (await client.getAgent(target.agentId)).agent;
+    } catch (error) {
+        throw fileLinkFailure(error, "That agent does not exist on this server.");
+    }
+    if (agent.archivedAt !== null) throw new UserError("That agent has been archived.");
+    const compute = agent.compute === undefined ? undefined : computeProject(agent.compute);
+    return {
+        agentId: target.agentId as string as HappyAgentGroupId,
+        ...(compute?.kind === "computer" ? { computerId: compute.computerId } : {}),
+    };
 }
 
 /**

@@ -44,7 +44,7 @@ const task = (
     options: { subtasks?: HappyAgentTask["subtasks"]; archived?: boolean } = {},
 ): HappyAgentTask => ({
     id: id as HappyAgentTaskId,
-    workspaceId: `ws_${id}` as HappyAgentWorktreeId,
+    groupId: `ws_${id}` as HappyAgentWorktreeId,
     name,
     conversation: conversation(`ses_${id}`, name, minutesAgo),
     subtasks: options.subtasks ?? [],
@@ -59,7 +59,7 @@ const task = (
 });
 
 const NOTES = {
-    workspaceId: "ws_release" as HappyAgentWorktreeId,
+    groupId: "ws_release" as HappyAgentWorktreeId,
     path: "/Users/happy/Tasks/release",
     // The subtask changed last of everything here.
     conversation: conversation("ses_notes", "Write the changelog", 1),
@@ -78,7 +78,7 @@ const OLD_TASK = task("search_old", "Search experiment, take one", 2, { archived
 const BOTS: readonly HappyAgentBot[] = [
     {
         id: "bot_happy" as HappyAgentBotId,
-        workspaceId: "ws_happy" as HappyAgentWorktreeId,
+        groupId: "ws_happy" as HappyAgentWorktreeId,
         conversation: conversation("ses_happy", "Happy", 120),
         name: "Happy",
         username: "happy",

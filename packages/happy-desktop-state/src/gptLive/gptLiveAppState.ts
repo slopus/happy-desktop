@@ -168,31 +168,29 @@ export function gptLiveAppStateRead(source: GptLiveDesktopSource): GptLiveAppSta
         const selectedSession = (item: LiveAppStateSession) =>
             item.target.groupId === focusedGroupId &&
             item.target.sessionId === workspace.address.conversationId;
-        server.bots = bounded(
-            tree.bots,
-            ROW_LIMIT,
-            (bot) => bot.workspaceId === focusedGroupId,
-        ).map((bot) => ({
-            target: {
-                kind: "bot",
-                connectionId,
-                groupId: bot.workspaceId,
-                sessionId: bot.conversation.id,
-                botId: bot.id,
-            },
-            name: text(bot.name),
-            status: bot.conversation.activity,
-            lastActivityAt: lastActivityAt(bot.conversation),
-        }));
+        server.bots = bounded(tree.bots, ROW_LIMIT, (bot) => bot.groupId === focusedGroupId).map(
+            (bot) => ({
+                target: {
+                    kind: "bot",
+                    connectionId,
+                    groupId: bot.groupId,
+                    sessionId: bot.conversation.id,
+                    botId: bot.id,
+                },
+                name: text(bot.name),
+                status: bot.conversation.activity,
+                lastActivityAt: lastActivityAt(bot.conversation),
+            }),
+        );
         server.tasks = bounded(
             tree.tasks,
             ROW_LIMIT,
-            (task) => task.workspaceId === focusedGroupId,
+            (task) => task.groupId === focusedGroupId,
         ).map((task) => ({
             target: {
                 kind: "task",
                 connectionId,
-                groupId: task.workspaceId,
+                groupId: task.groupId,
                 sessionId: task.conversation.id,
                 taskId: task.id,
             },

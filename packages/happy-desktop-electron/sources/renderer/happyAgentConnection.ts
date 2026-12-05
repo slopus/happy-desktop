@@ -508,6 +508,7 @@ export function happyAgentConnectionOpen(input: {
         endpoint: input.happyAgentHttpUrl,
         token: "happy-local-capability",
         memberProfileRequired: input.memberProfileRequired,
+        ...(input.happyCloud ? { happyCloud: true } : {}),
         // Read ahead the sessions most likely opened next, so a first open, of a remote's
         // session above all, shows its transcript instead of a loading line.
         preloadedSessions: PRELOADED_SESSIONS,
@@ -682,6 +683,7 @@ export function happyAgentConnectionOpen(input: {
             ? {
                   cloudRequest,
                   cloudProviders: happyAgentCloudProvidersApiCreate(cloudRequest),
+                  happyCloud: true,
               }
             : {}),
         ...(input.cloudServer

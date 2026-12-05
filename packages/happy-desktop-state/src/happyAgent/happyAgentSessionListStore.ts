@@ -655,6 +655,7 @@ export interface HappyAgentSessionListDeps {
         | "switchModel"
         | "sessionModeSaveWait"
         | "unarchiveTask"
+        | "agentGroupOf"
     > & {
         readonly projects: Pick<HappyAgentConnection["projects"], "archive" | "clone">;
     };
@@ -2302,12 +2303,12 @@ export function happyAgentSessionListStoreCreate(
      * its open conversation is not refused while its row is already gone.
      */
     const taskWorkspaceListed = (groupId: HappyAgentGroupId): boolean =>
-        store.getState().tasks.some((task) => task.workspaceId === groupId) ||
+        store.getState().tasks.some((task) => task.groupId === groupId) ||
         internal
             .getState()
             .catalog.tasks.some(
                 (task) =>
-                    task.workspaceId === groupId &&
+                    task.groupId === groupId &&
                     (taskLeaves.has(task.id) || taskArchives.has(task.id)),
             );
 
@@ -2320,13 +2321,11 @@ export function happyAgentSessionListStoreCreate(
             // A bot is addressed through its own workspace, which belongs to no
             // project and so appears in neither list above. It is listed for as
             // long as the bot is.
-            catalog.bots.some((bot) => bot.workspaceId === groupId) ||
+            catalog.bots.some((bot) => bot.groupId === groupId) ||
             // A task is addressed the same way, through a workspace of its own,
             // and is listed for as long as it is in the reader's list.
             taskWorkspaceListed(groupId) ||
-            happyAgentBotSubtasks(subtaskRoots(catalog)).some(
-                (task) => task.workspaceId === groupId,
-            )
+            happyAgentBotSubtasks(subtaskRoots(catalog)).some((task) => task.groupId === groupId)
         );
     };
 
@@ -2559,20 +2558,20 @@ export function happyAgentSessionListStoreCreate(
             const project = catalog.projects.find((entry) => entry.id === groupId);
             if (project !== undefined) return happyAgentProjectWriteRefusal(project);
             if (
-                catalog.bots.some((bot) => bot.workspaceId === groupId) ||
+                catalog.bots.some((bot) => bot.groupId === groupId) ||
                 taskWorkspaceListed(groupId) ||
                 happyAgentBotSubtasks(subtaskRoots(catalog)).some(
-                    (task) => task.workspaceId === groupId,
+                    (task) => task.groupId === groupId,
                 )
             )
                 return undefined;
             // A task the reader has not joined is open to them all the same:
             // joining only puts it in their list.
-            if (catalog.tasks.some((task) => !task.archived && task.workspaceId === groupId))
+            if (catalog.tasks.some((task) => !task.archived && task.groupId === groupId))
                 return undefined;
             // An archived task still answers for its conversation, which stays
             // readable where it is open, and takes nothing new.
-            if (catalog.tasks.some((task) => task.archived && task.workspaceId === groupId))
+            if (catalog.tasks.some((task) => task.archived && task.groupId === groupId))
                 return HAPPY_AGENT_TASK_ARCHIVED_REFUSAL;
             // A Surface chat's workspace is made with the chat, like a bot's,
             // and is there for that chat alone.
@@ -2592,12 +2591,12 @@ export function happyAgentSessionListStoreCreate(
             // A bot's, a task's and a Surface chat's folder is made with it and
             // stays for as long as it is listed.
             if (
-                catalog.bots.some((bot) => bot.workspaceId === groupId) ||
+                catalog.bots.some((bot) => bot.groupId === groupId) ||
                 taskWorkspaceListed(groupId) ||
                 happyAgentBotSubtasks(subtaskRoots(catalog)).some(
-                    (task) => task.workspaceId === groupId,
+                    (task) => task.groupId === groupId,
                 ) ||
-                catalog.tasks.some((task) => !task.archived && task.workspaceId === groupId) ||
+                catalog.tasks.some((task) => !task.archived && task.groupId === groupId) ||
                 surfaceChatRefusal(groupId, undefined) !== null
             )
                 return false;
@@ -2620,20 +2619,20 @@ export function happyAgentSessionListStoreCreate(
             // prepared and nothing to refuse. It answers both questions the same
             // way for the same reason a project does.
             if (
-                catalog.bots.some((bot) => bot.workspaceId === groupId) ||
+                catalog.bots.some((bot) => bot.groupId === groupId) ||
                 taskWorkspaceListed(groupId) ||
                 happyAgentBotSubtasks(subtaskRoots(catalog)).some(
-                    (task) => task.workspaceId === groupId,
+                    (task) => task.groupId === groupId,
                 )
             )
                 return undefined;
             // A task the reader has not joined is open to them all the same:
             // joining only puts it in their list.
-            if (catalog.tasks.some((task) => !task.archived && task.workspaceId === groupId))
+            if (catalog.tasks.some((task) => !task.archived && task.groupId === groupId))
                 return undefined;
             // An archived task still answers for its conversation, which stays
             // readable where it is open, and takes nothing new.
-            if (catalog.tasks.some((task) => task.archived && task.workspaceId === groupId))
+            if (catalog.tasks.some((task) => task.archived && task.groupId === groupId))
                 return HAPPY_AGENT_TASK_ARCHIVED_REFUSAL;
             // A Surface chat's workspace is made with the chat, like a bot's,
             // and is there for that chat alone.
@@ -2667,7 +2666,7 @@ export function happyAgentSessionListStoreCreate(
             if (!response) return undefined;
             const location = {
                 sessionId,
-                groupId: response.agent.workspaceId as HappyAgentGroupId,
+                groupId: deps.connectActions.agentGroupOf(response.agent) as HappyAgentGroupId,
             };
             return locationListed(location) ? location : undefined;
         },
@@ -2999,7 +2998,7 @@ export function happyAgentSessionListStoreCreate(
             const botId = request.botId as HappyAgentBotId;
             botCreations.set(botId, {
                 id: botId,
-                workspaceId: request.workspaceId as HappyAgentWorktreeId,
+                groupId: request.groupId as HappyAgentWorktreeId,
                 // What the host will call it too, so the row does not change
                 // its name when the host's own listing takes over.
                 name: name === undefined || name.length === 0 ? "New Bot" : name,
@@ -3017,13 +3016,12 @@ export function happyAgentSessionListStoreCreate(
                 // the bot's workspace, and they refuse a group not listed here
                 // — which for a moment after the host's answer it is not.
                 await botListed(botId);
-                // A bot's workspace is its group and its one agent is its one
-                // conversation, so the bot the host answered with already holds
-                // the whole address.
+                // The bot's group was named with the request and its one agent
+                // is its one conversation, so the whole address is known.
                 return {
                     botId,
                     location: {
-                        groupId: bot.workspaceId as HappyAgentGroupId,
+                        groupId: request.groupId as HappyAgentGroupId,
                         sessionId: bot.agent.id as HappyAgentSessionId,
                     },
                 };
@@ -3226,7 +3224,7 @@ export function happyAgentSessionListStoreCreate(
             return {
                 taskId,
                 location: {
-                    groupId: request.workspaceId as HappyAgentGroupId,
+                    groupId: request.groupId as HappyAgentGroupId,
                     sessionId: request.agentId as HappyAgentSessionId,
                 },
                 created,

@@ -3,7 +3,7 @@ import type { UserError } from "../types.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import { deepEqual, happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
-import type { HappyAgentTaskId, HappyAgentWorktreeId } from "./happyAgentTypes.js";
+import type { HappyAgentTaskId } from "./happyAgentTypes.js";
 
 /** The windows Happy Cloud counts a member's tokens over. */
 export type HappyAgentUserProfileUsageWindow = "hour" | "day" | "week" | "month";
@@ -11,8 +11,6 @@ export type HappyAgentUserProfileUsageWindow = "hour" | "day" | "week" | "month"
 /** One of the member's tasks, newest activity first, as their profile lists it. */
 export interface HappyAgentUserProfileTask {
     readonly id: HappyAgentTaskId;
-    /** The task's dedicated workspace, which its conversation is addressed through. */
-    readonly workspaceId: HappyAgentWorktreeId;
     readonly name: string;
     readonly archived: boolean;
     /** Whether its agent is doing something right now. */
@@ -104,10 +102,9 @@ function windowTokens(window: unknown): number {
 
 function taskProject(value: Record<string, unknown>): HappyAgentUserProfileTask | undefined {
     const agent = recordOf(value.agent);
-    if (typeof value.id !== "string" || typeof value.workspaceId !== "string") return undefined;
+    if (typeof value.id !== "string") return undefined;
     return {
         id: value.id as HappyAgentTaskId,
-        workspaceId: value.workspaceId as HappyAgentWorktreeId,
         name: typeof value.name === "string" ? value.name : "",
         archived: value.status === "archived",
         working: typeof agent?.status === "string" && agent.status !== "idle",

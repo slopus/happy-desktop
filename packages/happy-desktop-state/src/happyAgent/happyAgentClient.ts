@@ -4,9 +4,16 @@ import type {
     TerminalColorScheme,
     TerminalDriverCreate,
 } from "../modules/terminal/terminalState.js";
-import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
+import {
+    HappyAgentApiError,
+    type FileContentResponse,
+    type FileTreeQuery,
+    type FileTreeResponse,
+    type HappyAgentClient,
+} from "@slopus/happy-agent-client";
 import { happyAgentProjectAddError } from "./happyAgentProjectRegistration.js";
 import {
+    happyAgentFileLinkAgentResolve,
     happyAgentFileLinkWorkspaceResolve,
     type HappyAgentFileLinkTarget,
 } from "./happyAgentFileLink.js";
@@ -51,6 +58,7 @@ import {
     happyAgentTextEncodeBase64,
 } from "./happyAgentProject.js";
 import type {
+    HappyAgentAgentFolder,
     HappyAgentChangedFileDocument,
     HappyAgentFileSearchResult,
     HappyAgentGitChangedFile,
@@ -647,6 +655,23 @@ export interface HappyAgentWorkspaceClient {
         signal?: AbortSignal,
     ): Promise<HappyAgentChangedFileDocument>;
     /**
+     * Reads one text file of a Happy Cloud checkout, through the agent whose
+     * folder holds it, on the computer the checkout is on. `path` is relative to
+     * that agent's folder, so it names the checkout's folder first.
+     */
+    agentFileRead(
+        folder: HappyAgentAgentFolder,
+        path: string,
+        signal?: AbortSignal,
+    ): Promise<HappyAgentWorkspaceFileDocument>;
+    /** The same for one changed file, read on both sides of its change. */
+    agentChangedFileRead(
+        folder: HappyAgentAgentFolder,
+        path: string,
+        change: HappyAgentGitChangedFile,
+        signal?: AbortSignal,
+    ): Promise<HappyAgentChangedFileDocument>;
+    /**
      * Acquires a retained chat store for one session. Concurrent and later
      * acquisitions share its messages and model state. Releasing the last lease
      * pauses this store's projection; the Happy Agent-wide SSE cache continues following
@@ -699,6 +724,11 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly cloudProviders?: HappyAgentCloudProvidersApi;
     /** Happy Cloud's own routes, on every Happy Cloud connection, in the desktop and on the web. */
     readonly cloudRequest?: HappyCloudRequest;
+    /**
+     * Whether this is a Happy Cloud server, which has no workspaces: each group
+     * is an agent, whose files are read through it on its own computer.
+     */
+    readonly happyCloud?: boolean;
     /** A Happy Cloud server's own routes, and how this window drops the server. */
     readonly cloudServer?: {
         readonly serverName: string;
@@ -779,16 +809,55 @@ interface ChatBinding {
     restoring: boolean;
 }
 
-/** Reads one page of a checkout directory through the daemon's own route. */
-export async function happyAgentWorkspaceFileTreeRead(
-    client: Pick<HappyAgentClient, "getFileTree">,
+/**
+ * How one folder's files are read: a Happy Agent daemon's workspace by its own
+ * routes, or a Happy Cloud agent's folder on the computer it is on by the agent's.
+ */
+interface FolderReader {
+    tree(query: FileTreeQuery, signal?: AbortSignal): Promise<FileTreeResponse>;
+    file(path: string, signal?: AbortSignal): Promise<FileContentResponse>;
+    revision(
+        path: string,
+        revision: string,
+        signal?: AbortSignal,
+    ): Promise<{ readonly content: string }>;
+}
+
+function workspaceReader(
+    client: Pick<HappyAgentClient, "getFileTree" | "readFile" | "readFileRevision">,
     groupId: HappyAgentGroupId,
+): FolderReader {
+    return {
+        tree: (query, signal) => client.getFileTree(groupId, query, { signal }),
+        file: (path, signal) => client.readFile(groupId, path, { signal }),
+        revision: (path, revision, signal) =>
+            client.readFileRevision(groupId, { path, revision }, { signal }),
+    };
+}
+
+function agentReader(
+    client: Pick<HappyAgentClient, "getAgentFileTree" | "readAgentFile" | "readAgentFileRevision">,
+    folder: HappyAgentAgentFolder,
+): FolderReader {
+    const { agentId, computerId } = folder;
+    return {
+        tree: (query, signal) =>
+            client.getAgentFileTree(agentId, { ...query, computerId }, { signal }),
+        file: (path, signal) => client.readAgentFile(agentId, { computerId, path }, { signal }),
+        revision: (path, revision, signal) =>
+            client.readAgentFileRevision(agentId, { computerId, path, revision }, { signal }),
+    };
+}
+
+/** Reads one page of a checkout directory through its host's own route. */
+async function folderTreeRead(
+    reader: Pick<FolderReader, "tree">,
     path: string,
     cursor?: string,
 ): Promise<HappyAgentWorkspaceFileTreeRead> {
-    let page: Awaited<ReturnType<typeof client.getFileTree>>;
+    let page: FileTreeResponse;
     try {
-        page = await client.getFileTree(groupId, {
+        page = await reader.tree({
             ...(path === "" ? {} : { path }),
             ...(cursor === undefined ? {} : { cursor }),
             limit: 500,
@@ -830,9 +899,38 @@ export async function happyAgentWorkspaceFileTreeRead(
 /** Why a changed file shows no diff on a server that cannot read its old side. */
 export const HAPPY_AGENT_DIFF_UNAVAILABLE = "Diff not available on this server yet.";
 
-async function changedFileRead(
-    client: Pick<HappyAgentClient, "readFile" | "readFileRevision">,
+/** Why a Happy Cloud agent's files cannot be read while it has nowhere to run. */
+const HAPPY_CLOUD_AGENT_NO_COMPUTER =
+    "This agent isn't on a computer now, so its files can't be read.";
+
+/** Why a Happy Cloud file is not saved: an agent's folder is read here, never written. */
+const HAPPY_CLOUD_FILE_READ_ONLY = "Files on Happy Cloud open read-only.";
+
+async function fileRead(
+    reader: FolderReader,
+    path: string,
+    signal?: AbortSignal,
+): Promise<HappyAgentWorkspaceFileDocument> {
+    const file = await reader.file(path, signal);
+    return { path, content: happyAgentTextDecodeBase64(file.content), hash: file.hash };
+}
+
+/** Reads one page of a checkout directory through the daemon's own route. */
+export function happyAgentWorkspaceFileTreeRead(
+    client: Pick<HappyAgentClient, "getFileTree">,
     groupId: HappyAgentGroupId,
+    path: string,
+    cursor?: string,
+): Promise<HappyAgentWorkspaceFileTreeRead> {
+    return folderTreeRead(
+        { tree: (query, signal) => client.getFileTree(groupId, query, { signal }) },
+        path,
+        cursor,
+    );
+}
+
+async function changedFileRead(
+    reader: FolderReader,
     path: string,
     change: HappyAgentGitChangedFile,
     signal?: AbortSignal,
@@ -845,12 +943,8 @@ async function changedFileRead(
             ? ""
             : happyAgentTextDecodeBase64(
                   (
-                      await client
-                          .readFileRevision(
-                              groupId,
-                              { path: oldPath, revision: change.baseRevision },
-                              { signal },
-                          )
+                      await reader
+                          .revision(oldPath, change.baseRevision, signal)
                           .catch((error: unknown) => {
                               // A Happy Cloud server from before file revisions
                               // cannot give the old side, so there is no diff.
@@ -864,8 +958,7 @@ async function changedFileRead(
                           })
                   ).content,
               );
-    const current =
-        change.status === "deleted" ? undefined : await client.readFile(groupId, path, { signal });
+    const current = change.status === "deleted" ? undefined : await reader.file(path, signal);
     return happyAgentChangedFileProject({
         path,
         ...(oldPath === path ? {} : { oldPath }),
@@ -1104,25 +1197,49 @@ export function happyAgentWorkspaceClientCreate(
         archivedRead();
     };
 
+    // Happy Cloud has no workspaces: each group is an agent, whose files are
+    // read through it on the computer it is on.
+    const happyCloud = deps.happyCloud === true;
+    /** The computers of agents a file link named, which no bot or task here need hold. */
+    const linkedComputers = new Map<string, string>();
+    const groupReader = (groupId: HappyAgentGroupId): FolderReader => {
+        if (!happyCloud) return workspaceReader(deps.client, groupId);
+        const computerId = deps.connection.agentComputerOf(groupId) ?? linkedComputers.get(groupId);
+        if (computerId === undefined) {
+            const refused = (): Promise<never> =>
+                Promise.reject(new UserError(HAPPY_CLOUD_AGENT_NO_COMPUTER, "no_compute"));
+            return { tree: refused, file: refused, revision: refused };
+        }
+        return agentReader(deps.client, { agentId: groupId, computerId });
+    };
+
     const workspace: HappyAgentWorkspaceClient = {
         models,
         memory,
         catalogRead: () => models.load().then((snapshot) => snapshot.catalog),
-        changedFileRead: (groupId, path, change, signal) =>
-            changedFileRead(deps.client, groupId, path, change, signal),
-        workspaceFileTreeRead: (groupId, path, cursor) =>
-            happyAgentWorkspaceFileTreeRead(deps.client, groupId, path, cursor),
-        filesSearch: async (groupId, query, limit) =>
-            (
+        changedFileRead: async (groupId, path, change, signal) =>
+            changedFileRead(groupReader(groupId), path, change, signal),
+        agentFileRead: (folder, path, signal) =>
+            fileRead(agentReader(deps.client, folder), path, signal),
+        agentChangedFileRead: (folder, path, change, signal) =>
+            changedFileRead(agentReader(deps.client, folder), path, change, signal),
+        workspaceFileTreeRead: (groupId, path, cursor) => {
+            // An agent with nowhere to run has no folder to list.
+            if (happyCloud && deps.connection.agentComputerOf(groupId) === undefined)
+                return Promise.resolve({ kind: "unavailable", reason: "noCompute" });
+            return folderTreeRead(groupReader(groupId), path, cursor);
+        },
+        filesSearch: async (groupId, query, limit) => {
+            // Happy Cloud has no file search to offer `@` candidates from.
+            if (happyCloud) return [];
+            return (
                 await deps.client.searchFiles(groupId, {
                     query,
                     ...(limit === undefined ? {} : { limit }),
                 })
-            ).files.map((file) => ({ fileName: file.fileName, path: file.path })),
-        workspaceFileRead: async (groupId, path, signal) => {
-            const file = await deps.client.readFile(groupId, path, { signal });
-            return { path, content: happyAgentTextDecodeBase64(file.content), hash: file.hash };
+            ).files.map((file) => ({ fileName: file.fileName, path: file.path }));
         },
+        workspaceFileRead: (groupId, path, signal) => fileRead(groupReader(groupId), path, signal),
         workspaceFilesSubscribe(listener) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const connection = deps.connection.connectGroups({
@@ -1156,10 +1273,16 @@ export function happyAgentWorkspaceClientCreate(
         },
         workspaceFileBytesRead: (groupId, path, signal) =>
             deps.hostServices.workspaceFileBytesRead(groupId, path, signal),
-        fileLinkWorkspaceResolve: (target) =>
-            happyAgentFileLinkWorkspaceResolve(deps.client, target),
+        fileLinkWorkspaceResolve: async (target) => {
+            if (!happyCloud) return happyAgentFileLinkWorkspaceResolve(deps.client, target);
+            const linked = await happyAgentFileLinkAgentResolve(deps.client, target);
+            if (linked.computerId !== undefined)
+                linkedComputers.set(linked.agentId, linked.computerId);
+            return linked.agentId;
+        },
         htmlPreviewOpen: (groupId, path) => deps.hostServices.htmlPreviewOpen(groupId, path),
         workspaceFileWrite: async (groupId, path, content, expectedHash) => {
+            if (happyCloud) throw new UserError(HAPPY_CLOUD_FILE_READ_ONLY);
             const written = await deps.client.writeFile(groupId, {
                 path,
                 content: happyAgentTextEncodeBase64(content),

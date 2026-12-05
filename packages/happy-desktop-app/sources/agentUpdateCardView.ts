@@ -109,13 +109,12 @@ function conversationFind(
 ): { readonly groupId: string; readonly name: string } | undefined {
     const tasks = catalog.tasks ?? [];
     for (const bot of catalog.bots)
-        if (bot.conversation.id === sessionId) return { groupId: bot.workspaceId, name: bot.name };
+        if (bot.conversation.id === sessionId) return { groupId: bot.groupId, name: bot.name };
     for (const task of tasks)
-        if (task.conversation.id === sessionId)
-            return { groupId: task.workspaceId, name: task.name };
+        if (task.conversation.id === sessionId) return { groupId: task.groupId, name: task.name };
     for (const subtask of happyAgentBotSubtasks([...catalog.bots, ...tasks]))
         if (subtask.conversation.id === sessionId)
-            return { groupId: subtask.workspaceId, name: subtask.conversation.title };
+            return { groupId: subtask.groupId, name: subtask.conversation.title };
     for (const project of catalog.projects) {
         const own = project.conversations.find((one) => one.id === sessionId);
         if (own) return { groupId: project.id, name: own.title };

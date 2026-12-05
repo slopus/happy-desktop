@@ -72,7 +72,7 @@ it("stands the new task first, turns to it, and shows its message before the hos
     const location = opened[0]!;
     await vi.waitFor(() => expect(workspace.get().list.tasks).toHaveLength(2));
     const created = workspace.get().list.tasks[0]!;
-    expect(created).toMatchObject({ name: "New Task", workspaceId: location.groupId });
+    expect(created).toMatchObject({ name: "New Task", groupId: location.groupId });
     expect(created.conversation.id).toBe(location.sessionId);
     await vi.waitFor(() =>
         expect(JSON.stringify(workspace.get().conversation)).toContain("Fix the invoice rounding"),
@@ -150,10 +150,10 @@ it("closes a pending task immediately and leaves only after creation succeeds", 
 it("forgets a task left from another window without a project catalog change", async () => {
     const { daemon, workspace, forgotten } = await windowOpen();
     const task = workspace.get().list.tasks[0]!;
-    workspace.conversationOpen(task.conversation.id as HappyAgentSessionId, task.workspaceId);
+    workspace.conversationOpen(task.conversation.id as HappyAgentSessionId, task.groupId);
     await daemon.client.leaveTask(task.id, { mutationId: "external-leave" });
     await vi.waitFor(() => expect(workspace.get().list.tasks).toHaveLength(0));
-    expect(forgotten).toEqual([task.workspaceId]);
+    expect(forgotten).toEqual([task.groupId]);
 });
 
 it("keeps a mode picked in the pending conversation after creation", async () => {

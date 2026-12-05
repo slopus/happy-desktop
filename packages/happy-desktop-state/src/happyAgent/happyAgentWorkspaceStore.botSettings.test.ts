@@ -35,7 +35,7 @@ function inert(): unknown {
 function bot(id: string, fields: Partial<HappyAgentBot>): HappyAgentBot {
     return {
         id: id as HappyAgentBotId,
-        workspaceId: `ws_${id}` as HappyAgentWorktreeId,
+        groupId: `ws_${id}` as HappyAgentWorktreeId,
         conversation: {
             id: `ses_${id}`,
             title: id,
@@ -141,7 +141,7 @@ it("opens the named conversation after a bounded grace even if its transcript is
         await vi.advanceTimersByTimeAsync(5_999);
         expect(open).toHaveBeenCalledExactlyOnceWith({
             sessionId: CHIEF.conversation.id,
-            groupId: CHIEF.workspaceId,
+            groupId: CHIEF.groupId,
         });
         expect(workspace.get().conversation.type).toBe("ready");
         expect(resolved).not.toHaveBeenCalled();

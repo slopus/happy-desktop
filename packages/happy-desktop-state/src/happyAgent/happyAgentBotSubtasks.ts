@@ -59,8 +59,8 @@ export function happyAgentTaskDepths(
 export interface HappyAgentSubtaskTree {
     /** Its own agent first, then each subtask's in preorder. */
     readonly agentIds: readonly string[];
-    /** The workspace each of them runs in, in the same order, each once. */
-    readonly workspaceIds: readonly HappyAgentBotSubtask["workspaceId"][];
+    /** The group each of them is addressed by, in the same order, each once. */
+    readonly groupIds: readonly HappyAgentBotSubtask["groupId"][];
 }
 
 /**
@@ -70,24 +70,24 @@ export interface HappyAgentSubtaskTree {
  */
 export function happyAgentSubtaskTree(
     roots: readonly (HappyAgentSubtaskRoot & {
-        readonly workspaceId: HappyAgentBotSubtask["workspaceId"];
+        readonly groupId: HappyAgentBotSubtask["groupId"];
     })[],
     conversationId: string,
 ): HappyAgentSubtaskTree | undefined {
     type Node = HappyAgentSubtaskRoot & {
-        readonly workspaceId: HappyAgentBotSubtask["workspaceId"];
+        readonly groupId: HappyAgentBotSubtask["groupId"];
     };
     const collect = (node: Node): HappyAgentSubtaskTree => {
         const agentIds: string[] = [];
-        const workspaceIds = new Set<HappyAgentBotSubtask["workspaceId"]>();
+        const groupIds = new Set<HappyAgentBotSubtask["groupId"]>();
         const visit = (entry: Node, depth: number): void => {
             if (depth > TASK_DEPTH_LIMIT) return;
             agentIds.push(entry.conversation.id);
-            workspaceIds.add(entry.workspaceId);
+            groupIds.add(entry.groupId);
             for (const child of entry.subtasks) visit(child, depth + 1);
         };
         visit(node, 0);
-        return { agentIds, workspaceIds: [...workspaceIds] };
+        return { agentIds, groupIds: [...groupIds] };
     };
     const find = (
         tasks: readonly HappyAgentBotSubtask[],

@@ -72,7 +72,6 @@ const globalKey: HappyAgentClusterSecretRow = {
             { id: "b1i2l3l4i5n6g7a8g9e0n1t2", name: "Billing agent", via: "grant" },
             { id: "f7k3x9q2m4w8r1t5c6h0v2nb", via: "grant" },
         ],
-        workspaces: [{ id: "w1b2i3l4l5i6n7g8w9o0r1k2", name: "Billing" }],
         hidden: 1,
     },
 };
@@ -81,7 +80,7 @@ const teamKey: HappyAgentClusterSecretRow = {
     ...globalKey,
     id: "t1e2a3m4k5e6y7s8t9r0i1p2",
     name: "Stripe test mode",
-    reach: { agents: [], workspaces: [], hidden: 0 },
+    reach: { agents: [], hidden: 0 },
     expiresAt: NOW + 65_000,
 };
 
@@ -97,7 +96,6 @@ const agentToken: HappyAgentClusterSecretRow = {
             { id: "s1u2b3a4g5e6n7t8o9n0e1a2", via: "share" },
             { id: "s2u3b4a5g6e7n8t9t0w1o2b3", via: "share" },
         ],
-        workspaces: [],
         hidden: 0,
     },
     expiresAt: NOW + 2 * 86_400_000 + 4 * 3_600_000,
@@ -155,9 +153,7 @@ it("groups secrets by who may see them and says who has each", async () => {
             '[data-happy-desktop-ui="happy-agent-cluster-secret-reach"]',
         )?.textContent;
     // Three names, then the fourth and the grant the reader can't see, counted.
-    expect(reachOf("OpenAI")).toBe(
-        "Given to Chief of Staff, Helper, Billing agent +2 · workspace Billing",
-    );
+    expect(reachOf("OpenAI")).toBe("Given to Chief of Staff, Helper, Billing agent +2");
     expect(reachOf("Stripe test mode")).toBe("Not given to any agent yet");
     expect(reachOf("Vercel deploy token")).toBe("Shared with Agent s1u2b3a4, Agent s2u3b4a5");
     const agent = rowOf(view.container, "Vercel deploy token");
@@ -205,7 +201,7 @@ it("ticks every countdown from one clock subscription, and an expired row leaves
     await expect.poll(() => time.listeners()).toBe(0);
 });
 
-it("lists every agent and workspace a secret is given to in its details", async () => {
+it("lists every agent a secret is given to in its details", async () => {
     const view = createRenderer();
     view.render(
         () => (
@@ -233,6 +229,6 @@ it("lists every agent and workspace a secret is given to in its details", async 
     );
     expect(facts.get("Visible to")).toBe("Everyone in the cluster, by each role’s rule");
     expect(facts.get("Agents")).toBe("Chief of Staff, Helper, Billing agent, Agent f7k3x9q2");
-    expect(facts.get("Workspaces")).toBe("Billing");
+    expect(facts.get("Workspaces")).toBeUndefined();
     expect(facts.get("Not shown")).toBe("1 grant in Surfaces you can’t see");
 });

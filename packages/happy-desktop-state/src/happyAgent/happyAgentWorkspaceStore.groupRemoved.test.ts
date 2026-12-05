@@ -27,7 +27,7 @@ import {
 
 const bot = (name: string): HappyAgentBot => ({
     id: `bot_${name}` as HappyAgentBotId,
-    workspaceId: `ws_${name}` as HappyAgentWorktreeId,
+    groupId: `ws_${name}` as HappyAgentWorktreeId,
     conversation: {
         id: `ses_${name}`,
         title: name,
@@ -46,7 +46,7 @@ const bot = (name: string): HappyAgentBot => ({
 
 const task = (name: string, archived = false): HappyAgentTask => ({
     id: `task_${name}` as HappyAgentTaskId,
-    workspaceId: `ws_${name}` as HappyAgentWorktreeId,
+    groupId: `ws_${name}` as HappyAgentWorktreeId,
     name,
     conversation: {
         id: `ses_${name}`,

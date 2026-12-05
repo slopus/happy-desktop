@@ -106,6 +106,8 @@ export interface SessionProjectionInput {
     runFinalContextTokens?: ReadonlyMap<string, number>;
     usage?: UsageBreakdown;
     workspace?: Workspace;
+    /** Whether the agent is on Happy Cloud, which addresses it by itself rather than a workspace. */
+    happyCloud?: boolean;
 }
 
 const defaultModes = new WeakMap<DaemonConfig, MessageMode>();
@@ -284,14 +286,15 @@ export function projectSession(input: SessionProjectionInput): SessionState {
     // conversation in a bot is not a loose session the catalog failed to place.
     const botId = workspace?.kind === "bot" ? (workspace.botId ?? undefined) : undefined;
     const projectId = workspace?.projectId ?? undefined;
-    const scope =
-        workspace !== undefined && botId !== undefined
-            ? ({ kind: "bot", botId, workspaceId: workspace.id } as const)
-            : workspace === undefined || projectId === undefined
-              ? ({ kind: "unsorted" } as const)
-              : workspace.kind === "root"
-                ? ({ kind: "project", projectId } as const)
-                : ({ kind: "workspace", projectId, workspaceId: workspace.id } as const);
+    const scope = input.happyCloud
+        ? ({ kind: "agent", agentId: agent.id } as const)
+        : workspace !== undefined && botId !== undefined
+          ? ({ kind: "bot", botId, workspaceId: workspace.id } as const)
+          : workspace === undefined || projectId === undefined
+            ? ({ kind: "unsorted" } as const)
+            : workspace.kind === "root"
+              ? ({ kind: "project", projectId } as const)
+              : ({ kind: "workspace", projectId, workspaceId: workspace.id } as const);
     const usage =
         input.usage === undefined
             ? undefined
@@ -834,7 +837,15 @@ function projectGroup(
         agents,
         root,
         (agent) =>
-            projectAgent(agent, root, endpoint, config, drafts.get(agent.id), modes.get(agent.id)),
+            projectAgent(
+                agent,
+                root,
+                "workspaces",
+                endpoint,
+                config,
+                drafts.get(agent.id),
+                modes.get(agent.id),
+            ),
         previous,
         context.touchedAgents,
     );
@@ -1058,6 +1069,29 @@ export function archivedAgentsMerge(
 }
 
 /**
+ * How a host places its agents. A Happy Agent daemon runs each in a workspace,
+ * which is what its conversation and folder are addressed by. Happy Cloud has
+ * no workspaces: every agent has a folder of its own, on its own computer, so
+ * each is addressed by the agent itself.
+ */
+export type AgentPlacement =
+    | {
+          readonly kind: "workspaces";
+          readonly workspaceOf: (workspaceId: string) => Workspace | undefined;
+      }
+    | { readonly kind: "agents" };
+
+/** The group an agent's conversation and folder are addressed by, as its host places it. */
+export function agentGroupOf(agent: Agent, placement: AgentPlacement): string {
+    return placement.kind === "agents" ? agent.id : agent.workspaceId;
+}
+
+/** The workspace an agent runs in, where its host has workspaces and this connection holds it. */
+function agentWorkspaceOf(workspaceId: string, placement: AgentPlacement): Workspace | undefined {
+    return placement.kind === "workspaces" ? placement.workspaceOf(workspaceId) : undefined;
+}
+
+/**
  * The bot catalog, in the order the daemon keeps it.
  *
  * A bot carries its one agent inline, so no workspace lookup is needed to state
@@ -1069,7 +1103,7 @@ export function archivedAgentsMerge(
  */
 export function projectBots(
     bots: readonly Bot[],
-    workspaceOf: (workspaceId: string) => Workspace | undefined,
+    placement: AgentPlacement,
     endpoint: string,
     config: DaemonConfig,
     drafts: ReadonlyMap<string, AgentDraftSnapshot> = new Map(),
@@ -1078,17 +1112,18 @@ export function projectBots(
     rows?: WeakMap<Bot, BotGroup>,
 ): readonly BotGroup[] {
     const subtasksProject = (agent: Agent, bot: Bot): readonly BotSubtaskGroup[] =>
-        agentSubtasksProject(agent, bot, workspaceOf, endpoint, config, drafts, modes);
+        agentSubtasksProject(agent, bot, placement, endpoint, config, drafts, modes);
     return bots
         .filter((bot) => bot.archivedAt === null && bot.status === "active")
         .sort(orderCompare)
         .map((bot) => {
             const cached = rows?.get(bot);
             if (cached !== undefined) return cached;
-            const workspace = workspaceOf(bot.workspaceId);
+            const workspace = agentWorkspaceOf(bot.workspaceId, placement);
             const value: BotGroup = {
                 id: bot.id,
-                workspaceId: bot.workspaceId,
+                // A bot's agent runs in the bot's dedicated workspace.
+                groupId: placement.kind === "agents" ? bot.agent.id : bot.workspaceId,
                 name: bot.name,
                 ...(bot.shortName === undefined ? {} : { shortName: bot.shortName }),
                 username: bot.username,
@@ -1111,6 +1146,7 @@ export function projectBots(
                 session: projectAgent(
                     bot.agent,
                     workspace,
+                    placement.kind,
                     endpoint,
                     config,
                     drafts.get(bot.agent.id),
@@ -1127,12 +1163,13 @@ export function projectBots(
 /**
  * The active, user-interactive children of one bot or task conversation, in the
  * daemon's explicit tree order. A child sharing its owner's folder reports the
- * owner's path; one with a worktree of its own reports that checkout's.
+ * owner's path; one with a worktree of its own reports that checkout's. On
+ * Happy Cloud every child has a folder of its own, which no path here reaches.
  */
 function agentSubtasksProject(
     agent: Agent,
     owner: { readonly workspaceId: string; readonly compute: Bot["compute"] },
-    workspaceOf: (workspaceId: string) => Workspace | undefined,
+    placement: AgentPlacement,
     endpoint: string,
     config: DaemonConfig,
     drafts: ReadonlyMap<string, AgentDraftSnapshot>,
@@ -1141,18 +1178,21 @@ function agentSubtasksProject(
     return (agent.subtasks ?? [])
         .filter((child) => child.archivedAt === null)
         .map((child) => {
-            const workspace = workspaceOf(child.workspaceId);
+            const workspace = agentWorkspaceOf(child.workspaceId, placement);
             const scope = scopeProject(child, endpoint);
             return {
-                workspaceId: child.workspaceId,
+                groupId: agentGroupOf(child, placement),
                 ...(scope ? { scope } : {}),
                 path:
-                    child.workspaceId === owner.workspaceId
-                        ? computePath(owner.compute)
-                        : workspacePath(workspace),
+                    placement.kind === "agents"
+                        ? ""
+                        : child.workspaceId === owner.workspaceId
+                          ? computePath(owner.compute)
+                          : workspacePath(workspace),
                 session: projectAgent(
                     child,
                     workspace,
+                    placement.kind,
                     endpoint,
                     config,
                     drafts.get(child.id),
@@ -1161,7 +1201,7 @@ function agentSubtasksProject(
                 subtasks: agentSubtasksProject(
                     child,
                     owner,
-                    workspaceOf,
+                    placement,
                     endpoint,
                     config,
                     drafts,
@@ -1186,7 +1226,7 @@ function agentSubtasksProject(
 export function projectTasks(
     tasks: readonly Task[],
     memberships: readonly TaskMembership[],
-    workspaceOf: (workspaceId: string) => Workspace | undefined,
+    placement: AgentPlacement,
     endpoint: string,
     config: DaemonConfig,
     ownerOf: (task: Task) => TaskOwner | null,
@@ -1218,7 +1258,8 @@ export function projectTasks(
             const membership = membershipByTask.get(task.id);
             const value: TaskGroup = {
                 id: task.id,
-                workspaceId: task.workspaceId,
+                // A task's agent runs in the task's dedicated workspace.
+                groupId: placement.kind === "agents" ? task.agent.id : task.workspaceId,
                 name: task.name,
                 ...(task.shortName === undefined ? {} : { shortName: task.shortName }),
                 path: computePath(task.compute),
@@ -1239,7 +1280,8 @@ export function projectTasks(
                 session: taskSessionUnread(
                     projectAgent(
                         task.agent,
-                        workspaceOf(task.workspaceId),
+                        agentWorkspaceOf(task.workspaceId, placement),
+                        placement.kind,
                         endpoint,
                         config,
                         drafts.get(task.agent.id),
@@ -1250,7 +1292,7 @@ export function projectTasks(
                 subtasks: agentSubtasksProject(
                     task.agent,
                     task,
-                    workspaceOf,
+                    placement,
                     endpoint,
                     config,
                     drafts,
@@ -1349,6 +1391,7 @@ function projectWorkspace(
             projectAgent(
                 agent,
                 workspace,
+                "workspaces",
                 endpoint,
                 config,
                 drafts.get(agent.id),
@@ -1550,6 +1593,7 @@ function subagentsRunningOf(agent: Agent, activity: AgentActivityResponse | unde
 function projectAgent(
     agent: Agent,
     workspace: Workspace | undefined,
+    placement: AgentPlacement["kind"],
     endpoint: string,
     config: DaemonConfig,
     draft?: AgentDraftSnapshot,
@@ -1581,11 +1625,13 @@ function projectAgent(
     // A bot's one conversation is scoped to the bot. Only a project's workspace
     // can answer with a project, so the bot case is decided before that.
     const scope =
-        botId !== undefined
-            ? ({ kind: "bot", botId, workspaceId: agent.workspaceId } as const)
-            : workspace?.kind === "root"
-              ? ({ kind: "project", projectId } as const)
-              : ({ kind: "workspace", projectId, workspaceId: agent.workspaceId } as const);
+        placement === "agents"
+            ? ({ kind: "agent", agentId: agent.id } as const)
+            : botId !== undefined
+              ? ({ kind: "bot", botId, workspaceId: agent.workspaceId } as const)
+              : workspace?.kind === "root"
+                ? ({ kind: "project", projectId } as const)
+                : ({ kind: "workspace", projectId, workspaceId: agent.workspaceId } as const);
     const value: GroupSession = {
         activeSubagents: agent.subagents.running,
         ...(subtaskActivity === undefined ? {} : { subtaskActivity }),

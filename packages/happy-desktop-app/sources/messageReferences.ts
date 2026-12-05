@@ -119,21 +119,21 @@ export function messageReferenceEntities(
     // A bot's or task's own agent is called by the bot's or task's name, and
     // so is the workspace it is opened through.
     for (const owner of [...list.bots, ...list.tasks]) {
-        agentAdd(owner.conversation, owner.workspaceId, owner.name);
-        workspaces.set(owner.workspaceId, {
+        agentAdd(owner.conversation, owner.groupId, owner.name);
+        workspaces.set(owner.groupId, {
             label: owner.name,
             busy: false,
-            groupId: owner.workspaceId,
+            groupId: owner.groupId,
             agentId: owner.conversation.id,
         });
     }
     for (const subtask of happyAgentBotSubtasks([...list.bots, ...list.tasks])) {
-        agentAdd(subtask.conversation, subtask.workspaceId);
-        if (!workspaces.has(subtask.workspaceId))
-            workspaces.set(subtask.workspaceId, {
+        agentAdd(subtask.conversation, subtask.groupId);
+        if (!workspaces.has(subtask.groupId))
+            workspaces.set(subtask.groupId, {
                 label: subtask.conversation.title,
                 busy: false,
-                groupId: subtask.workspaceId,
+                groupId: subtask.groupId,
                 agentId: subtask.conversation.id,
             });
     }

@@ -154,7 +154,7 @@ export function gptLiveDesktopContextRead(
             const target = {
                 kind: "bot" as const,
                 connectionId,
-                groupId: bot.workspaceId,
+                groupId: bot.groupId,
                 botId: bot.id,
                 sessionId: bot.conversation.id,
             };
@@ -163,15 +163,14 @@ export function gptLiveDesktopContextRead(
                 name: bot.name.slice(0, 256),
                 status: bot.conversation.activity,
             });
-            if (active && workspace.address.groupId === bot.workspaceId)
-                context.activeTarget = target;
+            if (active && workspace.address.groupId === bot.groupId) context.activeTarget = target;
         }
         let activeTask: Extract<LiveDesktopTarget, { kind: "task" }> | undefined;
         for (const task of workspace.list.tasks) {
             context.sessions.push({
                 target: {
                     connectionId,
-                    groupId: task.workspaceId,
+                    groupId: task.groupId,
                     sessionId: task.conversation.id,
                 },
                 title: task.name.slice(0, 256),
@@ -180,13 +179,13 @@ export function gptLiveDesktopContextRead(
             if (
                 taskTargets &&
                 active &&
-                workspace.address.groupId === task.workspaceId &&
+                workspace.address.groupId === task.groupId &&
                 workspace.address.conversationId === task.conversation.id
             )
                 activeTask = {
                     kind: "task",
                     connectionId,
-                    groupId: task.workspaceId,
+                    groupId: task.groupId,
                     sessionId: task.conversation.id,
                     taskId: task.id,
                 };

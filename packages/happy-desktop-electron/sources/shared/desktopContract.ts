@@ -954,6 +954,12 @@ export interface DesktopBrowserStatus {
 export interface DesktopBrowserProxyTarget {
     /** Null names the host; otherwise the host-published connection identity. */
     readonly connectionId: string | null;
+    /**
+     * The group the agent's conversation is addressed by: the workspace it runs
+     * in on a Happy Agent, which asks for the network by it. Happy Cloud has no
+     * workspaces and names the network by the agent alone, so it reads only
+     * `agentId`.
+     */
     readonly workspaceId: string;
     readonly agentId: string;
 }

@@ -77,7 +77,7 @@ const PROJECTS: readonly HappyAgentProjectGroup[] = [
 const BOTS: readonly HappyAgentBot[] = [
     {
         id: "bot_helper" as HappyAgentBotId,
-        workspaceId: "ws_helper" as HappyAgentWorktreeId,
+        groupId: "ws_helper" as HappyAgentWorktreeId,
         conversation: conversation("ses_helper", "Helper"),
         name: "Helper",
         username: "helper",
@@ -95,7 +95,7 @@ const task = (
     options: { readonly canArchive?: boolean; readonly subtasks?: HappyAgentTask["subtasks"] } = {},
 ): HappyAgentTask => ({
     id: id as HappyAgentTaskId,
-    workspaceId: `ws_${id}` as HappyAgentWorktreeId,
+    groupId: `ws_${id}` as HappyAgentWorktreeId,
     name,
     conversation: conversation(`ses_${id}`, name),
     subtasks: options.subtasks ?? [],
@@ -119,7 +119,7 @@ const TASKS: readonly HappyAgentTask[] = [
             canArchive: true,
             subtasks: [
                 {
-                    workspaceId: "ws_launch" as HappyAgentWorktreeId,
+                    groupId: "ws_launch" as HappyAgentWorktreeId,
                     path: "/Users/happy/Tasks/launch",
                     conversation: conversation("ses_checklist", "Write the checklist"),
                     subtasks: [],

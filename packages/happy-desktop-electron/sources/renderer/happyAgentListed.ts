@@ -56,7 +56,7 @@ export function happyAgentListedConversations(
     // The Projects section leaves out every worktree a subtask owns, a hidden
     // bot's included, since that subtask is where the worktree is shown.
     const subtaskWorkspaceIds = new Set(
-        happyAgentBotSubtasks([...entry.bots, ...entry.tasks]).map((task) => task.workspaceId),
+        happyAgentBotSubtasks([...entry.bots, ...entry.tasks]).map((task) => task.groupId),
     );
     for (const project of entry.projects) {
         for (const conversation of project.conversations) add(conversation);

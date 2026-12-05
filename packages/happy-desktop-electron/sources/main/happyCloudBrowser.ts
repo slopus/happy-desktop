@@ -138,8 +138,9 @@ export function happyCloudBrowserCreate(input: {
         async networkResolve(target, signal) {
             if (target.connectionId === null) throw new Error("This is not a Happy Cloud agent.");
             return await authorized(target.connectionId, async (serverUrl, token) => {
+                // Happy Cloud has no workspaces: the agent alone names its network.
                 const url = new URL(
-                    `v0/workspaces/${encodeURIComponent(target.workspaceId)}/agents/${encodeURIComponent(target.agentId)}/proxy`,
+                    `v0/agents/${encodeURIComponent(target.agentId)}/proxy`,
                     serverUrl,
                 );
                 const response = await fetch(url, {

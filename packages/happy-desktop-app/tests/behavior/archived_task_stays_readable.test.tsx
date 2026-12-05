@@ -33,7 +33,7 @@ const MODELS_LOADING = { type: "loading" } as const;
 
 const task = (id: string, name: string, archived: boolean): HappyAgentTask => ({
     id: id as HappyAgentTaskId,
-    workspaceId: `ws_${id}` as HappyAgentWorktreeId,
+    groupId: `ws_${id}` as HappyAgentWorktreeId,
     name,
     conversation: {
         id: `ses_${id}`,
@@ -69,7 +69,7 @@ function workspace(): HappyAgentWorkspaceStore {
             projects: { type: "ready" as const, value: [] },
         },
         conversation: { type: "unloaded" as const },
-        address: { groupId: SHIPPED.workspaceId, conversationId: SHIPPED.conversation.id },
+        address: { groupId: SHIPPED.groupId, conversationId: SHIPPED.conversation.id },
         groupAccess: happyAgentGroupAccessRefused(HAPPY_AGENT_TASK_ARCHIVED_REFUSAL),
         fileTabs: [],
         tabOrder: [],
@@ -150,7 +150,7 @@ function view() {
             onFileSelect={() => undefined}
             onSettingsOpen={() => undefined}
             happyAgentId="local"
-            groupId={SHIPPED.workspaceId}
+            groupId={SHIPPED.groupId}
             chatId={SHIPPED.conversation.id}
             happyAgents={directory}
         />,

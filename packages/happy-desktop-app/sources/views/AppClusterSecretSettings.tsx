@@ -71,10 +71,6 @@ export function clusterSecretRow(
                 via,
                 ...(name === null ? {} : { name }),
             })),
-            workspaces: reach.workspaces.map(({ id, name }) => ({
-                id,
-                ...(name === null ? {} : { name }),
-            })),
             hidden: reach.hidden,
         },
     };

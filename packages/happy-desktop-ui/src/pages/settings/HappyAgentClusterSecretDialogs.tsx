@@ -1320,7 +1320,7 @@ function visibleText(secret: HappyAgentClusterSecretRow): string {
 
 /**
  * Everyone a secret is given to, in full: an agent secret's subagents, or a
- * global secret's agent grants and, apart from them, its workspace grants.
+ * global secret's agent grants.
  */
 function reachFacts(secret: HappyAgentClusterSecretRow): [string, string][] {
     const { reach } = secret;
@@ -1333,9 +1333,6 @@ function reachFacts(secret: HappyAgentClusterSecretRow): [string, string][] {
     const granted = names("grant");
     return [
         ["Agents", granted.length > 0 ? granted.join(", ") : "None yet"],
-        ...(reach.workspaces.length > 0
-            ? [["Workspaces", reach.workspaces.map(agentName).join(", ")] as [string, string]]
-            : []),
         ...(reach.hidden > 0
             ? [
                   [

@@ -15,7 +15,7 @@ const task = (
     options: { readonly orderKey?: string; readonly canArchive?: boolean } = {},
 ): HappyAgentTask => ({
     id: id as HappyAgentTaskId,
-    workspaceId: `ws_${id}` as HappyAgentWorktreeId,
+    groupId: `ws_${id}` as HappyAgentWorktreeId,
     name: id,
     conversation: {
         id: `ses_${id}`,
@@ -46,7 +46,7 @@ function listCreate(initial: readonly HappyAgentTask[]) {
         createTask: vi.fn(
             (): {
                 taskId: string;
-                workspaceId: string;
+                groupId: string;
                 agentId: string;
                 task: Promise<unknown>;
             } => {
@@ -112,7 +112,7 @@ it.each([false, true])(
         await vi.waitFor(() => expect(harness.list.get().projects.type).toBe("ready"));
         harness.actions.createTask.mockImplementation(() => ({
             taskId: "new",
-            workspaceId: "ws_new",
+            groupId: "ws_new",
             agentId: "ses_new",
             task: Promise.resolve({ id: "new", workspaceId: "ws_new", agent: { id: "ses_new" } }),
         }));
@@ -295,7 +295,7 @@ it("creates a task, addressing its conversation at once and confirming the host'
     await vi.waitFor(() => expect(harness.list.get().tasks).toHaveLength(1));
     harness.actions.createTask.mockImplementation(() => ({
         taskId: "new",
-        workspaceId: "ws_new",
+        groupId: "ws_new",
         agentId: "ses_new",
         task: Promise.resolve({ id: "new", workspaceId: "ws_new", agent: { id: "ses_new" } }),
     }));
@@ -322,7 +322,7 @@ it("creates a task, addressing its conversation at once and confirming the host'
     // A blank name is left out, for the host to name the task from its first message.
     harness.actions.createTask.mockImplementation(() => ({
         taskId: "other",
-        workspaceId: "ws_other",
+        groupId: "ws_other",
         agentId: "ses_other",
         task: Promise.reject(new Error("The task's folder could not be created.")),
     }));

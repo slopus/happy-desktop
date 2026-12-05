@@ -30,7 +30,7 @@ const conversation = (id: string) => ({
 });
 
 const task = (id: string, workspaceId: string, subtasks: HappyAgentBot["subtasks"] = []) => ({
-    workspaceId: workspaceId as HappyAgentWorktreeId,
+    groupId: workspaceId as HappyAgentWorktreeId,
     path: `/work/${workspaceId}`,
     conversation: conversation(id),
     subtasks,
@@ -38,7 +38,7 @@ const task = (id: string, workspaceId: string, subtasks: HappyAgentBot["subtasks
 
 const BOT = (subtasks: HappyAgentBot["subtasks"]): HappyAgentBot => ({
     id: "bot_builder" as HappyAgentBotId,
-    workspaceId: "ws_builder" as HappyAgentWorktreeId,
+    groupId: "ws_builder" as HappyAgentWorktreeId,
     conversation: conversation("ses_builder"),
     name: "Builder",
     username: "builder",

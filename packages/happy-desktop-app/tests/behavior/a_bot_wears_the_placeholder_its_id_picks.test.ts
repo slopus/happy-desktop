@@ -18,7 +18,7 @@ import { botCreatingSidebarItem, botSidebarItem } from "../../sources/AppHappyAg
 
 const BOT: HappyAgentBot = {
     id: "bot_rex" as HappyAgentBotId,
-    workspaceId: "ws_rex" as HappyAgentWorktreeId,
+    groupId: "ws_rex" as HappyAgentWorktreeId,
     conversation: {
         id: "ses_rex",
         title: "Rex",
@@ -37,7 +37,7 @@ const BOT: HappyAgentBot = {
 
 const CREATING: HappyAgentBotCreating = {
     id: BOT.id,
-    workspaceId: BOT.workspaceId,
+    groupId: BOT.groupId,
     name: BOT.name,
 };
 

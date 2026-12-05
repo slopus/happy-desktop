@@ -15,7 +15,7 @@ import type {
 function bot(id: string, kind?: HappyAgentBotKind, systemKey?: string): HappyAgentBot {
     return {
         id: id as HappyAgentBotId,
-        workspaceId: `ws_${id}` as HappyAgentWorktreeId,
+        groupId: `ws_${id}` as HappyAgentWorktreeId,
         conversation: {
             id: `ses_${id}`,
             title: id,

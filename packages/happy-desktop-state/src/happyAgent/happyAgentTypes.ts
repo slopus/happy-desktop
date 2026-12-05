@@ -55,7 +55,7 @@ export type HappyAgentTaskId = string & { readonly [happyAgentTaskIdBrand]: true
 export type HappyAgentBotKind = "personal";
 
 /**
- * A bot: one persistent assistant, one dedicated workspace, one conversation
+ * A bot: one persistent assistant, one folder of its own, one conversation
  * that always exists and can never be joined by a second.
  *
  * It sits beside the projects in the catalog rather than inside them. The
@@ -63,13 +63,14 @@ export type HappyAgentBotKind = "personal";
  * forever" is the whole of what a bot is, and a list of one invites code that
  * asks how many there are.
  *
- * The workspace is what the conversation is addressed through, so `workspaceId`
- * is the group id a route names — a bot is opened the way any workspace is.
+ * `groupId` is what a route names, so a bot is opened the way any workspace is:
+ * the bot's dedicated workspace on a Happy Agent daemon, and its agent on Happy
+ * Cloud, which has no workspaces and gives every agent a folder of its own.
  */
 export interface HappyAgentBot {
     readonly id: HappyAgentBotId;
-    /** The bot's dedicated workspace, and the group its conversation is opened as. */
-    readonly workspaceId: HappyAgentWorktreeId;
+    /** The group its conversation is opened as: its daemon workspace, or its Happy Cloud agent. */
+    readonly groupId: HappyAgentWorktreeId;
     /**
      * The bot's one conversation, which the daemon created with the bot, as the
      * same row every other conversation is listed as. It is the whole summary
@@ -123,12 +124,12 @@ export interface HappyAgentBot {
  * here is exactly what was decided before asking — the identities the host
  * will honour, the name, and the face — which is all a row waiting under the
  * Bots heading has to show. The row leaves the moment the host's own listing
- * carries the bot, and its `workspaceId` is that listing's row id, so the row
+ * carries the bot, and its `groupId` is that listing's row id, so the row
  * the reader watched being made is the row the bot arrives as.
  */
 export interface HappyAgentBotCreating {
     readonly id: HappyAgentBotId;
-    readonly workspaceId: HappyAgentWorktreeId;
+    readonly groupId: HappyAgentWorktreeId;
     /** The chosen name, or what the host will call an unnamed bot until its first message. */
     readonly name: string;
 }
@@ -150,14 +151,12 @@ export interface HappyAgentTaskOwner {
  * A task: one piece of work with one permanent conversation, like a bot, but
  * with no avatar of its own, an owner, and a place in each member's own list.
  *
- * The workspace is what the conversation is addressed through, so `workspaceId`
- * is the group id a route names — a task is opened the way a bot is. Unlike a
- * bot's, that workspace cannot be browsed yet: the host answers its file,
- * terminal, and git routes with 404, so a task is never offered those panels.
+ * `groupId` is what a route names — a task is opened the way a bot is: its
+ * dedicated workspace on a Happy Agent daemon, and its agent on Happy Cloud.
  */
 export interface HappyAgentTask {
     readonly id: HappyAgentTaskId;
-    readonly workspaceId: HappyAgentWorktreeId;
+    readonly groupId: HappyAgentWorktreeId;
     readonly name: string;
     /** A generated short name; absent until there is one. */
     readonly shortName?: string;
@@ -198,9 +197,13 @@ export interface HappyAgentAgentScope {
     readonly avatar: { readonly url: string; readonly thumbhash: string } | null;
 }
 
-/** An active interactive task; its workspace may be shared with its parent. */
+/**
+ * An active interactive task. On a Happy Agent daemon its group is the
+ * workspace it runs in, which may be its parent's; on Happy Cloud it is the
+ * subtask's own agent, whose folder is its own.
+ */
 export interface HappyAgentBotSubtask {
-    readonly workspaceId: HappyAgentWorktreeId;
+    readonly groupId: HappyAgentWorktreeId;
     readonly path: string;
     /** The repository checkout it is scoped to on Happy Cloud; absent for one free to work in any. */
     readonly scope?: HappyAgentAgentScope;
@@ -1090,6 +1093,16 @@ export type HappyAgentWorkspaceFilesUnavailable =
     | "computeOffline"
     | "unsupported"
     | "checkoutUnavailable";
+
+/**
+ * A Happy Cloud agent's own folder, on the computer it is on. Happy Cloud has no
+ * workspaces: every agent, a subtask as much as a bot, has a folder of its own
+ * in its own sandbox, and its files are read through the agent and that computer.
+ */
+export interface HappyAgentAgentFolder {
+    readonly agentId: string;
+    readonly computerId: string;
+}
 
 /** What reading one checkout directory answered. */
 export type HappyAgentWorkspaceFileTreeRead =

@@ -51,7 +51,7 @@ export function happyAgentSidebarTree(entry: HappyAgentSidebarTreeInput): HappyA
     const cached = byTasks?.get(tasks);
     if (cached) return cached;
     const subtaskWorkspaceIds = new Set(
-        happyAgentBotSubtasks([...entry.bots, ...tasks]).map((task) => task.workspaceId),
+        happyAgentBotSubtasks([...entry.bots, ...tasks]).map((task) => task.groupId),
     );
     const tree: HappyAgentSidebarTree = {
         bots: entry.bots,

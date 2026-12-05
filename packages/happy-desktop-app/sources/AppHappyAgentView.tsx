@@ -1328,7 +1328,7 @@ export function botSidebarItem(
     muted: boolean,
 ): SidebarItem {
     return {
-        id: bot.workspaceId,
+        id: bot.groupId,
         kind: "project",
         label: bot.name,
         labelShimmer: titleShimmerEnabled,
@@ -1365,7 +1365,7 @@ export function botCreatingSidebarItem(
     titleShimmerEnabled: boolean,
 ): SidebarItem {
     return {
-        id: bot.workspaceId,
+        id: bot.groupId,
         kind: "project",
         label: bot.name,
         labelShimmer: titleShimmerEnabled,
@@ -1399,7 +1399,7 @@ function taskSidebarItem(
     changeStats: TaskChangeStats | undefined,
 ): SidebarItem {
     return {
-        id: task.workspaceId,
+        id: task.groupId,
         kind: "project",
         label: task.name,
         labelShimmer: titleShimmerEnabled,
@@ -1428,13 +1428,13 @@ function botSubtaskSidebarItems(
 ): SidebarItem[] {
     return tasks.flatMap((task) => {
         const project = projects.find((candidate) =>
-            candidate.worktrees.some((worktree) => worktree.id === task.workspaceId),
+            candidate.worktrees.some((worktree) => worktree.id === task.groupId),
         );
         // A task working in a worktree of its own is that worktree's row: the
         // Projects section leaves the worktree out, so its delta and its phase
         // are said here. A task sharing its bot's folder has no checkout of its
         // own and so no delta to report.
-        const worktree = project?.worktrees.find((entry) => entry.id === task.workspaceId);
+        const worktree = project?.worktrees.find((entry) => entry.id === task.groupId);
         const scoped = subtaskRepositoryStack(repositories, taskListed, task);
         // A task in the cloud has no worktree here: it counts the lines its
         // own checkouts changed.
@@ -1714,8 +1714,8 @@ function rowAgentId(
     );
     if (subtask) return subtask.conversation.id;
     return (
-        tasks.find((entry) => entry.workspaceId === rowId) ??
-        bots.find((entry) => entry.workspaceId === rowId)
+        tasks.find((entry) => entry.groupId === rowId) ??
+        bots.find((entry) => entry.groupId === rowId)
     )?.conversation.id;
 }
 
@@ -1784,7 +1784,7 @@ export function rowMenuItems(
     // Leaving is a task's ordinary way off the list and is always offered.
     // Archiving ends it for every member, so it is offered only to the people
     // the host says may do that — its owner and the team's owner.
-    const task = tasks.find((entry) => entry.workspaceId === item.id);
+    const task = tasks.find((entry) => entry.groupId === item.id);
     if (task)
         return [
             ...(taskRenamable
@@ -1806,7 +1806,7 @@ export function rowMenuItems(
                   ] as const)
                 : []),
         ];
-    const bot = bots.find((candidate) => candidate.workspaceId === item.id);
+    const bot = bots.find((candidate) => candidate.groupId === item.id);
     if (bot) {
         // A bot Happy Cloud places is changed only where the host says the
         // reader may change it: its settings hold its name, picture, and
@@ -2022,9 +2022,9 @@ function activeRowId(
     const tasks = happyAgentBotSubtasks([...bots, ...rootTasks]);
     const addressed = tasks.find((task) => task.conversation.id === chatId);
     if (addressed) return addressed.conversation.id;
-    if (bots.some((bot) => bot.workspaceId === groupId)) return groupId;
-    if (rootTasks.some((task) => task.workspaceId === groupId)) return groupId;
-    return tasks.find((task) => task.workspaceId === groupId)?.conversation.id ?? groupId;
+    if (bots.some((bot) => bot.groupId === groupId)) return groupId;
+    if (rootTasks.some((task) => task.groupId === groupId)) return groupId;
+    return tasks.find((task) => task.groupId === groupId)?.conversation.id ?? groupId;
 }
 
 /** The project a sidebar row belongs to, and whether the row is one of its worktrees. */
@@ -2391,10 +2391,10 @@ function openGroupFind(
 ): OpenGroup | undefined {
     if (groupId === undefined) return undefined;
     const tasks = happyAgentBotSubtasks([...bots, ...rootTasks]).filter(
-        (task) => task.workspaceId === groupId,
+        (task) => task.groupId === groupId,
     );
-    const bot = bots.find((candidate) => candidate.workspaceId === groupId);
-    const rootTask = rootTasks.find((candidate) => candidate.workspaceId === groupId);
+    const bot = bots.find((candidate) => candidate.groupId === groupId);
+    const rootTask = rootTasks.find((candidate) => candidate.groupId === groupId);
     const task =
         tasks.find((entry) => entry.conversation.id === conversationId) ??
         (conversationId === undefined && bot === undefined && rootTask === undefined
@@ -2405,7 +2405,7 @@ function openGroupFind(
             .flatMap((project) => project.worktrees)
             .find((entry) => entry.id === groupId);
         return {
-            id: task.workspaceId,
+            id: task.groupId,
             singleConversationId: task.conversation.id,
             name: task.conversation.title,
             home: false,
@@ -2415,7 +2415,7 @@ function openGroupFind(
                 ? {}
                 : { changesStatus: worktree.changesStatus }),
             ...(worktree === undefined ? {} : { lifecycle: worktree.lifecycle }),
-            create: { cwd: task.path, worktreeId: task.workspaceId },
+            create: { cwd: task.path, worktreeId: task.groupId },
             path: task.path,
         };
     }
@@ -2423,18 +2423,18 @@ function openGroupFind(
     // folder's files, terminals, and git in the panel beside it.
     if (rootTask)
         return {
-            id: rootTask.workspaceId,
+            id: rootTask.groupId,
             singleConversationId: rootTask.conversation.id,
             name: rootTask.name,
             home: false,
             conversations: [rootTask.conversation],
             changes: [],
-            create: { cwd: rootTask.path, worktreeId: rootTask.workspaceId },
+            create: { cwd: rootTask.path, worktreeId: rootTask.groupId },
             path: rootTask.displayPath,
         };
     if (bot)
         return {
-            id: bot.workspaceId,
+            id: bot.groupId,
             singleConversationId: bot.conversation.id,
             name: bot.name,
             home: false,
@@ -2443,7 +2443,7 @@ function openGroupFind(
             // The bot's folder, so files and attachments land in it. Starting a
             // second conversation here is refused separately: a bot has exactly
             // one, and `sessionCreateAvailable` is what withholds that control.
-            create: { cwd: bot.path, worktreeId: bot.workspaceId },
+            create: { cwd: bot.path, worktreeId: bot.groupId },
             path: bot.displayPath,
         };
     for (const project of projects) {
@@ -2479,10 +2479,10 @@ function openGroupFind(
     }
     // Archived while open: the conversation stays on screen, its input locked
     // with the reason, rather than the window falling back to an empty pane.
-    const archived = archivedTasks.find((candidate) => candidate.workspaceId === groupId);
+    const archived = archivedTasks.find((candidate) => candidate.groupId === groupId);
     if (archived)
         return {
-            id: archived.workspaceId,
+            id: archived.groupId,
             singleConversationId: archived.conversation.id,
             name: archived.name,
             home: false,
@@ -2788,7 +2788,7 @@ function sectionsVoiceFocused(
         // when the bot or a child has no visible row; the hidden choice stays put.
         const inBots = [...bots, ...happyAgentBotSubtasks(bots)].some(
             (entry) =>
-                entry.workspaceId === target.groupId ||
+                entry.groupId === target.groupId ||
                 ("sessionId" in target && entry.conversation.id === target.sessionId),
         );
         const heading = inBots
@@ -3224,14 +3224,14 @@ function rowDestination(
     const subtask = happyAgentBotSubtasks([...happyAgent.bots, ...(happyAgent.tasks ?? [])]).find(
         (task) => task.conversation.id === rowId,
     );
-    if (subtask) return { groupId: subtask.workspaceId, chatId: subtask.conversation.id };
-    const task = happyAgent.tasks?.find((entry) => entry.workspaceId === rowId);
-    if (task) return { groupId: task.workspaceId, chatId: task.conversation.id };
-    const bot = happyAgent.bots.find((entry) => entry.workspaceId === rowId);
-    if (bot) return { groupId: bot.workspaceId, chatId: bot.conversation.id };
+    if (subtask) return { groupId: subtask.groupId, chatId: subtask.conversation.id };
+    const task = happyAgent.tasks?.find((entry) => entry.groupId === rowId);
+    if (task) return { groupId: task.groupId, chatId: task.conversation.id };
+    const bot = happyAgent.bots.find((entry) => entry.groupId === rowId);
+    if (bot) return { groupId: bot.groupId, chatId: bot.conversation.id };
     // A bot still being made has no conversation to go to yet. The
     // window follows it on its own the moment the host answers.
-    if (happyAgent.botsCreating?.some((entry) => entry.workspaceId === rowId)) return undefined;
+    if (happyAgent.botsCreating?.some((entry) => entry.groupId === rowId)) return undefined;
     return {
         groupId: rowId,
         // A workspace that has not recorded where this project was
@@ -3851,7 +3851,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const session = active?.session;
         if (!active || !session) return;
         const open = (task: HappyAgentTask) =>
-            props.onChatSelect(active.id, task.workspaceId, task.conversation.id);
+            props.onChatSelect(active.id, task.groupId, task.conversation.id);
         const task = active.tasks?.find((entry) => entry.id === taskId);
         if (task) {
             open(task);
@@ -3999,7 +3999,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 ? happyAgent.bots.find((bot) => bot.id === target.id)
                 : happyAgent.tasks?.find((task) => task.id === target.id);
         if (place === undefined) return false;
-        props.onChatSelect(happyAgent.id, place.workspaceId, place.conversation.id);
+        props.onChatSelect(happyAgent.id, place.groupId, place.conversation.id);
         return true;
     };
     const desktop = props.platform === "desktop";
@@ -4416,7 +4416,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 if (happyAgent.status !== "connected") {
                     // Muting and hiding are this window's own record, so a
                     // bot keeps offering them while its machine is away.
-                    const bot = happyAgent.bots.find((entry) => entry.workspaceId === row.id);
+                    const bot = happyAgent.bots.find((entry) => entry.groupId === row.id);
                     return bot && props.attention
                         ? botAttentionMenuItems(
                               happyAgentBotAttention(attention, happyAgent.id, bot.id),
@@ -4480,12 +4480,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     const happyAgent = happyAgentOf(row.happyAgentId);
                     const workspace = happyAgent?.session?.workspace;
                     if (happyAgent?.status !== "connected" || !workspace) return;
-                    const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
+                    const task = happyAgent.tasks?.find((entry) => entry.groupId === row.id);
                     if (task) {
                         void workspace.taskRename(task.id, name).catch(() => undefined);
                         return;
                     }
-                    const bot = happyAgent.bots.find((entry) => entry.workspaceId === row.id);
+                    const bot = happyAgent.bots.find((entry) => entry.groupId === row.id);
                     if (bot) {
                         void workspace.botRename(bot.id, name).catch(() => undefined);
                         return;
@@ -4504,7 +4504,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
                 const attentionBot = happyAgent.bots.find(
-                    (candidate) => candidate.workspaceId === row.id,
+                    (candidate) => candidate.groupId === row.id,
                 );
                 if (attentionBot && actionId === ROW_MENU_MUTE) {
                     attentionStore.botMutedUpdate(
@@ -4550,7 +4550,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             .catch(() => undefined);
                     return;
                 }
-                const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
+                const task = happyAgent.tasks?.find((entry) => entry.groupId === row.id);
                 if (task) {
                     // No navigation here either way: the row goes at once, and
                     // the workspace reports that so the reader leaves with it.
@@ -4560,7 +4560,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         void workspace.taskArchive(task.id).catch(() => undefined);
                     return;
                 }
-                const bot = happyAgent.bots.find((candidate) => candidate.workspaceId === row.id);
+                const bot = happyAgent.bots.find((candidate) => candidate.groupId === row.id);
                 if (bot) {
                     if (actionId === ROW_MENU_ARCHIVE)
                         void workspace.botArchive(bot.id).catch(() => undefined);
@@ -4682,7 +4682,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 const workspace = happyAgent.session?.workspace;
                 // The control on a task leaves it — the reader's own list
                 // loses the row, and the task carries on for everyone else.
-                const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
+                const task = happyAgent.tasks?.find((entry) => entry.groupId === row.id);
                 if (task && workspace) {
                     void workspace.taskLeave(task.id).catch(() => undefined);
                     return;
@@ -4747,7 +4747,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     const taskOf = (workspaceId: string | null) =>
                         workspaceId === null
                             ? undefined
-                            : happyAgent.tasks?.find((task) => task.workspaceId === workspaceId);
+                            : happyAgent.tasks?.find((task) => task.groupId === workspaceId);
                     const movedTask = taskOf(moved);
                     if (!movedTask) return;
                     void workspace
@@ -4774,7 +4774,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     const botOf = (workspaceId: string | null) =>
                         workspaceId === null
                             ? undefined
-                            : happyAgent.bots.find((bot) => bot.workspaceId === workspaceId);
+                            : happyAgent.bots.find((bot) => bot.groupId === workspaceId);
                     const movedBot = botOf(moved);
                     if (!movedBot) return;
                     void workspace
@@ -5103,7 +5103,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                     "hidden"
                                 )
                                     attentionStore.botHiddenUpdate(active.id, bot.id, false);
-                                props.onChatSelect(active.id, bot.workspaceId, bot.conversation.id);
+                                props.onChatSelect(active.id, bot.groupId, bot.conversation.id);
                                 return;
                             }
                             case "task":
@@ -5186,7 +5186,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 taskJoinedThen(workspace, target.id, (task) =>
                                     props.onChatSelect(
                                         active.id,
-                                        task.workspaceId,
+                                        task.groupId,
                                         task.conversation.id,
                                     ),
                                 ),
@@ -5530,7 +5530,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                         active.session?.workspace.taskBrowseClose();
                                         props.onChatSelect(
                                             active.id,
-                                            task.workspaceId,
+                                            task.groupId,
                                             task.conversation.id,
                                         );
                                     }}
@@ -6153,7 +6153,7 @@ function paletteCommandRun(
                 // at once all the same: a task is open to them joined or not.
                 const unjoined = props.facts.taskDirectory?.find(
                     (task) =>
-                        task.workspaceId === command.groupId &&
+                        task.groupId === command.groupId &&
                         task.membership === undefined &&
                         !props.tasks.some((joined) => joined.id === task.id),
                 );
@@ -8012,7 +8012,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                   openGroup,
                   projects: rows,
                   agentIds: new Set(taskAgentIds),
-                  workspaceIds: new Set(taskTree?.workspaceIds ?? []),
+                  workspaceIds: new Set(taskTree?.groupIds ?? []),
                   cloudCheckouts: taskCheckouts.checkouts,
                   ownChanges: panelChanges,
                   ownFromGit: floatyFromGit,
@@ -8026,6 +8026,21 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const changeRowOpen = (path: string, pin: boolean): void => {
         const target =
             workspace.fileScope === "changed" ? changesCheckouts?.targets.get(path) : undefined;
+        if (target?.kind === "agent") {
+            if (!happyAgentOnline()) return;
+            // On Happy Cloud a subtask's agent is its own group, opened with its
+            // one conversation.
+            const kind = fileTabKind(target.path);
+            if (pin)
+                props.workspace.fileOpen(target.agentId as HappyAgentGroupId, target.path, kind);
+            props.onFileSelect(
+                target.agentId as HappyAgentGroupId,
+                target.agentId,
+                target.path,
+                kind,
+            );
+            return;
+        }
         if (target?.kind === "workspace") {
             if (!happyAgentOnline()) return;
             const group = rows
@@ -9665,12 +9680,14 @@ function HappyAgentFileBody(props: {
     const linkedFileOpen: FileOpenHandler = (target, selection): void => {
         if (!props.happyAgentOnline()) return;
         const kind = fileTabKind(target);
-        // A file read through a link into another workspace names its
-        // neighbours in that workspace, so they are followed there too.
+        // A file read through a link into another folder names its
+        // neighbours in that folder, so they are followed there too, through
+        // what the link named: Happy Cloud reaches an agent's folder by the
+        // agent alone.
         if (file.linked)
             workspace.fileLinkOpen(
                 {
-                    target: { type: "workspace", workspaceId: file.groupId },
+                    target: file.linked.target,
                     path: target,
                     ...(selection === undefined ? {} : { selection }),
                 },
@@ -10779,13 +10796,16 @@ function workFloatyCreatedPlaces(
 
 /**
  * Where a changed file listed under a checkout opens: in the open group, as
- * its own file or as what the conversation's edits did to it, or in another
- * workspace of this Happy Agent, which the reader is taken to.
+ * its own file or as what the conversation's edits did to it; in another
+ * workspace of this Happy Agent, which the reader is taken to; or, on Happy
+ * Cloud, in the folder of the subtask's agent that holds the checkout, whose
+ * conversation the reader is taken to.
  */
 type ChangesFileTarget =
     | { readonly kind: "open"; readonly path: string }
     | { readonly kind: "edits"; readonly path: string }
-    | { readonly kind: "workspace"; readonly groupId: HappyAgentGroupId; readonly path: string };
+    | { readonly kind: "workspace"; readonly groupId: HappyAgentGroupId; readonly path: string }
+    | { readonly kind: "agent"; readonly agentId: string; readonly path: string };
 
 /**
  * One checkout a task works in, as Changes lists it under its own heading.
@@ -10896,13 +10916,21 @@ function changesCheckoutsOf(input: {
     }
     for (const checkout of input.cloudCheckouts) {
         if (checkout.status === "failed") continue;
-        // A checkout is a folder of the task's workspace, so its files open
-        // there by the path that folder gives them.
+        // A checkout is a folder of the agent holding it, which is its own
+        // group on Happy Cloud, so its files open there by the path that folder
+        // gives them: in the open group for its own agent's, and in the
+        // subtask's for one a subtask holds.
         const folder = checkout.folder.replace(/\/+$/u, "");
+        const own = checkout.agentId === input.openGroup.id;
         const changes = (checkout.changes?.files ?? []).map((change) => {
             const path = folder === "" ? change.path : `${folder}/${change.path}`;
-            targets.set(path, { kind: "open", path });
-            return { ...change, path, displayPath: change.path };
+            if (own) {
+                targets.set(path, { kind: "open", path });
+                return { ...change, path, displayPath: change.path };
+            }
+            const id = `\u0000checkout\u0000${checkout.id}/${path}`;
+            targets.set(id, { kind: "agent", agentId: checkout.agentId, path });
+            return { ...change, path: id, displayPath: change.path };
         });
         others.push({
             path: input.cwd === undefined ? folder : `${input.cwd.replace(/\/+$/u, "")}/${folder}`,

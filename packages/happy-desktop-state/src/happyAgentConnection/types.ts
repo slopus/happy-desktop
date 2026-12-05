@@ -545,6 +545,11 @@ export interface SessionState {
         | { kind: "project"; projectId: string }
         | { kind: "workspace"; projectId: string; workspaceId: string }
         | { kind: "bot"; botId: string; workspaceId: string }
+        /**
+         * A Happy Cloud agent. Happy Cloud has no workspaces: every agent has a
+         * folder of its own, so its conversation is addressed by the agent itself.
+         */
+        | { kind: "agent"; agentId: string }
         | { kind: "unsorted" };
     projectId?: string;
     workspaceId?: string;
@@ -710,7 +715,9 @@ export interface GroupSession {
     scope:
         | { kind: "project"; projectId: string }
         | { kind: "workspace"; projectId: string; workspaceId: string }
-        | { kind: "bot"; botId: string; workspaceId: string };
+        | { kind: "bot"; botId: string; workspaceId: string }
+        /** A Happy Cloud agent, addressed by itself: Happy Cloud has no workspaces. */
+        | { kind: "agent"; agentId: string };
     providerId: string;
     recap?: string;
     serviceTier?: HappyAgentServiceTier;
@@ -785,8 +792,12 @@ export interface ProjectGroup {
  */
 export interface BotGroup {
     id: string;
-    /** The bot's dedicated workspace, which is what its conversation addresses. */
-    workspaceId: string;
+    /**
+     * What its conversation and folder are addressed by: the bot's dedicated
+     * workspace on a Happy Agent daemon, and on Happy Cloud, which has no
+     * workspaces, the bot's agent.
+     */
+    groupId: string;
     name: string;
     /** The generated short title, when the daemon has one. */
     shortName?: string;
@@ -811,7 +822,12 @@ export interface BotGroup {
 }
 
 export interface BotSubtaskGroup {
-    workspaceId: string;
+    /**
+     * What its conversation and folder are addressed by: the workspace it runs
+     * in on a Happy Agent daemon, which may be its owner's, and on Happy Cloud
+     * the subtask's own agent, whose folder is its own.
+     */
+    groupId: string;
     path: string;
     /** The repository checkout a Happy Cloud agent is scoped to; absent for one free to work in any. */
     scope?: HappyAgentAgentScope;
@@ -847,8 +863,11 @@ export interface TaskOwner {
  */
 export interface TaskGroup {
     id: string;
-    /** The task's dedicated workspace, which is what its conversation addresses. */
-    workspaceId: string;
+    /**
+     * What its conversation and folder are addressed by: the task's dedicated
+     * workspace on a Happy Agent daemon, and on Happy Cloud the task's agent.
+     */
+    groupId: string;
     name: string;
     /** The generated short title, when the daemon has one. */
     shortName?: string;
@@ -910,7 +929,7 @@ export type GroupDelta =
     | { type: "files_changed"; workspaceId: string; paths: readonly string[] | null }
     | { type: "project_added"; projectId: string }
     | { type: "workspace_added"; projectId: string; workspaceId: string }
-    | { type: "bot_added"; botId: string; workspaceId: string }
+    | { type: "bot_added"; botId: string; groupId: string }
     | { type: "session_added"; sessionId: string }
     | { type: "session_removed"; sessionId: string }
     | MutationRejectedDelta;
@@ -1090,16 +1109,17 @@ export interface CreateWorkspaceInput {
 }
 
 /**
- * A bot asked for and not yet answered for. The three identities are the
- * daemon's own from the moment they are named here — the bot's, its dedicated
- * workspace's, and its one agent's — so the bot's row and its conversation can
- * be addressed at once. The bot itself, with the folder the daemon chose for
- * it, arrives through `bot`, which rejects with the daemon's reason when
- * nothing was made.
+ * A bot asked for and not yet answered for. The identities are the host's own
+ * from the moment they are named here — the bot's, its group's, and its one
+ * agent's — so the bot's row and its conversation can be addressed at once.
+ * The group is the bot's dedicated workspace on a Happy Agent daemon, and the
+ * agent itself on Happy Cloud, which has no workspaces. The bot itself, with
+ * the folder the host chose for it, arrives through `bot`, which rejects with
+ * the host's reason when nothing was made.
  */
 export interface BotCreationRequest {
     readonly botId: string;
-    readonly workspaceId: string;
+    readonly groupId: string;
     readonly agentId: string;
     readonly bot: Promise<Bot>;
 }
@@ -1111,13 +1131,15 @@ export interface BotUpdate {
 }
 
 /**
- * A task being created: its three identities, named by this client before the
- * host is asked, and the host's answer. The host puts the caller's membership
- * at the top of their list; both are adopted before `task` settles.
+ * A task being created: its identities, named by this client before the host
+ * is asked, and the host's answer. The group is the task's dedicated workspace
+ * on a Happy Agent daemon and its agent on Happy Cloud. The host puts the
+ * caller's membership at the top of their list; both are adopted before `task`
+ * settles.
  */
 export interface TaskCreationRequest {
     readonly taskId: string;
-    readonly workspaceId: string;
+    readonly groupId: string;
     readonly agentId: string;
     readonly task: Promise<Task>;
 }
@@ -1173,6 +1195,12 @@ export interface ConnectHappyAgentOptions {
      * once. The live update feed keeps them current from then on. Defaults to none.
      */
     preloadedSessions?: number;
+    /**
+     * Whether this is a Happy Cloud server. Happy Cloud has no workspaces: each
+     * bot's, task's, and subtask's conversation and folder are addressed by its
+     * agent. A Happy Agent daemon addresses them by the workspace they run in.
+     */
+    happyCloud?: boolean;
     /**
      * This device's environment, read whenever the connection goes live and at each
      * `environmentCheck`, and reported when it differs from what the server last stored. Only a
@@ -1252,6 +1280,17 @@ export interface HappyAgentConnection {
      * changed configuration is still being read, when only a read of its own is current.
      */
     config: () => DaemonConfig | undefined;
+    /**
+     * The computer a Happy Cloud agent is on now, as its compute binding says, for reading
+     * its folder there. Undefined while it has no computer, on a Happy Agent daemon, and for
+     * an agent this connection does not hold.
+     */
+    agentComputerOf: (agentId: string) => string | undefined;
+    /**
+     * The group an agent's conversation is addressed by: the workspace it runs in on a Happy
+     * Agent daemon, and the agent itself on Happy Cloud, which has no workspaces.
+     */
+    agentGroupOf: (agent: Agent) => string;
     /** Interrupts the managed update feed or startup wait so reconnection starts immediately. */
     retry: () => void;
     /**

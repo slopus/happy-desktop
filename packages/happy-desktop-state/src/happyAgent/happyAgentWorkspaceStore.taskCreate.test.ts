@@ -46,7 +46,7 @@ function inert(): unknown {
 
 const TASK = {
     id: "task_alpha" as HappyAgentTaskId,
-    workspaceId: "ws_alpha" as HappyAgentWorktreeId,
+    groupId: "ws_alpha" as HappyAgentWorktreeId,
     name: "Alpha",
     conversation: {
         id: "ses_alpha",
@@ -420,7 +420,7 @@ it("puts up a Happy Cloud file that could not be downloaded, under its name and 
             attachmentDownload,
         },
     );
-    workspace.conversationOpen(TASK.conversation.id as HappyAgentSessionId, TASK.workspaceId);
+    workspace.conversationOpen(TASK.conversation.id as HappyAgentSessionId, TASK.groupId);
 
     await expect(workspace.attachmentDownload("digest", "notes ü.txt")).rejects.toThrow(
         "No such attachment.",
@@ -450,7 +450,7 @@ it("takes down a Happy Cloud file's failure once that file arrives, and on dismi
             attachmentDownload,
         },
     );
-    workspace.conversationOpen(TASK.conversation.id as HappyAgentSessionId, TASK.workspaceId);
+    workspace.conversationOpen(TASK.conversation.id as HappyAgentSessionId, TASK.groupId);
 
     await expect(workspace.attachmentDownload("digest", "notes ü.txt")).rejects.toThrow(
         "You're offline.",

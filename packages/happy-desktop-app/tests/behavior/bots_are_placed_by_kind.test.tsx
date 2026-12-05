@@ -48,7 +48,7 @@ beforeAll(() => {
 function bot(id: string, name: string, fields: Partial<HappyAgentBot> = {}): HappyAgentBot {
     return {
         id: id as HappyAgentBotId,
-        workspaceId: `ws_${id}` as HappyAgentWorktreeId,
+        groupId: `ws_${id}` as HappyAgentWorktreeId,
         conversation: {
             id: `ses_${id}`,
             title: name,

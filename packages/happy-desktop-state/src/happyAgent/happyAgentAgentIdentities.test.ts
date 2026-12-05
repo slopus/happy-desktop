@@ -33,7 +33,7 @@ const conversation = (id: string, title: string) => ({
 });
 
 const subtask = (id: string, title: string): HappyAgentBotSubtask => ({
-    workspaceId: "ws_helper" as HappyAgentWorktreeId,
+    groupId: "ws_helper" as HappyAgentWorktreeId,
     path: "/work/helper",
     conversation: conversation(id, title),
     subtasks: [],
@@ -41,7 +41,7 @@ const subtask = (id: string, title: string): HappyAgentBotSubtask => ({
 
 const BOT: HappyAgentBot = {
     id: "bot_helper" as HappyAgentBotId,
-    workspaceId: "ws_helper" as HappyAgentWorktreeId,
+    groupId: "ws_helper" as HappyAgentWorktreeId,
     conversation: conversation("agent_bot", "Helper"),
     name: "Release helper",
     username: "release-helper",
@@ -54,7 +54,7 @@ const BOT: HappyAgentBot = {
 
 const task = (id: string, name: string, owner: HappyAgentTask["owner"]): HappyAgentTask => ({
     id: id as HappyAgentTaskId,
-    workspaceId: `ws_${id}` as HappyAgentWorktreeId,
+    groupId: `ws_${id}` as HappyAgentWorktreeId,
     name,
     conversation: conversation(`agent_${id}`, name),
     subtasks: [],

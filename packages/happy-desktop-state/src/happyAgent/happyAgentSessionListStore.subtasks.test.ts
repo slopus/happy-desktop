@@ -22,7 +22,7 @@ const conversation = (id: string, title: string) => ({
 
 const BOT: HappyAgentBot = {
     id: "bot_builder" as HappyAgentBotId,
-    workspaceId: "ws_builder" as HappyAgentWorktreeId,
+    groupId: "ws_builder" as HappyAgentWorktreeId,
     conversation: conversation("ses_builder", "Builder"),
     name: "Builder",
     username: "builder",
@@ -31,7 +31,7 @@ const BOT: HappyAgentBot = {
     displayPath: "~/Bots/builder",
     subtasks: [
         {
-            workspaceId: "ws_builder" as HappyAgentWorktreeId,
+            groupId: "ws_builder" as HappyAgentWorktreeId,
             path: "/Users/happy/Bots/builder",
             conversation: conversation("ses_task", "Research the new API"),
             subtasks: [],
@@ -197,7 +197,7 @@ it("moves a bot subtask among its own siblings only, then asks the host to keep 
     let mutation = 0;
     const reorderSubtask = vi.fn(() => `mut_reorder_${String(++mutation)}`);
     const sibling = (id: string, children: HappyAgentBot["subtasks"] = []) => ({
-        workspaceId: "ws_builder" as HappyAgentWorktreeId,
+        groupId: "ws_builder" as HappyAgentWorktreeId,
         path: "/Users/happy/Bots/builder",
         conversation: conversation(id, id),
         subtasks: children,

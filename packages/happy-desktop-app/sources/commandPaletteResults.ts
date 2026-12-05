@@ -771,7 +771,7 @@ function workOffers(context: CommandPaletteContext): WorkOffer[] {
     ];
     for (const task of tasks) {
         const subtasks = subtasksOf(task.subtasks);
-        for (const subtask of subtasks) subtaskWorkspaces.add(subtask.workspaceId);
+        for (const subtask of subtasks) subtaskWorkspaces.add(subtask.groupId);
         const listed = joined.has(task.id) && !task.archived;
         push({
             key: `agent:${task.conversation.id}`,
@@ -795,13 +795,13 @@ function workOffers(context: CommandPaletteContext): WorkOffer[] {
                         ? `Task · ${task.owner.name}`
                         : "Task",
                 glyph: taskGlyph(task),
-                command: chatOpen(task.workspaceId, task.conversation.id),
+                command: chatOpen(task.groupId, task.conversation.id),
             },
         });
     }
     for (const bot of context.bots) {
         const subtasks = subtasksOf(bot.subtasks);
-        for (const subtask of subtasks) subtaskWorkspaces.add(subtask.workspaceId);
+        for (const subtask of subtasks) subtaskWorkspaces.add(subtask.groupId);
         const listed = !listing.botsHidden.has(bot.id);
         push({
             key: `agent:${bot.conversation.id}`,
@@ -817,12 +817,12 @@ function workOffers(context: CommandPaletteContext): WorkOffer[] {
                 meta: listed ? "Bot" : "Hidden bot",
                 glyph: botGlyph(bot),
                 command: listed
-                    ? chatOpen(bot.workspaceId, bot.conversation.id)
+                    ? chatOpen(bot.groupId, bot.conversation.id)
                     : {
                           kind: "hiddenBotOpen",
                           happyAgentId,
                           botId: bot.id,
-                          groupId: bot.workspaceId,
+                          groupId: bot.groupId,
                           chatId: bot.conversation.id,
                       },
             },

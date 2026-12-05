@@ -98,9 +98,9 @@ function source(
     };
 }
 
-const subtask = (workspaceId: string, conversationId: string) => ({
-    workspaceId,
-    path: `/tmp/${workspaceId}`,
+const subtask = (groupId: string, conversationId: string) => ({
+    groupId,
+    path: `/tmp/${groupId}`,
     conversation: summary(conversationId),
     subtasks: [],
 });
@@ -176,7 +176,7 @@ describe("GPT-Live AppState projection", () => {
             bots: [
                 {
                     id: "bot-1",
-                    workspaceId: "bot-ws-1",
+                    groupId: "bot-ws-1",
                     name: "Release bot",
                     conversation: summary("bot-session-1", 5 * MINUTE + 59_999),
                     subtasks: [subtask("subtask-ws", "subtask-session")],
@@ -185,7 +185,7 @@ describe("GPT-Live AppState projection", () => {
             tasks: [
                 {
                     id: "task-1",
-                    workspaceId: "task-ws-1",
+                    groupId: "task-ws-1",
                     name: "Fix the login flow",
                     conversation: summary("task-session-1", 0),
                     subtasks: [subtask("task-subtask-ws", "task-subtask-session")],
@@ -335,7 +335,7 @@ describe("GPT-Live AppState projection", () => {
         const bots = [
             {
                 id: "bot-1",
-                workspaceId: "bot-ws",
+                groupId: "bot-ws",
                 name: "Release bot",
                 conversation: summary("bot-session"),
                 subtasks: [],
@@ -344,7 +344,7 @@ describe("GPT-Live AppState projection", () => {
         const tasks = [
             {
                 id: "task-1",
-                workspaceId: "task-ws",
+                groupId: "task-ws",
                 name: "Fix the login flow",
                 conversation: summary("task-session"),
                 subtasks: [],

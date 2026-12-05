@@ -7,7 +7,7 @@ const task = (
     options: { readonly orderKey?: string; readonly archived?: boolean } = {},
 ): HappyAgentTask => ({
     id: id as HappyAgentTaskId,
-    workspaceId: `ws_${id}` as HappyAgentWorktreeId,
+    groupId: `ws_${id}` as HappyAgentWorktreeId,
     name: id,
     conversation: {
         id: `ses_${id}`,

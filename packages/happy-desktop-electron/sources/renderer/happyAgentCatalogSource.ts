@@ -355,7 +355,7 @@ function elementsReuse<T>(previous: readonly T[], next: readonly T[]): readonly 
 
 function subtasksProject(tasks: BotGroup["subtasks"]): readonly HappyAgentBotSubtask[] {
     return tasks.map((task) => ({
-        workspaceId: task.workspaceId as HappyAgentWorktreeId,
+        groupId: task.groupId as HappyAgentWorktreeId,
         path: task.path,
         ...(task.scope === undefined ? {} : { scope: task.scope }),
         conversation: happyAgentConversationSummaryProject(conversationProject(task.session)),
@@ -372,7 +372,7 @@ function botProject(bot: BotGroup): HappyAgentBot {
     if (cached !== undefined) return cached;
     const value: HappyAgentBot = {
         id: bot.id as HappyAgentBotId,
-        workspaceId: bot.workspaceId as HappyAgentWorktreeId,
+        groupId: bot.groupId as HappyAgentWorktreeId,
         conversation: happyAgentConversationSummaryProject(conversationProject(bot.session)),
         subtasks: subtasksProject(bot.subtasks),
         name: bot.name,
@@ -397,7 +397,7 @@ function taskProject(task: TaskGroup): HappyAgentTask {
     if (cached !== undefined) return cached;
     const value: HappyAgentTask = {
         id: task.id as HappyAgentTaskId,
-        workspaceId: task.workspaceId as HappyAgentWorktreeId,
+        groupId: task.groupId as HappyAgentWorktreeId,
         name: task.name,
         ...(task.shortName === undefined ? {} : { shortName: task.shortName }),
         conversation: happyAgentConversationSummaryProject(conversationProject(task.session)),

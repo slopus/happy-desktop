@@ -167,6 +167,7 @@ import type {
     HappyAgentWorkspaceFileTreeDirectory,
     HappyAgentWorkspaceFileBytes,
     HappyAgentWorkspaceFileDocument,
+    HappyAgentAgentFolder,
     HappyAgentScrollPosition,
     HappyAgentSelection,
     HappyAgentServiceTier,
@@ -2373,7 +2374,7 @@ function subtaskIndex(
         for (const task of tasks) {
             index.set(task.conversation.id, {
                 location: {
-                    groupId: task.workspaceId,
+                    groupId: task.groupId,
                     sessionId: task.conversation.id as HappyAgentSessionId,
                 },
                 parentId,
@@ -3158,7 +3159,7 @@ export function happyAgentWorkspaceStoreCreate(
                 ? {
                       chief: {
                           sessionId: chief.conversation.id,
-                          refusal: list.groupConversationRefusal(chief.workspaceId),
+                          refusal: list.groupConversationRefusal(chief.groupId),
                       },
                   }
                 : {}),
@@ -3841,38 +3842,38 @@ export function happyAgentWorkspaceStoreCreate(
     };
 
     /**
-     * A file a Happy Cloud checkout changed, by its path in the bot's or task's
-     * workspace that holds the checkout. The checkouts are read from the
-     * agents running there, while something shows them; a file in none of
-     * them is not a change.
+     * A file a Happy Cloud checkout changed, by its path in the folder of the
+     * agent that holds the checkout, and where it is read: through that agent,
+     * on the computer the checkout is on. Happy Cloud addresses each agent's
+     * folder by the agent, so a group's checkouts are its agent's own, read
+     * while something shows them; a file in none of them is not a change.
      */
     const checkoutChangeFind = (
         groupId: HappyAgentGroupId,
         path: string,
-    ): HappyAgentGitChangedFile | undefined => {
-        const snapshot = list.get();
-        const roots = [...snapshot.bots, ...snapshot.tasks, ...snapshot.taskDirectory];
-        const agentIds = [
-            ...roots.filter((root) => root.workspaceId === groupId),
-            ...happyAgentBotSubtasks(roots).filter((task) => task.workspaceId === groupId),
-        ].map((entry) => entry.conversation.id);
-        for (const agentId of new Set(agentIds)) {
-            for (const checkout of client.checkouts(agentId)?.get().checkouts ?? []) {
-                const folder = checkout.folder.replace(/\/+$/u, "");
-                if (folder === "" || !path.startsWith(`${folder}/`)) continue;
-                const change = checkout.changes?.files.find(
-                    (file) => file.path === path.slice(folder.length + 1),
-                );
-                if (change === undefined) continue;
-                // Read from the workspace, every path names the checkout's folder too.
-                return {
+    ):
+        | { readonly change: HappyAgentGitChangedFile; readonly folder?: HappyAgentAgentFolder }
+        | undefined => {
+        for (const checkout of client.checkouts(groupId)?.get().checkouts ?? []) {
+            const folder = checkout.folder.replace(/\/+$/u, "");
+            if (folder === "" || !path.startsWith(`${folder}/`)) continue;
+            const change = checkout.changes?.files.find(
+                (file) => file.path === path.slice(folder.length + 1),
+            );
+            if (change === undefined) continue;
+            return {
+                // Read from the agent's folder, every path names the checkout's folder too.
+                change: {
                     ...change,
                     path,
                     ...(change.previousPath === undefined
                         ? {}
                         : { previousPath: `${folder}/${change.previousPath}` }),
-                };
-            }
+                },
+                ...(checkout.computerId === null
+                    ? {}
+                    : { folder: { agentId: checkout.agentId, computerId: checkout.computerId } }),
+            };
         }
         return undefined;
     };
@@ -3889,7 +3890,7 @@ export function happyAgentWorkspaceStoreCreate(
             const worktree = project.worktrees.find((candidate) => candidate.id === groupId);
             if (worktree) return worktree.changes?.find((change) => change.path === path);
         }
-        return checkoutChangeFind(groupId, path);
+        return checkoutChangeFind(groupId, path)?.change;
     };
 
     /** Every changed file in one checkout, as the live Git snapshot has them. */
@@ -3931,26 +3932,33 @@ export function happyAgentWorkspaceStoreCreate(
         kind: HappyAgentFileTabKind,
         change?: HappyAgentGitChangedFile,
     ): ((signal: AbortSignal) => Promise<HappyAgentFileDocument>) => {
-        if (kind === "file" || kind === "document")
-            return (signal) => client.workspaceFileRead(groupId, path, signal);
+        // A Happy Cloud checkout's file is read through the agent holding it,
+        // on the computer the checkout is on.
+        const folder = checkoutChangeFind(groupId, path)?.folder;
+        const fileRead = (signal: AbortSignal): Promise<HappyAgentWorkspaceFileDocument> =>
+            folder === undefined
+                ? client.workspaceFileRead(groupId, path, signal)
+                : client.agentFileRead(folder, path, signal);
+        if (kind === "file" || kind === "document") return fileRead;
         if (kind === "media")
             return (signal) => client.workspaceFileBytesRead(groupId, path, signal);
         return (signal) =>
             change === undefined
                 ? Promise.reject(new Error("That file is no longer changed."))
-                : client
-                      .changedFileRead(groupId, path, change, signal)
-                      .catch(async (error: unknown) => {
-                          // A server that cannot give the old side still has
-                          // the file: it is shown as it is now, saying so.
-                          if (
-                              !(error instanceof UserError && error.code === "diffUnavailable") ||
-                              change.status === "deleted"
-                          )
-                              throw error;
-                          const file = await client.workspaceFileRead(groupId, path, signal);
-                          return { ...file, diffUnavailable: error.message };
-                      });
+                : (folder === undefined
+                      ? client.changedFileRead(groupId, path, change, signal)
+                      : client.agentChangedFileRead(folder, path, change, signal)
+                  ).catch(async (error: unknown) => {
+                      // A server that cannot give the old side still has
+                      // the file: it is shown as it is now, saying so.
+                      if (
+                          !(error instanceof UserError && error.code === "diffUnavailable") ||
+                          change.status === "deleted"
+                      )
+                          throw error;
+                      const file = await fileRead(signal);
+                      return { ...file, diffUnavailable: error.message };
+                  });
     };
 
     const filePreprocessLoadPump = (): void => {
@@ -4603,8 +4611,13 @@ export function happyAgentWorkspaceStoreCreate(
                 continue;
             }
             try {
-                void client
-                    .changedFileRead(groupId, file.path, change)
+                // A Happy Cloud checkout's file is read through the agent holding it.
+                const folder = checkoutChangeFind(groupId, file.path)?.folder;
+                void (
+                    folder === undefined
+                        ? client.changedFileRead(groupId, file.path, change)
+                        : client.agentChangedFileRead(folder, file.path, change)
+                )
                     .then((value) => {
                         settle({ type: "ready", value });
                     })
@@ -5626,18 +5639,18 @@ export function happyAgentWorkspaceStoreCreate(
     ): HappyAgentGroupId | undefined => {
         const snapshot = list.get();
         const bot = snapshot.bots.find((entry) => entry.conversation.id === conversationId);
-        if (bot) return bot.workspaceId;
+        if (bot) return bot.groupId;
         const task = snapshot.tasks.find((entry) => entry.conversation.id === conversationId);
-        if (task) return task.workspaceId;
+        if (task) return task.groupId;
         // A task the reader has not joined, opened from search.
         const unjoined = snapshot.taskDirectory.find(
             (entry) => entry.conversation.id === conversationId,
         );
-        if (unjoined) return unjoined.workspaceId;
+        if (unjoined) return unjoined.groupId;
         const subtask = happyAgentBotSubtasks([...snapshot.bots, ...snapshot.tasks]).find(
             (entry) => entry.conversation.id === conversationId,
         );
-        if (subtask) return subtask.workspaceId;
+        if (subtask) return subtask.groupId;
         const projects = snapshot.projects;
         if (projects.type === "ready")
             for (const project of projects.value) {
@@ -6145,8 +6158,8 @@ export function happyAgentWorkspaceStoreCreate(
     const groupRowListed = (groupId: HappyAgentGroupId): boolean => {
         const snapshot = list.get();
         return (
-            snapshot.bots.some((bot) => bot.workspaceId === groupId) ||
-            snapshot.tasks.some((task) => task.workspaceId === groupId) ||
+            snapshot.bots.some((bot) => bot.groupId === groupId) ||
+            snapshot.tasks.some((task) => task.groupId === groupId) ||
             (snapshot.projects.type === "ready" &&
                 snapshot.projects.value.some((project) =>
                     project.worktrees.some((worktree) => worktree.id === groupId),
@@ -7507,7 +7520,7 @@ export function happyAgentWorkspaceStoreCreate(
             [...snapshot.bots, ...snapshot.tasks].map((root) => [
                 root.conversation.id,
                 {
-                    groupId: root.workspaceId,
+                    groupId: root.groupId,
                     sessionId: root.conversation.id as HappyAgentSessionId,
                 },
             ]),
@@ -7544,17 +7557,17 @@ export function happyAgentWorkspaceStoreCreate(
         // project. It is listed here so an open bot counts as confirmed rather
         // than as an address the host has never answered for, and so archiving
         // one moves the reader off it the way archiving a project does.
-        for (const bot of listSnapshot.bots) listedIds.add(bot.workspaceId);
+        for (const bot of listSnapshot.bots) listedIds.add(bot.groupId);
         // A joined task is addressed the same way; leaving one moves the reader
         // off it the way archiving a bot does.
-        for (const task of listSnapshot.tasks) listedIds.add(task.workspaceId);
+        for (const task of listSnapshot.tasks) listedIds.add(task.groupId);
         // An archived task stays addressable: its row leaves the sidebar, but a
         // reader with it open keeps reading it. One they archived themselves
         // from here is closed, the way leaving one is.
         for (const task of listSnapshot.tasksArchived)
-            if (!tasksArchivedHere.has(task.id)) listedIds.add(task.workspaceId);
+            if (!tasksArchivedHere.has(task.id)) listedIds.add(task.groupId);
         for (const subtask of happyAgentBotSubtasks([...listSnapshot.bots, ...listSnapshot.tasks]))
-            listedIds.add(subtask.workspaceId);
+            listedIds.add(subtask.groupId);
         // Removed means it was here and is not any more. A group the host has
         // never confirmed is a group still arriving — a worktree just reserved,
         // a URL opened before the first read landed — and reporting one of
@@ -8220,7 +8233,7 @@ export function happyAgentWorkspaceStoreCreate(
                 return (
                     bot && {
                         sessionId: bot.conversation.id as HappyAgentSessionId,
-                        groupId: bot.workspaceId,
+                        groupId: bot.groupId,
                     }
                 );
             }, 30_000);
@@ -8513,7 +8526,7 @@ export function happyAgentWorkspaceStoreCreate(
             if (
                 !chief ||
                 chief.conversation.id === sourceSessionId ||
-                list.groupConversationRefusal(chief.workspaceId)
+                list.groupConversationRefusal(chief.groupId)
             )
                 return;
             failureActionRecord(entryId, "assistance");
@@ -8525,7 +8538,7 @@ export function happyAgentWorkspaceStoreCreate(
             const pending = attempts;
             const location = {
                 sessionId: chief.conversation.id as HappyAgentSessionId,
-                groupId: chief.workspaceId,
+                groupId: chief.groupId,
             };
             // Only the words travel. The draft keeps the Chief of Staff's own
             // model, effort, speed, and access mode: the failing session's are
@@ -8566,7 +8579,7 @@ export function happyAgentWorkspaceStoreCreate(
             if (!chief) throw new UserError("Chief of Staff is not available on this Happy Agent.");
             const location = {
                 sessionId: chief.conversation.id as HappyAgentSessionId,
-                groupId: chief.workspaceId,
+                groupId: chief.groupId,
             };
             try {
                 await draftAppendRun(
@@ -8905,7 +8918,7 @@ export function happyAgentWorkspaceStoreCreate(
         },
         projectReorder: (projectId, afterId) => list.projectReorder(projectId, afterId),
         botArchive: (botId) =>
-            groupCloseRun(list.get().bots.find((bot) => bot.id === botId)?.workspaceId, () =>
+            groupCloseRun(list.get().bots.find((bot) => bot.id === botId)?.groupId, () =>
                 list.botArchive(botId),
             ),
         botReorder: (botId, afterId) => list.botReorder(botId, afterId),
@@ -8916,15 +8929,14 @@ export function happyAgentWorkspaceStoreCreate(
         botFailureDismiss: (botId) => list.botFailureDismiss(botId),
         taskJoin: (taskId) => list.taskJoin(taskId),
         taskLeave: (taskId) =>
-            groupCloseRun(list.get().tasks.find((task) => task.id === taskId)?.workspaceId, () =>
+            groupCloseRun(list.get().tasks.find((task) => task.id === taskId)?.groupId, () =>
                 list.taskLeave(taskId),
             ),
         taskReorder: (taskId, afterId) => list.taskReorder(taskId, afterId),
         taskArchive: (taskId) => {
             tasksArchivedHere.add(taskId);
-            return groupCloseRun(
-                list.get().tasks.find((task) => task.id === taskId)?.workspaceId,
-                () => list.taskArchive(taskId),
+            return groupCloseRun(list.get().tasks.find((task) => task.id === taskId)?.groupId, () =>
+                list.taskArchive(taskId),
             ).then((taken) => {
                 if (!taken) tasksArchivedHere.delete(taskId);
                 return taken;

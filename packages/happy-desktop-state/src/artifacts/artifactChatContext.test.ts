@@ -28,11 +28,11 @@ const places: HappyAgentArtifactPlaces = {
         {
             id: "bot-1",
             name: "Release bot",
-            workspaceId: "bot-workspace",
+            groupId: "bot-workspace",
             conversation: conversation("bot-chat", "Release bot"),
             subtasks: [
                 {
-                    workspaceId: "bot-workspace",
+                    groupId: "bot-workspace",
                     conversation: conversation("bot-subtask", "Draft notes"),
                     subtasks: [],
                 },
@@ -43,7 +43,7 @@ const places: HappyAgentArtifactPlaces = {
         {
             id: "task-1",
             name: "Quarterly report",
-            workspaceId: "task-workspace",
+            groupId: "task-workspace",
             conversation: conversation("task-chat"),
             subtasks: [],
         } as unknown as HappyAgentTask,

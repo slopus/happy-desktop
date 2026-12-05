@@ -94,7 +94,7 @@ const PROJECTS: readonly HappyAgentProjectGroup[] = [
 const BOTS: readonly HappyAgentBot[] = [
     {
         id: "bot_debugger" as HappyAgentBotId,
-        workspaceId: "ws_debugger" as HappyAgentWorktreeId,
+        groupId: "ws_debugger" as HappyAgentWorktreeId,
         conversation: conversation("ses_debugger", "Session Debugger"),
         name: "Session Debugger",
         username: "session_debugger",
@@ -103,14 +103,14 @@ const BOTS: readonly HappyAgentBot[] = [
         displayPath: "~/Bots/session_debugger",
         subtasks: [
             {
-                workspaceId: "wt_flicker" as HappyAgentWorktreeId,
+                groupId: "wt_flicker" as HappyAgentWorktreeId,
                 path: "/Users/happy/happy-worktrees/windows-console-flicker",
                 conversation: conversation("ses_flicker", "Windows console flicker"),
                 subtasks: [
                     {
                         // Shares its bot's folder, so it has no checkout of its
                         // own to report a delta for.
-                        workspaceId: "ws_debugger" as HappyAgentWorktreeId,
+                        groupId: "ws_debugger" as HappyAgentWorktreeId,
                         path: "/Users/happy/Bots/session_debugger",
                         conversation: conversation("ses_notes", "Collect notes"),
                         subtasks: [],
@@ -118,7 +118,7 @@ const BOTS: readonly HappyAgentBot[] = [
                 ],
             },
             {
-                workspaceId: "ws_debugger" as HappyAgentWorktreeId,
+                groupId: "ws_debugger" as HappyAgentWorktreeId,
                 path: "/Users/happy/Bots/session_debugger",
                 conversation: conversation("ses_dedupe", "Sidebar dedupe"),
                 subtasks: [],

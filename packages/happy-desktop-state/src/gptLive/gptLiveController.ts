@@ -269,7 +269,7 @@ export function gptLiveControllerCreate(options: {
                     target: {
                         kind: "task",
                         connectionId,
-                        groupId: task.workspaceId,
+                        groupId: task.groupId,
                         sessionId,
                         taskId: task.id,
                     },
@@ -282,7 +282,7 @@ export function gptLiveControllerCreate(options: {
                     target: {
                         kind: "bot",
                         connectionId,
-                        groupId: bot.workspaceId,
+                        groupId: bot.groupId,
                         sessionId,
                         botId: bot.id,
                     },
@@ -361,7 +361,7 @@ export function gptLiveControllerCreate(options: {
                     .list.tasks.some(
                         (task) =>
                             task.id === target.taskId &&
-                            task.workspaceId === target.groupId &&
+                            task.groupId === target.groupId &&
                             task.conversation.id === target.sessionId,
                     ) ?? false
             );

@@ -72,9 +72,11 @@ import type { HappyAgentDebugLogInput } from "../happyAgent/happyAgentDebugLogSt
 import { cuid2Create } from "../utils/cuid2Create.js";
 import { orderKeyBefore } from "../utils/orderKeyDecimal.js";
 import {
+    agentGroupOf,
     agentWorkRunning,
     applyChanges,
     archivedAgentsMerge,
+    computeProject,
     defaultMode,
     elementsReuse,
     entitiesSettle,
@@ -95,6 +97,7 @@ import {
     replaceResource,
     workspaceSessionContextSame,
     workspaceShapeSame,
+    type AgentPlacement,
     type SessionProjectionInput,
     type TranscriptInvalidMessage,
     type TranscriptMessage,
@@ -384,6 +387,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const now = options.now ?? Date.now;
     const reportDebug = (entry: HappyAgentDebugLogInput): void => options.onDebugEntry?.(entry);
     const nextId = cuid2Create(now);
+    // Happy Cloud has no workspaces: each agent is addressed by itself.
+    const happyCloud = options.happyCloud === true;
     const sessions = new Map<string, SessionEntry>();
     const userSessions = new Map<string, Set<SessionEntry>>();
     let userProfilesRevision = 0;
@@ -1118,7 +1123,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                           current.botGroups,
                           projectBots(
                               current.bots,
-                              workspaceOf,
+                              placement,
                               endpoint,
                               daemonConfig,
                               agentDrafts,
@@ -1138,7 +1143,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                           projectTasks(
                               current.tasks,
                               current.taskMemberships,
-                              workspaceOf,
+                              placement,
                               endpoint,
                               daemonConfig,
                               taskOwnerOf,
@@ -1213,7 +1218,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             runs: runsOrderedOf(entry),
             runFinalContextTokens: entry.runFinalContextTokens,
             ...(entry.usage === undefined ? {} : { usage: entry.usage }),
-            workspace: entry.workspace ?? workspaceOf(entry.agent.workspaceId),
+            ...(happyCloud
+                ? { happyCloud: true }
+                : { workspace: entry.workspace ?? workspaceOf(entry.agent.workspaceId) }),
         };
     };
 
@@ -1428,6 +1435,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const at = index.workspaceAt.get(workspaceId);
         return at === undefined ? undefined : index.catalog.workspaces[at];
     };
+
+    const placement: AgentPlacement = happyCloud
+        ? { kind: "agents" }
+        : { kind: "workspaces", workspaceOf };
+
+    /** The group a bot is opened as: its dedicated workspace, or on Happy Cloud its agent. */
+    const botGroupOf = (bot: Bot): string => (happyCloud ? bot.agent.id : bot.workspaceId);
 
     const botOf = (botId: string): Bot | undefined => {
         const index = agentIndexCurrent();
@@ -2543,9 +2557,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             // The daemon lists a project's or workspace's active agents on the owner and its
             // most recently archived ones apart, in `archivedAgents`; a daemon too old to carry
             // that field remembers no archived agent for this connection at all.
+            // Happy Cloud has no workspaces, and its bootstrap names none.
+            const bootstrapWorkspaces = happyCloud ? [] : bootstrap.workspaces;
             const owners = archivedAgentsMerge(
                 bootstrap.projects,
-                bootstrap.workspaces,
+                bootstrapWorkspaces,
                 bootstrap.archivedAgents ?? [],
             );
             groupsStore.setState({
@@ -2559,14 +2575,16 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             });
             taskOwnersEnsure(bootstrap.tasks ?? []);
             const gitWorkspaceIds = new Set(
-                activeGitWorkspaceIds(bootstrap.projects, bootstrap.workspaces),
+                activeGitWorkspaceIds(bootstrap.projects, bootstrapWorkspaces),
             );
             for (const workspaceId of gitStates.keys()) {
                 if (!gitWorkspaceIds.has(workspaceId)) gitStates.delete(workspaceId);
             }
             // Neither the first paint nor the update feed waits for the watch: its scans land
             // whenever they do, and anything it notices later arrives as `git.updated`.
-            gitWatchStart(gitWatchSelectNow(bootstrap.projects, bootstrap.workspaces));
+            // Happy Cloud's checkouts report their own changes; it has no Git watch.
+            if (!happyCloud)
+                gitWatchStart(gitWatchSelectNow(bootstrap.projects, bootstrapWorkspaces));
             // A snapshot's cursor is where the feed resumes, even one that sorts below the cursor
             // held: after a gap or a replaced process the server may hand out cursors that do,
             // and resuming from the old one would only be answered with the gap again. Cursor
@@ -2599,7 +2617,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             publishGroups([
                 { type: "projects_changed", projects: projectedProjects },
                 ...(reconcileSessions
-                    ? activeGitWorkspaceIds(bootstrap.projects, bootstrap.workspaces).map(
+                    ? activeGitWorkspaceIds(bootstrap.projects, bootstrapWorkspaces).map(
                           (workspaceId): GroupDelta => ({
                               type: "files_changed",
                               workspaceId,
@@ -2652,12 +2670,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     projects: bootstrap.projects.length,
                     sessions: bootstrap.projects.reduce(
                         (count, project) => count + project.agents.length,
-                        bootstrap.workspaces.reduce(
+                        bootstrapWorkspaces.reduce(
                             (count, workspace) => count + workspace.agents.length,
                             0,
                         ),
                     ),
-                    workspaces: bootstrap.workspaces.length,
+                    workspaces: bootstrapWorkspaces.length,
                 }),
                 level: "info",
                 message: "State reconciliation completed",
@@ -3142,7 +3160,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         agent: agentCarriedNewest(bot.agent),
                     }),
                 }));
-                publishGroups([{ type: "bot_added", botId: bot.id, workspaceId: bot.workspaceId }]);
+                publishGroups([{ type: "bot_added", botId: bot.id, groupId: botGroupOf(bot) }]);
                 return;
             }
             case "bot.updated": {
@@ -6591,13 +6609,21 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         renameGroup(target, name) {
             return renameGroup(target, name);
         },
+        agentGroupOf: (agent) => agentGroupOf(agent, placement),
+        agentComputerOf(agentId) {
+            if (!happyCloud) return undefined;
+            const compute = agentOf(agentId)?.compute;
+            const placed = compute === undefined ? undefined : computeProject(compute);
+            return placed?.kind === "computer" ? placed.computerId : undefined;
+        },
         createBot(name) {
             // All three identities are named here and handed to the daemon,
             // which takes them as the bot's own. The bot id doubles as the
             // mutation key, so a request repeated after a dropped answer
             // settles on the bot that was already made rather than a second.
             const botId = nextId();
-            const workspaceId = nextId();
+            // Happy Cloud has no workspaces: the bot is addressed by its agent.
+            const workspaceId = happyCloud ? undefined : nextId();
             const agentId = nextId();
             const bot = (async () => {
                 const { bot } = await client.createBot(
@@ -6609,7 +6635,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         // absent name as "name it from the first message", and
                         // an empty string as a name it must refuse.
                         ...(name === undefined ? {} : { name }),
-                        workspaceId,
+                        ...(workspaceId === undefined ? {} : { workspaceId }),
                     },
                     { signal: rootController.signal },
                 );
@@ -6618,10 +6644,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 // too and land on the identical record; announcing it here is
                 // what puts the bot in the catalog for the caller that is about
                 // to open it.
-                publishGroups([{ type: "bot_added", botId: bot.id, workspaceId: bot.workspaceId }]);
+                publishGroups([{ type: "bot_added", botId: bot.id, groupId: botGroupOf(bot) }]);
                 return bot;
             })();
-            return { agentId, bot, botId, workspaceId };
+            return { agentId, bot, botId, groupId: workspaceId ?? agentId };
         },
         setBotAvatar(botId, image) {
             const mutationId = nextId();
@@ -6831,7 +6857,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             // id doubles as the mutation key so a request repeated after a
             // dropped answer settles on the task already made.
             const taskId = nextId();
-            const workspaceId = nextId();
+            // Happy Cloud has no workspaces: the task is addressed by its agent,
+            // and its placeholder names no workspace either.
+            const workspaceId = happyCloud ? undefined : nextId();
             const agentId = nextId();
             const createdAt = now();
             // Publish all three identities before requesting creation.
@@ -6840,7 +6868,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 task: {
                     agent: {
                         id: agentId,
-                        workspaceId,
+                        workspaceId: workspaceId ?? "",
                         parentAgentId: null,
                         // The host titles a task's agent with the task's name.
                         title: name ?? "New Task",
@@ -6872,7 +6900,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     status: "active",
                     updatedAt: createdAt,
                     version: taskId,
-                    workspaceId,
+                    workspaceId: workspaceId ?? "",
                 },
                 // The host joins the maker at the top of their own list.
                 membership: {
@@ -6909,7 +6937,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         // Left out rather than sent blank: an absent name is
                         // what asks the host to name it from the first message.
                         ...(name === undefined ? {} : { name }),
-                        workspaceId,
+                        ...(workspaceId === undefined ? {} : { workspaceId }),
                     },
                     { signal: rootController.signal },
                 )
@@ -6974,7 +7002,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 for (const key of queueKeys)
                     if (mutationQueues.get(key) === created) mutationQueues.delete(key);
             });
-            return { agentId, task, taskId, workspaceId };
+            return { agentId, task, taskId, groupId: workspaceId ?? agentId };
         },
         renameTask(taskId, name) {
             const mutationId = nextId();

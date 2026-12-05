@@ -29,9 +29,9 @@ export function happyAgentArtifactChatContext(
     chatId: string | undefined,
 ): HappyAgentArtifactChatContext | undefined {
     if (groupId === undefined || chatId === undefined) return undefined;
-    const bot = places.bots.find((candidate) => candidate.workspaceId === groupId);
+    const bot = places.bots.find((candidate) => candidate.groupId === groupId);
     if (bot?.conversation.id === chatId) return { chat: { by: "source", kind: "bot", id: bot.id } };
-    const task = places.tasks.find((candidate) => candidate.workspaceId === groupId);
+    const task = places.tasks.find((candidate) => candidate.groupId === groupId);
     if (task?.conversation.id === chatId)
         return { chat: { by: "source", kind: "task", id: task.id } };
     const chat = { by: "agent", agentId: chatId } as const;

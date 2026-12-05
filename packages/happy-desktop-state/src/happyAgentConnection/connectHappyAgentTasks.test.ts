@@ -69,7 +69,7 @@ it("lists every task from the bootstrap with the viewer's membership and archive
         canArchive: true,
         archived: false,
         membership: { orderKey: "5" },
-        workspaceId: "taskws-task_joined",
+        groupId: "taskws-task_joined",
     });
     expect(taskIn(watch.tasks, "task_other")?.membership).toBeUndefined();
     expect(taskIn(watch.tasks, "task_other")?.canArchive).toBe(false);
@@ -301,7 +301,8 @@ it("creates a task under the ids it chose, joined at the top of the viewer's lis
     expect(task).toMatchObject({
         id: creation.taskId,
         name: "Invoice rounding",
-        workspaceId: creation.workspaceId,
+        // A Happy Agent daemon's task is addressed by its dedicated workspace.
+        workspaceId: creation.groupId,
     });
     expect(task.agent.id).toBe(creation.agentId);
     // The task's own id is the retry key, so a resent create makes nothing new.
@@ -310,7 +311,7 @@ it("creates a task under the ids it chose, joined at the top of the viewer's lis
         id: creation.taskId,
         mutationId: creation.taskId,
         name: "Invoice rounding",
-        workspaceId: creation.workspaceId,
+        workspaceId: creation.groupId,
     });
     await vi.waitFor(() => expect(taskIn(watch.tasks, creation.taskId)?.membership).toBeDefined());
     expect(taskIn(watch.tasks, creation.taskId)!.membership!.orderKey < "5").toBe(true);
@@ -335,7 +336,7 @@ it("lists a task at the top of the viewer's list before the host answers, then t
     const listed = taskIn(watch.tasks, creation.taskId);
     expect(listed).toMatchObject({
         name: "Invoice rounding",
-        workspaceId: creation.workspaceId,
+        groupId: creation.groupId,
         session: { id: creation.agentId },
     });
     expect(listed!.membership!.orderKey < "5").toBe(true);

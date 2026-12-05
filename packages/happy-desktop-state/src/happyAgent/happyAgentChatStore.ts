@@ -599,7 +599,10 @@ function sessionProject(session: SessionState): HappyAgentSession {
                   projectId:
                       session.scope.kind === "project"
                           ? (session.scope.projectId as HappyAgentProjectId)
-                          : projectId,
+                          : session.scope.kind === "agent"
+                            ? // Happy Cloud addresses the agent by itself.
+                              (session.scope.agentId as HappyAgentProjectId)
+                            : projectId,
               };
     return {
         id: session.sessionId as HappyAgentSessionId,

@@ -36,12 +36,17 @@ export interface HappyAgentCheckoutChanges {
     readonly files: readonly HappyAgentGitChangedFile[];
 }
 
-/** One repository checked out into a cloud agent's workspace, and how that went. */
+/** One repository checked out into a cloud agent's folder, and how that went. */
 export interface HappyAgentCheckout {
     readonly id: string;
-    /** The agent whose workspace holds it. */
+    /** The agent whose folder holds it; its files are read through this agent. */
     readonly agentId: string;
-    /** Where it is, relative to the workspace root. */
+    /**
+     * The computer it was made on, which its files are read on; null where the
+     * server does not say, as for a checkout that never reached one.
+     */
+    readonly computerId: string | null;
+    /** Where it is, relative to the agent's folder. */
     readonly folder: string;
     readonly repository: HappyAgentCheckoutRepository;
     readonly branch: string;
@@ -282,6 +287,7 @@ export function happyAgentCheckoutsStoreCreate(deps: {
         return {
             id,
             agentId: deps.agentId,
+            computerId: textOrNull(checkout.computerId),
             folder: textOrNull(checkout.folder) ?? "",
             repository,
             branch: textOrNull(checkout.branch) ?? "",
