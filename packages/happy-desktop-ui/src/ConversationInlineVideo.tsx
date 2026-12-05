@@ -1,0 +1,60 @@
+import { useState } from "react";
+import type { ConversationAttachment } from "happy-desktop-state";
+import { Icon } from "./Icon";
+import { thumbhashDataUrl } from "./thumbhashDataUrl";
+
+type Linked = Extract<ConversationAttachment, { kind: "linked" }>;
+
+export const CONVERSATION_VIDEO_WIDTH = 360;
+
+export function conversationVideoAspect(attachment: Linked): number {
+    return attachment.width && attachment.height
+        ? Math.min(2.4, Math.max(1.1, attachment.width / attachment.height))
+        : 16 / 9;
+}
+
+export function ConversationInlineVideo({ attachment }: { attachment: Linked }) {
+    const [playing, setPlaying] = useState(false);
+    const poster = attachment.thumbnailUrl;
+    const hash = attachment.thumbhash && thumbhashDataUrl(attachment.thumbhash);
+    const seconds = Math.floor((attachment.durationMs ?? 0) / 1000);
+    return (
+        <div
+            className="happy-conversation-video"
+            data-happy-desktop-ui="conversation-video"
+            style={{
+                aspectRatio: conversationVideoAspect(attachment),
+                width: CONVERSATION_VIDEO_WIDTH,
+            }}
+        >
+            {playing ? (
+                <video
+                    aria-label={attachment.name}
+                    autoPlay
+                    controls
+                    playsInline
+                    poster={poster}
+                    preload="metadata"
+                    src={attachment.openUrl}
+                >
+                    <track kind="captions" />
+                </video>
+            ) : (
+                <button
+                    aria-label={`Play ${attachment.name}`}
+                    onClick={() => setPlaying(true)}
+                    type="button"
+                    style={hash ? { backgroundImage: `url(${hash})` } : undefined}
+                >
+                    {poster ? <img alt="" loading="lazy" src={poster} /> : null}
+                    <span className="happy-conversation-video__play">
+                        <Icon name="play" size={20} />
+                    </span>
+                    {attachment.durationMs === undefined ? null : (
+                        <span className="happy-conversation-video__duration">{`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}</span>
+                    )}
+                </button>
+            )}
+        </div>
+    );
+}
