@@ -607,7 +607,8 @@
    and punched an undraggable hole there — beside a running chat's tab, whose
    transcript keeps scrolling. The body sits wholly below its bar, so none of
    its controls is ever visibly in a drag band — except inside a header or tab
-   bar nested in it, which is a band of its own. */
+   bar nested in it, which is a band of its own, or a tab's toolbar, which a
+   one-tab workspace stands right under its hidden strip's band. */
 .happy-desktop-app-shell[data-window-controls]
     :is(
         button:not(
@@ -622,7 +623,10 @@
         select,
         textarea,
         [contenteditable="true"]
-    ):is(:not(.happy-tabbed-pane__body *), :is(.happy-panel-header, .happy-tabbed-pane__bar) *) {
+    ):is(
+        :not(.happy-tabbed-pane__body *),
+        :is(.happy-panel-header, .happy-tabbed-pane__bar, .happy-agent-artifact-header--compact) *
+    ) {
     -webkit-app-region: no-drag;
     app-region: no-drag;
 }
