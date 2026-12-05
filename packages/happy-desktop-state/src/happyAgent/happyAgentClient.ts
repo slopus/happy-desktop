@@ -280,6 +280,8 @@ export interface HappyAgentWorkspaceFilesChanged {
 }
 
 export interface HappyAgentWorkspaceClient {
+    /** A Happy Cloud server: no projects, workspaces, terminals or device bridges. */
+    readonly happyCloud?: true;
     /** One model/capability/default/last-used authority for this daemon connection. */
     readonly models: HappyAgentModelStore;
     /**
@@ -1169,6 +1171,7 @@ export function happyAgentWorkspaceClientCreate(
     };
 
     const workspace: HappyAgentWorkspaceClient = {
+        ...(deps.connection.happyCloud ? { happyCloud: true as const } : {}),
         models,
         memory,
         catalogRead: () => models.load().then((snapshot) => snapshot.catalog),
@@ -1239,7 +1242,11 @@ export function happyAgentWorkspaceClientCreate(
         workspaceFileBytesRead: (groupId, path, signal) =>
             deps.hostServices.workspaceFileBytesRead(groupId, path, signal),
         fileLinkWorkspaceResolve: (target) =>
-            happyAgentFileLinkWorkspaceResolve(deps.client, target),
+            happyAgentFileLinkWorkspaceResolve(
+                deps.client,
+                target,
+                deps.connection.happyCloud ? deps.connection.conversationIdOf : undefined,
+            ),
         htmlPreviewOpen: (groupId, path) => deps.hostServices.htmlPreviewOpen(groupId, path),
         workspaceFileWrite: async (groupId, path, content, expectedHash) => {
             if (deps.connection.happyCloud)
@@ -1376,7 +1383,8 @@ export function happyAgentWorkspaceClientCreate(
         deviceBridges(groupId) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const host = deps.hostServices.deviceBridges;
-            if (!host) return undefined;
+            // Happy Cloud serves no workspace bridge routes.
+            if (!host || deps.connection.happyCloud) return undefined;
             let store = deviceBridgeStores.get(groupId);
             if (!store) {
                 store = happyAgentDeviceBridgesStoreCreate({
@@ -1391,7 +1399,7 @@ export function happyAgentWorkspaceClientCreate(
         },
         deviceBridgeSupport() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
-            if (!deps.hostServices.deviceBridges) return undefined;
+            if (!deps.hostServices.deviceBridges || deps.connection.happyCloud) return undefined;
             deviceBridgeSupport ??= happyAgentDeviceBridgeSupportStoreCreate({
                 client: deps.client,
                 sync: deps.connection.sync,
@@ -1982,7 +1990,9 @@ export function happyAgentWorkspaceClientCreate(
                     client: deps.client,
                     hostServices: deps.hostServices,
                     colorScheme: deps.terminalColorScheme(),
-                    ...(deps.terminalDriverCreate
+                    // Happy Cloud serves no terminal routes: with no driver the tab says so
+                    // and asks nothing of the host.
+                    ...(deps.terminalDriverCreate && !deps.connection.happyCloud
                         ? { driverCreate: deps.terminalDriverCreate }
                         : {}),
                 },

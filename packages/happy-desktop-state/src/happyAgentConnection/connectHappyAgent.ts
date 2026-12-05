@@ -2937,11 +2937,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     };
 
     /** Reads one project whole, adopting it unless a newer version landed meanwhile. */
-    const projectRefetch = (projectId: string): void =>
+    const projectRefetch = (projectId: string): void => {
         // Happy Cloud has no projects to read.
-        happyCloud
-            ? undefined
-            : refetchCoalesced(`project:${projectId}`, () =>
+        if (happyCloud) return;
+        refetchCoalesced(`project:${projectId}`, () =>
             client.getProject(projectId, { signal: rootController.signal }).then(({ project }) => {
                 const latest = groupsStore
                     .getState()
@@ -2957,13 +2956,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 publishGroups();
             }),
         );
+    };
 
     /** Reads one workspace whole, adopting it unless a newer version landed meanwhile. */
-    const workspaceRefetch = (workspaceId: string): void =>
+    const workspaceRefetch = (workspaceId: string): void => {
         // Happy Cloud has no workspaces to read.
-        happyCloud
-            ? undefined
-            : refetchCoalesced(`workspace:${workspaceId}`, () =>
+        if (happyCloud) return;
+        refetchCoalesced(`workspace:${workspaceId}`, () =>
             client
                 .getWorkspace(workspaceId, { signal: rootController.signal })
                 .then(({ workspace }) => {
@@ -2982,6 +2981,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     gitWatchReadyRenew(latest, workspace);
                 }),
         );
+    };
 
     /** A checkout that has just been made is watched now, not at the next renewal. */
     const gitWatchReadyRenew = (before: Workspace | undefined, after: Workspace): void => {
@@ -3099,9 +3099,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 
     /** Applies one event; what it changes is published with the rest of its burst. */
     const applyEventNow = (event: HappyAgentEvent): void =>
-        publishDefer(() =>
-            applyEventPayload(happyCloud ? eventCloud(event, agentOwned) : event),
-        );
+        publishDefer(() => applyEventPayload(happyCloud ? eventCloud(event, agentOwned) : event));
 
     const applyEventPayload = (event: HappyAgentEvent): void => {
         // Happy Cloud's repository events are not in the protocol package's union.
@@ -5472,6 +5470,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 
     return {
         happyCloud,
+        conversationIdOf: (agent) => agentOwned(agent).workspaceId,
         conversationAt(groupId) {
             const agent = (botOf(groupId) ?? taskOf(groupId))?.agent;
             if (agent === undefined) return undefined;
@@ -5699,13 +5698,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         happyCloud
                             ? Promise.reject(new UserError(HAPPY_CLOUD_NO_PROJECTS))
                             : client.cloneProject(
-                            {
-                                name: input.name,
-                                projectId,
-                                source: input.source,
-                            },
-                            { signal: rootController.signal },
-                        ),
+                                  {
+                                      name: input.name,
+                                      projectId,
+                                      source: input.source,
+                                  },
+                                  { signal: rootController.signal },
+                              ),
                     ({ project }) =>
                         adoptProject(project, [{ type: "project_added", projectId: project.id }]),
                 );

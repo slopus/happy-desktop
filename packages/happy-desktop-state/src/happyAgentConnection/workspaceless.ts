@@ -74,10 +74,7 @@ export function desktopBootstrapCloud<
             ? {}
             : {
                   archivedAgents: bootstrap.archivedAgents.map((agent) =>
-                      agentOwnerNamed(
-                          agent,
-                          owners.get(agentRootId(agent)) ?? agentRootId(agent),
-                      ),
+                      agentOwnerNamed(agent, owners.get(agentRootId(agent)) ?? agentRootId(agent)),
                   ),
               }),
     };

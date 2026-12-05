@@ -183,6 +183,9 @@ import type {
     HappyCloudFileBlock,
 } from "./happyAgentTypes.js";
 
+/** Happy Cloud serves no terminal routes, so its panel offers none. */
+const HAPPY_CLOUD_NO_TERMINALS = "Happy Cloud has no terminals.";
+
 /** Desktop-owned commands appended after the selected agent's ordered catalog. */
 export const happyAgentComposerCommands: readonly ComposerCommand[] = [
     {
@@ -3433,8 +3436,11 @@ export function happyAgentWorkspaceStoreCreate(
             openGroupWorkRefusal(),
             openGroupConversationRefusal(),
         );
-        if (groupAccess.writeRefusal !== panel.get().terminalRefusal)
-            panel.scopeApply(addressedGroupId, openId, groupAccess.writeRefusal);
+        const terminalRefusal = client.happyCloud
+            ? HAPPY_CLOUD_NO_TERMINALS
+            : groupAccess.writeRefusal;
+        if (terminalRefusal !== panel.get().terminalRefusal)
+            panel.scopeApply(addressedGroupId, openId, terminalRefusal);
         // The panel's file is not a second thing to keep in step: it is the one
         // member of the strip placed there, found rather than mirrored.
         const panelFile = fileTabs.find((tab) => tab.placement === "panel");
@@ -6109,7 +6115,11 @@ export function happyAgentWorkspaceStoreCreate(
         // The panel shows the addressed conversation's tabs, so it learns the new
         // address in this same call stack — before the chat handle is acquired, so
         // a terminal is never briefly attributed to the conversation just left.
-        panel.scopeApply(addressedGroupId, conversationId, openGroupWorkRefusal());
+        panel.scopeApply(
+            addressedGroupId,
+            conversationId,
+            client.happyCloud ? HAPPY_CLOUD_NO_TERMINALS : openGroupWorkRefusal(),
+        );
         // The panel's viewer showed a file out of the conversation being left,
         // named by a path that only means anything in that session's checkout.
         if (conversationId !== openId) panelFileTabClose();
