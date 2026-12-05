@@ -67,9 +67,14 @@ export type ConversationAttachment =
           readonly width?: number;
           readonly height?: number;
           readonly durationMs?: number;
+          readonly pages?: number;
+          /** Render a playable video in the transcript rather than as a file card. */
+          readonly inlinePlayback?: true;
           readonly thumbhash?: string;
           /** Fetchable thumbnail for a linked card, such as an imported applet icon. */
           readonly thumbnailUrl?: string;
+          /** Smaller image the shared gallery can draw inline while opening the original on demand. */
+          readonly imagePreviewUrl?: string;
           /** Capability-scoped HTTP(S) address the host may open or download. */
           readonly openUrl?: string;
           /** Imported applet identity, opened through the owning Happy Agent rather than as a URL. */
@@ -91,6 +96,12 @@ export interface ConversationMessageProjection {
     readonly changePts: string;
     readonly sender?: ConversationAuthor;
     readonly text: string;
+    /** Rich text explicitly authored by a person, rather than an agent prompt. */
+    readonly bodyFormat?: "plain" | "markdown";
+    /** If present, only these user references are mentions, not arbitrary pasted links. */
+    readonly mentionUserIds?: readonly string[];
+    readonly edited?: true;
+    readonly deleted?: true;
     readonly generationStatus?: "streaming" | "complete" | "failed";
     readonly agentTrace?: AgentTurnTraceSummary;
     readonly reactions: readonly ConversationReaction[];
@@ -656,6 +667,8 @@ export interface ConversationRequestOption {
     readonly description: string;
 }
 
+export type ConversationMessageAction = "markUnread" | "edit" | "delete";
+
 export interface ConversationMessageEntry {
     readonly kind: "message";
     readonly message: ConversationMessageProjection;
@@ -665,6 +678,7 @@ export interface ConversationMessageEntry {
     /** This conversation store submitted the message; retained after daemon acceptance. */
     readonly sentHere?: boolean;
     readonly delivery: "sending" | "pending_steering" | "sent" | "failed";
+    readonly actions?: readonly ConversationMessageAction[];
     readonly clientMutationId?: string;
     readonly error?: UserError;
     /**
@@ -1113,6 +1127,7 @@ export type ConversationEntry = (
     | ConversationTurnStatusEntry
     | ConversationSummaryEntry
     | ConversationInvalidMessageEntry
+    | { readonly kind: "unreadDivider"; readonly id: string; readonly sequence: string }
 ) & {
     /** Stable turn identity used to find the summary if this row folds away. */
     readonly traceFoldTargetId?: string;
@@ -1150,7 +1165,12 @@ export function entryAgentOwned(entry: ConversationEntry): boolean {
 export function entryTrace(entry: ConversationEntry): AgentTurnTraceSummary | undefined {
     if (entry.kind === "message") return entry.message.agentTrace;
     if (entry.kind === "notice") return entry.variant === "compute" ? undefined : entry.agentTrace;
-    if (entry.kind === "summary" || entry.kind === "invalidMessage") return undefined;
+    if (
+        entry.kind === "summary" ||
+        entry.kind === "invalidMessage" ||
+        entry.kind === "unreadDivider"
+    )
+        return undefined;
     return entry.agentTrace;
 }
 
@@ -1165,7 +1185,12 @@ export function entryTraceWith(
     if (entry.kind === "message")
         return { ...entry, message: { ...entry.message, agentTrace: trace } };
     if (entry.kind === "notice" && entry.variant === "compute") return entry;
-    if (entry.kind === "summary" || entry.kind === "invalidMessage") return entry;
+    if (
+        entry.kind === "summary" ||
+        entry.kind === "invalidMessage" ||
+        entry.kind === "unreadDivider"
+    )
+        return entry;
     return { ...entry, agentTrace: trace };
 }
 

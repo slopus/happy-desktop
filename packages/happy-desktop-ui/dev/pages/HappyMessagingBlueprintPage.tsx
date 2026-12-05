@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
     type HappyMessagingChannel,
     type HappyMessagingChannelId,
@@ -7,8 +7,12 @@ import {
     type HappyMessagingFileDigest,
     type HappyMessagingMessageId,
     type HappyMessagingPerson,
+    type ConversationEntry,
 } from "happy-desktop-state";
 import { AppShell } from "../../src/AppShell";
+import { ConversationView } from "../../src/ConversationView";
+import { ConversationDock } from "../../src/ConversationDock";
+import { PanelHeader } from "../../src/PanelHeader";
 import { Sidebar } from "../../src/Sidebar";
 import { HappyMessagingChannelPage } from "../../src/pages/messaging/HappyMessagingChannelPage";
 import { HappyMessagingChannelSettingsDialog } from "../../src/pages/messaging/HappyMessagingChannelSettingsDialog";
@@ -179,6 +183,112 @@ const attachmentMessages = snapshot.messages
     .slice(0, 2)
     .map((message, index) => ({ ...message, ...attachmentExamples[index]! }));
 
+const comparisonMessages: HappyMessagingChannelSnapshot["messages"] = snapshot.messages.map(
+    (message, index) => {
+        if (index === 0) return { ...message, text: "The **release notes** are ready to check." };
+        if (index === 2)
+            return {
+                ...message,
+                text: "[Ada Park](happy://users/ada) can you check the **last section**?",
+                editedAt: time + 480_000,
+            };
+        if (index === 3)
+            return { ...message, text: "", status: "deleted", deletedAt: time + 500_000 };
+        return message;
+    },
+);
+const agentEntries: readonly ConversationEntry[] = comparisonMessages
+    .slice(0, 3)
+    .map((message, index) => ({
+        kind: "message",
+        source: "server",
+        delivery: "sent",
+        message: {
+            id: `comparison-${message.id}`,
+            chatId: "release-agent",
+            changePts: message.version,
+            sequence: String(message.seq),
+            createdAt: new Date(message.createdAt).toISOString(),
+            sender:
+                index === 1
+                    ? { id: "ada", username: "ada", displayName: "Ada Park", kind: "human" }
+                    : {
+                          id: "release-bot",
+                          username: "release-bot",
+                          displayName: "Release bot",
+                          kind: "agent",
+                      },
+            text:
+                index === 2
+                    ? "I tightened the **last section** and checked the examples."
+                    : message.text,
+            reactions: [],
+            attachments: [],
+        },
+    }));
+
+function TranscriptComparison() {
+    const [draft, setDraft] = useState("");
+    const [sent, setSent] = useState<HappyMessagingChannelSnapshot["sending"]>([]);
+    return (
+        <div style={{ display: "flex", flex: 1, minHeight: 0, transform: "translateZ(0)" }}>
+            <HappyMessagingChannelPage
+                {...handlers}
+                channel={{ ...snapshot, draft, messages: comparisonMessages, sending: sent }}
+                onDraftChange={setDraft}
+                onDraftSubmit={() => {
+                    if (!draft.trim()) return;
+                    setSent([
+                        ...sent,
+                        {
+                            id: `comparison-send-${sent.length}` as HappyMessagingMessageId,
+                            text: draft,
+                            createdAt: time + 600_000,
+                            mentions: [],
+                            attachments: [],
+                        },
+                    ]);
+                    setDraft("");
+                }}
+            />
+            <div
+                style={{
+                    display: "flex",
+                    flex: 1,
+                    minWidth: 0,
+                    minHeight: 0,
+                    flexDirection: "column",
+                    borderInlineStart: "1px solid var(--divider)",
+                }}
+            >
+                <PanelHeader>Release bot</PanelHeader>
+                <ConversationView
+                    conversationId="release-agent"
+                    viewerId="ada"
+                    entries={agentEntries}
+                    dock={
+                        <ConversationDock
+                            composer={{
+                                scopeId: "release-agent",
+                                text: "",
+                                revision: 0,
+                                focused: false,
+                                submission: { status: "idle" },
+                                agentUserIds: [],
+                                attachments: [],
+                                mentionCandidates: [],
+                                capabilities: { commands: [], mentions: false, shellMode: false },
+                            }}
+                            onComposerValueChange={noop}
+                            onComposerSend={noop}
+                        />
+                    }
+                />
+            </div>
+        </div>
+    );
+}
+
 function DialogWindow(props: { children: ReactNode }) {
     // Fixed overlays belong to this specimen's window, not the workbench.
     return (
@@ -192,8 +302,18 @@ export function HappyMessagingBlueprintPage() {
             contract="Props only"
             number={componentNumber}
             title="Happy Messaging"
+            width={1368}
             summary="Channels and direct messages, unread messages, and the dialogs that find and manage conversations."
         >
+            <FullScreenSpecimen
+                detail="The same transcript, width, and composer in a channel and an agent chat. The channel adds people, unread history, and message actions."
+                label="Channel and agent chat"
+                number="11"
+                screen="shared-transcript"
+                window={{ width: 1320, height: 760 }}
+            >
+                <TranscriptComparison />
+            </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="Two photo tiles, a video poster with duration, and a PDF card with its size and page count."
                 label="Message attachments"

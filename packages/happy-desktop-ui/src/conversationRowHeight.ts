@@ -9,6 +9,13 @@ import {
     type ConversationToolCall,
 } from "happy-desktop-state";
 import { toolCheckoutFailureLines } from "./toolCheckoutFailures";
+import { UNREAD_DIVIDER_HEIGHT } from "./Message";
+import { CONVERSATION_VIDEO_WIDTH, conversationVideoAspect } from "./ConversationInlineVideo";
+import {
+    CONVERSATION_DELETED_MESSAGE,
+    conversationMessageReferences,
+    conversationMessageTime,
+} from "./conversationMessagePresentation";
 import { agentBriefLines } from "./agentBrief";
 import {
     conversationAgentRowStartsGroup,
@@ -822,20 +829,30 @@ export function messageRowHeight(input: MessageRowHeightInput): number {
     /* Grouped incoming/agent rows glue their hover time to the final word with
        a no-break space. Include it in the text model: at a narrow width it can
        move the final word and timestamp onto the next line. */
+    const full = messageMarkdownBodyHeight(input, measure);
     return (
         chrome +
-        markdownBodyHeight(
-            /* Rendered from the same resolution `renderMessageMarkdown` makes:
+        (input.bodyExpanded !== undefined && full > MESSAGE_PREVIEW_HEIGHT
+            ? (input.bodyExpanded ? full : MESSAGE_PREVIEW_HEIGHT) + MESSAGE_FOLD_CONTROL_HEIGHT
+            : full)
+    );
+}
+
+function messageMarkdownBodyHeight(
+    input: MessageRowHeightInput,
+    measure = messageBodyMeasure(input.width, input.treatment, input.time, input.textCache),
+): number {
+    return markdownBodyHeight(
+        /* Rendered from the same resolution `renderMessageMarkdown` makes:
                every reference as the words it reads as, and a tag still
                arriving held back. */
-            messageReferencesResolve(input.body, input.references, input.streaming === true),
-            measure,
-            input.textCache,
-            input.trailingExtraWidth,
-            input.mermaidEnabled,
-            input.streaming,
-            messageLayoutsHeight(input.layouts),
-        )
+        messageReferencesResolve(input.body, input.references, input.streaming === true),
+        measure,
+        input.textCache,
+        input.trailingExtraWidth,
+        input.mermaidEnabled,
+        input.streaming,
+        messageLayoutsHeight(input.layouts),
     );
 }
 
@@ -875,21 +892,23 @@ function conversationMessageHeightInput(
         trace.status !== "pending" &&
         trace.status !== "running" &&
         trace.entryCount > 0;
-    const time = messageTimeSample(message.createdAt);
+    const time = conversationMessageTime(message) ?? "";
+    const references = conversationMessageReferences(message, context.references);
     const layouts = context.messageLayouts;
     return {
-        body: layouts?.text ?? message.text,
-        bodyFormat: messageBodyFormat(message.sender),
+        body: message.deleted ? CONVERSATION_DELETED_MESSAGE : (layouts?.text ?? message.text),
+        bodyFormat: message.bodyFormat ?? messageBodyFormat(message.sender),
         ...(message.sender?.kind === "human" && context.messageExpanded !== undefined
             ? { bodyExpanded: context.messageExpanded }
             : {}),
         bodyVisible:
+            message.deleted === true ||
             (agent ? message.text.trim().length > 0 : message.text.length > 0) ||
             message.generationStatus !== undefined ||
             traceCollapsible,
         grouped,
         mermaidEnabled: message.generationStatus !== "streaming",
-        ...(context.references ? { references: context.references } : {}),
+        ...(references ? { references } : {}),
         streaming: message.generationStatus === "streaming",
         surface: context.surface,
         textCache: cache?.text,
@@ -919,7 +938,10 @@ export function conversationMessageCompactLayout(
         context,
         cache ? { text: cache } : undefined,
     );
-    const full = messagePlainBodyHeight(input);
+    const full =
+        input.bodyFormat === "plain"
+            ? messagePlainBodyHeight(input)
+            : messageMarkdownBodyHeight(input);
     return full > MESSAGE_PREVIEW_HEIGHT
         ? { previewHeight: MESSAGE_PREVIEW_HEIGHT, expanded: context.messageExpanded }
         : undefined;
@@ -1498,6 +1520,7 @@ export function conversationRowHeight(
                     : 0),
         );
     if (entry.kind === "invalidMessage") return INVALID_MESSAGE_HEIGHT;
+    if (entry.kind === "unreadDivider") return UNREAD_DIVIDER_HEIGHT;
     const message = entry.message;
     const agent = message.sender?.kind === "agent";
     const own = message.sender !== undefined && message.sender.id === context.viewerId;
@@ -1548,7 +1571,10 @@ export function conversationRowHeight(
                 ? "own-continued"
                 : "open",
         // What the body's references read as: a title changing re-sizes the row.
-        messageReferencesSignature(conversationEntryReferences(entry), context.references),
+        messageReferencesSignature(
+            conversationEntryReferences(entry),
+            conversationMessageReferences(message, context.references),
+        ),
         context.messageLayouts?.signature ?? "",
         messageLayoutsFramesSignature(context.messageLayouts),
     ].join(":");
@@ -1571,6 +1597,7 @@ export function conversationRowHeight(
         if (ownContinued) height -= OWN_PADDING_BOTTOM.leading - OWN_PADDING_BOTTOM.grouped;
         const images: MediaFlowImage[] = [];
         let cards = 0;
+        let videos = 0;
         for (const attachment of message.attachments) {
             if (attachment.kind === "inlineImage") {
                 images.push({ width: attachment.width, height: attachment.height });
@@ -1582,6 +1609,15 @@ export function conversationRowHeight(
                 });
             } else {
                 cards += 1;
+                if (attachment.inlinePlayback && attachment.openUrl) {
+                    videos +=
+                        Math.min(
+                            CONVERSATION_VIDEO_WIDTH,
+                            Math.max(0, messageContentMeasure(width, treatment)),
+                        ) /
+                            conversationVideoAspect(attachment) -
+                        ATTACHMENT_CARD_HEIGHT;
+                }
             }
         }
         if (images.length > 0) height += messageMediaHeight(images, width, treatment, hasBody);
@@ -1589,22 +1625,9 @@ export function conversationRowHeight(
             height +=
                 (hasBody ? MEDIA_MARGIN : MEDIA_MARGIN_BARE) +
                 cards * ATTACHMENT_CARD_HEIGHT +
-                (cards - 1) * ATTACHMENT_CARD_GAP;
+                (cards - 1) * ATTACHMENT_CARD_GAP +
+                videos;
         if (!own && !grouped && entry.contextNote) height += 21;
         return height;
     });
 }
-/**
- * The rendered clock string for a timestamp, formatted exactly as
- * `ConversationEntryView` formats it so its measured width is the real one.
- */
-function messageTimeSample(value: string): string {
-    if (value.trim().length === 0) return "";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "";
-    return MESSAGE_TIME_FORMATTER.format(date);
-}
-const MESSAGE_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-});

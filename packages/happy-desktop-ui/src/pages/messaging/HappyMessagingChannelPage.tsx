@@ -1,58 +1,35 @@
-import { useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import {
     happyMessagingChannelTitle,
-    happyReferencePlaceholder,
     type ComposerSnapshot,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
-    type HappyMessagingMessage,
     type HappyMessagingMessageId,
-    type HappyMessagingOutgoingMessage,
-    type HappyMessagingPerson,
     type HappyMessagingSettingsView,
 } from "happy-desktop-state";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { ConversationDock } from "../../ConversationDock";
-import {
-    CONTENT_MEASURE,
-    messageContentMeasure,
-    messageRowHeight,
-} from "../../conversationRowHeight";
+import { ConversationView } from "../../ConversationView";
 import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
-import {
-    Message,
-    MessageList,
-    UNREAD_DIVIDER_HEIGHT,
-    UnreadDivider,
-    type MessageListScrollPosition,
-} from "../../Message";
-import type { MessageReferences } from "../../messageReferences";
-import {
-    messageTextLayoutCacheCreate,
-    messageTextLayoutFontGenerationGet,
-    messageTextLayoutFontGenerationSubscribe,
-} from "../../messageTextLayout";
+import type { MessageListScrollPosition } from "../../Message";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { PanelHeader } from "../../PanelHeader";
 import { initialsOf } from "../surfaces/surfacePresentation";
 import { happyMessagingMemberCountText } from "./HappyMessagingDialogs";
 import {
-    HappyMessagingAttachments,
     HappyMessagingDraftAttachments,
     HappyMessagingPhotoGallery,
-    messagingAttachmentsHeight,
     type HappyMessagingMediaSource,
     type HappyMessagingPhotoSelection,
 } from "./HappyMessagingAttachments";
-
-/** What a deleted message reads as, in its place in the channel. */
-const DELETED_TEXT = "This message was deleted";
-
-const TIME_FORMATTER = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+import {
+    messagingConversationEntries,
+    messagingConversationReferences,
+} from "./messagingConversation";
 
 /** How many faces the header shows before the rest become a count. */
 const HEADER_FACES = 3;
@@ -98,76 +75,6 @@ export interface HappyMessagingChannelPageProps {
     style?: CSSProperties;
 }
 
-/** One row of the transcript: a message, one still on its way, or where unread begins. */
-type Row =
-    | { readonly kind: "message"; readonly message: HappyMessagingMessage }
-    | { readonly kind: "sending"; readonly message: HappyMessagingOutgoingMessage }
-    | { readonly kind: "divider"; readonly seq: number };
-
-function rowsOf(snapshot: HappyMessagingChannelSnapshot): readonly Row[] {
-    const rows: Row[] = [];
-    const from = snapshot.unreadFromSeq;
-    let divided = false;
-    for (const message of snapshot.messages) {
-        // The divider stands before the first unread message someone else wrote.
-        if (
-            !divided &&
-            from !== undefined &&
-            message.seq >= from &&
-            message.status === "active" &&
-            message.authorUserId !== snapshot.viewerId
-        ) {
-            rows.push({ kind: "divider", seq: message.seq });
-            divided = true;
-        }
-        rows.push({ kind: "message", message });
-    }
-    for (const message of snapshot.sending) rows.push({ kind: "sending", message });
-    return rows;
-}
-
-function rowKey(row: Row): string {
-    return row.kind === "divider" ? "unread-divider" : row.message.id;
-}
-
-/** The time a message shows, with whether its text was changed after it was posted. */
-function rowTime(row: Exclude<Row, { kind: "divider" }>): string {
-    const time = TIME_FORMATTER.format(row.message.createdAt);
-    return row.kind === "message" &&
-        row.message.status === "active" &&
-        row.message.editedAt !== null
-        ? `${time} · edited`
-        : time;
-}
-
-/**
- * What the people a message names read as: each as their tag, the reader's
- * own set apart further. A message names nothing else a channel can open.
- */
-function referencesOf(
-    people: ReadonlyMap<string, HappyMessagingPerson>,
-    viewerId: string | undefined,
-    mentions: readonly string[],
-): MessageReferences {
-    return {
-        view(reference) {
-            if (reference.kind !== "user")
-                return { type: "text", label: happyReferencePlaceholder(reference) };
-            const person = people.get(reference.id);
-            if (person === undefined) return { type: "text", label: "@Someone" };
-            if (!mentions.includes(reference.id)) return { type: "text", label: `@${person.name}` };
-            return {
-                type: "person",
-                label: `@${person.name}`,
-                name: person.name,
-                ...(person.imageUrl === undefined ? {} : { imageUrl: person.imageUrl }),
-                self: reference.id === viewerId,
-            };
-        },
-        open: () => undefined,
-    };
-}
-
 /**
  * HappyMessagingChannelPage — one channel or direct message among the people
  * on a server, with no agent in it.
@@ -189,80 +96,42 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const snapshot = props.channel;
     const channel = snapshot.channel;
     const editing = snapshot.editing;
-    const rows = rowsOf(snapshot);
     const [deleting, setDeleting] = useState<HappyMessagingMessageId>();
     const [gallery, selectGallery] = useState<HappyMessagingPhotoSelection>();
-    // Laid-out text is a memo of this page's rows, not product state.
-    const [textCache] = useState(messageTextLayoutCacheCreate);
-    const textLayoutGeneration = useSyncExternalStore(
-        messageTextLayoutFontGenerationSubscribe,
-        messageTextLayoutFontGenerationGet,
-        messageTextLayoutFontGenerationGet,
-    );
     const viewerId = snapshot.viewerId;
+    const { channelId, messages, sending, people, unreadFromSeq } = snapshot;
+    const mediaSource = props.attachmentMediaSource;
+    // Keep the virtualizer's semantic row inputs while a keystroke or upload only changes the dock.
+    const history = useMemo(
+        () =>
+            messagingConversationEntries(
+                { channelId, messages, sending: [], people, viewerId, unreadFromSeq },
+                mediaSource,
+            ),
+        [channelId, messages, people, viewerId, unreadFromSeq, mediaSource],
+    );
+    const entries = useMemo(
+        () =>
+            sending.length === 0
+                ? history
+                : [
+                      ...history,
+                      ...messagingConversationEntries(
+                          { channelId, messages: [], sending, people, viewerId },
+                          mediaSource,
+                      ),
+                  ],
+        [history, channelId, sending, people, viewerId, mediaSource],
+    );
+    const references = useMemo(
+        () => messagingConversationReferences(people, viewerId),
+        [people, viewerId],
+    );
+    const latestSend = sending.at(-1)?.id;
+    const [initialSend] = useState(latestSend);
     const dm = channel?.kind === "dm";
     const title =
         channel === undefined ? "" : happyMessagingChannelTitle(channel, snapshot.people, viewerId);
-    const own = (row: Row) =>
-        row.kind === "sending" ||
-        (row.kind === "message" && viewerId !== undefined && row.message.authorUserId === viewerId);
-    const authorOf = (row: Row): string | undefined =>
-        row.kind === "divider"
-            ? undefined
-            : row.kind === "sending"
-              ? viewerId
-              : row.message.authorUserId;
-    const grouped = (index: number) => {
-        const before = rows[index - 1];
-        const row = rows[index]!;
-        return (
-            before !== undefined &&
-            before.kind !== "divider" &&
-            row.kind !== "divider" &&
-            authorOf(before) === authorOf(row)
-        );
-    };
-    const contentWidth = (width: number) => Math.min(width, CONTENT_MEASURE);
-    const rowHeight = (index: number, width: number) => {
-        const row = rows[index];
-        if (row === undefined) return undefined;
-        if (row.kind === "divider") return UNREAD_DIVIDER_HEIGHT;
-        const deleted = row.kind === "message" && row.message.status === "deleted";
-        const body = deleted ? DELETED_TEXT : row.message.text;
-        const attachments = deleted ? [] : row.message.attachments;
-        const measure = contentWidth(width);
-        return (
-            messageRowHeight({
-                body,
-                bodyFormat: "markdown",
-                bodyVisible: body !== "",
-                grouped: grouped(index),
-                references: referencesOf(snapshot.people, viewerId, row.message.mentions),
-                surface: "conversation",
-                textCache,
-                time: rowTime(row),
-                trailingExtraWidth: 0,
-                treatment: own(row) ? "own" : "incoming",
-                width: measure,
-            }) +
-            (attachments.length > 0
-                ? messagingAttachmentsHeight(
-                      attachments,
-                      Math.max(0, messageContentMeasure(measure, own(row) ? "own" : "incoming")),
-                  ) + (body === "" ? 4 : 8)
-                : 0)
-        );
-    };
-    const authorView = (userId: string | undefined) => {
-        const person = userId === undefined ? undefined : snapshot.people.get(userId);
-        const name = person?.name ?? "Someone";
-        return {
-            author: name,
-            initials: initialsOf(name),
-            ...(userId === undefined ? {} : { placeholderSeed: userId }),
-            ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
-        };
-    };
     const composer: ComposerSnapshot = {
         agentUserIds: [],
         attachments: [],
@@ -318,44 +187,6 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                 ) : null}
             </div>
         );
-    const actions = (message: HappyMessagingMessage, mine: boolean) => (
-        <div
-            className="happy-messaging-channel__actions"
-            data-happy-desktop-ui="messaging-channel-actions"
-        >
-            <Button
-                aria-label="Mark unread from here"
-                icon="unread"
-                iconOnly
-                onClick={() => props.onMessageUnreadMark(message.id)}
-                size="small"
-                title="Mark unread from here"
-                variant="ghost"
-            />
-            {mine ? (
-                <>
-                    <Button
-                        aria-label="Edit message"
-                        icon="edit"
-                        iconOnly
-                        onClick={() => props.onMessageEditStart(message.id)}
-                        size="small"
-                        title="Edit message"
-                        variant="ghost"
-                    />
-                    <Button
-                        aria-label="Delete message"
-                        icon="trash"
-                        iconOnly
-                        onClick={() => setDeleting(message.id)}
-                        size="small"
-                        title="Delete message"
-                        variant="ghost"
-                    />
-                </>
-            ) : null}
-        </div>
-    );
     const header = () => {
         const memberIds = snapshot.members.map((member) => member.userId);
         // A direct message is named by the others in it, so their faces lead it.
@@ -437,102 +268,28 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             </PanelHeader>
         );
     };
-    const body = () => {
-        if (snapshot.status === "missing")
-            return (
-                <div className="happy-messaging-channel__empty">
-                    <EmptyState
-                        description="It may have been archived, or you're no longer in it."
-                        icon="hash"
-                        size="panel"
-                        title="This channel isn't here"
-                    />
-                </div>
-            );
-        if (rows.length === 0)
-            return (
-                <div className="happy-messaging-channel__empty">
-                    {snapshot.status === "ready" ? (
-                        <EmptyState
-                            description={
-                                dm
-                                    ? `This is the start of your conversation with ${title}.`
-                                    : `This is the start of #${channel?.name ?? ""}. Everyone in it reads and writes here.`
-                            }
-                            icon={dm ? "users" : "hash"}
-                            size="panel"
-                            title="No messages yet"
-                        />
-                    ) : null}
-                </div>
-            );
-        return (
-            <MessageList
-                className="happy-messaging-channel__list"
-                estimateDependencies={[viewerId, snapshot.people]}
-                estimateRowSize={rowHeight}
-                estimateRowWidth={contentWidth}
-                estimateRows={rows.map((row) => (row.kind === "divider" ? row.seq : row.message))}
-                estimateVersion={textLayoutGeneration}
-                initialScrollPosition={props.initialScrollPosition}
-                onScrollPositionChange={props.onScrollPositionChange}
-                // The channel is the list's lifetime, so one channel's reading
-                // position is never applied to another's.
-                key={snapshot.channelId}
-                onStartReached={snapshot.older === "more" ? props.onOlderLoad : undefined}
-                onVisibleRowsChange={(_first, last) =>
-                    props.onBottomVisibleChange(last >= rows.length - 1)
-                }
-                paddingEnd={24}
-                virtualize
-            >
-                {rows.map((row, index) => {
-                    if (row.kind === "divider") return <UnreadDivider key={rowKey(row)} />;
-                    const mine = own(row);
-                    const message = row.message;
-                    const deleted = row.kind === "message" && row.message.status === "deleted";
-                    return (
-                        <div
-                            className="happy-messaging-channel__row"
-                            data-editing={editing?.messageId === message.id ? "" : undefined}
-                            data-happy-desktop-ui="messaging-channel-row"
-                            data-message-id={message.id}
-                            key={rowKey(row)}
-                        >
-                            <Message
-                                {...authorView(authorOf(row))}
-                                body={deleted ? "" : message.text}
-                                deliveryState={row.kind === "sending" ? "sending" : "sent"}
-                                {...(deleted ? { emptyText: DELETED_TEXT } : {})}
-                                grouped={grouped(index)}
-                                own={mine}
-                                references={referencesOf(
-                                    snapshot.people,
-                                    viewerId,
-                                    message.mentions,
-                                )}
-                                time={rowTime(row)}
-                            >
-                                {!deleted && message.attachments.length > 0 ? (
-                                    <HappyMessagingAttachments
-                                        files={message.attachments}
-                                        {...(props.attachmentMediaSource
-                                            ? { source: props.attachmentMediaSource }
-                                            : {})}
-                                        onDownload={props.onAttachmentDownload}
-                                        onPhotoOpen={selectGallery}
-                                    />
-                                ) : null}
-                            </Message>
-                            {row.kind === "message" && !deleted ? actions(row.message, mine) : null}
-                        </div>
-                    );
-                })}
-            </MessageList>
-        );
-    };
     const joinable =
         snapshot.status === "ready" && snapshot.membership === null && channel !== undefined;
+    const unavailableChannel = snapshot.status === "missing";
+    const emptyContent = unavailableChannel ? (
+        <EmptyState
+            description="It may have been archived, or you're no longer in it."
+            icon="hash"
+            size="panel"
+            title="This channel isn't here"
+        />
+    ) : (
+        <EmptyState
+            description={
+                dm
+                    ? `This is the start of your conversation with ${title}.`
+                    : `This is the start of #${channel?.name ?? ""}. Everyone in it reads and writes here.`
+            }
+            icon={dm ? "users" : "hash"}
+            size="panel"
+            title="No messages yet"
+        />
+    );
     return (
         <div
             className={["happy-messaging-channel", props.className].filter(Boolean).join(" ")}
@@ -546,47 +303,101 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             style={props.style}
         >
             {header()}
-            {body()}
-            {joinable ? (
-                <div
-                    className="happy-messaging-channel__join"
-                    data-happy-desktop-ui="messaging-channel-join"
-                >
-                    <span className="happy-messaging-channel__join-text">
-                        {`You're reading #${channel.name ?? ""}. Join it to write here.`}
-                    </span>
-                    <Button onClick={props.onJoin}>Join channel</Button>
-                </div>
-            ) : (
-                <ConversationDock
-                    composer={composer}
-                    composerAboveControl={aboveComposer}
-                    composerFocusKey={
-                        editing === undefined ? snapshot.channelId : `edit:${editing.messageId}`
-                    }
-                    composerFocusOnType={props.focusOnType}
-                    composerPlaceholder={
-                        channel === undefined
-                            ? "Message"
-                            : dm
-                              ? `Message ${title}`
-                              : `Message #${channel.name ?? ""}`
-                    }
-                    data-testid="happy-messaging-dock"
-                    composerHasAttachments={draftAttachments.length > 0}
-                    {...(editing === undefined
-                        ? { onComposerAttachmentsSelect: props.onAttachmentsAdd }
-                        : {})}
-                    onComposerMentionSelect={(mention) => props.onMentionSelect(mention.id)}
-                    onComposerSend={
-                        editing === undefined ? props.onDraftSubmit : props.onMessageEditCommit
-                    }
-                    onComposerValueChange={
-                        editing === undefined ? props.onDraftChange : props.onMessageEditTextChange
-                    }
-                    submitDisabled={props.unavailable !== undefined || pendingAttachments}
-                />
-            )}
+            <ConversationView
+                conversationId={`messaging:${channelId}`}
+                entries={entries}
+                emptyContent={emptyContent}
+                loading={snapshot.status === "loading" && entries.length === 0}
+                liftSendId={latestSend !== initialSend ? latestSend : undefined}
+                viewerId={viewerId}
+                references={references}
+                scrollPosition={props.initialScrollPosition}
+                onScrollPositionChange={props.onScrollPositionChange}
+                onStartReached={snapshot.older === "more" ? props.onOlderLoad : undefined}
+                onBottomVisibleChange={props.onBottomVisibleChange}
+                onMessageAction={(id, action) => {
+                    const message = messages.find((entry) => entry.id === id);
+                    if (!message) return;
+                    if (action === "markUnread") props.onMessageUnreadMark(message.id);
+                    else if (action === "edit") props.onMessageEditStart(message.id);
+                    else setDeleting(message.id);
+                }}
+                onImageOpen={(messageId, attachmentId) => {
+                    const files = (
+                        messages.find((entry) => entry.id === messageId) ??
+                        sending.find((entry) => entry.id === messageId)
+                    )?.attachments;
+                    if (!files) return;
+                    const target = files.findIndex(
+                        (file, index) => `${file.digest}:${index}` === attachmentId,
+                    );
+                    if (target < 0 || files[target]?.kind !== "photo") return;
+                    const photos = files.filter((file) => file.kind === "photo");
+                    selectGallery({
+                        photos,
+                        index: files.slice(0, target).filter((file) => file.kind === "photo")
+                            .length,
+                    });
+                }}
+                onAttachmentOpen={(attachment) => {
+                    const file = [...messages, ...sending]
+                        .flatMap((entry) => entry.attachments)
+                        .find(
+                            (entry) =>
+                                entry.digest === attachment.source &&
+                                entry.name === attachment.name,
+                        );
+                    if (file) void props.onAttachmentDownload(file).catch(() => undefined);
+                }}
+                dock={
+                    joinable ? (
+                        <div
+                            className="happy-messaging-channel__join"
+                            data-happy-desktop-ui="messaging-channel-join"
+                        >
+                            <span className="happy-messaging-channel__join-text">
+                                {`You're reading #${channel.name ?? ""}. Join it to write here.`}
+                            </span>
+                            <Button onClick={props.onJoin}>Join channel</Button>
+                        </div>
+                    ) : (
+                        <ConversationDock
+                            composer={composer}
+                            composerAboveControl={aboveComposer}
+                            composerFocusKey={
+                                editing === undefined
+                                    ? snapshot.channelId
+                                    : `edit:${editing.messageId}`
+                            }
+                            composerFocusOnType={props.focusOnType}
+                            composerPlaceholder={
+                                channel === undefined
+                                    ? "Message"
+                                    : dm
+                                      ? `Message ${title}`
+                                      : `Message #${channel.name ?? ""}`
+                            }
+                            data-testid="happy-messaging-dock"
+                            composerHasAttachments={draftAttachments.length > 0}
+                            {...(editing === undefined
+                                ? { onComposerAttachmentsSelect: props.onAttachmentsAdd }
+                                : {})}
+                            onComposerMentionSelect={(mention) => props.onMentionSelect(mention.id)}
+                            onComposerSend={
+                                editing === undefined
+                                    ? props.onDraftSubmit
+                                    : props.onMessageEditCommit
+                            }
+                            onComposerValueChange={
+                                editing === undefined
+                                    ? props.onDraftChange
+                                    : props.onMessageEditTextChange
+                            }
+                            submitDisabled={props.unavailable !== undefined || pendingAttachments}
+                        />
+                    )
+                }
+            />
             {gallery && props.attachmentMediaSource ? (
                 <HappyMessagingPhotoGallery
                     selection={gallery}
