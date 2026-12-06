@@ -10531,6 +10531,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     // that document the full height without moving it.
                                     barOverlay
                                     barHidden={mainStripTabs.length <= 1}
+                                    // A chat runs to the pane's top edge with the strip
+                                    // or without it, so a second tab arriving over it
+                                    // moves none of its rows.
+                                    barFloat={
+                                        taskPanes === undefined
+                                            ? mainConversationShown
+                                            : taskMainFront?.kind === "chat"
+                                    }
                                     // A task's lone tab can be carried by the band
                                     // its hidden strip holds, except a chat, which
                                     // runs to the pane's top edge.
@@ -14477,6 +14485,7 @@ function HappyAgentPanelBody(
                               barOverlay: true,
                               barHidden: sharedChrome !== "strip",
                               barHeld: sharedChrome !== "none",
+                              barFloat: shared?.frontChat === true,
                               barGrab: true,
                               ...(sharedChrome !== "none" && shared?.controls !== undefined
                                   ? { trailing: shared.controls }
