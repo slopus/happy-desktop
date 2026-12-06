@@ -2,10 +2,10 @@ import "./styles.css";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { AppShell } from "./AppShell";
 import { Composer } from "./Composer";
 import { WindowShortcuts } from "./WindowShortcuts";
 import { commandModifier, commandShortcut } from "./keyboardShortcut";
+import { TaskLayout } from "./TaskLayout";
 import { createRenderer } from "./testing";
 
 // The window's own command modifier: Command on macOS, Control elsewhere.
@@ -18,23 +18,27 @@ it("keeps the covered draft mounted but gives takeover exclusive typing and past
         const [open, setOpen] = useState(false);
         const [draft, setDraft] = useState("Keep this draft");
         return (
-            <AppShell
-                embedded
-                workspaceReadableWidth={420}
-                panelToggleAction={{ open, onClick: () => setOpen(!open) }}
-                panel={open ? <button data-testid="pane-control">Files</button> : undefined}
-            >
-                <WindowShortcuts
-                    actions={[{ shortcut: commandShortcut("j"), run: () => setOpen(!open) }]}
-                />
-                <Composer
-                    value={draft}
-                    onValueChange={setDraft}
-                    onSend={() => undefined}
-                    onAttachmentsSelect={attached}
-                    focusOnType
-                />
-            </AppShell>
+            <TaskLayout
+                mainReadableWidth={420}
+                onSideCollapsedChange={() => setOpen(!open)}
+                side={open ? <button data-testid="pane-control">Files</button> : undefined}
+                main={
+                    <>
+                        <WindowShortcuts
+                            actions={[
+                                { shortcut: commandShortcut("j"), run: () => setOpen(!open) },
+                            ]}
+                        />
+                        <Composer
+                            value={draft}
+                            onValueChange={setDraft}
+                            onSend={() => undefined}
+                            onAttachmentsSelect={attached}
+                            focusOnType
+                        />
+                    </>
+                }
+            />
         );
     }
     const view = createRenderer().render(() => <Harness />, { width: 500, height: 500 });
@@ -44,7 +48,7 @@ it("keeps the covered draft mounted but gives takeover exclusive typing and past
     await userEvent.click(textarea);
     textarea.setSelectionRange(5, 9);
     await userEvent.keyboard(toggle);
-    const workspace = textarea.closest('[data-app-shell-pane="workspace"]') as HTMLElement;
+    const workspace = textarea.closest('[data-task-layout-pane="main"]') as HTMLElement;
     await expect
         .poll(() => view.container.querySelector('[data-testid="pane-control"]') !== null)
         .toBe(true);
