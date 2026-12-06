@@ -1154,7 +1154,7 @@ async function panelFileEditRun(
         savedTextObserved: false,
         status: "skipped",
     });
-    const showPanel = page.locator('button[aria-label="Show panel"]').first();
+    const showPanel = page.locator('button[aria-label="Show side pane"]').first();
     if (await showPanel.isVisible().catch(() => false)) await showPanel.click();
     // The transcript names the file it worked on. Clicking that name is the
     // whole entry point this lane exists to cover.
@@ -1162,7 +1162,7 @@ async function panelFileEditRun(
     await fileLink.waitFor({ state: "visible", timeout: 20_000 }).catch(() => undefined);
     if ((await fileLink.count()) === 0) return skipped("No file path in the transcript to open.");
     const linkedPath = (await fileLink.getAttribute("data-path")) ?? "README.md";
-    const panel = page.locator('[data-happy-desktop-ui="app-shell-panel"]').first();
+    const panel = page.locator('[data-happy-desktop-ui="task-layout-side"]').first();
     const panelEditor = panel.locator('[data-happy-desktop-ui="file-editor"]').first();
     for (let attempt = 0; attempt < 4; attempt += 1) {
         await fileLink.click().catch(() => undefined);
@@ -1223,7 +1223,7 @@ async function panelFileEditRun(
         .waitForFunction(
             () =>
                 document
-                    .querySelector('[data-happy-desktop-ui="app-shell-panel"]')
+                    .querySelector('[data-happy-desktop-ui="task-layout-side"]')
                     ?.querySelector('[data-happy-desktop-ui="tab-dirty"]') === null,
             undefined,
             { timeout: 20_000 },
@@ -1309,7 +1309,7 @@ async function fileSwitchSequence(
     beforeOpen?: (path: string, index: number) => Promise<void>,
     afterOpen?: (path: string, index: number) => Promise<void>,
 ): Promise<FileSequenceMeasurement> {
-    const showPanel = page.locator('button[aria-label="Show panel"]').first();
+    const showPanel = page.locator('button[aria-label="Show side pane"]').first();
     if (await showPanel.isVisible().catch(() => false)) await showPanel.click();
     const filesTab = page.getByText("Files", { exact: true }).first();
     await filesTab.waitFor({ state: "visible", timeout: 20_000 }).catch(() => undefined);
@@ -3464,7 +3464,7 @@ async function scrollStabilityCapture(
                             '[data-happy-desktop-ui="message-list-virtual"]',
                         );
                         const panel = document.querySelector<HTMLElement>(
-                            '[data-happy-desktop-ui="app-shell-panel"]',
+                            '[data-happy-desktop-ui="task-layout-side"]',
                         );
                         const sidebar = document.querySelector<HTMLElement>(
                             '[data-happy-desktop-ui="app-shell-sidebar"]',
@@ -3951,11 +3951,9 @@ async function scrollStabilityRun(
         state: "attached",
         timeout: 30_000,
     });
-    const showPanel = page.locator('button[aria-label="Show panel"]').first();
+    const showPanel = page.locator('button[aria-label="Show side pane"]').first();
     if (await showPanel.isVisible().catch(() => false)) await showPanel.click();
-    const handle = page.locator(
-        '[data-happy-desktop-ui="app-shell-resize-handle"][data-edge="left"]',
-    );
+    const handle = page.locator('[data-happy-desktop-ui="task-layout-divider"]');
     await handle.waitFor({ state: "visible", timeout: 30_000 });
     const splitterDragCapture = async (
         splitter: Locator,
@@ -3980,7 +3978,7 @@ async function scrollStabilityRun(
     };
     const panelResizeDeltas = async (): Promise<readonly number[]> => {
         const panelWidth = await page
-            .locator('[data-happy-desktop-ui="app-shell-panel"]')
+            .locator('[data-happy-desktop-ui="task-layout-side"]')
             .evaluate((panel) => panel.getBoundingClientRect().width);
         /* The panel width is durable UI state. Expand a narrow panel and shrink
            a wide one so a reused Gym root always has room for the measured
@@ -4059,14 +4057,14 @@ async function scrollStabilityRun(
         }),
     );
     await mark("scroll-stability-parked-sidebar-toggle");
-    const hidePanel = page.locator('button[aria-label="Hide panel"]').first();
+    const hidePanel = page.locator('button[aria-label="Hide side pane"]').first();
     await hidePanel.waitFor({ state: "visible", timeout: 30_000 });
     const panelParkedToggle = scrollStabilityPhaseBuild(
         "panel-toggle",
         "parked",
         await scrollStabilityCapture(page, async () => {
             await hidePanel.click();
-            const panelReveal = page.locator('button[aria-label="Show panel"]').first();
+            const panelReveal = page.locator('button[aria-label="Show side pane"]').first();
             await panelReveal.waitFor({ state: "visible", timeout: 5_000 });
             await page.waitForTimeout(80);
             await panelReveal.click();
@@ -4324,7 +4322,7 @@ function samplerStart(page: Page): Promise<void> {
         }
         browserWindow.__happyDesktopGymSampleEdgeResize = () => {
             const panel = document
-                .querySelector('[data-happy-desktop-ui="app-shell-panel"]')
+                .querySelector('[data-happy-desktop-ui="task-layout-side"]')
                 ?.getBoundingClientRect();
             const mains = document.querySelectorAll('[data-happy-desktop-ui="app-shell-main"]');
             const chat = mains[mains.length - 1]?.getBoundingClientRect();
@@ -4408,9 +4406,9 @@ async function windowEdgeResizeRun(
     await waitForReplayMarker(page, WINDOW_EDGE_RESIZE_TRANSCRIPT_MARKER);
     const transcriptBefore = await windowEdgeResizeTranscriptRead(page);
     await mark("hydrated-transcript-ready");
-    const showPanel = page.locator('button[aria-label="Show panel"]').first();
+    const showPanel = page.locator('button[aria-label="Show side pane"]').first();
     if (await showPanel.isVisible().catch(() => false)) await showPanel.click();
-    await page.waitForSelector('[data-happy-desktop-ui="app-shell-panel"]', {
+    await page.waitForSelector('[data-happy-desktop-ui="task-layout-side"]', {
         state: "visible",
         timeout: 30_000,
     });
