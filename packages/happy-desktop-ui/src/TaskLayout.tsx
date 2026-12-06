@@ -1,22 +1,25 @@
 import { partitionComponentProps } from "./componentProps";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Button } from "./Button";
 import type { IconName } from "./Icon";
+import type { KeyboardShortcut } from "./keyboardShortcut";
 import type { TransferZoneState } from "./tabTransfer";
+import { Tooltip } from "./Tooltip";
 import { TransferZone } from "./TransferZone";
 
-/** The split sizes a divider settles on by itself, as main:side. */
-export type TaskLayoutSnapRatio = "3:1" | "2:1" | "1:1" | "1:2" | "1:3";
-
 /**
- * How a split shares its room. A snapped split follows the window, each pane
- * keeping its share; a fixed one holds one pane at a pixel width and gives the
- * other whatever is left.
+ * How a split shares its room.
+ *
+ * A ratio follows the window, each pane keeping its share: `main` parts to
+ * `side` parts, as whole numbers. A fixed split holds the side pane at a pixel
+ * width and gives main whatever is left, so it is main that answers to the
+ * window being resized.
  */
 export type TaskLayoutSplitSize =
-    | { readonly kind: "snap"; readonly ratio: TaskLayoutSnapRatio }
-    | { readonly kind: "fixed"; readonly pane: "main" | "side"; readonly px: number };
+    | { readonly kind: "ratio"; readonly main: number; readonly side: number }
+    | { readonly kind: "fixed"; readonly side: number };
 
-/** One place a carried tab, artifact, or chat can be dropped onto the main pane. */
+/** One place a carried tab, artifact, or chat can be dropped. */
 export interface TaskLayoutDropTarget {
     /** The `TransferZone` id a drag names to drop here. */
     readonly id: string;
@@ -35,10 +38,23 @@ export type TaskLayoutProps = {
     main: ReactNode;
     /** The side pane; giving one makes the layout a split. */
     side?: ReactNode;
-    /** How the split shares its room. Absent, main takes three parts of four. */
+    /** How the split shares its room. Absent, main takes two parts of three. */
     size?: TaskLayoutSplitSize | null;
     /** Reports the size the divider was let go at. The owner keeps it. */
     onSizeChange?: (size: TaskLayoutSplitSize) => void;
+    /**
+     * Folds the side pane away. It stays mounted, so what it shows is there
+     * when it opens again, and main takes the whole width meanwhile.
+     */
+    sideCollapsed?: boolean;
+    /**
+     * Supplying it gives the side pane its show and hide control: at the
+     * leading end of the side pane's own top band while the pane is open, and
+     * at the layout's trailing top corner while it is folded away.
+     */
+    onSideCollapsedChange?: (collapsed: boolean) => void;
+    /** Announced on the side pane's show and hide control. */
+    sideToggleShortcut?: KeyboardShortcut;
     /**
      * A chat floated over the bottom of the main pane, usually a
      * `FloatingChat`. It is laid over the pane, which keeps its whole box.
@@ -55,92 +71,95 @@ export type TaskLayoutProps = {
      */
     dividerPreview?: TaskLayoutSplitSize;
     /**
-     * Where a carried item may be dropped onto the main pane, drawn over the
-     * box each would take: the trailing edge that becomes the side pane, and
-     * the bottom lane a floated chat stands in. Absent, neither is drawn.
+     * Where a carried item may be dropped. `main` and `side` are the panes
+     * themselves, each a whole region. `split` and `floating` are drawn over
+     * the main pane, over the box each would take: the trailing edge a side
+     * pane opens along, and the bottom lane a floated chat stands in. Absent,
+     * none is drawn.
      */
     dropTargets?: {
+        readonly main?: TaskLayoutDropTarget;
         readonly side?: TaskLayoutDropTarget;
+        readonly split?: TaskLayoutDropTarget;
         readonly floating?: TaskLayoutDropTarget;
     };
 };
 
-/** Main's share of the room at each snap point, leading edge first. */
-const SNAPS: readonly {
-    readonly ratio: TaskLayoutSnapRatio;
-    readonly main: number;
-    readonly side: number;
-}[] = [
-    { ratio: "1:3", main: 1, side: 3 },
-    { ratio: "1:2", main: 1, side: 2 },
-    { ratio: "1:1", main: 1, side: 1 },
-    { ratio: "2:1", main: 2, side: 1 },
-    { ratio: "3:1", main: 3, side: 1 },
+/** The sizes a divider settles on by itself, as main to side, leading edge first. */
+const SNAPS: readonly { readonly main: number; readonly side: number }[] = [
+    { main: 1, side: 2 },
+    { main: 1, side: 1 },
+    { main: 2, side: 1 },
 ];
-const DEFAULT_SIZE: TaskLayoutSplitSize = { kind: "snap", ratio: "3:1" };
+/** What a split is before anyone has sized it. */
+export const TASK_LAYOUT_DEFAULT_SIZE: TaskLayoutSplitSize = { kind: "ratio", main: 2, side: 1 };
 const PANE_MIN_WIDTH = 280;
 /** How near a snap point the divider is taken to it, in CSS pixels. */
 const SNAP_DISTANCE = 12;
 const KEYBOARD_STEP = 16;
+/** The divider's own share of the row. */
+const DIVIDER_WIDTH = 1;
 
-function snapOf(ratio: TaskLayoutSnapRatio) {
-    return SNAPS.find((snap) => snap.ratio === ratio) ?? SNAPS[4]!;
+/** Main's width at a ratio, in a layout `total` wide, on the pixel grid. */
+function ratioMainWidth(main: number, side: number, total: number): number {
+    return Math.round(((total - DIVIDER_WIDTH) * main) / (main + side));
 }
 
 /** The main pane's width under `size`, in a layout `total` wide. */
 function mainWidthOf(size: TaskLayoutSplitSize, total: number): number {
-    if (size.kind === "fixed") return size.pane === "main" ? size.px : total - size.px;
-    const snap = snapOf(size.ratio);
-    return (total * snap.main) / (snap.main + snap.side);
+    return size.kind === "fixed"
+        ? total - DIVIDER_WIDTH - size.side
+        : ratioMainWidth(size.main, size.side, total);
 }
 
 /**
  * The size a divider standing `mainWidth` from the layout's leading edge
  * means. Within reach of a snap point both panes can afford, it is that
- * ratio; anywhere else it is the narrower pane held at its pixel width, so
- * the pane the reader sized keeps its size as the window changes.
+ * ratio; anywhere else it is the side pane held at the width it then has, so
+ * the pane the reader sized keeps its size and main follows the window.
  */
 export function taskLayoutSizeAt(
     mainWidth: number,
     total: number,
     paneMinWidth: number = PANE_MIN_WIDTH,
 ): TaskLayoutSplitSize {
-    const min = Math.min(paneMinWidth, total / 2);
-    const main = Math.min(total - min, Math.max(min, mainWidth));
+    const room = total - DIVIDER_WIDTH;
+    const min = Math.min(paneMinWidth, room / 2);
+    const main = Math.min(room - min, Math.max(min, mainWidth));
     for (const snap of SNAPS) {
-        const at = (total * snap.main) / (snap.main + snap.side);
-        if (at < min || total - at < min) continue;
-        if (Math.abs(at - main) <= SNAP_DISTANCE) return { kind: "snap", ratio: snap.ratio };
+        const at = ratioMainWidth(snap.main, snap.side, total);
+        if (at < min || room - at < min) continue;
+        if (Math.abs(at - main) <= SNAP_DISTANCE) return { kind: "ratio", ...snap };
     }
-    return main <= total - main
-        ? { kind: "fixed", pane: "main", px: Math.round(main) }
-        : { kind: "fixed", pane: "side", px: Math.round(total - main) };
+    return { kind: "fixed", side: Math.round(room - main) };
 }
 
 /**
- * A pane's share of the row. A snapped main takes its share of the room beside
- * the 1px divider, rounded to a whole pixel, and the side takes what is left:
- * the divider then always stands on the pixel grid, where two panes sized by
- * `flex-grow` alone would meet between pixels at most window widths.
+ * A pane's share of the row. At a ratio main takes its share of the room
+ * beside the 1px divider, rounded to a whole pixel, and the side takes what
+ * is left: the divider then always stands on the pixel grid, where two panes
+ * sized by `flex-grow` alone would meet between pixels at most window widths.
+ * A fixed side keeps its width until the window is too narrow for both panes'
+ * minimums, and then gives way before main does.
  */
 function paneStyle(size: TaskLayoutSplitSize, pane: "main" | "side", min: number): CSSProperties {
-    if (size.kind === "snap") {
-        const snap = snapOf(size.ratio);
+    if (size.kind === "ratio")
         return pane === "main"
             ? {
-                  flex: `0 1 round(calc((100% - 1px) * ${String(snap.main)} / ${String(snap.main + snap.side)}), 1px)`,
+                  flex: `0 1 round(calc((100% - ${String(DIVIDER_WIDTH)}px) * ${String(size.main)} / ${String(size.main + size.side)}), 1px)`,
                   minWidth: min,
               }
             : { flex: "1 1 0px", minWidth: min };
-    }
-    return size.pane === pane
-        ? { flex: `0 0 ${String(size.px)}px`, minWidth: min }
+    return pane === "side"
+        ? { flex: `0 1 ${String(size.side)}px`, minWidth: min }
         : { flex: "1 1 0px", minWidth: min };
 }
 
-/** What the readout on a dragged divider says: the ratio, or the held width. */
+/** What the readout on a dragged divider says: the ratio, or the side's held width. */
 function sizeText(size: TaskLayoutSplitSize): string {
-    return size.kind === "snap" ? size.ratio : `${String(size.px)} px`;
+    return size.kind === "ratio"
+        ? `${String(size.main)}:${String(size.side)}`
+        : `${String(size.side)} px`;
 }
 
 /**
@@ -151,16 +170,21 @@ function sizeText(size: TaskLayoutSplitSize): string {
  * the pane's, passed in whole; the layout only decides where each pane stands
  * and how wide it is.
  *
- * The divider follows the pointer and is taken to the nearest of five snap
- * points when it comes within 12px of one: main to side at 1:3, 1:2, 1:1, 2:1,
- * and 3:1. Let go there, the split is that ratio and follows the window. Let
- * go anywhere else, the narrower pane is held at the width it was given. While
- * it is held the snap points are marked along the top edge and the divider
- * says what it would settle on. Neither pane goes below `paneMinWidth`, and a
- * snap point one of them could not afford is not offered.
+ * The divider follows the pointer and is taken to the nearest of three snap
+ * points when it comes within 12px of one: main to side at 1:2, 1:1, and 2:1.
+ * Let go there, the split is that ratio and follows the window. Let go
+ * anywhere else, the side pane is held at the width it was given and main
+ * takes the rest, so resizing the window resizes main. While the divider is
+ * held the snap points are marked along the top edge and the divider says
+ * what it would settle on. Neither pane goes below `paneMinWidth`, and a snap
+ * point one of them could not afford is not offered.
  *
- * A floated chat and the drop targets are painted over the main pane, never
- * laid out beside it: floating a chat, arming a drop, and showing the snap
+ * The side pane can be folded away. Its show and hide control belongs to the
+ * side pane: it stands at the leading end of that pane's top band while the
+ * pane is open, and at the layout's trailing top corner while it is folded.
+ *
+ * A floated chat and the drop targets are painted over the panes, never laid
+ * out beside them: floating a chat, arming a drop, and showing the snap
  * guides move nothing under them.
  */
 export function TaskLayout(props: TaskLayoutProps) {
@@ -171,9 +195,12 @@ export function TaskLayout(props: TaskLayoutProps) {
         "dropTargets",
         "floating",
         "main",
+        "onSideCollapsedChange",
         "onSizeChange",
         "paneMinWidth",
         "side",
+        "sideCollapsed",
+        "sideToggleShortcut",
         "size",
         "style",
     ]);
@@ -185,7 +212,8 @@ export function TaskLayout(props: TaskLayoutProps) {
     const [dragTotal, setDragTotal] = useState<number>();
     const min = local.paneMinWidth ?? PANE_MIN_WIDTH;
     const split = local.side !== undefined && local.side !== null;
-    const settled = local.size ?? DEFAULT_SIZE;
+    const collapsed = split && local.sideCollapsed === true;
+    const settled = local.size ?? TASK_LAYOUT_DEFAULT_SIZE;
     const size = dragSize ?? local.dividerPreview ?? settled;
     const dragging = dragSize !== undefined || local.dividerPreview !== undefined;
     const dragEnd = () => {
@@ -205,10 +233,24 @@ export function TaskLayout(props: TaskLayoutProps) {
     };
     const snapAffordable = (snap: (typeof SNAPS)[number]) => {
         if (dragTotal === undefined) return true;
-        const at = (dragTotal * snap.main) / (snap.main + snap.side);
-        const floor = Math.min(min, dragTotal / 2);
-        return at >= floor && dragTotal - at >= floor;
+        const at = ratioMainWidth(snap.main, snap.side, dragTotal);
+        const floor = Math.min(min, (dragTotal - DIVIDER_WIDTH) / 2);
+        return at >= floor && dragTotal - DIVIDER_WIDTH - at >= floor;
     };
+    const zone = (target: TaskLayoutDropTarget | undefined, children: ReactNode): ReactNode =>
+        target ? (
+            <TransferZone
+                icon={target.icon ?? "panel-expand"}
+                id={target.id}
+                label={target.label}
+                state={target.state}
+            >
+                {children}
+            </TransferZone>
+        ) : (
+            children
+        );
+    const toggleLabel = collapsed ? "Show side pane" : "Hide side pane";
     return (
         <div
             {...rest}
@@ -216,6 +258,8 @@ export function TaskLayout(props: TaskLayoutProps) {
             data-dragging={dragging ? "" : undefined}
             data-happy-desktop-ui="task-layout"
             data-kind={split ? "split" : local.floating ? "overlay" : "single"}
+            data-side-collapsed={collapsed ? "" : undefined}
+            data-side-toggle={split && local.onSideCollapsedChange ? "" : undefined}
             ref={root}
             style={local.style}
         >
@@ -223,21 +267,21 @@ export function TaskLayout(props: TaskLayoutProps) {
                 className="happy-task-layout__pane"
                 data-happy-desktop-ui="task-layout-main"
                 data-pane="main"
-                style={split ? paneStyle(size, "main", min) : undefined}
+                style={split && !collapsed ? paneStyle(size, "main", min) : undefined}
             >
-                {local.main}
-                {local.dropTargets?.side ? (
+                {zone(local.dropTargets?.main, local.main)}
+                {local.dropTargets?.split ? (
                     <div
                         className="happy-task-layout__drop"
-                        data-happy-desktop-ui="task-layout-drop-side"
-                        data-target="side"
+                        data-happy-desktop-ui="task-layout-drop-split"
+                        data-target="split"
                     >
                         <TransferZone
-                            icon={local.dropTargets.side.icon ?? "panel-expand"}
-                            id={local.dropTargets.side.id}
-                            label={local.dropTargets.side.label}
+                            icon={local.dropTargets.split.icon ?? "panel-expand"}
+                            id={local.dropTargets.split.id}
+                            label={local.dropTargets.split.label}
                             placement="overlay"
-                            state={local.dropTargets.side.state}
+                            state={local.dropTargets.split.state}
                         />
                     </div>
                 ) : null}
@@ -245,6 +289,7 @@ export function TaskLayout(props: TaskLayoutProps) {
                     <div
                         className="happy-task-layout__drop"
                         data-happy-desktop-ui="task-layout-drop-floating"
+                        data-split-target={local.dropTargets.split ? "" : undefined}
                         data-target="floating"
                     >
                         <TransferZone
@@ -265,14 +310,14 @@ export function TaskLayout(props: TaskLayoutProps) {
                     </div>
                 ) : null}
             </div>
-            {split ? (
+            {split && !collapsed ? (
                 <div
                     aria-label={local.dividerLabel ?? "Resize panes"}
                     aria-orientation="vertical"
                     aria-valuetext={sizeText(size)}
                     className="happy-task-layout__divider"
                     data-happy-desktop-ui="task-layout-divider"
-                    data-snapped={dragging && size.kind === "snap" ? "" : undefined}
+                    data-snapped={dragging && size.kind === "ratio" ? "" : undefined}
                     onKeyDown={(event) => {
                         if (event.key === "ArrowLeft") keyboardResize(-KEYBOARD_STEP);
                         else if (event.key === "ArrowRight") keyboardResize(KEYBOARD_STEP);
@@ -287,6 +332,8 @@ export function TaskLayout(props: TaskLayoutProps) {
                         const bounds = root.current?.getBoundingClientRect();
                         if (event.button !== 0 || !bounds) return;
                         event.preventDefault();
+                        // Holding the pointer keeps the resize cursor wherever
+                        // it goes, and keeps a page under it from taking it.
                         event.currentTarget.setPointerCapture(event.pointerId);
                         const at = taskLayoutSizeAt(event.clientX - bounds.left, bounds.width, min);
                         drag.current = { total: bounds.width, left: bounds.left, size: at };
@@ -324,14 +371,47 @@ export function TaskLayout(props: TaskLayoutProps) {
             {split ? (
                 <div
                     className="happy-task-layout__pane"
+                    data-collapsed={collapsed ? "" : undefined}
                     data-happy-desktop-ui="task-layout-side"
                     data-pane="side"
-                    style={paneStyle(size, "side", min)}
+                    style={collapsed ? undefined : paneStyle(size, "side", min)}
                 >
-                    {local.side}
+                    {/* Kept mounted while folded away, and out of the row. */}
+                    <div
+                        className="happy-task-layout__pane-content"
+                        data-happy-desktop-ui="task-layout-side-content"
+                    >
+                        {zone(local.dropTargets?.side, local.side)}
+                    </div>
+                    {/* One node in one place in the tree whether the pane is
+                        open or folded, so pressing it keeps focus on it. */}
+                    {local.onSideCollapsedChange ? (
+                        <div
+                            className="happy-task-layout__toggle"
+                            data-happy-desktop-ui="task-layout-side-toggle"
+                        >
+                            <Tooltip
+                                align={collapsed ? "end" : "start"}
+                                label={toggleLabel}
+                                placement="bottom"
+                                shortcut={local.sideToggleShortcut}
+                            >
+                                <Button
+                                    aria-keyshortcuts={local.sideToggleShortcut?.aria}
+                                    aria-label={toggleLabel}
+                                    aria-pressed={!collapsed}
+                                    icon={collapsed ? "panel-expand" : "panel-collapse"}
+                                    iconOnly
+                                    onClick={() => local.onSideCollapsedChange?.(!collapsed)}
+                                    size="small"
+                                    variant="ghost"
+                                />
+                            </Tooltip>
+                        </div>
+                    ) : null}
                 </div>
             ) : null}
-            {split && dragging ? (
+            {split && !collapsed && dragging ? (
                 <div
                     aria-hidden="true"
                     className="happy-task-layout__guides"
@@ -341,15 +421,21 @@ export function TaskLayout(props: TaskLayoutProps) {
                         <span
                             className="happy-task-layout__guide"
                             data-active={
-                                size.kind === "snap" && size.ratio === snap.ratio ? "" : undefined
+                                size.kind === "ratio" &&
+                                size.main === snap.main &&
+                                size.side === snap.side
+                                    ? ""
+                                    : undefined
                             }
                             data-happy-desktop-ui="task-layout-guide"
-                            key={snap.ratio}
+                            key={`${String(snap.main)}:${String(snap.side)}`}
                             style={{
-                                left: `${String((100 * snap.main) / (snap.main + snap.side))}%`,
+                                left: `round(calc((100% - ${String(DIVIDER_WIDTH)}px) * ${String(snap.main)} / ${String(snap.main + snap.side)}), 1px)`,
                             }}
                         >
-                            <span className="happy-task-layout__guide-label">{snap.ratio}</span>
+                            <span className="happy-task-layout__guide-label">
+                                {`${String(snap.main)}:${String(snap.side)}`}
+                            </span>
                             <span className="happy-task-layout__guide-tick" />
                         </span>
                     ))}

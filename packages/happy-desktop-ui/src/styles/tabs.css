@@ -354,7 +354,8 @@
 /* Where something carried from elsewhere would be inserted: a rule over the
    gap beside a tab. It is painted over the strip, an overlay on the tab's
    edge, so marking a slot moves no tab. */
-.happy-tabs__tab[data-insert]::before {
+.happy-tabs__tab[data-insert]::before,
+.happy-tabs__tab[data-insert-drag]::before {
     position: absolute;
     top: 8px;
     bottom: 8px;
@@ -364,11 +365,13 @@
     content: "";
 }
 
-.happy-tabs__tab[data-insert="before"]::before {
+.happy-tabs__tab[data-insert="before"]::before,
+.happy-tabs__tab[data-insert-drag="before"]::before {
     left: -1px;
 }
 
-.happy-tabs__tab[data-insert="after"]::before {
+.happy-tabs__tab[data-insert="after"]::before,
+.happy-tabs__tab[data-insert-drag="after"]::before {
     right: -1px;
 }
 
