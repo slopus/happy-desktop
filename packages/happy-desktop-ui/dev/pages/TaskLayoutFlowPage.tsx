@@ -2,9 +2,14 @@ import { useState, type ReactNode } from "react";
 import { agentAuthor, happyAgentOwnerAuthor, type ConversationEntry } from "happy-desktop-state";
 import { AppShell } from "../../src/AppShell";
 import { BrowserPanel } from "../../src/BrowserPanel";
-import { ConversationDock } from "../../src/ConversationDock";
+import { ComposerModelControl } from "../../src/ComposerModelControl";
+import { ContextMeter } from "../../src/ContextMeter";
+import { ComposerFooterBar, ConversationDock } from "../../src/ConversationDock";
+import { ConversationChatCard } from "../../src/ConversationChatCard";
 import { ConversationView } from "../../src/ConversationView";
-import { FloatingChat } from "../../src/FloatingChat";
+import { HappyAgentSessionControls } from "../../src/HappyAgentSessionControls";
+import { happyAgentComposerModelControlProps } from "../../src/happyAgentComposerModelControl";
+import { renderMessageMarkdown } from "../../src/MessageMarkdown";
 import { HappyAgentArtifactHtmlFrame } from "../../src/pages/artifacts/HappyAgentArtifactHtmlFrame";
 import { HappyAgentDocumentSurfacePage } from "../../src/pages/surfaces/HappyAgentDocumentSurfacePage";
 import { Avatar } from "../../src/Avatar";
@@ -26,6 +31,7 @@ import {
 import type { TabTransferTarget, TransferZoneState } from "../../src/tabTransfer";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import { useDocumentAlone } from "./documentFixtures";
+import { happyAgentMenus } from "./happyAgentChatFixtures";
 import {
     CHAT_ENTRIES,
     COMPOSER,
@@ -44,6 +50,10 @@ export const componentNumber = "P-066";
 
 const WINDOW = { width: 1440, height: 900 } as const;
 const noop = () => undefined;
+/** The chat's last answer, which the folded card says. */
+const CHAT_REPLY = renderMessageMarkdown(
+    "Added under Risks: the Windows installer still needs code signing, which takes about five business days. There is a checkpoint for it on January 14, so a slip shows up before the preview does.",
+);
 
 /* The things this task's tabs point at. */
 const CHAT: TabItem = { id: "chat", label: "Plan the 2.0 launch", icon: "chat" };
@@ -477,47 +487,44 @@ function Overlay(props: { readonly scope: string; readonly expanded: boolean }) 
             onAdd={noop}
             onSideCollapsedChange={noop}
             floating={
-                <FloatingChat
-                    composer={
+                <ConversationChatCard
+                    dock={
                         <ConversationDock
                             composer={{ ...COMPOSER, scopeId: chatId }}
                             composerControls={
-                                <PaneControls
-                                    controls={[
-                                        expanded
-                                            ? {
-                                                  id: "fold",
-                                                  icon: "chevron-down",
-                                                  label: "Hide messages",
-                                              }
-                                            : {
-                                                  id: "fold",
-                                                  icon: "chevron-up",
-                                                  label: "Show messages",
-                                              },
-                                        {
-                                            id: "move",
-                                            icon: "panel-expand",
-                                            label: "Open chat to the side",
-                                        },
-                                    ]}
-                                    label="Plan the 2.0 launch chat"
-                                    onControl={(id) => {
-                                        if (id === "fold") setExpanded(!expanded);
-                                    }}
-                                    tooltipPlacement="top"
+                                <ComposerModelControl
+                                    {...happyAgentComposerModelControlProps(happyAgentMenus, {
+                                        onEffortChange: noop,
+                                        onModelChange: noop,
+                                    })}
+                                />
+                            }
+                            composerFooterControl={
+                                <ComposerFooterBar
+                                    leading={
+                                        <HappyAgentSessionControls
+                                            fields={["permission", "tier"]}
+                                            menuPlacement="above"
+                                            variant="ghost"
+                                            menus={happyAgentMenus}
+                                            onEffortChange={noop}
+                                            onModelChange={noop}
+                                            onPermissionModeChange={noop}
+                                            onServiceTierChange={noop}
+                                        />
+                                    }
+                                    trailing={
+                                        <ContextMeter totalTokens={200_000} usedTokens={16_000} />
+                                    }
                                 />
                             }
                             composerPlaceholder="Message Happy…"
                             onComposerSend={noop}
                             onComposerValueChange={noop}
-                            placement="floating"
                             running={false}
                         />
                     }
-                    expanded={expanded}
-                    label="Chat with Happy"
-                    transcript={
+                    history={
                         <ConversationView
                             agentAuthor={agentAuthor}
                             conversationId={chatId}
@@ -535,6 +542,10 @@ function Overlay(props: { readonly scope: string; readonly expanded: boolean }) 
                             viewerId={happyAgentOwnerAuthor.id}
                         />
                     }
+                    label="Chat with Happy"
+                    onOpenChange={setExpanded}
+                    open={expanded}
+                    reply={CHAT_REPLY}
                 />
             }
             main={<Pane pane="main" scope={props.scope} split={false} tabs={[PLAN]} />}
