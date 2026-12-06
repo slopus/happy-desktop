@@ -155,9 +155,12 @@ export function taskLayoutRead(value: unknown): TaskLayout | null | undefined {
     return undefined;
 }
 
-/** The layout of a task as the server stated it; see `taskLayoutRead`. */
-export function taskLayoutOf(task: object): TaskLayout | null | undefined {
-    return taskLayoutRead((task as { readonly layout?: unknown }).layout);
+/**
+ * The layout of a task, or of a subtask's agent, as the server stated it; see
+ * `taskLayoutRead`.
+ */
+export function taskLayoutOf(owner: object): TaskLayout | null | undefined {
+    return taskLayoutRead((owner as { readonly layout?: unknown }).layout);
 }
 
 function tabSame(left: TaskLayoutTab, right: TaskLayoutTab): boolean {

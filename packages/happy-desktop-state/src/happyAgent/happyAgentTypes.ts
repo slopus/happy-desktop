@@ -220,7 +220,23 @@ export interface HappyAgentBotSubtask {
     readonly scope?: HappyAgentAgentScope;
     readonly conversation: ConversationSummary;
     readonly subtasks: readonly HappyAgentBotSubtask[];
+    /**
+     * What its own chat shows beyond itself, shared by everyone on it, as a
+     * task's `layout` is; `null` is the plain chat. Absent where subtasks keep
+     * no layout, which is every Happy Agent but Happy Cloud.
+     */
+    readonly layout?: HappyAgentTaskLayout | null;
 }
+
+/**
+ * The conversation whose own shared layout the open chat draws: a task's own
+ * chat draws the task's, and a subtask's chat, opened on its own, the
+ * subtask's. Its agent is the one whose chat always stays in that layout, and
+ * its `layout` is never absent here.
+ */
+export type HappyAgentLayoutOwner =
+    | { readonly kind: "task"; readonly task: HappyAgentTask }
+    | { readonly kind: "subtask"; readonly subtask: HappyAgentBotSubtask };
 
 /** The one application collection containing a visible primary chat. */
 export type HappyAgentSessionScope =
