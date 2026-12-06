@@ -386,6 +386,12 @@ export function happyAgentTaskLayoutTabClose(
  * Moves a tab to `to`, at `index` among that pane's tabs or after the last,
  * and brings it to the front there. Moving to the side of a layout without
  * one opens the side pane with it. Moving within a pane reorders it.
+ *
+ * A side pane's one tab, not a chat, moved to main as a whole (no `index`)
+ * while main holds only the task's own chat becomes main, with that chat
+ * floating over it, as the server's `open_task_tab` does: the document takes
+ * the room and the chat stays at hand. Dropped into main's strip at a slot,
+ * it is a tab among tabs.
  */
 export function happyAgentTaskLayoutTabMove(
     stored: HappyAgentTaskLayout | null,
@@ -424,6 +430,21 @@ export function happyAgentTaskLayoutTabMove(
             sideCollapsed: false,
         });
     }
+    const mainOnly = layout.main.tabs.length === 1 ? layout.main.tabs[0] : undefined;
+    if (
+        to === "main" &&
+        from === "side" &&
+        index === undefined &&
+        layout.side.tabs.length === 1 &&
+        tab.kind !== "chat" &&
+        mainOnly?.kind === "chat" &&
+        mainOnly.agentId === ownAgentId
+    )
+        return layoutMake(ownAgentId, {
+            kind: "overlay",
+            main: { tabs: [tab], active: tab.id },
+            agentId: ownAgentId,
+        });
     const main =
         to === "main" ? insert(layout.main) : from === "main" ? remove(layout.main) : layout.main;
     const side =
