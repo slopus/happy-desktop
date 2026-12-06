@@ -406,17 +406,9 @@ function EmojiVerification(
             role="group"
             tabIndex={-1}
         >
-            {compact ? null : (
-                <h3 className="happy-mobile-pairing__title" id={titleId}>
-                    Do the emoji match?
-                </h3>
-            )}
             {pairing.device ? <DeviceClaim device={pairing.device} /> : null}
             {/* The question comes first, so the emoji read as its answer. */}
-            <p
-                className="happy-mobile-direct-pairing__instruction"
-                id={compact ? titleId : undefined}
-            >
+            <p className="happy-mobile-direct-pairing__instruction" id={titleId}>
                 Does your phone show the same four emoji, in this order?
             </p>
             {pairing.emoji ? (
