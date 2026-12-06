@@ -43,6 +43,7 @@ import {
     happyAgentClusterSecretOwnerText,
     type HappyAgentClusterSecretRow,
 } from "./HappyAgentClusterSecretSettings";
+import { HappyAgentPolicySection } from "./HappyAgentPolicyNotices";
 
 const OWNER_TEXT: Record<HappyAgentClusterSecretOwner, string> = { team: "Server", me: "Only me" };
 const OWNER_HINT: Record<HappyAgentClusterSecretOwner, string> = {
@@ -1104,6 +1105,12 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                             </Box>
                         ))}
                     </Box>
+                    {secret.policy ? (
+                        <HappyAgentPolicySection
+                            names={secret.policy.names}
+                            policies={secret.policy.policies}
+                        />
+                    ) : null}
                     {manage ? (
                         <>
                             <TextField

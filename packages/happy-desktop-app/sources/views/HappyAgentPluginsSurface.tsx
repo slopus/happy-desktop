@@ -3,8 +3,31 @@ import {
     HappyAgentPluginFieldsError,
     type HappyAgentGenUiActionResultsStore,
     type HappyAgentPluginsStore,
+    type HappyAgentPoliciesSnapshot,
 } from "happy-desktop-state";
-import { HappyAgentPluginPage, HappyAgentPluginsPage } from "happy-desktop-ui";
+import {
+    HappyAgentPluginPage,
+    HappyAgentPluginsPage,
+    type HappyAgentPolicyNotice,
+} from "happy-desktop-ui";
+import { appPolicyNotice } from "./appPolicyNotice";
+
+/** What the policies covering each installation decided, by installation ID. */
+function installationPolicies(
+    installations: readonly {
+        readonly id: string;
+        readonly policy?: Parameters<typeof appPolicyNotice>[3];
+    }[],
+    policies: HappyAgentPoliciesSnapshot | undefined,
+): ReadonlyMap<string, HappyAgentPolicyNotice> {
+    const notices = new Map<string, HappyAgentPolicyNotice>();
+    if (!policies) return notices;
+    for (const installation of installations) {
+        const notice = appPolicyNotice(policies, "plugin", installation.id, installation.policy);
+        if (notice) notices.set(installation.id, notice);
+    }
+    return notices;
+}
 
 /** One machine's plugins: the catalog, or one plugin when `pluginId` names it. */
 export function HappyAgentPluginsSurface(props: {
@@ -18,6 +41,8 @@ export function HappyAgentPluginsSurface(props: {
     onExternalLinkOpen(url: string): void;
     /** Drawn inside Settings, which supplies the header and the scrolling. */
     readonly embedded?: boolean;
+    /** The server's policies, for the ones covering each installation. */
+    readonly policies?: HappyAgentPoliciesSnapshot;
 }) {
     const store = props.store;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -56,6 +81,7 @@ export function HappyAgentPluginsSurface(props: {
             onInstall={store.pluginInstall}
             onRemove={store.installationRemove}
             pluginId={pluginId}
+            policies={installationPolicies(snapshot.installations, props.policies)}
             {...(reports
                 ? {
                       ref: (element: HTMLDivElement | null) => {

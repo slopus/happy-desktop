@@ -1374,6 +1374,50 @@ export {
     type HappyAgentTeamsSettingsProps,
 } from "./pages/settings/HappyAgentTeamsSettings";
 export {
+    HappyAgentPoliciesSettings,
+    type HappyAgentPoliciesSettingsProps,
+    type HappyAgentPolicyDialog,
+    type HappyAgentPolicyFilter,
+    type HappyAgentPolicyRow,
+} from "./pages/settings/HappyAgentPoliciesSettings";
+export {
+    HappyAgentPolicyDeleteDialog,
+    HappyAgentPolicyEditorDialog,
+    type HappyAgentPolicyDeleteDialogProps,
+    type HappyAgentPolicyEditorDialogProps,
+} from "./pages/settings/HappyAgentPolicyDialogs";
+export {
+    happyAgentPolicyActionText,
+    happyAgentPolicyActionViews,
+    HappyAgentPolicyBadge,
+    HappyAgentPolicyCard,
+    HappyAgentPolicySection,
+    HappyAgentPolicyTags,
+    type HappyAgentPolicyActionView,
+    type HappyAgentPolicyBadgeProps,
+    type HappyAgentPolicyNotice,
+    type HappyAgentPolicySectionProps,
+} from "./pages/settings/HappyAgentPolicyNotices";
+export {
+    happyAgentPolicyDraftCreate,
+    happyAgentPolicyDraftOf,
+    happyAgentPolicyDraftBody,
+    happyAgentPolicyDraftRefusal,
+    happyAgentPolicyDraftTargets,
+    happyAgentPolicyPatterns,
+    happyAgentPolicyRuleEmpty,
+    happyAgentPolicyRulesJson,
+    happyAgentPolicyRulesParse,
+    happyAgentPolicySummary,
+    happyAgentPolicyTargetsText,
+    HAPPY_AGENT_POLICY_FORMAT_TEXT,
+    HAPPY_AGENT_POLICY_KIND_OPTIONS,
+    HAPPY_AGENT_POLICY_KIND_TEXT,
+    HAPPY_AGENT_POLICY_MODE_TEXT,
+    type HappyAgentPolicyDraft,
+    type HappyAgentPolicyDraftRule,
+} from "./pages/settings/happyAgentPolicyDraft";
+export {
     HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE,
     HappyAgentRepositoriesSettings,
     HappyAgentRepositoryAddDialog,

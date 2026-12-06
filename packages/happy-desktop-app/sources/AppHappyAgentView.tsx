@@ -971,6 +971,12 @@ export interface AppHappyAgentSession {
     /** Happy Cloud's typed secret catalog; undefined on a Happy Agent daemon. */
     readonly clusterSecrets?: () => HappyAgentClusterSecretsStore | undefined;
     /**
+     * Happy Cloud's access policies, as Settings › Policies reads and writes
+     * them and as every page that marks what a policy decided reads them;
+     * undefined on a Happy Agent daemon.
+     */
+    readonly policies?: () => import("happy-desktop-state").HappyAgentPoliciesStore | undefined;
+    /**
      * What this Happy Agent's agents and people have published. A Happy Agent
      * that keeps none reports so through its catalog, and every surface that
      * would show artifacts stays away.
