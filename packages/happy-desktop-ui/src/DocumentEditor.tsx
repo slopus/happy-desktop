@@ -22,6 +22,8 @@ import type * as Y from "yjs";
 import type { ToneName } from "./Avatar";
 import {
     DocumentFormattingToolbar,
+    DocumentLinkOpenContext,
+    documentLinkOpenDefault,
     DocumentLinkToolbar,
     DocumentSideMenu,
     DocumentSlashMenu,
@@ -80,6 +82,11 @@ export interface DocumentEditorProps {
      * until it is up.
      */
     onPointerPress?: (pressed: boolean) => void;
+    /**
+     * Follows a link the reader opens, from the text or its link bar: the
+     * host's own link handling. Absent, a link opens in a new browsing context.
+     */
+    onLinkOpen?: (url: string) => void;
     editable?: boolean;
     /**
      * Whether the editor is the window's place to type: a character typed
@@ -152,6 +159,7 @@ const PLACEHOLDERS = {
  * style, with the house icon fonts.
  */
 export function DocumentEditor(props: DocumentEditorProps) {
+    const linkOpen = props.onLinkOpen ?? documentLinkOpenDefault;
     // Identity contract: the Awareness instance and editor must be recreated
     // exactly when the underlying Y.Doc changes, never on ordinary re-renders,
     // or carets and undo history would reset while typing.
@@ -160,6 +168,9 @@ export function DocumentEditor(props: DocumentEditorProps) {
         {
             animations: false,
             placeholders: PLACEHOLDERS,
+            // A link in the text is followed by the click below, through the
+            // host's link handling, rather than by the editor's own window.
+            links: { onClick: () => false },
             collaboration: {
                 provider: { awareness },
                 fragment: props.ydoc.getXmlFragment(documentFragmentName),
@@ -264,9 +275,22 @@ export function DocumentEditor(props: DocumentEditorProps) {
     };
 
     return (
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a link in the text is followed by pointer; from the keyboard, its link bar's Open link follows it
         <div
             className="happy-document-editor"
             data-happy-desktop-ui="document-editor"
+            onClick={(event) => {
+                const link =
+                    event.target instanceof Element
+                        ? event.target.closest<HTMLAnchorElement>(
+                              '.bn-editor a[data-inline-content-type="link"]',
+                          )
+                        : null;
+                const href = link?.getAttribute("href");
+                if (event.button !== 0 || !href) return;
+                event.preventDefault();
+                linkOpen(href);
+            }}
             onPointerDownCapture={pointerPress}
         >
             <BlockNoteViewRaw
@@ -284,7 +308,9 @@ export function DocumentEditor(props: DocumentEditorProps) {
                 tableHandles={false}
             >
                 <FormattingToolbarController formattingToolbar={DocumentFormattingToolbar} />
-                <LinkToolbarController linkToolbar={DocumentLinkToolbar} />
+                <DocumentLinkOpenContext value={linkOpen}>
+                    <LinkToolbarController linkToolbar={DocumentLinkToolbar} />
+                </DocumentLinkOpenContext>
                 <SideMenuController sideMenu={DocumentSideMenu} />
                 <SuggestionMenuController
                     getItems={slashItems}
