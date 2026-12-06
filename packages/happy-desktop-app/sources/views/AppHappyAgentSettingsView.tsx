@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type {
     AppearanceStore,
+    DesktopNotificationsStore,
     HappyAgentAttentionStore,
     HappyAgentCompletionSound,
     HappyAgentChangeTiersSnapshot,
@@ -103,6 +104,7 @@ import {
     happyAgentSurfaceSupportStoreNone,
     keepAwakeStoreCreate,
     statusBarStoreNoop,
+    desktopNotificationsStoreNoop,
     titleShimmerStoreNoop,
 } from "happy-desktop-state";
 import {
@@ -587,6 +589,8 @@ export interface AppHappyAgentSettingsViewProps {
     /** When each connection chimes. Absent where the host plays no sound. */
     attention?: HappyAgentAttentionStore;
     statusBar?: StatusBarStore;
+    /** The Dock badge and subtask dot switches. Absent where the host keeps no such choice. */
+    notifications?: DesktopNotificationsStore;
     /** The window's sidebar, whose width the category column matches. */
     sidebarVisibility?: HappyAgentSidebarVisibilityStore;
     /** Every Happy Agent in this window, including the one whose catalog is read. */
@@ -681,6 +685,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         statusBarStore.subscribe,
         statusBarStore.get,
         statusBarStore.get,
+    );
+    const notificationsStore = props.notifications ?? desktopNotificationsStoreNoop;
+    const notifications = useSyncExternalStore(
+        notificationsStore.subscribe,
+        notificationsStore.get,
+        notificationsStore.get,
     );
     const directory = useSyncExternalStore(
         props.happyAgents.subscribe,
@@ -2094,6 +2104,19 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                   .completionSound,
                               onCompletionSoundChange: (sound: HappyAgentCompletionSound) =>
                                   attentionStore.completionSoundUpdate(host.id, sound),
+                          }
+                        : {})}
+                    {...(props.notifications
+                        ? {
+                              subtaskUnreadShown: notifications.subtaskUnreadShown,
+                              onSubtaskUnreadShownChange:
+                                  notificationsStore.subtaskUnreadShownUpdate,
+                          }
+                        : {})}
+                    {...(props.notifications && props.platform === "desktop"
+                        ? {
+                              dockBadgeShown: notifications.dockBadgeShown,
+                              onDockBadgeShownChange: notificationsStore.dockBadgeShownUpdate,
                           }
                         : {})}
                     onScrollbarVisibilityChange={(visibility) =>

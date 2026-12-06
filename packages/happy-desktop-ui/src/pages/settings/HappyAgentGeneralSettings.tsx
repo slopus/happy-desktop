@@ -88,6 +88,18 @@ export type HappyAgentGeneralSettingsProps = {
      */
     completionSound?: HappyAgentCompletionSound;
     onCompletionSoundChange?: (sound: HappyAgentCompletionSound) => void;
+    /**
+     * Whether the app icon counts the top-level conversations waiting for the
+     * reader. Absent where the host has no icon to mark, which offers no control.
+     */
+    dockBadgeShown?: boolean;
+    onDockBadgeShownChange?: (shown: boolean) => void;
+    /**
+     * Whether subtask rows in the sidebar wear their unread dots. Absent where
+     * the host keeps no such choice, which offers no control.
+     */
+    subtaskUnreadShown?: boolean;
+    onSubtaskUnreadShownChange?: (shown: boolean) => void;
     /** Whether this window sends product analytics events. Absent where the host sends none. */
     usageAnalyticsEnabled?: boolean;
     /** The host refused to keep the last analytics choice. */
@@ -345,25 +357,61 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                         : null}
                 </HappyAgentSettingsSection>
             ) : null}
-            {props.completionSound && props.onCompletionSoundChange ? (
-                <HappyAgentSettingsSection title="Sound">
-                    <FormRow
-                        control={
-                            <SegmentedControl
-                                aria-label="Completion sound"
-                                onChange={(value) =>
-                                    props.onCompletionSoundChange?.(
-                                        value as HappyAgentCompletionSound,
-                                    )
-                                }
-                                segments={completionSoundSegments}
-                                size="small"
-                                value={props.completionSound}
-                            />
-                        }
-                        description="Plays when a conversation finishes. Saved per connection."
-                        label="Completion sound"
-                    />
+            {(props.completionSound && props.onCompletionSoundChange) ||
+            props.onDockBadgeShownChange ||
+            props.onSubtaskUnreadShownChange ? (
+                <HappyAgentSettingsSection title="Notifications">
+                    {props.completionSound && props.onCompletionSoundChange ? (
+                        <FormRow
+                            control={
+                                <SegmentedControl
+                                    aria-label="Completion sound"
+                                    onChange={(value) =>
+                                        props.onCompletionSoundChange?.(
+                                            value as HappyAgentCompletionSound,
+                                        )
+                                    }
+                                    segments={completionSoundSegments}
+                                    size="small"
+                                    value={props.completionSound}
+                                />
+                            }
+                            description="Plays when a conversation finishes. Saved per connection."
+                            label="Completion sound"
+                        />
+                    ) : null}
+                    {props.onDockBadgeShownChange ? (
+                        <FormRow
+                            control={
+                                <Switch
+                                    aria-label="Unread badge"
+                                    checked={props.dockBadgeShown === true}
+                                    id="happy-agent-settings-dock-badge"
+                                    onChange={props.onDockBadgeShownChange}
+                                    size="small"
+                                />
+                            }
+                            description="Count your bots and joined tasks with unread replies on the app icon. Subtasks never count."
+                            htmlFor="happy-agent-settings-dock-badge"
+                            label="Unread badge"
+                        />
+                    ) : null}
+                    {props.onSubtaskUnreadShownChange ? (
+                        <FormRow
+                            control={
+                                <Switch
+                                    aria-label="Unread dots on subtasks"
+                                    checked={props.subtaskUnreadShown === true}
+                                    id="happy-agent-settings-subtask-unread"
+                                    onChange={props.onSubtaskUnreadShownChange}
+                                    size="small"
+                                />
+                            }
+                            description="Mark subtasks with unread replies in the sidebar. They never count toward the badge."
+                            htmlFor="happy-agent-settings-subtask-unread"
+                            label="Unread dots on subtasks"
+                        />
+                    ) : null}
                 </HappyAgentSettingsSection>
             ) : null}
             <HappyAgentSettingsSection title="Links">

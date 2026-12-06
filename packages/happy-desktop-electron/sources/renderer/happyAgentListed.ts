@@ -18,13 +18,13 @@ import type {
  * section — every session in its projects and their worktrees.
  *
  * It is the one answer to "is this on screen" for everything that speaks for
- * the window as a whole: the connection rail's spinner and dot, the Dock's
- * count, and the completion chime. A conversation the sidebar does not list is
- * silent in all of them, in both directions; a hidden bot and its subtasks, a
- * task the reader never joined and its subtasks, or a session in a hidden
- * project can neither raise those signals nor clear them. Its own unread state
- * stays exactly as the host keeps it, so listing it again brings it back as it
- * was.
+ * the window as a whole: the connection rail's spinner, and through
+ * `happyAgentNotifyingConversations` its dot, the Dock's count, and the
+ * completion chime. A conversation the sidebar does not list is silent in all
+ * of them, in both directions; a hidden bot and its subtasks, a task the reader
+ * never joined and its subtasks, or a session in a hidden project can neither
+ * raise those signals nor clear them. Its own unread state stays exactly as
+ * the host keeps it, so listing it again brings it back as it was.
  *
  * A folded row's children still count, as a folded project's worktrees always
  * have: folding tidies the list, it does not take work out of the window.
@@ -69,20 +69,23 @@ export function happyAgentListedConversations(
 
 /**
  * The one notification eligibility path used by the Dock, rail, and completion
- * chime: what is listed, less a muted bot's whole tree, which the sidebar keeps
- * on screen but draws quiet.
+ * chime: the top-level conversations that are listed, less a muted bot. Only
+ * the reader's own bots, the tasks they have joined, and their projects'
+ * sessions speak for the window; a subtask never does, at any depth, so its
+ * unread is left to its own row and the chat that opens it.
  */
 export function happyAgentNotifyingConversations(
     entry: HappyAgentDirectoryEntry,
     visibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
 ): readonly ConversationSummary[] {
-    const quietBots = entry.bots.filter(
-        (bot) => happyAgentBotAttention(attention, entry.id, bot.id) !== "normal",
-    );
     const quiet = new Set([
-        ...quietBots.map((bot) => bot.conversation.id),
-        ...happyAgentBotSubtasks(quietBots).map((task) => task.conversation.id),
+        ...entry.bots
+            .filter((bot) => happyAgentBotAttention(attention, entry.id, bot.id) !== "normal")
+            .map((bot) => bot.conversation.id),
+        ...happyAgentBotSubtasks([...entry.bots, ...entry.tasks]).map(
+            (task) => task.conversation.id,
+        ),
     ]);
     return happyAgentListedConversations(entry, visibility, attention).filter(
         (conversation) => !quiet.has(conversation.id),
@@ -90,9 +93,9 @@ export function happyAgentNotifyingConversations(
 }
 
 /**
- * Whether one session belongs to this window's notification set right now. The
- * chime asks only about top-level sessions, since a delegated run never reports
- * a finish to it, so a listed subtask still finishes silently.
+ * Whether one session belongs to this window's notification set right now. A
+ * subtask is never in it, so a listed subtask finishes silently whatever
+ * reports its finish.
  */
 export function happyAgentDirectoryNotifies(
     snapshot: HappyAgentDirectorySnapshot,

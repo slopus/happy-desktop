@@ -38,6 +38,7 @@ import type {
     UsageAnalyticsStore,
     KeepAwakeStore,
     StatusBarStore,
+    DesktopNotificationsStore,
     HappyAgentFileTabKind,
     HappyAgentNavigationOrderStore,
     HappyAgentSidebarCollapseStore,
@@ -194,6 +195,8 @@ export interface HappyAgentRouterContext {
     readonly keepAwake?: KeepAwakeStore;
     /** Which optional controls the sidebar's status bar shows. */
     readonly statusBar?: StatusBarStore;
+    /** The window's Dock badge and subtask dot switches. */
+    readonly notifications?: DesktopNotificationsStore;
     /** Window-local preference for animated activity titles. */
     readonly titleShimmer?: TitleShimmerStore;
     /**
@@ -940,6 +943,7 @@ function HappyAgentWorkspaceLayout() {
             {...(context.gptLive ? { gptLive: context.gptLive } : {})}
             {...(context.keepAwake ? { keepAwake: context.keepAwake } : {})}
             {...(context.statusBar ? { statusBar: context.statusBar } : {})}
+            {...(context.notifications ? { notifications: context.notifications } : {})}
             {...(context.titleShimmer ? { titleShimmer: context.titleShimmer } : {})}
             {...(context.commandPalette ? { commandPalette: context.commandPalette } : {})}
             {...(context.navigationOrder ? { navigationOrder: context.navigationOrder } : {})}
@@ -1194,6 +1198,7 @@ function HappyAgentSettingsRoute() {
             {...(context.gptLive ? { gptLive: context.gptLive } : {})}
             {...(context.keepAwake ? { keepAwake: context.keepAwake } : {})}
             {...(context.statusBar ? { statusBar: context.statusBar } : {})}
+            {...(context.notifications ? { notifications: context.notifications } : {})}
             {...(context.attention ? { attention: context.attention } : {})}
             onCategorySelect={(section) => {
                 // Switching category takes the place of the one open, and of

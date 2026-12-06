@@ -192,6 +192,7 @@ import type {
     KeepAwakeMode,
     KeepAwakeStore,
     StatusBarStore,
+    DesktopNotificationsStore,
 } from "happy-desktop-state";
 import {
     HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL,
@@ -236,6 +237,7 @@ import {
     happyAgentSettingsStoreCreate,
     keepAwakeStoreCreate,
     statusBarStoreNoop,
+    desktopNotificationsStoreNoop,
     titleShimmerStoreNoop,
     type HappyAgentConversationSource,
     type HappyAgentSurface,
@@ -1030,6 +1032,8 @@ export interface AppHappyAgentViewProps {
     appearance: AppearanceStore;
     /** Which optional controls the status bar shows; the defaults when absent. */
     statusBar?: StatusBarStore;
+    /** Whether subtask rows wear their unread dots; off when absent. */
+    notifications?: DesktopNotificationsStore;
     /**
      * The window's own preferences, read here for where a clicked link goes
      * and for the palette's settings rows. A host that keeps none supplies
@@ -1446,10 +1450,16 @@ function taskSidebarItem(
     };
 }
 
+/**
+ * A root's subtasks as rows nested under it. A subtask wears its unread dot
+ * only while the reader has asked for subtask dots in Settings; otherwise its
+ * news waits in the chat, and only top-level rows are marked.
+ */
 function botSubtaskSidebarItems(
     tasks: readonly HappyAgentBotSubtask[],
     projects: readonly HappyAgentProjectGroup[],
     titleShimmerEnabled: boolean,
+    unreadShown: boolean,
     depth = 1,
     /** What the server said about repositories, so a subtask scoped to one wears its photo. */
     repositories?: TaskRepositories,
@@ -1493,7 +1503,7 @@ function botSubtaskSidebarItems(
                     : {}),
                 ...(worktree ? sidebarLifecycle(worktree.lifecycle) : {}),
                 ...sidebarActivity(task.conversation.activity),
-                ...sidebarUnread([task.conversation]),
+                ...(unreadShown ? sidebarUnread([task.conversation]) : {}),
                 ...((worktree?.addedLines ?? 0) > 0 || (worktree?.deletedLines ?? 0) > 0
                     ? {
                           changeStats: {
@@ -1509,6 +1519,7 @@ function botSubtaskSidebarItems(
                 task.subtasks,
                 projects,
                 titleShimmerEnabled,
+                unreadShown,
                 depth + 1,
                 repositories,
                 taskListed,
@@ -2899,6 +2910,7 @@ function happyAgentSections(
     titleShimmerEnabled: boolean,
     projectsVisibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
+    subtaskUnreadShown: boolean,
     folded?: ReadonlySet<string>,
 ): SidebarSection[] {
     return directory.happyAgents.flatMap((happyAgent) => {
@@ -2917,18 +2929,19 @@ function happyAgentSections(
                           titleShimmerEnabled,
                           projectsVisibility,
                           attention,
+                          subtaskUnreadShown,
                       ),
                   ]
                 : []),
             // The reader's pin groups stand between the bots and Recent, and
             // only while there is a group: an empty list draws nothing.
             ...((happyAgent.taskPins?.groups.length ?? 0) > 0
-                ? [happyAgentPinsSection(happyAgent, titleShimmerEnabled)]
+                ? [happyAgentPinsSection(happyAgent, titleShimmerEnabled, subtaskUnreadShown)]
                 : []),
             // A Happy Agent from before tasks has no task list to show, so it
             // offers no heading that could only ever stand empty.
             ...(happyAgentTasksSupported(happyAgent)
-                ? [happyAgentTasksSection(happyAgent, titleShimmerEnabled)]
+                ? [happyAgentTasksSection(happyAgent, titleShimmerEnabled, subtaskUnreadShown)]
                 : []),
             // The reader's own choice in settings for this connection: the
             // section goes entirely, heading and all, rather than folding. A Happy
@@ -2951,6 +2964,7 @@ function happyAgentBotsSection(
     titleShimmerEnabled: boolean,
     projectsVisibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
+    subtaskUnreadShown: boolean,
 ): SidebarSection {
     return {
         id: happyAgentBotsSectionId(happyAgent.id),
@@ -2972,6 +2986,7 @@ function happyAgentBotsSection(
                         bot.subtasks,
                         happyAgent.projects,
                         titleShimmerEnabled,
+                        subtaskUnreadShown,
                         1,
                         happyAgent.taskRepositories,
                     ).map((item) => ({
@@ -3020,6 +3035,7 @@ function taskSidebarItems(
     happyAgent: AppHappyAgentEntry,
     task: HappyAgentTask,
     titleShimmerEnabled: boolean,
+    subtaskUnreadShown: boolean,
 ): SidebarItem[] {
     return [
         taskSidebarItem(
@@ -3032,6 +3048,7 @@ function taskSidebarItems(
             task.subtasks,
             happyAgent.projects,
             titleShimmerEnabled,
+            subtaskUnreadShown,
             1,
             happyAgent.taskRepositories,
             happyAgent.taskRepositories?.tasks.get(task.id),
@@ -3048,6 +3065,7 @@ function taskSidebarItems(
 function happyAgentPinsSection(
     happyAgent: AppHappyAgentEntry,
     titleShimmerEnabled: boolean,
+    subtaskUnreadShown: boolean,
 ): SidebarSection {
     const tasks = happyAgentSidebarTree(happyAgent).tasks;
     return {
@@ -3060,7 +3078,12 @@ function happyAgentPinsSection(
                     const task = tasks.find((entry) => entry.id === taskId);
                     return task === undefined
                         ? []
-                        : taskSidebarItems(happyAgent, task, titleShimmerEnabled);
+                        : taskSidebarItems(
+                              happyAgent,
+                              task,
+                              titleShimmerEnabled,
+                              subtaskUnreadShown,
+                          );
                 }),
             ])
             .map((item) => ({
@@ -3083,6 +3106,7 @@ function happyAgentPinsSection(
 function happyAgentTasksSection(
     happyAgent: AppHappyAgentEntry,
     titleShimmerEnabled: boolean,
+    subtaskUnreadShown: boolean,
 ): SidebarSection {
     // The heading keeps its shape once the machine has been seen: an outage,
     // such as an update restarting it, disables its controls rather than
@@ -3097,10 +3121,11 @@ function happyAgentTasksSection(
         items: happyAgentSidebarTree(happyAgent)
             .tasks.filter((task) => pinned?.has(task.id) !== true)
             .flatMap((task) =>
-                taskSidebarItems(happyAgent, task, titleShimmerEnabled).map((item) =>
-                    pinned !== undefined && (item.depth ?? 0) === 0
-                        ? { ...item, reorderable: false }
-                        : item,
+                taskSidebarItems(happyAgent, task, titleShimmerEnabled, subtaskUnreadShown).map(
+                    (item) =>
+                        pinned !== undefined && (item.depth ?? 0) === 0
+                            ? { ...item, reorderable: false }
+                            : item,
                 ),
             )
             .map((item) => ({
@@ -3841,6 +3866,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         titleShimmerStore.get,
         titleShimmerStore.get,
     ).titleShimmerEnabled;
+    const notificationsStore = props.notifications ?? desktopNotificationsStoreNoop;
+    const subtaskUnreadShown = useSyncExternalStore(
+        notificationsStore.subscribe,
+        notificationsStore.get,
+        notificationsStore.get,
+    ).subtaskUnreadShown;
     // The order the reader arranged the pinned rows in belongs to the window
     // rather than to any one Happy Agent, so a machine going away rearranges nothing.
     const experimentsStore = props.experiments ?? experimentsStoreNoop;
@@ -4407,6 +4438,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             titleShimmerEnabled,
             projectsVisibility,
             attention,
+            subtaskUnreadShown,
             new Set([...collapsed].filter((id) => id !== projectsId)),
         );
         const projectsFolded =
@@ -5010,6 +5042,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         titleShimmerEnabled,
                         projectsVisibility,
                         attention,
+                        subtaskUnreadShown,
                         props.sidebarCollapse
                             ? // A navigation into a folded-away Projects list
                               // shows it while voice points there.

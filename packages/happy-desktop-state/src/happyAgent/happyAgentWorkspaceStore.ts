@@ -1848,6 +1848,8 @@ export interface HappyAgentWorkspaceStore {
     taskFailureDismiss(taskId: HappyAgentTaskId): void;
     /** Puts away the reason the subtask's last act was refused, without acting on it again. */
     subtaskFailureDismiss(sessionId: HappyAgentSessionId): void;
+    /** Marks every unread conversation on this Happy Agent as seen; see `HappyAgentSessionListStore.sessionReadAll`. */
+    sessionReadAll(): void;
     /** Puts away the reason the bot's last archive was refused, without archiving it again. */
     botFailureDismiss(botId: HappyAgentBotId): void;
     /**
@@ -8991,6 +8993,7 @@ export function happyAgentWorkspaceStoreCreate(
         subtaskReorder: (sessionId, afterId) => list.subtaskReorder(sessionId, afterId),
         taskFailureDismiss: (taskId) => list.taskFailureDismiss(taskId),
         subtaskFailureDismiss: (sessionId) => list.subtaskFailureDismiss(sessionId),
+        sessionReadAll: () => list.sessionReadAll(),
         botFailureDismiss: (botId) => list.botFailureDismiss(botId),
         taskJoin: (taskId) => list.taskJoin(taskId),
         taskLeave: (taskId) =>

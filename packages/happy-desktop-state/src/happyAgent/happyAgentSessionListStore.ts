@@ -348,6 +348,12 @@ export interface HappyAgentSessionListStore {
      */
     sessionRead(sessionId: HappyAgentSessionId, knownUnread?: boolean): void;
     /**
+     * Marks every unread conversation this list holds as seen at once: the
+     * sessions, the bots, the joined tasks, and their subtasks at any depth.
+     * Each mark is the same durable one `sessionRead` sends.
+     */
+    sessionReadAll(): void;
+    /**
      * Creates a session and resolves with its address, or with `undefined` when
      * the mutation failed and was recorded in `mutationError`. That address is
      * what lets the caller navigate to the new conversation; this store never
@@ -2942,6 +2948,84 @@ export function happyAgentSessionListStoreCreate(
                 publish();
             }
             deps.connectActions.markSessionRead(sessionId);
+        },
+        sessionReadAll() {
+            const { catalog } = internal.getState();
+            const sessions = sessionsOf();
+            const sessionIds = sessions
+                .filter((session) => session.unreadReason !== undefined)
+                .map((session) => session.id);
+            // A task the reader has not joined keeps no unread of theirs to clear.
+            const roots: readonly (HappyAgentBot | HappyAgentTask)[] = [
+                ...catalog.bots,
+                ...catalog.tasks.filter((task) => task.membership !== undefined),
+            ];
+            const conversationIds = new Set(
+                [...roots, ...happyAgentBotSubtasks(roots)]
+                    .filter((entry) => entry.conversation.unread === true)
+                    .map((entry) => entry.conversation.id),
+            );
+            if (sessionIds.length === 0 && conversationIds.size === 0) return;
+            const tasksRead = (
+                tasks: readonly HappyAgentBotSubtask[],
+            ): readonly HappyAgentBotSubtask[] => {
+                let changed = false;
+                const next = tasks.map((task) => {
+                    const children = tasksRead(task.subtasks);
+                    const own = conversationIds.has(task.conversation.id);
+                    if (!own && children === task.subtasks) return task;
+                    changed = true;
+                    return {
+                        ...task,
+                        subtasks: children,
+                        conversation: own
+                            ? conversationReadLocally(task.conversation)
+                            : task.conversation,
+                    };
+                });
+                return changed ? next : tasks;
+            };
+            const rootRead = <
+                Root extends HappyAgentSubtaskRoot & {
+                    readonly conversation: HappyAgentBot["conversation"];
+                },
+            >(
+                candidate: Root,
+            ): Root => {
+                const own = conversationIds.has(candidate.conversation.id);
+                const subtasks = tasksRead(candidate.subtasks);
+                if (!own && subtasks === candidate.subtasks) return candidate;
+                return {
+                    ...candidate,
+                    subtasks,
+                    conversation: own
+                        ? conversationReadLocally(candidate.conversation)
+                        : candidate.conversation,
+                };
+            };
+            const unreadSessions = new Set(sessionIds);
+            internal.setState((state) => ({
+                ...(unreadSessions.size === 0
+                    ? {}
+                    : {
+                          sessionsLocal: sessions.map((candidate) =>
+                              unreadSessions.has(candidate.id)
+                                  ? sessionReadLocally(candidate)
+                                  : candidate,
+                          ),
+                      }),
+                catalog:
+                    conversationIds.size === 0
+                        ? state.catalog
+                        : {
+                              ...state.catalog,
+                              bots: state.catalog.bots.map(rootRead),
+                              tasks: state.catalog.tasks.map(rootRead),
+                          },
+            }));
+            publish();
+            for (const sessionId of new Set([...sessionIds, ...conversationIds]))
+                deps.connectActions.markSessionRead(sessionId);
         },
         sessionCreationWait: (sessionId) =>
             deps.connectActions.sessionCreationWait(sessionId).then((catalog) =>

@@ -1,4 +1,5 @@
 import type {
+    DesktopNotificationsStore,
     HappyAgentAttentionSnapshot,
     HappyAgentAttentionStore,
     ProjectsVisibilitySnapshot,
@@ -11,7 +12,11 @@ import type {
 } from "./happyAgentDirectoryStore";
 import { happyAgentNotifyingConversations } from "./happyAgentListed";
 
-/** The rail and Dock count the same listed conversations, excluding muted and hidden bots. */
+/**
+ * The rail and Dock count the same top-level conversations: the reader's bots
+ * that are neither muted nor hidden, their joined tasks, and their projects'
+ * sessions, never a subtask.
+ */
 export function happyAgentEntryUnreadCount(
     entry: HappyAgentDirectoryEntry,
     visibility: ProjectsVisibilitySnapshot,
@@ -34,20 +39,27 @@ export function happyAgentDirectoryUnreadCount(
     return count;
 }
 
-/** Reconciles the Dock when the directory, listing visibility, or attention choices change. */
+/**
+ * Reconciles the Dock when the directory, listing visibility, attention
+ * choices, or the badge switch change. With the badge switched off the Dock
+ * is told nothing is waiting, so no number is left on the icon.
+ */
 export function dockUnreadPublish(
     directory: HappyAgentDirectoryStore,
     projectsVisibility: ProjectsVisibilityStore,
     attention: HappyAgentAttentionStore,
+    notifications: DesktopNotificationsStore,
     report: (count: number) => void,
 ): () => void {
     let published: number | undefined;
     const publish = (): void => {
-        const count = happyAgentDirectoryUnreadCount(
-            directory.get(),
-            projectsVisibility.get(),
-            attention.get(),
-        );
+        const count = notifications.get().dockBadgeShown
+            ? happyAgentDirectoryUnreadCount(
+                  directory.get(),
+                  projectsVisibility.get(),
+                  attention.get(),
+              )
+            : 0;
         if (count === published) return;
         published = count;
         report(count);
@@ -55,10 +67,12 @@ export function dockUnreadPublish(
     const directoryUnsubscribe = directory.subscribe(publish);
     const visibilityUnsubscribe = projectsVisibility.subscribe(publish);
     const attentionUnsubscribe = attention.subscribe(publish);
+    const notificationsUnsubscribe = notifications.subscribe(publish);
     publish();
     return () => {
         directoryUnsubscribe();
         visibilityUnsubscribe();
         attentionUnsubscribe();
+        notificationsUnsubscribe();
     };
 }

@@ -58,6 +58,7 @@ import {
     mobilePairingMethodStoreCreate,
     projectsVisibilityStoreOwnedCreate,
     statusBarStoreCreate,
+    desktopNotificationsStoreCreate,
     gptLiveStoreCreate,
     gptLiveExperimentsConnect,
     titleShimmerStoreOwnedCreate,
@@ -85,6 +86,7 @@ import {
     type ExperimentsStore,
     type ProjectsVisibilityStore,
     type StatusBarStore,
+    type DesktopNotificationsStore,
     type UsageAnalyticsStore,
     type GptLiveStore,
     type WelcomeStore,
@@ -212,6 +214,7 @@ import {
     desktopProjectsVisibilityLegacyConsume,
 } from "./desktopProjectsVisibility";
 import { desktopStatusBarPersistence } from "./desktopStatusBar";
+import { desktopNotificationsPersistence } from "./desktopNotifications";
 import { desktopAvatarsAnimated } from "./desktopAvatarsAnimated";
 import { desktopToolCallsGrouped } from "./desktopToolCallsGrouped";
 import { desktopPowerSavingCreate, type DesktopPowerSaving } from "./desktopPowerSaving";
@@ -331,6 +334,23 @@ function completionSoundMenuItems(current: HappyAgentCompletionSound): MenuItem[
                 ...(sound === current ? { icon: "check" as const } : {}),
             }),
         ),
+    ];
+}
+
+// Reading everything on one server is said first in its tile's menu: the rest
+// are choices kept for it, and this is the one thing done to it right now.
+const NOTIFICATIONS_CLEAR_ACTION = "notifications-clear";
+
+/** A connection tile's clear: offered while the server is connected and so can keep the marks. */
+function notificationsClearMenuItems(connected: boolean): MenuItem[] {
+    return [
+        {
+            kind: "item",
+            id: NOTIFICATIONS_CLEAR_ACTION,
+            label: "Clear all notifications",
+            ...(connected ? {} : { disabled: true }),
+        },
+        { kind: "separator" },
     ];
 }
 
@@ -505,6 +525,7 @@ function HappyAgentBoundary(props: {
     experiments: ExperimentsStore;
     projectsVisibility: ProjectsVisibilityStore;
     statusBar: StatusBarStore;
+    notifications: DesktopNotificationsStore;
     keepAwake: KeepAwakeStore;
     platform: "desktop" | "web";
     gptLive: GptLiveStore;
@@ -565,6 +586,7 @@ function HappyAgentBoundary(props: {
                 experiments: props.experiments,
                 projectsVisibility: props.projectsVisibility,
                 statusBar: props.statusBar,
+                notifications: props.notifications,
                 gptLive: props.gptLive,
                 usageAnalytics: props.usageAnalytics,
                 keepAwake: props.keepAwake,
@@ -820,6 +842,7 @@ interface DesktopRendererProps {
     experiments: ExperimentsStore;
     projectsVisibility: ProjectsVisibilityStore;
     statusBar: StatusBarStore;
+    notifications: DesktopNotificationsStore;
     gptLive: GptLiveStore;
     usageAnalytics: UsageAnalyticsStore;
     /** Happy Cloud's screens; absent on a shell that cannot sign in to servers. */
@@ -1097,6 +1120,10 @@ function DesktopScreens(props: DesktopRendererProps) {
                     }
                 }}
                 itemMenuItems={(item) => [
+                    ...notificationsClearMenuItems(
+                        directory.happyAgents.find((entry) => entry.id === item.id)?.session !==
+                            undefined && item.status === "connected",
+                    ),
                     ...completionSoundMenuItems(
                         happyAgentAttentionConnection(attention, item.id).completionSound,
                     ),
@@ -1105,6 +1132,12 @@ function DesktopScreens(props: DesktopRendererProps) {
                         : []),
                 ]}
                 onItemMenuSelect={(id, actionId) => {
+                    if (actionId === NOTIFICATIONS_CLEAR_ACTION) {
+                        directory.happyAgents
+                            .find((entry) => entry.id === id)
+                            ?.session?.workspace.sessionReadAll();
+                        return;
+                    }
                     const sound = completionSoundOf(actionId);
                     if (sound) props.attention.completionSoundUpdate(id, sound);
                     const cloud = props.bridge.happyCloud;
@@ -1180,6 +1213,7 @@ function DesktopScreens(props: DesktopRendererProps) {
                                         experiments={props.experiments}
                                         projectsVisibility={props.projectsVisibility}
                                         statusBar={props.statusBar}
+                                        notifications={props.notifications}
                                         gptLive={props.gptLive}
                                         usageAnalytics={props.usageAnalytics}
                                         keepAwake={props.keepAwake}
@@ -1462,6 +1496,7 @@ function DesktopRuntimeContent(
             experiments={props.experiments}
             projectsVisibility={props.projectsVisibility}
             statusBar={props.statusBar}
+            notifications={props.notifications}
             keepAwake={props.keepAwake}
             gptLive={props.gptLive}
             usageAnalytics={props.usageAnalytics}
@@ -1985,6 +2020,8 @@ if (mediaPreviewBridge) {
             });
         // Which optional controls the status bar shows: the window's own choice.
         const statusBar = statusBarStoreCreate(desktopStatusBarPersistence());
+        // The Dock badge and subtask dots are likewise the window's own choice.
+        const notifications = desktopNotificationsStoreCreate(desktopNotificationsPersistence());
         // Active-title motion is also this window's own choice. The store keeps
         // the product default in memory and writes only after the reader changes
         // the switch, so untouched installations follow future defaults.
@@ -2533,7 +2570,7 @@ if (mediaPreviewBridge) {
         // about the screen that happens to be open, so the Dock is marked from
         // the same directory the sidebar reads rather than from any one Happy Agent.
         appDisposers.push(
-            dockUnreadPublish(happyAgents, projectsVisibility, attention, (count) =>
+            dockUnreadPublish(happyAgents, projectsVisibility, attention, notifications, (count) =>
                 desktopBridge.dockUnreadSet(count),
             ),
         );
@@ -2641,6 +2678,7 @@ if (mediaPreviewBridge) {
                                     experiments={experiments}
                                     projectsVisibility={projectsVisibility}
                                     statusBar={statusBar}
+                                    notifications={notifications}
                                     gptLive={gptLive}
                                     usageAnalytics={analytics.preference}
                                     {...(cloudConnect ? { cloudConnect } : {})}
