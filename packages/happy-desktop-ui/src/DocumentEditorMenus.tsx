@@ -359,7 +359,14 @@ export function DocumentLinkToolbar(props: LinkToolbarProps) {
             >
                 {props.url}
             </a>
-            <BarButton icon="link-external" label="Open link" onPress={() => linkOpen(props.url)} />
+            <BarButton
+                icon="link-external"
+                label="Open link"
+                onPress={() => {
+                    linkOpen(props.url);
+                    props.setToolbarOpen?.(false);
+                }}
+            />
             <BarButton
                 icon="pencil"
                 label="Edit link"
