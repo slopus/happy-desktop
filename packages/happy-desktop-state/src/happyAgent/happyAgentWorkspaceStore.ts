@@ -1042,6 +1042,48 @@ export interface HappyAgentTaskCreateSnapshot {
     readonly submitting: boolean;
     /** A refused creation, said on the surface rather than thrown away. */
     readonly error?: string;
+    /**
+     * What an ordinary task starts from: a plain task, or a document. A bug
+     * report has no template; it is always `task`.
+     */
+    readonly template: HappyAgentTaskCreateTemplate;
+    /**
+     * The words the template puts ahead of the first message, shown as a
+     * quote above the composer's text and sent as one with it. Absent for a
+     * template that adds nothing.
+     */
+    readonly templatePrompt?: string;
+}
+
+/**
+ * What a new task starts from. A template is only words put ahead of the
+ * first message: the task is an ordinary task either way, and what its agent
+ * makes of them — a document for `document` — is up to the agent.
+ */
+export type HappyAgentTaskCreateTemplate = "task" | "document";
+
+/** The words each template puts ahead of a task's first message. */
+export const HAPPY_AGENT_TASK_TEMPLATE_PROMPTS: Readonly<
+    Record<HappyAgentTaskCreateTemplate, string | undefined>
+> = {
+    task: undefined,
+    document:
+        "Help the user create or work on a document. Start a shared document for it right away, and write the work into the document rather than into the chat.",
+};
+
+/**
+ * The first message a task is sent: the template's words as a quote, then
+ * what the reader wrote. A quote, so the transcript shows it as the same
+ * quote the composer showed above the reader's words.
+ */
+export function happyAgentTaskTemplateMessage(
+    template: HappyAgentTaskCreateTemplate,
+    text: string,
+): string {
+    const prompt = HAPPY_AGENT_TASK_TEMPLATE_PROMPTS[template];
+    if (prompt === undefined) return text;
+    const quote = `> ${prompt}`;
+    return text.trim().length === 0 ? quote : `${quote}\n\n${text}`;
 }
 
 /** What a task being made is for; each purpose keeps its own draft. */
@@ -2291,6 +2333,8 @@ export interface HappyAgentWorkspaceStore {
     taskCreateNameUpdate(name: string): void;
     /** Edits the first message, in the composer that will become the conversation's. */
     taskCreateMessageUpdate(text: string): void;
+    /** Chooses what the ordinary task being made starts from. */
+    taskCreateTemplateUpdate(template: HappyAgentTaskCreateTemplate): void;
     /** Whether that composer's text control owns focus. */
     taskCreateMessageFocusUpdate(focused: boolean): void;
     /** Attaches files to the first message, as `botCreateAttachmentsAdd` does. */
@@ -2929,6 +2973,8 @@ export function happyAgentWorkspaceStoreCreate(
     /** The parts of a new bot the store holds itself; the composer is a store of its own. */
     interface BotCreateDraft {
         readonly name: string;
+        /** What an ordinary task starts from; absent is `task`. */
+        readonly template?: HappyAgentTaskCreateTemplate;
         readonly submitting: boolean;
         readonly error?: string;
         readonly initialSelection?: HappyAgentSelection;
@@ -6743,9 +6789,13 @@ export function happyAgentWorkspaceStoreCreate(
         const menus = session === undefined ? {} : { menus: session.menus };
         if (createKindTask(createKind)) {
             botCreate = undefined;
+            const template = createKind === "task" ? (botCreateDraft.template ?? "task") : "task";
+            const templatePrompt = HAPPY_AGENT_TASK_TEMPLATE_PROMPTS[template];
             taskCreate = {
                 purpose: createKind,
                 name: botCreateDraft.name,
+                template,
+                ...(templatePrompt === undefined ? {} : { templatePrompt }),
                 submitting: botCreateDraft.submitting,
                 ...(botCreateDraft.error === undefined ? {} : { error: botCreateDraft.error }),
                 composer: composerState,
@@ -7005,6 +7055,7 @@ export function happyAgentWorkspaceStoreCreate(
         const purpose = createKind;
         const name = pending.name.trim();
         const selection = botCreateSessionDraft?.get().selection;
+        const template = purpose === "task" ? (pending.template ?? "task") : "task";
         // Blank is left out, not sent: an absent name is what asks the host to
         // name it from its first message.
         const creating = list.taskCreate({
@@ -7054,7 +7105,7 @@ export function happyAgentWorkspaceStoreCreate(
             const { text, files } = await attachmentsPlace(
                 location.groupId,
                 location.sessionId,
-                message.text,
+                happyAgentTaskTemplateMessage(template, message.text),
                 message.attachments,
             );
             await withAddressedChat(location.sessionId, (store) =>
@@ -10109,6 +10160,12 @@ export function happyAgentWorkspaceStoreCreate(
         },
         taskCreateMessageUpdate(text) {
             if (createKindTask(createKind)) botCreateComposer?.getState().textUpdate(text);
+        },
+        taskCreateTemplateUpdate(template) {
+            if (createKind !== "task" || !botCreateDraft || botCreateDraft.submitting) return;
+            if ((botCreateDraft.template ?? "task") === template) return;
+            botCreateDraft = { ...botCreateDraft, template };
+            recompute();
         },
         taskCreateMessageFocusUpdate(focused) {
             if (createKindTask(createKind)) botCreateComposer?.getState().focusUpdate(focused);

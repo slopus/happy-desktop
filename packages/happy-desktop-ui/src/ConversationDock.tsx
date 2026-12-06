@@ -41,6 +41,8 @@ export type ConversationDockProps = {
     /** Accessory rendered below the composer card. */
     composerFooterControl?: ReactNode;
     composerPlaceholder?: string;
+    /** Words sent ahead of the draft, quoted at the top of the composer; see `Composer.quote`. */
+    composerQuote?: string;
     /** Makes this composer the last resort for typing; see `Composer.focusOnType`. */
     composerFocusOnType?: boolean;
     /** What this composer writes into; a change takes the caret. See `Composer.focusKey`. */
@@ -395,6 +397,7 @@ export function ConversationDock(props: ConversationDockProps) {
                     onValueChange={props.onComposerValueChange}
                     pending={composer.submission.status === "pending"}
                     placeholder={props.composerPlaceholder ?? "Message the agent…"}
+                    {...(props.composerQuote === undefined ? {} : { quote: props.composerQuote })}
                     running={props.running}
                     subagentsRunning={props.subagentsRunning}
                     sendEnabled={sendEnabled}
