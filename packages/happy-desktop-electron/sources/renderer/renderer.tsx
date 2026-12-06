@@ -2208,9 +2208,7 @@ if (mediaPreviewBridge) {
                 if (!location) throw new Error(`${bot.name}'s conversation is not available yet.`);
                 await session.workspace.draftAppend(
                     location.sessionId,
-                    "Help me get started with Happy. Let’s choose one project or create a new one, " +
-                        "then make one small change together. Ask before looking for local projects " +
-                        "or changing anything.",
+                    "Help me get started with Happy.",
                 );
                 return () =>
                     happyAgentRouterConversationOpen(
