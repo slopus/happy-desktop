@@ -305,7 +305,8 @@
     > .happy-tabbed-pane
     > :is(.happy-tabbed-pane__bar, .happy-tabbed-pane__grab) {
     padding-right: calc(
-        var(--happy-task-layout-toggle-lane) - 2px + var(--happy-desktop-app-shell-caption-inset, 0px)
+        var(--happy-task-layout-toggle-lane) - 2px +
+            var(--happy-desktop-app-shell-caption-inset, 0px)
     );
 }
 

@@ -47,9 +47,16 @@ export type TaskLayoutProps = {
     main: ReactNode;
     /** The side pane; giving one makes the layout a split. */
     side?: ReactNode;
-    /** How the split shares its room. Absent, main takes two parts of three. */
+    /**
+     * How the split shares its room, kept by the owner, which hears every
+     * change through `onSizeChange`; `null` is the size nobody has set, main
+     * taking two parts of three. Absent, the layout keeps the size itself,
+     * starting at `defaultSize`.
+     */
     size?: TaskLayoutSplitSize | null;
-    /** Reports the size the divider was let go at. The owner keeps it. */
+    /** The size a layout that keeps its own starts at. */
+    defaultSize?: TaskLayoutSplitSize;
+    /** Reports the size the divider was let go at. */
     onSizeChange?: (size: TaskLayoutSplitSize) => void;
     /**
      * Folds the side pane away. It stays mounted, so what it shows is there
@@ -212,6 +219,7 @@ function sizeText(size: TaskLayoutSplitSize): string {
 export function TaskLayout(props: TaskLayoutProps) {
     const [local, rest] = partitionComponentProps(props, [
         "className",
+        "defaultSize",
         "dividerLabel",
         "dividerPreview",
         "dropTargets",
@@ -293,7 +301,14 @@ export function TaskLayout(props: TaskLayoutProps) {
         if (restore?.isConnected && !restore.closest("[inert]"))
             restore.focus({ preventScroll: true });
     }, [takeover]);
-    const settled = local.size ?? TASK_LAYOUT_DEFAULT_SIZE;
+    // Where the owner does not keep the size, the layout does.
+    const [sizeLocal, setSizeLocal] = useState(local.defaultSize ?? TASK_LAYOUT_DEFAULT_SIZE);
+    const sizeOwned = local.size === undefined;
+    const settled = sizeOwned ? sizeLocal : (local.size ?? TASK_LAYOUT_DEFAULT_SIZE);
+    const sizeSet = (next: TaskLayoutSplitSize) => {
+        if (sizeOwned) setSizeLocal(next);
+        local.onSizeChange?.(next);
+    };
     const size = dragSize ?? local.dividerPreview ?? settled;
     const dragging = dragSize !== undefined || local.dividerPreview !== undefined;
     const dragEnd = () => {
@@ -302,14 +317,14 @@ export function TaskLayout(props: TaskLayoutProps) {
         drag.current = null;
         setDragSize(undefined);
         setDragTotal(undefined);
-        local.onSizeChange?.(current.size);
+        sizeSet(current.size);
     };
     const keyboardResize = (delta: number | "start" | "end") => {
         const bounds = root.current?.getBoundingClientRect();
         if (!bounds) return;
         const from = mainWidthOf(settled, bounds.width);
         const to = delta === "start" ? 0 : delta === "end" ? bounds.width : from + delta;
-        local.onSizeChange?.(taskLayoutSizeAt(to, bounds.width, min));
+        sizeSet(taskLayoutSizeAt(to, bounds.width, min));
     };
     const snapAffordable = (snap: (typeof SNAPS)[number]) => {
         if (dragTotal === undefined) return true;
@@ -319,14 +334,18 @@ export function TaskLayout(props: TaskLayoutProps) {
     };
     // A pane's content always stands in one box, the drop zone itself when
     // the pane is one, so what lies in it is found at one depth either way.
+    // Main's box is the workspace a window's find searches and its chrome
+    // finds the strip in; a side pane beside it is not.
     const content = (
         target: TaskLayoutDropTarget | undefined,
         part: string,
         children: ReactNode,
-    ): ReactNode =>
-        target ? (
+    ): ReactNode => {
+        const workspace = part === "task-layout-main-content" ? "workspace" : undefined;
+        return target ? (
             <TransferZone
                 className="happy-task-layout__pane-content"
+                data-app-shell-pane={workspace}
                 data-happy-desktop-ui={part}
                 icon={target.icon ?? "panel-expand"}
                 id={target.id}
@@ -336,10 +355,15 @@ export function TaskLayout(props: TaskLayoutProps) {
                 {children}
             </TransferZone>
         ) : (
-            <div className="happy-task-layout__pane-content" data-happy-desktop-ui={part}>
+            <div
+                className="happy-task-layout__pane-content"
+                data-app-shell-pane={workspace}
+                data-happy-desktop-ui={part}
+            >
                 {children}
             </div>
         );
+    };
     const shut = collapsed || !split;
     const toggleLabel = shut ? "Show side pane" : "Hide side pane";
     // One node in one place in the tree whether the pane is open or folded,
@@ -389,11 +413,8 @@ export function TaskLayout(props: TaskLayoutProps) {
             ref={widthRef}
             style={local.style}
         >
-            {/* Main is the workspace a window's find searches; a side pane
-                beside it is not. */}
             <div
                 className="happy-task-layout__pane"
-                data-app-shell-pane="workspace"
                 data-floating={local.floating ? "" : undefined}
                 data-happy-desktop-ui="task-layout-main"
                 data-pane="main"
