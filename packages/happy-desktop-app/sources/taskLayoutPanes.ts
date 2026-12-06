@@ -71,18 +71,18 @@ export function taskPanesOf(
 }
 
 /**
- * How a pane's top edge is drawn, from what it holds and never stored: a lone
- * chat runs to the edge with nothing over it; a lone anything else keeps the
- * strip's band clear and shows only its pane controls there; two or more
- * tabs, shared or this viewer's own, show the strip in that same band, so a
- * second tab arriving moves nothing.
+ * How a pane's top edge is drawn, from what it holds and never stored: the
+ * task's own chat alone runs to the edge with nothing over it; any other lone
+ * tab shows its one header row in the band at the top, its name and controls;
+ * two or more tabs, shared or this viewer's own, show the strip in that same
+ * band, and the front view's controls float one row below it.
  */
-export type TaskPaneChrome = "none" | "controls" | "strip";
+export type TaskPaneChrome = "none" | "lone" | "strip";
 
-/** The chrome a pane of `count` tabs draws, `frontChat` saying its front tab is a chat. */
-export function taskPaneChrome(count: number, frontChat: boolean): TaskPaneChrome {
+/** The chrome a pane of `count` tabs draws, `frontOwnChat` saying its front tab is the task's own chat. */
+export function taskPaneChrome(count: number, frontOwnChat: boolean): TaskPaneChrome {
     if (count > 1) return "strip";
-    return frontChat ? "none" : "controls";
+    return frontOwnChat ? "none" : "lone";
 }
 
 /** The pane holding `agentId`'s chat, if any. */

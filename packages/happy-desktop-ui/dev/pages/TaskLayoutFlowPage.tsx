@@ -7,7 +7,10 @@ import { ConversationView } from "../../src/ConversationView";
 import { FloatingChat } from "../../src/FloatingChat";
 import { HappyAgentArtifactHtmlFrame } from "../../src/pages/artifacts/HappyAgentArtifactHtmlFrame";
 import { HappyAgentDocumentSurfacePage } from "../../src/pages/surfaces/HappyAgentDocumentSurfacePage";
-import { PaneControls, type PaneControl } from "../../src/PaneControls";
+import { Avatar } from "../../src/Avatar";
+import { Button } from "../../src/Button";
+import type { MenuItem } from "../../src/Menu";
+import { PaneControls, PaneHeader } from "../../src/PaneControls";
 import { Sidebar } from "../../src/Sidebar";
 import { TabbedPane } from "../../src/TabbedPane";
 import { TabCarried, type TabItem } from "../../src/Tabs";
@@ -47,31 +50,22 @@ const FUNNEL: TabItem = { id: "funnel", label: "Signup funnel", icon: "code" };
 
 type PaneName = "main" | "side";
 
-/**
- * A pane's own controls, acting on the tab the pane shows: its menu, then
- * close at the pane's very edge. Sending the tab to the other pane is in the
- * menu.
- */
-function controlsOf(pane: PaneName, split: boolean): readonly PaneControl[] {
+/** The pane's rows of a tab's `⋯`: sending it to the other pane. */
+function menuOf(pane: PaneName, split: boolean): readonly MenuItem[] {
     return [
-        {
-            id: "more",
-            icon: "more",
-            label: "More",
-            menu: [
-                pane === "main"
-                    ? {
-                          kind: "item",
-                          id: "move",
-                          icon: "panel-expand",
-                          label: split ? "Move to the side" : "Open to the side",
-                      }
-                    : { kind: "item", id: "move", icon: "panel-collapse", label: "Move to main" },
-            ],
-        },
-        { id: "close", icon: "close", label: "Close" },
+        pane === "main"
+            ? {
+                  kind: "item",
+                  id: "move",
+                  icon: "panel-expand",
+                  label: split ? "Move to the side" : "Open to the side",
+              }
+            : { kind: "item", id: "move", icon: "panel-collapse", label: "Move to main" },
     ];
 }
+
+/** The chats among the task's tabs, which run to the pane's top edge. */
+const CHATS: ReadonlySet<string> = new Set([CHAT.id, PRICING_CHAT.id]);
 
 /** How a pane's tabs can leave it: the other pane's strip and region. */
 interface PaneMoves {
@@ -172,9 +166,10 @@ function contentOf(tab: TabItem, scope: string): ReactNode {
 }
 
 /**
- * One pane, with the chrome its tabs call for and nothing kept about it:
- * a lone chat has none, a lone document or page has its controls standing in
- * the band the strip would take, and two or more tabs have the strip.
+ * One pane, with the chrome its tabs call for and nothing kept about it: the
+ * task's own chat alone has none, any other lone tab its one header row in
+ * the band the strip would take, and two or more tabs the strip, with the
+ * front view's own controls floating one row below it.
  */
 function Pane(props: {
     readonly scope: string;
@@ -188,13 +183,15 @@ function Pane(props: {
 }) {
     const [selected, setSelected] = useState(props.active);
     const active = props.tabs.find((tab) => tab.id === selected) ?? props.tabs[0]!;
-    const loneChat = props.tabs.length === 1 && active.icon === "chat";
+    const chat = CHATS.has(active.id);
+    const lone = props.tabs.length <= 1;
+    const content = contentOf(active, `${props.scope}-${props.pane}`);
     return (
         <TabbedPane
             activeId={active.id}
-            barFloat={active.icon === "chat"}
-            barHeld={!loneChat}
-            barHidden={props.tabs.length <= 1}
+            barFloat={chat}
+            barHeld={!(lone && chat)}
+            barHidden={lone}
             barOverlay
             closeLabel="Close tab"
             closePresentation="overlay"
@@ -209,24 +206,41 @@ function Pane(props: {
             overflowFade
             size="medium"
             tabSizing="content"
-            tabs={[...props.tabs]}
+            tabs={props.tabs.map((tab) => ({ ...tab, closable: tab.id !== CHAT.id }))}
             transferTargets={props.moves?.targets}
-            trailing={
-                loneChat ? undefined : (
-                    <PaneControls
-                        controls={controlsOf(props.pane, props.split)}
-                        label={`${active.label} pane`}
-                        onControl={(id) => {
-                            if (id === "close") props.moves?.onClose(active.id);
-                        }}
-                        onMenuSelect={(_control, item) => {
-                            if (item === "move") props.moves?.onMove(active.id);
-                        }}
-                    />
-                )
-            }
         >
-            {contentOf(active, `${props.scope}-${props.pane}`)}
+            {active.id === CHAT.id ? (
+                content
+            ) : (
+                <PaneHeader
+                    chrome={{
+                        layout: lone ? "lone" : "strip",
+                        menu: menuOf(props.pane, props.split),
+                        onMenuSelect: (item) => {
+                            if (item === "move") props.moves?.onMove(active.id);
+                        },
+                        onClose: () => props.moves?.onClose(active.id),
+                    }}
+                    label={active.label}
+                    {...(chat ? {} : { mark: <Avatar initials="QA" size="xs" /> })}
+                    title={active.label}
+                    {...(active.id === PLAN.id || active.id === FUNNEL.id
+                        ? {
+                              tools: (
+                                  <Button
+                                      aria-label="Copy link"
+                                      icon="link"
+                                      iconOnly
+                                      size="small"
+                                      variant="ghost"
+                                  />
+                              ),
+                          }
+                        : {})}
+                >
+                    {content}
+                </PaneHeader>
+            )}
         </TabbedPane>
     );
 }

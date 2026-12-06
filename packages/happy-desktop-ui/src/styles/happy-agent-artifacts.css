@@ -403,6 +403,11 @@
     font-synthesis: none;
 }
 
+/* A pane's header is placed from the viewer, which starts where it does. */
+.happy-agent-artifact-viewer[data-pane] {
+    position: relative;
+}
+
 /* The rule runs across the pane; the banner above it stands on the column. */
 .happy-agent-artifact-viewer__older {
     display: flex;
