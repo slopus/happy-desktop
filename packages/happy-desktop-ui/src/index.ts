@@ -365,6 +365,8 @@ export {
     type MessageSettingsLinks,
 } from "./MessageMarkdown";
 export {
+    messageFileLinkFromHref,
+    messageReferenceFromHref,
     type MessageHandbookPages,
     type MessageHandbookPageView,
     type MessageReferences,

@@ -55,6 +55,11 @@ export interface HappyAgentDocumentSurfacePageProps {
     focusOnType?: boolean;
     /** Puts the caret in the document whenever it changes, as for a document just made. */
     focusKey?: string;
+    /**
+     * Follows a link the reader opens in the document: the host's own link
+     * handling. Absent, a link opens in a new browsing context.
+     */
+    onLinkOpen?: (url: string) => void;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -133,6 +138,9 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
                                 {...(content.onPointerPress === undefined
                                     ? {}
                                     : { onPointerPress: content.onPointerPress })}
+                                {...(props.onLinkOpen === undefined
+                                    ? {}
+                                    : { onLinkOpen: props.onLinkOpen })}
                                 onPresence={content.onPresence}
                                 presence={content.presence}
                                 user={content.user}
