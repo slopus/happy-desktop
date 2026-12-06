@@ -1371,6 +1371,7 @@ export {
     type HappyAgentOnboardingRequirementChoice,
     type HappyAgentOnboardingSettingsProps,
     type HappyAgentOnboardingStepRow,
+    type HappyAgentTaskAutoArchiveRow,
 } from "./pages/settings/HappyAgentOnboardingSettings";
 export {
     HappyAgentPaymentsSettings,
