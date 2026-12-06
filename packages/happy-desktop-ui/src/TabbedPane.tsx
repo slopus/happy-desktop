@@ -117,6 +117,14 @@ export type TabbedPaneProps = {
      */
     barHeld?: boolean;
     /**
+     * Lays an overlaid bar over the top of the body when it is shown too, as
+     * it is left when hidden: the body's inset stays zero and the bar's
+     * height is kept clear above the content's first row instead, as the
+     * cover a hidden bar leaves. A transcript that runs to the pane's top
+     * edge then moves nothing when a strip arrives over it or goes.
+     */
+    barFloat?: boolean;
+    /**
      * Shows the strip as somewhere a carried tab, artifact, or chat can be
      * dropped: `armed` outlines it, `over` also marks the slot at `dropIndex`.
      * A pane with a hidden bar shows it for as long as this is set, in its own
@@ -372,6 +380,7 @@ export function TabbedPane(props: TabbedPaneProps) {
     const [local, rest] = partitionComponentProps(props, [
         "actions",
         "activeId",
+        "barFloat",
         "barGrab",
         "barHeld",
         "barHidden",
@@ -458,6 +467,7 @@ export function TabbedPane(props: TabbedPaneProps) {
         <div
             {...rest}
             className={["happy-tabbed-pane", local.className].filter(Boolean).join(" ")}
+            data-bar-float={local.barFloat ? "" : undefined}
             data-bar-held={local.barHeld ? "" : undefined}
             data-bar-hidden={barHidden ? "" : undefined}
             data-bar-overlay={local.barOverlay ? "" : undefined}
@@ -586,7 +596,11 @@ export function TabbedPane(props: TabbedPaneProps) {
             </div>
             <TabbedPaneBody
                 activeId={local.activeId}
-                insetHidden={local.barOverlay ? barHidden && !local.barHeld : undefined}
+                insetHidden={
+                    local.barOverlay
+                        ? local.barFloat === true || (barHidden && !local.barHeld)
+                        : undefined
+                }
             >
                 {local.children}
             </TabbedPaneBody>

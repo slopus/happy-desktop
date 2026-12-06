@@ -164,7 +164,8 @@
     display: none;
 }
 
-.happy-tabbed-pane[data-bar-overlay][data-bar-hidden] > .happy-tabbed-pane__veil {
+.happy-tabbed-pane[data-bar-overlay]:is([data-bar-hidden], [data-bar-float])
+    > .happy-tabbed-pane__veil {
     position: absolute;
     z-index: 3;
     top: 0;
@@ -205,6 +206,18 @@
 
 .happy-tabbed-pane[data-bar-overlay][data-bar-hidden][data-bar-held] > .happy-tabbed-pane__veil {
     display: none;
+}
+
+/*
+ * A floating bar: shown, it lies over the top of the body as a hidden one
+ * leaves it, with no inset, its height kept clear above the first row, and
+ * the veil fading what scrolls up under it. Its arriving and going changes
+ * none of the three, so a transcript under it holds still.
+ */
+.happy-tabbed-pane[data-bar-overlay][data-bar-float] {
+    --happy-main-inset-top: 0px;
+    --happy-main-cover-top: var(--happy-tabbed-pane-bar-height);
+    --happy-main-veil-top: calc(var(--happy-tabbed-pane-bar-height) + 32px);
 }
 
 /*
