@@ -9,7 +9,11 @@ import { HappyAgentArtifactHtmlFrame } from "../../src/pages/artifacts/HappyAgen
 import { HappyAgentDocumentSurfacePage } from "../../src/pages/surfaces/HappyAgentDocumentSurfacePage";
 import { Avatar } from "../../src/Avatar";
 import { Button } from "../../src/Button";
+import { FileBrowser, type FileBrowserLayout, type FileBrowserScope } from "../../src/FileBrowser";
+import { fileTreeFlatten } from "../../src/fileTreeBuild";
+import { filePathMatches } from "../../src/fileTreeSearch";
 import type { MenuItem } from "../../src/Menu";
+import type { PaneHeaderChrome } from "../../src/PaneControls";
 import { PaneControls, PaneHeader } from "../../src/PaneControls";
 import { Sidebar } from "../../src/Sidebar";
 import { TabbedPane } from "../../src/TabbedPane";
@@ -47,6 +51,7 @@ const PRICING_CHAT: TabItem = { id: "chat-pricing", label: "Pricing FAQ", icon: 
 const PLAN: TabItem = { id: "plan", label: "Launch plan", icon: "doc" };
 const PRICING: TabItem = { id: "pricing", label: "happy.engineering/pricing", icon: "globe" };
 const FUNNEL: TabItem = { id: "funnel", label: "Signup funnel", icon: "code" };
+const FILES: TabItem = { id: "files", label: "Files", icon: "files" };
 /** What main's + opens in the side pane: this viewer's own new tab, offering what can be added. */
 const NEW_TAB: TabItem = { id: "new", label: "New tab", icon: "globe" };
 
@@ -64,6 +69,41 @@ function menuOf(pane: PaneName, split: boolean): readonly MenuItem[] {
               }
             : { kind: "item", id: "move", icon: "panel-collapse", label: "Move to main" },
     ];
+}
+
+/** The task's changed files, as the Files tab lists them. */
+const CHANGED = [
+    { path: "docs/launch-plan.md", gitStatus: "modified", addedLines: 42, deletedLines: 7 },
+    { path: "src/pricing/plans.ts", gitStatus: "modified", addedLines: 18, deletedLines: 3 },
+    { path: "src/pricing/faq.md", gitStatus: "added", addedLines: 64 },
+    { path: "src/onboarding/steps.tsx", gitStatus: "modified", addedLines: 9, deletedLines: 12 },
+    { path: "release/windows/sign.ps1", gitStatus: "added", addedLines: 31 },
+] as const;
+
+/** The Files tab: the listing's own controls are the pane's header. */
+function Files(props: { readonly chrome: PaneHeaderChrome }) {
+    const [scope, setScope] = useState<FileBrowserScope>("changed");
+    const [layout, setLayout] = useState<FileBrowserLayout>("flat");
+    const [query, setQuery] = useState("");
+    const matched = CHANGED.filter((entry) => filePathMatches(entry.path, query));
+    return (
+        <FileBrowser
+            addedLines={matched.reduce((sum, entry) => sum + entry.addedLines, 0)}
+            count={matched.length}
+            deletedLines={matched.reduce(
+                (sum, entry) => sum + ("deletedLines" in entry ? entry.deletedLines : 0),
+                0,
+            )}
+            layout={layout}
+            nodes={fileTreeFlatten(matched)}
+            onLayoutChange={setLayout}
+            onScopeChange={setScope}
+            onSearchQueryChange={setQuery}
+            pane={props.chrome}
+            scope={scope}
+            searchQuery={query}
+        />
+    );
 }
 
 /** The chats among the task's tabs, which run to the pane's top edge. */
@@ -210,6 +250,14 @@ function Pane(props: {
     // This viewer's own new tab is not a task's tab: it keeps its strip.
     const lone = props.tabs.length <= 1 && active.id !== NEW_TAB.id;
     const content = contentOf(active, `${props.scope}-${props.pane}`);
+    const chrome: PaneHeaderChrome = {
+        layout: lone ? "lone" : "strip",
+        menu: menuOf(props.pane, props.split),
+        onMenuSelect: (item) => {
+            if (item === "move") props.moves?.onMove(active.id);
+        },
+        onClose: () => props.moves?.onClose(active.id),
+    };
     return (
         <TabbedPane
             activeId={active.id}
@@ -239,16 +287,11 @@ function Pane(props: {
         >
             {active.id === CHAT.id || active.id === NEW_TAB.id ? (
                 content
+            ) : active.id === FILES.id ? (
+                <Files chrome={chrome} />
             ) : (
                 <PaneHeader
-                    chrome={{
-                        layout: lone ? "lone" : "strip",
-                        menu: menuOf(props.pane, props.split),
-                        onMenuSelect: (item) => {
-                            if (item === "move") props.moves?.onMove(active.id);
-                        },
-                        onClose: () => props.moves?.onClose(active.id),
-                    }}
+                    chrome={chrome}
                     label={active.label}
                     {...(chat ? {} : { mark: <Avatar initials="QA" size="xs" /> })}
                     title={active.label}
@@ -597,6 +640,19 @@ const SCREENS: readonly Screen[] = [
                 main={[CHAT]}
                 scope={scope}
                 side={[NEW_TAB]}
+                size={{ kind: "ratio", main: 2, side: 1 }}
+            />
+        ),
+    },
+    {
+        id: "e3-files",
+        label: "E3 · The task's files on the side",
+        detail: "A lone Files tab: All Files and Changes lead its one header row, then the listing's own controls, ⋯ and close. The search is not drawn until it is asked for: Command-F (Control-F elsewhere) in the pane the keyboard acts on, while Files is in front there. Its close, or Escape, clears and hides it.",
+        content: (scope) => (
+            <Split
+                main={[CHAT]}
+                scope={scope}
+                side={[FILES]}
                 size={{ kind: "ratio", main: 2, side: 1 }}
             />
         ),

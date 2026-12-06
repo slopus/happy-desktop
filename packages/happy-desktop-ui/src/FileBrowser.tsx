@@ -1,8 +1,9 @@
 import { partitionComponentProps } from "./componentProps";
-import { type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { FileTree, type FileTreeNode, type FileTreeProps } from "./FileTree";
 import { compactCount, changeCountLabel } from "./countText";
 import { Icon } from "./Icon";
+import { commandShortcut, commandShortcutMatches, windowShortcutBlocked } from "./keyboardShortcut";
 import { SearchField } from "./TitleBar";
 import { PaneHeader, type PaneHeaderChrome } from "./PaneControls";
 import { SegmentedControl } from "./SegmentedControl";
@@ -45,7 +46,11 @@ export type FileBrowserProps = {
     deletedLines?: number;
     /** Optional truthfulness note under the controls (e.g. a truncated listing). */
     note?: string;
-    /** What the reader is looking for. */
+    /**
+     * What the reader is looking for. The field is shown only while asked for:
+     * Command-F (Control-F off macOS) in the pane the keyboard acts on, while
+     * this listing is on screen there; its close or Escape clears and hides it.
+     */
     searchQuery?: string;
     /**
      * Receives what they type. Without it there is nobody to hand the query to,
@@ -84,6 +89,8 @@ const SCOPES: { value: FileBrowserScope; label: string }[] = [
  * Props only — the caller supplies the nodes and every handler; the browser
  * never fetches.
  */
+const FIND_SHORTCUT = commandShortcut("f");
+
 export function FileBrowser(props: FileBrowserProps) {
     const [local] = partitionComponentProps(props, [
         "className",
@@ -118,6 +125,36 @@ export function FileBrowser(props: FileBrowserProps) {
         "pane",
         "searching",
     ]);
+    // How many times the search was asked for since it was last closed; each
+    // ask draws the field anew so it takes the focus.
+    const [searchAsked, setSearchAsked] = useState(0);
+    const searchShown = searchAsked > 0 || (local.searchQuery ?? "") !== "";
+    const searchClose = () => {
+        setSearchAsked(0);
+        if ((local.searchQuery ?? "") !== "") local.onSearchQueryChange?.("");
+    };
+    // Command-F asks for the search while this listing is what the pane the
+    // keyboard acts on shows: `TaskLayout` says which pane that is, and a
+    // listing out of sight is not drawn. Heard before the window's own find,
+    // which then leaves the key alone.
+    const findListen = (node: HTMLElement | null) => {
+        if (node === null || !local.onSearchQueryChange) return;
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (!commandShortcutMatches(event, FIND_SHORTCUT) || windowShortcutBlocked()) return;
+            if (!node.checkVisibility()) return;
+            const pane = node.closest<HTMLElement>("[data-task-layout-pane]");
+            const layout = pane?.closest<HTMLElement>('[data-happy-desktop-ui="task-layout"]');
+            const focused =
+                pane && layout
+                    ? layout.dataset.focusedPane === pane.dataset.taskLayoutPane
+                    : node.contains(document.activeElement);
+            if (!focused) return;
+            event.preventDefault();
+            setSearchAsked((asked) => asked + 1);
+        };
+        window.addEventListener("keydown", onKeyDown, true);
+        return () => window.removeEventListener("keydown", onKeyDown, true);
+    };
     const added = local.addedLines !== undefined && local.addedLines > 0;
     const deleted = local.deletedLines !== undefined && local.deletedLines > 0;
     return (
@@ -126,6 +163,7 @@ export function FileBrowser(props: FileBrowserProps) {
             className={["happy-file-browser", local.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="file-browser"
             data-pane={local.pane ? "" : undefined}
+            ref={findListen}
             data-testid={local["data-testid"]}
             style={local.style}
         >
@@ -349,14 +387,17 @@ export function FileBrowser(props: FileBrowserProps) {
                 into and the thing changing under it read as one. The scope
                 choice stays at the top, because it says what this listing is
                 rather than which part of it is showing. */}
-            {local.onSearchQueryChange ? (
+            {local.onSearchQueryChange && searchShown ? (
                 <div
                     className="happy-file-browser__search"
                     data-busy={local.searching ? "" : undefined}
                     data-happy-desktop-ui="file-browser-search"
                 >
                     <SearchField
+                        autoFocus={searchAsked > 0}
+                        key={searchAsked}
                         onChange={(query) => local.onSearchQueryChange?.(query)}
+                        onClose={searchClose}
                         placeholder={
                             local.searchPlaceholder ??
                             (local.scope === "all" ? "Search all files" : "Search changes")
