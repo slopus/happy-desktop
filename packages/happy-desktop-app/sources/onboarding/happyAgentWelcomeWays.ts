@@ -19,3 +19,12 @@ export const happyAgentWelcomeWayCloud = {
     label: "Happy Cloud",
     tag: "Beta",
 } as const;
+
+/** Local, once this computer already runs Happy: the way into it instead of its setup. */
+export const happyAgentWelcomeWayLocalReady = {
+    actionLabel: "Open local Happy",
+    note: "You already have local Happy set up.",
+} as const;
+
+/** The Happy Cloud half's tag while one of this app's servers waits its turn. */
+export const happyAgentWelcomeWayCloudWaitlistedTag = "Beta · Waitlisted";

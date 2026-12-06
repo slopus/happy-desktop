@@ -321,6 +321,11 @@
     font-size: 20px;
 }
 
+/* A settled handle, such as one reserved, says so with a green check inside the field. */
+.happy-cloud-connect__handle .happy-cloud-connect__handle-secured {
+    color: var(--success);
+}
+
 .happy-cloud-connect__hint {
     min-height: 32px;
     margin: -4px 0 0;

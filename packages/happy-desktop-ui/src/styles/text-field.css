@@ -148,6 +148,14 @@
     font-size: 14px;
 }
 
+/* A mark after the value, at the control's trailing edge, never squeezed. */
+.happy-text-field__trailing {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+}
+
 /* ---- Input / textarea -------------------------------------------------- */
 
 .happy-text-field__input {

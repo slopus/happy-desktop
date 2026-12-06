@@ -46,22 +46,37 @@ const slides: readonly WelcomeSlide[] = [
     },
 ];
 
-function welcome(appearance: "dark" | "light", initial: "local" | "cloud") {
-    return (
+/**
+ * The welcome as the window shows it: on first launch and whenever nothing
+ * is left to work in (`waitlisted` tags Happy Cloud), or, as `sheet`, over
+ * the app from the sidebar's "+", with a close button; there `localReady`
+ * says this computer already runs Happy.
+ */
+function welcome(
+    appearance: "dark" | "light",
+    initial: "local" | "cloud",
+    options: { waitlisted?: boolean; sheet?: boolean; localReady?: boolean } = {},
+) {
+    const screen = (
         <WelcomeScreen
             appearance={appearance}
             backdrop={{ kind: "sky" }}
             menu={<OnboardingMore onExternalOpen={noop} />}
-            onAppearanceChange={noop}
+            {...(options.sheet ? { onClose: noop } : { onAppearanceChange: noop })}
             slides={slides}
             ways={{
                 initial,
                 label: "Where Happy runs",
                 ways: [
                     {
-                        actionLabel: "Set up Happy on this computer",
+                        actionLabel: options.localReady
+                            ? "Open local Happy"
+                            : "Set up Happy on this computer",
                         id: "local",
                         label: "Local",
+                        ...(options.localReady
+                            ? { note: "You already have local Happy set up." }
+                            : {}),
                         onAction: noop,
                     },
                     {
@@ -69,11 +84,28 @@ function welcome(appearance: "dark" | "light", initial: "local" | "cloud") {
                         id: "cloud",
                         label: "Happy Cloud",
                         onAction: noop,
-                        tag: "Beta",
+                        tag: options.waitlisted ? "Beta · Waitlisted" : "Beta",
                     },
                 ],
             }}
         />
+    );
+    // Over the app the screen is fixed to the window; a transform makes the
+    // specimen its window.
+    return options.sheet ? (
+        <div
+            style={{
+                height: "100%",
+                overflow: "hidden",
+                position: "relative",
+                transform: "translateZ(0)",
+                width: "100%",
+            }}
+        >
+            {screen}
+        </div>
+    ) : (
+        screen
     );
 }
 
@@ -103,6 +135,21 @@ const firstServer: CloudConnectView = {
     placeholderSeed: "0193f2a4-7c1e-7d3b-9a52-3e8f1c6b2d40",
     start: true,
     waitlist: { email: "you@x.com" },
+};
+
+/**
+ * An account whose servers all wait their turn, opened from the welcome: its
+ * reservation, joined, in the welcome's place, with another account under
+ * the way to Happy on this computer.
+ */
+const waitlistedAccount: CloudConnectView = {
+    availability: "available",
+    back: false,
+    kind: "create",
+    name: "acme",
+    placeholderSeed: "0193f2a4-7c1e-7d3b-9a52-3e8f1c6b2d40",
+    start: true,
+    waitlist: { accountSwitch: true, email: "you@x.com", joined: true },
 };
 
 function cloudSignIn(
@@ -144,6 +191,7 @@ function cloudSignIn(
                 onTestLoginChange={noop}
                 onTestPasswordChange={noop}
                 onTestSignIn={noop}
+                local={{ onOpen: noop, setUp: false }}
                 view={view}
                 {...(view.kind === "create"
                     ? {
@@ -215,13 +263,61 @@ const screens: readonly {
         label: "Happy Cloud · signed in, no server yet: create the first",
         render: () => cloudSignIn("dark", firstServer),
     },
+    {
+        appearance: "light",
+        id: "waitlisted-light",
+        label: "Nothing to work in · a server waitlisted",
+        render: () => welcome("light", "cloud", { waitlisted: true }),
+    },
+    {
+        appearance: "dark",
+        id: "waitlisted-dark",
+        label: "Nothing to work in · a server waitlisted",
+        render: () => welcome("dark", "cloud", { waitlisted: true }),
+    },
+    {
+        appearance: "light",
+        id: "waitlisted-account-light",
+        label: "Happy Cloud · waitlisted account, from the welcome",
+        render: () => cloudSignIn("light", waitlistedAccount),
+    },
+    {
+        appearance: "dark",
+        id: "waitlisted-account-dark",
+        label: "Happy Cloud · waitlisted account, from the welcome",
+        render: () => cloudSignIn("dark", waitlistedAccount),
+    },
+    {
+        appearance: "light",
+        id: "add-light",
+        label: "Sidebar + · over the app",
+        render: () => welcome("light", "local", { sheet: true }),
+    },
+    {
+        appearance: "dark",
+        id: "add-dark",
+        label: "Sidebar + · over the app",
+        render: () => welcome("dark", "local", { sheet: true }),
+    },
+    {
+        appearance: "light",
+        id: "add-local-ready-light",
+        label: "Sidebar + · local Happy already set up",
+        render: () => welcome("light", "local", { localReady: true, sheet: true }),
+    },
+    {
+        appearance: "dark",
+        id: "add-local-ready-dark",
+        label: "Sidebar + · local Happy already set up",
+        render: () => welcome("dark", "local", { localReady: true, sheet: true }),
+    },
 ];
 
 export function WelcomeFlowPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="The first launch's welcome, as the phones' first screen: Happy's slides, the Local / Happy Cloud (Beta) toggle, one action whose words follow it, and ⋯ with Get help in the top-right corner. Happy Cloud's action opens its sign-in in the welcome's place, with its own five slides and the same ⋯. Each viewport is named for `pnpm blueprint:screens`."
+            summary="The first launch's welcome, as the phones' first screen: Happy's slides, the Local / Happy Cloud (Beta) toggle, one action whose words follow it, and ⋯ with Get help in the top-right corner. Happy Cloud's action opens its sign-in in the welcome's place, with its own five slides and the same ⋯. The same welcome comes back whenever nothing is left to work in (Happy Cloud tagged “Beta · Waitlisted” while a server waits its turn), and the sidebar's + opens it over the app with a close button, Local saying when this computer already runs Happy. Each viewport is named for `pnpm blueprint:screens`."
             title="Welcome flow"
         >
             {windows.flatMap((window) =>

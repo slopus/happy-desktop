@@ -25,6 +25,13 @@ export interface CloudWaitlistProps {
     readonly state: "open" | "reserving" | "joined";
     /** The account's address, where the email saying it is their turn goes. */
     readonly email?: string;
+    /**
+     * Joined, the way on to Happy on this computer meanwhile: its setup, or,
+     * once `setUp`, local Happy itself. Absent, joined offers nothing to press.
+     */
+    readonly local?: { readonly setUp: boolean; onOpen(): void };
+    /** Joined, "Use another account" under the action, where this stands in for the account's servers. */
+    onAccountSwitch?(): void;
     /** Why the last reservation failed, said in the field's line as every Cloud step does. */
     readonly error?: string;
     /** The step before, in the bottom-left corner as on Create your server. */
@@ -46,8 +53,8 @@ function availabilityLine(
     props: Pick<CloudWaitlistProps, "availability" | "handle" | "state" | "error">,
 ): { readonly text?: string; readonly tone?: CloudHandleTone } {
     const handle = `@${props.handle}`;
-    if (props.state === "joined")
-        return { text: `${handle} is reserved for you.`, tone: "positive" };
+    // Reserved, the check in the field says it; the line keeps its room.
+    if (props.state === "joined") return {};
     if (props.error !== undefined) return { text: props.error, tone: "problem" };
     switch (props.availability) {
         case "idle":
@@ -75,37 +82,83 @@ function availabilityLine(
  * draw it: an account on no server reserves its server's handle and joins the
  * waitlist. It is a Cloud step like Create your server, in the same
  * `SetupPage` frame with the same picture slot, words, handle field, line
- * under it, pinned action and corners; joining only greys the action and
- * locks the field, so nothing moves.
+ * under it, pinned action and corners. Joining changes the words where they
+ * stand: the field locks with a check in it, its line goes quiet but keeps
+ * its room, and the action turns to Happy on this computer, so nothing moves.
  */
 export function CloudWaitlist(props: CloudWaitlistProps) {
     const joined = props.state === "joined";
     const line = availabilityLine(props);
+    const handle = `@${props.handle}`;
+    const local = joined ? props.local : undefined;
     return (
         <SetupPage
-            action={{
-                busy: props.state === "reserving",
-                disabled: joined || props.availability !== "available",
-                label: joined ? "On the waitlist" : "Reserve and join waitlist",
-                onSelect: () => props.onReserve?.(),
-            }}
+            {...(local
+                ? {
+                      action: {
+                          label: local.setUp ? "Open local Happy" : "Pair my computer",
+                          onSelect: () => local.onOpen(),
+                      },
+                  }
+                : joined
+                  ? {}
+                  : {
+                        action: {
+                            busy: props.state === "reserving",
+                            disabled: props.availability !== "available",
+                            label: "Reserve and join waitlist",
+                            onSelect: () => props.onReserve?.(),
+                        },
+                    })}
+            // Its line is held from the first frame, so it arrives over the
+            // action without moving it.
+            actionLead={
+                local
+                    ? local.setUp
+                        ? "You already have local Happy set up."
+                        : "Cloud is great, but local Happy ain’t bad either!"
+                    : null
+            }
             art={<LottieScene name="tickets" replayLabel="Reserve server handle" size={96} />}
             backdrop={{ appearance: props.appearance, kind: "sky" }}
             className={["happy-cloud-waitlist", props.className].filter(Boolean).join(" ")}
-            copy="Happy Cloud is in beta, and I’m personally onboarding teams one at a time. Reserve your server’s handle now: it becomes your team’s address, and I’ll hold it for you until your turn."
+            copy={
+                joined ? (
+                    <>
+                        Happy Cloud is in beta, and I’m personally onboarding teams one at a time.
+                        I’ll hold {handle} for you until it’s your turn.{" "}
+                        {props.email ? (
+                            <>
+                                When it is, I’ll email you at{" "}
+                                <strong className="happy-cloud-connect__email">
+                                    {props.email}
+                                </strong>
+                                .
+                            </>
+                        ) : (
+                            "When it is, I’ll email you."
+                        )}
+                    </>
+                ) : (
+                    "Happy Cloud is in beta, and I’m personally onboarding teams one at a time. Reserve your server’s handle now: it becomes your team’s address, and I’ll hold it for you until your turn."
+                )
+            }
             {...(props["data-testid"] ? { "data-testid": props["data-testid"] } : {})}
             {...(props.back ? { back: props.back } : {})}
-            {...(props.email
+            {...(joined && props.onAccountSwitch
                 ? {
-                      footnote: (
-                          <>
-                              I’ll email <strong>{props.email}</strong> when it’s your turn.
-                          </>
-                      ),
+                      secondary: {
+                          label: "Use another account",
+                          onSelect: () => props.onAccountSwitch?.(),
+                      },
                   }
                 : {})}
             placement="top"
-            title="Reserve server handle"
+            title={
+                joined
+                    ? `You’re on the waitlist and ${handle} is secured!`
+                    : "Reserve server handle"
+            }
             {...(props.transitionKey === undefined ? {} : { transitionKey: props.transitionKey })}
         >
             <div className="happy-cloud-connect__column">
@@ -140,14 +193,17 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                         <Ionicon name="logo-discord" size={15} />
                     </Button>
                 </div>
-                {/* Reserved, the handle is settled: greyed and out of reach,
-                    not a field that only refuses to change. */}
+                {/* Reserving, the handle is out of reach; reserved, it is
+                    settled: read-only, with the check that says so. */}
                 <CloudHandleField
-                    disabled={props.state !== "open"}
+                    autoFocus={props.state === "open"}
+                    disabled={props.state === "reserving"}
                     {...(line.text === undefined ? {} : { hint: line.text })}
                     {...(line.tone ? { tone: line.tone } : {})}
                     onSubmit={() => props.onReserve?.()}
                     onValueChange={(value) => props.onHandleChange?.(value)}
+                    readOnly={joined}
+                    secured={joined}
                     value={props.handle}
                 />
             </div>

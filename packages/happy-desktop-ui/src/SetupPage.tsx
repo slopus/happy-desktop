@@ -170,6 +170,12 @@ export interface SetupPageProps {
     readonly children?: ReactNode;
     /** Pinned to the foot of the page, at the same place on every page. */
     readonly action?: SetupPageAction;
+    /**
+     * One short line directly above the primary action, saying why to press
+     * it. Its room is held whenever this is passed, `null` included, so the
+     * line arriving moves nothing; the action stays where it is either way.
+     */
+    readonly actionLead?: ReactNode;
     /** Under the primary action, in a slot every page reserves whether or not it is used. */
     readonly secondary?: SetupPageSecondaryAction;
     /**
@@ -244,6 +250,7 @@ export function SetupPage(props: SetupPageProps) {
         "command",
         "children",
         "action",
+        "actionLead",
         "secondary",
         "footnote",
         "help",
@@ -433,6 +440,14 @@ export function SetupPage(props: SetupPageProps) {
                         className="happy-setup-page__footer"
                         data-happy-desktop-ui="setup-page-footer"
                     >
+                        {local.actionLead === undefined ? null : (
+                            <p
+                                className="happy-setup-page__action-lead"
+                                data-happy-desktop-ui="setup-page-action-lead"
+                            >
+                                {local.actionLead}
+                            </p>
+                        )}
                         <div className="happy-setup-page__footer-primary">
                             {local.action
                                 ? ((action) =>

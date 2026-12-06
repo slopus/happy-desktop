@@ -132,11 +132,6 @@ export interface HappyAgentRouterContext {
      * shell that signs in to Happy Cloud.
      */
     readonly cloudServersShow?: () => void;
-    /**
-     * A Happy Cloud server's handle and the account's email, for its
-     * waitlist screen. Present only for a Happy Cloud server.
-     */
-    readonly cloudWaitlist?: { readonly handle: string; readonly email?: string };
     readonly debug?: AppHappyAgentDebugStore;
     /** Live renderer diagnostics, present only in an explicitly debug-launched desktop window. */
     readonly performance?: LivePerformanceStore;
@@ -269,14 +264,6 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
             <CloudServerAccessScreen
                 access={access.state}
                 appearance={appearance.mode}
-                {...(context.cloudWaitlist
-                    ? {
-                          handle: context.cloudWaitlist.handle,
-                          ...(context.cloudWaitlist.email
-                              ? { email: context.cloudWaitlist.email }
-                              : {}),
-                      }
-                    : {})}
                 {...(context.externalLinkOpen ? { onExternalOpen: context.externalLinkOpen } : {})}
             />
         ) : entry && signInEmpty ? (

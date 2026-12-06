@@ -50,17 +50,12 @@ export interface DesktopCloudConnectStore {
     setupServersOpen(): void;
     /**
      * A waitlisted server picked in the sidebar: its reservation, full
-     * window over the app, as it stood when it was made. Closing it leaves
-     * the server where it is.
+     * window over the app, as it stood when it was made. The server is not
+     * selected behind it, so closing it leaves the window where it was.
      */
     waitlistShow(name: string): void;
     /** The close button, Esc and Cancel. */
     connectCancel(): void;
-    /**
-     * The address the signed-in account uses, where known: the one a
-     * waitlisted server's screen says its turn is emailed to.
-     */
-    accountEmail(): string | undefined;
     /** Try again after a failure: signs in the way last chosen, then lists the servers. */
     connectConfirm(): void;
     /** The welcome's Apple, Google or GitHub: that provider's sign-in in the browser. */
@@ -217,6 +212,11 @@ export function desktopCloudConnectStoreCreate(input: {
     readonly open?: (connectionId: string) => void;
     /** Whether this app holds a live sign-in to a server, by its connection ID. */
     readonly signedIn?: (connectionId: string) => boolean;
+    /**
+     * Whether a server in this app is waiting its turn, by its connection ID.
+     * An account whose servers all are lands on its reservation, joined.
+     */
+    readonly waitlisted?: (connectionId: string) => boolean;
     /** Told what the screen did; nothing waits on it. */
     readonly report?: (report: DesktopCloudConnectReport) => void;
     readonly now?: () => number;
@@ -339,12 +339,37 @@ export function desktopCloudConnectStoreCreate(input: {
             ...(servers.length === 0 ? { waitlist: email === undefined ? {} : { email } } : {}),
         };
     };
+    /** A server's reservation as it stood when it was made: joined, its handle settled. */
+    const joinedView = (name: string, accountSwitch: boolean): CloudConnectView => {
+        const email = accountEmail ?? memory?.get()?.email;
+        return {
+            kind: "create",
+            name,
+            placeholderSeed: crypto.randomUUID(),
+            availability: "available",
+            back: false,
+            waitlist: {
+                ...(email === undefined ? {} : { email }),
+                joined: true,
+                ...(accountSwitch ? { accountSwitch: true as const } : {}),
+            },
+        };
+    };
     /**
      * Where a first look lands and create goes back to: the account's servers,
      * or, for an account on none, straight to creating its first. There is no
-     * empty list; Back from that create step leaves the screen.
+     * empty list; Back from that create step leaves the screen. An account
+     * whose servers are all waiting their turn here has nothing to open, so
+     * it lands on its reservation, which offers another account instead.
      */
-    const home = (): CloudConnectView => (servers.length === 0 ? createView() : serversView());
+    const home = (): CloudConnectView => {
+        const [first] = servers;
+        if (first === undefined) return createView();
+        const waiting = input.waitlisted;
+        if (waiting && servers.every((server) => waiting(happyCloudConnectionId(server.name))))
+            return joinedView(first.name, true);
+        return serversView();
+    };
 
     const list = async (asked: number): Promise<"signInRequired" | "listed" | "done"> => {
         const answer = await cloud.serversList();
@@ -705,21 +730,12 @@ export function desktopCloudConnectStoreCreate(input: {
         welcomeConnectOpen() {
             if (view === undefined) serversOpen(true, true);
         },
-        accountEmail: () => accountEmail ?? memory?.get()?.email,
         waitlistShow(name) {
             if (view !== undefined) return;
             fromStart = false;
             fromWelcome = false;
             generation += 1;
-            const email = accountEmail ?? memory?.get()?.email;
-            set({
-                kind: "create",
-                name,
-                placeholderSeed: crypto.randomUUID(),
-                availability: "available",
-                back: false,
-                waitlist: { ...(email === undefined ? {} : { email }), joined: true },
-            });
+            set(joinedView(name, false));
         },
         connectCancel() {
             generation += 1;
@@ -882,7 +898,13 @@ export function desktopCloudConnectStoreCreate(input: {
                 accountLeave();
                 return;
             }
-            if (view?.kind !== "create" || view.busy || view.waitlist?.joined) return;
+            // A reservation standing in for the account's servers: "Use
+            // another account", as the servers' own Back is.
+            if (view?.kind === "create" && view.waitlist?.joined) {
+                if (view.waitlist.accountSwitch) accountLeave();
+                return;
+            }
+            if (view?.kind !== "create" || view.busy) return;
             if (availabilityTimer) clearTimeout(availabilityTimer);
             // An account's first server has no list behind it: the step
             // before is the welcome's ways to sign in, so Back signs the
