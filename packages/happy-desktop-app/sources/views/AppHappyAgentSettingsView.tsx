@@ -66,6 +66,7 @@ import {
     happyAgentCloudUsageStoreNoop,
     type HappyAgentCloudUsageReading,
     type HappyAgentCloudUsageSnapshot,
+    happyAgentPoliciesStoreNoop,
     happyAgentRepositoriesStoreNoop,
     happyAgentPluginsStoreNone,
     happyAgentComputeStoreNoop,
@@ -168,6 +169,7 @@ import { AppOnboardingSettings } from "./AppOnboardingSettings";
 import { AppPaymentsSettings } from "./AppPaymentsSettings";
 import { AppComputeSettings } from "./AppComputeSettings";
 import { AppTeamsSettings, appTeamsHeading } from "./AppTeamsSettings";
+import { AppPoliciesSettings } from "./AppPoliciesSettings";
 import { AppRepositoriesSettings } from "./AppRepositoriesSettings";
 import { AppClusterSecretSettings } from "./AppClusterSecretSettings";
 import { AppHandbookSettings } from "./AppHandbookSettings";
@@ -206,6 +208,9 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // The team's shared pages, which also hold its agents' instructions there;
     // offered only where the server keeps a handbook.
     { group: "Server", icon: "book", id: "handbook", label: "Handbook", tone: "orange" },
+    // Who may do what with the server's computers, repositories, vaults,
+    // plugins and secrets; offered where the server keeps policies.
+    { group: "Server", icon: "shield", id: "policies", label: "Policies", tone: "purple" },
     // The machine the Happy Agent runs on, live; offered where it serves a monitor.
     { group: "Server", icon: "pulse", id: "system-monitor", label: "System monitor", tone: "teal" },
     // What agents on this machine are told, run on, and may use.
@@ -255,6 +260,9 @@ export const HAPPY_AGENT_SETTINGS_MOVED_CATEGORIES: Readonly<Record<string, stri
     // Team servers are added and removed by asking the Chief of Staff now.
     servers: "general",
     onboarding: "administration",
+    // Agents link to `happy://settings/policy`, which the published link
+    // grammar names; the page itself is Policies.
+    policy: "policies",
 };
 
 /**
@@ -505,6 +513,8 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     "system-monitor": "The machine this Happy Agent runs on, live",
     usage: "What each provider account has spent",
     repositories: "The code this server's agents work on",
+    policies:
+        "Who may do what with this server's computers, repositories, vaults, plugins and secrets",
     compute: "The computers agents run on",
     administration: "How this server is set up for everyone on it",
     danger: "Deleting this server for everyone",
@@ -771,6 +781,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         !(props.section === "administration" && onboardingAbsent) &&
         !(props.section === "payments" && paymentsAbsent) &&
         !(props.section === "plugins" && pluginsStore === undefined) &&
+        !(props.section === "policies" && host?.session?.policies?.() === undefined) &&
         !(props.section === "teams" && host?.session?.cloudTeams?.() === undefined) &&
         !(props.section === "handbook" && !handbookPresent) &&
         !(props.section === "system-monitor" && !systemMonitorShown)
@@ -787,6 +798,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             happyAgentSettingsCategoryAvailable(category.id, happyCloud) &&
             (category.id !== "members" || membersStore !== undefined) &&
             (category.id !== "repositories" || repositoriesStore !== undefined) &&
+            (category.id !== "policies" || host?.session?.policies?.() !== undefined) &&
             (category.id !== "compute" || computeStore !== undefined) &&
             (category.id !== "plugins" || pluginsStore !== undefined) &&
             (category.id !== "teams" || teamsStore !== undefined) &&
@@ -938,6 +950,22 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (repositoryPluginsStore ?? happyAgentPluginsStoreNone).subscribe,
         (repositoryPluginsStore ?? happyAgentPluginsStoreNone).get,
         (repositoryPluginsStore ?? happyAgentPluginsStoreNone).get,
+    );
+    // The policies are read while Policies is on screen, and while a page
+    // that marks what a policy decided about its objects is: each of those
+    // reads the policies covering one object from the same list.
+    const policiesStore = host?.session?.policies?.();
+    const policiesWatched =
+        section === "policies" ||
+        section === "repositories" ||
+        section === "compute" ||
+        section === "secrets" ||
+        section === "plugins";
+    const policiesShown = policiesWatched ? policiesStore : undefined;
+    const policies = useSyncExternalStore(
+        (policiesShown ?? happyAgentPoliciesStoreNoop).subscribe,
+        (policiesShown ?? happyAgentPoliciesStoreNoop).get,
+        (policiesShown ?? happyAgentPoliciesStoreNoop).get,
     );
     // Pools and machines are read, and re-read every few seconds, only while
     // Compute is on screen.
@@ -1842,6 +1870,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 pluginsShown ? (
                     <HappyAgentPluginsSurface
                         embedded
+                        policies={policies}
                         onExternalLinkOpen={props.externalLinkOpen ?? openExternalLink}
                         onPluginOpen={(pluginId) => props.onPluginOpen?.(pluginId)}
                         onPluginsOpen={() => props.onCategorySelect("plugins")}
@@ -1853,6 +1882,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ) : section === "repositories" ? (
                 repositoriesShown ? (
                     <AppRepositoriesSettings
+                        policies={policies}
                         {...(repositoryPluginsStore && props.onPluginOpen
                             ? { onPluginOpen: props.onPluginOpen }
                             : {})}
@@ -1860,6 +1890,14 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         plugins={repositoryPlugins}
                         snapshot={repositories}
                         store={repositoriesShown}
+                    />
+                ) : null
+            ) : section === "policies" ? (
+                policiesShown ? (
+                    <AppPoliciesSettings
+                        memberNames={memberNames(members)}
+                        snapshot={policies}
+                        store={policiesShown}
                     />
                 ) : null
             ) : section === "administration" ? (
@@ -1885,6 +1923,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     <AppSystemMonitorSettings store={computerMonitorStore} subject="computer" />
                 ) : computeShown ? (
                     <AppComputeSettings
+                        policies={policies}
                         {...(props.onComputerMonitorOpen && host?.session?.computerMonitor
                             ? { onMachineMonitorOpen: props.onComputerMonitorOpen }
                             : {})}
@@ -1986,6 +2025,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ) : section === "secrets" && happyCloud ? (
                 <AppClusterSecretSettings
                     clock={sessionClock}
+                    policies={policies}
                     snapshot={clusterSecrets}
                     store={clusterSecretsStore}
                     {...(unavailable === undefined ? {} : { unavailable })}
@@ -3216,6 +3256,14 @@ function grantText(members: HappyAgentMembersSnapshot, grant: HappyAgentInviteGr
  * The server's own teams people are put in, each locked where the reader
  * doesn't hold everything it gives (docs/teams.md 3.5).
  */
+/** The names of the people on the team, by user ID, for who changed something. */
+function memberNames(members: HappyAgentMembersSnapshot): ReadonlyMap<string, string> {
+    const names = new Map<string, string>();
+    for (const member of members.members)
+        if (member.userId !== null && member.name !== null) names.set(member.userId, member.name);
+    return names;
+}
+
 function memberTeamChoices(members: HappyAgentMembersSnapshot): HappyAgentTeamChoiceRow[] {
     return members.teams
         .filter((team) => team.kind === "custom")

@@ -63,7 +63,8 @@ export type HappyCloudEventType =
     | "handbook.folder.created"
     | "handbook.folder.updated"
     | "handbook.folder.deleted"
-    | "memory.changed";
+    | "memory.changed"
+    | "policies.changed";
 
 /**
  * Events the daemon sends that the published protocol package does not name

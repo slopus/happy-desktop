@@ -17,6 +17,7 @@ import {
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
+import { happyAgentPolicyStatusField, type HappyAgentPolicyStatus } from "./happyAgentPolicies.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 
@@ -146,6 +147,8 @@ interface HappyAgentClusterSecretFields {
     readonly maxExpiresAt: number | null;
     /** What the reader may do with it. */
     readonly access: HappyAgentClusterSecretAccess;
+    /** What a policy decided about it, where one applies to it. */
+    readonly policy?: HappyAgentPolicyStatus;
     readonly uses: readonly ClusterSecretUse[];
     /** Sent as `If-Match` by every change. */
     readonly version: string;
@@ -609,6 +612,7 @@ export function happyAgentClusterSecretProject(secret: ClusterSecret): HappyAgen
             attach: secret.access.attach,
             delete: scoped.access.delete ?? secret.access.manage,
         },
+        ...happyAgentPolicyStatusField(fieldOf(scoped, "policy")),
         uses: secret.uses,
         version: secret.version,
         createdAt: secret.createdAt,

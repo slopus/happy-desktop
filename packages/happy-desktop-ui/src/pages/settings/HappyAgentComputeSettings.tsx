@@ -8,6 +8,11 @@ import { ModalOverlay } from "../../ModalOverlay";
 import { Spinner } from "../../Spinner";
 import { IconTile } from "../../IconTile";
 import { TextField } from "../../TextField";
+import {
+    HappyAgentPolicyBadge,
+    HappyAgentPolicySection,
+    type HappyAgentPolicyNotice,
+} from "./HappyAgentPolicyNotices";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 /** Who a computer is for: the whole team, or one member's own agents. */
@@ -49,6 +54,8 @@ export interface HappyAgentComputeMachineRow {
     readonly boundary?: { readonly reason: string | null };
     /** Whether the reader may edit it and remove agents from it. */
     readonly manageable: boolean;
+    /** What the policies covering it decided; absent where none covers it. */
+    readonly policy?: HappyAgentPolicyNotice;
 }
 
 /** An agent asking to join one of the reader's private machines. */
@@ -237,6 +244,7 @@ function HappyAgentComputeTags(props: { readonly machine: HappyAgentComputeMachi
                     {ownerText(machine.owner)}
                 </span>
             ) : null}
+            {machine.policy ? <HappyAgentPolicyBadge actions={machine.policy.actions} /> : null}
         </>
     );
 }
@@ -553,6 +561,12 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                         <Banner tone="warning" title="Restricted commands can't run here">
                             {boundaryText(machine.boundary)}
                         </Banner>
+                    ) : null}
+                    {machine.policy ? (
+                        <HappyAgentPolicySection
+                            names={machine.policy.names}
+                            policies={machine.policy.policies}
+                        />
                     ) : null}
                     <Box className="happy-agent-compute__agents">
                         <span className="happy-agent-compute__heading">
