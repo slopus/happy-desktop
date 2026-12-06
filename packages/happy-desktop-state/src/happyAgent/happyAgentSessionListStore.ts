@@ -11,7 +11,6 @@ import {
     happyAgentTaskPinGlyphWire,
     happyAgentTaskPinsApply,
     happyAgentTaskPinsTaskIds,
-    happyAgentTasksRecent,
     type HappyAgentTaskPinChange,
     type HappyAgentTaskPinGlyph,
     type HappyAgentTaskPinGroupId,
@@ -1676,22 +1675,7 @@ export function happyAgentSessionListStoreCreate(
      * that already holds it changes nothing, and the answer moves nothing.
      */
     const taskPinPending: { readonly change: HappyAgentTaskPinChange; revision?: number }[] = [];
-    /**
-     * Tasks this window unpinned, newest return first, that the server has
-     * not yet said when it returned them. They lead Recent meanwhile, as the
-     * server will have them, and each leaves this list once its `recentAt`
-     * moves from what it was, its change was refused, or a short while after
-     * the server answered, for an unpin that changed nothing there.
-     */
-    let taskPinReturns: readonly {
-        readonly taskId: HappyAgentTaskId;
-        readonly recentAtBefore: number | undefined;
-        readonly change: HappyAgentTaskPinChange;
-    }[] = [];
     const taskPinGroupIdCreate = cuid2Create(Date.now);
-    /** How long a returned task leads Recent after the server answered, at most. */
-    const TASK_PIN_RETURN_HOLD_MS = 10_000;
-
     /** The server's pins with every pending change laid over them, settling those it holds. */
     const taskPinsProject = (catalog: HappyAgentProjectCatalog): HappyAgentTaskPins | undefined => {
         const server = catalog.taskPins;
@@ -1707,67 +1691,29 @@ export function happyAgentSessionListStoreCreate(
         );
     };
 
-    /** The returned tasks still waiting for the server's word, settling those it gave. */
-    const taskPinReturnsProject = (
-        catalogTasks: readonly HappyAgentTask[],
-    ): readonly HappyAgentTaskId[] => {
-        if (taskPinReturns.length === 0) return [];
-        const kept = taskPinReturns.filter((entry) => {
-            const task = catalogTasks.find((candidate) => candidate.id === entry.taskId);
-            return (
-                task?.membership !== undefined && task.membership.recentAt === entry.recentAtBefore
-            );
-        });
-        if (kept.length !== taskPinReturns.length) taskPinReturns = kept;
-        return kept.map((entry) => entry.taskId);
-    };
-
     /**
      * Lays one pin change over the list at once and sends it. A change the
      * server took stays laid over until the catalog holds its answer; one it
      * refused is taken away, which glides its rows back, and says why.
      */
-    const taskPinChange = (
-        change: HappyAgentTaskPinChange,
-        send: () => Promise<number>,
-        returned: readonly HappyAgentTaskId[] = [],
-    ): void => {
+    const taskPinChange = (change: HappyAgentTaskPinChange, send: () => Promise<number>): void => {
         if (disposed || internal.getState().catalog.taskPins === undefined) return;
         const pending: { readonly change: HappyAgentTaskPinChange; revision?: number } = {
             change,
         };
         taskPinPending.push(pending);
-        if (returned.length > 0) {
-            const tasks = internal.getState().catalog.tasks;
-            taskPinReturns = [
-                ...returned.map((taskId) => ({
-                    taskId,
-                    recentAtBefore: tasks.find((task) => task.id === taskId)?.membership?.recentAt,
-                    change,
-                })),
-                ...taskPinReturns.filter((entry) => !returned.includes(entry.taskId)),
-            ];
-        }
         store.setState({ ...store.getState(), taskPinFailure: undefined });
         publish();
         void send().then(
             (revision) => {
                 if (disposed) return;
                 pending.revision = revision;
-                if (returned.length > 0)
-                    setTimeout(() => {
-                        if (disposed) return;
-                        const before = taskPinReturns.length;
-                        taskPinReturns = taskPinReturns.filter((entry) => entry.change !== change);
-                        if (taskPinReturns.length !== before) publish();
-                    }, TASK_PIN_RETURN_HOLD_MS);
                 publish();
             },
             (error: unknown) => {
                 if (disposed) return;
                 const at = taskPinPending.indexOf(pending);
                 if (at >= 0) taskPinPending.splice(at, 1);
-                taskPinReturns = taskPinReturns.filter((entry) => entry.change !== change);
                 store.setState({ ...store.getState(), taskPinFailure: happyAgentUserError(error) });
                 publish();
             },
@@ -1790,7 +1736,6 @@ export function happyAgentSessionListStoreCreate(
      */
     const tasksProject = (
         catalogTasks: readonly HappyAgentTask[],
-        recent: boolean,
     ): {
         readonly tasks: readonly HappyAgentTask[];
         readonly taskDirectory: readonly HappyAgentTask[];
@@ -1868,9 +1813,6 @@ export function happyAgentSessionListStoreCreate(
                 taskOrder = undefined;
             } else joined = orderByIds(joined, taskOrder.order);
         }
-        // A server with pins orders Recent itself, by when each task last
-        // mattered; the reader's own order is for a server without them.
-        if (recent) joined = happyAgentTasksRecent(joined, taskPinReturnsProject(catalogTasks));
         return {
             tasks: joined,
             taskDirectory: taskCatalogLists.browsable,
@@ -1948,7 +1890,7 @@ export function happyAgentSessionListStoreCreate(
         // host owns their order, and nothing in this surface rearranges them.
         const projectedBots = botsProject(internal.getState().catalog);
         const catalog = internal.getState().catalog;
-        const taskLists = tasksProject(catalog.tasks, catalog.taskPins !== undefined);
+        const taskLists = tasksProject(catalog.tasks);
         const projectedPins = taskPinsProject(catalog);
         store.setState((previous) => {
             const bots = tasksPreserve(previous.bots, projectedBots);
@@ -3555,10 +3497,8 @@ export function happyAgentSessionListStoreCreate(
         taskUnpin: (taskId) => {
             const pins = store.getState().taskPins;
             if (pins === undefined || !happyAgentTaskPinsTaskIds(pins).has(taskId)) return;
-            taskPinChange(
-                { kind: "taskUnpinned", taskId },
-                () => deps.connectActions.taskUnpin(taskId),
-                [taskId],
+            taskPinChange({ kind: "taskUnpinned", taskId }, () =>
+                deps.connectActions.taskUnpin(taskId),
             );
         },
         taskPinGroupRename: (groupId, name) => {
@@ -3590,10 +3530,8 @@ export function happyAgentSessionListStoreCreate(
         taskPinGroupDelete: (groupId) => {
             const group = store.getState().taskPins?.groups.find((entry) => entry.id === groupId);
             if (group === undefined) return;
-            taskPinChange(
-                { kind: "groupDeleted", groupId },
-                () => deps.connectActions.taskPinGroupDelete(groupId),
-                group.taskIds,
+            taskPinChange({ kind: "groupDeleted", groupId }, () =>
+                deps.connectActions.taskPinGroupDelete(groupId),
             );
         },
         taskPinFailureDismiss: () => {

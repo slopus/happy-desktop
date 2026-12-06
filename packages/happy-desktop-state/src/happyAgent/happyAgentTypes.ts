@@ -181,12 +181,8 @@ export interface HappyAgentTask {
     readonly archived: boolean;
     /** Whether the reader may archive and unarchive it. */
     readonly canArchive: boolean;
-    /**
-     * The reader's place in it; absent until they join. `recentAt` is when it
-     * last mattered to them, the later of its last activity and when they last
-     * unpinned it, which orders Recent on a server that has pins (absent reads as never).
-     */
-    readonly membership?: { readonly orderKey: string; readonly recentAt?: number };
+    /** The reader's place in it; absent until they join. */
+    readonly membership?: { readonly orderKey: string };
 }
 
 /**

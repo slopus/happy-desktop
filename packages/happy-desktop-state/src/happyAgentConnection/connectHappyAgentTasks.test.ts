@@ -165,7 +165,6 @@ it("keeps tasks and memberships current from the realtime events", async () => {
         expect(taskIn(watch.tasks, "task_c")?.membership).toEqual({
             orderKey: "2",
             joinedAt: 2,
-            recentAt: 0,
         }),
     );
     daemon.eventEmit("task.reordered", {
@@ -208,7 +207,6 @@ it("stays read after opening a task the bootstrap listed as unread for the viewe
     expect(taskIn(watch.tasks, "task_unread")?.membership).toEqual({
         orderKey: "5",
         joinedAt: 1,
-        recentAt: 0,
     });
 });
 

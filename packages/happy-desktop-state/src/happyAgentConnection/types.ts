@@ -861,12 +861,8 @@ export interface TaskGroup {
      * it is read whole.
      */
     canArchive: boolean;
-    /**
-     * The caller's place in the task, present only while they have joined it.
-     * `recentAt` is the later of the agent's last activity and when the caller
-     * last unpinned it (`returnedAt`), which is what orders Recent.
-     */
-    membership?: { orderKey: string; joinedAt: number; recentAt: number };
+    /** The caller's place in the task, present only while they have joined it. */
+    membership?: { orderKey: string; joinedAt: number };
     /**
      * The team member the task belongs to, or `null` on a standalone daemon,
      * where every task is the viewer's own and no owner is shown.
