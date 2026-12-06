@@ -235,11 +235,20 @@
     left: var(--happy-tabbed-pane-lead-lane, 0px);
     box-sizing: border-box;
     height: var(--happy-tabbed-pane-bar-height);
-    cursor: grab;
     touch-action: none;
     user-select: none;
     -webkit-app-region: no-drag;
     app-region: no-drag;
+}
+
+/* Only a band that carries its tab says so; one that only has a menu does not. */
+.happy-tabbed-pane__grab[data-grab] {
+    cursor: grab;
+}
+
+/* The carried tab's place on the window's overlay lane: it lays out nothing. */
+.happy-tabbed-pane__carried {
+    display: contents;
 }
 
 .happy-tabbed-pane__grab[data-dragging] {

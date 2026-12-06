@@ -9,9 +9,11 @@ import {
     type ReactNode,
 } from "react";
 import type { KeyboardShortcut } from "./keyboardShortcut";
+import { ContextMenu } from "./ContextMenu";
 import { type MenuItem } from "./Menu";
 import { fixedBlockMeasure } from "./fixedBlock";
 import { TabCarried, Tabs, type TabItem, type TabsSize } from "./Tabs";
+import { WindowOverlay } from "./WindowOverlay";
 import {
     TRANSFER_STRIP_ATTRIBUTE,
     TRANSFER_ZONE_ATTRIBUTE,
@@ -53,6 +55,15 @@ export type TabbedPaneProps = {
     /** Returns the context-menu actions available for one tab. Empty means no menu. */
     tabMenuItems?: (tab: TabItem) => MenuItem[];
     onTabMenuSelect?: (tab: TabItem, actionId: string) => void;
+    /**
+     * What a right click on the band of a pane with one tab and no strip
+     * offers, as a strip's tab offers its own: the rows of the pane's own
+     * menu, acting on that one tab. Absent, the band has no menu.
+     */
+    bandMenu?: {
+        readonly items: readonly MenuItem[];
+        readonly onSelect: (itemId: string) => void;
+    };
     /** Where a tab from this pane may be moved to; see `Tabs`. */
     transferTargets?:
         | readonly TabTransferTarget[]
@@ -265,8 +276,15 @@ function TabbedPaneGrab(props: {
     readonly tab: TabItem;
     readonly size: TabsSize;
     readonly targets: readonly TabTransferTarget[];
-    readonly onTransfer: (tabId: string, zone: string, index?: number) => void;
+    /** Absent, the band does not carry the tab, and only offers its menu. */
+    readonly onTransfer?: (tabId: string, zone: string, index?: number) => void;
+    readonly menu?: TabbedPaneProps["bandMenu"];
 }) {
+    // The carried tab is drawn on the window's overlay lane, over every
+    // pane's strip it may be dropped on, and placed from the block a fixed
+    // box has there, measured where it is drawn.
+    const [block, setBlock] = useState<{ left: number; top: number }>();
+    const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
     // The gesture is local: it lives between a pointer-down and the pointer
     // coming up, and the handlers read it from the ref so a move that arrives
     // before a render still sees the press that started it.
@@ -274,11 +292,10 @@ function TabbedPaneGrab(props: {
         readonly pointerId: number;
         readonly startX: number;
         readonly startY: number;
-        readonly originX: number;
-        readonly originY: number;
         moved: boolean;
         drop: TransferDrop | undefined;
     } | null>(null);
+    /** The pointer, in viewport pixels, while the tab is carried. */
     const [carried, setCarried] = useState<{ x: number; y: number; over: boolean }>();
     const zones = props.targets.map((target) => target.zone);
     const release = (commit: boolean) => {
@@ -286,30 +303,34 @@ function TabbedPaneGrab(props: {
         if (!current) return;
         drag.current = null;
         setCarried(undefined);
+        setBlock(undefined);
         transferZonesDisarm();
         if (commit && current.moved && current.drop)
-            props.onTransfer(props.tab.id, current.drop.zone, current.drop.index);
+            props.onTransfer?.(props.tab.id, current.drop.zone, current.drop.index);
     };
     return (
         <div
             aria-hidden="true"
             className="happy-tabbed-pane__grab"
             data-dragging={carried ? "" : undefined}
+            data-grab={props.onTransfer ? "" : undefined}
             data-happy-desktop-ui="tabbed-pane-grab"
+            onContextMenu={(event) => {
+                if (!props.menu?.items.some((item) => item.kind === "item")) return;
+                event.preventDefault();
+                setMenuAt({ x: event.clientX, y: event.clientY });
+            }}
             onLostPointerCapture={() => release(false)}
             onPointerCancel={() => release(false)}
             onPointerDown={(event) => {
-                if (event.button !== 0) return;
+                if (event.button !== 0 || !props.onTransfer) return;
                 event.preventDefault();
                 // Held, so the grabbing hand follows the pointer wherever it
                 // goes and a page under it cannot take the drag.
                 event.currentTarget.setPointerCapture(event.pointerId);
-                const origin = fixedBlockMeasure(event.currentTarget);
                 drag.current = {
                     drop: undefined,
                     moved: false,
-                    originX: origin.left,
-                    originY: origin.top,
                     pointerId: event.pointerId,
                     startX: event.clientX,
                     startY: event.clientY,
@@ -330,8 +351,8 @@ function TabbedPaneGrab(props: {
                 current.drop = transferDropAt(event.clientX, event.clientY, zones);
                 setCarried({
                     over: current.drop !== undefined,
-                    x: event.clientX - current.originX,
-                    y: event.clientY - current.originY,
+                    x: event.clientX,
+                    y: event.clientY,
                 });
             }}
             onPointerUp={(event) => {
@@ -342,12 +363,45 @@ function TabbedPaneGrab(props: {
             }}
         >
             {carried ? (
-                <TabCarried
-                    over={carried.over}
-                    size={props.size}
-                    tab={props.tab}
-                    x={carried.x}
-                    y={carried.y}
+                <WindowOverlay>
+                    <span
+                        className="happy-tabbed-pane__carried"
+                        ref={(node) => {
+                            if (!node) return;
+                            // Measured as it is first drawn, and that first
+                            // frame placed from it at once; every later one
+                            // is placed from it by render.
+                            const measured = fixedBlockMeasure(node);
+                            const ghost = node.firstElementChild;
+                            if (ghost instanceof HTMLElement && block === undefined) {
+                                ghost.style.left = `${String(carried.x - measured.left)}px`;
+                                ghost.style.top = `${String(carried.y - measured.top)}px`;
+                            }
+                            if (block?.left !== measured.left || block.top !== measured.top)
+                                setBlock(measured);
+                        }}
+                    >
+                        <TabCarried
+                            over={carried.over}
+                            size={props.size}
+                            tab={props.tab}
+                            x={carried.x - (block?.left ?? 0)}
+                            y={carried.y - (block?.top ?? 0)}
+                        />
+                    </span>
+                </WindowOverlay>
+            ) : null}
+            {menuAt && props.menu ? (
+                <ContextMenu
+                    items={props.menu.items}
+                    onClose={() => setMenuAt(undefined)}
+                    onSelect={(itemId) => {
+                        setMenuAt(undefined);
+                        props.menu?.onSelect(itemId);
+                    }}
+                    width={216}
+                    x={menuAt.x}
+                    y={menuAt.y}
                 />
             ) : null}
         </div>
@@ -380,6 +434,7 @@ export function TabbedPane(props: TabbedPaneProps) {
     const [local, rest] = partitionComponentProps(props, [
         "actions",
         "activeId",
+        "bandMenu",
         "barFloat",
         "barGrab",
         "barHeld",
@@ -453,15 +508,13 @@ export function TabbedPane(props: TabbedPaneProps) {
             : typeof given === "function"
               ? given(active)
               : given;
-    const grabbed =
+    const banded = barHidden && local.barHeld === true ? active : undefined;
+    const carries =
         local.barGrab === true &&
-        barHidden &&
-        local.barHeld === true &&
-        active !== undefined &&
-        local.onTransfer !== undefined &&
+        banded !== undefined &&
         targets.length > 0 &&
-        (local.transferable?.(active) ?? true)
-            ? active
+        (local.transferable?.(banded) ?? true)
+            ? local.onTransfer
             : undefined;
     return (
         <div
@@ -498,11 +551,12 @@ export function TabbedPane(props: TabbedPaneProps) {
                 </div>
             ) : null}
             {/* Before the bar, whose trailing controls stand over its end. */}
-            {grabbed && local.onTransfer ? (
+            {banded && (carries || local.bandMenu) ? (
                 <TabbedPaneGrab
-                    onTransfer={local.onTransfer}
+                    {...(local.bandMenu ? { menu: local.bandMenu } : {})}
+                    {...(carries ? { onTransfer: carries } : {})}
                     size={local.size ?? "small"}
-                    tab={grabbed}
+                    tab={banded}
                     targets={targets}
                 />
             ) : null}
