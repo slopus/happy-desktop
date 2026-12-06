@@ -7,7 +7,8 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-bottom: 4px;
+    /* Room between the signature and the field, so the letter ends before the form starts. */
+    margin-bottom: 16px;
     color: var(--onboarding-foreground);
     font-family: var(--happy-font-ui);
     font-size: 13px;
@@ -39,15 +40,35 @@
 }
 
 /*
- * As on the phones, the waitlist's words read from one left edge: the title,
- * the body and the founder's line all start where the field does, in one
- * 440px column centred in the window; the line under the field stays centred.
+ * The title is centred like every Cloud step's. The founder's message under
+ * it reads like a letter: it and his name start where the field does, in one
+ * 440px column centred in the window, and the line under the field stays
+ * centred.
  */
-.happy-setup-page.happy-cloud-waitlist[data-placement] .happy-setup-page__title,
 .happy-setup-page.happy-cloud-waitlist[data-placement][data-art] .happy-setup-page__copy {
     align-self: center;
     width: min(440px, 100cqw - 80px);
+    /* The message runs to three lines and takes all of them, instead of
+       hanging over the founder's line below. */
+    height: auto;
     text-align: left;
+}
+
+/*
+ * The message is longer than any other step's subtitle, so the words start
+ * higher and the picture is only as tall as the ticket: the field and the
+ * action fit the 640px minimum window without the body scrolling. A taller
+ * window lowers the words at half speed, as on every top page.
+ */
+.happy-setup-page.happy-cloud-waitlist[data-placement="top"][data-art] .happy-setup-page__header {
+    padding-top: clamp(64px, 50cqh - 256px, 272px);
+    /* The founder's line signs the message, so it hangs right under it: the
+       body's own 16px at the top of its scrollport is the only gap. */
+    padding-bottom: 0;
+}
+
+.happy-cloud-waitlist .happy-setup-page__art {
+    height: 96px;
 }
 
 .happy-cloud-waitlist .happy-cloud-connect__column {

@@ -10,6 +10,7 @@ export const componentNumber = "C-336";
 
 const WINDOW = { height: 760, width: 1100 } as const;
 const SMALL_WINDOW = { height: 560, width: 720 } as const;
+const MINIMUM_WINDOW = { height: 640, width: 960 } as const;
 const noop = () => undefined;
 
 /** Contains the fixed window inside its window-sized viewport. */
@@ -249,6 +250,19 @@ const SPECIMENS: readonly {
             back: false,
             waitlist: { email: "you@x.com", joined: true },
         },
+    },
+    {
+        label: "Waitlist minimum window",
+        detail: "960×640 · the words, field and action fit without scrolling",
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: false,
+            waitlist: { email: "you@x.com" },
+        },
+        window: MINIMUM_WINDOW,
     },
     {
         label: "Waitlist failed",
