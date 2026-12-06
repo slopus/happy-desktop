@@ -1,0 +1,12 @@
+/*
+ * C-378 PaneControls — a pane's own controls, as a bare row of ghost buttons.
+ * The row paints nothing itself: each control is a `Button`, quiet at rest and
+ * taking the shared hover fill under the pointer.
+ */
+
+.happy-pane-controls {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+}

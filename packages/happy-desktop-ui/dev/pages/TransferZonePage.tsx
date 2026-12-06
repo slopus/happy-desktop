@@ -164,6 +164,44 @@ export function TransferZonePage() {
                     </div>
                 </Specimen>
                 <Specimen
+                    detail="an overlay zone fills a box its owner placed over part of a region, such as the edge a new pane opens along; it washes what it covers so its words read"
+                    label="Overlay placement"
+                    number="Z-05"
+                    stage="app"
+                >
+                    <div style={{ padding: "24px" }}>
+                        <div
+                            style={{
+                                border: "1px solid var(--divider)",
+                                display: "flex",
+                                height: "160px",
+                                position: "relative",
+                                width: "260px",
+                            }}
+                        >
+                            <EmptyState icon="files" size="panel" title="A region" />
+                            <div
+                                style={{
+                                    bottom: 0,
+                                    display: "flex",
+                                    position: "absolute",
+                                    right: 0,
+                                    top: 0,
+                                    width: "50%",
+                                }}
+                            >
+                                <TransferZone
+                                    id="static-overlay"
+                                    label="Here"
+                                    placement="overlay"
+                                    state="armed"
+                                />
+                            </div>
+                        </div>
+                        <DimensionRule label="inset 8 · radius 10 · surface wash 80% · badge 100%" />
+                    </div>
+                </Specimen>
+                <Specimen
                     detail="drag a tab between the strips, or move one with alt+arrow or its menu"
                     label="Both strips, live"
                     number="Z-04"
