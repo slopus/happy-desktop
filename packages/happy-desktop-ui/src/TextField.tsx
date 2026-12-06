@@ -1,5 +1,5 @@
 import { partitionComponentProps } from "./componentProps";
-import { useCallback, useId, useRef, type CSSProperties } from "react";
+import { useCallback, useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 import { useFocusOnType } from "./useFocusOnType";
 export type TextFieldType = "text" | "email" | "password" | "search";
@@ -45,6 +45,12 @@ export type TextFieldProps = {
     leadingIcon?: IconName;
     /** Fixed text before the value, such as `@` before a handle; not part of the value. */
     leadingText?: string;
+    /**
+     * A mark inside the control at its trailing edge, after the value, such as
+     * a check saying the value is settled. Decorative: the field's own words
+     * say what it means.
+     */
+    trailing?: ReactNode;
     fullWidth?: boolean;
     id?: string;
     name?: string;
@@ -102,6 +108,7 @@ export function TextField(props: TextFieldProps) {
         "rows",
         "size",
         "style",
+        "trailing",
         "type",
         "value",
     ]);
@@ -234,6 +241,15 @@ export function TextField(props: TextFieldProps) {
                         value={local.value ?? ""}
                     />
                 )}
+                {local.trailing ? (
+                    <span
+                        aria-hidden="true"
+                        className="happy-text-field__trailing"
+                        data-happy-desktop-ui="text-field-trailing"
+                    >
+                        {local.trailing}
+                    </span>
+                ) : null}
             </div>
 
             {message() ? (

@@ -408,6 +408,24 @@
     height: 44px;
 }
 
+/* The line over the primary action: one line, held whether or not it says anything. */
+.happy-setup-page__action-lead {
+    flex: none;
+    width: min(440px, 100%);
+    min-height: 20px;
+    margin: 0;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    text-align: center;
+}
+
+.happy-setup-page[data-backdrop="sky"] .happy-setup-page__action-lead {
+    color: var(--onboarding-foreground);
+}
+
 /* Reachable from every step, and never in the way of one: pinned to the
    window's own corner, level with the footer's second slot. */
 .happy-setup-page__help {

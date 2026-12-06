@@ -1,4 +1,5 @@
 import { TextField } from "./TextField";
+import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /** How the line under the field reads: good news, a problem, or quiet. */
 export type CloudHandleTone = "positive" | "problem";
@@ -11,6 +12,8 @@ export interface CloudHandleFieldProps {
     readonly disabled?: boolean;
     readonly readOnly?: boolean;
     readonly autoFocus?: boolean;
+    /** The handle is settled, such as reserved: a green check at the field's trailing edge. */
+    readonly secured?: boolean;
     onValueChange(value: string): void;
     onSubmit(): void;
 }
@@ -37,6 +40,17 @@ export function CloudHandleField(props: CloudHandleFieldProps) {
                 placeholder="acme"
                 readOnly={props.readOnly}
                 size="large"
+                {...(props.secured
+                    ? {
+                          trailing: (
+                              <Ionicon
+                                  className="happy-cloud-connect__handle-secured"
+                                  name="checkmark-circle"
+                                  size={20}
+                              />
+                          ),
+                      }
+                    : {})}
                 value={props.value}
             />
             <p className="happy-cloud-connect__hint" data-tone={props.tone} role="status">

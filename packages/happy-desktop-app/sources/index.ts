@@ -83,7 +83,9 @@ export { ghosttyEmulatorCreate, type TerminalEmulator } from "./ghosttyTerminal"
 export { happyAgentWelcomeSlides } from "./onboarding/happyAgentWelcomeSlides";
 export {
     happyAgentWelcomeWayCloud,
+    happyAgentWelcomeWayCloudWaitlistedTag,
     happyAgentWelcomeWayLocal,
+    happyAgentWelcomeWayLocalReady,
     happyAgentWelcomeWaysLabel,
 } from "./onboarding/happyAgentWelcomeWays";
 export { appCloudServerCreateSteps } from "./components/AppCloudOnboarding";

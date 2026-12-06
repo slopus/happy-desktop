@@ -63,6 +63,8 @@ const SPECIMENS: readonly {
     readonly detail: string;
     readonly view: CloudConnectView;
     readonly window?: { readonly width: number; readonly height: number };
+    /** Whether this computer already runs Happy, as a joined reservation offers it. */
+    readonly localSetUp?: boolean;
 }[] = [
     {
         label: "Welcome",
@@ -241,7 +243,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Waitlist joined",
-        detail: "reserved and on the waitlist · nothing moved",
+        detail: "reserved in place · field secured, Pair my computer where Reserve stood · nothing moved",
         view: {
             kind: "create",
             name: "acme",
@@ -250,6 +252,57 @@ const SPECIMENS: readonly {
             back: false,
             waitlist: { email: "you@x.com", joined: true },
         },
+    },
+    {
+        label: "Waitlist joined local ready",
+        detail: "this computer already runs Happy · Open local Happy",
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: false,
+            waitlist: { email: "you@x.com", joined: true },
+        },
+        localSetUp: true,
+    },
+    {
+        label: "Waitlist joined no email",
+        detail: "the account's address is not known · I'll email you",
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: false,
+            waitlist: { joined: true },
+        },
+    },
+    {
+        label: "Waitlist joined from the welcome",
+        detail: "a waitlisted account, in the welcome's place · Back to it, or another account",
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: false,
+            start: true,
+            waitlist: { accountSwitch: true, email: "you@x.com", joined: true },
+        },
+    },
+    {
+        label: "Waitlist joined minimum window",
+        detail: "960×640 · the words, field and action fit",
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: false,
+            waitlist: { email: "you@x.com", joined: true },
+        },
+        window: MINIMUM_WINDOW,
     },
     {
         label: "Waitlist minimum window",
@@ -377,6 +430,7 @@ export function CloudConnectScreenPage() {
                                     onServerOpen={noop}
                                     onServersContinue={noop}
                                     onServersRetry={noop}
+                                    local={{ onOpen: noop, setUp: specimen.localSetUp === true }}
                                     view={specimen.view}
                                     // The create step as the app draws it: a picture
                                     // to choose and step 0 of the server's setup.
