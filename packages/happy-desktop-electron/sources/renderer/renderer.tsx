@@ -1024,10 +1024,10 @@ function DesktopScreens(props: DesktopRendererProps) {
     // First-run setup owns the window. With no other machine to switch to, the
     // rail would only offer Home and a "+" beside it, so it stays away until
     // setup hands over to the workspace.
+    // Servers waiting their turn or banned are no other machine to switch to
+    // either: only one that lets its member in keeps the rail beside setup.
     const railHidden =
-        sidebarVisibility.hidden ||
-        (localSetupShown &&
-            directory.happyAgents.every((entry) => entry.id === LOCAL_HAPPY_AGENT_ID));
+        sidebarVisibility.hidden || (localSetupShown && !desktopRemoteUsable(directory));
     // Someone who only uses Happy Cloud never set this computer up to run a
     // Happy Agent; while a Cloud server is there, this computer has no place in
     // the rail and the first server stands in for it.

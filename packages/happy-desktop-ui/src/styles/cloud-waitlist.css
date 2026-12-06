@@ -42,12 +42,12 @@
 /*
  * The title is centred like every Cloud step's. The founder's message under
  * it reads like a letter: it and his name start where the field does, in one
- * 440px column centred in the window, and the line under the field stays
+ * 480px column centred in the window, and the line under the field stays
  * centred.
  */
 .happy-setup-page.happy-cloud-waitlist[data-placement][data-art] .happy-setup-page__copy {
     align-self: center;
-    width: min(440px, 100cqw - 80px);
+    width: min(480px, 100cqw - 80px);
     /* The message runs to three lines and takes all of them, instead of
        hanging over the founder's line below. */
     height: auto;
@@ -72,10 +72,16 @@
 }
 
 .happy-cloud-waitlist .happy-cloud-connect__column {
-    max-width: 440px;
+    max-width: 480px;
 }
 
-/* The letter, with or without the address it ends on, holds four lines. */
+/* The letter, with or without the address in it, holds three lines. */
 .happy-setup-page.happy-cloud-waitlist[data-placement][data-art] .happy-setup-page__copy {
-    min-height: 96px;
+    min-height: 72px;
+}
+
+/* The line over the action takes two lines once joined; both are held from
+   the first frame, so joining moves nothing. */
+.happy-cloud-waitlist .happy-setup-page__action-lead {
+    min-height: 40px;
 }

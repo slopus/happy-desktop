@@ -96,7 +96,7 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
             {...(local
                 ? {
                       action: {
-                          label: local.setUp ? "Open local Happy" : "Pair my computer",
+                          label: local.setUp ? "Open local Happy" : "Set up Happy on my machine",
                           onSelect: () => local.onOpen(),
                       },
                   }
@@ -116,7 +116,7 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                 local
                     ? local.setUp
                         ? "You already have local Happy set up."
-                        : "Cloud is great, but local Happy ain’t bad either!"
+                        : "Cloud is great, but why wait? Start using Happy on your computer or self-host today!"
                     : null
             }
             art={<LottieScene name="tickets" replayLabel="Reserve server handle" size={96} />}
@@ -124,16 +124,19 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
             className={["happy-cloud-waitlist", props.className].filter(Boolean).join(" ")}
             copy={
                 <>
-                    Happy Cloud is in beta, and I’m personally onboarding teams one at a time.
-                    Reserve your server’s handle now: it becomes your team’s address, and I’ll hold
-                    it for you until your turn.
+                    Happy Cloud is in beta, and I’m onboarding teams one at a time.
+                    <br />
                     {props.email ? (
                         <>
-                            {" "}
-                            When it’s your turn, I’ll email you at{" "}
-                            <strong className="happy-cloud-connect__email">{props.email}</strong>.
+                            Reserve your handle and I’ll email you at{" "}
+                            <strong className="happy-cloud-connect__email">
+                                {props.email}
+                            </strong>{" "}
+                            when it’s your turn.
                         </>
-                    ) : null}
+                    ) : (
+                        "Reserve your handle and I’ll hold it until it’s your turn."
+                    )}
                 </>
             }
             {...(props["data-testid"] ? { "data-testid": props["data-testid"] } : {})}

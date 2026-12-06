@@ -243,7 +243,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Waitlist joined",
-        detail: "reserved in place · field secured, Pair my computer where Reserve stood · nothing moved",
+        detail: "reserved in place · field secured, Set up Happy on my machine where Reserve stood · nothing moved",
         view: {
             kind: "create",
             name: "acme",
@@ -268,7 +268,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Waitlist joined no email",
-        detail: "the account's address is not known · the letter ends without it",
+        detail: "the account's address is not known · I'll hold it until your turn",
         view: {
             kind: "create",
             name: "acme",
