@@ -9593,8 +9593,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         (taskPanes?.side?.fixed === false ? taskPanes.side.tabs.length : 0);
     const taskTabItem = (tab: HappyAgentTaskLayoutTab, pane: TaskPane): TabItem => {
         const id = taskTabStripId(tab.id);
-        // The plain chat's one tab has nothing to close into.
-        const closable = !pane.fixed && taskTabCount > 1;
+        // The task's own chat is the task, as its pinned tab always was: it
+        // moves but does not close. Nor does a lone tab, with nothing to
+        // close into.
+        const closable =
+            !pane.fixed &&
+            taskTabCount > 1 &&
+            !(tab.kind === "chat" && tab.agentId === taskOwnAgentId);
         switch (tab.kind) {
             case "chat": {
                 if (tab.agentId === taskOwnAgentId && openGroup) {
@@ -14450,7 +14455,7 @@ function HappyAgentPanelBody(props: {
                                 title="No file open"
                             />
                         )
-                    ) : activeToolTab ? null : ( // Already drawn above, for every kind of tool.
+                    ) : activeToolTab || activeViewId === "shared" ? null : ( // Already drawn above: a tool, or a task's shared tab.
                         <EmptyState
                             description="Select Files, Activity, Usage, a preview, or a live tool tab."
                             icon="files"
