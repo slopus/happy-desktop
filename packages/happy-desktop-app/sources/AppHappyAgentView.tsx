@@ -2083,6 +2083,14 @@ interface HappyAgentPanelShared {
     readonly bandMenu?: TabbedPaneProps["bandMenu"];
     /** One of this viewer's views was chosen in the strip, so it comes to the front. */
     readonly onLocalSelect: () => void;
+    /**
+     * What a new tab of this viewer's in the side pane offers to add, each
+     * written as a shared tab in front of the side pane in place of that new
+     * tab, which it is told the id of.
+     */
+    readonly addTools: (replacing: HappyAgentPanelTabId) => readonly BrowserStartTool[];
+    /** A page named on such a new tab, written as a shared tab in its place. */
+    readonly addPage: (replacing: HappyAgentPanelTabId, url: string) => void;
 }
 
 /**
@@ -10258,6 +10266,59 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                   onLocalSelect: () => {
                       if (!props.workspace.panel.get().open) props.workspace.panel.panelToggle();
                   },
+                  addTools: (replacing) => {
+                      // The new tab gives way to what it added, in front of the side pane.
+                      const add = (opened: HappyAgentTaskLayoutTabOpen) => {
+                          props.workspace.panel.tabClose(replacing);
+                          taskTabOpen(opened, "side");
+                      };
+                      const artifacts = props.artifacts;
+                      const owner = taskOwnAgentId;
+                      return [
+                          ...(artifacts && owner !== undefined
+                              ? [
+                                    {
+                                        id: "document",
+                                        icon: "doc",
+                                        label: "Document",
+                                        onSelect: () => {
+                                            void artifacts.artifactCreate(owner).then(
+                                                (artifactId) =>
+                                                    add({
+                                                        kind: "artifact",
+                                                        artifactId,
+                                                        version: null,
+                                                    }),
+                                                () => undefined,
+                                            );
+                                        },
+                                    } satisfies BrowserStartTool,
+                                ]
+                              : []),
+                          ...(owner !== undefined
+                              ? [
+                                    {
+                                        id: "files",
+                                        icon: "files",
+                                        label: "Files",
+                                        onSelect: () => add({ kind: "files", agentId: owner }),
+                                    } satisfies BrowserStartTool,
+                                ]
+                              : []),
+                          {
+                              id: "page",
+                              icon: "globe",
+                              label: "Web page",
+                              address: true,
+                              onSelect: () => undefined,
+                          } satisfies BrowserStartTool,
+                      ];
+                  },
+                  addPage: (replacing, url) => {
+                      if (taskOwnAgentId === undefined) return;
+                      props.workspace.panel.tabClose(replacing);
+                      taskTabOpen({ kind: "browser", agentId: taskOwnAgentId, url }, "side");
+                  },
               };
 
     // A link followed in a shared document opens the way the same link in
@@ -10290,6 +10351,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                               else taskSideToggle(collapsed);
                           },
                           sideToggleShortcut: APP_SHORTCUTS.panelToggle,
+                          // What is added goes to the side: a new tab of this
+                          // viewer's there, offering what can be added.
+                          ...(taskPanes === undefined
+                              ? {}
+                              : { onAdd: () => props.workspace.panel.browserAdd() }),
                       })}
                 // A task's shared side pane is sized for everyone. Otherwise
                 // the size this checkout was last left at, or a third where
@@ -14817,30 +14883,35 @@ function HappyAgentPanelBody(
                             ...(props.browserContent
                                 ? { browserContent: props.browserContent }
                                 : {}),
+                            ...(props.shared ? { browserFirstPage: props.shared.addPage } : {}),
                             browserStart: (tabId) => ({
-                                tools: [
-                                    ...(props.canStartBrowser &&
-                                    props.panel.terminalRefusal === undefined
-                                        ? [
-                                              {
-                                                  id: "terminal",
-                                                  icon: "terminal",
-                                                  label: "Terminal",
-                                                  onSelect: () => props.store.terminalAdd(tabId),
-                                              } satisfies BrowserStartTool,
-                                          ]
-                                        : []),
-                                    ...(props.onArtifactNew
-                                        ? [
-                                              {
-                                                  id: "artifact",
-                                                  icon: "package",
-                                                  label: "New artifact",
-                                                  onSelect: () => props.onArtifactNew?.(tabId),
-                                              } satisfies BrowserStartTool,
-                                          ]
-                                        : []),
-                                ],
+                                tools: props.shared
+                                    ? props.shared.addTools(tabId)
+                                    : [
+                                          ...(props.canStartBrowser &&
+                                          props.panel.terminalRefusal === undefined
+                                              ? [
+                                                    {
+                                                        id: "terminal",
+                                                        icon: "terminal",
+                                                        label: "Terminal",
+                                                        onSelect: () =>
+                                                            props.store.terminalAdd(tabId),
+                                                    } satisfies BrowserStartTool,
+                                                ]
+                                              : []),
+                                          ...(props.onArtifactNew
+                                              ? [
+                                                    {
+                                                        id: "artifact",
+                                                        icon: "package",
+                                                        label: "New artifact",
+                                                        onSelect: () =>
+                                                            props.onArtifactNew?.(tabId),
+                                                    } satisfies BrowserStartTool,
+                                                ]
+                                              : []),
+                                      ],
                                 recent: props.panel.browserRecent,
                             }),
                             ...(props.happyAgentAvailability === undefined
@@ -15295,6 +15366,11 @@ type HappyAgentToolBodyContext = {
     readonly browserConnectionId: string | null;
     /** What a page that has not been anywhere offers instead of itself. */
     readonly browserStart?: (tabId: HappyAgentPanelTabId) => BrowserPanelProps["start"];
+    /**
+     * Takes the first page a new tab is sent to as something else, such as a
+     * task's shared tab, instead of the tab's own page.
+     */
+    readonly browserFirstPage?: (tabId: HappyAgentPanelTabId, url: string) => void;
     /** Owning Happy Agent availability applied to retained terminal tabs. */
     readonly happyAgentAvailability?: "reconnecting" | "unavailable";
     readonly happyAgentAvailabilityReason?: string;
@@ -15317,7 +15393,11 @@ function happyAgentToolTabBody(
                 // tab last committed, with a guest of its own.
                 key={`${tab.id}:${String(tab.reopenings)}`}
                 {...(tab.closed === undefined ? {} : { closed: browserClosureOf(tab.closed) })}
-                onLocationChange={(url) => context.store.browserUpdate(tab.id, { url })}
+                onLocationChange={(url) => {
+                    if (tab.url === "about:blank" && context.browserFirstPage)
+                        context.browserFirstPage(tab.id, url);
+                    else context.store.browserUpdate(tab.id, { url });
+                }}
                 onTitleChange={(title) => context.store.browserUpdate(tab.id, { title })}
                 {...(tab.artifactId === undefined ? {} : { inspectable: true })}
                 {...(context.browserStart ? { start: context.browserStart(tab.id) } : {})}

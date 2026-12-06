@@ -259,25 +259,23 @@
 }
 
 /*
- * The side pane's show and hide control. It is the side pane's own, so it is
- * placed from that pane's edges: at the leading end of its top band while the
- * pane is open, and, when the pane is folded to nothing at the layout's
- * trailing edge, just inside that edge. An overlay on the band, above the
- * pane's strip, which keeps a lane clear for it below.
+ * Main's add control and the side pane's show and hide control, at main's
+ * trailing top corner, outside the side pane, whether that pane is open,
+ * folded, or absent. Laid over the layout, above a side pane taking main
+ * over: beside an open side pane `TaskLayout` sets how far in from the
+ * layout's trailing edge main ends; otherwise main's corner is the layout's,
+ * inside whatever the native caption buttons reserve.
  */
 .happy-task-layout__toggle {
     position: absolute;
-    z-index: 5;
+    z-index: 7;
     top: 0;
-    left: 0;
+    right: var(--happy-desktop-app-shell-caption-inset, 0px);
     display: flex;
     align-items: center;
+    gap: 2px;
     height: var(--happy-task-layout-band);
-    /* Open, it spans exactly the lane the strip keeps clear, so it never
-       stands over a tab, and only the control itself takes the pointer. */
-    padding: 0
-        calc(var(--happy-task-layout-toggle-lane) - var(--happy-task-layout-toggle-inset) - 28px) 0
-        var(--happy-task-layout-toggle-inset);
+    padding: 0 var(--happy-task-layout-toggle-inset);
     pointer-events: none;
 }
 
@@ -285,12 +283,14 @@
     pointer-events: auto;
 }
 
-/* Folded, or with no side pane at all, the control stands at the layout's
-   trailing top corner, inside whatever the native caption buttons reserve. */
-.happy-task-layout__toggle[data-shut] {
-    right: var(--happy-desktop-app-shell-caption-inset, 0px);
-    left: auto;
-    padding: 0 var(--happy-task-layout-toggle-inset);
+.happy-task-layout[data-glide] > .happy-task-layout__toggle {
+    transition: right 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-task-layout[data-glide] > .happy-task-layout__toggle {
+        transition: none;
+    }
 }
 
 /*
@@ -303,32 +303,43 @@
 }
 
 .happy-task-layout {
-    /* The control's inset from the pane's edge, and the lane a strip keeps
-       clear for it: the inset, the 28px control, and a 2px gap. */
+    /* The controls' inset from main's edge, and how wide they stand: the
+       inset and one 28px button, and 30px more for each further one. */
     --happy-task-layout-toggle-inset: 6px;
-    --happy-task-layout-toggle-lane: 36px;
+    --happy-task-layout-controls: 34px;
 }
 
-/* An open side pane's strip and grab band start after its show and hide
-   control, however deep in the pane's content its strip stands. */
-.happy-task-layout[data-side-toggle]:not([data-side-collapsed])
-    > .happy-task-layout__pane[data-pane="side"]
+.happy-task-layout[data-side-toggle][data-add] {
+    --happy-task-layout-controls: 64px;
+}
+
+/* Main's strip ends before the controls, and its views' headers keep half a
+   button clear of them; a folded or absent side pane puts the window's
+   caption buttons after them too. */
+.happy-task-layout:is([data-side-toggle], [data-add])
+    > .happy-task-layout__pane[data-pane="main"]
     > .happy-task-layout__pane-content {
-    --happy-tabbed-pane-lead-lane: var(--happy-task-layout-toggle-lane);
+    --happy-tabbed-pane-end-lane: calc(var(--happy-task-layout-controls) + 2px);
+    --happy-pane-header-end-lane: var(--happy-task-layout-controls);
 }
 
-/* Folded, the control stands at main's trailing top corner, and main's own
-   strip, controls, and grab band end before it. */
-.happy-task-layout[data-side-toggle][data-side-collapsed]
+.happy-task-layout:is([data-side-toggle], [data-add])[data-side-collapsed]
     > .happy-task-layout__pane[data-pane="main"]
     > .happy-task-layout__pane-content {
     --happy-tabbed-pane-end-lane: calc(
-        var(--happy-task-layout-toggle-lane) - 2px +
-            var(--happy-desktop-app-shell-caption-inset, 0px)
+        var(--happy-task-layout-controls) + 2px + var(--happy-desktop-app-shell-caption-inset, 0px)
+    );
+    --happy-pane-header-end-lane: calc(
+        var(--happy-task-layout-controls) + var(--happy-desktop-app-shell-caption-inset, 0px)
     );
 }
 
-.happy-task-layout[data-side-toggle][data-side-collapsed]
+/* An open side pane meets the window's trailing edge, under its caption buttons. */
+.happy-task-layout__pane[data-pane="side"] > .happy-task-layout__pane-content {
+    --happy-pane-header-end-lane: var(--happy-desktop-app-shell-caption-inset, 0px);
+}
+
+.happy-task-layout:is([data-side-toggle], [data-add])
     > .happy-task-layout__pane[data-pane="main"]
     > .happy-task-layout__pane-content
     > .happy-tabbed-pane
@@ -403,4 +414,24 @@
  */
 .happy-task-layout__pane[data-pane="side"] > .happy-task-layout__pane-content {
     --happy-scrollbar-end-inset: 16px;
+}
+
+/* A side pane taking main over stands under main's controls, so its strip and
+   headers end before them, as main's do. */
+.happy-task-layout[data-takeover]
+    > .happy-task-layout__pane[data-pane="side"]
+    > .happy-task-layout__pane-content {
+    --happy-tabbed-pane-end-lane: calc(
+        var(--happy-task-layout-controls) + 2px + var(--happy-desktop-app-shell-caption-inset, 0px)
+    );
+    --happy-pane-header-end-lane: calc(
+        var(--happy-task-layout-controls) + var(--happy-desktop-app-shell-caption-inset, 0px)
+    );
+}
+
+.happy-task-layout[data-takeover]
+    > .happy-task-layout__pane[data-pane="side"]
+    > .happy-task-layout__pane-content
+    .happy-tabbed-pane__bar {
+    padding-right: var(--happy-tabbed-pane-end-lane);
 }
