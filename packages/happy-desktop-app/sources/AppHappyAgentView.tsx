@@ -127,6 +127,7 @@ import type {
     HappyAgentTeamsStore,
     HappyAgentFileLineRange,
     HappyAgentFileTabKind,
+    HappyAgentFileLink,
     HappyAgentFileTabSnapshot,
     HappyAgentConnectionStore,
     HappyAgentDebugLogStore,
@@ -8376,11 +8377,30 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         openGroup === undefined && props.groupId !== undefined
             ? workspace.list.worktreeCreateFailures.get(props.groupId as HappyAgentWorktreeId)
             : undefined;
-    const groupFileTabs = openGroup
-        ? workspace.fileTabs.filter(
-              (tab) => tab.groupId === openGroup.id && tab.placement === "main",
-          )
-        : [];
+    // A cloud task keeps one layout for everyone on it: shared tabs in a main
+    // pane and an optional side pane. It is drawn while the task's own chat is
+    // the one open. A subtask opened on its own, a bot, and every local
+    // project keep the strip and the panel as they were.
+    const layoutTask =
+        openGroup === undefined || props.chatId === undefined
+            ? undefined
+            : tasksOpenable(workspace.list).find(
+                  (task) =>
+                      task.layout !== undefined &&
+                      task.workspaceId === openGroup.id &&
+                      task.conversation.id === props.chatId,
+              );
+    const taskOwnAgentId = layoutTask?.conversation.id as HappyAgentSessionId | undefined;
+    // The task's subtasks, each with the folder it works in.
+    const taskSubtasks = happyAgentBotSubtasks(layoutTask ? [layoutTask] : []);
+    // A cloud task shows its files as shared tabs, so it keeps no file tabs
+    // of this viewer's own in main.
+    const groupFileTabs =
+        openGroup && layoutTask === undefined
+            ? workspace.fileTabs.filter(
+                  (tab) => tab.groupId === openGroup.id && tab.placement === "main",
+              )
+            : [];
     // The checkout's whole change, where the reader has it open. It is one per
     // checkout, so the addressed group names it outright rather than the strip
     // being searched for it.
@@ -8509,20 +8529,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             detachedConversationId ?? openGroup?.singleConversationId,
         ),
     ];
-    // A cloud task keeps one layout for everyone on it: shared tabs in a main
-    // pane and an optional side pane. It is drawn while the task's own chat is
-    // the one open. A subtask opened on its own, a bot, and every local
-    // project keep the strip and the panel as they were.
-    const layoutTask =
-        openGroup === undefined || props.chatId === undefined
-            ? undefined
-            : tasksOpenable(workspace.list).find(
-                  (task) =>
-                      task.layout !== undefined &&
-                      task.workspaceId === openGroup.id &&
-                      task.conversation.id === props.chatId,
-              );
-    const taskOwnAgentId = layoutTask?.conversation.id as HappyAgentSessionId | undefined;
     const taskPanes: TaskPanes | undefined =
         layoutTask && taskOwnAgentId
             ? taskPanesOf(layoutTask.layout ?? null, taskOwnAgentId)
@@ -8551,7 +8557,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // choose a shared tab again. In main that is a file, a tool, or the review
     // the workspace has selected; beside it, the panel being open over a
     // shared side pane.
-    const taskMainLocalFront = taskPanes !== undefined && workspace.activeMainViewId !== undefined;
+    const taskMainLocalFront =
+        taskPanes !== undefined &&
+        workspace.activeMainViewId !== undefined &&
+        (mainTools.some((tab) => tab.id === workspace.activeMainViewId) ||
+            openReview?.id === workspace.activeMainViewId);
     const taskMainFront =
         taskPanes === undefined || taskMainLocalFront
             ? undefined
@@ -8635,9 +8645,32 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             : (artifactId: HappyAgentArtifactId, version?: number) =>
                   taskTabOpen({ kind: "artifact", artifactId, version: version ?? null }, "side");
     /**
+     * Shows a file of the task's tree as a shared tab in the side pane, for
+     * everyone: the one way a cloud task shows a file. False where this is not
+     * a cloud task, or the file is not one of its tree a tab can name.
+     */
+    const taskFileShow = (
+        groupId: HappyAgentGroupId,
+        path: string,
+        kind: HappyAgentFileTabKind,
+    ): boolean =>
+        taskPanes !== undefined &&
+        props.chatId !== undefined &&
+        props.workspace.taskFileOpen(props.chatId as HappyAgentSessionId, groupId, path, kind);
+    /** The folder a file link names within the task's tree, if it names one. */
+    const taskLinkGroup = (link: HappyAgentFileLink): HappyAgentGroupId | undefined => {
+        if (layoutTask === undefined) return undefined;
+        const target = link.target;
+        if (target.type === "workspace") return target.workspaceId;
+        if (target.agentId === taskOwnAgentId) return layoutTask.workspaceId;
+        return taskSubtasks.find((subtask) => subtask.conversation.id === target.agentId)
+            ?.workspaceId;
+    };
+    /**
      * Folds the side pane away or shows it. Folding closes this viewer's local
      * views and folds a shared side pane for everyone; showing unfolds the
-     * shared one, or opens this viewer's own where the layout has none.
+     * shared one, or, where the layout has none, opens the task's Files in a
+     * new side pane.
      */
     const taskSideToggle = (collapsed: boolean) => {
         const open = props.workspace.panel.get().open;
@@ -8650,6 +8683,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             taskLayoutChange((stored, own) =>
                 happyAgentTaskLayoutSideCollapsedSet(stored, own, false),
             );
+        else if (taskPanes?.side === undefined && taskOwnAgentId !== undefined)
+            taskTabOpen({ kind: "files", agentId: taskOwnAgentId }, "side");
         else if (!open) props.workspace.panel.panelToggle();
     };
     const panelToggle = () => {
@@ -8711,6 +8746,21 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const changeRowOpen = (path: string, pin: boolean): void => {
         const target =
             workspace.fileScope === "changed" ? changesCheckouts?.targets.get(path) : undefined;
+        // In a cloud task, a file of its folder opens as a shared tab beside
+        // main: what the conversation's edits did to it, or the file as Git
+        // has it. A double click is the same open.
+        if (openGroup && taskPanes !== undefined) {
+            const edits =
+                target?.kind === "edits" ||
+                (target === undefined && !floatyFromGit && workspace.fileScope === "changed");
+            if (edits) {
+                const relative = workspacePathRelative(target?.path ?? path, conversationCwd);
+                if (taskFileShow(openGroup.id, relative, "diff")) return;
+            } else if (target === undefined || target.kind === "open") {
+                const shown = target?.path ?? path;
+                if (taskFileShow(openGroup.id, shown, fileTabKind(shown))) return;
+            }
+        }
         if (target?.kind === "workspace") {
             if (!happyAgentOnline()) return;
             const group = rows
@@ -8804,7 +8854,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     if (place?.workspaceId !== undefined) workspaceOpen(place.workspaceId);
                     else if (place) {
                         if (openGroup) props.workspace.fileScopeUpdate(openGroup.id, "changed");
-                        props.workspace.panel.filesSelect();
+                        if (taskOwnAgentId !== undefined && taskPanes !== undefined)
+                            taskTabOpen({ kind: "files", agentId: taskOwnAgentId }, "side");
+                        else props.workspace.panel.filesSelect();
                     } else if (id.startsWith(FLOATY_ARTIFACT_PREFIX)) {
                         const artifactId = id.slice(
                             FLOATY_ARTIFACT_PREFIX.length,
@@ -9165,7 +9217,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
               }
             : {}),
     });
-    const mainFileBody = (file: HappyAgentFileTabSnapshot): ReactNode => (
+    const mainFileBody = (file: HappyAgentFileTabSnapshot, onClose?: () => void): ReactNode => (
         <FileRevealContext.Provider key={`${file.id}:${file.kind}`} value={fileTabReveal(file)}>
             <HappyAgentFileBody
                 appearance={appearance.appearance}
@@ -9188,6 +9240,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     : {})}
                 happyAgentOnline={happyAgentOnline}
                 onMainFileOpen={(path, kind, selection) => {
+                    if (taskFileShow(file.groupId, path, kind)) return;
                     // The address names the file; the region is the ask that came
                     // with it, and the tab keeps it because a file's own address is
                     // re-applied as a preview and leaves a region alone.
@@ -9195,6 +9248,18 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         props.workspace.fileOpen(file.groupId, path, kind, selection);
                     props.onFileSelect(file.groupId, props.chatId, path, kind);
                 }}
+                {...(onClose === undefined ? {} : { onUnavailableClose: onClose })}
+                {...(taskPanes === undefined
+                    ? {}
+                    : {
+                          onTaskFileLinkOpen: (link: HappyAgentFileLink) => {
+                              const groupId = taskLinkGroup(link);
+                              return (
+                                  groupId !== undefined &&
+                                  taskFileShow(groupId, link.path, fileTabKind(link.path))
+                              );
+                          },
+                      })}
                 wrap={workspace.fileViewWrap}
                 {...(file.linked
                     ? { writeRefusal: HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL }
@@ -9451,6 +9516,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 onFileOpen={(path, selection) => {
                     if (!happyAgentOnline() || !openGroup.create) return;
                     const target = workspacePathRelative(path, openGroup.create.cwd);
+                    if (taskFileShow(openGroup.id, target, fileTabKind(target))) return;
                     // A reference is a claim about the checkout, and the
                     // checkout is asked before a tab is opened on the claim.
                     props.workspace.fileReferenceOpen(
@@ -9464,9 +9530,17 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 // read-only preview beside this conversation. It is not gated
                 // on the connection here: an unreachable Happy Agent is one of
                 // the reasons the notice gives, rather than a silent no-op.
-                onFileLinkOpen={(link) =>
-                    props.workspace.fileLinkOpen(link, fileTabKind(link.path))
-                }
+                onFileLinkOpen={(link) => {
+                    // Into the task's own tree, a link opens a shared tab;
+                    // anywhere else, the read-only preview beside the chat.
+                    const groupId = taskLinkGroup(link);
+                    if (
+                        groupId !== undefined &&
+                        taskFileShow(groupId, link.path, fileTabKind(link.path))
+                    )
+                        return;
+                    props.workspace.fileLinkOpen(link, fileTabKind(link.path));
+                }}
                 onLinkOpen={(url, placement) => {
                     // The side panel's browser tab is this workspace's own; the
                     // machine's browser is the host's door, and only the host
@@ -9585,9 +9659,70 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const deviceBridges =
         deviceBridgeSupport && openGroup ? props.workspace.deviceBridges(openGroup.id) : undefined;
 
+    // The open checkout's Files view, drawn by the panel for a local project
+    // and by a task's shared Files tab.
+    const filesView: HappyAgentFilesViewProps = {
+        changes: panelChanges,
+        ...(openGroup?.changesStatus === undefined || !floatyFromGit
+            ? {}
+            : { changesStatus: openGroup.changesStatus }),
+        ...(props.changeTiers === undefined ? {} : { changeTiers: props.changeTiers }),
+        expanded: workspace.fileTreeExpanded,
+        collapsed: workspace.fileTreeCollapsed,
+        layout: workspace.fileLayout,
+        ...(changesCheckouts === undefined ? {} : { changeSections: changesCheckouts.sections }),
+        onFileSelect: (path) => changeRowOpen(path, false),
+        onFileOpen: (path) => changeRowOpen(path, true),
+        ...(fileReveal === undefined ? {} : { onFileReveal: fileReveal.path }),
+        onFilePreprocess: (path) => {
+            // Only a file of the open group is read ahead
+            // here; another workspace's is read once the
+            // reader is there.
+            const target =
+                workspace.fileScope === "changed" ? changesCheckouts?.targets.get(path) : undefined;
+            if (target !== undefined && target.kind !== "open") return;
+            if (openGroup && happyAgentOnline())
+                props.workspace.filePreprocess(openGroup.id, path, fileTabKind(path));
+        },
+        onLayoutChange: (layout) => {
+            if (openGroup) props.workspace.fileLayoutUpdate(openGroup.id, layout);
+        },
+        onScopeChange: (scope) => {
+            if (
+                openGroup &&
+                (scope === "changed" ||
+                    workspace.workspaceFiles !== undefined ||
+                    happyAgentOnline())
+            )
+                props.workspace.fileScopeUpdate(openGroup.id, scope);
+        },
+        onToggle: (path, expanded) => props.workspace.fileTreeExpandedUpdate(path, expanded),
+        onDirectoryPrefetch: (path) => props.workspace.fileTreeDirectoryPrefetch(path),
+        onLoadMore: (path) => props.workspace.fileTreeLoadMore(path),
+        ...(terminalHappyAgentAvailability === undefined
+            ? {}
+            : {
+                  happyAgentAvailability: terminalHappyAgentAvailability,
+                  happyAgentAvailabilityReason: availability.message,
+              }),
+        onReviewOpen: () => {
+            if (openGroup) props.workspace.reviewOpen(openGroup.id);
+        },
+        scope: workspace.fileScope,
+        search: workspace.fileSearch,
+        onSearchQueryChange: (query: string) => props.workspace.fileSearchUpdate(query),
+        // The file in front: a cloud task's beside main, or this viewer's own.
+        ...(taskSideFront?.kind === "file" && taskSideFront.agentId === taskOwnAgentId
+            ? { selectedPath: taskSideFront.path }
+            : activeFile
+              ? { selectedPath: activeFile.path }
+              : {}),
+        workspaceFiles: workspace.workspaceFiles,
+        workspaceFilesLoading: workspace.workspaceFilesLoading,
+    };
+
     // The task's shared tabs as each pane draws them: in its strip, ahead of
     // this viewer's own views, and as the views behind that strip.
-    const taskSubtasks = happyAgentBotSubtasks(layoutTask ? [layoutTask] : []);
     const taskTabCount =
         (taskPanes?.main.tabs.length ?? 0) +
         (taskPanes?.side?.fixed === false ? taskPanes.side.tabs.length : 0);
@@ -9645,11 +9780,26 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const taskArtifactLive = props.browserContent
         ? artifactLiveRendererCreate(props.browserContent, props.browserConnectionId)
         : undefined;
+    /**
+     * What a tab naming an agent the task no longer has says in its place:
+     * one archived, or never one of its agents. It can be closed from there.
+     */
+    const taskTabMissing = (tab: HappyAgentTaskLayoutTab): ReactNode => (
+        <EmptyState
+            action={{ label: "Close tab", onClick: () => taskTabClose(tab.id) }}
+            description="The agent it belongs to was archived or is not part of this task."
+            icon={tab.kind === "chat" ? "chat" : tab.kind === "files" ? "files" : "doc"}
+            size="panel"
+            title={tab.kind === "chat" ? "Chat unavailable" : "Files unavailable"}
+        />
+    );
     const taskTabContent = (tab: HappyAgentTaskLayoutTab): ReactNode => {
         switch (tab.kind) {
             case "chat":
                 return tab.agentId === taskOwnAgentId ? (
                     mainConversationBody
+                ) : !taskSubtasks.some((candidate) => candidate.conversation.id === tab.agentId) ? (
+                    taskTabMissing(tab)
                 ) : (
                     <HappyAgentTaskChatView
                         agentId={tab.agentId}
@@ -9713,18 +9863,67 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         }
                     />
                 );
-            // Files and a file are this viewer's own views beside the task
-            // until they become shared tabs; one an agent opened says so.
-            case "files":
-            case "file":
+            case "files": {
+                if (tab.agentId === taskOwnAgentId) return <HappyAgentFilesView {...filesView} />;
+                const subtask = taskSubtasks.find(
+                    (candidate) => candidate.conversation.id === tab.agentId,
+                );
+                if (subtask === undefined) return taskTabMissing(tab);
+                // Only the open chat's folder is listed here; another agent's
+                // is listed in its own chat.
                 return (
                     <EmptyState
-                        description="Open it from Files beside the chat."
+                        action={{
+                            label: "Open its chat",
+                            onClick: () => props.onChatSelect(subtask.workspaceId, tab.agentId),
+                        }}
+                        description={`${subtask.conversation.title}'s files are listed in its own chat.`}
                         icon="files"
+                        secondaryAction={{
+                            label: "Close tab",
+                            onClick: () => taskTabClose(tab.id),
+                        }}
                         size="panel"
-                        title="Not shown here yet"
+                        title="Files of another agent"
                     />
                 );
+            }
+            case "file": {
+                const groupId =
+                    tab.agentId === taskOwnAgentId
+                        ? layoutTask?.workspaceId
+                        : taskSubtasks.find(
+                              (candidate) => candidate.conversation.id === tab.agentId,
+                          )?.workspaceId;
+                if (groupId === undefined) return taskTabMissing(tab);
+                // Where Git keeps no change for a file of the task's own
+                // folder, its changes are what the conversation's edits did.
+                const edits =
+                    tab.view === "diff" &&
+                    tab.agentId === taskOwnAgentId &&
+                    conversation.type === "ready" &&
+                    changesCheckouts?.targets.get(tab.path)?.kind !== "open" &&
+                    !(openGroup?.changes.some((change) => change.path === tab.path) ?? false)
+                        ? conversationFileDiff(
+                              conversation.value.entries,
+                              conversationCwd === undefined
+                                  ? tab.path
+                                  : `${conversationCwd.replace(/\/+$/u, "")}/${tab.path}`,
+                              conversationCwd,
+                          )
+                        : undefined;
+                if (edits) return <FileChangeDiff file={edits} />;
+                return (
+                    <HappyAgentTaskFileView
+                        body={(file) => mainFileBody(file, () => taskTabClose(tab.id))}
+                        files={workspace.fileTabs}
+                        groupId={groupId}
+                        path={tab.path}
+                        view={tab.view}
+                        workspace={props.workspace}
+                    />
+                );
+            }
         }
     };
     /**
@@ -9853,9 +10052,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 // seeded once, so moving to another project shows that
                 // project's size instead of carrying this one's across.
                 size={
-                    taskPanes?.size ??
-                    workspace.panelSize ??
-                    HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE
+                    taskPanes?.size ?? workspace.panelSize ?? HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE
                 }
                 onSizeChange={(size) => {
                     // A snap is a ratio, anywhere else the side's held width,
@@ -9892,6 +10089,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         <HappyAgentPanelBody
                             workspace={props.workspace}
                             {...(taskSideShared ? { shared: taskSideShared } : {})}
+                            {...filesView}
                             {...(openGroup ? { groupId: openGroup.id } : {})}
                             previewContext={{
                                 workspace: props.workspace,
@@ -9965,22 +10163,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                             browserConnectionId={props.browserConnectionId}
                             htmlPreview={props.htmlPreview}
                             mediaWindow={props.mediaWindow}
-                            changes={panelChanges}
-                            {...(openGroup?.changesStatus === undefined || !floatyFromGit
-                                ? {}
-                                : { changesStatus: openGroup.changesStatus })}
-                            {...(props.changeTiers === undefined
-                                ? {}
-                                : { changeTiers: props.changeTiers })}
-                            expanded={workspace.fileTreeExpanded}
-                            collapsed={workspace.fileTreeCollapsed}
-                            layout={workspace.fileLayout}
-                            {...(changesCheckouts === undefined
-                                ? {}
-                                : { changeSections: changesCheckouts.sections })}
-                            onFileSelect={(path) => changeRowOpen(path, false)}
-                            onFileOpen={(path) => changeRowOpen(path, true)}
-                            {...(fileReveal === undefined ? {} : { onFileReveal: fileReveal.path })}
                             {...(workspace.panelFile && fileReveal !== undefined
                                 ? {
                                       onPanelFileReveal: () => {
@@ -9989,26 +10171,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                       },
                                   }
                                 : {})}
-                            onFilePreprocess={(path) => {
-                                // Only a file of the open group is read ahead
-                                // here; another workspace's is read once the
-                                // reader is there.
-                                const target =
-                                    workspace.fileScope === "changed"
-                                        ? changesCheckouts?.targets.get(path)
-                                        : undefined;
-                                if (target !== undefined && target.kind !== "open") return;
-                                if (openGroup && happyAgentOnline())
-                                    props.workspace.filePreprocess(
-                                        openGroup.id,
-                                        path,
-                                        fileTabKind(path),
-                                    );
-                            }}
-                            onLayoutChange={(layout) => {
-                                if (openGroup)
-                                    props.workspace.fileLayoutUpdate(openGroup.id, layout);
-                            }}
                             now={now}
                             {...(availability.online
                                 ? {
@@ -10036,22 +10198,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                             fileBody={mainFileBody}
                             onPanelFileClose={() => props.workspace.filePanelClose()}
                             onViewClose={panelViewClose}
-                            onScopeChange={(scope) => {
-                                if (
-                                    openGroup &&
-                                    (scope === "changed" ||
-                                        workspace.workspaceFiles !== undefined ||
-                                        happyAgentOnline())
-                                )
-                                    props.workspace.fileScopeUpdate(openGroup.id, scope);
-                            }}
-                            onToggle={(path, expanded) =>
-                                props.workspace.fileTreeExpandedUpdate(path, expanded)
-                            }
-                            onDirectoryPrefetch={(path) =>
-                                props.workspace.fileTreeDirectoryPrefetch(path)
-                            }
-                            onLoadMore={(path) => props.workspace.fileTreeLoadMore(path)}
                             onViewTransfer={(viewId) => {
                                 if (viewId === "artifact") {
                                     const view = panel.artifactView;
@@ -10091,22 +10237,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                       toolMediaDocument: props.workspace.toolMediaDocument(),
                                   }
                                 : {})}
-                            {...(terminalHappyAgentAvailability === undefined
-                                ? {}
-                                : {
-                                      happyAgentAvailability: terminalHappyAgentAvailability,
-                                      happyAgentAvailabilityReason: availability.message,
-                                  })}
-                            onReviewOpen={() => {
-                                if (openGroup) props.workspace.reviewOpen(openGroup.id);
-                            }}
-                            scope={workspace.fileScope}
-                            search={workspace.fileSearch}
-                            onSearchQueryChange={(query) => props.workspace.fileSearchUpdate(query)}
-                            selectedPath={activeFile?.path}
                             store={props.workspace.panel}
-                            workspaceFiles={workspace.workspaceFiles}
-                            workspaceFilesLoading={workspace.workspaceFilesLoading}
                         />
                     ) : undefined
                 }
@@ -10722,6 +10853,13 @@ function HappyAgentFileBody(props: {
         kind: HappyAgentFileTabKind,
         selection?: HappyAgentFileLineRange,
     ): void;
+    /**
+     * Opens a file link as a shared tab of the task this file is shown in,
+     * reported by whether it could; absent outside a cloud task.
+     */
+    onTaskFileLinkOpen?: (link: HappyAgentFileLink) => boolean;
+    /** Closes the shared tab showing this file, offered where it cannot be read. */
+    onUnavailableClose?: () => void;
     /** Why this file cannot be edited or saved, or absent when it can. */
     writeRefusal?: string;
     /** Why the current local draft cannot be persisted to the Happy Agent. */
@@ -10757,8 +10895,10 @@ function HappyAgentFileBody(props: {
         else props.onMainFileOpen(target, kind, selection);
     };
     /** Follows a `happy://` or `happy-file://` file link the document carries, into the panel. */
-    const fileLinkOpen: FileLinkOpenHandler = (link): void =>
+    const fileLinkOpen: FileLinkOpenHandler = (link): void => {
+        if (props.onTaskFileLinkOpen?.(link) === true) return;
         workspace.fileLinkOpen(link, fileTabKind(link.path));
+    };
     // Typing into a document that could never be written back is worse than not
     // offering the editor at all: the reader loses what they typed and learns
     // why only when they try to save it.
@@ -11071,6 +11211,14 @@ function HappyAgentFileBody(props: {
                     : {})}
                 description={file.document.error.message}
                 icon="doc"
+                {...(props.onUnavailableClose
+                    ? {
+                          secondaryAction: {
+                              label: "Close tab",
+                              onClick: props.onUnavailableClose,
+                          },
+                      }
+                    : {})}
                 size="panel"
                 title="File unavailable"
             />
@@ -13726,126 +13874,8 @@ function HappyAgentDevicesSurface(props: { store: HappyAgentDeviceBridgesStore }
     );
 }
 
-function HappyAgentPanelBody(props: {
-    previewContext: ConversationPreviewContext;
-    /** The workspace whose views the panel's tabs live and are let go with. */
-    workspace: HappyAgentWorkspaceStore;
-    /** A task's shared side pane, ahead of this viewer's own views. */
-    shared?: HappyAgentPanelShared;
-    /** The group whose panel this is, whose artifact tab reads its own viewer. */
-    groupId?: HappyAgentGroupId;
-    activity?: HappyAgentConversationSnapshot;
-    /** The repositories the open chat's agent checked out, listed in the Activity tab. */
-    repositories?: readonly HappyAgentActivityRepository[];
-    /** What the work changed and published, leading the Activity tab when there is any. */
-    work?: ReactNode;
-    /**
-     * What the open chat has published, offered only where the machine keeps
-     * artifacts: the machine's artifact stores, the chat the list narrows to,
-     * the places it names, and where an artifact opens.
-     */
-    artifacts?: {
-        readonly artifacts: HappyAgentArtifacts;
-        readonly context: HappyAgentArtifactChatContext | undefined;
-        readonly places: HappyAgentArtifactPlaces;
-        readonly onOpen: (artifactId: string) => void;
-        /** Shows an HTML artifact opened here as a site of its own. */
-        readonly page?: HtmlPreviewRenderer;
-        /** Reads and opens the `happy://` links to Happy entities a document carries. */
-        readonly entities?: MessageReferences;
-    };
-    browserContent?: BrowserContentRenderer;
-    browserConnectionId: string | null;
-    htmlPreview?: HtmlPreviewRenderer;
-    mediaWindow?: MediaWindowOpener;
-    canStartBrowser: boolean;
-    /** Turns a new tab into a new artifact, where this Happy Agent keeps them. */
-    onArtifactNew?: (replacing: HappyAgentPanelTabId) => void;
-    /**
-     * The open workspace's local bridges, where the host can bridge to its
-     * machine. Its Happy Agent says whether Devices is offered at all.
-     */
-    devices?: {
-        readonly groupId: HappyAgentGroupId;
-        readonly support: HappyAgentDeviceBridgeSupportStore;
-        readonly bridges: HappyAgentDeviceBridgesStore;
-    };
-    changes: readonly HappyAgentPanelChange[];
-    changesStatus?: OpenGroup["changesStatus"];
-    /**
-     * Every checkout the task works in, each listed under its own heading in
-     * place of `changes`; absent while it works in its own alone.
-     */
-    changeSections?: readonly ChangesCheckoutSection[];
-    /**
-     * The tiers Changes lists secondary files under. Read here rather than by
-     * the workspace surface, so editing a tier's patterns redraws the listing
-     * it regroups and nothing around it. Absent while the host has no
-     * workspace to remember them in, when every change is listed together.
-     */
-    changeTiers?: HappyAgentChangeTiersStore;
-    closeShortcut?: KeyboardShortcut;
-    expanded: ReadonlySet<string>;
-    collapsed: ReadonlySet<string>;
-    layout: HappyAgentFileLayout;
-    /** Reference clock for elapsed subagent activity. */
-    now: number;
-    /** Selects Activity through the owning workspace. */
-    onActivityOpen: () => void;
-    /** Selects the session Usage tab through the owning workspace. */
-    onUsageOpen: () => void;
-    /** Stops one background process from the Activity tab. */
-    onActivityProcessStop?: (processId: number) => void;
-    /** Opens one delegated child session from the Activity tab. */
-    onSubagentSelect?: (sessionId: string) => void;
-    onFileOpen: (path: string) => void;
-    onFilePreprocess: (path: string) => void;
-    /** Shows a listed file or directory in Finder, where the host can. */
-    onFileReveal?: (path: string) => void;
-    /** Shows the panel viewer's file in Finder, where the host can. */
-    onPanelFileReveal?: () => void;
-    onFileSelect: (path: string) => void;
-    onLayoutChange: (layout: HappyAgentFileLayout) => void;
-    /** Opens every change in this checkout as one stream. */
-    onReviewOpen: () => void;
-    /** The file the viewer tab is on, read out of the transcript beside it. */
-    panelFile?: HappyAgentFileTabSnapshot;
-    /**
-     * Draws one open file. It is the workspace's own file body, so the file
-     * beside a conversation is the identical surface to the file in a
-     * main-content tab — same header, same Rendered / Source, same editor,
-     * same Command-S.
-     */
-    fileBody: (file: HappyAgentFileTabSnapshot) => ReactNode;
-    onPanelFileClose: () => void;
-    onScopeChange: (scope: HappyAgentFileScope) => void;
-    onToggle: (path: string, expanded: boolean) => void;
-    onDirectoryPrefetch: (path: string) => void;
-    onLoadMore: (path: string) => void;
-    /** Moves one view out of this panel and into the main content. */
-    onViewTransfer: (viewId: string) => void;
-    /** Closes one panel view through the same route used by Cmd-W. */
-    onViewClose: (viewId: string) => void;
-    panel: HappyAgentPanelSnapshot;
-    /** Everything the conversation did to the file the change tab is showing. */
-    changeDiff?: ConversationFileDiff;
-    previewTool?: ConversationToolCall;
-    /** The presented file the Preview tab shows instead of its call, when it names one. */
-    previewMedia?: HappyAgentPreviewMedia;
-    /** Reads a presented document for the preview's viewer. */
-    toolMediaDocument?: HappyAgentToolMediaDocumentStore;
-    /** Owning Happy Agent availability applied to every retained terminal tab. */
-    happyAgentAvailability?: "reconnecting" | "unavailable";
-    happyAgentAvailabilityReason?: string;
-    scope: HappyAgentFileScope;
-    /** What the reader is looking for in the listing, and what the checkout found. */
-    search: HappyAgentFileSearch;
-    onSearchQueryChange: (query: string) => void;
-    selectedPath?: string;
-    store: HappyAgentPanelStore;
-    workspaceFiles?: HappyAgentWorkspaceFiles;
-    workspaceFilesLoading: boolean;
-}) {
+/** The Files view: the checkout's changes or all its files, and where a row opens. */
+function HappyAgentFilesView(props: HappyAgentFilesViewProps) {
     const all = props.scope === "all";
     const query = props.search.query;
     // Changes is whole in memory, so its query is answered right here by
@@ -13927,12 +13957,242 @@ function HappyAgentPanelBody(props: {
             : !all && changeSections !== undefined
               ? changeListing.files
               : entries.length;
+    const allFilesUnavailable =
+        props.happyAgentAvailability !== undefined && props.workspaceFiles === undefined
+            ? (props.happyAgentAvailabilityReason ??
+              "Happy Agent must reconnect before loading all files.")
+            : undefined;
+    return (
+        <FileBrowser
+            // Only Changes has a complete total and line delta;
+            // All Files stays visually focused on its lazy tree.
+            {...(all || changesUnavailable || loading ? {} : { addedLines, deletedLines })}
+            count={count}
+            emptyLabel={
+                query !== ""
+                    ? `Nothing matches “${query}”.`
+                    : all
+                      ? // A root that failed to read is not an
+                        // empty folder; it is retried on the
+                        // next change in the checkout. A
+                        // checkout with nowhere to list from is
+                        // neither, and says why.
+                        props.workspaceFiles?.unavailable === "noCompute"
+                          ? "No computer joined."
+                          : props.workspaceFiles?.unavailable === "computeOffline"
+                            ? "The computer is offline."
+                            : props.workspaceFiles?.unavailable === "unsupported"
+                              ? "Files aren't available on this server."
+                              : props.workspaceFiles?.unavailable === "checkoutUnavailable"
+                                ? "This workspace's folder isn't available."
+                                : props.workspaceFiles?.directories.get("")?.error
+                                  ? "Files could not be loaded."
+                                  : "No files."
+                      : changesUnavailable
+                        ? "Git changes are temporarily unavailable."
+                        : "No changed files."
+            }
+            onSearchQueryChange={props.onSearchQueryChange}
+            searchQuery={query}
+            searching={props.search.searching}
+            layout={props.layout}
+            loading={loading}
+            nodes={nodes}
+            {...(changesStale
+                ? {
+                      note: "Showing the last successful Git scan. Retrying automatically…",
+                  }
+                : {})}
+            {...(props.happyAgentAvailability !== undefined && all
+                ? {
+                      fileActionsUnavailable:
+                          props.happyAgentAvailabilityReason ??
+                          "Happy Agent must reconnect before opening files.",
+                  }
+                : {})}
+            onLayoutChange={(layout: HappyAgentFileLayout) => props.onLayoutChange(layout)}
+            // A review reads the open group's own Git change.
+            // Beside other checkouts that is only part of what
+            // is listed, and where Git keeps none it is nothing.
+            {...(changeSections === undefined || props.changesStatus !== undefined
+                ? { onReviewOpen: props.onReviewOpen }
+                : {})}
+            onDirectoryPrefetch={props.onDirectoryPrefetch}
+            onFilePrefetch={props.onFilePreprocess}
+            onReveal={props.onFileReveal}
+            onLoadMore={props.onLoadMore}
+            {...(props.happyAgentAvailability === undefined ? { onOpen: props.onFileOpen } : {})}
+            onScopeChange={(scope: HappyAgentFileScope) => props.onScopeChange(scope)}
+            {...(allFilesUnavailable === undefined
+                ? {}
+                : {
+                      scopeUnavailable: {
+                          all: allFilesUnavailable,
+                      },
+                  })}
+            onSelect={(path: string) => props.onFileSelect(path)}
+            onToggle={(id, expanded) => {
+                // A tier's heading folds the tier, which is
+                // remembered with the tier rather than with the
+                // directories of this checkout.
+                const tierId = all ? undefined : changeListing.sections.get(id);
+                if (tierId !== undefined && changeTiersStore !== undefined)
+                    changeTiersStore.tierCollapsedUpdate(tierId, !expanded);
+                else props.onToggle(id, expanded);
+            }}
+            scope={props.scope}
+            selectedId={props.selectedPath}
+        />
+    );
+}
+
+/**
+ * What the Files view lists and how the reader has it: the open checkout's
+ * changes and tree, and where a row opens.
+ */
+interface HappyAgentFilesViewProps {
+    changes: readonly HappyAgentPanelChange[];
+    changesStatus?: OpenGroup["changesStatus"];
+    /**
+     * Every checkout the task works in, each listed under its own heading in
+     * place of `changes`; absent while it works in its own alone.
+     */
+    changeSections?: readonly ChangesCheckoutSection[];
+    /**
+     * The tiers Changes lists secondary files under. Read here rather than by
+     * the workspace surface, so editing a tier's patterns redraws the listing
+     * it regroups and nothing around it. Absent while the host has no
+     * workspace to remember them in, when every change is listed together.
+     */
+    changeTiers?: HappyAgentChangeTiersStore;
+    expanded: ReadonlySet<string>;
+    collapsed: ReadonlySet<string>;
+    layout: HappyAgentFileLayout;
+    onFileOpen: (path: string) => void;
+    onFilePreprocess: (path: string) => void;
+    /** Shows a listed file or directory in Finder, where the host can. */
+    onFileReveal?: (path: string) => void;
+    onFileSelect: (path: string) => void;
+    onLayoutChange: (layout: HappyAgentFileLayout) => void;
+    /** Opens every change in this checkout as one stream. */
+    onReviewOpen: () => void;
+    onScopeChange: (scope: HappyAgentFileScope) => void;
+    onToggle: (path: string, expanded: boolean) => void;
+    onDirectoryPrefetch: (path: string) => void;
+    onLoadMore: (path: string) => void;
+    /** Owning Happy Agent availability applied to every retained terminal tab. */
+    happyAgentAvailability?: "reconnecting" | "unavailable";
+    happyAgentAvailabilityReason?: string;
+    scope: HappyAgentFileScope;
+    /** What the reader is looking for in the listing, and what the checkout found. */
+    search: HappyAgentFileSearch;
+    onSearchQueryChange: (query: string) => void;
+    selectedPath?: string;
+    workspaceFiles?: HappyAgentWorkspaceFiles;
+    workspaceFilesLoading: boolean;
+}
+
+function HappyAgentPanelBody(
+    props: HappyAgentFilesViewProps & {
+        previewContext: ConversationPreviewContext;
+        /** The workspace whose views the panel's tabs live and are let go with. */
+        workspace: HappyAgentWorkspaceStore;
+        /** A task's shared side pane, ahead of this viewer's own views. */
+        shared?: HappyAgentPanelShared;
+        /** The group whose panel this is, whose artifact tab reads its own viewer. */
+        groupId?: HappyAgentGroupId;
+        activity?: HappyAgentConversationSnapshot;
+        /** The repositories the open chat's agent checked out, listed in the Activity tab. */
+        repositories?: readonly HappyAgentActivityRepository[];
+        /** What the work changed and published, leading the Activity tab when there is any. */
+        work?: ReactNode;
+        /**
+         * What the open chat has published, offered only where the machine keeps
+         * artifacts: the machine's artifact stores, the chat the list narrows to,
+         * the places it names, and where an artifact opens.
+         */
+        artifacts?: {
+            readonly artifacts: HappyAgentArtifacts;
+            readonly context: HappyAgentArtifactChatContext | undefined;
+            readonly places: HappyAgentArtifactPlaces;
+            readonly onOpen: (artifactId: string) => void;
+            /** Shows an HTML artifact opened here as a site of its own. */
+            readonly page?: HtmlPreviewRenderer;
+            /** Reads and opens the `happy://` links to Happy entities a document carries. */
+            readonly entities?: MessageReferences;
+        };
+        browserContent?: BrowserContentRenderer;
+        browserConnectionId: string | null;
+        htmlPreview?: HtmlPreviewRenderer;
+        mediaWindow?: MediaWindowOpener;
+        canStartBrowser: boolean;
+        /** Turns a new tab into a new artifact, where this Happy Agent keeps them. */
+        onArtifactNew?: (replacing: HappyAgentPanelTabId) => void;
+        /**
+         * The open workspace's local bridges, where the host can bridge to its
+         * machine. Its Happy Agent says whether Devices is offered at all.
+         */
+        devices?: {
+            readonly groupId: HappyAgentGroupId;
+            readonly support: HappyAgentDeviceBridgeSupportStore;
+            readonly bridges: HappyAgentDeviceBridgesStore;
+        };
+        closeShortcut?: KeyboardShortcut;
+        /** Reference clock for elapsed subagent activity. */
+        now: number;
+        /** Selects Activity through the owning workspace. */
+        onActivityOpen: () => void;
+        /** Selects the session Usage tab through the owning workspace. */
+        onUsageOpen: () => void;
+        /** Stops one background process from the Activity tab. */
+        onActivityProcessStop?: (processId: number) => void;
+        /** Opens one delegated child session from the Activity tab. */
+        onSubagentSelect?: (sessionId: string) => void;
+        /** Shows the panel viewer's file in Finder, where the host can. */
+        onPanelFileReveal?: () => void;
+        /** The file the viewer tab is on, read out of the transcript beside it. */
+        panelFile?: HappyAgentFileTabSnapshot;
+        /**
+         * Draws one open file. It is the workspace's own file body, so the file
+         * beside a conversation is the identical surface to the file in a
+         * main-content tab — same header, same Rendered / Source, same editor,
+         * same Command-S.
+         */
+        fileBody: (file: HappyAgentFileTabSnapshot) => ReactNode;
+        onPanelFileClose: () => void;
+        /** Moves one view out of this panel and into the main content. */
+        onViewTransfer: (viewId: string) => void;
+        /** Closes one panel view through the same route used by Cmd-W. */
+        onViewClose: (viewId: string) => void;
+        panel: HappyAgentPanelSnapshot;
+        /** Everything the conversation did to the file the change tab is showing. */
+        changeDiff?: ConversationFileDiff;
+        previewTool?: ConversationToolCall;
+        /** The presented file the Preview tab shows instead of its call, when it names one. */
+        previewMedia?: HappyAgentPreviewMedia;
+        /** Reads a presented document for the preview's viewer. */
+        toolMediaDocument?: HappyAgentToolMediaDocumentStore;
+        store: HappyAgentPanelStore;
+    },
+) {
     // Only the tabs this side is holding: one the reader moved into the main
     // content is drawn there, and the panel neither lists it nor renders it.
     const panelTools = toolTabsPlaced(props.panel, "panel");
+    // A cloud task shows Files and its files as shared tabs, never as views
+    // of this viewer's own; one left open here stands behind Activity. A file
+    // read through a link out of the task's tree is still previewed here.
+    const localHidden = (id: string): boolean =>
+        props.shared !== undefined &&
+        (id === "files" ||
+            id === "change" ||
+            (id === HAPPY_AGENT_PANEL_FILE_VIEW_ID && props.panelFile?.linked === undefined));
     // While a task's shared tab is in front, none of this viewer's views is.
     const activeViewId: HappyAgentPanelSnapshot["activeViewId"] | "shared" =
-        props.shared?.front !== undefined ? "shared" : props.panel.activeViewId;
+        props.shared?.front !== undefined
+            ? "shared"
+            : localHidden(props.panel.activeViewId)
+              ? "activity"
+              : props.panel.activeViewId;
     const shared = props.shared;
     const sharedHas = (id: string) => shared?.tabs.some((tab) => tab.id === id) === true;
     const activeToolTab = panelTools.find((tab) => tab.id === activeViewId);
@@ -13951,15 +14211,10 @@ function HappyAgentPanelBody(props: {
               props.activity?.detachedBackgroundProcessIds.has(process.id),
           )
         : [];
-    const allFilesUnavailable =
-        props.happyAgentAvailability !== undefined && props.workspaceFiles === undefined
-            ? (props.happyAgentAvailabilityReason ??
-              "Happy Agent must reconnect before loading all files.")
-            : undefined;
     const baseTabs: TabItem[] = [
         // Activity is permanent and first: what the chat is doing and has done.
         { closable: false, icon: "agents" as const, id: "activity", label: "Activity" },
-        ...(props.panel.filesViewOpen
+        ...(props.panel.filesViewOpen && !localHidden("files")
             ? [{ closable: true, icon: "files" as const, id: "files", label: "Files" }]
             : []),
         ...(props.artifacts
@@ -13971,7 +14226,7 @@ function HappyAgentPanelBody(props: {
         ...(props.panel.devicesViewOpen && props.devices
             ? [{ closable: true, icon: "link" as const, id: "devices", label: "Devices" }]
             : []),
-        ...(props.panel.fileViewOpen && panelFile
+        ...(props.panel.fileViewOpen && panelFile && !localHidden(HAPPY_AGENT_PANEL_FILE_VIEW_ID)
             ? [
                   {
                       ...fileTabItem(panelFile),
@@ -14014,7 +14269,7 @@ function HappyAgentPanelBody(props: {
                   },
               ]
             : []),
-        ...(props.panel.changeViewPath
+        ...(props.panel.changeViewPath && !localHidden("change")
             ? [
                   {
                       closable: true,
@@ -14056,7 +14311,7 @@ function HappyAgentPanelBody(props: {
                             />
                         ) : undefined
                     }
-                    activeId={props.shared?.front ?? props.panel.activeViewId}
+                    activeId={props.shared?.front ?? activeViewId}
                     tabSizing="content"
                     closePresentation="overlay"
                     overflowFade
@@ -14249,95 +14504,7 @@ function HappyAgentPanelBody(props: {
                         workspace={props.workspace}
                     />
                     {activeViewId === "files" ? (
-                        <FileBrowser
-                            // Only Changes has a complete total and line delta;
-                            // All Files stays visually focused on its lazy tree.
-                            {...(all || changesUnavailable || loading
-                                ? {}
-                                : { addedLines, deletedLines })}
-                            count={count}
-                            emptyLabel={
-                                query !== ""
-                                    ? `Nothing matches “${query}”.`
-                                    : all
-                                      ? // A root that failed to read is not an
-                                        // empty folder; it is retried on the
-                                        // next change in the checkout. A
-                                        // checkout with nowhere to list from is
-                                        // neither, and says why.
-                                        props.workspaceFiles?.unavailable === "noCompute"
-                                          ? "No computer joined."
-                                          : props.workspaceFiles?.unavailable === "computeOffline"
-                                            ? "The computer is offline."
-                                            : props.workspaceFiles?.unavailable === "unsupported"
-                                              ? "Files aren't available on this server."
-                                              : props.workspaceFiles?.unavailable ===
-                                                  "checkoutUnavailable"
-                                                ? "This workspace's folder isn't available."
-                                                : props.workspaceFiles?.directories.get("")?.error
-                                                  ? "Files could not be loaded."
-                                                  : "No files."
-                                      : changesUnavailable
-                                        ? "Git changes are temporarily unavailable."
-                                        : "No changed files."
-                            }
-                            onSearchQueryChange={props.onSearchQueryChange}
-                            searchQuery={query}
-                            searching={props.search.searching}
-                            layout={props.layout}
-                            loading={loading}
-                            nodes={nodes}
-                            {...(changesStale
-                                ? {
-                                      note: "Showing the last successful Git scan. Retrying automatically…",
-                                  }
-                                : {})}
-                            {...(props.happyAgentAvailability !== undefined && all
-                                ? {
-                                      fileActionsUnavailable:
-                                          props.happyAgentAvailabilityReason ??
-                                          "Happy Agent must reconnect before opening files.",
-                                  }
-                                : {})}
-                            onLayoutChange={(layout: HappyAgentFileLayout) =>
-                                props.onLayoutChange(layout)
-                            }
-                            // A review reads the open group's own Git change.
-                            // Beside other checkouts that is only part of what
-                            // is listed, and where Git keeps none it is nothing.
-                            {...(changeSections === undefined || props.changesStatus !== undefined
-                                ? { onReviewOpen: props.onReviewOpen }
-                                : {})}
-                            onDirectoryPrefetch={props.onDirectoryPrefetch}
-                            onFilePrefetch={props.onFilePreprocess}
-                            onReveal={props.onFileReveal}
-                            onLoadMore={props.onLoadMore}
-                            {...(props.happyAgentAvailability === undefined
-                                ? { onOpen: props.onFileOpen }
-                                : {})}
-                            onScopeChange={(scope: HappyAgentFileScope) =>
-                                props.onScopeChange(scope)
-                            }
-                            {...(allFilesUnavailable === undefined
-                                ? {}
-                                : {
-                                      scopeUnavailable: {
-                                          all: allFilesUnavailable,
-                                      },
-                                  })}
-                            onSelect={(path: string) => props.onFileSelect(path)}
-                            onToggle={(id, expanded) => {
-                                // A tier's heading folds the tier, which is
-                                // remembered with the tier rather than with the
-                                // directories of this checkout.
-                                const tierId = all ? undefined : changeListing.sections.get(id);
-                                if (tierId !== undefined && changeTiersStore !== undefined)
-                                    changeTiersStore.tierCollapsedUpdate(tierId, !expanded);
-                                else props.onToggle(id, expanded);
-                            }}
-                            scope={props.scope}
-                            selectedId={props.selectedPath}
-                        />
+                        <HappyAgentFilesView {...props} />
                     ) : activeViewId === "artifacts" ? (
                         props.artifacts ? (
                             <HappyAgentArtifactsPanelSurface
@@ -14623,6 +14790,30 @@ function HappyAgentTaskArtifactView(props: {
             }}
         />
     );
+}
+
+/**
+ * A file as a shared tab of a task, in the view the layout names. The tab
+ * holds the file for as long as it is drawn, through a lease of its own, and
+ * draws it with the workspace's file body.
+ */
+function HappyAgentTaskFileView(props: {
+    readonly workspace: HappyAgentWorkspaceStore;
+    readonly groupId: HappyAgentGroupId;
+    readonly path: string;
+    readonly view: HappyAgentFileTabKind;
+    /** The workspace's file tabs as the surface last read them. */
+    readonly files: readonly HappyAgentFileTabSnapshot[];
+    readonly body: (file: HappyAgentFileTabSnapshot) => ReactNode;
+}) {
+    const lease = useDisposableLease(`${props.groupId}\u0000${props.view}\u0000${props.path}`, () =>
+        props.workspace.taskFileWatch(props.groupId, props.path, props.view),
+    );
+    const file =
+        lease === undefined ? undefined : props.files.find((tab) => tab.id === lease.tabId);
+    // The one commit before the lease is taken draws nothing rather than a
+    // loading state the file body is about to draw itself.
+    return file === undefined ? null : props.body(file);
 }
 
 /**
