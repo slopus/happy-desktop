@@ -84,7 +84,6 @@ export function SearchField(props: SearchFieldProps) {
             </span>
             <input
                 aria-label={props.placeholder ?? "Search"}
-                // eslint-disable-next-line jsx-a11y/no-autofocus -- shown only when the reader asks for it, to type into at once
                 autoFocus={props.autoFocus}
                 className="happy-search-field__input"
                 data-happy-desktop-ui="search-field-input"
