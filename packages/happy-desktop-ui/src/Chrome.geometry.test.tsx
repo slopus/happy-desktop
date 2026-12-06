@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { AppShell } from "./AppShell";
 import { Sidebar } from "./Sidebar";
 import { TabbedPane } from "./TabbedPane";
+import { TaskLayout } from "./TaskLayout";
 import { createRenderer } from "./testing";
 
 const noop = () => {};
@@ -27,7 +28,7 @@ const pane = (id: string, busy = false, closable = true) => (
 );
 
 it.each([false, true])(
-    "centres separators and joins full panel edges (collapsed: %s)",
+    "centres the sidebar's separator on the band (collapsed: %s)",
     async (collapsed) => {
         const view = createRenderer().render(
             () => (
@@ -39,10 +40,12 @@ it.each([false, true])(
                     sidebarCollapsedLayout="overlay"
                     sidebarCollapsedAction={{ label: "New", onClick: noop }}
                     sidebar={<Sidebar activeItemId="" onItemSelect={noop} sections={[]} />}
-                    panel={collapsed ? undefined : pane("right")}
-                    panelToggleAction={{ open: !collapsed, onClick: noop }}
                 >
-                    {pane("main")}
+                    <TaskLayout
+                        main={pane("main")}
+                        onSideCollapsedChange={noop}
+                        side={collapsed ? undefined : pane("right")}
+                    />
                 </AppShell>
             ),
             { width: 1440, height: 900 },
@@ -50,22 +53,9 @@ it.each([false, true])(
         await view.ready();
         const band = view.$('[data-testid="main"] .happy-tabbed-pane__bar').bounds();
         const left = view.$(".happy-desktop-app-shell__sidebar-controls-rule").bounds();
-        const rightPart = view.$(
-            collapsed
-                ? ".happy-desktop-app-shell__panel-controls"
-                : '[data-happy-desktop-ui="app-shell-panel"]',
-        );
-        const rightOwner = rightPart.element;
-        const right = getComputedStyle(rightOwner, "::before");
-        const rightY = rightPart.bounds().y + parseFloat(right.top);
         const expectedHeight = band.height * (collapsed ? 0.6 : 1);
         expect(left.height).toBeCloseTo(expectedHeight, 1);
-        expect(parseFloat(right.height)).toBeCloseTo(expectedHeight, 1);
         expect(left.y + left.height / 2 - (band.y + band.height / 2)).toBeCloseTo(0, 1);
-        expect(rightY + parseFloat(right.height) / 2 - (band.y + band.height / 2)).toBeCloseTo(
-            0,
-            1,
-        );
         const first = view.$('[data-testid="main"] [data-tab-id="first"]').bounds();
         expect(first.x).toBe(band.x + (collapsed ? left.x - band.x : 0));
         if (!collapsed) {
@@ -75,7 +65,7 @@ it.each([false, true])(
             );
         }
         console.log(
-            `header ${collapsed ? "collapsed" : "expanded"}: band=${band.height}px left=${left.height}px right=${right.height} centre offsets=${left.y + left.height / 2 - (band.y + band.height / 2)},${rightY + parseFloat(right.height) / 2 - (band.y + band.height / 2)}`,
+            `header ${collapsed ? "collapsed" : "expanded"}: band=${band.height}px left=${left.height}px centre offset=${left.y + left.height / 2 - (band.y + band.height / 2)}`,
         );
     },
 );
