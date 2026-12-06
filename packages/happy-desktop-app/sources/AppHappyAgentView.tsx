@@ -729,8 +729,7 @@ export interface AppHappyAgentEntry {
     >;
     /**
      * The reader's pin groups, drawn above Recent. Absent from a server that
-     * has no pins, where Recent keeps the reader's own order and no row offers
-     * to pin.
+     * has no pins, where no row offers to pin.
      */
     readonly taskPins?: HappyAgentTaskPins;
     /** Why the last pin change did not go through, said in the sidebar's notice. */
@@ -3121,9 +3120,8 @@ function happyAgentPinsSection(
 
 /**
  * The reader's joined tasks, under the Recent heading below the bots and any
- * pin groups. On a server with pins, Recent leaves out the pinned tasks and is
- * ordered by when each last mattered, which the server decides, so its rows
- * are not arranged by hand; elsewhere it keeps the reader's own order. Each is
+ * pin groups, in the reader's own order, less the pinned ones. The host puts a
+ * task they make, join or write in at the top. Each is
  * a bot's row with its owner's face, and its delegated subtasks nest under it
  * exactly as a bot's do. The heading stays even when the list is empty,
  * offering the first thread from there.
@@ -3146,12 +3144,7 @@ function happyAgentTasksSection(
         items: happyAgentSidebarTree(happyAgent)
             .tasks.filter((task) => pinned?.has(task.id) !== true)
             .flatMap((task) =>
-                taskSidebarItems(happyAgent, task, titleShimmerEnabled, subtaskUnreadShown).map(
-                    (item) =>
-                        pinned !== undefined && (item.depth ?? 0) === 0
-                            ? { ...item, reorderable: false }
-                            : item,
-                ),
+                taskSidebarItems(happyAgent, task, titleShimmerEnabled, subtaskUnreadShown),
             )
             .map((item) => ({
                 ...item,

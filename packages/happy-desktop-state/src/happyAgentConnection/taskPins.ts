@@ -71,12 +71,3 @@ export function taskPinsRead(value: unknown): TaskPins | undefined {
 export function taskPinsEnvelopeRead(value: unknown): TaskPins | undefined {
     return taskPinsRead(recordOf(value)?.taskPins);
 }
-
-/**
- * When the caller last unpinned a task, which Happy Cloud adds to a
- * membership; null when never, and on a server without pins.
- */
-export function membershipReturnedAt(membership: object): number | null {
-    const returnedAt = (membership as { readonly returnedAt?: unknown }).returnedAt;
-    return typeof returnedAt === "number" ? returnedAt : null;
-}

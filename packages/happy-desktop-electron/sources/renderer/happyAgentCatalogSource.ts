@@ -430,12 +430,7 @@ function taskProject(task: TaskGroup): HappyAgentTask {
         canArchive: task.canArchive,
         ...(task.membership === undefined
             ? {}
-            : {
-                  membership: {
-                      orderKey: task.membership.orderKey,
-                      recentAt: task.membership.recentAt,
-                  },
-              }),
+            : { membership: { orderKey: task.membership.orderKey } }),
     };
     taskProjections.set(task, value);
     return value;
