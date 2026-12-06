@@ -268,7 +268,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Waitlist joined no email",
-        detail: "the account's address is not known · I'll email you",
+        detail: "the account's address is not known · the letter ends without it",
         view: {
             kind: "create",
             name: "acme",
