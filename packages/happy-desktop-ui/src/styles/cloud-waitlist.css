@@ -75,17 +75,7 @@
     max-width: 440px;
 }
 
-/*
- * The title holds its one line whatever the handle, so reserving one never
- * pushes the words under it down.
- */
-.happy-cloud-waitlist .happy-setup-page__title > .happy-setup-page__swap {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* Both letters, before and after joining, fit in the same four lines. */
+/* The letter, with or without the address it ends on, holds four lines. */
 .happy-setup-page.happy-cloud-waitlist[data-placement][data-art] .happy-setup-page__copy {
     min-height: 96px;
 }

@@ -53,8 +53,8 @@ function availabilityLine(
     props: Pick<CloudWaitlistProps, "availability" | "handle" | "state" | "error">,
 ): { readonly text?: string; readonly tone?: CloudHandleTone } {
     const handle = `@${props.handle}`;
-    // Reserved, the check in the field says it; the line keeps its room.
-    if (props.state === "joined") return {};
+    // Reserved, the check in the field says it; the line only names it, quietly.
+    if (props.state === "joined") return { text: `${handle} is secured` };
     if (props.error !== undefined) return { text: props.error, tone: "problem" };
     switch (props.availability) {
         case "idle":
@@ -83,13 +83,13 @@ function availabilityLine(
  * waitlist. It is a Cloud step like Create your server, in the same
  * `SetupPage` frame with the same picture slot, words, handle field, line
  * under it, pinned action and corners. Joining changes the words where they
- * stand: the field locks with a check in it, its line goes quiet but keeps
- * its room, and the action turns to Happy on this computer, so nothing moves.
+ * stand: the field locks with a check in it, its line quietly says the
+ * handle is secured, and the action turns to Happy on this computer, so
+ * nothing moves.
  */
 export function CloudWaitlist(props: CloudWaitlistProps) {
     const joined = props.state === "joined";
     const line = availabilityLine(props);
-    const handle = `@${props.handle}`;
     const local = joined ? props.local : undefined;
     return (
         <SetupPage
@@ -123,25 +123,18 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
             backdrop={{ appearance: props.appearance, kind: "sky" }}
             className={["happy-cloud-waitlist", props.className].filter(Boolean).join(" ")}
             copy={
-                joined ? (
-                    <>
-                        Happy Cloud is in beta, and I’m personally onboarding teams one at a time.
-                        I’ll hold {handle} for you until it’s your turn.{" "}
-                        {props.email ? (
-                            <>
-                                When it is, I’ll email you at{" "}
-                                <strong className="happy-cloud-connect__email">
-                                    {props.email}
-                                </strong>
-                                .
-                            </>
-                        ) : (
-                            "When it is, I’ll email you."
-                        )}
-                    </>
-                ) : (
-                    "Happy Cloud is in beta, and I’m personally onboarding teams one at a time. Reserve your server’s handle now: it becomes your team’s address, and I’ll hold it for you until your turn."
-                )
+                <>
+                    Happy Cloud is in beta, and I’m personally onboarding teams one at a time.
+                    Reserve your server’s handle now: it becomes your team’s address, and I’ll hold
+                    it for you until your turn.
+                    {props.email ? (
+                        <>
+                            {" "}
+                            When it’s your turn, I’ll email you at{" "}
+                            <strong className="happy-cloud-connect__email">{props.email}</strong>.
+                        </>
+                    ) : null}
+                </>
             }
             {...(props["data-testid"] ? { "data-testid": props["data-testid"] } : {})}
             {...(props.back ? { back: props.back } : {})}
@@ -154,11 +147,7 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                   }
                 : {})}
             placement="top"
-            title={
-                joined
-                    ? `You’re on the waitlist and ${handle} is secured!`
-                    : "Reserve server handle"
-            }
+            title={joined ? "You’re on the waitlist!" : "Reserve server handle"}
             {...(props.transitionKey === undefined ? {} : { transitionKey: props.transitionKey })}
         >
             <div className="happy-cloud-connect__column">
