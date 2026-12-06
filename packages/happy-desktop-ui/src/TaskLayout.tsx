@@ -587,6 +587,9 @@ export function TaskLayout(props: TaskLayoutProps) {
                     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable resize separator
                     tabIndex={0}
                 >
+                    {/* The lane the divider is held by, wider than its 1px
+                        line and laid over both panes' edges. */}
+                    <span aria-hidden="true" className="happy-task-layout__divider-lane" />
                     {dragging ? (
                         <span
                             className="happy-task-layout__readout"

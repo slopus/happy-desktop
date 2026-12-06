@@ -33,12 +33,15 @@
 
 /*
  * The divider is the one owner of the hairline between the panes. It is 1px
- * of the row, and its 9px hit lane is a pseudo-element laid over both panes'
- * edges, so the lane costs neither pane any width.
+ * of the row, and its 9px hit lane is laid over both panes' edges, so the lane
+ * costs neither pane any width. Like the app shell's own resize handles, the
+ * lane is an element of its own, above everything the panes stand over their
+ * edges, and shows the resize pointer under the pointer; while it is held the
+ * divider captures the pointer, so the resize pointer stays wherever it goes.
  */
 .happy-task-layout__divider {
     position: relative;
-    z-index: 4;
+    z-index: 6;
     box-sizing: border-box;
     flex: none;
     width: 1px;
@@ -47,14 +50,13 @@
     touch-action: none;
 }
 
-.happy-task-layout__divider::before {
-    /* An overlay over the panes' edges: a hit lane wider than the 1px it belongs to. */
+.happy-task-layout__divider-lane {
     position: absolute;
     top: 0;
     bottom: 0;
     left: -4px;
     width: 9px;
-    content: "";
+    cursor: col-resize;
 }
 
 .happy-task-layout__divider:focus-visible {
