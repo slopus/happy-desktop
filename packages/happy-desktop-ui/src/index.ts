@@ -106,9 +106,7 @@ export {
 } from "./ApprovalCard";
 export {
     AppShell,
-    APP_SHELL_PANEL_DEFAULT_WIDTH,
     APP_SHELL_SIDEBAR_SHORTCUT,
-    type AppShellFocusedPane,
     type AppShellProps,
 } from "./AppShell";
 export {
