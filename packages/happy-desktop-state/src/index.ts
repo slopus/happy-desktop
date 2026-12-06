@@ -357,6 +357,7 @@ export {
     happyAgentTasksBrowsable,
     happyAgentTasksJoined,
 } from "./happyAgent/happyAgentTasks.js";
+export * from "./happyAgent/happyAgentTaskLayout.js";
 export * from "./happyAgent/happyAgentTaskPins.js";
 export * from "./happyAgent/happyAgentWindowStore.js";
 export * from "./happyAgent/happyAgentWorkspaceMemory.js";

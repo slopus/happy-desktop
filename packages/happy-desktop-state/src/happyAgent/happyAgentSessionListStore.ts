@@ -18,6 +18,11 @@ import {
     type HappyAgentTaskPinTarget,
 } from "./happyAgentTaskPins.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
+import {
+    happyAgentTaskLayoutNormalise,
+    happyAgentTaskLayoutSame,
+    type HappyAgentTaskLayout,
+} from "./happyAgentTaskLayout.js";
 import type { ConversationSummary } from "../conversation/conversationSummary.js";
 import type { Loadable } from "../conversation/loadable.js";
 import { UserError } from "../types.js";
@@ -79,6 +84,8 @@ import type {
 
 /** How many outstanding Happy Agent mutations this surface can attribute a refusal to. */
 const PENDING_MUTATION_LIMIT = 256;
+/** The pause that gathers a person's quick layout changes into one write. */
+const TASK_LAYOUT_SEND_DELAY_MS = 400;
 
 /**
  * The list surface of the local workspace: a `Loadable` of projects, each
@@ -186,7 +193,7 @@ export interface HappyAgentSessionListSnapshot {
 
 /** A refused act on one task, and the host's reason. */
 export interface HappyAgentTaskFailure {
-    readonly action: "join" | "leave" | "reorder" | "archive" | "unarchive" | "rename";
+    readonly action: "join" | "leave" | "reorder" | "archive" | "unarchive" | "rename" | "layout";
     readonly error: UserError;
 }
 
@@ -442,6 +449,16 @@ export interface HappyAgentSessionListStore {
      * the host has taken it, `false` when it refused and the old name is back.
      */
     taskRename(taskId: HappyAgentTaskId, name: string): Promise<boolean>;
+    /**
+     * Sets a task's layout for everyone on it, `null` for the plain chat. It
+     * is drawn at once; changes made within a moment of each other reach the
+     * host as one write of the latest layout. Until the host has answered the
+     * last of them, the layout drawn here is this one and not what the host
+     * reports meanwhile. A refusal puts the host's layout back and states why
+     * in `taskFailures`. Does nothing for a task that keeps no layout, which
+     * is any task off Happy Cloud.
+     */
+    taskLayoutUpdate(taskId: HappyAgentTaskId, layout: HappyAgentTaskLayout | null): void;
     /** Joins a task, which the host puts at the top of the reader's own list. */
     taskJoin(taskId: HappyAgentTaskId): Promise<void>;
     /**
@@ -714,6 +731,7 @@ export interface HappyAgentSessionListDeps {
         | "reorderWorkspace"
         | "renameTask"
         | "renameWait"
+        | "setTaskLayout"
         | "setBotAvatar"
         | "updateBot"
         | "setEffort"
@@ -1982,6 +2000,92 @@ export function happyAgentSessionListStoreCreate(
         return new Set(taskJoins.keys());
     };
 
+    /**
+     * Layouts set here that the host has not answered yet, by task. While one
+     * is held it is the task's layout in every list, over whatever the host
+     * reports meanwhile: an echo of an earlier write, or someone else's, must
+     * not pull the panes from under the hand moving them. `timer` is the
+     * pause that gathers quick changes into one write; `sending` is the write
+     * in flight, after which a layout set meanwhile is sent at once.
+     */
+    const taskLayoutIntents = new Map<
+        HappyAgentTaskId,
+        {
+            layout: HappyAgentTaskLayout | null;
+            timer: ReturnType<typeof setTimeout> | undefined;
+            sending: boolean;
+        }
+    >();
+    let taskLayoutsSource: readonly HappyAgentTask[] | undefined;
+    let taskLayoutsHeld: ReadonlyMap<HappyAgentTaskId, HappyAgentTaskLayout | null> | undefined;
+    let taskLayoutsOver: readonly HappyAgentTask[] = [];
+    /**
+     * The catalog's tasks with every held layout laid over the host's. The
+     * very same list comes back until either changes, and a task whose layout
+     * is not held is the very same object, so nothing else re-renders.
+     */
+    const taskLayoutsApply = (tasks: readonly HappyAgentTask[]): readonly HappyAgentTask[] => {
+        const held = new Map([...taskLayoutIntents].map(([id, intent]) => [id, intent.layout]));
+        if (
+            taskLayoutsSource === tasks &&
+            taskLayoutsHeld !== undefined &&
+            taskLayoutsHeld.size === held.size &&
+            [...held].every(([id, layout]) => taskLayoutsHeld!.get(id) === layout)
+        )
+            return taskLayoutsOver;
+        taskLayoutsSource = tasks;
+        taskLayoutsHeld = held;
+        taskLayoutsOver =
+            held.size === 0
+                ? tasks
+                : tasks.map((task) =>
+                      held.has(task.id) && task.layout !== undefined
+                          ? { ...task, layout: held.get(task.id)! }
+                          : task,
+                  );
+        return taskLayoutsOver;
+    };
+    const taskLayoutSend = (taskId: HappyAgentTaskId): void => {
+        const intent = taskLayoutIntents.get(taskId);
+        if (intent === undefined || disposed) return;
+        intent.timer = undefined;
+        // The write out now is answered first; the newest layout follows it.
+        if (intent.sending) return;
+        intent.sending = true;
+        const sent = intent.layout;
+        deps.connectActions.setTaskLayout(taskId, sent).then(
+            () => {
+                const current = taskLayoutIntents.get(taskId);
+                if (current !== intent || disposed) return;
+                intent.sending = false;
+                // Set again while this write was out: the newest goes now.
+                if (!happyAgentTaskLayoutSame(intent.layout, sent)) {
+                    if (intent.timer === undefined) taskLayoutSend(taskId);
+                    return;
+                }
+                if (intent.timer !== undefined) return;
+                taskLayoutIntents.delete(taskId);
+                publish();
+            },
+            (error: unknown) => {
+                const current = taskLayoutIntents.get(taskId);
+                if (current !== intent || disposed) return;
+                // A refused write takes every change held behind it too: the
+                // host's layout comes back, and the reason is put beside it.
+                if (intent.timer !== undefined) clearTimeout(intent.timer);
+                taskLayoutIntents.delete(taskId);
+                store.setState({
+                    ...store.getState(),
+                    taskFailures: new Map(store.getState().taskFailures).set(taskId, {
+                        action: "layout",
+                        error: happyAgentUserError(error),
+                    }),
+                });
+                publish();
+            },
+        );
+    };
+
     /** Acting on a task again withdraws the reason its last act was refused. */
     const taskFailureWithdraw = (taskId: HappyAgentTaskId): void => {
         const { taskFailures } = store.getState();
@@ -2010,7 +2114,7 @@ export function happyAgentSessionListStoreCreate(
         // host owns their order, and nothing in this surface rearranges them.
         const projectedBots = botsProject(internal.getState().catalog);
         const catalog = internal.getState().catalog;
-        const taskLists = tasksProject(catalog.tasks);
+        const taskLists = tasksProject(taskLayoutsApply(catalog.tasks));
         const projectedPins = taskPinsProject(catalog);
         store.setState((previous) => {
             const bots = tasksPreserve(previous.bots, projectedBots);
@@ -3690,6 +3794,31 @@ export function happyAgentSessionListStoreCreate(
                 taskMutations.set(mutationId, { taskId, action: "rename" });
                 return mutationId;
             }),
+        taskLayoutUpdate: (taskId, layout) => {
+            if (disposed) return;
+            const task = internal.getState().catalog.tasks.find((entry) => entry.id === taskId);
+            if (task?.layout === undefined) return;
+            const next = happyAgentTaskLayoutNormalise(
+                layout,
+                task.conversation.id as HappyAgentSessionId,
+            );
+            const intent = taskLayoutIntents.get(taskId);
+            if (happyAgentTaskLayoutSame(intent === undefined ? task.layout : intent.layout, next))
+                return;
+            taskFailureWithdraw(taskId);
+            if (intent === undefined)
+                taskLayoutIntents.set(taskId, {
+                    layout: next,
+                    timer: setTimeout(() => taskLayoutSend(taskId), TASK_LAYOUT_SEND_DELAY_MS),
+                    sending: false,
+                });
+            else {
+                intent.layout = next;
+                if (intent.timer !== undefined) clearTimeout(intent.timer);
+                intent.timer = setTimeout(() => taskLayoutSend(taskId), TASK_LAYOUT_SEND_DELAY_MS);
+            }
+            publish();
+        },
         taskJoin: (taskId) =>
             mutate(async () => {
                 const task = internal.getState().catalog.tasks.find((entry) => entry.id === taskId);
@@ -3867,6 +3996,9 @@ export function happyAgentSessionListStoreCreate(
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
+            for (const intent of taskLayoutIntents.values())
+                if (intent.timer !== undefined) clearTimeout(intent.timer);
+            taskLayoutIntents.clear();
             // A wait that outlives its surface would leave its caller's promise
             // pending for the life of the process, so disposal answers it.
             const cancelled = new Error("The workspace list was closed.");

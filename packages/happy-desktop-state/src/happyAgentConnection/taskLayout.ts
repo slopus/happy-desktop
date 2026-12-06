@@ -5,7 +5,10 @@
  * the client can draw, and is treated as the server not having said.
  */
 
-/** One thing a pane shows: a chat, an artifact at a version, or a browser page. */
+/**
+ * One thing a pane shows: a chat, an artifact at a version, a browser page, an
+ * agent's files, or one of those files' contents or changes.
+ */
 export type TaskLayoutTab =
     | { readonly id: string; readonly kind: "chat"; readonly agentId: string }
     | {
@@ -20,7 +23,24 @@ export type TaskLayoutTab =
           readonly kind: "browser";
           readonly agentId: string;
           readonly url: string;
+      }
+    | { readonly id: string; readonly kind: "files"; readonly agentId: string }
+    | {
+          readonly id: string;
+          readonly kind: "file";
+          readonly agentId: string;
+          /** Relative to the agent's folder. */
+          readonly path: string;
+          /** How it was opened: its text, its changes, rendered media, or a page. */
+          readonly view: TaskLayoutFileView;
       };
+
+/** How a file tab shows its file; the desktop's `HappyAgentFileTabKind`. */
+export type TaskLayoutFileView = "file" | "diff" | "media" | "document";
+
+function fileView(value: unknown): value is TaskLayoutFileView {
+    return value === "file" || value === "diff" || value === "media" || value === "document";
+}
 
 /** A pane's tabs, never empty, and the one of them it shows. */
 export interface TaskLayoutPane {
@@ -77,6 +97,15 @@ function tabRead(value: unknown): TaskLayoutTab | undefined {
         return { id: tab.id, kind: "artifact", artifactId: tab.artifactId, version: tab.version };
     if (tab.kind === "browser" && typeof tab.agentId === "string" && typeof tab.url === "string")
         return { id: tab.id, kind: "browser", agentId: tab.agentId, url: tab.url };
+    if (tab.kind === "files" && typeof tab.agentId === "string")
+        return { id: tab.id, kind: "files", agentId: tab.agentId };
+    if (
+        tab.kind === "file" &&
+        typeof tab.agentId === "string" &&
+        typeof tab.path === "string" &&
+        fileView(tab.view)
+    )
+        return { id: tab.id, kind: "file", agentId: tab.agentId, path: tab.path, view: tab.view };
     return undefined;
 }
 
@@ -132,14 +161,29 @@ export function taskLayoutOf(task: object): TaskLayout | null | undefined {
 }
 
 function tabSame(left: TaskLayoutTab, right: TaskLayoutTab): boolean {
-    if (left.id !== right.id || left.kind !== right.kind) return false;
-    if (left.kind === "chat") return left.agentId === (right as typeof left).agentId;
-    if (left.kind === "artifact") {
-        const other = right as typeof left;
-        return left.artifactId === other.artifactId && left.version === other.version;
+    if (left.id !== right.id) return false;
+    switch (left.kind) {
+        case "chat":
+        case "files":
+            return right.kind === left.kind && left.agentId === right.agentId;
+        case "artifact":
+            return (
+                right.kind === "artifact" &&
+                left.artifactId === right.artifactId &&
+                left.version === right.version
+            );
+        case "browser":
+            return (
+                right.kind === "browser" && left.agentId === right.agentId && left.url === right.url
+            );
+        case "file":
+            return (
+                right.kind === "file" &&
+                left.agentId === right.agentId &&
+                left.path === right.path &&
+                left.view === right.view
+            );
     }
-    const other = right as typeof left;
-    return left.agentId === other.agentId && left.url === other.url;
 }
 
 function paneSame(left: TaskLayoutPane, right: TaskLayoutPane): boolean {

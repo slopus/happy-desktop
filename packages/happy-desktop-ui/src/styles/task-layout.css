@@ -176,19 +176,24 @@
  * it does, so the pane underneath stays scrollable and selectable around it.
  */
 .happy-task-layout__floating {
-    /* An overlay over the pane's content, which keeps its whole box. */
+    /* An overlay over the whole pane, which keeps its whole box. It is the
+       positioned box a floated card is placed and clamped in, so it covers
+       the pane edge to edge; only its children take the pointer. */
     position: absolute;
     z-index: 3;
-    right: 0;
-    bottom: 0;
-    left: 0;
+    inset: 0;
     box-sizing: border-box;
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    max-height: 100%;
     padding: 16px;
     pointer-events: none;
+}
+
+/* With a chat floated over it, main says how much room the end of what it
+   shows needs below its last line to scroll clear of the folded card. */
+.happy-task-layout__pane[data-floating] {
+    --happy-task-layout-floating-clearance: 128px;
 }
 
 .happy-task-layout__floating > * {

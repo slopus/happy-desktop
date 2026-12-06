@@ -265,6 +265,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         >
             <div
                 className="happy-task-layout__pane"
+                data-floating={local.floating ? "" : undefined}
                 data-happy-desktop-ui="task-layout-main"
                 data-pane="main"
                 style={split && !collapsed ? paneStyle(size, "main", min) : undefined}
