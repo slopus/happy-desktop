@@ -279,7 +279,7 @@ const clusterSecrets: GenUiClusterSecretHost = {
                       description: "Token for slopus/billing",
                       scope: "global",
                       owner: "team",
-                      reach: { agents: [], workspaces: [], hidden: 0 },
+                      reach: { agents: [], hidden: 0 },
                       access: { use: true, manage: true, attach: true, delete: true },
                       uses: ["git"],
                       version: "v-1",

@@ -46,8 +46,8 @@ const UPDATED_AT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 /**
  * Catalog metadata with its timestamp localized for the list, and its expiry
  * moved from the cluster's clock onto this one by `serverClockOffset`, so a
- * countdown reaches zero when the cluster stops listing it. An agent or
- * workspace the cluster names no title for is left unnamed.
+ * countdown reaches zero when the cluster stops listing it. An agent the
+ * cluster names no title for is left unnamed.
  */
 export function clusterSecretRow(
     secret: HappyAgentClusterSecret,
@@ -69,10 +69,6 @@ export function clusterSecretRow(
             agents: reach.agents.map(({ id, name, via }) => ({
                 id,
                 via,
-                ...(name === null ? {} : { name }),
-            })),
-            workspaces: reach.workspaces.map(({ id, name }) => ({
-                id,
                 ...(name === null ? {} : { name }),
             })),
             hidden: reach.hidden,

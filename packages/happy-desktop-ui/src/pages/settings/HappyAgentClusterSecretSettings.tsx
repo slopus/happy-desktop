@@ -29,13 +29,13 @@ import {
 } from "./happyAgentClusterSecretDraft";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
-/** An agent or workspace a secret names, by its title where the reader may see it. */
+/** An agent a secret names, by its title where the reader may see it. */
 export interface HappyAgentClusterSecretAgent {
     readonly id: string;
     readonly name?: string;
 }
 
-/** Which agents and workspaces a secret is given to, as the reader may see them. */
+/** Which agents a secret is given to, as the reader may see them. */
 export interface HappyAgentClusterSecretReach {
     /**
      * An agent secret's owner first, then the subagents it shares it with; a
@@ -44,8 +44,6 @@ export interface HappyAgentClusterSecretReach {
     readonly agents: readonly (HappyAgentClusterSecretAgent & {
         readonly via: "grant" | "owner" | "share";
     })[];
-    /** Workspace grants, recorded apart from agents', each named by its root agent. */
-    readonly workspaces: readonly HappyAgentClusterSecretAgent[];
     /** Grants in Surfaces the reader may not see: counted, never named. */
     readonly hidden: number;
 }
@@ -282,7 +280,7 @@ export function agentName(agent: HappyAgentClusterSecretAgent): string {
 const REACH_NAMES_SHOWN = 3;
 
 /**
- * Who has a secret, on one line: a global secret's agents and workspaces, an
+ * Who has a secret, on one line: a global secret's agents, an
  * agent secret's subagents. A grant in a Surface the reader can't see is
  * counted with the rest, never named.
  */
@@ -296,14 +294,7 @@ export function happyAgentClusterSecretReachText(secret: HappyAgentClusterSecret
     const names = [shown.join(", "), more > 0 ? `+${String(more)}` : ""].filter(Boolean).join(" ");
     if (secret.scope === "agent")
         return names ? `Shared with ${names}` : "Not shared with subagents";
-    const workspaces =
-        reach.workspaces.length === 1
-            ? `workspace ${agentName(reach.workspaces[0]!)}`
-            : reach.workspaces.length > 1
-              ? `${String(reach.workspaces.length)} workspaces`
-              : "";
-    if (!names && !workspaces) return "Not given to any agent yet";
-    return `Given to ${[names, workspaces].filter(Boolean).join(" · ")}`;
+    return names ? `Given to ${names}` : "Not given to any agent yet";
 }
 
 function SecretRow(props: {
