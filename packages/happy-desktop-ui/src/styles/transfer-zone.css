@@ -97,6 +97,14 @@
     opacity: 0.7;
 }
 
+/* Only the zone the pointer is over names itself: an armed zone's label would
+   otherwise show round the edges of that one's, where zones overlap. */
+:root:has([data-transfer-drag="over"])
+    .happy-transfer-zone[data-transfer-drag="armed"]
+    .happy-transfer-zone__badge {
+    opacity: 0;
+}
+
 /*
  * An overlay zone is drawn over content that goes on around it, so its
  * invitation is a box of its own: inset from the zone's edges, washed in the
