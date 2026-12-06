@@ -22,7 +22,7 @@ import { type ImageMark } from "./imageMark";
 import {
     transferFocusClaim,
     transferFocusRequest,
-    transferZoneAt,
+    transferDropAt,
     transferZonesArm,
     transferZonesDisarm,
     type TabTransferTarget,
@@ -228,7 +228,7 @@ export type TabsProps = {
      */
     transferable?: (tab: TabItem) => boolean;
     /** Reports a tab moved into one of the targets. The owner performs the move. */
-    onTransfer?: (tabId: string, zone: string) => void;
+    onTransfer?: (tabId: string, zone: string, index?: number) => void;
     /**
      * Marks the slot something carried from elsewhere would be inserted at:
      * a rule before the tab at this index, or after the last tab when it is
@@ -310,6 +310,8 @@ interface TabDrag {
     readonly carriedOriginY?: number;
     /** The transfer zone under the pointer, if the drop would land in one. */
     readonly zone?: string;
+    /** The slot in that zone, when it is another strip. */
+    readonly zoneIndex?: number;
     /**
      * The element holding the pointer capture, so a gesture that ends without a
      * pointer-up — Escape, or this strip going away — can hand it back.
@@ -468,7 +470,7 @@ export function Tabs(props: TabsProps) {
         // Moving the tab is this component's own act, so it offers it itself
         // rather than making every strip in the product word it again.
         const moves: MenuItem[] = movable(tab)
-            ? targets().map((target) => ({
+            ? handTargets().map((target) => ({
                   icon:
                       target.side === "leading"
                           ? ("panel-collapse" as const)
@@ -535,6 +537,9 @@ export function Tabs(props: TabsProps) {
         setAnnouncements(slot === 0 ? [text, ""] : ["", text]);
     };
     const targets = (): readonly TabTransferTarget[] => local.transferTargets ?? [];
+    /** The destinations a keyboard or a menu can name, without a pointer's slots. */
+    const handTargets = (): readonly TabTransferTarget[] =>
+        targets().filter((target) => target.pointerOnly !== true);
     /** Whether this tab is one the owner lets leave the strip. */
     const movable = (tab: TabItem): boolean =>
         targets().length > 0 &&
@@ -546,9 +551,14 @@ export function Tabs(props: TabsProps) {
      * the moved tab should be waiting for them on the other side rather than
      * leaving focus on a strip that no longer holds it.
      */
-    const transferRun = (tab: TabItem, target: TabTransferTarget, handed = false): void => {
+    const transferRun = (
+        tab: TabItem,
+        target: TabTransferTarget,
+        handed = false,
+        index?: number,
+    ): void => {
         if (handed) transferFocusRequest(tab.id);
-        local.onTransfer?.(tab.id, target.zone);
+        local.onTransfer?.(tab.id, target.zone, index);
         haptic("impact");
         moveAnnounce(`${tab.label} moved to ${target.label}`);
     };
@@ -650,13 +660,14 @@ export function Tabs(props: TabsProps) {
         const tab = local.tabs[current.from];
         const carried = outside && tab !== undefined && movable(tab);
         if (!current.moved && !carried && Math.abs(deltaX) < DRAG_THRESHOLD) return;
-        const zone = carried
-            ? transferZoneAt(
+        const drop = carried
+            ? transferDropAt(
                   event.clientX,
                   event.clientY,
                   targets().map((target) => target.zone),
               )
             : undefined;
+        const zone = drop?.zone;
         if (!carried && current.carried) transferZonesArm(targets().map((target) => target.zone));
         const carriedOrigin =
             carried && !current.carried && list.current
@@ -664,7 +675,7 @@ export function Tabs(props: TabsProps) {
                 : undefined;
         // A tick when the tab crosses into a new slot, and one when it crosses
         // into a zone: both are the moment the drop's meaning changes.
-        if (zone !== current.zone) haptic("selection");
+        if (zone !== current.zone || drop?.index !== current.zoneIndex) haptic("selection");
         // While the tab is being carried the strip stops rearranging itself:
         // the drag has stopped being about the order it came from.
         const to = carried ? current.to : dragTargetIndex(current, deltaX);
@@ -681,6 +692,7 @@ export function Tabs(props: TabsProps) {
                 ? {}
                 : { carriedOriginX: carriedOrigin.left, carriedOriginY: carriedOrigin.top }),
             ...(zone === undefined ? { zone: undefined } : { zone }),
+            zoneIndex: drop?.index,
         });
     };
 
@@ -696,7 +708,7 @@ export function Tabs(props: TabsProps) {
         // transcript is a drag the reader thought better of, not a drop.
         if (current.zone !== undefined && tab) {
             const target = targets().find((candidate) => candidate.zone === current.zone);
-            if (target) transferRun(tab, target);
+            if (target) transferRun(tab, target, false, current.zoneIndex);
             return;
         }
         if (current.carried) return;
@@ -721,7 +733,7 @@ export function Tabs(props: TabsProps) {
         if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (!movable(tab)) return;
         const side = event.key === "ArrowLeft" ? "leading" : "trailing";
-        const target = targets().find((candidate) => candidate.side === side);
+        const target = handTargets().find((candidate) => candidate.side === side);
         if (!target) return;
         event.preventDefault();
         // A hand already holds this tab: two moves of the same tab at once would

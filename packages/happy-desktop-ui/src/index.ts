@@ -633,11 +633,11 @@ export {
 export { TabCarried, type TabItem, Tabs, type TabsProps, type TabsSize } from "./Tabs";
 export { TabbedPane, type TabbedPaneProps } from "./TabbedPane";
 export {
+    TASK_LAYOUT_DEFAULT_SIZE,
     TaskLayout,
     taskLayoutSizeAt,
     type TaskLayoutDropTarget,
     type TaskLayoutProps,
-    type TaskLayoutSnapRatio,
     type TaskLayoutSplitSize,
 } from "./TaskLayout";
 export { PaneControls, type PaneControl, type PaneControlsProps } from "./PaneControls";
@@ -654,6 +654,7 @@ export { TransferZone, type TransferZoneProps } from "./TransferZone";
 export {
     TRANSFER_ZONE_ATTRIBUTE,
     type TabTransferTarget,
+    type TransferDrop,
     type TransferZoneState,
 } from "./tabTransfer";
 export { Toolbar, type ToolbarProps, type ToolbarSearch } from "./Toolbar";

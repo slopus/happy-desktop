@@ -198,14 +198,63 @@
     display: none;
 }
 
+/*
+ * The band of a pane with one tab and no strip, as that tab's handle. It lies
+ * over the held band, under the pane's trailing controls, and is nothing but
+ * somewhere to press: an overlay on room the pane was already holding. In a
+ * desktop window it is cut out of the band the window is held by, since a drag
+ * here carries the tab and not the window.
+ */
+.happy-tabbed-pane__grab {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    right: 0;
+    left: 0;
+    box-sizing: border-box;
+    height: var(--happy-tabbed-pane-bar-height);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+.happy-tabbed-pane__grab[data-dragging] {
+    cursor: grabbing;
+}
+
+/*
+ * A strip a live drag could end on is shown for as long as the drag lasts,
+ * whatever the pane's tab count says, since a strip that is not there cannot
+ * be dropped on. It is laid over the top of the body, so showing it moves
+ * nothing.
+ */
+.happy-tabbed-pane[data-bar-overlay][data-bar-hidden]
+    > .happy-tabbed-pane__bar[data-transfer-drag] {
+    z-index: 4;
+    display: flex;
+    background: var(--surface);
+    box-shadow: inset 0 -1px var(--divider);
+    pointer-events: auto;
+}
+
+.happy-tabbed-pane[data-bar-overlay][data-bar-hidden]
+    > .happy-tabbed-pane__bar[data-transfer-drag]
+    > :not(.happy-tabbed-pane__trailing) {
+    visibility: visible;
+}
+
 /* The strip as somewhere to drop: outlined while a drag could end on it, and
    in the drop colour while the pointer is over it, as a `TransferZone` is. */
-.happy-tabbed-pane__bar[data-drop-state="armed"] {
+.happy-tabbed-pane__bar[data-drop-state="armed"],
+.happy-tabbed-pane__bar[data-transfer-drag="armed"] {
     outline: 2px dashed color-mix(in srgb, var(--text-secondary) 40%, transparent);
     outline-offset: -4px;
 }
 
-.happy-tabbed-pane__bar[data-drop-state="over"] {
+.happy-tabbed-pane__bar[data-drop-state="over"],
+.happy-tabbed-pane__bar[data-transfer-drag="over"] {
     outline: 2px solid var(--radio-active);
     outline-offset: -4px;
 }

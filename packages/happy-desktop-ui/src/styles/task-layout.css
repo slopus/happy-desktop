@@ -196,9 +196,10 @@
 }
 
 /*
- * Drop targets, each over the box its drop would fill: the trailing quarter
- * the side pane opens in at the default 3:1, and the bottom lane a floated
- * chat stands in beside it. Overlays over the pane, which keeps its box.
+ * Drop targets drawn over main, each over the box its drop would fill: the
+ * trailing third a side pane opens in at the default 2:1, and the bottom lane
+ * a floated chat stands in beside it. Overlays over the pane, which keeps its
+ * box.
  */
 .happy-task-layout__drop {
     position: absolute;
@@ -208,16 +209,100 @@
 }
 
 /* Below the band, which is the strip's own target. */
-.happy-task-layout__drop[data-target="side"] {
+.happy-task-layout__drop[data-target="split"] {
     top: var(--happy-task-layout-band);
     right: 0;
     bottom: 0;
-    width: 25%;
+    width: calc(100% / 3);
 }
 
 .happy-task-layout__drop[data-target="floating"] {
-    right: 25%;
+    right: 0;
     bottom: 0;
     left: 0;
     height: 128px;
+}
+
+.happy-task-layout__drop[data-target="floating"][data-split-target] {
+    right: calc(100% / 3);
+}
+
+/*
+ * The side pane folded away. It leaves the row and takes no width, and what
+ * it shows stays mounted out of sight. Its own show control is all of it that
+ * is still drawn.
+ */
+.happy-task-layout__pane-content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.happy-task-layout__pane[data-collapsed] {
+    flex: 0 0 0px;
+    width: 0;
+    min-width: 0;
+    background: transparent;
+}
+
+.happy-task-layout__pane[data-collapsed] > .happy-task-layout__pane-content {
+    display: none;
+}
+
+/*
+ * The side pane's show and hide control. It is the side pane's own, so it is
+ * placed from that pane's edges: at the leading end of its top band while the
+ * pane is open, and, when the pane is folded to nothing at the layout's
+ * trailing edge, just inside that edge. An overlay on the band, above the
+ * pane's strip, which keeps a lane clear for it below.
+ */
+.happy-task-layout__toggle {
+    position: absolute;
+    z-index: 5;
+    top: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    height: var(--happy-task-layout-band);
+    padding: 0 var(--happy-task-layout-toggle-inset);
+}
+
+.happy-task-layout__pane[data-collapsed] > .happy-task-layout__toggle {
+    right: 0;
+    left: auto;
+}
+
+.happy-task-layout {
+    /* The control's inset from the pane's edge, and the lane a strip keeps
+       clear for it: the inset, the 28px control, and a 2px gap. */
+    --happy-task-layout-toggle-inset: 6px;
+    --happy-task-layout-toggle-lane: 36px;
+}
+
+/* An open side pane's strip starts after its show and hide control. */
+.happy-task-layout[data-side-toggle]:not([data-side-collapsed])
+    > .happy-task-layout__pane[data-pane="side"]
+    > .happy-task-layout__pane-content
+    :is(.happy-tabbed-pane__bar, .happy-tabbed-pane__grab) {
+    padding-left: var(--happy-task-layout-toggle-lane);
+}
+
+/* Folded, the control stands at main's trailing top corner, and main's own
+   strip and controls end before it. */
+.happy-task-layout[data-side-toggle][data-side-collapsed]
+    > .happy-task-layout__pane[data-pane="main"]
+    :is(.happy-tabbed-pane__bar, .happy-tabbed-pane__grab) {
+    padding-right: calc(var(--happy-task-layout-toggle-lane) - 2px);
+}
+
+/* While the divider is held nothing under the pointer is selected or hovered. */
+.happy-task-layout[data-dragging] {
+    cursor: col-resize;
+    user-select: none;
+}
+
+.happy-task-layout[data-dragging] > .happy-task-layout__pane {
+    pointer-events: none;
 }
