@@ -22,6 +22,8 @@ export interface MobilePairingOptionsProps {
     readonly directStarting?: boolean;
     readonly directConfirming?: boolean;
     readonly directCancelling?: boolean;
+    /** Only the phone confirms the emoji; see `MobileDirectPairingPanel`. */
+    readonly directPhoneConfirmsAlone?: boolean;
     readonly directActionError?: string;
     onDirectStart(): void;
     onDirectConfirm(): void;
@@ -121,6 +123,7 @@ export function MobilePairingOptions(props: MobilePairingOptionsProps) {
                                 ? { onErrorAssist: props.onDirectErrorAssist }
                                 : {})}
                             onReject={props.onDirectReject}
+                            phoneConfirmsAlone={props.directPhoneConfirmsAlone}
                             onStart={props.onDirectStart}
                             starting={props.directStarting}
                             {...(props.unavailable === undefined

@@ -143,6 +143,12 @@ export interface MobileDirectPairingPanelProps {
     readonly starting?: boolean;
     readonly confirming?: boolean;
     readonly cancelling?: boolean;
+    /**
+     * The Happy Agent completes a pairing on the phone's answer alone, so this
+     * computer only shows the emoji and Don't match. Otherwise both screens
+     * answer, and this one offers Emoji match too.
+     */
+    readonly phoneConfirmsAlone?: boolean;
     /** Why the last start, confirm, or cancel was refused. */
     readonly actionError?: string;
     /** QR code edge in px; a layout may still shrink it through `--happy-qr-code-size`. */
@@ -394,8 +400,11 @@ function EmojiVerification(
     const compact = props.density === "compact";
     const paired = props.paired === true;
     const titleId = useId();
-    // Only the phone confirms: this computer shows the emoji and can still
-    // call it off, and the line under that says where the answer is given.
+    const phoneAlone = props.phoneConfirmsAlone === true;
+    const busy = props.confirming === true || props.cancelling === true;
+    // In a chat, this computer's answer stays where it was given.
+    const answered = !phoneAlone && compact && (pairing.desktopConfirmed || paired);
+    const waitingForPhone = pairing.desktopConfirmed && !pairing.mobileConfirmed;
     return (
         <div
             aria-labelledby={titleId}
@@ -415,21 +424,18 @@ function EmojiVerification(
                 <MobileDirectEmoji emoji={pairing.emoji} size={compact ? 48 : 64} />
             ) : null}
             <PairingActions>
-                {/* Kept in place once paired, faded, so nothing under it moves. */}
-                <Button
-                    className="happy-mobile-direct-pairing__answer"
-                    data-answered={paired ? "" : undefined}
-                    data-testid="happy-mobile-direct-reject"
-                    disabled={paired || props.blocked || props.cancelling === true}
-                    loading={props.cancelling}
-                    onClick={props.onReject}
-                    size="medium"
-                    variant="secondary"
-                >
-                    Don&apos;t match
-                </Button>
+                {phoneAlone ? (
+                    <PhoneAloneAnswer {...props} paired={paired} />
+                ) : (
+                    <BothScreensAnswers
+                        {...props}
+                        answered={answered}
+                        busy={busy}
+                        waitingForPhone={waitingForPhone}
+                    />
+                )}
             </PairingActions>
-            {/* Under the answer; the success line replaces it. */}
+            {/* Under the answers; the success line replaces it. */}
             {paired ? (
                 <Box
                     className="happy-mobile-direct-pairing__progress"
@@ -444,7 +450,7 @@ function EmojiVerification(
                         It reaches this computer directly.
                     </span>
                 </Box>
-            ) : (
+            ) : phoneAlone ? (
                 <Box
                     className="happy-mobile-direct-pairing__progress"
                     data-happy-desktop-ui="mobile-direct-pairing-progress"
@@ -457,8 +463,133 @@ function EmojiVerification(
                         Expires in {pairingCountdown(pairing.expiresAt, props.now)}
                     </span>
                 </Box>
+            ) : answered ? (
+                <Box
+                    className="happy-mobile-direct-pairing__progress"
+                    data-happy-desktop-ui="mobile-direct-pairing-progress"
+                >
+                    <span className="happy-mobile-direct-pairing__progress-note">
+                        <Spinner size={14} />
+                        Waiting for the phone to confirm…
+                    </span>
+                </Box>
+            ) : (
+                <Box
+                    className="happy-mobile-direct-pairing__progress"
+                    data-happy-desktop-ui="mobile-direct-pairing-progress"
+                >
+                    <ConfirmationMark confirmed={pairing.desktopConfirmed} label="This computer" />
+                    <ConfirmationMark confirmed={pairing.mobileConfirmed} label="Phone" />
+                    <span className="happy-mobile-pairing__expiry">
+                        Expires in {pairingCountdown(pairing.expiresAt, props.now)}
+                    </span>
+                </Box>
             )}
         </div>
+    );
+}
+
+/** Only the phone answers: this computer can still call it off. */
+function PhoneAloneAnswer(
+    props: MobileDirectPairingPanelProps & { readonly blocked: boolean; readonly paired: boolean },
+) {
+    return (
+        /* Kept in place once paired, faded, so nothing under it moves. */
+        <Button
+            className="happy-mobile-direct-pairing__answer"
+            data-answered={props.paired ? "" : undefined}
+            data-testid="happy-mobile-direct-reject"
+            disabled={props.paired || props.blocked || props.cancelling === true}
+            loading={props.cancelling}
+            onClick={props.onReject}
+            size="medium"
+            variant="secondary"
+        >
+            Don&apos;t match
+        </Button>
+    );
+}
+
+/** Both screens answer: two equal answers here, the affirmative on the right. */
+function BothScreensAnswers(
+    props: MobileDirectPairingPanelProps & {
+        readonly blocked: boolean;
+        readonly answered: boolean;
+        readonly busy: boolean;
+        readonly waitingForPhone: boolean;
+    },
+) {
+    if (props.answered)
+        return (
+            /* Settled, not offered: both fade, and the one given keeps only an
+               outline, so neither reads as pressable. */
+            <>
+                <Button
+                    className="happy-mobile-direct-pairing__answer"
+                    data-answered=""
+                    disabled
+                    size="medium"
+                    variant="secondary"
+                >
+                    Don&apos;t match
+                </Button>
+                <Button
+                    aria-pressed="true"
+                    className="happy-mobile-direct-pairing__answer"
+                    data-answered=""
+                    data-chosen=""
+                    disabled
+                    icon="check"
+                    size="medium"
+                    variant="secondary"
+                >
+                    Emoji match
+                </Button>
+            </>
+        );
+    if (props.waitingForPhone)
+        return (
+            <>
+                <span className="happy-mobile-direct-pairing__progress-note">
+                    <Spinner size={14} />
+                    Waiting for the phone to confirm…
+                </span>
+                <Button
+                    disabled={props.blocked || props.busy}
+                    loading={props.cancelling}
+                    onClick={props.onReject}
+                    size="medium"
+                    variant="ghost"
+                >
+                    Cancel pairing
+                </Button>
+            </>
+        );
+    return (
+        <>
+            <Button
+                className="happy-mobile-direct-pairing__answer"
+                data-testid="happy-mobile-direct-reject"
+                disabled={props.blocked || props.busy}
+                loading={props.cancelling}
+                onClick={props.onReject}
+                size="medium"
+                variant="secondary"
+            >
+                Don&apos;t match
+            </Button>
+            <Button
+                className="happy-mobile-direct-pairing__answer"
+                data-testid="happy-mobile-direct-confirm"
+                disabled={props.blocked || props.busy}
+                loading={props.confirming}
+                onClick={props.onConfirm}
+                size="medium"
+                variant="secondary"
+            >
+                Emoji match
+            </Button>
+        </>
     );
 }
 

@@ -208,10 +208,17 @@
     min-width: 148px;
 }
 
-/* Once paired it fades a little and stays put, so nothing under it moves. */
+/* Once answered (or paired, when only the phone answers) the answers fade a
+   little and stay put, so nothing under them moves. */
 .happy-mobile-direct-pairing__answer.happy-button[data-answered]:disabled {
     opacity: 0.55;
     cursor: default;
+}
+
+/* The same face as the other answer; only a ring marks the one given. */
+.happy-mobile-direct-pairing__answer.happy-button[data-chosen] {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
 }
 
 .happy-mobile-direct-pairing__verify[data-density="compact"]
