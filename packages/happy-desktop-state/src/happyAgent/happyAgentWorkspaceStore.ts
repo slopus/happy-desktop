@@ -1,6 +1,7 @@
 import {
     HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE,
     happyAgentTaskLayoutFilePathValid,
+    happyAgentTaskLayoutSideKey,
     happyAgentTaskLayoutSizeClamp,
     happyAgentTaskLayoutTabOpen,
     type HappyAgentTaskLayout,
@@ -3608,6 +3609,25 @@ export function happyAgentWorkspaceStoreCreate(
             : groupAccess.writeRefusal;
         if (terminalRefusal !== panel.get().terminalRefusal)
             panel.scopeApply(addressedGroupId, openId, terminalRefusal);
+        // The panel open over a task's shared side pane is this viewer's own
+        // view in front of it, until that pane changes; the panel is told of
+        // the pane as this projection finds it.
+        const sideTask =
+            openId === undefined || addressedGroupId === undefined
+                ? undefined
+                : [...list.get().tasks, ...list.get().taskDirectory].find(
+                      (task) =>
+                          task.layout !== undefined &&
+                          task.workspaceId === addressedGroupId &&
+                          task.conversation.id === openId,
+                  );
+        if (sideTask?.layout !== undefined)
+            panel.sharedSideApply(
+                happyAgentTaskLayoutSideKey(
+                    sideTask.layout,
+                    sideTask.conversation.id as HappyAgentSessionId,
+                ),
+            );
         // The panel's file is not a second thing to keep in step: it is the one
         // member of the strip placed there, found rather than mirrored.
         const panelFile = fileTabs.find((tab) => tab.placement === "panel");

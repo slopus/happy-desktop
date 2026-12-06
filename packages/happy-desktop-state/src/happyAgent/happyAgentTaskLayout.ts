@@ -156,6 +156,22 @@ export function happyAgentTaskLayoutTabIdCreate(): HappyAgentTaskLayoutTabId {
 /** The plain chat's one tab carries this id when it is drawn without a stored layout. */
 const PLAIN_CHAT_TAB = "chat" as HappyAgentTaskLayoutTabId;
 
+/**
+ * Names a task's shared side pane as viewers see it: whether there is one,
+ * whether it is folded, and which of its tabs is in front. Two layouts with
+ * the same name show the same side pane; a change of name is the pane having
+ * changed, whoever changed it.
+ */
+export function happyAgentTaskLayoutSideKey(
+    layout: HappyAgentTaskLayout | null,
+    ownAgentId: HappyAgentSessionId,
+): string {
+    const shown = happyAgentTaskLayoutShown(layout, ownAgentId);
+    return shown.kind === "split"
+        ? `split:${shown.sideCollapsed ? "folded" : "shown"}:${shown.side.active}`
+        : "none";
+}
+
 /** A task's layout to draw: its stored one, or its plain chat as a lone tab in main. */
 export function happyAgentTaskLayoutShown(
     layout: HappyAgentTaskLayout | null,
