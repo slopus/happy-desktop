@@ -47,6 +47,8 @@ const PRICING_CHAT: TabItem = { id: "chat-pricing", label: "Pricing FAQ", icon: 
 const PLAN: TabItem = { id: "plan", label: "Launch plan", icon: "doc" };
 const PRICING: TabItem = { id: "pricing", label: "happy.engineering/pricing", icon: "globe" };
 const FUNNEL: TabItem = { id: "funnel", label: "Signup funnel", icon: "code" };
+/** What main's + opens in the side pane: this viewer's own new tab, offering what can be added. */
+const NEW_TAB: TabItem = { id: "new", label: "New tab", icon: "globe" };
 
 type PaneName = "main" | "side";
 
@@ -143,6 +145,27 @@ function contentOf(tab: TabItem, scope: string): ReactNode {
             );
         case PLAN.id:
             return <Plan />;
+        case NEW_TAB.id:
+            return (
+                <BrowserPanel
+                    active
+                    initialUrl="about:blank"
+                    start={{
+                        tools: [
+                            { id: "document", icon: "doc", label: "Document", onSelect: noop },
+                            { id: "files", icon: "files", label: "Files", onSelect: noop },
+                            {
+                                id: "page",
+                                icon: "globe",
+                                label: "Web page",
+                                address: true,
+                                onSelect: noop,
+                            },
+                        ],
+                        recent: [],
+                    }}
+                />
+            );
         case PRICING.id:
             return (
                 <BrowserPanel
@@ -184,7 +207,8 @@ function Pane(props: {
     const [selected, setSelected] = useState(props.active);
     const active = props.tabs.find((tab) => tab.id === selected) ?? props.tabs[0]!;
     const chat = CHATS.has(active.id);
-    const lone = props.tabs.length <= 1;
+    // This viewer's own new tab is not a task's tab: it keeps its strip.
+    const lone = props.tabs.length <= 1 && active.id !== NEW_TAB.id;
     const content = contentOf(active, `${props.scope}-${props.pane}`);
     return (
         <TabbedPane
@@ -213,7 +237,7 @@ function Pane(props: {
             }))}
             transferTargets={props.moves?.targets}
         >
-            {active.id === CHAT.id ? (
+            {active.id === CHAT.id || active.id === NEW_TAB.id ? (
                 content
             ) : (
                 <PaneHeader
@@ -358,7 +382,11 @@ function Split(props: {
     const only = panes.side.length === 0 ? panes.main : panes.main.length === 0 ? panes.side : null;
     if (only)
         return (
-            <TaskLayout main={<Pane pane="main" scope={props.scope} split={false} tabs={only} />} />
+            <TaskLayout
+                main={<Pane pane="main" scope={props.scope} split={false} tabs={only} />}
+                onAdd={noop}
+                onSideCollapsedChange={noop}
+            />
         );
     return (
         <TaskLayout
@@ -377,6 +405,7 @@ function Split(props: {
                     tabs={panes.main}
                 />
             }
+            onAdd={noop}
             onSideCollapsedChange={setCollapsed}
             onSizeChange={setSize}
             side={
@@ -401,6 +430,8 @@ function Overlay(props: { readonly scope: string; readonly expanded: boolean }) 
     const chatId = `${props.scope}-floating-chat`;
     return (
         <TaskLayout
+            onAdd={noop}
+            onSideCollapsedChange={noop}
             floating={
                 <FloatingChat
                     composer={
@@ -554,6 +585,19 @@ const SCREENS: readonly Screen[] = [
                 side={[PLAN, PRICING, FUNNEL]}
                 sideActive={PRICING.id}
                 size={{ kind: "ratio", main: 1, side: 1 }}
+            />
+        ),
+    },
+    {
+        id: "e2-add-to-side",
+        label: "E2 · Adding to the side",
+        detail: "Main's + opens the side pane for this viewer on a new tab of its own, which offers a document, the task's files, or a web page. Picking one writes it as a shared tab in front of the side pane, in place of the new tab.",
+        content: (scope) => (
+            <Split
+                main={[CHAT]}
+                scope={scope}
+                side={[NEW_TAB]}
+                size={{ kind: "ratio", main: 2, side: 1 }}
             />
         ),
     },

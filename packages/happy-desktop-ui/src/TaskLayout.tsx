@@ -64,13 +64,19 @@ export type TaskLayoutProps = {
      */
     sideCollapsed?: boolean;
     /**
-     * Supplying it gives the side pane its show and hide control: at the
-     * leading end of the side pane's own top band while the pane is open, and
-     * at the layout's trailing top corner while it is folded away. A layout
-     * without a side pane shows the folded control too; pressing it asks for
-     * one, and the owner says what it holds.
+     * Supplying it gives the side pane its show and hide control, at main's
+     * trailing top corner, outside the side pane, whether that pane is open,
+     * folded away, or absent. Pressed without a side pane, it asks for one,
+     * and the owner says what it holds.
      */
     onSideCollapsedChange?: (collapsed: boolean) => void;
+    /**
+     * Supplying it gives main's top corner an add control, just before the
+     * side pane's show and hide control: what is added goes to the side.
+     */
+    onAdd?: () => void;
+    /** Announced on the add control. */
+    addLabel?: string;
     /** Announced on the side pane's show and hide control. */
     sideToggleShortcut?: KeyboardShortcut;
     /**
@@ -218,6 +224,7 @@ function sizeText(size: TaskLayoutSplitSize): string {
  */
 export function TaskLayout(props: TaskLayoutProps) {
     const [local, rest] = partitionComponentProps(props, [
+        "addLabel",
         "className",
         "defaultSize",
         "dividerLabel",
@@ -226,6 +233,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         "floating",
         "main",
         "mainReadableWidth",
+        "onAdd",
         "onFocusedPaneChange",
         "onSideCollapsedChange",
         "onSizeChange",
@@ -407,33 +415,58 @@ export function TaskLayout(props: TaskLayoutProps) {
     };
     const shut = collapsed || !split;
     const toggleLabel = shut ? "Show side pane" : "Hide side pane";
-    // One node in one place in the tree whether the pane is open or folded,
-    // so pressing it keeps focus on it.
-    const toggle = local.onSideCollapsedChange ? (
-        <div
-            className="happy-task-layout__toggle"
-            data-happy-desktop-ui="task-layout-side-toggle"
-            data-shut={shut ? "" : undefined}
-        >
-            <Tooltip
-                align={shut ? "end" : "start"}
-                label={toggleLabel}
-                placement="bottom"
-                shortcut={local.sideToggleShortcut}
+    const addLabel = local.addLabel ?? "Add to the side";
+    // Main's trailing top corner, outside the side pane: one node in one
+    // place in the tree whether the side pane is open, folded, or absent, so
+    // pressing the toggle keeps focus on it. It is laid over the layout, not
+    // in main, so a side pane taking main over leaves it in reach; beside an
+    // open side pane it stands that pane's width and the divider in from the
+    // layout's trailing edge.
+    const sideRoom =
+        sideOpen && width > 0 ? Math.max(0, width - mainWidthOf(size, width)) : undefined;
+    const controls =
+        local.onSideCollapsedChange || local.onAdd ? (
+            <div
+                className="happy-task-layout__toggle"
+                data-happy-desktop-ui="task-layout-side-toggle"
+                data-shut={shut ? "" : undefined}
+                style={sideRoom === undefined ? undefined : { right: sideRoom }}
             >
-                <Button
-                    aria-keyshortcuts={local.sideToggleShortcut?.aria}
-                    aria-label={toggleLabel}
-                    aria-pressed={!shut}
-                    icon={shut ? "panel-expand" : "panel-collapse"}
-                    iconOnly
-                    onClick={() => local.onSideCollapsedChange?.(!shut)}
-                    size="small"
-                    variant="ghost"
-                />
-            </Tooltip>
-        </div>
-    ) : null;
+                {local.onAdd ? (
+                    <Tooltip align="end" label={addLabel} placement="bottom">
+                        <Button
+                            aria-label={addLabel}
+                            data-happy-desktop-ui="task-layout-add"
+                            icon="plus"
+                            iconOnly
+                            onClick={local.onAdd}
+                            size="small"
+                            variant="ghost"
+                        />
+                    </Tooltip>
+                ) : null}
+                {local.onSideCollapsedChange ? (
+                    <Tooltip
+                        align="end"
+                        label={toggleLabel}
+                        placement="bottom"
+                        shortcut={local.sideToggleShortcut}
+                    >
+                        <Button
+                            aria-keyshortcuts={local.sideToggleShortcut?.aria}
+                            aria-label={toggleLabel}
+                            aria-pressed={!shut}
+                            data-happy-desktop-ui="task-layout-toggle"
+                            icon={shut ? "panel-expand" : "panel-collapse"}
+                            iconOnly
+                            onClick={() => local.onSideCollapsedChange?.(!shut)}
+                            size="small"
+                            variant="ghost"
+                        />
+                    </Tooltip>
+                ) : null}
+            </div>
+        ) : null;
     return (
         <div
             {...rest}
@@ -445,6 +478,7 @@ export function TaskLayout(props: TaskLayoutProps) {
             data-kind={split ? "split" : local.floating ? "overlay" : "single"}
             data-side-collapsed={collapsed || !split ? "" : undefined}
             data-side-toggle={local.onSideCollapsedChange ? "" : undefined}
+            data-add={local.onAdd ? "" : undefined}
             data-takeover={takeover ? "" : undefined}
             onFocusCapture={(event) => {
                 if (!takeover && event.target instanceof HTMLElement)
@@ -579,11 +613,9 @@ export function TaskLayout(props: TaskLayoutProps) {
                     <Activity mode={collapsed ? "hidden" : "visible"}>
                         {content(local.dropTargets?.side, "task-layout-side-content", local.side)}
                     </Activity>
-                    {toggle}
                 </div>
-            ) : (
-                toggle
-            )}
+            ) : null}
+            {controls}
             {split && !collapsed && dragging ? (
                 <div
                     aria-hidden="true"
