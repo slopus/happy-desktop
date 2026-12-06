@@ -2,12 +2,13 @@
  * AppShell — Happy desktop window composition.
  *
  * Flat native-style surfaces fill the desktop window. The title bar,
- * navigation, workspace, and optional inspector meet on shared hairlines rather
- * than floating as separate rounded cards.
+ * navigation, and workspace meet on shared hairlines rather than floating as
+ * separate rounded cards. What the workspace holds, one pane or a main and a
+ * side pane, is a `TaskLayout` laid in it (task-layout.css).
  *
  * Happy's native desktop minimum is 760×670. The shell's own floor sits a
- * little below it, at 720×640, where the side lanes still leave a real 140px
- * workspace; the resize hit lanes overlay the joins instead of consuming more
+ * little below it, at 720×640, where the sidebar still leaves a real
+ * workspace; the resize hit lane overlays the join instead of consuming more
  * room.
  */
 
@@ -958,7 +959,7 @@
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
-    /* At the desktop minimum, both side lanes leave 140px here. */
+    /* The least the sidebar leaves here at the desktop minimum. */
     min-width: var(--happy-desktop-app-shell-workspace-min);
     min-height: 0;
 }
