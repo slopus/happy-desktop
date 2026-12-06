@@ -39,6 +39,7 @@ function LiveSplit() {
             <Frame>
                 <TaskLayout
                     main={<Stand icon="chat" title="Main" />}
+                    onAdd={() => undefined}
                     onSideCollapsedChange={setCollapsed}
                     onSizeChange={setSize}
                     paneMinWidth={160}
@@ -50,7 +51,7 @@ function LiveSplit() {
             <DimensionRule
                 label={
                     collapsed
-                        ? "side pane folded away · its show control at the trailing top corner"
+                        ? "side pane folded away · + and its show control at main's trailing top corner"
                         : size.kind === "ratio"
                           ? `ratio ${String(size.main)}:${String(size.side)} · follows the frame`
                           : `fixed · side held at ${String(size.side)} px · main follows the frame`
@@ -149,7 +150,7 @@ export function TaskLayoutPage() {
                 </div>
             </Specimen>
             <Specimen
-                detail="folded away, the side pane stays mounted out of sight and main takes the whole width; its show control stands at the trailing top corner of the layout"
+                detail="folded away, the side pane stays mounted out of sight and main takes the whole width; + and its show control stand at main's trailing top corner, as they do while it is open"
                 label="Side pane folded away"
                 number="L-05"
                 stage="app"
@@ -158,12 +159,13 @@ export function TaskLayoutPage() {
                     <Frame>
                         <TaskLayout
                             main={<Stand icon="chat" title="Main" />}
+                            onAdd={() => undefined}
                             onSideCollapsedChange={() => undefined}
                             side={<Stand icon="doc" title="Side" />}
                             sideCollapsed
                         />
                     </Frame>
-                    <DimensionRule label="toggle 28 · inset 6 · in the 40 band" />
+                    <DimensionRule label="+ 28 · gap 2 · toggle 28 · inset 6 · in the 40 band" />
                 </div>
             </Specimen>
         </ComponentPage>
