@@ -48,6 +48,7 @@ const channel = {
     lastSeq: 4,
     lastMessageAt: time,
     memberCount: 3,
+    isDefault: false,
     version: "1",
 } satisfies HappyMessagingChannel;
 const snapshot = {

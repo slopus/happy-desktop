@@ -53,6 +53,8 @@ export interface HappyMessagingChannel {
     readonly lastSeq: number;
     readonly lastMessageAt: number | null;
     readonly memberCount: number;
+    /** The server's default channel, which everyone joins on arrival. */
+    readonly isDefault: boolean;
     readonly version: string;
 }
 

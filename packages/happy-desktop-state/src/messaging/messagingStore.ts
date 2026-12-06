@@ -166,8 +166,12 @@ export function happyMessagingRefusal(error: unknown): UserError {
     return refused;
 }
 
+/** The default channel first, then by name. */
 function byName(left: HappyMessagingJoinedChannel, right: HappyMessagingJoinedChannel): number {
-    return (left.channel.name ?? "").localeCompare(right.channel.name ?? "");
+    return (
+        Number(right.channel.isDefault) - Number(left.channel.isDefault) ||
+        (left.channel.name ?? "").localeCompare(right.channel.name ?? "")
+    );
 }
 
 function byRecent(left: HappyMessagingJoinedChannel, right: HappyMessagingJoinedChannel): number {

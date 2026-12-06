@@ -90,6 +90,7 @@ export function messagingChannelRead(value: unknown): HappyMessagingChannel | un
         lastSeq: countOf(channel.lastSeq),
         lastMessageAt: timeOrNullOf(channel.lastMessageAt) ?? null,
         memberCount: countOf(channel.memberCount),
+        isDefault: channel.isDefault === true,
         version,
     };
 }
