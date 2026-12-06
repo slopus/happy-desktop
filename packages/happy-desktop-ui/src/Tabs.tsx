@@ -229,12 +229,51 @@ export type TabsProps = {
     transferable?: (tab: TabItem) => boolean;
     /** Reports a tab moved into one of the targets. The owner performs the move. */
     onTransfer?: (tabId: string, zone: string) => void;
+    /**
+     * Marks the slot something carried from elsewhere would be inserted at:
+     * a rule before the tab at this index, or after the last tab when it is
+     * the tab count. The rule is painted over the gap between two tabs, so no
+     * tab moves to show it; they make room once, when the drop lands.
+     */
+    insertIndex?: number;
 };
 const iconSizes: Record<TabsSize, 14 | 16 | 18> = {
     small: 14,
     medium: 16,
     large: 18,
 };
+
+/**
+ * The tab under the pointer once it has left the strip it was in. It is drawn
+ * at the pointer rather than in a bar because that is where the tab now is,
+ * and it never takes the pointer: the drop zone is found by hit-testing what
+ * is underneath. Anything that can be carried to a strip wears it, so an
+ * artifact dragged out of a reply or a chat dragged out of the sidebar reads
+ * as the tab it is about to become.
+ */
+export function TabCarried(props: {
+    /** What is carried, as the tab it is or would become. */
+    readonly tab: Pick<TabItem, "label" | "icon" | "filePath" | "imageMark" | "imageUrl">;
+    /** The pointer is over somewhere a release would drop it. */
+    readonly over?: boolean;
+    readonly size?: TabsSize;
+    /** The pointer, from the positioned ancestor's leading and top edges. */
+    readonly x: number;
+    readonly y: number;
+}) {
+    return (
+        <span
+            aria-hidden="true"
+            className="happy-tabs__carried"
+            data-happy-desktop-ui="tab-carried"
+            data-over={props.over ? "" : undefined}
+            style={{ left: props.x, top: props.y }}
+        >
+            {tabLeadingMark({ id: "", ...props.tab }, iconSizes[props.size ?? "small"])}
+            <span className="happy-tabs__tab-label">{props.tab.label}</span>
+        </span>
+    );
+}
 
 /** How long the pointer rests on a tab before the tab is reported as likely to be selected. */
 const TAB_INTENT_DWELL_MS = 60;
@@ -341,6 +380,7 @@ export function Tabs(props: TabsProps) {
         "closeShortcut",
         "closePresentation",
         "closeRevealedId",
+        "insertIndex",
         "style",
         "activeId",
         "onClose",
@@ -714,6 +754,15 @@ export function Tabs(props: TabsProps) {
                         data-active={active() ? "" : undefined}
                         data-close-revealed={tab.id === local.closeRevealedId ? "" : undefined}
                         data-carried={dragged() && drag?.carried ? "" : undefined}
+                        data-insert={
+                            local.insertIndex === index
+                                ? "before"
+                                : local.insertIndex !== undefined &&
+                                    local.insertIndex >= local.tabs.length &&
+                                    index === local.tabs.length - 1
+                                  ? "after"
+                                  : undefined
+                        }
                         data-dragged={dragged() ? "" : undefined}
                         data-voice-focus={tab.voiceFocus ? "" : undefined}
                         data-happy-desktop-ui="tab"
@@ -854,23 +903,13 @@ export function Tabs(props: TabsProps) {
                 );
             })}
             {drag?.carried && local.tabs[drag.from] ? (
-                /* The tab under the pointer once it has left the strip. It is
-                   drawn at the pointer rather than in the bar because that is
-                   where the tab now is, and it never takes the pointer: the
-                   drop zone is found by hit-testing what is underneath. */
-                <span
-                    aria-hidden="true"
-                    className="happy-tabs__carried"
-                    data-happy-desktop-ui="tab-carried"
-                    data-over={drag.zone === undefined ? undefined : ""}
-                    style={{
-                        left: drag.pointerX - (drag.carriedOriginX ?? 0),
-                        top: drag.pointerY - (drag.carriedOriginY ?? 0),
-                    }}
-                >
-                    {tabLeadingMark(local.tabs[drag.from]!, iconSizes[size()])}
-                    <span className="happy-tabs__tab-label">{local.tabs[drag.from]!.label}</span>
-                </span>
+                <TabCarried
+                    over={drag.zone !== undefined}
+                    size={size()}
+                    tab={local.tabs[drag.from]!}
+                    x={drag.pointerX - (drag.carriedOriginX ?? 0)}
+                    y={drag.pointerY - (drag.carriedOriginY ?? 0)}
+                />
             ) : null}
             {/* Said out loud, never drawn. Both regions stay mounted, because a
                 region that arrives with its own text is one a screen reader may

@@ -427,6 +427,14 @@
     );
 }
 
+/* In a task's pane too narrow for the reading gutters, such as the side of a
+   3:1 split, the text takes them: the column keeps the frame's own 24px. */
+@container happy-task-pane (max-width: 479px) {
+    .happy-agent-document-surface {
+        --happy-agent-surface-column-inset: 24px;
+    }
+}
+
 .happy-agent-document-surface .happy-document-editor .bn-editor {
     max-width: var(--happy-agent-surface-column);
     padding-inline: var(--happy-agent-surface-column-inset);

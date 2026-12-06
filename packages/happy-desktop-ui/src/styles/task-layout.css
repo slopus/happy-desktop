@@ -1,0 +1,223 @@
+/*
+ * C-377 TaskLayout — a task's main pane, an optional side pane across a
+ * divider, and an optional chat floated over the bottom of main. The layout is
+ * a flex row of panes; everything that comes and goes over them (the floated
+ * chat, the drop targets, the divider's snap guides) is painted over the row
+ * and takes no part in it, so none of them can move a pane or what it shows.
+ */
+
+.happy-task-layout {
+    /* The band a pane's strip stands in: a medium `TabbedPane` bar. */
+    --happy-task-layout-band: 40px;
+    /* Positioning context for the snap guides laid over both panes. */
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+}
+
+.happy-task-layout__pane {
+    /* What a pane shows answers to the pane's width, not the window's: a
+       document in a narrow side pane gives up its wide reading gutters. */
+    container: happy-task-pane / inline-size;
+    /* Positioning context for what floats over this pane. */
+    position: relative;
+    display: flex;
+    flex: 1 1 0px;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--surface);
+}
+
+/*
+ * The divider is the one owner of the hairline between the panes. It is 1px
+ * of the row, and its 9px hit lane is a pseudo-element laid over both panes'
+ * edges, so the lane costs neither pane any width.
+ */
+.happy-task-layout__divider {
+    position: relative;
+    z-index: 4;
+    box-sizing: border-box;
+    flex: none;
+    width: 1px;
+    background: var(--divider);
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.happy-task-layout__divider::before {
+    /* An overlay over the panes' edges: a hit lane wider than the 1px it belongs to. */
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -4px;
+    width: 9px;
+    content: "";
+}
+
+.happy-task-layout__divider:focus-visible {
+    outline: none;
+}
+
+/* As AppShell's own resize lines: 2px in the selected tone under the pointer. */
+.happy-task-layout__divider:hover,
+.happy-task-layout__divider:focus-visible {
+    background: var(--surface-selected);
+    box-shadow: 1px 0 var(--surface-selected);
+}
+
+.happy-task-layout[data-dragging] > .happy-task-layout__divider {
+    background: var(--radio-active);
+    box-shadow: 1px 0 var(--radio-active);
+}
+
+/*
+ * What the divider would settle on, said on the divider itself at mid-height.
+ * It is an overlay centred on a 1px line, which no flex placement reaches.
+ */
+.happy-task-layout__readout {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 8px;
+    transform: translate(-50%, -50%);
+    border-radius: var(--happy-radius-sm);
+    background: var(--surface);
+    box-shadow:
+        0 0 0 1px var(--divider),
+        0 4px 16px var(--shadow-subtle);
+    color: var(--text);
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    font-synthesis: none;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.happy-task-layout__divider[data-snapped] > .happy-task-layout__readout {
+    box-shadow:
+        0 0 0 2px var(--radio-active),
+        0 4px 16px var(--shadow-subtle);
+}
+
+/*
+ * The snap points, marked along the layout's top edge for as long as the
+ * divider is held: each ratio over a short tick at main's share of the width.
+ * An overlay placed by percentage across panes it is no part of.
+ */
+.happy-task-layout__guides {
+    position: absolute;
+    z-index: 5;
+    inset: 0;
+    pointer-events: none;
+}
+
+.happy-task-layout__guide {
+    /* Placed at a share of the layout's width, which a flex row of two panes
+       and a divider has no track for. Zero wide, so its label and tick are
+       centred on the snap point itself. */
+    position: absolute;
+    top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+    width: 0;
+}
+
+.happy-task-layout__guide-label {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface);
+    box-shadow:
+        0 0 0 1px var(--divider),
+        0 2px 8px var(--shadow-activity-card);
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    font-synthesis: none;
+    line-height: 1;
+}
+
+.happy-task-layout__guide-tick {
+    flex: none;
+    width: 1px;
+    height: 8px;
+    background: var(--text-secondary);
+}
+
+.happy-task-layout__guide[data-active] > .happy-task-layout__guide-label {
+    box-shadow: 0 0 0 2px var(--radio-active);
+    color: var(--text);
+}
+
+/* The divider itself runs on from the snap point it was taken to. */
+.happy-task-layout__guide[data-active] > .happy-task-layout__guide-tick {
+    visibility: hidden;
+}
+
+/*
+ * A floated chat stands over the bottom of main, centred, clear of the pane's
+ * edges by the dock's own 16px. The lane takes no pointer; only the chat in
+ * it does, so the pane underneath stays scrollable and selectable around it.
+ */
+.happy-task-layout__floating {
+    /* An overlay over the pane's content, which keeps its whole box. */
+    position: absolute;
+    z-index: 3;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    max-height: 100%;
+    padding: 16px;
+    pointer-events: none;
+}
+
+.happy-task-layout__floating > * {
+    pointer-events: auto;
+}
+
+/*
+ * Drop targets, each over the box its drop would fill: the trailing quarter
+ * the side pane opens in at the default 3:1, and the bottom lane a floated
+ * chat stands in beside it. Overlays over the pane, which keeps its box.
+ */
+.happy-task-layout__drop {
+    position: absolute;
+    z-index: 4;
+    display: flex;
+    pointer-events: none;
+}
+
+/* Below the band, which is the strip's own target. */
+.happy-task-layout__drop[data-target="side"] {
+    top: var(--happy-task-layout-band);
+    right: 0;
+    bottom: 0;
+    width: 25%;
+}
+
+.happy-task-layout__drop[data-target="floating"] {
+    right: 25%;
+    bottom: 0;
+    left: 0;
+    height: 128px;
+}
