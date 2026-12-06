@@ -111,10 +111,7 @@ export type HappyAgentPluginInstallationStatus =
     | "notConfigured"
     | "methodUnavailable";
 
-/**
- * What the agents in no zone get of an installation's tools; an agent in a
- * zone gets what its zone lists instead.
- */
+/** What agents get of an installation's tools. */
 export type HappyAgentPluginDefaultTools =
     /** Every tool, those the plugin adds later too. */
     | { readonly kind: "all" }
@@ -143,8 +140,8 @@ export interface HappyAgentPluginInstallation {
     /** False for a plugin this server no longer offers; it cannot be changed or removed then. */
     readonly available: boolean;
     /**
-     * The server-wide kill switch: off, no agent gets its tools, in a zone or
-     * in none, and its zone listings and defaults are kept for when it is on.
+     * The server-wide kill switch: off, no agent gets its tools, and its
+     * defaults are kept for when it is on.
      */
     readonly enabled: boolean;
     /**
@@ -216,7 +213,7 @@ export interface HappyAgentPluginsStore {
     installationDisconnect(installationId: string): Promise<void>;
     /** Turns an installation on or off for the whole server. */
     installationEnabledUpdate(installationId: string, enabled: boolean): Promise<void>;
-    /** Sets which of an installation's tools the agents in no zone get. */
+    /** Sets which of an installation's tools agents get. */
     installationDefaultToolsUpdate(
         installationId: string,
         tools: HappyAgentPluginDefaultTools,

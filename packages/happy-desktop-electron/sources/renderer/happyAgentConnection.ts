@@ -183,7 +183,6 @@ export interface HappyAgentSession {
     readonly featureAvailability: () =>
         | import("happy-desktop-state").FeatureAvailabilityStore
         | undefined;
-    readonly zones: () => import("happy-desktop-state").HappyAgentZonesStore | undefined;
     readonly cloudTeams: () => import("happy-desktop-state").HappyCloudTeamsStore | undefined;
     readonly pipelines: () => import("happy-desktop-state").PipelinesStore | undefined;
     readonly handbook: () => import("happy-desktop-state").HappyAgentHandbookStore | undefined;
@@ -882,7 +881,6 @@ export function happyAgentConnectionOpen(input: {
                     compute: () => client.compute(),
                     computerMonitor: (computerId) => client.computerMonitor(computerId),
                     featureAvailability: () => client.featureAvailability(),
-                    zones: () => client.zones(),
                     cloudTeams: () => client.cloudTeams(),
                     pipelines: () => client.pipelines(),
                     handbook: () => client.handbook(),

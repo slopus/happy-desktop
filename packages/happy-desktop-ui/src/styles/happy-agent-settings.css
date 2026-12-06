@@ -1154,15 +1154,15 @@ button.happy-agent-members__row:focus-visible {
      * it: a dialog's close and back, a switch, and Copy link.
      */
     .happy-modal__header .happy-button[data-icon-only],
-    .happy-agent-zones__form .happy-switch,
-    .happy-agent-zones__entry .happy-switch,
+    .happy-agent-teams__form .happy-switch,
+    .happy-agent-teams__entry .happy-switch,
     .happy-agent-members__notice .happy-copy-button {
         position: relative;
     }
 
     .happy-modal__header .happy-button[data-icon-only]::after,
-    .happy-agent-zones__form .happy-switch::after,
-    .happy-agent-zones__entry .happy-switch::after,
+    .happy-agent-teams__form .happy-switch::after,
+    .happy-agent-teams__entry .happy-switch::after,
     .happy-agent-members__notice .happy-copy-button::after {
         position: absolute;
         inset: min(0px, calc((100% - 44px) / 2));

@@ -179,7 +179,6 @@ import {
     type FeatureAvailabilityStore,
     type FeatureAvailabilityWriter,
 } from "../features/featureAvailabilityStore.js";
-import { happyAgentZonesStoreCreate, type HappyAgentZonesStore } from "./happyAgentZonesStore.js";
 import { happyCloudTeamsStoreCreate, type HappyCloudTeamsStore } from "./happyCloudTeamsStore.js";
 import { happyAgentHandbookStoreCreate } from "../handbook/handbookStore.js";
 import type { HappyAgentHandbookStore } from "../handbook/handbookTypes.js";
@@ -380,8 +379,6 @@ export interface HappyAgentWorkspaceClient {
      * opens it; materialized per computer and kept. Undefined anywhere else.
      */
     computerMonitor(computerId: string): HappyAgentSystemMonitorStore | undefined;
-    /** Settings › Zones on Happy Cloud: the server's zones; undefined anywhere else. */
-    zones(): HappyAgentZonesStore | undefined;
     /** Settings › Teams on Happy Cloud: the server's teams of people; undefined anywhere else. */
     cloudTeams(): HappyCloudTeamsStore | undefined;
     /**
@@ -986,7 +983,6 @@ export function happyAgentWorkspaceClientCreate(
     let pipelineRequest: HappyCloudRequest | undefined;
     const pipelineRequestOf = (request: HappyCloudRequest): HappyCloudRequest =>
         (pipelineRequest ??= featureAvailabilityOf(request).writer.requestWatch(request));
-    let zonesStore: HappyAgentZonesStore | undefined;
     let cloudTeamsStore: HappyCloudTeamsStore | undefined;
     let handbookStore: HappyAgentHandbookStore | undefined;
     let pipelinesStore: PipelinesStore | undefined;
@@ -1623,18 +1619,6 @@ export function happyAgentWorkspaceClientCreate(
             const request = deps.cloudRequest;
             return request ? featureAvailabilityOf(request).store : undefined;
         },
-        zones() {
-            if (disposed) throw new Error("The Happy Agent client is disposed.");
-            const request = deps.cloudRequest;
-            if (!request) return undefined;
-            zonesStore ??= happyAgentZonesStoreCreate({
-                request,
-                endpoint: deps.client.endpoint,
-                sync: deps.connection.sync,
-                selfUserId: async () => (await deps.client.getProfile()).profile.userId ?? null,
-            });
-            return zonesStore;
-        },
         cloudTeams() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -2046,8 +2030,6 @@ export function happyAgentWorkspaceClientCreate(
             featureAvailability?.store[Symbol.dispose]();
             featureAvailability = undefined;
             pipelineRequest = undefined;
-            zonesStore?.[Symbol.dispose]();
-            zonesStore = undefined;
             cloudTeamsStore?.[Symbol.dispose]();
             cloudTeamsStore = undefined;
             handbookStore?.[Symbol.dispose]();
