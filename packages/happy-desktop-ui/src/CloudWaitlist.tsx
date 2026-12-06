@@ -140,13 +140,14 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                         <Ionicon name="logo-discord" size={15} />
                     </Button>
                 </div>
+                {/* Reserved, the handle is settled: greyed and out of reach,
+                    not a field that only refuses to change. */}
                 <CloudHandleField
-                    disabled={props.state === "reserving"}
+                    disabled={props.state !== "open"}
                     {...(line.text === undefined ? {} : { hint: line.text })}
                     {...(line.tone ? { tone: line.tone } : {})}
                     onSubmit={() => props.onReserve?.()}
                     onValueChange={(value) => props.onHandleChange?.(value)}
-                    readOnly={joined}
                     value={props.handle}
                 />
             </div>

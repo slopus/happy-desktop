@@ -570,6 +570,10 @@ function setupPageSwapRef(node: HTMLElement | null): (() => void) | undefined {
         // A page hidden with its server draws nothing, so its animations never
         // end: a picture made there would wait and flash when the page returns.
         if (!(layer instanceof HTMLElement) || node.offsetParent === null) return;
+        // Only a page that crossfades fades its picture away: anywhere else,
+        // as when a page without stages is mounted again, the copy would stay
+        // over the live part for good.
+        if (node.closest("[data-transition]") === null) return;
         const ghost = node.cloneNode(true) as HTMLElement;
         // A picture, not a second page: nothing in it may be found, focused,
         // or submitted, and nothing may share an identity with the live part.

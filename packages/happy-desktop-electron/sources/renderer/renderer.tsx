@@ -1005,6 +1005,12 @@ function DesktopScreens(props: DesktopRendererProps) {
                     else {
                         props.analytics.accountSelected(id);
                         props.happyAgents.happyAgentActivate(id);
+                        // A server waiting its turn shows its reservation full window.
+                        const waitlisted = directory.happyAgents.find((entry) => entry.id === id)
+                            ?.access?.state;
+                        const cloudName = cloudServerNameOf(id);
+                        if (waitlisted === "waitlisted" && cloudName !== undefined)
+                            props.cloudConnect?.waitlistShow(cloudName);
                     }
                 }}
                 itemMenuItems={(item) => [

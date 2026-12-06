@@ -867,11 +867,18 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     <CloudWaitlist
                                         appearance={props.appearance}
                                         availability={view.availability}
-                                        back={{
-                                            label: "Back",
-                                            onSelect: view.back ? props.onBack : dismiss,
-                                            ...(view.busy ? { disabled: true } : {}),
-                                        }}
+                                        // Back leaves the account for the welcome's ways
+                                        // to sign in; reserved, there is nothing to go
+                                        // back to, and the close button leaves.
+                                        {...(view.waitlist.joined
+                                            ? {}
+                                            : {
+                                                  back: {
+                                                      label: "Back",
+                                                      onSelect: props.onBack,
+                                                      ...(view.busy ? { disabled: true } : {}),
+                                                  },
+                                              })}
                                         className={frame.className}
                                         data-testid={frame["data-testid"]}
                                         {...(view.waitlist.email
@@ -1028,7 +1035,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                     is over the app. */}
                 <div className="happy-cloud-connect__corner">
                     <OnboardingMore onExternalOpen={props.onExternalOpen} />
-                    {view.start ? null : (
+                    {view.start && !(view.kind === "create" && view.waitlist?.joined) ? null : (
                         <Button
                             aria-label="Close"
                             className="happy-cloud-connect__close"

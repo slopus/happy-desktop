@@ -48,6 +48,12 @@ export interface DesktopCloudConnectStore {
      * stay as they are; opening it again resumes the setup.
      */
     setupServersOpen(): void;
+    /**
+     * A waitlisted server picked in the sidebar: its reservation, full
+     * window over the app, as it stood when it was made. Closing it leaves
+     * the server where it is.
+     */
+    waitlistShow(name: string): void;
     /** The close button, Esc and Cancel. */
     connectCancel(): void;
     /**
@@ -518,6 +524,10 @@ export function desktopCloudConnectStoreCreate(input: {
             }
             return;
         }
+        // Reserved and waiting its turn: the server is in the sidebar behind
+        // the screen, and the screen stays on the reservation until it is
+        // closed. Opening the server shows the same page.
+        if (view?.kind === "create" && view.waitlist?.joined) return;
         generation += 1;
         picture?.pictureClear();
         set(undefined);
@@ -641,6 +651,25 @@ export function desktopCloudConnectStoreCreate(input: {
      * Opens on the account's servers. Signed out, the welcome comes first:
      * signing in is the person's step there, not this one's.
      */
+    /** Signs the account out and shows the welcome; servers already joined stay in the app. */
+    const accountLeave = (): void => {
+        generation += 1;
+        if (availabilityTimer) clearTimeout(availabilityTimer);
+        logoPresses = [];
+        images.clear();
+        servers = [];
+        joins = new Map();
+        accountEmail = undefined;
+        const leaving = cloud
+            .accountSignOut()
+            .catch(() => undefined)
+            .finally(() => {
+                if (signedOut === leaving) signedOut = undefined;
+            });
+        signedOut = leaving;
+        set(welcome());
+    };
+
     const serversOpen = (inPlace = false, welcomeOpened = false): void => {
         fromStart = inPlace;
         fromWelcome = welcomeOpened;
@@ -677,6 +706,21 @@ export function desktopCloudConnectStoreCreate(input: {
             if (view === undefined) serversOpen(true, true);
         },
         accountEmail: () => accountEmail ?? memory?.get()?.email,
+        waitlistShow(name) {
+            if (view !== undefined) return;
+            fromStart = false;
+            fromWelcome = false;
+            generation += 1;
+            const email = accountEmail ?? memory?.get()?.email;
+            set({
+                kind: "create",
+                name,
+                placeholderSeed: crypto.randomUUID(),
+                availability: "available",
+                back: false,
+                waitlist: { ...(email === undefined ? {} : { email }), joined: true },
+            });
+        },
         connectCancel() {
             generation += 1;
             countdownStop();
@@ -835,31 +879,17 @@ export function desktopCloudConnectStoreCreate(input: {
             // it out for the welcome. Servers already joined stay in the app.
             if (view?.kind === "servers") {
                 if ([...joins.values()].includes("joining")) return;
-                generation += 1;
-                if (availabilityTimer) clearTimeout(availabilityTimer);
-                logoPresses = [];
-                images.clear();
-                servers = [];
-                joins = new Map();
-                accountEmail = undefined;
-                const leaving = cloud
-                    .accountSignOut()
-                    .catch(() => undefined)
-                    .finally(() => {
-                        if (signedOut === leaving) signedOut = undefined;
-                    });
-                signedOut = leaving;
-                set(welcome());
+                accountLeave();
                 return;
             }
-            if (view?.kind !== "create" || view.busy) return;
+            if (view?.kind !== "create" || view.busy || view.waitlist?.joined) return;
             if (availabilityTimer) clearTimeout(availabilityTimer);
-            // An account's first server has no list behind it: Back leaves
-            // for wherever the screen was opened, still signed in.
+            // An account's first server has no list behind it: the step
+            // before is the welcome's ways to sign in, so Back signs the
+            // account out there, and the next opening starts from it.
             if (!view.back) {
-                generation += 1;
                 picture?.pictureClear();
-                set(undefined);
+                accountLeave();
                 return;
             }
             set(serversView());
