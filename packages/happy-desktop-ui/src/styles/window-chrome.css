@@ -33,29 +33,32 @@
     --happy-desktop-app-shell-caption-inset: var(--happy-window-caption-right);
 }
 
-.happy-desktop-app-shell__main:has(+ .happy-desktop-app-shell__panel) {
+/* An open side pane meets the window's trailing edge, so it is the pane the
+   native caption buttons stand over, not main beside it. */
+.happy-task-layout[data-kind="split"]:not([data-side-collapsed])
+    > .happy-task-layout__pane[data-pane="main"] {
     --happy-desktop-app-shell-caption-inset: 0px;
 }
 
-.happy-desktop-app-shell__panel {
-    --happy-desktop-app-shell-caption-inset: var(--happy-window-caption-right);
-}
-
 .happy-desktop-app-shell[data-window-controls]
-    .happy-desktop-app-shell__panel-content
+    .happy-task-layout__pane[data-pane="side"]
+    > .happy-task-layout__pane-content
     > .happy-panel-header:first-child {
     padding-right: calc(16px + var(--happy-desktop-app-shell-caption-inset, 0px));
 }
 
 .happy-desktop-app-shell[data-window-controls]
-    .happy-desktop-app-shell__panel-content
+    .happy-task-layout__pane[data-pane="side"]
+    > .happy-task-layout__pane-content
     > .happy-panel-header[data-edge-control]:first-child {
     padding-right: calc(12px + var(--happy-desktop-app-shell-caption-inset, 0px));
 }
 
 .happy-desktop-app-shell[data-window-controls]
-    .happy-desktop-app-shell__workspace
-    > .happy-tabbed-pane:first-child
+    :is(
+        .happy-desktop-app-shell__workspace > .happy-tabbed-pane:first-child,
+        .happy-task-layout__pane-content > .happy-tabbed-pane
+    )
     > .happy-tabbed-pane__bar {
     padding-right: var(--happy-desktop-app-shell-caption-inset, 0px);
 }

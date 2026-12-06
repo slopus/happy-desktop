@@ -274,8 +274,10 @@
     padding: 0 var(--happy-task-layout-toggle-inset);
 }
 
-.happy-task-layout__pane[data-collapsed] > .happy-task-layout__toggle {
-    right: 0;
+/* Folded, or with no side pane at all, the control stands at the layout's
+   trailing top corner, inside whatever the native caption buttons reserve. */
+.happy-task-layout__toggle[data-shut] {
+    right: var(--happy-desktop-app-shell-caption-inset, 0px);
     left: auto;
 }
 
@@ -290,7 +292,8 @@
 .happy-task-layout[data-side-toggle]:not([data-side-collapsed])
     > .happy-task-layout__pane[data-pane="side"]
     > .happy-task-layout__pane-content
-    :is(.happy-tabbed-pane__bar, .happy-tabbed-pane__grab) {
+    > .happy-tabbed-pane
+    > :is(.happy-tabbed-pane__bar, .happy-tabbed-pane__grab) {
     padding-left: var(--happy-task-layout-toggle-lane);
 }
 
@@ -298,8 +301,12 @@
    strip and controls end before it. */
 .happy-task-layout[data-side-toggle][data-side-collapsed]
     > .happy-task-layout__pane[data-pane="main"]
-    :is(.happy-tabbed-pane__bar, .happy-tabbed-pane__grab) {
-    padding-right: calc(var(--happy-task-layout-toggle-lane) - 2px);
+    > .happy-task-layout__pane-content
+    > .happy-tabbed-pane
+    > :is(.happy-tabbed-pane__bar, .happy-tabbed-pane__grab) {
+    padding-right: calc(
+        var(--happy-task-layout-toggle-lane) - 2px + var(--happy-desktop-app-shell-caption-inset, 0px)
+    );
 }
 
 /* While the divider is held nothing under the pointer is selected or hovered. */
@@ -310,4 +317,62 @@
 
 .happy-task-layout[data-dragging] > .happy-task-layout__pane {
     pointer-events: none;
+}
+
+/*
+ * A size the layout comes to by itself, such as a file's changes coming to
+ * the front of the side pane, is one glide to the new widths. A drag follows
+ * the pointer and does not glide.
+ */
+.happy-task-layout:not([data-dragging]) > .happy-task-layout__pane {
+    transition: flex-basis 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-task-layout:not([data-dragging]) > .happy-task-layout__pane {
+        transition: none;
+    }
+}
+
+/*
+ * Too narrow for two readable panes: the side pane lies over main, which
+ * keeps its own layout underneath until the side pane is folded away.
+ */
+.happy-task-layout[data-takeover] > .happy-task-layout__pane[data-pane="main"] {
+    /* What floats over main stays below the pane taking over. */
+    isolation: isolate;
+}
+
+.happy-task-layout[data-takeover] > .happy-task-layout__pane[data-pane="side"] {
+    /* An overlay over the whole layout, which flex cannot lay over a sibling. */
+    position: absolute;
+    z-index: 6;
+    inset: 0;
+}
+
+.happy-task-layout__pane[data-pane="side"]:focus {
+    outline: none;
+}
+
+/*
+ * A selected tab is always legible, while the layout's one focus owner says
+ * which pane the keyboard acts on. Pointer-down joins DOM focus because a
+ * file canvas or transcript is often not itself focusable; clicking it still
+ * owns Cmd-W.
+ */
+.happy-task-layout[data-focused-pane="main"]
+    > .happy-task-layout__pane[data-pane="side"]
+    .happy-tabs__tab-underline,
+.happy-task-layout[data-focused-pane="side"]
+    > .happy-task-layout__pane[data-pane="main"]
+    .happy-tabs__tab-underline {
+    opacity: 0.5;
+}
+
+/*
+ * The side pane meets the window's bottom-right corner, where macOS rounds the
+ * frame: its scrollports hold their bar 16px off that end (see scrollbar.css).
+ */
+.happy-task-layout__pane[data-pane="side"] > .happy-task-layout__pane-content {
+    --happy-scrollbar-end-inset: 16px;
 }
