@@ -1,0 +1,80 @@
+diff --git a/dist/protocol/events.d.ts b/dist/protocol/events.d.ts
+index 9c414bb081652b3637f81d312545bd65256182b4..75b7536e68510cff86d5e29231bde472b8154511 100644
+--- a/dist/protocol/events.d.ts
++++ b/dist/protocol/events.d.ts
+@@ -632,6 +632,7 @@ export declare const taskUpdatedPayloadSchema: import("@sinclair/typebox").TObje
+         }>]>>;
+         createdAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TInteger>;
+         creatorAgentId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>>;
++        draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         folderName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+         id: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+         name: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+diff --git a/dist/protocol/tasks.d.ts b/dist/protocol/tasks.d.ts
+index fa12bab356f3b70887f4c642f2b5011f1f2f3575..e194439df0036102f0681b65e5dfcc4fca77decc 100644
+--- a/dist/protocol/tasks.d.ts
++++ b/dist/protocol/tasks.d.ts
+@@ -101,6 +101,8 @@ export declare const taskSchema: import("@sinclair/typebox").TObject<{
+     createdAt: import("@sinclair/typebox").TInteger;
+     /** The agent whose `create_task` call created the task. */
+     creatorAgentId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
++    /** A draft: private to its owner and not started until their first message. */
++    draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+     /** Immutable local snake_case folder name. */
+     folderName: import("@sinclair/typebox").TString;
+     id: import("@sinclair/typebox").TString;
+@@ -297,6 +299,8 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+         createdAt: import("@sinclair/typebox").TInteger;
+         /** The agent whose `create_task` call created the task. */
+         creatorAgentId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
++        /** A draft: private to its owner and not started until their first message. */
++        draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         /** Immutable local snake_case folder name. */
+         folderName: import("@sinclair/typebox").TString;
+         id: import("@sinclair/typebox").TString;
+@@ -442,6 +446,8 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+         createdAt: import("@sinclair/typebox").TInteger;
+         /** The agent whose `create_task` call created the task. */
+         creatorAgentId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
++        /** A draft: private to its owner and not started until their first message. */
++        draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         /** Immutable local snake_case folder name. */
+         folderName: import("@sinclair/typebox").TString;
+         id: import("@sinclair/typebox").TString;
+@@ -470,6 +476,8 @@ export type TaskResponse = Static<typeof taskResponseSchema>;
+ export declare const createTaskRequestSchema: import("@sinclair/typebox").TObject<{
+     /** The workspace and agent IDs name the new task's own, not existing entities. */
+     agentId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
++    /** Makes a private, unstarted draft; an existing empty draft of the caller's is answered instead. */
++    draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+     /** Omitted, the daemon derives a unique folder name from `name`, or from `task` without one. */
+     folderName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+     /** The retry key: repeating it returns the existing task unchanged. */
+diff --git a/dist/protocol/tasks.js b/dist/protocol/tasks.js
+index 9566503a0b13443bd033e4baf789a7bfd7d2370b..ff90056499569b83efce58c0e68a26531abd8742 100644
+--- a/dist/protocol/tasks.js
++++ b/dist/protocol/tasks.js
+@@ -30,6 +30,11 @@ export const taskSchema = Type.Object({
+     createdAt: timestampSchema,
+     /** The agent whose `create_task` call created the task. */
+     creatorAgentId: Nullable(cuid2Schema),
++    /**
++     * A draft: made by its owner and not started. Only its owner sees it, and the first message
++     * the owner sends publishes it. Absent from daemons without drafts.
++     */
++    draft: Type.Optional(Type.Boolean()),
+     /** Immutable local snake_case folder name. */
+     folderName: taskFolderNameSchema,
+     id: cuid2Schema,
+@@ -100,6 +105,11 @@ export const taskResponseSchema = Type.Object({
+ export const createTaskRequestSchema = Type.Object({
+     /** The workspace and agent IDs name the new task's own, not existing entities. */
+     agentId: Type.Optional(cuid2Schema),
++    /**
++     * Makes a private, unstarted draft. A caller that already has an empty draft is answered
++     * with that one instead.
++     */
++    draft: Type.Optional(Type.Boolean()),
+     /** Omitted, the daemon derives a unique folder name from `name`, or from `task` without one. */
+     folderName: Type.Optional(taskFolderNameSchema),
+     /** The retry key: repeating it returns the existing task unchanged. */

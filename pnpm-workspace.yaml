@@ -5,6 +5,7 @@ onlyBuiltDependencies:
   - electron
 
 patchedDependencies:
+  '@slopus/happy-agent-client@0.0.192': patches/@slopus__happy-agent-client@0.0.192.patch
   dmg-builder@26.15.3: patches/dmg-builder@26.15.3.patch
   electron-updater@6.8.9: patches/electron-updater@6.8.9.patch
   react-dom@19.2.7: patches/react-dom@19.2.7.patch

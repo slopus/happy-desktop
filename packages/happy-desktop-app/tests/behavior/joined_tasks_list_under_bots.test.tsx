@@ -176,6 +176,7 @@ function workspace(actions: TaskActions, listing: Listing): HappyAgentWorkspaceS
         workspaceFilesLoading: false,
         fileComments: { comments: [] },
         reviews: new Map(),
+        taskDraftsSupported: true,
     };
     return {
         get: () => snapshot,

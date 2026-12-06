@@ -7122,7 +7122,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         taskPinGroupDelete(groupId) {
             return taskPinsChange("delete_pin_group", "DELETE", taskPinGroupPath(groupId), {});
         },
-        createTask(name, mode) {
+        createTask(name, mode, draft) {
             // As with a bot, all three identities are named here, and the task
             // id doubles as the mutation key so a request repeated after a
             // dropped answer settles on the task already made.
@@ -7152,14 +7152,20 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         version: agentId,
                         createdAt,
                         updatedAt: createdAt,
+                        // The host counts its making as its last activity,
+                        // which is what places it at the top of Recent.
+                        lastActivityAt: createdAt,
                         archivedAt: null,
                     },
                     archivedAt: null,
+                    // Its maker owns it, and an owner may archive their own task.
+                    canArchive: true,
                     // Where the folder is, the host decides; nothing is placed
                     // in it before the host has answered.
                     compute: { type: "host", path: "" },
                     createdAt,
                     creatorAgentId: null,
+                    ...(draft === true ? { draft: true } : {}),
                     folderName: "",
                     id: taskId,
                     name: name ?? "New Task",
@@ -7201,6 +7207,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 .createTask(
                     {
                         agentId,
+                        ...(draft === true ? { draft: true } : {}),
                         id: taskId,
                         mutationId: taskId,
                         // Left out rather than sent blank: an absent name is

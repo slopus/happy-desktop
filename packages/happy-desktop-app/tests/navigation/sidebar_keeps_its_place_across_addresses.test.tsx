@@ -196,7 +196,6 @@ it("keeps the sidebar's scroll element and its scroll wherever a click or an add
         "/surfaces/local/srf_one",
         "/inbox/local",
         "/bots/new/local",
-        "/tasks/new/local",
         "/artifacts/local/art_one",
         "/chats/local/prj_one",
     ]) {

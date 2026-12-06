@@ -380,6 +380,11 @@ export interface HappyAgentWorkspaceClient {
      */
     plugins(): HappyAgentPluginsStore | undefined;
     /**
+     * Whether the server's health says it makes draft tasks: private,
+     * unstarted tasks that a new thread is, until its first message.
+     */
+    taskDraftsSupported(): boolean;
+    /**
      * What this connection's server does for Gen UI actions it runs itself,
      * such as secret forms. Undefined while its health does not say it serves them.
      */
@@ -1592,6 +1597,8 @@ export function happyAgentWorkspaceClientCreate(
             });
             return paymentsStore;
         },
+        taskDraftsSupported: () =>
+            happyAgentHealthCapability(deps.connection.sync.health(), "taskDrafts"),
         plugins() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             if (!happyAgentHealthCapability(deps.connection.sync.health(), "plugins"))

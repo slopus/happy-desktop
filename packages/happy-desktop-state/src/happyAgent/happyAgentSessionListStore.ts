@@ -306,6 +306,11 @@ export interface HappyAgentTaskCreateInput {
     readonly name?: string;
     /** The model, effort, access mode, and speed its conversation starts with. */
     readonly selection?: HappyAgentSelection;
+    /**
+     * Makes it a draft: the reader's alone and not started, until their first
+     * message to its agent publishes it.
+     */
+    readonly draft?: true;
 }
 
 export type HappyAgentSessionListOutput = {
@@ -3397,6 +3402,7 @@ export function happyAgentSessionListStoreCreate(
             const request = deps.connectActions.createTask(
                 name === undefined || name.length === 0 ? undefined : name,
                 selection,
+                input.draft === true,
             );
             const taskId = request.taskId as HappyAgentTaskId;
             const subject = name ? `“${name}”` : "The new thread";

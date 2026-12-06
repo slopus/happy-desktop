@@ -1704,6 +1704,8 @@
 .happy-sidebar__item-trailing[data-swaps]:has(:focus-visible) .happy-sidebar__item-activity,
 .happy-sidebar__item:hover .happy-sidebar__item-trailing[data-swaps] .happy-sidebar__item-count,
 .happy-sidebar__item-trailing[data-swaps]:has(:focus-visible) .happy-sidebar__item-count,
+.happy-sidebar__item:hover .happy-sidebar__item-trailing[data-swaps] .happy-sidebar__item-meta,
+.happy-sidebar__item-trailing[data-swaps]:has(:focus-visible) .happy-sidebar__item-meta,
 .happy-sidebar__item:hover
     .happy-sidebar__item-trailing[data-swaps]
     .happy-sidebar__item-change-stats,

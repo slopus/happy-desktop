@@ -513,31 +513,6 @@ const botCreateRoute = createRoute({
 });
 
 /**
- * Where a new task is made on one machine. Arriving materializes the draft, as
- * the bot route does, and the surface holds the content region until the
- * reader goes elsewhere or the new task takes them there.
- */
-const taskCreateRoute = createRoute({
-    getParentRoute: () => workspaceRoute,
-    loader: ({ context, params }) => {
-        happyAgentWorkspace(context, params.happyAgentId)?.taskCreateOpen();
-    },
-    path: "/tasks/new/$happyAgentId",
-});
-
-/**
- * Where a bug report is made on one machine: the task route's surface with
- * the bug report's own draft, so the ordinary new-task draft is left as it was.
- */
-const bugReportCreateRoute = createRoute({
-    getParentRoute: () => workspaceRoute,
-    loader: ({ context, params }) => {
-        happyAgentWorkspace(context, params.happyAgentId)?.bugReportCreateOpen();
-    },
-    path: "/bug-reports/new/$happyAgentId",
-});
-
-/**
  * One machine's inbox of agent questions. The Happy Agent is in the address because the
  * queue is that machine's — its agents are the ones waiting — so the window's
  * back and forward move between machines' inboxes rather than between two views
@@ -797,8 +772,6 @@ const routeTree = rootRoute.addChildren([
         messagingChannelRoute,
         surfaceRoute.addChildren([surfaceChatRoute]),
         botCreateRoute,
-        taskCreateRoute,
-        bugReportCreateRoute,
         ...(import.meta.env.DEV ? [blueprintRoute] : []),
     ]),
     settingsIndexRoute,
@@ -914,8 +887,6 @@ function HappyAgentWorkspaceLayout() {
             matched.has(pipelineRunRoute.id),
         messagingChannel: matched.has(messagingChannelRoute.id),
         surface: matched.has(surfaceRoute.id),
-        taskCreate: matched.has(taskCreateRoute.id),
-        bugReportCreate: matched.has(bugReportCreateRoute.id),
         userProfile: matched.has(userProfileRoute.id),
     };
     // The router is constructed before RouterProvider supplies the real context,
@@ -962,8 +933,6 @@ function HappyAgentWorkspaceLayout() {
             {...(context.sidebarVisibility ? { sidebarVisibility: context.sidebarVisibility } : {})}
             settings={context.settings}
             botCreateOpen={shows.botCreate}
-            taskCreateOpen={shows.taskCreate}
-            bugReportCreateOpen={shows.bugReportCreate}
             inboxOpen={shows.inbox}
             artifactsOpen={shows.artifacts}
             feedOpen={shows.feed}
@@ -1050,11 +1019,10 @@ function HappyAgentWorkspaceLayout() {
             onBotCreateOpen={(happyAgentId) =>
                 void navigate({ params: { happyAgentId }, to: "/bots/new/$happyAgentId" })
             }
+            // A new thread is a draft task, made and opened at once; the
+            // workspace turns the window to its conversation.
             onTaskCreateOpen={(happyAgentId) =>
-                void navigate({ params: { happyAgentId }, to: "/tasks/new/$happyAgentId" })
-            }
-            onBugReportCreateOpen={(happyAgentId) =>
-                void navigate({ params: { happyAgentId }, to: "/bug-reports/new/$happyAgentId" })
+                happyAgentWorkspace(context, happyAgentId)?.taskDraftOpen()
             }
             onInboxOpen={() =>
                 void navigate({

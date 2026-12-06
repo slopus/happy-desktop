@@ -189,7 +189,6 @@ import type {
     HappyAgentServiceTier,
     HappyAgentSessionCreateInput,
     HappyAgentSessionId,
-    HappyAgentTaskCreatePurpose,
     HappyAgentSessionSummary,
     ScrollbarVisibility,
     ThemeMode,
@@ -342,7 +341,6 @@ import {
     type FileTreeExpansion,
     type FileTreeBuildEntry,
     HappyAgentCreateBotPage,
-    HappyAgentCreateTaskPage,
     HappyAgentProjectCloneDialog,
     HappyAgentTaskBrowseDialog,
     TASK_PIN_GROUP_GLYPHS,
@@ -1250,14 +1248,11 @@ export interface AppHappyAgentViewProps {
     botCreateOpen?: boolean;
     /** Addresses that surface on one machine. Absent in a host with nowhere to put it. */
     onBotCreateOpen?(happyAgentId: string): void;
-    /** Whether the URL addresses the surface for a new task. */
-    taskCreateOpen?: boolean;
-    /** Addresses that surface on one machine. Absent in a host with nowhere to put it. */
+    /**
+     * Starts a new thread on one machine: a draft task, opened at once.
+     * Absent in a host with nowhere to put it.
+     */
     onTaskCreateOpen?(happyAgentId: string): void;
-    /** Whether the URL addresses the surface a bug report is made on. */
-    bugReportCreateOpen?: boolean;
-    /** Addresses that surface on one machine. Absent in a host with nowhere to put it. */
-    onBugReportCreateOpen?(happyAgentId: string): void;
     /** Whether the URL addresses the addressed Happy Agent's inbox of agent questions. */
     inboxOpen?: boolean;
     /** Addresses that inbox. */
@@ -1446,6 +1441,9 @@ export function botCreatingSidebarItem(
     };
 }
 
+/** The trailing lane a draft task's "Draft" mark stands in. */
+const TASK_DRAFT_MARK_WIDTH = 32;
+
 /**
  * A joined task as its row: a bot's row in every respect but the face, which
  * in a team is the owner's rather than the task's own — a task has none. The
@@ -1476,11 +1474,17 @@ function taskSidebarItem(
         ...taskFace(task),
         ...(repositories.length > 0 ? { repositories } : {}),
         ...(changeStats ? { changeStats } : {}),
-        action: {
-            icon: "close" as const,
-            label: `Leave ${task.name}`,
-            reveal: "hover" as const,
-        },
+        // A draft says so in a lane of its own width, so the row keeps its
+        // geometry when the first message publishes it and the mark goes.
+        ...(task.draft === true ? { meta: "Draft", trailingWidth: TASK_DRAFT_MARK_WIDTH } : {}),
+        action:
+            task.draft === true
+                ? { icon: "close" as const, label: "Discard draft", reveal: "hover" as const }
+                : {
+                      icon: "close" as const,
+                      label: `Leave ${task.name}`,
+                      reveal: "hover" as const,
+                  },
         ...sidebarActivity(task.conversation.activity),
         ...sidebarUnread([task.conversation]),
     };
@@ -1862,6 +1866,24 @@ export function rowMenuItems(
     // Archiving ends it for every member, so it is offered only to the people
     // the host says may do that — its owner and the team's owner.
     const task = tasks.find((entry) => entry.workspaceId === item.id);
+    // A draft is the reader's alone: there is nobody to leave it to, so it is
+    // discarded rather than left, which archives it.
+    if (task?.draft === true)
+        return [
+            ...(taskRenamable
+                ? ([
+                      { kind: "item", id: ROW_MENU_RENAME, label: "Rename task", icon: "edit" },
+                      { kind: "separator" },
+                  ] as const)
+                : []),
+            {
+                kind: "item",
+                id: ROW_MENU_ARCHIVE,
+                label: "Discard draft",
+                icon: "archive",
+                danger: true,
+            },
+        ];
     if (task)
         return [
             ...(taskRenamable
@@ -3199,7 +3221,12 @@ function happyAgentTasksSupported(happyAgent: AppHappyAgentEntry): boolean {
 
 /** Whether this Happy Agent makes and renames tasks: `HAPPY_AGENT_TASK_CREATE_VERSION` onwards. */
 function happyAgentTaskCreateSupported(happyAgent: AppHappyAgentEntry): boolean {
-    return happyAgentVersionAtLeast(happyAgent.version, HAPPY_AGENT_TASK_CREATE_VERSION);
+    // A new thread is a draft task, which only a server whose health says it
+    // makes them can hold; the workspace snapshot carries what its health said.
+    return (
+        happyAgentVersionAtLeast(happyAgent.version, HAPPY_AGENT_TASK_CREATE_VERSION) &&
+        happyAgent.session?.workspace?.get().taskDraftsSupported === true
+    );
 }
 
 /**
@@ -4315,16 +4342,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         happyAgentTaskCreateSupported(active)
             ? active
             : undefined;
-    // A bug is reported in a task of its own, with a draft of its own: the
-    // template becomes its unsent first message, naming what was on screen by
-    // its `happy://` link so the agent can read it, and the caret waits at the
-    // end of it. The ordinary new-task draft is not touched.
+    // A bug is reported in a draft task of its own: the template becomes its
+    // unsent first message, naming what was on screen by its `happy://` link
+    // so the agent can read it, and the caret waits at the end of it. An empty
+    // draft thread the reader already has is the one it is written into.
     const bugReportWorkspace = active?.session?.workspace;
     const bugReportTaskTarget =
-        active &&
-        bugReportWorkspace &&
-        props.onBugReportCreateOpen &&
-        happyAgentTaskCreateSupported(active)
+        active && bugReportWorkspace && happyAgentTaskCreateSupported(active)
             ? active
             : undefined;
     /* The sidebar's Report bug, and a message that failed to display, open the
@@ -4345,14 +4369,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ...(bugReportStartedFrom === undefined ? {} : { startedFrom: bugReportStartedFrom }),
             ...(invalidMessage === undefined ? {} : { invalidMessage }),
         });
-        bugReportWorkspace.bugReportCreateOpen();
-        // A bug report already being written is come back to as it was;
-        // only a fresh one is given the template.
-        const written = bugReportWorkspace.get().taskCreate?.composer.get().text ?? "";
-        if (written.trim() === "") bugReportWorkspace.taskCreateMessageUpdate(draft);
-        props.onBugReportCreateOpen?.(bugReportTaskTarget.id);
-        const focused = bugReportWorkspace.get().taskCreate?.composer.get().text;
-        composerTypingFocusAtEnd(focused ?? draft);
+        bugReportWorkspace.taskDraftOpen(draft);
+        composerTypingFocusAtEnd(draft);
     };
     const invalidMessageReport =
         bugReportTaskTarget === undefined
@@ -4523,7 +4541,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             {...(sidebarSearchRow ? { searchRow: sidebarSearchRow } : {})}
             {...(sidebarTaskCreateHappyAgent
                 ? {
-                      composeActive: props.taskCreateOpen === true,
                       composeLabel: "New thread",
                       composeShortcut: APP_SHORTCUTS.taskCreate,
                       onCompose: () => {
@@ -4935,10 +4952,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 if (happyAgent.status !== "connected") return;
                 const workspace = happyAgent.session?.workspace;
                 // The control on a task leaves it — the reader's own list
-                // loses the row, and the task carries on for everyone else.
+                // loses the row, and the task carries on for everyone else. A
+                // draft has nobody else, so its control discards it instead.
                 const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
                 if (task && workspace) {
-                    void workspace.taskLeave(task.id).catch(() => undefined);
+                    void (
+                        task.draft === true
+                            ? workspace.taskArchive(task.id)
+                            : workspace.taskLeave(task.id)
+                    ).catch(() => undefined);
                     return;
                 }
                 const owner = rowOwnerFind(happyAgent.projects, row.id);
@@ -5268,24 +5290,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <CreationTabbedPane label="New bot">
                     <HappyAgentCreateBotSurface
-                        happyAgentOnline={activeHappyAgentOnline}
-                        providerUsage={active.session.providerUsage}
-                        cloudUsage={active.session.cloudUsage?.()}
-                        workspace={active.session.workspace}
-                        {...(activeAvailability?.refusal === undefined
-                            ? {}
-                            : { unavailable: activeAvailability.refusal })}
-                    />
-                </CreationTabbedPane>
-            );
-
-        // A task is made on the addressed machine, as a bot is. A bug report is
-        // a task with its own draft, on the same surface.
-        if ((props.taskCreateOpen || props.bugReportCreateOpen) && active?.session?.workspace)
-            return (
-                <CreationTabbedPane label={props.bugReportCreateOpen ? "Bug report" : "New thread"}>
-                    <HappyAgentCreateTaskSurface
-                        purpose={props.bugReportCreateOpen ? "bugReport" : "task"}
                         happyAgentOnline={activeHappyAgentOnline}
                         providerUsage={active.session.providerUsage}
                         cloudUsage={active.session.cloudUsage?.()}
@@ -5797,8 +5801,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                         props.artifactsOpen,
                                         props.pipelinesOpen,
                                         props.botCreateOpen,
-                                        props.taskCreateOpen,
-                                        props.bugReportCreateOpen,
                                         props.blueprintOpen,
                                     ].join("\u0000")}
                                 >
@@ -12595,123 +12597,6 @@ function HappyAgentCreateBotSurface(props: {
                             void store.botCreateSubmit().catch(() => undefined);
                     }}
                     submitting={botCreate.submitting}
-                    {...(props.unavailable === undefined
-                        ? {}
-                        : { submitDisabledReason: props.unavailable })}
-                />
-            }
-            entries={NO_ENTRIES}
-        />
-    );
-}
-
-/**
- * Where a task is made: the conversation it is about to become, with what a
- * task is in the body and the task's own composer under it. Sending is the one
- * way the task is made: it makes the task and says the first thing to it, and
- * the host names the task from that message. The composer is the draft's own,
- * for the reason the bot surface gives.
- */
-function HappyAgentCreateTaskSurface(props: {
-    /** Which draft the route addresses; the other purpose's is never shown here. */
-    purpose: HappyAgentTaskCreatePurpose;
-    happyAgentOnline: () => boolean;
-    providerUsage?: HappyAgentProviderUsageStore;
-    /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
-    cloudUsage?: HappyAgentCloudUsageStore | undefined;
-    unavailable?: string;
-    workspace: HappyAgentWorkspaceStore;
-}) {
-    const snapshot = useSyncExternalStore(
-        reactFrameSubscribe(props.workspace),
-        props.workspace.get,
-        props.workspace.get,
-    );
-    const taskCreate = snapshot.taskCreate;
-    const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
-    if (!taskCreate || taskCreate.purpose !== props.purpose) return null;
-    const store = props.workspace;
-    const menus = taskCreate.menus;
-    return (
-        <ConversationView
-            agentAuthor={agentAuthor}
-            dock={
-                <HappyAgentComposerDock
-                    composer={taskCreate.composer}
-                    composerFocusOnType
-                    composerFocusKey={taskCreate.composer.get().scopeId}
-                    composerControls={
-                        menus ? (
-                            <ComposerModelControl
-                                {...happyAgentComposerModelControlProps(menus, {
-                                    usageWatch: modelUsageWatch,
-                                    ...chiefOfStaffNameProps(snapshot.list.bots),
-                                    onChiefOfStaffAsk: (request) =>
-                                        store.chiefOfStaffDraftAppend(request),
-                                    onEffortChange: (effort?: HappyAgentThinkingLevel) =>
-                                        store.taskCreateEffortUpdate(effort),
-                                    onModelChange: (selection: HappyAgentModelSelection) =>
-                                        store.taskCreateModelUpdate(selection),
-                                })}
-                            />
-                        ) : undefined
-                    }
-                    composerFooterControl={
-                        <ComposerFooterBar
-                            leading={
-                                menus ? (
-                                    <HappyAgentSessionControls
-                                        fields={["permission", "tier"]}
-                                        menuPlacement="above"
-                                        variant="ghost"
-                                        menus={menus}
-                                        onEffortChange={(effort?: HappyAgentThinkingLevel) =>
-                                            store.taskCreateEffortUpdate(effort)
-                                        }
-                                        onModelChange={(selection: HappyAgentModelSelection) =>
-                                            store.taskCreateModelUpdate(selection)
-                                        }
-                                        onPermissionModeChange={(mode: HappyAgentPermissionMode) =>
-                                            store.taskCreatePermissionModeUpdate(mode)
-                                        }
-                                        onServiceTierChange={(tier?: HappyAgentServiceTier) =>
-                                            store.taskCreateServiceTierUpdate(tier)
-                                        }
-                                    />
-                                ) : undefined
-                            }
-                            note="Sending creates the task"
-                        />
-                    }
-                    composerPlaceholder="What should it work on?"
-                    submitDisabled={props.unavailable !== undefined}
-                    // The Happy Agent's global skills, which the first message
-                    // may run before the task's own agent exists.
-                    onCommandInvoke={
-                        props.unavailable === undefined
-                            ? (commandId) => {
-                                  if (props.happyAgentOnline())
-                                      store.taskCreateCommandInvoke(commandId);
-                              }
-                            : undefined
-                    }
-                    onComposerAttachmentRemove={(attachmentId) =>
-                        store.taskCreateAttachmentRemove(attachmentId)
-                    }
-                    onComposerAttachmentsSelect={(files, origin) =>
-                        store.taskCreateAttachmentsAdd(files, origin)
-                    }
-                    onComposerFocusChange={(focused) => store.taskCreateMessageFocusUpdate(focused)}
-                    onComposerSend={() => {
-                        if (props.happyAgentOnline()) store.taskCreateMessageSend();
-                    }}
-                    onComposerValueChange={(value) => store.taskCreateMessageUpdate(value)}
-                />
-            }
-            emptyContent={
-                <HappyAgentCreateTaskPage
-                    purpose={taskCreate.purpose}
-                    {...(taskCreate.error === undefined ? {} : { error: taskCreate.error })}
                     {...(props.unavailable === undefined
                         ? {}
                         : { submitDisabledReason: props.unavailable })}
