@@ -273,7 +273,16 @@
     display: flex;
     align-items: center;
     height: var(--happy-task-layout-band);
-    padding: 0 var(--happy-task-layout-toggle-inset);
+    /* Open, it spans exactly the lane the strip keeps clear, so it never
+       stands over a tab, and only the control itself takes the pointer. */
+    padding: 0
+        calc(var(--happy-task-layout-toggle-lane) - var(--happy-task-layout-toggle-inset) - 28px) 0
+        var(--happy-task-layout-toggle-inset);
+    pointer-events: none;
+}
+
+.happy-task-layout__toggle > * {
+    pointer-events: auto;
 }
 
 /* Folded, or with no side pane at all, the control stands at the layout's
@@ -281,6 +290,25 @@
 .happy-task-layout__toggle[data-shut] {
     right: var(--happy-desktop-app-shell-caption-inset, 0px);
     left: auto;
+    padding: 0 var(--happy-task-layout-toggle-inset);
+}
+
+/*
+ * Panes beside each other are narrow, so a pane's strip gives way before it
+ * scrolls: its tabs shrink from their titles' widths together, each title
+ * fading out within its tab, down to a minimum that still shows the icon and
+ * the start of the title. Only tabs that cannot fit at that minimum scroll.
+ */
+.happy-task-layout__pane-content
+    .happy-tabbed-pane[data-tab-sizing="content"]
+    :is(.happy-tabbed-pane__strip, .happy-tabbed-pane__tabs) {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.happy-task-layout__pane-content .happy-tabbed-pane[data-tab-sizing="content"] .happy-tabs__tab {
+    flex: 0 1 auto;
+    min-width: 64px;
 }
 
 .happy-task-layout {
