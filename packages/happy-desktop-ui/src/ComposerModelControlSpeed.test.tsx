@@ -153,6 +153,9 @@ it("names each harness's speeds and says when a switch loses Fast", async () => 
         ui("composer-model-control-account-label"),
     );
     await userEvent.click(headers[0]!);
+    expect(view.$(ui("composer-model-control-accounts-heading")).element.textContent).toBe(
+        "Harness for Codex",
+    );
     expect(
         Array.from(
             view.container.querySelectorAll<HTMLElement>(ui("composer-model-control-account")),
@@ -239,3 +242,39 @@ it("projects the catalog's speeds, calling the default route Standard", () => {
     expect(settings.selection?.speed).toBeUndefined();
     expect(settings.onSpeedSelect).toBeUndefined();
 });
+
+it("names the model, not the harness, when a model on the same harness lacks Fast", async () => {
+    const luna: ComposerModelChoice = {
+        id: "luna",
+        label: "GPT-6.2 Luna",
+        efforts: EFFORTS,
+        speeds: STANDARD,
+    };
+    const services: readonly ComposerModelService[] = [
+        {
+            id: "codex",
+            label: "Codex",
+            account: "happy_openai",
+            accounts: [{ id: "happy_openai", label: "Happy Agent · OpenAI", models: [SOL, luna] }],
+        },
+    ];
+    const view = render(() => (
+        <div style={{ display: "flex", justifyContent: "flex-end", width: 1100, paddingTop: 420 }}>
+            <ComposerModelControl
+                onSpeedSelect={() => undefined}
+                selection={SOL_FAST}
+                services={services}
+            />
+        </div>
+    ));
+    await view.ready();
+    await userEvent.click(view.$(ui("composer-model-control-trigger")).element);
+    await userEvent.click(view.$(ui("composer-model-control-model-setting")).element);
+    const row = Array.from(
+        view.container.querySelectorAll<HTMLElement>(ui("composer-model-control-row")),
+    ).find((candidate) => candidate.textContent === "GPT-6.2 Luna");
+    await userEvent.click(row!);
+    expect(view.$(ui("composer-model-control-speed-notice")).element.textContent).toBe(
+        "Fast isn't offered on GPT-6.2 Luna. Using Standard.",
+    );
+}, 60000);

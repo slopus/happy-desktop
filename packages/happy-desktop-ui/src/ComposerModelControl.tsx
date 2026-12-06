@@ -960,12 +960,12 @@ function failureMessage(error: unknown, fallback: string) {
 }
 
 /**
- * The account panel's header, sized like a service's: "All accounts", and the
- * one button on it, which re-checks every account now. The line itself is not
- * a target. The arrows turn while the request is on its way or any account is
- * being read.
+ * The account panel's header, sized like a service's: which service's harness
+ * is chosen here, such as "Harness for Codex", and the one button on it, which
+ * re-checks every account now. The line itself is not a target. The arrows
+ * turn while the request is on its way or any account is being read.
  */
-function AccountsRecheck(props: { reading: boolean; onRecheck(): Promise<void> }) {
+function AccountsRecheck(props: { label: string; reading: boolean; onRecheck(): Promise<void> }) {
     const [request, setRequest] = useState<{ pending: boolean; error?: string }>({
         pending: false,
     });
@@ -976,7 +976,7 @@ function AccountsRecheck(props: { reading: boolean; onRecheck(): Promise<void> }
                 className="happy-composer-model-control__service-header happy-composer-model-control__recheck"
                 data-happy-desktop-ui="composer-model-control-accounts-recheck"
             >
-                <span className="happy-composer-model-control__service-name">All accounts</span>
+                <span className="happy-composer-model-control__service-name">{props.label}</span>
                 <Button
                     aria-busy={busy}
                     aria-label="Re-check all accounts"
@@ -1285,9 +1285,12 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
      * Returns whether it did.
      */
     const speedDropNotice = (model: ComposerModelChoice, account: ComposerModelAccount) => {
+        setSpeedNotice(null);
         if (selection?.speed === undefined || speedCurrent === undefined) return false;
         if (model.speeds?.some((speed) => speed.id === selection.speed)) return false;
-        setSpeedNotice(`${speedCurrent.label} isn't offered on ${account.label}. Using Standard.`);
+        // On the same harness only the model changed, so the model is what lacks it.
+        const route = account.id === selection.account ? model.label : account.label;
+        setSpeedNotice(`${speedCurrent.label} isn't offered on ${route}. Using Standard.`);
         return true;
     };
     /** A row of the menu toggles its own list; the menu itself stays open. */
@@ -1327,7 +1330,8 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 effort: row.model.efforts[effortIndex(row)]?.id,
             });
         if (dropped) {
-            // The menu stays open on its own rows so the notice is read.
+            // A deliberate exception to closing on a model pick: the menu stays
+            // open on its own rows so the notice that the speed fell back is read.
             setAccounts(null);
             setPanel("main");
         } else close();
@@ -1504,7 +1508,22 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 role="menu"
             >
                 <div className="happy-composer-model-control__account-list">
-                    {recheck ? <AccountsRecheck onRecheck={recheck} reading={reading} /> : null}
+                    {recheck ? (
+                        <AccountsRecheck
+                            label={`Harness for ${service.label}`}
+                            onRecheck={recheck}
+                            reading={reading}
+                        />
+                    ) : (
+                        <div
+                            className="happy-composer-model-control__service-header"
+                            data-happy-desktop-ui="composer-model-control-accounts-heading"
+                        >
+                            <span className="happy-composer-model-control__service-name">
+                                Harness for {service.label}
+                            </span>
+                        </div>
+                    )}
                     {service.accounts.map((account) => {
                         const current = account.id === accountOf(service);
                         // The speeds of the model a switch to this account lands on.

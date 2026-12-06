@@ -171,10 +171,12 @@ it("nests a pool's accounts under it with their state, and never picks one from 
     const panel = view.$('[data-happy-desktop-ui="composer-model-control-accounts"]').element;
     const list = panel.querySelector(".happy-composer-model-control__account-list")!;
 
-    // Pool, its two accounts in a group right under it, then the Current CLI as its own choice.
+    // The harness heading, the pool, its two accounts in a group right under it,
+    // then the Current CLI as its own choice.
     expect(
         Array.from(list.children).map((child) => child.getAttribute("data-happy-desktop-ui") ?? ""),
     ).toEqual([
+        "composer-model-control-accounts-heading",
         "composer-model-control-account",
         "composer-model-control-members",
         "composer-model-control-account",

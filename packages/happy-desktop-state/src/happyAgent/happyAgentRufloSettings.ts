@@ -42,7 +42,7 @@ export interface HappyAgentRufloSettingsStore {
     [Symbol.dispose](): void;
 }
 
-/** The user setting the iPhone and the desktop both read; absent or `null` is the default. */
+/** The person's Ruflo user setting, for every client that shows Ruflo; absent or `null` is the default. */
 export const HAPPY_AGENT_RUFLO_SETTING_KEY = "happy-desktop.ruflo";
 
 export const HAPPY_AGENT_RUFLO_SETTINGS_DEFAULT: HappyAgentRufloSettings = {

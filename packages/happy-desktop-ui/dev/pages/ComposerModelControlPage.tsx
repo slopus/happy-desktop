@@ -1111,7 +1111,7 @@ export function ComposerModelControlPage() {
             <Specimen
                 number="26c"
                 label="Re-checking"
-                detail="The same account while the daemon reads it: Updating… under the yellow line, and the arrows of All accounts turn, since an account is being read."
+                detail="The same account while the daemon reads it: Updating… under the yellow line, and the arrows on the harness header turn, since an account is being read."
                 stage="surface"
             >
                 <Open

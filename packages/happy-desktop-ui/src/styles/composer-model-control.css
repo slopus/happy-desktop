@@ -183,6 +183,11 @@
     cursor: default;
 }
 
+/* Not a choice, so pointing at it lights nothing. */
+.happy-composer-model-control__setting-static:hover {
+    background: transparent;
+}
+
 .happy-composer-model-control__setting-line {
     display: flex;
     align-items: center;
