@@ -192,6 +192,7 @@ function Pane(props: {
     return (
         <TabbedPane
             activeId={active.id}
+            barFloat={active.icon === "chat"}
             barHeld={!loneChat}
             barHidden={props.tabs.length <= 1}
             barOverlay
