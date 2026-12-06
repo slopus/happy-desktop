@@ -163,8 +163,11 @@ const unreachable = { message: "Happy Cloud isn't reachable right now." } as con
 /** What the shell says when creating a server failed without the service saying why. */
 const CREATE_FAILED = "The server couldn't be created.";
 
-/** How long typing pauses before a new server name is checked. */
-const AVAILABILITY_DELAY_MS = 300;
+/**
+ * How long typing pauses before a new server name is judged: its rules and
+ * whether it is free are said only once the person stops, not per keystroke.
+ */
+const AVAILABILITY_DELAY_MS = 800;
 
 /**
  * Connecting this window to Happy Cloud from the sidebar. The shell signs in
@@ -865,12 +868,18 @@ export function desktopCloudConnectStoreCreate(input: {
             if (view?.kind !== "create" || view.busy || view.waitlist?.joined) return;
             const name = raw.trim().toLowerCase();
             if (availabilityTimer) clearTimeout(availabilityTimer);
+            const valid = happyCloudServerNameValid(name);
             const availability: CloudConnectAvailability =
-                name === "" ? "idle" : happyCloudServerNameValid(name) ? "checking" : "invalid";
+                name !== "" && valid ? "checking" : "idle";
             set({ ...view, name, availability, error: undefined });
-            if (availability !== "checking") return;
+            if (name === "") return;
             const asked = generation;
             availabilityTimer = setTimeout(() => {
+                if (!current(asked) || view?.kind !== "create" || view.name !== name) return;
+                if (!valid) {
+                    set({ ...view, availability: "invalid" });
+                    return;
+                }
                 void cloud
                     .availability(name)
                     .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }))
