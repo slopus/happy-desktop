@@ -132,6 +132,8 @@ export interface BrowserStartTool {
     readonly id: string;
     readonly icon: IconName;
     readonly label: string;
+    /** Takes the reader to the address field, to name the page to open, instead of reporting it. */
+    readonly address?: true;
     onSelect(): void;
 }
 
@@ -222,6 +224,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
     // Keep the guest's mount source stable. Main-frame navigation is imperative;
     // rewriting `src` after every redirect would restart the page.
     const [source] = useState(props.initialUrl);
+    const [addressAsked, setAddressAsked] = useState(0);
     // A tab opened on nothing has nothing to read, so the address is the one
     // thing on it worth typing into, and it takes the caret as the tab opens —
     // the way a browser's new tab hands its omnibox to the reader.
@@ -362,7 +365,10 @@ export function BrowserPanel(props: BrowserPanelProps) {
                 </Button>
                 <TextField
                     aria-label="Address and search"
-                    autoFocus={blank}
+                    // Asked for from the start page, the field is drawn anew
+                    // to take the focus, holding what was typed.
+                    autoFocus={blank || addressAsked > 0}
+                    key={addressAsked}
                     className="happy-browser-panel__address"
                     fullWidth
                     leadingIcon={view.address.startsWith("https://") ? "lock" : "globe"}
@@ -481,6 +487,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
                 ) : null}
                 {props.start && view.fresh && !view.failure && !props.closed ? (
                     <BrowserStart
+                        onAddressAsk={() => setAddressAsked(addressAsked + 1)}
                         onPageOpen={load}
                         recent={props.start.recent}
                         tools={props.start.tools}
@@ -523,6 +530,7 @@ function BrowserStart(props: {
     tools: readonly BrowserStartTool[];
     recent: readonly BrowserStartPage[];
     onPageOpen: (url: string) => void;
+    onAddressAsk: () => void;
 }) {
     return (
         <nav className="happy-browser-panel__start" data-happy-desktop-ui="browser-start">
@@ -531,7 +539,7 @@ function BrowserStart(props: {
                     <button
                         className="happy-browser-panel__start-row"
                         key={tool.id}
-                        onClick={tool.onSelect}
+                        onClick={tool.address ? props.onAddressAsk : tool.onSelect}
                         type="button"
                     >
                         <span className="happy-browser-panel__start-icon">
