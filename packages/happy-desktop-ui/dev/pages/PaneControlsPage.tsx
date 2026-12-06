@@ -9,16 +9,25 @@ export const componentNumber = "C-378";
 
 const noop = () => undefined;
 
+/* More, then close: close stands at the pane's very edge. */
 const SIDE: readonly PaneControl[] = [
+    {
+        id: "more",
+        icon: "more",
+        label: "More",
+        menu: [{ kind: "item", id: "move", icon: "panel-collapse", label: "Move to main" }],
+    },
     { id: "close", icon: "close", label: "Close" },
-    { id: "move", icon: "panel-collapse", label: "Move to main" },
-    { id: "more", icon: "more", label: "More" },
 ];
 
 const MAIN: readonly PaneControl[] = [
+    {
+        id: "more",
+        icon: "more",
+        label: "More",
+        menu: [{ kind: "item", id: "move", icon: "panel-expand", label: "Move to the side" }],
+    },
     { id: "close", icon: "close", label: "Close" },
-    { id: "move", icon: "panel-expand", label: "Move to the side" },
-    { id: "more", icon: "more", label: "More" },
 ];
 
 const PLAN: TabItem = { id: "plan", label: "Launch plan", icon: "doc" };
@@ -57,7 +66,7 @@ export function PaneControlsPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="The few small controls a pane keeps when it has no header: close, move to the other pane, more. A bare row of ghost buttons, in one place whether the pane shows one document or a strip."
+            summary="The few small controls a pane keeps when it has no header: more, then close at the very edge; moving to the other pane is in the menu. A bare row of ghost buttons, in one place whether the pane shows one document or a strip."
             title="Pane controls"
         >
             <div className="specimen-grid">

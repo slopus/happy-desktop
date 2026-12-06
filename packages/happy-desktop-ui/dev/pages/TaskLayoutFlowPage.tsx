@@ -16,7 +16,7 @@ import {
     type TaskLayoutDropTarget,
     type TaskLayoutSplitSize,
 } from "../../src/TaskLayout";
-import type { TransferZoneState } from "../../src/tabTransfer";
+import type { TabTransferTarget, TransferZoneState } from "../../src/tabTransfer";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import { useDocumentAlone } from "./documentFixtures";
 import {
@@ -48,21 +48,38 @@ const FUNNEL: TabItem = { id: "funnel", label: "Signup funnel", icon: "code" };
 type PaneName = "main" | "side";
 
 /**
- * A pane's own controls. They act on the tab the pane shows: close it, send
- * it to the other pane, or open its menu.
+ * A pane's own controls, acting on the tab the pane shows: its menu, then
+ * close at the pane's very edge. Sending the tab to the other pane is in the
+ * menu.
  */
 function controlsOf(pane: PaneName, split: boolean): readonly PaneControl[] {
     return [
+        {
+            id: "more",
+            icon: "more",
+            label: "More",
+            menu: [
+                pane === "main"
+                    ? {
+                          kind: "item",
+                          id: "move",
+                          icon: "panel-expand",
+                          label: split ? "Move to the side" : "Open to the side",
+                      }
+                    : { kind: "item", id: "move", icon: "panel-collapse", label: "Move to main" },
+            ],
+        },
         { id: "close", icon: "close", label: "Close" },
-        ...(split
-            ? [
-                  pane === "main"
-                      ? { id: "move", icon: "panel-expand" as const, label: "Move to the side" }
-                      : { id: "move", icon: "panel-collapse" as const, label: "Move to main" },
-              ]
-            : [{ id: "move", icon: "panel-expand" as const, label: "Open to the side" }]),
-        { id: "more", icon: "more", label: "More" },
     ];
+}
+
+/** How a pane's tabs can leave it: the other pane's strip and region. */
+interface PaneMoves {
+    readonly targets: readonly TabTransferTarget[];
+    readonly stripZone: string;
+    readonly onTransfer: (tabId: string, zone: string, index?: number) => void;
+    readonly onMove: (tabId: string) => void;
+    readonly onClose: (tabId: string) => void;
 }
 
 /** The task's chat, or its subtask's, as a pane's content. */
@@ -167,6 +184,7 @@ function Pane(props: {
     readonly active?: string;
     readonly dropState?: TransferZoneState;
     readonly dropIndex?: number;
+    readonly moves?: PaneMoves;
 }) {
     const [selected, setSelected] = useState(props.active);
     const active = props.tabs.find((tab) => tab.id === selected) ?? props.tabs[0]!;
@@ -179,21 +197,30 @@ function Pane(props: {
             barOverlay
             closeLabel="Close tab"
             closePresentation="overlay"
+            barGrab
             dropIndex={props.dropIndex}
             dropState={props.dropState}
-            onClose={noop}
+            onClose={props.moves?.onClose ?? noop}
             onReorder={noop}
             onSelect={setSelected}
+            onTransfer={props.moves?.onTransfer}
+            stripZone={props.moves?.stripZone}
             overflowFade
             size="medium"
             tabSizing="content"
             tabs={[...props.tabs]}
+            transferTargets={props.moves?.targets}
             trailing={
                 loneChat ? undefined : (
                     <PaneControls
                         controls={controlsOf(props.pane, props.split)}
                         label={`${active.label} pane`}
-                        onControl={noop}
+                        onControl={(id) => {
+                            if (id === "close") props.moves?.onClose(active.id);
+                        }}
+                        onMenuSelect={(_control, item) => {
+                            if (item === "move") props.moves?.onMove(active.id);
+                        }}
                     />
                 )
             }
@@ -238,7 +265,25 @@ function Window(props: { readonly children: ReactNode }) {
     );
 }
 
-/** A split whose divider can be dragged, keeping the size it was let go at. */
+/** Moves `tabId` from one list to `index` in another, or to its end. */
+function tabsMove(
+    from: readonly TabItem[],
+    to: readonly TabItem[],
+    tabId: string,
+    index = to.length,
+): readonly [readonly TabItem[], readonly TabItem[]] {
+    const tab = from.find((candidate) => candidate.id === tabId);
+    if (!tab) return [from, to];
+    const next = [...to];
+    next.splice(Math.min(index, next.length), 0, tab);
+    return [from.filter((candidate) => candidate.id !== tabId), next];
+}
+
+/**
+ * A live split: the divider can be dragged and keeps the size it was let go
+ * at, the side pane folds away, and a tab can be carried to the other pane by
+ * its strip, by the band of a pane with one tab, or by the pane's menu.
+ */
 function Split(props: {
     readonly scope: string;
     readonly main: readonly TabItem[];
@@ -247,32 +292,85 @@ function Split(props: {
     readonly sideActive?: string;
     readonly size?: TaskLayoutSplitSize;
     readonly dividerPreview?: TaskLayoutSplitSize;
+    readonly sideCollapsed?: boolean;
 }) {
-    const [size, setSize] = useState<TaskLayoutSplitSize>(
-        props.size ?? { kind: "snap", ratio: "3:1" },
-    );
+    const [size, setSize] = useState<TaskLayoutSplitSize | null>(props.size ?? null);
+    const [collapsed, setCollapsed] = useState(props.sideCollapsed === true);
+    const [panes, setPanes] = useState({ main: props.main, side: props.side });
+    const zones = {
+        mainStrip: `${props.scope}-main-strip`,
+        sideStrip: `${props.scope}-side-strip`,
+        main: `${props.scope}-main`,
+        side: `${props.scope}-side`,
+    };
+    const move = (from: PaneName, tabId: string, index?: number) => {
+        const to: PaneName = from === "main" ? "side" : "main";
+        const [left, arrived] = tabsMove(panes[from], panes[to], tabId, index);
+        setPanes(from === "main" ? { main: left, side: arrived } : { main: arrived, side: left });
+    };
+    const close = (from: PaneName, tabId: string) =>
+        setPanes({ ...panes, [from]: panes[from].filter((tab) => tab.id !== tabId) });
+    const movesOf = (pane: PaneName): PaneMoves => {
+        const other = pane === "main" ? "side" : "main";
+        return {
+            onClose: (tabId) => close(pane, tabId),
+            onMove: (tabId) => move(pane, tabId),
+            onTransfer: (tabId, zone, index) => {
+                if (zone === zones[`${other}Strip`] || zone === zones[other])
+                    move(pane, tabId, index);
+            },
+            stripZone: zones[`${pane}Strip`],
+            targets: [
+                {
+                    label: other === "main" ? "main" : "the side pane",
+                    side: other === "main" ? "leading" : "trailing",
+                    zone: zones[other],
+                },
+                {
+                    label: other === "main" ? "main" : "the side pane",
+                    pointerOnly: true,
+                    side: other === "main" ? "leading" : "trailing",
+                    zone: zones[`${other}Strip`],
+                },
+            ],
+        };
+    };
+    // A pane emptied by a move leaves the split: the other pane is all of it.
+    const only = panes.side.length === 0 ? panes.main : panes.main.length === 0 ? panes.side : null;
+    if (only)
+        return (
+            <TaskLayout main={<Pane pane="main" scope={props.scope} split={false} tabs={only} />} />
+        );
     return (
         <TaskLayout
             dividerPreview={props.dividerPreview}
+            dropTargets={{
+                main: { id: zones.main, label: "Move to main", icon: "panel-collapse" },
+                side: { id: zones.side, label: "Move to the side" },
+            }}
             main={
                 <Pane
                     active={props.mainActive}
+                    moves={movesOf("main")}
                     pane="main"
                     scope={props.scope}
                     split
-                    tabs={props.main}
+                    tabs={panes.main}
                 />
             }
+            onSideCollapsedChange={setCollapsed}
             onSizeChange={setSize}
             side={
                 <Pane
                     active={props.sideActive}
+                    moves={movesOf("side")}
                     pane="side"
                     scope={props.scope}
                     split
-                    tabs={props.side}
+                    tabs={panes.side}
                 />
             }
+            sideCollapsed={collapsed}
             size={size}
         />
     );
@@ -350,7 +448,7 @@ function Overlay(props: { readonly scope: string; readonly expanded: boolean }) 
     );
 }
 
-const DROP_SIDE: TaskLayoutDropTarget = { id: "task-side", label: "Open to the side" };
+const DROP_SPLIT: TaskLayoutDropTarget = { id: "task-split", label: "Open to the side" };
 const DROP_FLOAT: TaskLayoutDropTarget = { id: "task-floating", label: "Float the chat here" };
 
 /**
@@ -359,7 +457,7 @@ const DROP_FLOAT: TaskLayoutDropTarget = { id: "task-floating", label: "Float th
  */
 function Dragging(props: {
     readonly scope: string;
-    readonly over: "strip" | "side" | "floating";
+    readonly over: "strip" | "split" | "floating";
     readonly x: number;
     readonly y: number;
 }) {
@@ -369,7 +467,7 @@ function Dragging(props: {
         <>
             <TaskLayout
                 dropTargets={{
-                    side: { ...DROP_SIDE, state: state("side") },
+                    split: { ...DROP_SPLIT, state: state("split") },
                     floating: { ...DROP_FLOAT, state: state("floating") },
                 }}
                 main={
@@ -404,8 +502,8 @@ const SCREENS: readonly Screen[] = [
     },
     {
         id: "b-split-chat-document",
-        label: "B · Split 3:1, chat and a document",
-        detail: 'layout: { kind: "split", size: { kind: "snap", ratio: "3:1" } }. Main is a bare chat. The side pane has one document, so it shows only its controls at the top edge.',
+        label: "B · Split, chat and a document",
+        detail: 'layout: { kind: "split", size: null, sideCollapsed: false }: nobody has sized it, so it is 2:1. Main is a bare chat. The side pane has one document, so it shows its show and hide control at its leading top corner and its menu and close at the trailing one. A drag from anywhere in that band carries the document.',
         content: (scope) => <Split main={[CHAT]} scope={scope} side={[PLAN]} />,
     },
     {
@@ -422,48 +520,48 @@ const SCREENS: readonly Screen[] = [
     },
     {
         id: "d-split-document-chat",
-        label: "D · Split 3:1, a document and the chat",
-        detail: 'layout: { kind: "split", size: { kind: "snap", ratio: "3:1" } }. The document is main, with its controls; the chat is the side pane, bare.',
+        label: "D · Split, a document and the chat",
+        detail: 'layout: { kind: "split", size: null }. The document is main, with its menu and close; the chat is the side pane, bare but for its hide control.',
         content: (scope) => <Split main={[PLAN]} scope={scope} side={[CHAT]} />,
     },
     {
         id: "e-side-tabs",
         label: "E · Side pane with several tabs",
-        detail: 'layout: { kind: "split", size: { kind: "snap", ratio: "1:1" } }. The side pane holds a document, a browser page, and an HTML artifact, so it has a strip. Main is still a bare chat.',
+        detail: 'layout: { kind: "split", size: { kind: "ratio", main: 1, side: 1 } }. The side pane holds a document, a browser page, and an HTML artifact, so it has a strip. Main is still a bare chat.',
         content: (scope) => (
             <Split
                 main={[CHAT]}
                 scope={scope}
                 side={[PLAN, PRICING, FUNNEL]}
                 sideActive={PRICING.id}
-                size={{ kind: "snap", ratio: "1:1" }}
+                size={{ kind: "ratio", main: 1, side: 1 }}
             />
         ),
     },
     {
         id: "f-both-tabs",
         label: "F · Both panes with several tabs",
-        detail: 'layout: { kind: "split", size: { kind: "snap", ratio: "2:1" } }. Main holds two chats and an HTML artifact; the side pane a document and a browser page.',
+        detail: 'layout: { kind: "split", size: { kind: "ratio", main: 2, side: 1 } }. Main holds two chats and an HTML artifact; the side pane a document and a browser page.',
         content: (scope) => (
             <Split
                 main={[CHAT, PRICING_CHAT, FUNNEL]}
                 scope={scope}
                 side={[PLAN, PRICING]}
-                size={{ kind: "snap", ratio: "2:1" }}
+                size={{ kind: "ratio", main: 2, side: 1 }}
             />
         ),
     },
     {
         id: "g1-drag-strip",
         label: "G1 · Drag over the strip",
-        detail: 'layout: { kind: "single" }, a chat carried out of the sidebar. Over the strip: it would be inserted after "Launch plan". The side and floating targets stay marked.',
+        detail: 'layout: { kind: "single" }, a chat carried out of the sidebar. Over the strip: it would be inserted after "Launch plan". The split and floating targets stay marked.',
         content: (scope) => <Dragging over="strip" scope={scope} x={520} y={44} />,
     },
     {
         id: "g2-drag-side",
         label: "G2 · Drag over the right edge",
         detail: 'layout: { kind: "single" }, the same drag over main\'s right edge: dropping here makes the split, with the chat as the side pane.',
-        content: (scope) => <Dragging over="side" scope={scope} x={1300} y={420} />,
+        content: (scope) => <Dragging over="split" scope={scope} x={1300} y={420} />,
     },
     {
         id: "g3-drag-floating",
@@ -474,10 +572,10 @@ const SCREENS: readonly Screen[] = [
     {
         id: "h1-divider-snapped",
         label: "H1 · Divider held on a snap point",
-        detail: "The divider held within 12px of 2:1. The five snap points are marked along the top edge and the divider says what it would settle on.",
+        detail: 'The divider held within 12px of 2:1. The three snap points, 1:2, 1:1 and 2:1, are marked along the top edge and the divider says what it would settle on: { kind: "ratio", main: 2, side: 1 }.',
         content: (scope) => (
             <Split
-                dividerPreview={{ kind: "snap", ratio: "2:1" }}
+                dividerPreview={{ kind: "ratio", main: 2, side: 1 }}
                 main={[CHAT]}
                 scope={scope}
                 side={[PLAN]}
@@ -487,15 +585,21 @@ const SCREENS: readonly Screen[] = [
     {
         id: "h2-divider-free",
         label: "H2 · Divider held between snap points",
-        detail: 'The divider held between 2:1 and 3:1. Let go here, the side pane keeps its pixel width: { kind: "fixed", pane: "side", px: 336 }.',
+        detail: 'The divider held past 2:1. Let go here, the side pane keeps its pixel width and main follows the window: { kind: "fixed", side: 336 }.',
         content: (scope) => (
             <Split
-                dividerPreview={{ kind: "fixed", pane: "side", px: 336 }}
+                dividerPreview={{ kind: "fixed", side: 336 }}
                 main={[CHAT]}
                 scope={scope}
                 side={[PLAN]}
             />
         ),
+    },
+    {
+        id: "h3-side-folded",
+        label: "H3 · Side pane folded away",
+        detail: 'layout: { kind: "split", sideCollapsed: true }. Main takes the whole width; the side pane stays mounted out of sight, and its show control stands at the far right of the window.',
+        content: (scope) => <Split main={[CHAT]} scope={scope} side={[PLAN]} sideCollapsed />,
     },
     {
         id: "i1-one-tab",
@@ -513,7 +617,7 @@ const SCREENS: readonly Screen[] = [
     },
 ];
 
-const I_SIZE: TaskLayoutSplitSize = { kind: "snap", ratio: "1:1" };
+const I_SIZE: TaskLayoutSplitSize = { kind: "ratio", main: 1, side: 1 };
 
 /**
  * A task's layout in the window it is used in: the regular chat, the chat
