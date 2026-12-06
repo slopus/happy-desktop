@@ -637,7 +637,14 @@ export {
     type TaskLayoutProps,
     type TaskLayoutSplitSize,
 } from "./TaskLayout";
-export { PaneControls, type PaneControl, type PaneControlsProps } from "./PaneControls";
+export {
+    PaneControls,
+    PaneHeader,
+    type PaneControl,
+    type PaneControlsProps,
+    type PaneHeaderChrome,
+    type PaneHeaderProps,
+} from "./PaneControls";
 export { FloatingChat, type FloatingChatProps } from "./FloatingChat";
 export {
     DeferredPane,
