@@ -223,3 +223,40 @@ describe("Chief of Staff account requests", () => {
         expect(text).not.toContain("multiple accounts");
     });
 });
+
+describe("each route's speeds in the pickers", () => {
+    it("names every account's speeds on its own model row, none on a switched-off one", () => {
+        const catalog = catalogWith((base) => ({
+            fast: {
+                ...base,
+                type: "codex",
+                models: [
+                    {
+                        enabled: true,
+                        id: "test-model",
+                        serviceTiers: ["priority"],
+                        serviceTierOptions: [
+                            { id: null, label: "Regular" },
+                            { id: "priority", label: "Fast" },
+                        ],
+                    },
+                ],
+            },
+            regular: { ...base, type: "codex" },
+            off: { ...base, type: "codex", enabled: false },
+        }));
+        const menus = happyAgentMenusDerive(catalog, selectionOn("fast"));
+        const speeds = (providerId: string) =>
+            menus.modelOptions.find((option) => option.providerId === providerId)
+                ?.serviceTierOptions;
+        expect(speeds("fast")).toEqual([
+            { id: null, label: "Regular" },
+            { id: "priority", label: "Fast" },
+        ]);
+        expect(speeds("regular")).toEqual([{ id: null, label: "Regular" }]);
+        expect(happyAgentMenusDerive(catalog, selectionOn("off")).currentOption).toMatchObject({
+            providerId: "off",
+            serviceTierOptions: [],
+        });
+    });
+});

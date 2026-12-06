@@ -12,6 +12,7 @@ import {
     type HappyAgentProviderUsageSnapshot,
     type HappyAgentProviderUsageStore,
     type HappyAgentProviderUsageWindow,
+    type HappyAgentServiceTier,
     type HappyAgentSessionId,
     type HappyAgentThinkingLevel,
 } from "happy-desktop-state";
@@ -24,6 +25,7 @@ import type {
     ComposerModelControlProps,
     ComposerModelService,
     ComposerModelServicePool,
+    ComposerModelSpeed,
     ComposerModelUsage,
     ComposerModelUsageWatch,
     ComposerModelUsageWindow,
@@ -31,13 +33,25 @@ import type {
 import { localDayTime } from "./localTime";
 import { happyAgentCloudPoolDetail } from "./pages/settings/HappyAgentCloudAccounts";
 
-function choiceOf(option: HappyAgentModelOption): ComposerModelChoice {
+/**
+ * The speeds a model offers on its account. The default route is called
+ * Standard here, whatever the catalog names it, so every route reads alike.
+ */
+function speedsOf(option: HappyAgentModelOption): ComposerModelSpeed[] {
+    return option.serviceTierOptions.map((tier) => ({
+        id: tier.id,
+        label: tier.id === null ? "Standard" : tier.label,
+    }));
+}
+
+function choiceOf(option: HappyAgentModelOption, speeds: boolean): ComposerModelChoice {
     return {
         id: option.modelId,
         label: option.name,
         efforts: option.efforts.map((effort) => ({ id: effort.level, label: effort.label })),
         effort: option.rememberedEffort ?? option.defaultEffort,
         disabled: option.disabled,
+        ...(speeds ? { speeds: speedsOf(option) } : {}),
     };
 }
 
@@ -97,6 +111,11 @@ export function happyAgentComposerModelControlProps(
     handlers: {
         readonly onModelChange: (selection: HappyAgentModelSelection) => void;
         readonly onEffortChange: (effort?: HappyAgentThinkingLevel) => void;
+        /**
+         * Sets the conversation's speed; absent is the route's standard one.
+         * Without it the menu neither shows nor offers speeds.
+         */
+        readonly onServiceTierChange?: (serviceTier?: HappyAgentServiceTier) => void;
         readonly disabled?: boolean;
         readonly usageWatch?: ComposerModelUsageWatch;
         /** The conversation the pill belongs to; absent before it is started. */
@@ -107,6 +126,8 @@ export function happyAgentComposerModelControlProps(
         readonly chiefOfStaffName?: string;
     },
 ): ComposerModelControlProps {
+    const onServiceTierChange = handlers.onServiceTierChange;
+    const speeds = onServiceTierChange !== undefined;
     const services: (ComposerModelService & { accounts: ComposerModelAccount[] })[] = [];
     for (const option of menus.modelOptions) {
         let service = services.find((candidate) => candidate.id === option.providerType);
@@ -137,7 +158,7 @@ export function happyAgentComposerModelControlProps(
             service.accounts.push(account);
         }
         if (option.providerId === menus.currentProviderId) service.account = option.providerId;
-        account.models = [...account.models, choiceOf(option)];
+        account.models = [...account.models, choiceOf(option, speeds)];
     }
     const listed = menus.modelOptions.some(
         (option) =>
@@ -150,7 +171,7 @@ export function happyAgentComposerModelControlProps(
     return {
         disabled: handlers.disabled,
         services,
-        ...(current === undefined || listed ? {} : { selectionModel: choiceOf(current) }),
+        ...(current === undefined || listed ? {} : { selectionModel: choiceOf(current, speeds) }),
         ...(accountNotice === undefined ? {} : { accountNotice }),
         ...(handlers.chiefOfStaffName === undefined
             ? {}
@@ -161,7 +182,13 @@ export function happyAgentComposerModelControlProps(
             account: menus.currentProviderId,
             model: menus.currentModelId,
             effort: menus.currentEffort ?? current?.defaultEffort,
+            ...(speeds && menus.currentServiceTier !== undefined
+                ? { speed: menus.currentServiceTier }
+                : {}),
         },
+        ...(onServiceTierChange === undefined
+            ? {}
+            : { onSpeedSelect: (speed) => onServiceTierChange(speed ?? undefined) }),
         usageWatch: handlers.usageWatch,
         onSelect: (selection) => {
             const effort = [...menus.modelOptions, ...(current === undefined ? [] : [current])]

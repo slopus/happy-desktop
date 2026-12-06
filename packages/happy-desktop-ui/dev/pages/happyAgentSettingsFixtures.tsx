@@ -413,6 +413,7 @@ function option(
             { level: "high", label: "High" },
         ],
         defaultEffort: "medium",
+        serviceTierOptions: [],
     };
 }
 

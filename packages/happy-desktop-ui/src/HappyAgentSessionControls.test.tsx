@@ -22,6 +22,7 @@ const menusListed: Omit<HappyAgentMenusSnapshot, "currentOption"> = {
                 { level: "high", label: "High" },
             ],
             defaultEffort: "medium",
+            serviceTierOptions: [],
         },
         {
             providerId: "claude",
@@ -35,6 +36,7 @@ const menusListed: Omit<HappyAgentMenusSnapshot, "currentOption"> = {
                 { level: "high", label: "High" },
             ],
             defaultEffort: "medium",
+            serviceTierOptions: [],
         },
     ],
     effortOptions: [

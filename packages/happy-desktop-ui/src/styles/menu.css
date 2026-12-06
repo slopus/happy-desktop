@@ -183,6 +183,29 @@
     margin: 4px 4px 0;
 }
 
+/* A paragraph under the rows, after a separator as far below them as a
+ * separator between rows sits, set on the heading's text edge and wrapping. */
+.happy-menu__footer {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    padding: 0 4px 10px;
+}
+
+.happy-menu__footer > .happy-menu__separator {
+    margin-top: 0;
+}
+
+.happy-menu__note {
+    margin: 0;
+    padding: 0 8px;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+}
+
 /* ---- Separator ------------------------------------------------------- */
 
 .happy-menu__separator {

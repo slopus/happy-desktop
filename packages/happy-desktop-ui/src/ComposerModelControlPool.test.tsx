@@ -105,6 +105,7 @@ it("hangs a pool's accounts under the pool's account, named as the catalog names
         current: providerId === "codex_pool",
         efforts: [],
         defaultEffort: "high",
+        serviceTierOptions: [],
     });
     const props = happyAgentComposerModelControlProps(
         {

@@ -43,6 +43,8 @@ export type MenuProps = {
     style?: CSSProperties;
     /** A fixed heading above the scrollable menu rows. */
     label?: string;
+    /** A quiet paragraph under the rows, after a separator, that explains them. */
+    note?: string;
     items: MenuItem[];
     onSelect?: (id: string) => void;
     width?: number;
@@ -56,7 +58,7 @@ export type MenuProps = {
  * destructive role.
  */
 export function Menu(props: MenuProps) {
-    const { className, items, label, onSelect, style, width, ...rest } = props;
+    const { className, items, label, note, onSelect, style, width, ...rest } = props;
     const hasIcons = items.some(
         (item) =>
             item.kind === "item" &&
@@ -179,6 +181,19 @@ export function Menu(props: MenuProps) {
                     })}
                 </div>
             </div>
+            {note ? (
+                <div className="happy-menu__footer" data-happy-desktop-ui="menu-footer">
+                    <div
+                        aria-hidden="true"
+                        className="happy-menu__separator"
+                        data-happy-desktop-ui="menu-separator"
+                        role="separator"
+                    />
+                    <p className="happy-menu__note" data-happy-desktop-ui="menu-note">
+                        {note}
+                    </p>
+                </div>
+            ) : null}
         </div>
     );
 }

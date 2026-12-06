@@ -168,6 +168,50 @@
     white-space: nowrap;
 }
 
+/* A route with one speed names it in the menu without offering a choice: the
+ * row reads a step quieter and says why there is nothing to pick. */
+.happy-composer-model-control__setting-static {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 2px;
+    height: auto;
+    min-height: 40px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+.happy-composer-model-control__setting-line {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.happy-composer-model-control__setting-note,
+.happy-composer-model-control__speed-notice {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+}
+
+/* What a harness switch changed about the speed, under the rows it changed. */
+.happy-composer-model-control__speed-notice {
+    margin: 0;
+    padding: 4px 10px;
+}
+
+/* The speeds an account's route offers, after its name and before its gauge. */
+.happy-composer-model-control__account-speeds {
+    flex: 0 0 auto;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    white-space: nowrap;
+}
+
 /* The model and effort lists open beside the menu, bottom edges level, placed
  * when they mount. */
 .happy-composer-model-control__list-panel {
@@ -871,4 +915,10 @@
 .happy-composer-model-control__pool[data-tone="critical"]
     .happy-composer-model-control__usage-value {
     color: var(--warning-critical);
+}
+
+/* With no list to open, its value still ends where the other rows' values do,
+ * before the 20px chevron they carry. */
+.happy-composer-model-control__setting-static .happy-composer-model-control__setting-value {
+    margin-right: 20px;
 }

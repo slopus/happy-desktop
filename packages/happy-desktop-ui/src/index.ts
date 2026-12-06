@@ -199,10 +199,12 @@ export {
     type ComposerModelSelection,
     type ComposerModelService,
     type ComposerModelServicePool,
+    type ComposerModelSpeed,
     type ComposerModelUsage,
     type ComposerModelUsageWatch,
     type ComposerModelUsageWindow,
 } from "./ComposerModelControl";
+export { ComposerRufloControl, type ComposerRufloControlProps } from "./ComposerRufloControl";
 export {
     happyAgentComposerModelControlProps,
     happyAgentComposerModelPoolsProject,
@@ -1177,6 +1179,10 @@ export {
     type HappyAgentTaskSettingsProps,
 } from "./pages/settings/HappyAgentTaskSettings";
 export { HappyAgentAutoJoinSettings } from "./pages/settings/HappyAgentAutoJoinSettings";
+export {
+    HappyAgentRufloSettings,
+    type HappyAgentRufloSettingsProps,
+} from "./pages/settings/HappyAgentRufloSettings";
 export {
     HappyAgentConnectionSettingsSection,
     type HappyAgentConnectionSettingsSectionProps,

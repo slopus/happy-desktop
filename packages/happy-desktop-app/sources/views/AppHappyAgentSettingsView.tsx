@@ -27,6 +27,7 @@ import type {
     HappyAgentSettingsSnapshot,
     HappyAgentSettingsStore,
     HappyAgentTaskSettingsSnapshot,
+    HappyAgentRufloSettingsSnapshot,
     HappyAgentSidebarVisibilityStore,
     HappyAgentWindowStore,
     HappyAgentPluginsSnapshot,
@@ -106,6 +107,7 @@ import {
     statusBarStoreNoop,
     desktopNotificationsStoreNoop,
     titleShimmerStoreNoop,
+    HAPPY_AGENT_RUFLO_SETTINGS_DEFAULT,
 } from "happy-desktop-state";
 import {
     happyAgentComposerModelControlProps,
@@ -149,6 +151,7 @@ import {
     HappyAgentSecretSettings,
     HappyAgentSettingsShell,
     HappyAgentTaskSettings,
+    HappyAgentRufloSettings,
     HappyAgentSurfaceSettings,
     GptLiveSettings,
     HappyAgentStateSettings,
@@ -228,6 +231,8 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // The tools a machine offers agents and the server installed; listed only
     // where the machine serves plugins.
     { group: "Agents", icon: "plugin", id: "plugins", label: "Plugins", tone: "orange" },
+    // Ruflo's general switch, above every conversation's own; off by default.
+    { group: "Agents", icon: "branch", id: "ruflo", label: "Ruflo", tone: "purple" },
     // A Happy Cloud server's own setup. Administration and Danger are listed
     // only to its owners; Administration is what each person is asked for when
     // they first join and how long a task everyone left waits before it is
@@ -498,6 +503,7 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     instructions: "Agent guidance and permission review for this machine",
     secrets: "Environment variables for agents",
     plugins: "Tools agents use, and the services they connect to",
+    ruflo: "An optional orchestration engine for extra agents, off by default",
     providers: "The models agents run on, and the accounts behind them",
     members: "Who is on this server, and their teams",
     teams: "Who holds which permissions on this server",
@@ -1483,6 +1489,16 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         supported={profiler.status !== "unavailable"}
                     />
                 </>
+            ) : section === "ruflo" ? (
+                directory.happyAgents.map((entry) => (
+                    <HappyAgentConnectionSettingsSection
+                        connectionLabel={entry.label}
+                        key={entry.id}
+                        {...entryUnavailable(entry)}
+                    >
+                        <AppHappyAgentRufloSettings entry={entry} />
+                    </HappyAgentConnectionSettingsSection>
+                ))
             ) : section === "sharing" ? (
                 directory.happyAgents.map((entry) => (
                     <HappyAgentConnectionSettingsSection
@@ -2325,6 +2341,54 @@ function entryUnavailable(entry: AppHappyAgentEntry): { readonly unavailable?: s
     return availability.online === false
         ? { unavailable: availability.refusal ?? availability.message }
         : {};
+}
+
+const rufloSettingsLoading: HappyAgentRufloSettingsSnapshot = { status: "loading" };
+const rufloSettingsUnloaded = () => rufloSettingsLoading;
+
+/** Settings › Ruflo for one connection: its person's general switch and the limits it keeps. */
+function AppHappyAgentRufloSettings(props: { readonly entry: AppHappyAgentEntry }) {
+    const { entry } = props;
+    const store = entry.session?.rufloSettings?.();
+    const snapshot = useSyncExternalStore(
+        store?.subscribe ?? noSubscribe,
+        store?.get ?? rufloSettingsUnloaded,
+        store?.get ?? rufloSettingsUnloaded,
+    );
+    const availability = entry.session
+        ? happyAgentAvailabilityProject(entry.session.connection.get(), true, {
+              status: entry.status,
+              ...(entry.message === undefined ? {} : { message: entry.message }),
+          })
+        : undefined;
+    const unavailable =
+        availability?.online === false
+            ? (availability.refusal ?? availability.message)
+            : store === undefined
+              ? "This connection is unavailable."
+              : snapshot.status === "ready" && !snapshot.online
+                ? "Reconnecting to this connection’s user settings."
+                : undefined;
+    const settings = snapshot.status === "ready" ? snapshot.settings : undefined;
+    return (
+        <HappyAgentRufloSettings
+            status={snapshot.status}
+            {...(settings === undefined ? {} : { enabled: settings.enabled })}
+            maxAgents={settings?.maxAgents ?? HAPPY_AGENT_RUFLO_SETTINGS_DEFAULT.maxAgents}
+            projectCount={settings?.projects.length ?? 0}
+            saving={snapshot.status === "ready" && snapshot.saving}
+            {...(snapshot.status !== "unsupported" && snapshot.error
+                ? { error: snapshot.error.message }
+                : {})}
+            {...(snapshot.status === "ready" && snapshot.saveError
+                ? { saveError: snapshot.saveError.message }
+                : {})}
+            {...(unavailable === undefined ? {} : { unavailable })}
+            onEnabledChange={(enabled) => {
+                if (availability?.online) store?.rufloEnabledUpdate(enabled);
+            }}
+        />
+    );
 }
 
 /** Each connection owns one preference store and one coarse subscription while this page is open. */

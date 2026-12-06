@@ -392,6 +392,7 @@ const happyAgentMenusListed: Omit<HappyAgentMenusSnapshot, "currentOption"> = {
             current: true,
             efforts: happyAgentModelEfforts,
             defaultEffort: "medium",
+            serviceTierOptions: [],
         },
         {
             providerId: "codex",
@@ -402,6 +403,7 @@ const happyAgentMenusListed: Omit<HappyAgentMenusSnapshot, "currentOption"> = {
             current: false,
             efforts: happyAgentModelEfforts,
             defaultEffort: "medium",
+            serviceTierOptions: [],
         },
         {
             providerId: "claude",
@@ -412,6 +414,7 @@ const happyAgentMenusListed: Omit<HappyAgentMenusSnapshot, "currentOption"> = {
             current: false,
             efforts: happyAgentModelEfforts,
             defaultEffort: "medium",
+            serviceTierOptions: [],
         },
         {
             providerId: "grok",
@@ -422,6 +425,7 @@ const happyAgentMenusListed: Omit<HappyAgentMenusSnapshot, "currentOption"> = {
             current: false,
             efforts: happyAgentModelEfforts,
             defaultEffort: "medium",
+            serviceTierOptions: [],
         },
     ],
     effortOptions: [

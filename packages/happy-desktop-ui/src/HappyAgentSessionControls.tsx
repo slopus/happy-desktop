@@ -49,6 +49,10 @@ export type HappyAgentControlMenuProps = {
      */
     primaryLabel?: string;
     menuWidth?: number;
+    /** A fixed heading above the menu's rows. */
+    menuLabel?: string;
+    /** A quiet paragraph under the menu's rows that explains them. */
+    menuNote?: string;
     /** Direction the popover opens from its trigger. Defaults to below. */
     menuPlacement?: "above" | "below";
     /** Edge of the trigger the popover aligns to. Defaults to its start edge. */
@@ -60,6 +64,8 @@ export type HappyAgentControlMenuProps = {
      * a setting that faint has to be reachable without a deliberate click.
      */
     variant?: "outlined" | "ghost";
+    /** Renders the menu already open, so a blueprint or test can show it without a pointer. */
+    previewOpen?: boolean;
     disabled?: boolean;
     className?: string;
     "data-testid"?: string;
@@ -80,7 +86,9 @@ export function HappyAgentControlMenu(props: HappyAgentControlMenuProps) {
      * click. A click `pin`s it — the backdrop then closes it on an outside
      * press, and focus is on the trigger, so Escape reaches it.
      */
-    const [open, setOpen] = useState<false | "hover" | "pinned">(false);
+    const [open, setOpen] = useState<false | "hover" | "pinned">(
+        props.previewOpen ? "pinned" : false,
+    );
     const expanded = open !== false && !props.disabled;
     const ghost = props.variant === "ghost";
     const split = props.onPrimary !== undefined;
@@ -202,6 +210,8 @@ export function HappyAgentControlMenu(props: HappyAgentControlMenuProps) {
                     >
                         <Menu
                             items={props.items}
+                            label={props.menuLabel}
+                            note={props.menuNote}
                             onSelect={(id) => {
                                 setOpen(false);
                                 props.onSelect(id);

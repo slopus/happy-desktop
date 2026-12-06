@@ -549,3 +549,16 @@
 .happy-agent-input__options:empty {
     display: none;
 }
+
+/* ---- Ruflo switch ---------------------------------------------------------
+ *
+ * The ghost control drawn as a chip: the same quiet text in a hairline pill, so
+ * it reads as a switch of its own beside the access mode, not another setting
+ * of the model.
+ */
+
+.happy-composer-ruflo-control[data-variant="ghost"] .happy-agent-control__trigger {
+    padding: 0 8px;
+    border: 1px solid var(--divider);
+    border-radius: 999px;
+}

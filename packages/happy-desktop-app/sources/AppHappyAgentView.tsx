@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { ConversationSummary } from "happy-desktop-state";
 import { conversationGenUiHostCreate } from "./conversationGenUiHost";
+import { AppComposerRufloControl } from "./AppComposerRufloControl";
 import {
     FileRevealContext,
     LinkCopyContext,
@@ -926,6 +927,8 @@ export interface AppHappyAgentSession {
     readonly voiceSettings?: HappyAgentVoiceSettingsStore;
     /** This connection's authenticated person's task membership preference. */
     readonly taskSettings?: () => import("happy-desktop-state").HappyAgentTaskSettingsStore;
+    /** This connection's authenticated person's Ruflo preference, which every conversation obeys. */
+    readonly rufloSettings?: () => import("happy-desktop-state").HappyAgentRufloSettingsStore;
     /** This connection's authenticated person's Surface membership preference. */
     readonly surfaceSettings?: () => import("happy-desktop-state").HappyAgentSurfaceSettingsStore;
     /** This Happy Agent's machine-wide instructions, as the settings window edits them. */
@@ -5162,6 +5165,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 <CreationTabbedPane label="New bot">
                     <HappyAgentCreateBotSurface
                         happyAgentOnline={activeHappyAgentOnline}
+                        {...(active.session.rufloSettings
+                            ? { rufloSettings: active.session.rufloSettings() }
+                            : {})}
                         providerUsage={active.session.providerUsage}
                         cloudUsage={active.session.cloudUsage?.()}
                         workspace={active.session.workspace}
@@ -5179,6 +5185,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 <CreationTabbedPane label={props.bugReportCreateOpen ? "Bug report" : "New thread"}>
                     <HappyAgentCreateTaskSurface
                         purpose={props.bugReportCreateOpen ? "bugReport" : "task"}
+                        {...(active.session.rufloSettings
+                            ? { rufloSettings: active.session.rufloSettings() }
+                            : {})}
                         happyAgentOnline={activeHappyAgentOnline}
                         providerUsage={active.session.providerUsage}
                         cloudUsage={active.session.cloudUsage?.()}
@@ -5379,6 +5388,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             {...(session.providerUsage
                                 ? { providerUsage: session.providerUsage }
                                 : {})}
+                            {...(session.rufloSettings
+                                ? { rufloSettings: session.rufloSettings() }
+                                : {})}
                             cloudUsage={session.cloudUsage?.()}
                             surfaceName={surfaceName}
                             {...(activeAvailability?.refusal === undefined
@@ -5506,6 +5518,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     happyAgentOnline={activeHappyAgentOnline}
                     providerUsage={active.session.providerUsage}
                     cloudUsage={active.session.cloudUsage?.()}
+                    {...(active.session.rufloSettings
+                        ? { rufloSettings: active.session.rufloSettings() }
+                        : {})}
                     titleShimmerEnabled={titleShimmerEnabled}
                     viewerId={viewerId}
                     {...(voiceFocus?.target.connectionId === active.id &&
@@ -7072,6 +7087,8 @@ function HappyAgentSurfaceContent(props: {
  * opened from it, and a web link opens in the machine's browser.
  */
 function HappyAgentSurfaceChat(props: {
+    /** The person's general Ruflo setting, which the composer's Ruflo switch obeys. */
+    rufloSettings?: import("happy-desktop-state").HappyAgentRufloSettingsStore;
     /**
      * The instance this machine's health named, which a link naming an
      * instance must match to resolve here; absent while it has not said.
@@ -7123,6 +7140,7 @@ function HappyAgentSurfaceChat(props: {
         <HappyAgentConversationBody
             activitySelected={false}
             instanceId={props.instanceId}
+            {...(props.rufloSettings ? { rufloSettings: props.rufloSettings } : {})}
             {...(props.artifacts ? { artifacts: props.artifacts } : {})}
             referenceEntities={messageReferenceEntities(workspace.list)}
             {...chiefOfStaffNameProps(workspace.list.bots)}
@@ -7775,6 +7793,8 @@ function HappyAgentArtifactsPanelSurface(props: {
 }
 
 interface HappyAgentWorkspaceSurfaceProps {
+    /** The person's general Ruflo setting, which the composer's Ruflo switch obeys. */
+    rufloSettings?: import("happy-desktop-state").HappyAgentRufloSettingsStore;
     /** This Happy Agent runs no workspaces, so its empty pane offers no project. */
     workspacesUnavailable?: true;
     /** Who else is looking at the session on screen, for its tab strip. */
@@ -8892,6 +8912,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             // under the strip is the same composer that starts the first one.
             <HappyAgentGroupComposer
                 {...chiefOfStaffNameProps(workspace.list.bots)}
+                {...(props.rufloSettings ? { rufloSettings: props.rufloSettings } : {})}
                 composer={workspace.groupComposer}
                 composerNotice={workspaceComposerNotice}
                 modelUsageWatch={modelUsageWatch}
@@ -8911,6 +8932,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         ) : (
             <HappyAgentConversationBody
                 instanceId={props.instanceId}
+                {...(props.rufloSettings ? { rufloSettings: props.rufloSettings } : {})}
                 {...(props.onInvalidMessageReport === undefined
                     ? {}
                     : { onInvalidMessageReport: props.onInvalidMessageReport })}
@@ -10442,6 +10464,8 @@ function chiefOfStaffNameProps(bots: readonly HappyAgentBot[]): { chiefOfStaffNa
 
 function HappyAgentGroupComposer(props: {
     composer: ComposerSource;
+    /** The person's general Ruflo setting, which the composer's Ruflo switch obeys. */
+    rufloSettings?: import("happy-desktop-state").HappyAgentRufloSettingsStore;
     composerNotice?: readonly string[];
     modelUsageWatch?: ComposerModelUsageWatch;
     /**
@@ -10515,6 +10539,8 @@ function HappyAgentGroupComposer(props: {
                                         workspace.sessionEffortUpdate(effort),
                                     onModelChange: (selection: HappyAgentModelSelection) =>
                                         workspace.sessionModelUpdate(selection),
+                                    onServiceTierChange: (tier?: HappyAgentServiceTier) =>
+                                        workspace.sessionServiceTierUpdate(tier),
                                 })}
                             />
                         ) : undefined
@@ -10523,25 +10549,28 @@ function HappyAgentGroupComposer(props: {
                         draftMenus ? (
                             <ComposerFooterBar
                                 leading={
-                                    <HappyAgentSessionControls
-                                        disabled={modelsNotConfigured}
-                                        fields={["permission", "tier"]}
-                                        menuPlacement="above"
-                                        variant="ghost"
-                                        menus={draftMenus}
-                                        onEffortChange={(effort?: HappyAgentThinkingLevel) =>
-                                            workspace.sessionEffortUpdate(effort)
-                                        }
-                                        onModelChange={(selection: HappyAgentModelSelection) =>
-                                            workspace.sessionModelUpdate(selection)
-                                        }
-                                        onPermissionModeChange={(mode: HappyAgentPermissionMode) =>
-                                            workspace.sessionPermissionModeUpdate(mode)
-                                        }
-                                        onServiceTierChange={(tier?: HappyAgentServiceTier) =>
-                                            workspace.sessionServiceTierUpdate(tier)
-                                        }
-                                    />
+                                    <>
+                                        <HappyAgentSessionControls
+                                            disabled={modelsNotConfigured}
+                                            fields={["permission"]}
+                                            menuPlacement="above"
+                                            variant="ghost"
+                                            menus={draftMenus}
+                                            onEffortChange={(effort?: HappyAgentThinkingLevel) =>
+                                                workspace.sessionEffortUpdate(effort)
+                                            }
+                                            onModelChange={(selection: HappyAgentModelSelection) =>
+                                                workspace.sessionModelUpdate(selection)
+                                            }
+                                            onPermissionModeChange={(
+                                                mode: HappyAgentPermissionMode,
+                                            ) => workspace.sessionPermissionModeUpdate(mode)}
+                                            onServiceTierChange={(tier?: HappyAgentServiceTier) =>
+                                                workspace.sessionServiceTierUpdate(tier)
+                                            }
+                                        />
+                                        <AppComposerRufloControl store={props.rufloSettings} />
+                                    </>
                                 }
                             />
                         ) : undefined
@@ -10581,6 +10610,8 @@ function HappyAgentGroupComposer(props: {
 
 /** The open conversation's materialization states, inside the directory's tabs. */
 function HappyAgentConversationBody(props: {
+    /** The person's general Ruflo setting, which the composer's Ruflo switch obeys. */
+    rufloSettings?: import("happy-desktop-state").HappyAgentRufloSettingsStore;
     /** Opens a bug report about a message that failed to display, prefilled with what names it. */
     onInvalidMessageReport?: (
         sessionId: string,
@@ -10672,6 +10703,7 @@ function HappyAgentConversationBody(props: {
         return (
             <HappyAgentConversationSurface
                 instanceId={props.instanceId}
+                {...(props.rufloSettings ? { rufloSettings: props.rufloSettings } : {})}
                 activitySelected={props.activitySelected}
                 {...(props.artifacts ? { artifacts: props.artifacts } : {})}
                 {...(props.inlineEngines ? { inlineEngines: props.inlineEngines } : {})}
@@ -11290,6 +11322,8 @@ function happyAgentDelegatedElapsedMs(
 }
 
 function HappyAgentConversationSurface(props: {
+    /** The person's general Ruflo setting, which the composer's Ruflo switch obeys. */
+    rufloSettings?: import("happy-desktop-state").HappyAgentRufloSettingsStore;
     /** Opens a bug report about a message that failed to display, prefilled with what names it. */
     onInvalidMessageReport?: (
         sessionId: string,
@@ -11465,6 +11499,9 @@ function HappyAgentConversationSurface(props: {
               onModelChange: (selection: HappyAgentModelSelection) => {
                   if (props.happyAgentOnline()) workspace.sessionModelUpdate(selection);
               },
+              onServiceTierChange: (tier?: HappyAgentServiceTier) => {
+                  if (props.happyAgentOnline()) workspace.sessionServiceTierUpdate(tier);
+              },
           })
         : undefined;
     const references = messageReferencesCreate({
@@ -11610,7 +11647,7 @@ function HappyAgentConversationSurface(props: {
                                 <>
                                     <HappyAgentSessionControls
                                         disabled={!configurable}
-                                        fields={["permission", "tier"]}
+                                        fields={["permission"]}
                                         menuPlacement="above"
                                         variant="ghost"
                                         menus={conversation.menus}
@@ -11633,6 +11670,7 @@ function HappyAgentConversationSurface(props: {
                                                 workspace.sessionServiceTierUpdate(tier);
                                         }}
                                     />
+                                    <AppComposerRufloControl store={props.rufloSettings} />
                                 </>
                             }
                             /* How much of the window this session has spent, at the far
@@ -12418,6 +12456,8 @@ function CreationTabbedPane(props: { children: ReactNode; label: string }) {
  * this one must never be mistaken for it.
  */
 function HappyAgentCreateBotSurface(props: {
+    /** The person's general Ruflo setting, which the composer's Ruflo switch obeys. */
+    rufloSettings?: import("happy-desktop-state").HappyAgentRufloSettingsStore;
     happyAgentOnline: () => boolean;
     providerUsage?: HappyAgentProviderUsageStore;
     /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
@@ -12462,6 +12502,8 @@ function HappyAgentCreateBotSurface(props: {
                                         store.botCreateEffortUpdate(effort),
                                     onModelChange: (selection: HappyAgentModelSelection) =>
                                         store.botCreateModelUpdate(selection),
+                                    onServiceTierChange: (tier?: HappyAgentServiceTier) =>
+                                        store.botCreateServiceTierUpdate(tier),
                                 })}
                             />
                         ) : undefined
@@ -12470,24 +12512,27 @@ function HappyAgentCreateBotSurface(props: {
                         <ComposerFooterBar
                             leading={
                                 menus ? (
-                                    <HappyAgentSessionControls
-                                        fields={["permission", "tier"]}
-                                        menuPlacement="above"
-                                        variant="ghost"
-                                        menus={menus}
-                                        onEffortChange={(effort?: HappyAgentThinkingLevel) =>
-                                            store.botCreateEffortUpdate(effort)
-                                        }
-                                        onModelChange={(selection: HappyAgentModelSelection) =>
-                                            store.botCreateModelUpdate(selection)
-                                        }
-                                        onPermissionModeChange={(mode: HappyAgentPermissionMode) =>
-                                            store.botCreatePermissionModeUpdate(mode)
-                                        }
-                                        onServiceTierChange={(tier?: HappyAgentServiceTier) =>
-                                            store.botCreateServiceTierUpdate(tier)
-                                        }
-                                    />
+                                    <>
+                                        <HappyAgentSessionControls
+                                            fields={["permission"]}
+                                            menuPlacement="above"
+                                            variant="ghost"
+                                            menus={menus}
+                                            onEffortChange={(effort?: HappyAgentThinkingLevel) =>
+                                                store.botCreateEffortUpdate(effort)
+                                            }
+                                            onModelChange={(selection: HappyAgentModelSelection) =>
+                                                store.botCreateModelUpdate(selection)
+                                            }
+                                            onPermissionModeChange={(
+                                                mode: HappyAgentPermissionMode,
+                                            ) => store.botCreatePermissionModeUpdate(mode)}
+                                            onServiceTierChange={(tier?: HappyAgentServiceTier) =>
+                                                store.botCreateServiceTierUpdate(tier)
+                                            }
+                                        />
+                                        <AppComposerRufloControl store={props.rufloSettings} />
+                                    </>
                                 ) : undefined
                             }
                             note="Sending also creates the bot"
@@ -12542,6 +12587,8 @@ function HappyAgentCreateBotSurface(props: {
  * for the reason the bot surface gives.
  */
 function HappyAgentCreateTaskSurface(props: {
+    /** The person's general Ruflo setting, which the composer's Ruflo switch obeys. */
+    rufloSettings?: import("happy-desktop-state").HappyAgentRufloSettingsStore;
     /** Which draft the route addresses; the other purpose's is never shown here. */
     purpose: HappyAgentTaskCreatePurpose;
     happyAgentOnline: () => boolean;
@@ -12581,6 +12628,8 @@ function HappyAgentCreateTaskSurface(props: {
                                         store.taskCreateEffortUpdate(effort),
                                     onModelChange: (selection: HappyAgentModelSelection) =>
                                         store.taskCreateModelUpdate(selection),
+                                    onServiceTierChange: (tier?: HappyAgentServiceTier) =>
+                                        store.taskCreateServiceTierUpdate(tier),
                                 })}
                             />
                         ) : undefined
@@ -12589,24 +12638,27 @@ function HappyAgentCreateTaskSurface(props: {
                         <ComposerFooterBar
                             leading={
                                 menus ? (
-                                    <HappyAgentSessionControls
-                                        fields={["permission", "tier"]}
-                                        menuPlacement="above"
-                                        variant="ghost"
-                                        menus={menus}
-                                        onEffortChange={(effort?: HappyAgentThinkingLevel) =>
-                                            store.taskCreateEffortUpdate(effort)
-                                        }
-                                        onModelChange={(selection: HappyAgentModelSelection) =>
-                                            store.taskCreateModelUpdate(selection)
-                                        }
-                                        onPermissionModeChange={(mode: HappyAgentPermissionMode) =>
-                                            store.taskCreatePermissionModeUpdate(mode)
-                                        }
-                                        onServiceTierChange={(tier?: HappyAgentServiceTier) =>
-                                            store.taskCreateServiceTierUpdate(tier)
-                                        }
-                                    />
+                                    <>
+                                        <HappyAgentSessionControls
+                                            fields={["permission"]}
+                                            menuPlacement="above"
+                                            variant="ghost"
+                                            menus={menus}
+                                            onEffortChange={(effort?: HappyAgentThinkingLevel) =>
+                                                store.taskCreateEffortUpdate(effort)
+                                            }
+                                            onModelChange={(selection: HappyAgentModelSelection) =>
+                                                store.taskCreateModelUpdate(selection)
+                                            }
+                                            onPermissionModeChange={(
+                                                mode: HappyAgentPermissionMode,
+                                            ) => store.taskCreatePermissionModeUpdate(mode)}
+                                            onServiceTierChange={(tier?: HappyAgentServiceTier) =>
+                                                store.taskCreateServiceTierUpdate(tier)
+                                            }
+                                        />
+                                        <AppComposerRufloControl store={props.rufloSettings} />
+                                    </>
                                 ) : undefined
                             }
                             note="Sending creates the task"
