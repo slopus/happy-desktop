@@ -2,6 +2,7 @@ import { type ReactNode } from "react";
 import { AppShell } from "../../src/AppShell";
 import { Button } from "../../src/Button";
 import { Sidebar } from "../../src/Sidebar";
+import { TaskLayout } from "../../src/TaskLayout";
 import { commandShortcut } from "../../src/keyboardShortcut";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
 
@@ -82,7 +83,7 @@ function windowAtMinimum(children: ReactNode) {
         >
             <div style={{ height: "640px", width: `${String(WINDOW_MIN)}px` }}>{children}</div>
             <DimensionRule
-                label={`${String(WINDOW_MIN)}px × 640px — two ${String(LANE_MIN)}px lanes and the workspace between them`}
+                label={`${String(WINDOW_MIN)}px × 640px — a ${String(LANE_MIN)}px sidebar and the workspace beside it`}
             />
         </div>
     );
@@ -128,20 +129,16 @@ export function AppShellPage() {
             title="AppShell"
         >
             <Specimen
-                detail="no top/left inset · 8px right/bottom + panel gap · radius 8px · darker sidebar + inset separator share the card with workspace"
-                label="Full composition with panel"
+                detail="no top/left inset · radius 8px · darker sidebar + inset separator share the card with the workspace, which holds a TaskLayout: main and a side pane at 2:1"
+                label="Full composition with a side pane"
                 number="01"
                 stage="chrome"
             >
                 {window1024(
-                    <AppShell
-                        panel={<Slot label="panel" note="340px · agent desk" />}
-                        sidebar={sidebarSlot()}
-                        titleBar={titleBarSlot()}
-                    >
-                        <Slot
-                            label="children"
-                            note="main workspace · --colors-groupped-background"
+                    <AppShell sidebar={sidebarSlot()} titleBar={titleBarSlot()}>
+                        <TaskLayout
+                            main={<Slot label="main" note="TaskLayout main pane" />}
+                            side={<Slot label="side" note="TaskLayout side pane · 2:1" />}
                         />
                     </AppShell>,
                 )}
@@ -161,37 +158,39 @@ export function AppShellPage() {
             </Specimen>
 
             <Specimen
-                detail="sidebar omitted · panelWidth 300 — the panel keeps its explicit width, the main card takes the rest"
-                label="No sidebar, custom panel width"
+                detail="sidebar omitted · a side pane held at 300px — it keeps that width, and main takes the rest"
+                label="No sidebar, side pane held at a width"
                 number="03"
                 stage="chrome"
             >
                 {window1024(
-                    <AppShell
-                        panel={<Slot label="panel" note="panelWidth 300" />}
-                        panelWidth={300}
-                        titleBar={titleBarSlot()}
-                    >
-                        <Slot label="children" note="main workspace" />
+                    <AppShell titleBar={titleBarSlot()}>
+                        <TaskLayout
+                            defaultSize={{ kind: "fixed", side: 300 }}
+                            main={<Slot label="main" note="takes the rest" />}
+                            side={<Slot label="side" note="held at 300px" />}
+                        />
                     </AppShell>,
                 )}
             </Specimen>
 
             <Specimen
-                detail="sidebarCollapsible + panelResizable: an 8px drag separator (role=separator) sits on each inner edge, and the sidebar carries a collapse control"
-                label="Resizable sidebar + inspector"
+                detail="sidebarCollapsible: an 8px drag separator (role=separator) sits on the sidebar's inner edge, and the sidebar carries a collapse control. The workspace's TaskLayout divider snaps at 1:2, 1:1 and 2:1, and its side pane shows and hides from its own band."
+                label="Resizable sidebar + side pane"
                 number="04"
                 stage="chrome"
             >
                 {window1024(
                     <AppShell
-                        panel={<Slot label="panel" note="resizable · 340px" />}
-                        panelResizable
                         sidebar={<Slot label="sidebar" note="resizable · 288px" />}
                         sidebarCollapsible
                         titleBar={titleBarSlot()}
                     >
-                        <Slot label="children" note="main workspace" />
+                        <TaskLayout
+                            main={<Slot label="main" note="TaskLayout main pane" />}
+                            onSideCollapsedChange={() => {}}
+                            side={<Slot label="side" note="resizable · snaps" />}
+                        />
                     </AppShell>,
                 )}
             </Specimen>
@@ -260,39 +259,6 @@ export function AppShellPage() {
             </Specimen>
 
             <Specimen
-                detail="trace + input: the panel body (live trace) fills the column while a panelFooter keeps the composer pinned at the bottom; the panel body identity is unaffected as the footer mounts"
-                label="Trace with composer footer"
-                number="06"
-                stage="chrome"
-            >
-                {window1024(
-                    <AppShell
-                        panel={
-                            <Slot label="panel body" note="AgentTracePanel · ongoing inference" />
-                        }
-                        panelFooter={
-                            <div
-                                style={{ boxSizing: "border-box", height: "96px", display: "flex" }}
-                            >
-                                <Slot
-                                    height="auto"
-                                    label="panelFooter"
-                                    note="composer dock"
-                                    width="100%"
-                                />
-                            </div>
-                        }
-                        panelResizable
-                        sidebar={<Slot label="sidebar" note="resizable · 288px" />}
-                        sidebarCollapsible
-                        titleBar={titleBarSlot()}
-                    >
-                        <Slot label="children" note="main workspace" />
-                    </AppShell>,
-                )}
-            </Specimen>
-
-            <Specimen
                 detail="Hover controls to see their shortcuts."
                 label="Command shortcuts"
                 number="07"
@@ -302,19 +268,13 @@ export function AppShellPage() {
             </Specimen>
 
             <Specimen
-                detail="Happy's 720×640 desktop minimum. The two side lanes shrink to their 250px floors and the workspace keeps what remains. Drag the blueprint narrower and the shell stops here and the page scrolls instead, matching the native window contract."
+                detail="Happy's 720×640 desktop minimum. The sidebar shrinks to its 250px floor and the workspace keeps what remains. Drag the blueprint narrower and the shell stops here and the page scrolls instead, matching the native window contract."
                 label="Every lane at its minimum"
                 number="10"
                 stage="chrome"
             >
                 {windowAtMinimum(
                     <AppShell
-                        panel={
-                            <Slot
-                                label="panel"
-                                note={`shrunk to its ${String(LANE_MIN)}px floor`}
-                            />
-                        }
                         sidebar={
                             <Slot
                                 label="sidebar"
@@ -325,22 +285,20 @@ export function AppShellPage() {
                     >
                         <Slot
                             label="children"
-                            note={`holding the remaining ${String(WINDOW_MIN - 2 * LANE_MIN)}px`}
+                            note={`holding the remaining ${String(WINDOW_MIN - LANE_MIN)}px`}
                         />
                     </AppShell>,
                 )}
             </Specimen>
 
             <Specimen
-                detail="Both lanes resizable in the narrowest window, which is where a lane's own cap stops being the whole answer. Drag either handle outward: it stops as soon as the workspace is down to its floor, because a lane is bounded by the room the rail, the lane opposite, and that floor leave it — not by the window alone. Two lanes each inside their own cap could otherwise ask for more than the window had between them, and since the content region clips, the far lane was cut off by the window edge rather than the middle refusing to give."
-                label="Neither lane may take the middle's floor"
+                detail="The sidebar resizable in the narrowest window, which is where its own cap stops being the whole answer. Drag its handle outward: it stops as soon as the workspace is down to its floor, because the sidebar is bounded by the room the window leaves it beside that floor."
+                label="The sidebar may not take the workspace's floor"
                 number="11"
                 stage="chrome"
             >
                 {windowAtMinimum(
                     <AppShell
-                        panel={<Slot label="panel" note="resizable · capped by what is left" />}
-                        panelResizable
                         sidebar={<Slot label="sidebar" note="resizable · capped by what is left" />}
                         sidebarCollapsible
                         titleBar={titleBarSlot()}

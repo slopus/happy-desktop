@@ -11,6 +11,7 @@ import {
     type HappyAgentTodoListSnapshot,
 } from "happy-desktop-state";
 import { AppShell } from "../../src/AppShell";
+import { TaskLayout } from "../../src/TaskLayout";
 import { MentionPicker, type Mentionable } from "../../src/Composer";
 import { ComposerModelControl } from "../../src/ComposerModelControl";
 import { ComposerFooterBar, ConversationDock } from "../../src/ConversationDock";
@@ -680,9 +681,9 @@ function MockWindow(props: {
                 sidebarCollapsible
                 windowControls
             >
-                <AppShell
-                    embedded
-                    panel={
+                <TaskLayout
+                    defaultSize={{ kind: "fixed", side: 420 }}
+                    side={
                         chatOpen && open ? (
                             <HappyAgentSurfaceChatPanel
                                 onClose={() => setChatOpen(false)}
@@ -696,22 +697,21 @@ function MockWindow(props: {
                             </HappyAgentSurfaceChatPanel>
                         ) : undefined
                     }
-                    panelDefaultWidth={420}
-                    panelResizable
-                >
-                    {open ? (
-                        <>
-                            <HappyAgentSurfaceHeader chat={chat} surface={open} />
-                            <EmptyState
-                                description="Shared files appear here."
-                                icon="vault"
-                                title={open.name}
-                            />
-                        </>
-                    ) : target ? (
-                        <MockTarget item={target} />
-                    ) : null}
-                </AppShell>
+                    main={
+                        open ? (
+                            <>
+                                <HappyAgentSurfaceHeader chat={chat} surface={open} />
+                                <EmptyState
+                                    description="Shared files appear here."
+                                    icon="vault"
+                                    title={open.name}
+                                />
+                            </>
+                        ) : target ? (
+                            <MockTarget item={target} />
+                        ) : null
+                    }
+                />
             </AppShell>
             <TrafficLights />
             {creating ? (
