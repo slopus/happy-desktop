@@ -2342,12 +2342,16 @@ export interface HappyAgentWorkspaceStore {
      * where `chatId` is not a task with a layout, `groupId` is not a folder of
      * its tree, or `path` is not one a tab can name. `"diff"` is kept even
      * where Git has no change for it: the tab shows the conversation's edits.
+     * `selection` is the region a reference named: this viewer's own view of
+     * the tab scrolls to it and marks it, and nothing of it is written to the
+     * layout.
      */
     taskFileOpen(
         chatId: HappyAgentSessionId,
         groupId: HappyAgentGroupId,
         path: string,
         kind: HappyAgentFileTabKind,
+        selection?: HappyAgentFileLineRange,
     ): boolean;
     botRename(botId: string, name: string): Promise<boolean>;
     projectRename(projectId: HappyAgentProjectId, name: string): Promise<void>;
@@ -5018,6 +5022,27 @@ export function happyAgentWorkspaceStoreCreate(
 
     /** How many drawn shared tabs hold each task file, by its tab id. */
     const taskFileHolds = new Map<string, number>();
+    /**
+     * The region a reference asked a task's file to show, by its tab id, kept
+     * until the shared tab drawing the file takes hold of it.
+     */
+    const taskFileReveals = new Map<string, HappyAgentFileTabSnapshot["reveal"]>();
+
+    /** Shows `selection` in this viewer's view of a task's file, now or once it is drawn. */
+    const taskFileRevealSet = (
+        groupId: HappyAgentGroupId,
+        path: string,
+        selection: HappyAgentFileLineRange,
+    ): void => {
+        const id = taskFileTabIdOf(groupId, path);
+        const reveal = { ...selection, requestId: (fileRevealRequests += 1) };
+        if (!fileTabs.some((tab) => tab.id === id)) {
+            taskFileReveals.set(id, reveal);
+            return;
+        }
+        fileTabs = fileTabs.map((tab) => (tab.id === id ? { ...tab, reveal } : tab));
+        recompute();
+    };
 
     /** Reads a task's file for a shared tab drawing it; see `taskFileWatch`. */
     const taskFileTabHold = (
@@ -5029,10 +5054,19 @@ export function happyAgentWorkspaceStoreCreate(
         taskFileHolds.set(id, (taskFileHolds.get(id) ?? 0) + 1);
         const revision = fileChangeFind(groupId, path)?.revision ?? "";
         const existing = fileTabs.find((tab) => tab.id === id);
+        const reveal = taskFileReveals.get(id);
+        taskFileReveals.delete(id);
         if (existing) {
-            if (existing.kind === kind) return id;
-            fileTabs = fileTabs.map((tab) => (tab.id === id ? { ...tab, kind, revision } : tab));
-            fileLoad(id, revision);
+            if (existing.kind === kind && reveal === undefined) return id;
+            fileTabs = fileTabs.map((tab) =>
+                tab.id !== id
+                    ? tab
+                    : tab.kind === kind
+                      ? { ...tab, reveal }
+                      : { ...tab, kind, revision, ...(reveal === undefined ? {} : { reveal }) },
+            );
+            if (existing.kind === kind) recompute();
+            else fileLoad(id, revision);
             return id;
         }
         const presentationId = filePresentationIdNext();
@@ -5047,6 +5081,7 @@ export function happyAgentWorkspaceStoreCreate(
                 kind,
                 placement: "task",
                 preview: false,
+                ...(reveal === undefined ? {} : { reveal }),
                 revision,
                 presentationId,
                 saving: false,
@@ -10111,7 +10146,7 @@ export function happyAgentWorkspaceStoreCreate(
         },
         taskRename: (taskId, name) => list.taskRename(taskId, name),
         taskLayoutUpdate: (taskId, layout) => list.taskLayoutUpdate(taskId, layout),
-        taskFileOpen(chatId, groupId, path, kind) {
+        taskFileOpen(chatId, groupId, path, kind, selection) {
             if (disposed || !happyAgentTaskLayoutFilePathValid(path)) return false;
             const { tasks, taskDirectory } = list.get();
             const task = [...tasks, ...taskDirectory].find(
@@ -10143,6 +10178,7 @@ export function happyAgentWorkspaceStoreCreate(
                     "side",
                 ),
             );
+            if (selection !== undefined) taskFileRevealSet(groupId, path, selection);
             // The shared side pane is what this viewer asked to see there.
             if (panel.get().open) panel.panelToggle();
             return true;
