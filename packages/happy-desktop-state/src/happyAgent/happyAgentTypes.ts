@@ -7,6 +7,7 @@
 
 import type { ConversationSummary } from "../conversation/conversationSummary.js";
 import type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
+import type { HappyAgentTaskLayout } from "./happyAgentTaskLayout.js";
 import type { HappyAgentTaskPins } from "./happyAgentTaskPins.js";
 
 export type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
@@ -187,6 +188,12 @@ export interface HappyAgentTask {
      * unpinned it, which orders Recent on a server that has pins (absent reads as never).
      */
     readonly membership?: { readonly orderKey: string; readonly recentAt?: number };
+    /**
+     * What the task shows beyond its plain chat, shared by everyone on it;
+     * `null` is the plain chat. Absent where tasks keep no layout, which is
+     * every Happy Agent but Happy Cloud.
+     */
+    readonly layout?: HappyAgentTaskLayout | null;
 }
 
 /**

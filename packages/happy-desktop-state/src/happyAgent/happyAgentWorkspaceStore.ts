@@ -1,3 +1,4 @@
+import type { HappyAgentTaskLayout } from "./happyAgentTaskLayout.js";
 import type { SidebarReadAheadRows } from "../happyAgentConnection/types.js";
 import { happyAgentPanelChatOpen, type HappyAgentPanelChatHandle } from "./happyAgentPanelChat.js";
 import type { HappyAgentDeviceBridgesStore } from "./happyAgentDeviceBridgesStore.js";
@@ -2274,6 +2275,8 @@ export interface HappyAgentWorkspaceStore {
      * whether the host took it.
      */
     taskRename(taskId: HappyAgentTaskId, name: string): Promise<boolean>;
+    /** Sets a task's shared layout; see `HappyAgentSessionListStore.taskLayoutUpdate`. */
+    taskLayoutUpdate(taskId: HappyAgentTaskId, layout: HappyAgentTaskLayout | null): void;
     botRename(botId: string, name: string): Promise<boolean>;
     projectRename(projectId: HappyAgentProjectId, name: string): Promise<void>;
     worktreeRename(
@@ -9843,6 +9846,7 @@ export function happyAgentWorkspaceStoreCreate(
             recompute();
         },
         taskRename: (taskId, name) => list.taskRename(taskId, name),
+        taskLayoutUpdate: (taskId, layout) => list.taskLayoutUpdate(taskId, layout),
         botRename: (botId, name) => list.botRename(botId, name),
         projectRename: (projectId, name) => list.projectRename(projectId, name),
         worktreeRename: (projectId, worktreeId, name) =>

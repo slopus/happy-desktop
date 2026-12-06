@@ -28,6 +28,7 @@ import {
     type HappyAgentSessionSummary,
     type HappyAgentTask,
     type HappyAgentTaskId,
+    happyAgentTaskLayoutProject,
     type HappyAgentTaskPinGroupId,
     type HappyAgentTaskPins,
     happyAgentTaskPinGlyphRead,
@@ -436,6 +437,7 @@ function taskProject(task: TaskGroup): HappyAgentTask {
                       recentAt: task.membership.recentAt,
                   },
               }),
+        ...(task.layout === undefined ? {} : { layout: happyAgentTaskLayoutProject(task.layout) }),
     };
     taskProjections.set(task, value);
     return value;

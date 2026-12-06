@@ -701,13 +701,20 @@ export interface AppHappyAgentEntry {
      */
     readonly taskRepositories?: TaskRepositories;
     /**
-     * Task acts the host refused — a join, leave, move, archive, or rename —
+     * Task acts the host refused — a join, leave, move, archive, rename, or layout change —
      * by task. The reason is stated under the Tasks heading. Absent reads as none.
      */
     readonly taskFailures?: ReadonlyMap<
         string,
         {
-            readonly action: "join" | "leave" | "reorder" | "archive" | "unarchive" | "rename";
+            readonly action:
+                | "join"
+                | "leave"
+                | "reorder"
+                | "archive"
+                | "unarchive"
+                | "rename"
+                | "layout";
             readonly error: { readonly message: string };
         }
     >;
@@ -3370,7 +3377,7 @@ function sidebarMutationFailure(
             const failure = happyAgent.taskFailures?.get(task.id);
             if (failure && failure.action !== "join")
                 return {
-                    message: `Could not ${failure.action === "reorder" ? "move" : failure.action} “${task.name}”. ${failure.error.message}`,
+                    message: `Could not ${failure.action === "reorder" ? "move" : failure.action === "layout" ? "change the layout of" : failure.action} “${task.name}”. ${failure.error.message}`,
                     dismiss: () => workspace?.taskFailureDismiss(task.id as HappyAgentTaskId),
                 };
         }

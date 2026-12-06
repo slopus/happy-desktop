@@ -1,4 +1,5 @@
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
+import { taskLayoutOf } from "./taskLayout.js";
 import { membershipReturnedAt } from "./taskPins.js";
 import { happyAgentPreviewResultRead } from "../happyAgent/happyAgentPreviewsStore.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
@@ -1263,6 +1264,8 @@ export function projectTasks(
                 ),
                 unread: unreadOf([task.agent]),
             };
+            const layout = taskLayoutOf(task);
+            if (layout !== undefined) value.layout = layout;
             rows?.set(task, value);
             return value;
         });
