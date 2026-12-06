@@ -5283,6 +5283,30 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         });
     };
     /**
+     * One whole-layout write, sent again with the same body on a lost or
+     * failed attempt. A refusal, or the last failure, is thrown.
+     */
+    const layoutPut = async (path: string, body: object): Promise<unknown> => {
+        if (cloudRequest === undefined)
+            throw new UserError("This server keeps no task layouts.", "unsupported");
+        let retryMs = INITIAL_SEND_RETRY_MS;
+        for (let attempt = 1; ; attempt += 1) {
+            try {
+                return await cloudRequest("PUT", path, body, undefined, deadlineSignal());
+            } catch (error) {
+                const retryable =
+                    !(error instanceof HappyCloudRequestRefusal) ||
+                    error.status === 408 ||
+                    error.status === 429 ||
+                    error.status >= 500;
+                if (rootController.signal.aborted || !retryable || attempt >= TASK_PIN_ATTEMPTS)
+                    throw error;
+                await wait(retryMs, rootController.signal);
+                retryMs = Math.min(retryMs * 2, MAXIMUM_RECONNECT_MS);
+            }
+        }
+    };
+    /**
      * Sets a task's layout: one whole-layout write under one mutation ID, sent
      * again with the same body on a lost or failed attempt. The host keeps
      * the last write, so there is no version to guard; its answer is the task
@@ -5297,41 +5321,17 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 "set_task_layout",
                 mutationId,
                 async () => {
-                    if (cloudRequest === undefined)
-                        throw new UserError("This server keeps no task layouts.", "unsupported");
-                    let retryMs = INITIAL_SEND_RETRY_MS;
-                    for (let attempt = 1; ; attempt += 1) {
-                        try {
-                            const answer = await cloudRequest(
-                                "PUT",
-                                `v0/tasks/${encodeURIComponent(taskId)}/layout`,
-                                body,
-                                undefined,
-                                deadlineSignal(),
-                            );
-                            const task = (answer as { readonly task?: Task } | null)?.task;
-                            if (task?.id !== taskId)
-                                throw new UserError("The server did not confirm the layout.");
-                            return answer as {
-                                readonly task: Task;
-                                readonly membership: TaskMembership | null;
-                            };
-                        } catch (error) {
-                            const retryable =
-                                !(error instanceof HappyCloudRequestRefusal) ||
-                                error.status === 408 ||
-                                error.status === 429 ||
-                                error.status >= 500;
-                            if (
-                                rootController.signal.aborted ||
-                                !retryable ||
-                                attempt >= TASK_PIN_ATTEMPTS
-                            )
-                                throw error;
-                            await wait(retryMs, rootController.signal);
-                            retryMs = Math.min(retryMs * 2, MAXIMUM_RECONNECT_MS);
-                        }
-                    }
+                    const answer = await layoutPut(
+                        `v0/tasks/${encodeURIComponent(taskId)}/layout`,
+                        body,
+                    );
+                    const task = (answer as { readonly task?: Task } | null)?.task;
+                    if (task?.id !== taskId)
+                        throw new UserError("The server did not confirm the layout.");
+                    return answer as {
+                        readonly task: Task;
+                        readonly membership: TaskMembership | null;
+                    };
                 },
                 (response) => {
                     taskResponseAdopt({
@@ -5346,6 +5346,40 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 },
                 undefined,
                 `task-layout:${taskId}`,
+            );
+        });
+    };
+    /**
+     * Sets a subtask's own layout the way `taskLayoutSet` sets a task's; the
+     * answer is the subtask's agent as it now stands.
+     */
+    const agentLayoutSet = (agentId: string, layout: TaskLayout | null): Promise<void> => {
+        const mutationId = nextId();
+        const body = { layout, mutationId };
+        return new Promise<void>((resolve, reject) => {
+            mutation(
+                "set_agent_layout",
+                mutationId,
+                async () => {
+                    const answer = await layoutPut(
+                        `v0/agents/${encodeURIComponent(agentId)}/layout`,
+                        body,
+                    );
+                    const agent = (answer as { readonly agent?: Agent } | null)?.agent;
+                    if (agent?.id !== agentId)
+                        throw new UserError("The server did not confirm the layout.");
+                    return agent;
+                },
+                (agent) => {
+                    adoptAgent(agent);
+                    resolve();
+                },
+                (error) => {
+                    reject(happyAgentUserError(error));
+                    return false;
+                },
+                undefined,
+                `agent-layout:${agentId}`,
             );
         });
     };
@@ -7342,6 +7376,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             return { agentId, task, taskId, workspaceId };
         },
         setTaskLayout: taskLayoutSet,
+        setAgentLayout: agentLayoutSet,
         renameTask(taskId, name) {
             const mutationId = nextId();
             return mutation(

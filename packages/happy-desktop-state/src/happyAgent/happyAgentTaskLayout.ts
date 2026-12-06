@@ -1,7 +1,12 @@
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type { TaskLayout } from "../happyAgentConnection/taskLayout.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
-import type { HappyAgentSessionId } from "./happyAgentTypes.js";
+import type {
+    HappyAgentBotSubtask,
+    HappyAgentLayoutOwner,
+    HappyAgentSessionId,
+    HappyAgentTask,
+} from "./happyAgentTypes.js";
 
 declare const happyAgentTaskLayoutTabIdBrand: unique symbol;
 
@@ -134,6 +139,17 @@ export function happyAgentTaskLayoutProject(
 }
 
 /**
+ * The task or subtask that owns a layout. Both carry the same fields a layout
+ * is drawn from: its own agent's conversation, the folder it works in, its
+ * subtasks, and the layout itself.
+ */
+export function happyAgentLayoutOwnerEntry(
+    owner: HappyAgentLayoutOwner,
+): HappyAgentTask | HappyAgentBotSubtask {
+    return owner.kind === "task" ? owner.task : owner.subtask;
+}
+
+/**
  * Whether `path` names a file the way a file tab may: relative to the agent's
  * folder, 1-4096 bytes, without an empty, `.` or `..` segment.
  */
@@ -157,10 +173,12 @@ export function happyAgentTaskLayoutTabIdCreate(): HappyAgentTaskLayoutTabId {
 const PLAIN_CHAT_TAB = "chat" as HappyAgentTaskLayoutTabId;
 
 /**
- * Names a task's shared side pane as viewers see it: whether there is one,
- * whether it is folded, and which of its tabs is in front. Two layouts with
- * the same name show the same side pane; a change of name is the pane having
- * changed, whoever changed it.
+ * Names a layout's shared side pane as viewers see it: whose layout it is,
+ * whether there is one, whether it is folded, and which of its tabs is in
+ * front. Two layouts with the same name show the same side pane; a change of
+ * name is the pane having changed, whoever changed it. A subtask working in
+ * its parent's folder shares that folder's panel, so the owner is named too:
+ * a view opened beside one's pane is not left open beside the other's.
  */
 export function happyAgentTaskLayoutSideKey(
     layout: HappyAgentTaskLayout | null,
@@ -168,8 +186,8 @@ export function happyAgentTaskLayoutSideKey(
 ): string {
     const shown = happyAgentTaskLayoutShown(layout, ownAgentId);
     return shown.kind === "split"
-        ? `split:${shown.sideCollapsed ? "folded" : "shown"}:${shown.side.active}`
-        : "none";
+        ? `${ownAgentId}:split:${shown.sideCollapsed ? "folded" : "shown"}:${shown.side.active}`
+        : `${ownAgentId}:none`;
 }
 
 /** A task's layout to draw: its stored one, or its plain chat as a lone tab in main. */

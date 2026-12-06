@@ -83,6 +83,18 @@ const PENDING_MUTATION_LIMIT = 256;
 /** The pause that gathers a person's quick layout changes into one write. */
 const TASK_LAYOUT_SEND_DELAY_MS = 400;
 
+/** A layout set here that the host has not answered yet; see `taskLayoutIntents`. */
+interface LayoutIntent {
+    layout: HappyAgentTaskLayout | null;
+    timer: ReturnType<typeof setTimeout> | undefined;
+    sending: boolean;
+    confirmedOver?: { readonly layout: HappyAgentTaskLayout | null | undefined };
+}
+/** Whose layout a held write is: a task's, or a subtask's by its conversation. */
+type LayoutTarget =
+    | { readonly kind: "task"; readonly taskId: HappyAgentTaskId }
+    | { readonly kind: "subtask"; readonly sessionId: HappyAgentSessionId };
+
 /**
  * The list surface of the local workspace: a `Loadable` of projects, each
  * carrying its sessions — and its worktrees' sessions — as ordinary conversation
@@ -147,7 +159,7 @@ export interface HappyAgentSessionListSnapshot {
     /** Sessions whose optimistic peer creation this window saw refused. */
     readonly sessionCreateFailures: ReadonlyMap<HappyAgentSessionId, UserError>;
     /**
-     * Bot subtasks whose archive or move this window asked for and the host
+     * Bot subtasks whose archive, move or layout this window asked for and the host
      * refused, by the task's conversation. The task is still where the host
      * keeps it, so the reason is kept beside it until the reader acts on that
      * task again.
@@ -195,7 +207,7 @@ export interface HappyAgentTaskFailure {
 
 /** A refused act on one bot subtask, and the host's reason. */
 export interface HappyAgentSubtaskFailure {
-    readonly action: "archive" | "reorder";
+    readonly action: "archive" | "reorder" | "layout";
     readonly error: UserError;
 }
 
@@ -444,6 +456,12 @@ export interface HappyAgentSessionListStore {
      * is any task off Happy Cloud.
      */
     taskLayoutUpdate(taskId: HappyAgentTaskId, layout: HappyAgentTaskLayout | null): void;
+    /**
+     * Sets a subtask's own layout for everyone on it, by its conversation, the
+     * way `taskLayoutUpdate` sets a task's; a refusal states why in
+     * `subtaskFailures`. Does nothing for a subtask that keeps no layout.
+     */
+    subtaskLayoutUpdate(sessionId: HappyAgentSessionId, layout: HappyAgentTaskLayout | null): void;
     /** Joins a task, which the host puts at the top of the reader's own list. */
     taskJoin(taskId: HappyAgentTaskId): Promise<void>;
     /**
@@ -717,6 +735,7 @@ export interface HappyAgentSessionListDeps {
         | "renameTask"
         | "renameWait"
         | "setTaskLayout"
+        | "setAgentLayout"
         | "setBotAvatar"
         | "updateBot"
         | "setEffort"
@@ -1933,39 +1952,54 @@ export function happyAgentSessionListStoreCreate(
     };
 
     /**
-     * Layouts set here that the host has not answered yet, by task. While one
-     * is held it is the task's layout in every list, over whatever the host
-     * reports meanwhile: an echo of an earlier write, or someone else's, must
-     * not pull the panes from under the hand moving them. `timer` is the
-     * pause that gathers quick changes into one write; `sending` is the write
-     * in flight, after which a layout set meanwhile is sent at once.
+     * Layouts set here that the host has not answered yet, by task, and by
+     * subtask's conversation. While one is held it is that layout in every
+     * list, over whatever the host reports meanwhile: an echo of an earlier
+     * write, or someone else's, must not pull the panes from under the hand
+     * moving them. `timer` is the pause that gathers quick changes into one
+     * write; `sending` is the write in flight, after which a layout set
+     * meanwhile is sent at once.
      *
      * A confirmed write is held on until the catalog has moved on from what
      * it said when the confirmation came (`confirmedOver`): the host's answer
      * reaches the catalog just after it reaches here, and letting go first
      * would draw the old layout for that moment.
      */
-    const taskLayoutIntents = new Map<
-        HappyAgentTaskId,
-        {
-            layout: HappyAgentTaskLayout | null;
-            timer: ReturnType<typeof setTimeout> | undefined;
-            sending: boolean;
-            confirmedOver?: { readonly layout: HappyAgentTaskLayout | null | undefined };
-        }
-    >();
+    const taskLayoutIntents = new Map<HappyAgentTaskId, LayoutIntent>();
+    const subtaskLayoutIntents = new Map<HappyAgentSessionId, LayoutIntent>();
+    const layoutIntentOf = (target: LayoutTarget): LayoutIntent | undefined =>
+        target.kind === "task"
+            ? taskLayoutIntents.get(target.taskId)
+            : subtaskLayoutIntents.get(target.sessionId);
+    const layoutIntentDrop = (target: LayoutTarget): void => {
+        if (target.kind === "task") taskLayoutIntents.delete(target.taskId);
+        else subtaskLayoutIntents.delete(target.sessionId);
+    };
+    /** The layout the catalog holds for the target, as the host last said it. */
+    const layoutHeldOf = (
+        target: LayoutTarget,
+        catalog: HappyAgentProjectCatalog = internal.getState().catalog,
+    ): HappyAgentTaskLayout | null | undefined =>
+        target.kind === "task"
+            ? catalog.tasks.find((task) => task.id === target.taskId)?.layout
+            : happyAgentBotSubtasks(subtaskRoots(catalog)).find(
+                  (task) => task.conversation.id === target.sessionId,
+              )?.layout;
     /** Lets go of each confirmed write the catalog now carries, or has since moved past. */
-    const taskLayoutConfirmedRelease = (tasks: readonly HappyAgentTask[]): void => {
-        for (const [taskId, intent] of taskLayoutIntents) {
-            if (intent.confirmedOver === undefined) continue;
-            const layout = tasks.find((task) => task.id === taskId)?.layout;
+    const layoutConfirmedRelease = (): void => {
+        const release = (target: LayoutTarget, intent: LayoutIntent): void => {
+            if (intent.confirmedOver === undefined) return;
+            const layout = layoutHeldOf(target);
             if (
                 layout === undefined ||
                 intent.confirmedOver.layout === undefined ||
                 !happyAgentTaskLayoutSame(layout, intent.confirmedOver.layout)
             )
-                taskLayoutIntents.delete(taskId);
-        }
+                layoutIntentDrop(target);
+        };
+        for (const [taskId, intent] of taskLayoutIntents) release({ kind: "task", taskId }, intent);
+        for (const [sessionId, intent] of subtaskLayoutIntents)
+            release({ kind: "subtask", sessionId }, intent);
     };
     let taskLayoutsSource: readonly HappyAgentTask[] | undefined;
     let taskLayoutsHeld: ReadonlyMap<HappyAgentTaskId, HappyAgentTaskLayout | null> | undefined;
@@ -1996,52 +2030,128 @@ export function happyAgentSessionListStoreCreate(
                   );
         return taskLayoutsOver;
     };
-    const taskLayoutSend = (taskId: HappyAgentTaskId): void => {
-        const intent = taskLayoutIntents.get(taskId);
+    /**
+     * The bots or tasks with every held subtask layout laid over the host's,
+     * at whatever depth the subtask sits. A root none of whose subtasks is
+     * held is the very same object.
+     */
+    const subtaskLayoutsApply = <Root extends Pick<HappyAgentSubtaskRoot, "subtasks">>(
+        roots: readonly Root[],
+    ): readonly Root[] => {
+        if (subtaskLayoutIntents.size === 0) return roots;
+        const over = (tasks: readonly HappyAgentBotSubtask[]): readonly HappyAgentBotSubtask[] => {
+            let changed = false;
+            const next = tasks.map((task) => {
+                const subtasks = over(task.subtasks);
+                const intent = subtaskLayoutIntents.get(
+                    task.conversation.id as HappyAgentSessionId,
+                );
+                const held = intent !== undefined && task.layout !== undefined;
+                if (!held && subtasks === task.subtasks) return task;
+                changed = true;
+                return { ...task, subtasks, ...(held ? { layout: intent.layout } : {}) };
+            });
+            return changed ? next : tasks;
+        };
+        let changed = false;
+        const next = roots.map((root) => {
+            const subtasks = over(root.subtasks);
+            if (subtasks === root.subtasks) return root;
+            changed = true;
+            return { ...root, subtasks };
+        });
+        return changed ? next : roots;
+    };
+    const layoutSend = (target: LayoutTarget): void => {
+        const intent = layoutIntentOf(target);
         if (intent === undefined || disposed) return;
         intent.timer = undefined;
         // The write out now is answered first; the newest layout follows it.
         if (intent.sending) return;
         intent.sending = true;
         const sent = intent.layout;
-        deps.connectActions.setTaskLayout(taskId, sent).then(
+        (target.kind === "task"
+            ? deps.connectActions.setTaskLayout(target.taskId, sent)
+            : deps.connectActions.setAgentLayout(target.sessionId, sent)
+        ).then(
             () => {
-                const current = taskLayoutIntents.get(taskId);
+                const current = layoutIntentOf(target);
                 if (current !== intent || disposed) return;
                 intent.sending = false;
                 // Set again while this write was out: the newest goes now.
                 if (!happyAgentTaskLayoutSame(intent.layout, sent)) {
-                    if (intent.timer === undefined) taskLayoutSend(taskId);
+                    if (intent.timer === undefined) layoutSend(target);
                     return;
                 }
                 if (intent.timer !== undefined) return;
-                const held = internal
-                    .getState()
-                    .catalog.tasks.find((task) => task.id === taskId)?.layout;
+                const held = layoutHeldOf(target);
                 if (held !== undefined && !happyAgentTaskLayoutSame(held, sent)) {
                     intent.confirmedOver = { layout: held };
                     return;
                 }
-                taskLayoutIntents.delete(taskId);
+                layoutIntentDrop(target);
                 publish();
             },
             (error: unknown) => {
-                const current = taskLayoutIntents.get(taskId);
+                const current = layoutIntentOf(target);
                 if (current !== intent || disposed) return;
                 // A refused write takes every change held behind it too: the
                 // host's layout comes back, and the reason is put beside it.
                 if (intent.timer !== undefined) clearTimeout(intent.timer);
-                taskLayoutIntents.delete(taskId);
-                store.setState({
-                    ...store.getState(),
-                    taskFailures: new Map(store.getState().taskFailures).set(taskId, {
-                        action: "layout",
-                        error: happyAgentUserError(error),
-                    }),
-                });
+                layoutIntentDrop(target);
+                const failure = { action: "layout", error: happyAgentUserError(error) } as const;
+                store.setState(
+                    target.kind === "task"
+                        ? {
+                              ...store.getState(),
+                              taskFailures: new Map(store.getState().taskFailures).set(
+                                  target.taskId,
+                                  failure,
+                              ),
+                          }
+                        : {
+                              ...store.getState(),
+                              subtaskFailures: new Map(store.getState().subtaskFailures).set(
+                                  target.sessionId,
+                                  failure,
+                              ),
+                          },
+                );
                 publish();
             },
         );
+    };
+    /**
+     * Holds `layout` as the target's, normalised around `ownAgentId`, the
+     * agent whose chat it always keeps, and sends it after the pause that
+     * gathers quick changes. A layout the same as the one drawn does nothing.
+     */
+    const layoutUpdate = (
+        target: LayoutTarget,
+        ownAgentId: HappyAgentSessionId,
+        stored: HappyAgentTaskLayout | null,
+        layout: HappyAgentTaskLayout | null,
+    ): void => {
+        const next = happyAgentTaskLayoutNormalise(layout, ownAgentId);
+        const intent = layoutIntentOf(target);
+        if (happyAgentTaskLayoutSame(intent === undefined ? stored : intent.layout, next)) return;
+        if (target.kind === "task") taskFailureWithdraw(target.taskId);
+        else subtaskFailureWithdraw(target.sessionId);
+        if (intent === undefined) {
+            const created: LayoutIntent = {
+                layout: next,
+                timer: setTimeout(() => layoutSend(target), TASK_LAYOUT_SEND_DELAY_MS),
+                sending: false,
+            };
+            if (target.kind === "task") taskLayoutIntents.set(target.taskId, created);
+            else subtaskLayoutIntents.set(target.sessionId, created);
+        } else {
+            intent.layout = next;
+            delete intent.confirmedOver;
+            if (intent.timer !== undefined) clearTimeout(intent.timer);
+            intent.timer = setTimeout(() => layoutSend(target), TASK_LAYOUT_SEND_DELAY_MS);
+        }
+        publish();
     };
 
     /** Acting on a task again withdraws the reason its last act was refused. */
@@ -2070,10 +2180,10 @@ export function happyAgentSessionListStoreCreate(
         const ordered = optimisticOrderApply(projected);
         // Bots are taken from the catalog, less what was archived here: the
         // host owns their order, and nothing in this surface rearranges them.
-        const projectedBots = botsProject(internal.getState().catalog);
+        const projectedBots = subtaskLayoutsApply(botsProject(internal.getState().catalog));
         const catalog = internal.getState().catalog;
         const taskLists = tasksProject(
-            taskLayoutsApply(catalog.tasks),
+            subtaskLayoutsApply(taskLayoutsApply(catalog.tasks)),
             catalog.taskPins !== undefined,
         );
         const projectedPins = taskPinsProject(catalog);
@@ -2229,7 +2339,7 @@ export function happyAgentSessionListStoreCreate(
                     sessionsLocal,
                     snapshot,
                 });
-                taskLayoutConfirmedRelease(tasks);
+                layoutConfirmedRelease();
                 // A snapshot that says what it changed since the one projected
                 // last costs only those projects.
                 const { changes } = snapshot;
@@ -3662,27 +3772,20 @@ export function happyAgentSessionListStoreCreate(
             if (disposed) return;
             const task = internal.getState().catalog.tasks.find((entry) => entry.id === taskId);
             if (task?.layout === undefined) return;
-            const next = happyAgentTaskLayoutNormalise(
-                layout,
+            layoutUpdate(
+                { kind: "task", taskId },
                 task.conversation.id as HappyAgentSessionId,
+                task.layout,
+                layout,
             );
-            const intent = taskLayoutIntents.get(taskId);
-            if (happyAgentTaskLayoutSame(intent === undefined ? task.layout : intent.layout, next))
-                return;
-            taskFailureWithdraw(taskId);
-            if (intent === undefined)
-                taskLayoutIntents.set(taskId, {
-                    layout: next,
-                    timer: setTimeout(() => taskLayoutSend(taskId), TASK_LAYOUT_SEND_DELAY_MS),
-                    sending: false,
-                });
-            else {
-                intent.layout = next;
-                delete intent.confirmedOver;
-                if (intent.timer !== undefined) clearTimeout(intent.timer);
-                intent.timer = setTimeout(() => taskLayoutSend(taskId), TASK_LAYOUT_SEND_DELAY_MS);
-            }
-            publish();
+        },
+        subtaskLayoutUpdate: (sessionId, layout) => {
+            if (disposed) return;
+            const subtask = happyAgentBotSubtasks(subtaskRoots()).find(
+                (entry) => entry.conversation.id === sessionId,
+            );
+            if (subtask?.layout === undefined) return;
+            layoutUpdate({ kind: "subtask", sessionId }, sessionId, subtask.layout, layout);
         },
         taskJoin: (taskId) =>
             mutate(async () => {
@@ -3861,9 +3964,10 @@ export function happyAgentSessionListStoreCreate(
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
-            for (const intent of taskLayoutIntents.values())
+            for (const intent of [...taskLayoutIntents.values(), ...subtaskLayoutIntents.values()])
                 if (intent.timer !== undefined) clearTimeout(intent.timer);
             taskLayoutIntents.clear();
+            subtaskLayoutIntents.clear();
             // A wait that outlives its surface would leave its caller's promise
             // pending for the life of the process, so disposal answers it.
             const cancelled = new Error("The workspace list was closed.");

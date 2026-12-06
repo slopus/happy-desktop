@@ -1145,7 +1145,9 @@ function agentSubtasksProject(
         .map((child) => {
             const workspace = workspaceOf(child.workspaceId);
             const scope = scopeProject(child, endpoint);
+            const layout = taskLayoutOf(child);
             return {
+                ...(layout === undefined ? {} : { layout }),
                 workspaceId: child.workspaceId,
                 ...(scope ? { scope } : {}),
                 path:

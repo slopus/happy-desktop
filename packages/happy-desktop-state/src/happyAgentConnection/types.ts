@@ -818,6 +818,11 @@ export interface BotSubtaskGroup {
     scope?: HappyAgentAgentScope;
     session: GroupSession;
     subtasks: readonly BotSubtaskGroup[];
+    /**
+     * What the subtask's own chat shows beyond itself, shared by everyone on
+     * it; `null` is the plain chat. Absent from a server that keeps no layouts.
+     */
+    layout?: TaskLayout | null;
 }
 
 /**
@@ -967,7 +972,8 @@ export type MutationAction =
     | "set_pin_group_image"
     | "reorder_pin_group"
     | "delete_pin_group"
-    | "set_task_layout";
+    | "set_task_layout"
+    | "set_agent_layout";
 
 export interface MutationRejectedDelta {
     action: string;
@@ -1530,6 +1536,13 @@ export interface HappyAgentConnection {
      * task's `layout` has this route.
      */
     setTaskLayout(taskId: string, layout: TaskLayout | null): Promise<void>;
+    /**
+     * Sets a subtask's own layout for everyone on it, the way `setTaskLayout`
+     * does a task's. The answer's agent is adopted before the promise
+     * resolves. Only a Happy Cloud server that states a subtask's `layout`
+     * has this route; it refuses an agent that is not a subtask.
+     */
+    setAgentLayout(agentId: string, layout: TaskLayout | null): Promise<void>;
     close(): void;
 }
 
