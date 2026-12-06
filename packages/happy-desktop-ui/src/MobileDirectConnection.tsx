@@ -427,43 +427,6 @@ function EmojiVerification(
             {pairing.emoji ? (
                 <MobileDirectEmoji emoji={pairing.emoji} size={compact ? 48 : 64} />
             ) : null}
-            {props.paired ? (
-                // The progress row's own one line, so the answer under it stays put.
-                <Box
-                    className="happy-mobile-direct-pairing__progress"
-                    data-happy-desktop-ui="mobile-direct-pairing-progress"
-                >
-                    <ConfirmationMark
-                        confirmed
-                        label={`${pairing.device?.name ?? "Your phone"} is paired`}
-                        plain
-                    />
-                    <span className="happy-mobile-pairing__expiry">
-                        It reaches this computer directly.
-                    </span>
-                </Box>
-            ) : answered ? (
-                <Box
-                    className="happy-mobile-direct-pairing__progress"
-                    data-happy-desktop-ui="mobile-direct-pairing-progress"
-                >
-                    <span className="happy-mobile-direct-pairing__progress-note">
-                        <Spinner size={14} />
-                        Waiting for the phone to confirm…
-                    </span>
-                </Box>
-            ) : (
-                <Box
-                    className="happy-mobile-direct-pairing__progress"
-                    data-happy-desktop-ui="mobile-direct-pairing-progress"
-                >
-                    <ConfirmationMark confirmed={pairing.desktopConfirmed} label="This computer" />
-                    <ConfirmationMark confirmed={pairing.mobileConfirmed} label="Phone" />
-                    <span className="happy-mobile-pairing__expiry">
-                        Expires in {pairingCountdown(pairing.expiresAt, props.now)}
-                    </span>
-                </Box>
-            )}
             <PairingActions>
                 {answered ? (
                     /* Settled, not offered: both fade, and the one given keeps
@@ -537,6 +500,44 @@ function EmojiVerification(
                     </>
                 )}
             </PairingActions>
+            {/* Who has confirmed, under the answers; the success line replaces it. */}
+            {props.paired ? (
+                // The progress row's own one line, so the answer under it stays put.
+                <Box
+                    className="happy-mobile-direct-pairing__progress"
+                    data-happy-desktop-ui="mobile-direct-pairing-progress"
+                >
+                    <ConfirmationMark
+                        confirmed
+                        label={`${pairing.device?.name ?? "Your phone"} is paired`}
+                        plain
+                    />
+                    <span className="happy-mobile-pairing__expiry">
+                        It reaches this computer directly.
+                    </span>
+                </Box>
+            ) : answered ? (
+                <Box
+                    className="happy-mobile-direct-pairing__progress"
+                    data-happy-desktop-ui="mobile-direct-pairing-progress"
+                >
+                    <span className="happy-mobile-direct-pairing__progress-note">
+                        <Spinner size={14} />
+                        Waiting for the phone to confirm…
+                    </span>
+                </Box>
+            ) : (
+                <Box
+                    className="happy-mobile-direct-pairing__progress"
+                    data-happy-desktop-ui="mobile-direct-pairing-progress"
+                >
+                    <ConfirmationMark confirmed={pairing.desktopConfirmed} label="This computer" />
+                    <ConfirmationMark confirmed={pairing.mobileConfirmed} label="Phone" />
+                    <span className="happy-mobile-pairing__expiry">
+                        Expires in {pairingCountdown(pairing.expiresAt, props.now)}
+                    </span>
+                </Box>
+            )}
         </div>
     );
 }

@@ -215,9 +215,10 @@
     cursor: default;
 }
 
+/* The same face as the other answer; only a ring marks the one given. */
 .happy-mobile-direct-pairing__answer.happy-button[data-chosen] {
-    border-color: var(--text);
-    background-color: transparent;
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
 }
 
 .happy-mobile-direct-pairing__verify[data-density="compact"]
@@ -283,6 +284,16 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
+}
+
+/* Under the answers, with room above: one line per screen, the block centred
+   and its lines left-aligned so the marks stack. */
+.happy-mobile-direct-pairing__verify > .happy-mobile-direct-pairing__progress {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 12px;
 }
 
 .happy-mobile-direct-pairing__mark {
