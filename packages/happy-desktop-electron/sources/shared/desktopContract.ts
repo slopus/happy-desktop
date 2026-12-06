@@ -715,6 +715,9 @@ export interface DesktopBuildIdentity {
 /** Launch argument prefix carrying `DesktopBuildIdentity` JSON into the preload. */
 export const buildIdentityArgument = "--happy-build-identity=";
 
+/** Launch argument prefix carrying the native app's version into the preload. */
+export const appVersionArgument = "--happy-app-version=";
+
 /** Launch argument saying this shell signs in to and talks to Happy Cloud itself. */
 export const happyCloudArgument = "--happy-cloud";
 
@@ -1118,6 +1121,12 @@ export interface HappyDesktopBridge {
     readonly happyCloud?: DesktopHappyCloud;
     /** The machine the shell runs on. Absent from shells older than this field. */
     readonly system?: DesktopSystem;
+    /**
+     * The native app's own version, as the shell was built. A hosted renderer
+     * runs on shells of many versions, so it is told rather than assumed.
+     * Absent from shells older than this field.
+     */
+    readonly appVersion?: string;
     /**
      * This run was started with `DO_NOT_TRACK` set, so analytics stays off
      * for the window's whole life, whatever Settings says. Fixed at launch.

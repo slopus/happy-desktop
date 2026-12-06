@@ -1,4 +1,5 @@
 import type {
+    DesktopNotificationsStore,
     HappyAgentArchivedAgentsSnapshot,
     HappyAgentArchivedAgentsStore,
     HappyAgentAttentionSnapshot,
@@ -14,14 +15,16 @@ import type {
 import { happyAgentNotifyingConversations } from "./happyAgentListed";
 
 /**
- * The rail and Dock count the same listed conversations, excluding muted and
- * hidden bots and the conversations the reader put away.
+ * The rail and Dock count the same conversations: the reader's bots that are
+ * neither muted nor hidden, their joined tasks, and their projects' sessions,
+ * and their subtasks only while subtask dots are shown. Archived rows are quiet.
  */
 export function happyAgentEntryUnreadCount(
     entry: HappyAgentDirectoryEntry,
     visibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
     archived: HappyAgentArchivedAgentsSnapshot,
+    subtaskUnreadShown: boolean,
 ): number {
     let count = 0;
     for (const conversation of happyAgentNotifyingConversations(
@@ -29,6 +32,7 @@ export function happyAgentEntryUnreadCount(
         visibility,
         attention,
         archived,
+        subtaskUnreadShown,
     ))
         if (conversation.unread) count += 1;
     return count;
@@ -39,32 +43,45 @@ export function happyAgentDirectoryUnreadCount(
     visibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
     archived: HappyAgentArchivedAgentsSnapshot,
+    subtaskUnreadShown: boolean,
 ): number {
     let count = 0;
     for (const entry of snapshot.happyAgents)
-        count += happyAgentEntryUnreadCount(entry, visibility, attention, archived);
+        count += happyAgentEntryUnreadCount(
+            entry,
+            visibility,
+            attention,
+            archived,
+            subtaskUnreadShown,
+        );
     return count;
 }
 
 /**
  * Reconciles the Dock when the directory, listing visibility, attention
- * choices, or the conversations put away change.
+ * choices, archived conversations, or notification switches change. With the badge switched off
+ * the Dock is told nothing is waiting, so no number is left on the icon.
  */
 export function dockUnreadPublish(
     directory: HappyAgentDirectoryStore,
     projectsVisibility: ProjectsVisibilityStore,
     attention: HappyAgentAttentionStore,
     archivedAgents: HappyAgentArchivedAgentsStore,
+    notifications: DesktopNotificationsStore,
     report: (count: number) => void,
 ): () => void {
     let published: number | undefined;
     const publish = (): void => {
-        const count = happyAgentDirectoryUnreadCount(
-            directory.get(),
-            projectsVisibility.get(),
-            attention.get(),
-            archivedAgents.get(),
-        );
+        const { dockBadgeShown, subtaskUnreadShown } = notifications.get();
+        const count = dockBadgeShown
+            ? happyAgentDirectoryUnreadCount(
+                  directory.get(),
+                  projectsVisibility.get(),
+                  attention.get(),
+                  archivedAgents.get(),
+                  subtaskUnreadShown,
+              )
+            : 0;
         if (count === published) return;
         published = count;
         report(count);
@@ -73,11 +90,13 @@ export function dockUnreadPublish(
     const visibilityUnsubscribe = projectsVisibility.subscribe(publish);
     const attentionUnsubscribe = attention.subscribe(publish);
     const archivedUnsubscribe = archivedAgents.subscribe(publish);
+    const notificationsUnsubscribe = notifications.subscribe(publish);
     publish();
     return () => {
         directoryUnsubscribe();
         visibilityUnsubscribe();
         attentionUnsubscribe();
         archivedUnsubscribe();
+        notificationsUnsubscribe();
     };
 }

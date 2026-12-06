@@ -41,7 +41,7 @@ const PURPOSES = {
         scene: "magic-wand",
         motion: { play: "on-hover", rest: "start", still: magicWandStill },
         replayLabel: "Play the magic wand",
-        title: "Create a new task",
+        title: "Create a new thread",
         lede: "A task is one piece of work, big or small. It can reach across several projects and hand parts off to subtasks.",
     },
     bugReport: {

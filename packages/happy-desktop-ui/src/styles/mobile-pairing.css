@@ -203,11 +203,22 @@
     gap: 8px;
 }
 
-/* The answer given, kept in place: drawn as chosen, not as unavailable. */
-.happy-mobile-direct-pairing__chosen.happy-button:disabled {
-    background-color: var(--button-primary-background);
-    opacity: 1;
+/* The two answers share one face and one width, whatever their labels. */
+.happy-mobile-direct-pairing__answer.happy-button {
+    min-width: 148px;
+}
+
+/* Once answered (or paired, when only the phone answers) the answers fade a
+   little and stay put, so nothing under them moves. */
+.happy-mobile-direct-pairing__answer.happy-button[data-answered]:disabled {
+    opacity: 0.55;
     cursor: default;
+}
+
+/* The same face as the other answer; only a ring marks the one given. */
+.happy-mobile-direct-pairing__answer.happy-button[data-chosen] {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
 }
 
 .happy-mobile-direct-pairing__verify[data-density="compact"]
@@ -273,6 +284,16 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
+}
+
+/* Under the answers, with room above: one line per screen, the block centred
+   and its lines left-aligned so the marks stack. */
+.happy-mobile-direct-pairing__verify > .happy-mobile-direct-pairing__progress {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 12px;
 }
 
 .happy-mobile-direct-pairing__mark {

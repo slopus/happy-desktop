@@ -950,7 +950,13 @@ export type MutationAction =
     | "leave_task"
     | "reorder_task"
     | "archive_task"
-    | "unarchive_task";
+    | "unarchive_task"
+    | "pin_task"
+    | "unpin_task"
+    | "update_pin_group"
+    | "set_pin_group_image"
+    | "reorder_pin_group"
+    | "delete_pin_group";
 
 export interface MutationRejectedDelta {
     action: string;
@@ -999,6 +1005,11 @@ export interface HappyAgentGroupsSubscriptionOptions {
          * settles. Bots and tasks always arrive whole.
          */
         changes?: GroupsChanges,
+        /**
+         * The caller's pin groups, or null from a server that has none. Always
+         * stated, so a subscriber never has to remember an earlier call's.
+         */
+        taskPins?: TaskPins | null,
     ) => void;
     onDelta?: (delta: GroupDelta) => void;
     onError?: (error: unknown) => void;
@@ -1007,6 +1018,56 @@ export interface HappyAgentGroupsSubscriptionOptions {
 /** The project groups one publish replaced, everything else being the very same. */
 export interface GroupsChanges {
     readonly projects: ReadonlySet<string>;
+}
+
+/**
+ * The caller's pin groups as Happy Cloud states them (docs/pinned-tasks.md),
+ * read whole at this boundary. Private to the caller; `revision` only grows,
+ * so the state with the highest one seen is the one kept.
+ */
+export interface TaskPins {
+    readonly revision: number;
+    readonly groups: readonly TaskPinGroup[];
+}
+
+export interface TaskPinGroup {
+    readonly id: string;
+    readonly name: string;
+    readonly icon: TaskPinIcon | null;
+    readonly collapsed: boolean;
+    /** The pinned tasks in the group's order; never empty. */
+    readonly taskIds: readonly string[];
+}
+
+/** A glyph's wire name (a bare Ionicons name or `octicons:<name>`), or an uploaded picture. */
+export type TaskPinIcon =
+    | { readonly kind: "glyph"; readonly name: string }
+    | {
+          readonly kind: "image";
+          readonly digest: string;
+          readonly mime: string;
+          readonly thumbhash: string;
+      };
+
+/** Where a pin lands, as the pin route takes it. */
+export type TaskPinPlace =
+    | { readonly groupId: string; readonly afterTaskId: string | null }
+    | {
+          readonly newGroup: {
+              readonly id: string;
+              readonly name: string;
+              /** A glyph's wire name, or null for no mark. */
+              readonly glyph: string | null;
+              readonly afterGroupId: string | null;
+          };
+      };
+
+/** What a group's change sets; a field left out keeps what the group has. */
+export interface TaskPinGroupUpdate {
+    readonly name?: string;
+    /** A glyph's wire name, or null to clear the mark, an uploaded picture included. */
+    readonly glyph?: string | null;
+    readonly collapsed?: boolean;
 }
 
 export interface HappyAgentGroupsConnection {
@@ -1168,6 +1229,11 @@ export interface ConnectHappyAgentOptions {
      */
     memberProfileRequired?: boolean;
     /**
+     * A Happy Cloud server. It has no projects or workspaces: its conversations are bots and
+     * tasks, each named by its own ID, and nothing here calls a project or workspace route.
+     */
+    happyCloud?: boolean;
+    /**
      * How many sessions to read ahead, ranked by where their rows stand in the sidebar (see
      * `sidebarRowsUpdate`), once no session is loading, so opening one shows its transcript at
      * once. The live update feed keeps them current from then on. Defaults to none.
@@ -1246,6 +1312,17 @@ export interface HappyAgentConnection {
      */
     team: () => HappyAgentTeamRoster;
     compatibility: () => ServerCompatibility;
+    /** Whether this is a Happy Cloud server, which has no projects or workspaces. */
+    readonly happyCloud: boolean;
+    /**
+     * The conversation of a Happy Cloud bot or task, by its ID: its root agent, and the computer
+     * that agent's files are on, or null while it has no compute. Undefined for any other ID.
+     */
+    conversationAt(
+        groupId: string,
+    ): { readonly agentId: string; readonly computerId: string | null } | undefined;
+    /** On Happy Cloud, the bot or task whose conversation `agent` is in; else its workspace. */
+    conversationIdOf(agent: Agent): string;
     /**
      * The daemon configuration this connection holds, from its bootstrap or the read that
      * followed the latest `config.updated`. Undefined before the first bootstrap and while a
@@ -1405,6 +1482,24 @@ export interface HappyAgentConnection {
     /** Archives a task for everyone; only a caller the task reports `canArchive` for may. */
     archiveTask(taskId: string): MutationId;
     unarchiveTask(taskId: string): MutationId;
+    /**
+     * Pins a task into one of the caller's groups, or into a group this call
+     * makes, or moves it there when it is pinned already. Each pin change
+     * below answers with the caller's whole pin state, which is adopted (the
+     * highest revision wins) before the promise resolves, with the revision
+     * of the state the answer carried; a refusal rejects
+     * with a displayable `UserError`. Retries reuse one mutation ID and body.
+     * Only a Happy Cloud server that states `taskPins` has these routes.
+     */
+    taskPin(taskId: string, place: TaskPinPlace): Promise<number>;
+    /** Unpins a task; the server puts it at the top of the caller's Recent. */
+    taskUnpin(taskId: string): Promise<number>;
+    taskPinGroupUpdate(groupId: string, update: TaskPinGroupUpdate): Promise<number>;
+    /** Makes the picture the group's mark: PNG, JPEG, WebP or GIF, at most 8 MB. */
+    taskPinGroupImageSet(groupId: string, image: Blob): Promise<number>;
+    taskPinGroupReorder(groupId: string, afterGroupId: string | null): Promise<number>;
+    /** Deletes a group; its tasks go back to the top of Recent in the group's order. */
+    taskPinGroupDelete(groupId: string): Promise<number>;
     /**
      * Creates a task owned by the caller and joined at the top of their list.
      * Without a name the host calls it "New Task" and names it from its first

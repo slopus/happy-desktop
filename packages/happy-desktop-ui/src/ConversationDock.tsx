@@ -65,6 +65,9 @@ export type ConversationDockProps = {
     onComposerAttachmentRemove?: (attachmentId: string) => void;
     onComposerAttachmentsSelect?: (files: File[], origin: ComposerAttachmentsOrigin) => void;
     onComposerFocusChange?: (focused: boolean) => void;
+    onComposerMentionSelect?: (mention: Mentionable) => void;
+    /** The caller renders its own attachment previews and holds send readiness. */
+    composerHasAttachments?: boolean;
     onComposerSend: () => void;
     onComposerValueChange: (value: string) => void;
     running?: boolean;
@@ -201,7 +204,10 @@ export function ConversationDock(props: ConversationDockProps) {
                       .toLowerCase()
                       .startsWith(composer.commandQuery!.toLowerCase()),
               );
-    const sendEnabled = composer.text.trim().length > 0 || composer.attachments.length > 0;
+    const sendEnabled =
+        composer.text.trim().length > 0 ||
+        composer.attachments.length > 0 ||
+        props.composerHasAttachments === true;
     const attachmentPreviews = attachmentPreviewsOf(composer);
     const previewMedia = attachmentPreviews.filter(
         (
@@ -374,6 +380,7 @@ export function ConversationDock(props: ConversationDockProps) {
                     onCommandSelect={commandSelect}
                     onContextRemove={attachmentRemoveEnabled ? attachmentRemove : undefined}
                     onFocusChange={props.onComposerFocusChange}
+                    onMentionSelect={props.onComposerMentionSelect}
                     onSend={composerSend}
                     onStop={props.onAbort}
                     onSubagentsStop={props.onSubagentsAbort}

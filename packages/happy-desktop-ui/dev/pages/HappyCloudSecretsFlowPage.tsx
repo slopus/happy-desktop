@@ -54,7 +54,6 @@ const secrets: readonly HappyAgentClusterSecretRow[] = [
                 { id: "s1u2p3p4o5r6t7t8r9i0a1g2", name: "Support triage", via: "grant" },
                 { id: "f7k3x9q2m4w8r1t5c6h0v2nb", via: "grant" },
             ],
-            workspaces: [{ id: "w1b2i3l4l5i6n7g8w9o0r1k2", name: "Billing" }],
             hidden: 1,
         },
         owner: "team",
@@ -77,10 +76,6 @@ const secrets: readonly HappyAgentClusterSecretRow[] = [
         scope: "global",
         reach: {
             agents: [{ id: "i1n2f3r4a5o6n7c8a9l0l1a2", name: "Infra on-call", via: "grant" }],
-            workspaces: [
-                { id: "w2i3n4f5r6a7w8o9r0k1s2p3", name: "Infra" },
-                { id: "w3t4e5r6r7a8f9o0r1m2w3s4", name: "Terraform" },
-            ],
             hidden: 0,
         },
         owner: "team",
@@ -99,7 +94,7 @@ const secrets: readonly HappyAgentClusterSecretRow[] = [
         },
         uses: ["ssh"],
         scope: "global",
-        reach: { agents: [], workspaces: [], hidden: 0 },
+        reach: { agents: [], hidden: 0 },
         owner: "team",
         access: MANAGE,
         version: "v3",
@@ -117,7 +112,6 @@ const secrets: readonly HappyAgentClusterSecretRow[] = [
             agents: [
                 { id: "k3v9qz0m2wq8rj5t7c1hx4na", name: "Ship the billing page", via: "grant" },
             ],
-            workspaces: [],
             hidden: 0,
         },
         owner: "me",
@@ -140,7 +134,6 @@ const secrets: readonly HappyAgentClusterSecretRow[] = [
         scope: "global",
         reach: {
             agents: [],
-            workspaces: [{ id: "w4a5c6m7e8d9e0v1w2s3p4a5", name: "acme.dev" }],
             hidden: 0,
         },
         owner: "me",
@@ -172,7 +165,6 @@ const scopedSecrets: readonly HappyAgentClusterSecretRow[] = [
                 { id: "c1h2i3e4f5o6f7s8t9a0f1f2", name: "Chief of Staff", via: "grant" },
                 { id: "h3l4p5e6r7a8g9e0n1t2a3b4", name: "Helper", via: "grant" },
             ],
-            workspaces: [],
             hidden: 0,
         },
         owner: "team",
@@ -194,7 +186,6 @@ const scopedSecrets: readonly HappyAgentClusterSecretRow[] = [
         scope: "global",
         reach: {
             agents: [{ id: "m1i2g3r4a5t6i7o8n9a0g1e2", name: "Billing migration", via: "grant" }],
-            workspaces: [],
             hidden: 0,
         },
         owner: "team",
@@ -217,7 +208,6 @@ const scopedSecrets: readonly HappyAgentClusterSecretRow[] = [
                 { id: "s1u2b3a4g5e6n7t8o9n0e1a2", via: "share" },
                 { id: "s2u3b4a5g6e7n8t9t0w1o2b3", via: "share" },
             ],
-            workspaces: [],
             hidden: 0,
         },
         owner: "agent",
@@ -241,7 +231,6 @@ const scopedSecrets: readonly HappyAgentClusterSecretRow[] = [
         scope: "agent",
         reach: {
             agents: [{ id: "r7e1l2e3a4s5e6b7o8t9a0b1", via: "owner" }],
-            workspaces: [],
             hidden: 0,
         },
         owner: "agent",
@@ -260,7 +249,6 @@ const scopedSecrets: readonly HappyAgentClusterSecretRow[] = [
         scope: "agent",
         reach: {
             agents: [{ id: "q4w5e6r7t8y9u0i1o2p3a4s5", name: "QA the sign-up flow", via: "owner" }],
-            workspaces: [],
             hidden: 0,
         },
         owner: "agent",
@@ -368,7 +356,7 @@ export function HappyCloudSecretsFlowPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Settings › Secrets on a Happy Cloud server: the typed catalog of endpoints, git credentials, SSH keys and environment bundles, grouped by who may see them (everyone, or one agent's own), each with the agents and workspaces it is given to and a countdown when it expires, creating each type with an owner and lifetime, editing one with a replacement value, and deleting it. An agent's temporary request says how long it is kept. A local Happy Agent keeps its environment-bundle page."
+            summary="Settings › Secrets on a Happy Cloud server: the typed catalog of endpoints, git credentials, SSH keys and environment bundles, grouped by who may see them (everyone, or one agent's own), each with the agents it is given to and a countdown when it expires, creating each type with an owner and lifetime, editing one with a replacement value, and deleting it. An agent's temporary request says how long it is kept. A local Happy Agent keeps its environment-bundle page."
             title="Happy Cloud secrets flow"
             width={WINDOWS[0].width + 96}
         >
@@ -445,11 +433,7 @@ export function HappyCloudSecretsFlowPage() {
             <Screen detail="a secret the reader can only use" number="10" screen="10-view-only">
                 <Catalog dialog={{ kind: "edit", secretId: "m4tq8c2wz0h7k1xv9r3bnj5e" }} />
             </Screen>
-            <Screen
-                detail="every agent and workspace a secret is given to"
-                number="10a"
-                screen="10a-access"
-            >
+            <Screen detail="every agent a secret is given to" number="10a" screen="10a-access">
                 <Catalog
                     dialog={{ kind: "edit", secretId: "q2k7v0x3m9bfr1tz8c4hw6na" }}
                     secrets={scopedSecrets}

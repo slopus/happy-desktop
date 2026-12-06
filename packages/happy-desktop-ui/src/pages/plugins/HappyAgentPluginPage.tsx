@@ -53,7 +53,7 @@ export interface HappyAgentPluginPageProps {
     onDisconnect: (installationId: string) => Promise<unknown>;
     /** Turns an installation on or off for the whole server; absent where there is no such switch. */
     onEnabledChange?: (installationId: string, enabled: boolean) => Promise<unknown>;
-    /** Sets the tools agents in no zone get of an installation. */
+    /** Sets the tools agents get of an installation. */
     onDefaultToolsChange?: (
         installationId: string,
         tools: HappyAgentPluginDefaultTools,
@@ -84,6 +84,12 @@ export function HappyAgentPluginPage(props: HappyAgentPluginPageProps) {
     );
     const install = usePluginAct();
     const feature = plugin?.kind === "feature" || installations[0]?.kind === "feature";
+    // An installation card listing the tools with switches already shows them.
+    const toolsToggled =
+        snapshot.manage &&
+        !feature &&
+        props.onDefaultToolsChange !== undefined &&
+        installations.some((installation) => installation.available && installation.defaultTools);
     const back = props.onBack ? (
         <Button
             aria-label="Back"
@@ -182,7 +188,7 @@ export function HappyAgentPluginPage(props: HappyAgentPluginPageProps) {
                             Only people who manage plugins can install and set them up.
                         </p>
                     )}
-                    {plugin && plugin.tools.length > 0 ? (
+                    {plugin && plugin.tools.length > 0 && !toolsToggled ? (
                         <section className="happy-agent-plugins__section">
                             <h2 className="happy-agent-plugins__heading">Tools</h2>
                             <ul className="happy-agent-plugin__tools">
@@ -378,7 +384,7 @@ function InstallationSwitch(props: {
         <div className="happy-agent-plugin-card__part">
             <Switch
                 checked={installation.enabled}
-                description="The server-wide kill switch. Off, no agent gets its tools, in a security zone or in none; its security zone listings and defaults are kept for when it is on again."
+                description="The server-wide kill switch. Off, no agent gets its tools; its defaults are kept for when it is on again."
                 disabled={act.pending}
                 label="On for this server"
                 onChange={(enabled) =>
@@ -392,7 +398,7 @@ function InstallationSwitch(props: {
 }
 
 /**
- * Which tools of one installation the agents in no zone get: every tool,
+ * Which tools of one installation agents get: every tool,
  * those added later too, or the ones switched on. Each change is saved at once.
  */
 function InstallationDefaultTools(props: {
@@ -408,11 +414,8 @@ function InstallationDefaultTools(props: {
         void act.run(() => props.onChange(props.installation.id, tools));
     return (
         <div className="happy-agent-plugin-card__part">
-            <span className="happy-agent-plugin-card__part-title">Agents in no security zone</span>
-            <p className="happy-agent-plugins__note">
-                The tools an agent in no security zone gets of it. An agent in a security zone gets
-                what its security zone lists instead.
-            </p>
+            <span className="happy-agent-plugin-card__part-title">Agents</span>
+            <p className="happy-agent-plugins__note">The tools an agent gets of it.</p>
             <Switch
                 checked={all}
                 disabled={act.pending}

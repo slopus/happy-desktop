@@ -4,7 +4,11 @@ import type {
     TerminalColorScheme,
     TerminalDriverCreate,
 } from "../modules/terminal/terminalState.js";
-import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
+import {
+    HappyAgentApiError,
+    type HappyAgentClient,
+    type UserDeviceKind,
+} from "@slopus/happy-agent-client";
 import { happyAgentProjectAddError } from "./happyAgentProjectRegistration.js";
 import {
     happyAgentFileLinkWorkspaceResolve,
@@ -179,7 +183,6 @@ import {
     type FeatureAvailabilityStore,
     type FeatureAvailabilityWriter,
 } from "../features/featureAvailabilityStore.js";
-import { happyAgentZonesStoreCreate, type HappyAgentZonesStore } from "./happyAgentZonesStore.js";
 import { happyCloudTeamsStoreCreate, type HappyCloudTeamsStore } from "./happyCloudTeamsStore.js";
 import { happyAgentHandbookStoreCreate } from "../handbook/handbookStore.js";
 import type { HappyAgentHandbookStore } from "../handbook/handbookTypes.js";
@@ -205,6 +208,16 @@ import {
     type HappyAgentMembersStore,
 } from "./happyAgentMembersStore.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
+import {
+    happyMessagingChannelStoreCreate,
+    type HappyMessagingChannelStore,
+} from "../messaging/messagingChannelStore.js";
+import {
+    happyMessagingStoreCreate,
+    type HappyMessagingStore,
+    type HappyMessagingStoreWriter,
+} from "../messaging/messagingStore.js";
+import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
 import {
     happyAgentUserProfileStoreCreate,
     type HappyAgentUserProfileStore,
@@ -280,6 +293,8 @@ export interface HappyAgentWorkspaceFilesChanged {
 }
 
 export interface HappyAgentWorkspaceClient {
+    /** A Happy Cloud server: no projects, workspaces, terminals or device bridges. */
+    readonly happyCloud?: true;
     /** One model/capability/default/last-used authority for this daemon connection. */
     readonly models: HappyAgentModelStore;
     /**
@@ -378,8 +393,6 @@ export interface HappyAgentWorkspaceClient {
      * opens it; materialized per computer and kept. Undefined anywhere else.
      */
     computerMonitor(computerId: string): HappyAgentSystemMonitorStore | undefined;
-    /** Settings › Zones on Happy Cloud: the server's zones; undefined anywhere else. */
-    zones(): HappyAgentZonesStore | undefined;
     /** Settings › Teams on Happy Cloud: the server's teams of people; undefined anywhere else. */
     cloudTeams(): HappyCloudTeamsStore | undefined;
     /**
@@ -420,6 +433,16 @@ export interface HappyAgentWorkspaceClient {
      * invites. Undefined anywhere but a Happy Cloud server.
      */
     members(): HappyAgentMembersStore | undefined;
+    /**
+     * Happy Messaging: the reader's channels and direct messages on a Happy
+     * Cloud server, for the sidebar. Undefined anywhere but Happy Cloud.
+     */
+    messaging(): HappyMessagingStore | undefined;
+    /**
+     * One channel or direct message, materialized per channel on first access
+     * and kept; undefined anywhere but Happy Cloud.
+     */
+    messagingChannel(channelId: HappyMessagingChannelId): HappyMessagingChannelStore | undefined;
     /**
      * One member's profile on Happy Cloud: who they are, what they used, and
      * their latest tasks. Materialized per member on first access and kept;
@@ -699,6 +722,7 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly cloudProviders?: HappyAgentCloudProvidersApi;
     /** Happy Cloud's own routes, on every Happy Cloud connection, in the desktop and on the web. */
     readonly cloudRequest?: HappyCloudRequest;
+    readonly messagingFileSave?: (data: Blob, name: string) => void;
     /** A Happy Cloud server's own routes, and how this window drops the server. */
     readonly cloudServer?: {
         readonly serverName: string;
@@ -766,6 +790,8 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly terminalColorScheme: () => TerminalColorScheme;
     /** Whether the person is at this window, for what it says it views; omitted counts them always there. */
     readonly viewersActivity?: HappyAgentViewersActivity;
+    /** The kind of device this window is, said with `active` to a server that hears it; omitted, never said. */
+    readonly viewersDeviceKind?: UserDeviceKind;
 }
 
 interface ChatBinding {
@@ -825,6 +851,38 @@ export async function happyAgentWorkspaceFileTreeRead(
             ...(page.nextCursor === null ? {} : { nextCursor: page.nextCursor }),
         },
     };
+}
+
+/** A Happy Cloud conversation's files: its root agent's, on the computer they are on. */
+export interface HappyAgentCloudFilesAt {
+    readonly agentId: string;
+    readonly computerId: string;
+}
+
+/**
+ * Reads one page of a Happy Cloud conversation's folder through the agent's own route; the
+ * cloud has no workspaces. A conversation with no compute has no folder to list yet.
+ */
+export async function happyAgentCloudFileTreeRead(
+    client: Pick<HappyAgentClient, "getAgentFileTree">,
+    at: HappyAgentCloudFilesAt | null,
+    path: string,
+    cursor?: string,
+): Promise<HappyAgentWorkspaceFileTreeRead> {
+    if (at === null) return { kind: "unavailable", reason: "noCompute" };
+    return happyAgentWorkspaceFileTreeRead(
+        {
+            getFileTree: (_groupId, query, options) =>
+                client.getAgentFileTree(
+                    at.agentId,
+                    { ...query, computerId: at.computerId },
+                    options,
+                ),
+        },
+        at.agentId as HappyAgentGroupId,
+        path,
+        cursor,
+    );
 }
 
 /** Why a changed file shows no diff on a server that cannot read its old side. */
@@ -952,7 +1010,6 @@ export function happyAgentWorkspaceClientCreate(
     let pipelineRequest: HappyCloudRequest | undefined;
     const pipelineRequestOf = (request: HappyCloudRequest): HappyCloudRequest =>
         (pipelineRequest ??= featureAvailabilityOf(request).writer.requestWatch(request));
-    let zonesStore: HappyAgentZonesStore | undefined;
     let cloudTeamsStore: HappyCloudTeamsStore | undefined;
     let handbookStore: HappyAgentHandbookStore | undefined;
     let pipelinesStore: PipelinesStore | undefined;
@@ -971,6 +1028,16 @@ export function happyAgentWorkspaceClientCreate(
     let previewsStore: HappyAgentPreviewsStore | undefined;
     let dailyUsageStore: HappyAgentDailyUsageStore | undefined;
     let membersStore: HappyAgentMembersStore | undefined;
+    let messaging:
+        | { readonly store: HappyMessagingStore; readonly writer: HappyMessagingStoreWriter }
+        | undefined;
+    const messagingOf = (request: HappyCloudRequest) =>
+        (messaging ??= happyMessagingStoreCreate({
+            request,
+            sync: deps.connection.sync,
+            team: () => deps.connection.team(),
+        }));
+    const messagingChannelStores = new Map<HappyMessagingChannelId, HappyMessagingChannelStore>();
     const userProfileStores = new Map<string, HappyAgentUserProfileStore>();
     const checkoutStores = new Map<string, HappyAgentCheckoutsStore>();
     /** The last tree asked for, by its task's agent. */
@@ -1104,23 +1171,74 @@ export function happyAgentWorkspaceClientCreate(
         archivedRead();
     };
 
+    /**
+     * Where a Happy Cloud conversation's files are read: undefined anywhere but Happy Cloud, and
+     * null while the conversation has no compute attached, so no folder to read.
+     */
+    const cloudFilesAt = (
+        groupId: HappyAgentGroupId,
+    ): HappyAgentCloudFilesAt | null | undefined => {
+        if (!deps.connection.happyCloud) return undefined;
+        const at = deps.connection.conversationAt(groupId);
+        return at?.computerId == null ? null : { agentId: at.agentId, computerId: at.computerId };
+    };
+    /** The cloud's agent file routes in the shape the workspace reads take. */
+    const cloudFilesClient = (
+        at: HappyAgentCloudFilesAt | null,
+    ): Pick<HappyAgentClient, "readFile" | "readFileRevision"> => {
+        if (at === null) {
+            const refuse = () =>
+                Promise.reject(new UserError("This conversation has no computer attached."));
+            return { readFile: refuse, readFileRevision: refuse };
+        }
+        return {
+            readFile: (_groupId, path, options) =>
+                deps.client.readAgentFile(at.agentId, { computerId: at.computerId, path }, options),
+            readFileRevision: (_groupId, query, options) =>
+                deps.client.readAgentFileRevision(
+                    at.agentId,
+                    { ...query, computerId: at.computerId },
+                    options,
+                ),
+        };
+    };
+
     const workspace: HappyAgentWorkspaceClient = {
+        ...(deps.connection.happyCloud ? { happyCloud: true as const } : {}),
         models,
         memory,
         catalogRead: () => models.load().then((snapshot) => snapshot.catalog),
-        changedFileRead: (groupId, path, change, signal) =>
-            changedFileRead(deps.client, groupId, path, change, signal),
-        workspaceFileTreeRead: (groupId, path, cursor) =>
-            happyAgentWorkspaceFileTreeRead(deps.client, groupId, path, cursor),
+        changedFileRead: (groupId, path, change, signal) => {
+            const cloud = cloudFilesAt(groupId);
+            return changedFileRead(
+                cloud === undefined ? deps.client : cloudFilesClient(cloud),
+                groupId,
+                path,
+                change,
+                signal,
+            );
+        },
+        workspaceFileTreeRead: (groupId, path, cursor) => {
+            const cloud = cloudFilesAt(groupId);
+            return cloud === undefined
+                ? happyAgentWorkspaceFileTreeRead(deps.client, groupId, path, cursor)
+                : happyAgentCloudFileTreeRead(deps.client, cloud, path, cursor);
+        },
         filesSearch: async (groupId, query, limit) =>
-            (
-                await deps.client.searchFiles(groupId, {
-                    query,
-                    ...(limit === undefined ? {} : { limit }),
-                })
-            ).files.map((file) => ({ fileName: file.fileName, path: file.path })),
+            // Happy Cloud has no file search route: it offers no file to mention.
+            deps.connection.happyCloud
+                ? []
+                : (
+                      await deps.client.searchFiles(groupId, {
+                          query,
+                          ...(limit === undefined ? {} : { limit }),
+                      })
+                  ).files.map((file) => ({ fileName: file.fileName, path: file.path })),
         workspaceFileRead: async (groupId, path, signal) => {
-            const file = await deps.client.readFile(groupId, path, { signal });
+            const cloud = cloudFilesAt(groupId);
+            const file = await (
+                cloud === undefined ? deps.client : cloudFilesClient(cloud)
+            ).readFile(groupId, path, { signal });
             return { path, content: happyAgentTextDecodeBase64(file.content), hash: file.hash };
         },
         workspaceFilesSubscribe(listener) {
@@ -1157,9 +1275,15 @@ export function happyAgentWorkspaceClientCreate(
         workspaceFileBytesRead: (groupId, path, signal) =>
             deps.hostServices.workspaceFileBytesRead(groupId, path, signal),
         fileLinkWorkspaceResolve: (target) =>
-            happyAgentFileLinkWorkspaceResolve(deps.client, target),
+            happyAgentFileLinkWorkspaceResolve(
+                deps.client,
+                target,
+                deps.connection.happyCloud ? deps.connection.conversationIdOf : undefined,
+            ),
         htmlPreviewOpen: (groupId, path) => deps.hostServices.htmlPreviewOpen(groupId, path),
         workspaceFileWrite: async (groupId, path, content, expectedHash) => {
+            if (deps.connection.happyCloud)
+                throw new UserError("Happy Cloud cannot save files here yet.");
             const written = await deps.client.writeFile(groupId, {
                 path,
                 content: happyAgentTextEncodeBase64(content),
@@ -1241,6 +1365,7 @@ export function happyAgentWorkspaceClientCreate(
                 sync: deps.connection.sync,
                 team: () => deps.connection.team(),
                 ...(deps.viewersActivity ? { activity: deps.viewersActivity } : {}),
+                ...(deps.viewersDeviceKind ? { deviceKind: deps.viewersDeviceKind } : {}),
                 // Who views something is kept as long as the thing itself is:
                 // a chat while its store is in the recent-chat cache above, so
                 // going back to a chat shows its header as it was left, and a
@@ -1292,7 +1417,8 @@ export function happyAgentWorkspaceClientCreate(
         deviceBridges(groupId) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const host = deps.hostServices.deviceBridges;
-            if (!host) return undefined;
+            // Happy Cloud serves no workspace bridge routes.
+            if (!host || deps.connection.happyCloud) return undefined;
             let store = deviceBridgeStores.get(groupId);
             if (!store) {
                 store = happyAgentDeviceBridgesStoreCreate({
@@ -1307,7 +1433,7 @@ export function happyAgentWorkspaceClientCreate(
         },
         deviceBridgeSupport() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
-            if (!deps.hostServices.deviceBridges) return undefined;
+            if (!deps.hostServices.deviceBridges || deps.connection.happyCloud) return undefined;
             deviceBridgeSupport ??= happyAgentDeviceBridgeSupportStoreCreate({
                 client: deps.client,
                 sync: deps.connection.sync,
@@ -1531,18 +1657,6 @@ export function happyAgentWorkspaceClientCreate(
             const request = deps.cloudRequest;
             return request ? featureAvailabilityOf(request).store : undefined;
         },
-        zones() {
-            if (disposed) throw new Error("The Happy Agent client is disposed.");
-            const request = deps.cloudRequest;
-            if (!request) return undefined;
-            zonesStore ??= happyAgentZonesStoreCreate({
-                request,
-                endpoint: deps.client.endpoint,
-                sync: deps.connection.sync,
-                selfUserId: async () => (await deps.client.getProfile()).profile.userId ?? null,
-            });
-            return zonesStore;
-        },
         cloudTeams() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -1662,6 +1776,29 @@ export function happyAgentWorkspaceClientCreate(
                 serverForget: cloud.serverForget,
             });
             return membersStore;
+        },
+        messaging() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            return request ? messagingOf(request).store : undefined;
+        },
+        messagingChannel(channelId) {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            let store = messagingChannelStores.get(channelId);
+            if (!store) {
+                store = happyMessagingChannelStoreCreate({
+                    channelId,
+                    request,
+                    sync: deps.connection.sync,
+                    team: () => deps.connection.team(),
+                    list: messagingOf(request).writer,
+                    ...(deps.messagingFileSave ? { fileSave: deps.messagingFileSave } : {}),
+                });
+                messagingChannelStores.set(channelId, store);
+            }
+            return store;
         },
         userProfile(userId) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -1898,7 +2035,9 @@ export function happyAgentWorkspaceClientCreate(
                     client: deps.client,
                     hostServices: deps.hostServices,
                     colorScheme: deps.terminalColorScheme(),
-                    ...(deps.terminalDriverCreate
+                    // Happy Cloud serves no terminal routes: with no driver the tab says so
+                    // and asks nothing of the host.
+                    ...(deps.terminalDriverCreate && !deps.connection.happyCloud
                         ? { driverCreate: deps.terminalDriverCreate }
                         : {}),
                 },
@@ -1952,8 +2091,6 @@ export function happyAgentWorkspaceClientCreate(
             featureAvailability?.store[Symbol.dispose]();
             featureAvailability = undefined;
             pipelineRequest = undefined;
-            zonesStore?.[Symbol.dispose]();
-            zonesStore = undefined;
             cloudTeamsStore?.[Symbol.dispose]();
             cloudTeamsStore = undefined;
             handbookStore?.[Symbol.dispose]();
@@ -1972,6 +2109,10 @@ export function happyAgentWorkspaceClientCreate(
             dailyUsageStore = undefined;
             membersStore?.[Symbol.dispose]();
             membersStore = undefined;
+            messaging?.store[Symbol.dispose]();
+            messaging = undefined;
+            for (const store of messagingChannelStores.values()) store[Symbol.dispose]();
+            messagingChannelStores.clear();
             for (const store of userProfileStores.values()) store[Symbol.dispose]();
             userProfileStores.clear();
             for (const store of checkoutStores.values()) store[Symbol.dispose]();

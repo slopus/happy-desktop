@@ -6,6 +6,7 @@ import {
     type GroupSession,
     type ProjectGroup,
     type TaskGroup,
+    type TaskPins,
     type WorkspaceGroup,
     type HappyAgentConnection,
     type HappyAgentGitChangedFile,
@@ -27,6 +28,9 @@ import {
     type HappyAgentSessionSummary,
     type HappyAgentTask,
     type HappyAgentTaskId,
+    type HappyAgentTaskPinGroupId,
+    type HappyAgentTaskPins,
+    happyAgentTaskPinGlyphRead,
     type HappyAgentThinkingLevel,
     type HappyAgentWorktree,
     type HappyAgentWorktreeId,
@@ -59,15 +63,17 @@ export function happyAgentCatalogSourceCreate(
         bots: readonly BotGroup[],
         tasks: readonly TaskGroup[],
         changes: GroupsChanges | undefined,
+        taskPins: TaskPins | null,
     ): void => {
         if (disposed) return;
         const previous = snapshot;
+        const pins = taskPins === null ? undefined : taskPinsProject(taskPins, base);
         snapshot =
             (previous !== undefined &&
                 changes !== undefined &&
                 !skipped &&
-                catalogChanged(previous, projects, bots, tasks, changes.projects)) ||
-            catalogProject(projects, bots, tasks, base);
+                catalogChanged(previous, projects, bots, tasks, changes.projects, pins)) ||
+            catalogProject(projects, bots, tasks, base, pins);
         skipped = false;
         for (const waiter of waiting) waiter.resolve(snapshot);
         waiting.clear();
@@ -84,12 +90,12 @@ export function happyAgentCatalogSourceCreate(
     const start = (): void => {
         if (disposed || connection) return;
         connection = happyAgent.connectGroups({
-            onChange: (projects, state, bots, tasks, changes) => {
+            onChange: (projects, state, bots, tasks, changes, taskPins) => {
                 if (!state.sessionsComplete) {
                     skipped = true;
                     return;
                 }
-                publish(projects, bots, tasks, changes);
+                publish(projects, bots, tasks, changes, taskPins ?? null);
             },
             onError: fail,
         });
@@ -153,6 +159,7 @@ class CatalogSnapshot implements HappyAgentSessionCatalogSnapshot {
         bots: readonly HappyAgentBot[],
         tasks: readonly HappyAgentTask[],
         readonly archivedSessions: readonly HappyAgentSessionSummary[],
+        taskPins: HappyAgentTaskPins | undefined,
         readonly changes?: HappyAgentSessionCatalogChanges,
     ) {
         let projects: readonly HappyAgentProject[] | undefined;
@@ -160,6 +167,7 @@ class CatalogSnapshot implements HappyAgentSessionCatalogSnapshot {
         this.catalog = {
             bots,
             tasks,
+            ...(taskPins === undefined ? {} : { taskPins }),
             get projects() {
                 return (projects ??= groups.map((group) => group.project));
             },
@@ -193,6 +201,7 @@ function catalogProject(
     botGroups: readonly BotGroup[],
     taskGroups: readonly TaskGroup[],
     baseUrl: string,
+    taskPins: HappyAgentTaskPins | undefined,
 ): CatalogSnapshot {
     const projected = groups.map((group) => groupProject(group, baseUrl));
     return new CatalogSnapshot(
@@ -210,6 +219,7 @@ function catalogProject(
         // bot's is, and its subtasks nest under it the same way.
         taskGroups.map(taskProject),
         archivedSessionsProject(projected),
+        taskPins,
     );
 }
 
@@ -225,6 +235,7 @@ function catalogChanged(
     botGroups: readonly BotGroup[],
     taskGroups: readonly TaskGroup[],
     changed: ReadonlySet<string>,
+    taskPins: HappyAgentTaskPins | undefined,
 ): CatalogSnapshot | undefined {
     if (groups.length !== previous.groupsSource.length) return undefined;
     const baseUrl = previous.groups[0]?.baseUrl;
@@ -263,6 +274,7 @@ function catalogChanged(
             ? previous.catalog.tasks
             : elementsReuse(previous.catalog.tasks, taskGroups.map(taskProject)),
         archivedSessions,
+        taskPins,
         { previous: previous.revision, projects },
     );
 }
@@ -421,6 +433,42 @@ function taskProject(task: TaskGroup): HappyAgentTask {
             : { membership: { orderKey: task.membership.orderKey } }),
     };
     taskProjections.set(task, value);
+    return value;
+}
+
+/* The connection hands back the very same pin state until it adopts a newer one. */
+const taskPinsProjections = new WeakMap<TaskPins, HappyAgentTaskPins>();
+
+/** The caller's pins with each glyph read and each picture given its address. */
+function taskPinsProject(pins: TaskPins, baseUrl: string): HappyAgentTaskPins {
+    const cached = taskPinsProjections.get(pins);
+    if (cached !== undefined) return cached;
+    const value: HappyAgentTaskPins = {
+        revision: pins.revision,
+        groups: pins.groups.map((group) => {
+            const glyph =
+                group.icon?.kind === "glyph"
+                    ? happyAgentTaskPinGlyphRead(group.icon.name)
+                    : undefined;
+            return {
+                id: group.id as HappyAgentTaskPinGroupId,
+                name: group.name,
+                icon:
+                    group.icon?.kind === "image"
+                        ? {
+                              kind: "image",
+                              url: `${baseUrl}/v0/task-pin-groups/${encodeURIComponent(group.id)}/image?v=${encodeURIComponent(group.icon.digest)}`,
+                              thumbhash: group.icon.thumbhash,
+                          }
+                        : glyph === undefined
+                          ? null
+                          : { kind: "glyph", glyph },
+                collapsed: group.collapsed,
+                taskIds: group.taskIds as readonly HappyAgentTaskId[],
+            };
+        }),
+    };
+    taskPinsProjections.set(pins, value);
     return value;
 }
 

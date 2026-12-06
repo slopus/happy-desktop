@@ -1,6 +1,7 @@
 import {
     HappyAgentApiError,
     parseHappyUrl,
+    type Agent,
     type HappyAgentClient,
 } from "@slopus/happy-agent-client";
 import { UserError } from "../types.js";
@@ -92,7 +93,14 @@ function fileLinkFailure(error: unknown, missing: string): UserError {
 export async function happyAgentFileLinkWorkspaceResolve(
     client: HappyAgentClient,
     target: HappyAgentFileLinkTarget,
+    /**
+     * On Happy Cloud, which has no workspaces, the bot or task whose conversation an agent is
+     * in: its files are read through that conversation.
+     */
+    cloudConversationOf?: (agent: Agent) => string,
 ): Promise<HappyAgentGroupId> {
+    if (cloudConversationOf !== undefined && target.type !== "agent")
+        throw new UserError("Happy Cloud has no workspaces to read a file from.");
     let workspaceId: string;
     if (target.type === "agent") {
         let agent;
@@ -102,6 +110,8 @@ export async function happyAgentFileLinkWorkspaceResolve(
             throw fileLinkFailure(error, "That agent does not exist on this Happy Agent.");
         }
         if (agent.archivedAt !== null) throw new UserError("That agent has been archived.");
+        if (cloudConversationOf !== undefined)
+            return cloudConversationOf(agent) as HappyAgentGroupId;
         workspaceId = agent.workspaceId;
     } else {
         workspaceId = target.workspaceId;

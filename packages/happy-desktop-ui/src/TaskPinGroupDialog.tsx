@@ -1,0 +1,216 @@
+import { useRef, type CSSProperties } from "react";
+import { Banner } from "./Banner";
+import { Button } from "./Button";
+import { Icon } from "./Icon";
+import { Modal } from "./Modal";
+import { ModalOverlay } from "./ModalOverlay";
+import { TextField } from "./TextField";
+import { VectorGlyphIcon, type VectorGlyph } from "./vectorIcons/VectorIcon";
+
+/** A pin group's mark as the dialog shows it: nothing, a glyph, or a picture. */
+export type TaskPinGroupDialogMark =
+    | { readonly kind: "none" }
+    | { readonly kind: "glyph"; readonly glyph: VectorGlyph }
+    | { readonly kind: "image"; readonly url: string };
+
+export type TaskPinGroupDialogProps = {
+    /** `create` names a new group for the task being pinned; `edit` changes one. */
+    mode: "create" | "edit";
+    name: string;
+    /** The longest name the group may have; longer ones cannot be saved. */
+    nameMax: number;
+    mark: TaskPinGroupDialogMark;
+    /** The glyphs offered, in order. */
+    glyphs: readonly VectorGlyph[];
+    error?: string;
+    onNameChange: (value: string) => void;
+    /** A glyph chosen, or null for no mark. */
+    onGlyphSelect: (glyph: VectorGlyph | null) => void;
+    onImagePick: (file: File) => void;
+    onSave: () => void;
+    onClose: () => void;
+    className?: string;
+    "data-testid"?: string;
+    style?: CSSProperties;
+};
+
+/** The glyphs a pin group is offered, from both families. */
+export const TASK_PIN_GROUP_GLYPHS: readonly VectorGlyph[] = [
+    ...(
+        [
+            "folder-outline",
+            "star-outline",
+            "bookmark-outline",
+            "flag-outline",
+            "heart-outline",
+            "flash-outline",
+            "rocket-outline",
+            "bug-outline",
+            "briefcase-outline",
+            "code-slash-outline",
+            "construct-outline",
+            "document-text-outline",
+            "home-outline",
+            "people-outline",
+            "chatbubbles-outline",
+            "calendar-outline",
+            "bulb-outline",
+            "pricetag-outline",
+            "school-outline",
+            "cloud-outline",
+            "leaf-outline",
+            "trophy-outline",
+            "sparkles-outline",
+        ] as const
+    ).map((name) => ({ set: "ionicons" as const, name })),
+    ...(
+        ["git-branch", "git-pull-request", "repo", "issue-opened", "beaker", "package"] as const
+    ).map((name) => ({ set: "octicons" as const, name })),
+];
+
+const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
+
+function glyphSame(left: VectorGlyph, right: VectorGlyph): boolean {
+    return left.set === right.set && left.name === right.name;
+}
+
+/**
+ * C-376 TaskPinGroupDialog — names a pin group and gives it a mark: one of the
+ * offered glyphs, an uploaded picture, or nothing. It makes a new group for the
+ * task being pinned, or renames and re-marks one the reader has. The caller
+ * owns the draft, so every state renders from props alone.
+ */
+export function TaskPinGroupDialog(props: TaskPinGroupDialogProps) {
+    const imageInput = useRef<HTMLInputElement>(null);
+    const name = props.name.trim();
+    const nameLength = [...name].length;
+    const tooLong = nameLength > props.nameMax;
+    const canSave = name !== "" && !tooLong && props.error === undefined;
+    const mark = props.mark;
+    return (
+        <ModalOverlay onDismiss={props.onClose}>
+            <Modal
+                className={props.className}
+                data-testid={props["data-testid"]}
+                footer={
+                    <Button disabled={!canSave} onClick={props.onSave}>
+                        {props.mode === "create" ? "Pin to group" : "Save"}
+                    </Button>
+                }
+                icon="folder"
+                onClose={props.onClose}
+                size="medium"
+                style={props.style}
+                title={props.mode === "create" ? "New group" : "Edit group"}
+            >
+                <div className="happy-task-pin-group" data-happy-desktop-ui="task-pin-group-dialog">
+                    {props.error ? (
+                        <Banner tone="danger" title="Not saved">
+                            {props.error}
+                        </Banner>
+                    ) : null}
+                    <TextField
+                        autoFocus
+                        fullWidth
+                        {...(tooLong
+                            ? {
+                                  error: `${String(nameLength)} of ${String(props.nameMax)} characters. Shorten it to save.`,
+                              }
+                            : {})}
+                        label="Name"
+                        onSubmit={() => {
+                            if (canSave) props.onSave();
+                        }}
+                        onValueChange={props.onNameChange}
+                        placeholder="Launch"
+                        value={props.name}
+                    />
+                    <div className="happy-task-pin-group__field">
+                        <span className="happy-task-pin-group__label">Icon</span>
+                        <div
+                            aria-label="Icon"
+                            className="happy-task-pin-group__glyphs"
+                            data-happy-desktop-ui="task-pin-group-glyphs"
+                            role="radiogroup"
+                        >
+                            <button
+                                aria-checked={mark.kind === "none"}
+                                aria-label="No icon"
+                                className="happy-task-pin-group__glyph"
+                                data-happy-desktop-ui="task-pin-group-glyph"
+                                onClick={() => props.onGlyphSelect(null)}
+                                role="radio"
+                                type="button"
+                            >
+                                <Icon name="close" size={14} />
+                            </button>
+                            {props.glyphs.map((glyph) => (
+                                <button
+                                    aria-checked={
+                                        mark.kind === "glyph" && glyphSame(mark.glyph, glyph)
+                                    }
+                                    aria-label={glyph.name}
+                                    className="happy-task-pin-group__glyph"
+                                    data-happy-desktop-ui="task-pin-group-glyph"
+                                    key={`${glyph.set}:${glyph.name}`}
+                                    onClick={() => props.onGlyphSelect(glyph)}
+                                    role="radio"
+                                    type="button"
+                                >
+                                    <VectorGlyphIcon glyph={glyph} size={16} />
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="happy-task-pin-group__field">
+                        <span className="happy-task-pin-group__label">Picture</span>
+                        <div className="happy-task-pin-group__picture">
+                            {mark.kind === "image" ? (
+                                <img
+                                    alt=""
+                                    className="happy-task-pin-group__preview"
+                                    data-happy-desktop-ui="task-pin-group-preview"
+                                    src={mark.url}
+                                />
+                            ) : null}
+                            <Button
+                                onClick={(event) => {
+                                    event.currentTarget.focus();
+                                    imageInput.current?.click();
+                                }}
+                                size="small"
+                                variant="secondary"
+                            >
+                                {mark.kind === "image" ? "Replace" : "Upload"}
+                            </Button>
+                            {mark.kind === "image" ? (
+                                <Button
+                                    onClick={() => props.onGlyphSelect(null)}
+                                    size="small"
+                                    variant="ghost"
+                                >
+                                    Remove
+                                </Button>
+                            ) : null}
+                            <input
+                                accept={IMAGE_ACCEPT}
+                                hidden
+                                onChange={(event) => {
+                                    const file = event.currentTarget.files?.[0];
+                                    // Picking the same file again is a new choice.
+                                    event.currentTarget.value = "";
+                                    if (file) props.onImagePick(file);
+                                }}
+                                ref={imageInput}
+                                type="file"
+                            />
+                        </div>
+                        <span className="happy-task-pin-group__note">
+                            PNG, JPEG, WebP or GIF, up to 8 MB. It takes the icon's place.
+                        </span>
+                    </div>
+                </div>
+            </Modal>
+        </ModalOverlay>
+    );
+}

@@ -115,6 +115,7 @@ function connector(
         starting: false,
         confirming: false,
         cancelling: false,
+        phoneConfirmsAlone: false,
         ...extra,
     } as unknown as HappyAgentMobileConnectorSnapshot;
 }

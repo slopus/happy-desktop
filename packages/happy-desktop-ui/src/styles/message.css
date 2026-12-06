@@ -17,6 +17,8 @@
 .happy-message-list > *,
 .happy-day-divider,
 .happy-day-divider *,
+.happy-unread-divider,
+.happy-unread-divider *,
 .happy-system-notice,
 .happy-system-notice * {
     box-sizing: border-box;
@@ -671,7 +673,8 @@
     margin: 0;
 }
 
-.happy-message__body[data-body-fold="closed"] > .happy-message__plain-text {
+.happy-message__body[data-body-fold="closed"] > .happy-message__plain-text,
+.happy-message__body[data-body-fold="closed"] > .happy-message__markdown-fold-content {
     max-height: var(--message-preview-height);
     overflow: clip;
 }
@@ -1137,6 +1140,72 @@
     align-self: flex-start;
 }
 
+.happy-conversation-video {
+    display: flex;
+    align-items: stretch;
+    align-self: flex-start;
+    max-width: 100%;
+    min-height: 0;
+    border-radius: 8px;
+    overflow: clip;
+    background: var(--surface-high);
+}
+
+.happy-conversation-video > video,
+.happy-conversation-video > button {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: var(--surface-high) center / cover;
+    object-fit: contain;
+}
+
+.happy-conversation-video > button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.happy-conversation-video img {
+    /* Paint the poster over its reserved ThumbHash without affecting row geometry. */
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.happy-conversation-video__play,
+.happy-conversation-video__duration {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface);
+    color: var(--text);
+}
+
+.happy-conversation-video__play {
+    width: 40px;
+    height: 40px;
+}
+
+.happy-conversation-video__duration {
+    /* The timestamp overlays the reservation rather than taking a separate line. */
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 2px 8px;
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
 /* A photo- or file-only message (no text body) uses a small balanced inset
    instead of the larger text-to-attachment gap. */
 .happy-message:not([data-has-body]) .happy-message__media,
@@ -1427,6 +1496,36 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+/* ---- UnreadDivider ---------------------------------------------------- */
+
+/* A fixed 40px row (`UNREAD_DIVIDER_HEIGHT`): a 1px rule centred in it, and the
+   label after the rule, on the message rows' 20px inline inset. */
+.happy-unread-divider {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 20px;
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-unread-divider__rule {
+    flex: 1 1 auto;
+    height: 1px;
+    background: var(--text-destructive);
+}
+
+.happy-unread-divider__label {
+    flex: none;
+    color: var(--text-destructive);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
     white-space: nowrap;
 }
 

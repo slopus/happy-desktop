@@ -23,7 +23,14 @@ const clock = {
 function connectorWith(
     connector: HappyAgentMobileConnectorSnapshot["connector"],
 ): HappyAgentMobileConnectorSnapshot {
-    return { connector, pairingOpen: true, starting: false, confirming: false, cancelling: false };
+    return {
+        connector,
+        pairingOpen: true,
+        starting: false,
+        confirming: false,
+        cancelling: false,
+        phoneConfirmsAlone: false,
+    };
 }
 
 const directWaiting = connectorWith({

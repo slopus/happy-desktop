@@ -7,6 +7,7 @@
 
 import type { ConversationSummary } from "../conversation/conversationSummary.js";
 import type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
+import type { HappyAgentTaskPins } from "./happyAgentTaskPins.js";
 
 export type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
 
@@ -830,6 +831,11 @@ export interface HappyAgentProjectCatalog {
      * own list is these, sorted by that membership.
      */
     readonly tasks: readonly HappyAgentTask[];
+    /**
+     * The reader's own pin groups, absent from a server that has none to
+     * offer: Recent then keeps the reader's own order and nothing offers to pin.
+     */
+    readonly taskPins?: HappyAgentTaskPins;
 }
 
 // ---------------------------------------------------------------------------

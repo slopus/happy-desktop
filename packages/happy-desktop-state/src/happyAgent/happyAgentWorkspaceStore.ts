@@ -131,6 +131,12 @@ import type {
 import { orderKeyAfter } from "../utils/orderKeyAfter.js";
 import { happyAgentProfilePhotoRead } from "./happyAgentProfilePhoto.js";
 import { orderKeySequence } from "../utils/orderKeySequence.js";
+import {
+    HAPPY_AGENT_TASK_PIN_GROUP_NAME_MAX,
+    type HappyAgentTaskPinGlyph,
+    type HappyAgentTaskPinGroupId,
+    type HappyAgentTaskPinTarget,
+} from "./happyAgentTaskPins.js";
 import type {
     HappyAgentProjectArchiveResult,
     HappyAgentWorktreeArchiveResult,
@@ -182,6 +188,9 @@ import type {
     HappyAgentWorktreeId,
     HappyCloudFileBlock,
 } from "./happyAgentTypes.js";
+
+/** Happy Cloud serves no terminal routes, so its panel offers none. */
+const HAPPY_CLOUD_NO_TERMINALS = "Happy Cloud has no terminals.";
 
 /** Desktop-owned commands appended after the selected agent's ordered catalog. */
 export const happyAgentComposerCommands: readonly ComposerCommand[] = [
@@ -710,6 +719,23 @@ export interface HappyAgentWorkspaceAddress {
  */
 const ADDRESS_NOWHERE: HappyAgentWorkspaceAddress = {};
 
+/** A pin group's mark as its dialog holds it. */
+export type HappyAgentTaskPinGroupMark =
+    | { readonly kind: "none" }
+    | { readonly kind: "glyph"; readonly glyph: HappyAgentTaskPinGlyph }
+    /** A picture: the group's own (`blob` absent), or one picked here to upload on save. */
+    | { readonly kind: "image"; readonly url: string; readonly blob?: Blob };
+
+/** The pin group dialog: a new group for one task, or one of the reader's groups. */
+export interface HappyAgentTaskPinGroupEditor {
+    readonly target:
+        | { readonly kind: "create"; readonly taskId: HappyAgentTaskId }
+        | { readonly kind: "edit"; readonly groupId: HappyAgentTaskPinGroupId };
+    readonly name: string;
+    readonly mark: HappyAgentTaskPinGroupMark;
+    readonly imageError?: string | undefined;
+}
+
 export interface HappyAgentWorkspaceSnapshot {
     /** Where the reader is, whether or not a conversation is materialized. */
     readonly address: HappyAgentWorkspaceAddress;
@@ -879,6 +905,8 @@ export interface HappyAgentWorkspaceSnapshot {
     readonly taskCreate?: HappyAgentTaskCreateSnapshot;
     /** Present while the list of every task is open for the reader to join one. */
     readonly taskBrowseOpen?: true;
+    /** A pin group being made for a task, or one being renamed and marked, while its dialog is open. */
+    readonly taskPinGroupEditor?: HappyAgentTaskPinGroupEditor;
     /** Where adding a folder to this machine as a project stands. */
     readonly projectAdd: HappyAgentProjectAddSnapshot;
     /** GitHub project being cloned onto a peer Happy Agent, while its dialog is open. */
@@ -1780,6 +1808,34 @@ export interface HappyAgentWorkspaceStore {
     taskArchive(taskId: HappyAgentTaskId): Promise<boolean>;
     /** Opens the list of every task this Happy Agent holds, to join one. */
     taskBrowseOpen(): void;
+    /** See `HappyAgentSessionListStore.taskPin`. */
+    taskPin(taskId: HappyAgentTaskId, target: HappyAgentTaskPinTarget): void;
+    taskUnpin(taskId: HappyAgentTaskId): void;
+    taskPinGroupRename(groupId: HappyAgentTaskPinGroupId, name: string): void;
+    taskPinGroupGlyphUpdate(
+        groupId: HappyAgentTaskPinGroupId,
+        glyph: HappyAgentTaskPinGlyph | null,
+    ): void;
+    taskPinGroupCollapsedUpdate(groupId: HappyAgentTaskPinGroupId, collapsed: boolean): void;
+    taskPinGroupReorder(
+        groupId: HappyAgentTaskPinGroupId,
+        afterGroupId: HappyAgentTaskPinGroupId | null,
+    ): void;
+    taskPinGroupDelete(groupId: HappyAgentTaskPinGroupId): void;
+    taskPinFailureDismiss(): void;
+    /**
+     * Opens the pin group dialog: to make a group for a task, named and
+     * marked before it is made, or to rename and re-mark one of the groups.
+     */
+    taskPinGroupEditorOpen(target: HappyAgentTaskPinGroupEditor["target"]): void;
+    taskPinGroupEditorNameUpdate(value: string): void;
+    /** Marks the group with a glyph, or with nothing. */
+    taskPinGroupEditorGlyphUpdate(glyph: HappyAgentTaskPinGlyph | null): void;
+    /** Marks the group with a picture, uploaded once the dialog is saved. */
+    taskPinGroupEditorImageUpdate(image: Blob): void;
+    /** Makes or changes the group as the dialog has it, and closes it. */
+    taskPinGroupEditorSave(): void;
+    taskPinGroupEditorClose(): void;
     taskBrowseClose(): void;
     /** Archives one bot subtask by its conversation, keeping its history and workspace. */
     subtaskArchive(sessionId: HappyAgentSessionId): Promise<boolean>;
@@ -1792,6 +1848,8 @@ export interface HappyAgentWorkspaceStore {
     taskFailureDismiss(taskId: HappyAgentTaskId): void;
     /** Puts away the reason the subtask's last act was refused, without acting on it again. */
     subtaskFailureDismiss(sessionId: HappyAgentSessionId): void;
+    /** Marks every unread conversation on this Happy Agent as seen; see `HappyAgentSessionListStore.sessionReadAll`. */
+    sessionReadAll(): void;
     /** Puts away the reason the bot's last archive was refused, without archiving it again. */
     botFailureDismiss(botId: HappyAgentBotId): void;
     /**
@@ -2606,6 +2664,19 @@ export function happyAgentWorkspaceStoreCreate(
     let rename: HappyAgentRenameSnapshot | undefined;
     let botSettings: HappyAgentBotSettingsSnapshot | undefined;
     let taskBrowseOpen = false;
+    let taskPinGroupEditor: HappyAgentTaskPinGroupEditor | undefined;
+    /** Sets the pin group dialog, letting go of a picture it no longer shows. */
+    const taskPinGroupEditorSet = (next: HappyAgentTaskPinGroupEditor | undefined): void => {
+        const before = taskPinGroupEditor?.mark;
+        if (
+            before?.kind === "image" &&
+            before.blob !== undefined &&
+            (next?.mark.kind !== "image" || next.mark.url !== before.url)
+        )
+            URL.revokeObjectURL(before.url);
+        taskPinGroupEditor = next;
+        recompute();
+    };
     let projectArchive: HappyAgentProjectArchiveSnapshot | undefined;
     let groupArchive: HappyAgentGroupArchiveSnapshot | undefined;
     /** Which submission owns the empty-group confirmation. */
@@ -3433,8 +3504,11 @@ export function happyAgentWorkspaceStoreCreate(
             openGroupWorkRefusal(),
             openGroupConversationRefusal(),
         );
-        if (groupAccess.writeRefusal !== panel.get().terminalRefusal)
-            panel.scopeApply(addressedGroupId, openId, groupAccess.writeRefusal);
+        const terminalRefusal = client.happyCloud
+            ? HAPPY_CLOUD_NO_TERMINALS
+            : groupAccess.writeRefusal;
+        if (terminalRefusal !== panel.get().terminalRefusal)
+            panel.scopeApply(addressedGroupId, openId, terminalRefusal);
         // The panel's file is not a second thing to keep in step: it is the one
         // member of the strip placed there, found rather than mirrored.
         const panelFile = fileTabs.find((tab) => tab.placement === "panel");
@@ -3482,6 +3556,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.botCreate === botCreate &&
                 snapshot.taskCreate === taskCreate &&
                 (snapshot.taskBrowseOpen === true) === taskBrowseOpen &&
+                snapshot.taskPinGroupEditor === taskPinGroupEditor &&
                 snapshot.projectAdd === projectAdd &&
                 snapshot.projectClone === projectClone
                     ? snapshot
@@ -3515,6 +3590,7 @@ export function happyAgentWorkspaceStoreCreate(
                           ...(botCreate ? { botCreate } : {}),
                           ...(taskCreate ? { taskCreate } : {}),
                           ...(taskBrowseOpen ? { taskBrowseOpen: true as const } : {}),
+                          ...(taskPinGroupEditor ? { taskPinGroupEditor } : {}),
                           ...(activeMainViewId ? { activeMainViewId } : {}),
                           ...(displayedMainViewId ? { displayedMainViewId } : {}),
                           ...(panelFile ? { panelFile } : {}),
@@ -6109,7 +6185,11 @@ export function happyAgentWorkspaceStoreCreate(
         // The panel shows the addressed conversation's tabs, so it learns the new
         // address in this same call stack — before the chat handle is acquired, so
         // a terminal is never briefly attributed to the conversation just left.
-        panel.scopeApply(addressedGroupId, conversationId, openGroupWorkRefusal());
+        panel.scopeApply(
+            addressedGroupId,
+            conversationId,
+            client.happyCloud ? HAPPY_CLOUD_NO_TERMINALS : openGroupWorkRefusal(),
+        );
         // The panel's viewer showed a file out of the conversation being left,
         // named by a path that only means anything in that session's checkout.
         if (conversationId !== openId) panelFileTabClose();
@@ -8913,6 +8993,7 @@ export function happyAgentWorkspaceStoreCreate(
         subtaskReorder: (sessionId, afterId) => list.subtaskReorder(sessionId, afterId),
         taskFailureDismiss: (taskId) => list.taskFailureDismiss(taskId),
         subtaskFailureDismiss: (sessionId) => list.subtaskFailureDismiss(sessionId),
+        sessionReadAll: () => list.sessionReadAll(),
         botFailureDismiss: (botId) => list.botFailureDismiss(botId),
         taskJoin: (taskId) => list.taskJoin(taskId),
         taskLeave: (taskId) =>
@@ -8939,6 +9020,101 @@ export function happyAgentWorkspaceStoreCreate(
             if (!taskBrowseOpen) return;
             taskBrowseOpen = false;
             recompute();
+        },
+        taskPin: (taskId, target) => list.taskPin(taskId, target),
+        taskUnpin: (taskId) => list.taskUnpin(taskId),
+        taskPinGroupRename: (groupId, name) => list.taskPinGroupRename(groupId, name),
+        taskPinGroupGlyphUpdate: (groupId, glyph) => list.taskPinGroupGlyphUpdate(groupId, glyph),
+        taskPinGroupCollapsedUpdate: (groupId, collapsed) =>
+            list.taskPinGroupCollapsedUpdate(groupId, collapsed),
+        taskPinGroupReorder: (groupId, afterGroupId) =>
+            list.taskPinGroupReorder(groupId, afterGroupId),
+        taskPinGroupDelete: (groupId) => list.taskPinGroupDelete(groupId),
+        taskPinFailureDismiss: () => list.taskPinFailureDismiss(),
+        taskPinGroupEditorOpen(target) {
+            if (target.kind === "create") {
+                taskPinGroupEditorSet({ target, name: "", mark: { kind: "none" } });
+                return;
+            }
+            const group = list.get().taskPins?.groups.find((entry) => entry.id === target.groupId);
+            if (group === undefined) return;
+            taskPinGroupEditorSet({
+                target,
+                name: group.name,
+                mark:
+                    group.icon === null
+                        ? { kind: "none" }
+                        : group.icon.kind === "glyph"
+                          ? { kind: "glyph", glyph: group.icon.glyph }
+                          : { kind: "image", url: group.icon.url },
+            });
+        },
+        taskPinGroupEditorNameUpdate(value) {
+            if (taskPinGroupEditor === undefined || taskPinGroupEditor.name === value) return;
+            taskPinGroupEditorSet({ ...taskPinGroupEditor, name: value });
+        },
+        taskPinGroupEditorGlyphUpdate(glyph) {
+            if (taskPinGroupEditor === undefined) return;
+            taskPinGroupEditorSet({
+                ...taskPinGroupEditor,
+                mark: glyph === null ? { kind: "none" } : { kind: "glyph", glyph },
+                imageError: undefined,
+            });
+        },
+        taskPinGroupEditorImageUpdate(image) {
+            if (taskPinGroupEditor === undefined) return;
+            if (image.size === 0 || image.size > 8 * 1024 * 1024) {
+                taskPinGroupEditorSet({
+                    ...taskPinGroupEditor,
+                    imageError: "Choose a picture no larger than 8 MB.",
+                });
+                return;
+            }
+            if (image.type !== "" && !/^image\/(png|jpeg|webp|gif)$/u.test(image.type)) {
+                taskPinGroupEditorSet({
+                    ...taskPinGroupEditor,
+                    imageError: "Choose a PNG, JPEG, WebP or GIF picture.",
+                });
+                return;
+            }
+            taskPinGroupEditorSet({
+                ...taskPinGroupEditor,
+                mark: { kind: "image", url: URL.createObjectURL(image), blob: image },
+                imageError: undefined,
+            });
+        },
+        taskPinGroupEditorSave() {
+            const editor = taskPinGroupEditor;
+            if (editor === undefined || editor.imageError !== undefined) return;
+            const name = editor.name.trim();
+            if (name === "" || [...name].length > HAPPY_AGENT_TASK_PIN_GROUP_NAME_MAX) return;
+            const { mark } = editor;
+            if (editor.target.kind === "create") {
+                list.taskPin(editor.target.taskId, {
+                    kind: "newGroup",
+                    name,
+                    glyph: mark.kind === "glyph" ? mark.glyph : null,
+                    ...(mark.kind === "image" && mark.blob ? { image: mark.blob } : {}),
+                });
+            } else {
+                const { groupId } = editor.target;
+                const group = list.get().taskPins?.groups.find((entry) => entry.id === groupId);
+                if (group !== undefined) {
+                    if (group.name !== name) list.taskPinGroupRename(groupId, name);
+                    if (mark.kind === "image") {
+                        if (mark.blob) list.taskPinGroupImageUpload(groupId, mark.blob);
+                    } else if (mark.kind === "glyph") {
+                        const held = group.icon?.kind === "glyph" ? group.icon.glyph : undefined;
+                        if (held?.family !== mark.glyph.family || held.name !== mark.glyph.name)
+                            list.taskPinGroupGlyphUpdate(groupId, mark.glyph);
+                    } else if (group.icon !== null) list.taskPinGroupGlyphUpdate(groupId, null);
+                }
+            }
+            taskPinGroupEditorSet(undefined);
+        },
+        taskPinGroupEditorClose() {
+            if (taskPinGroupEditor === undefined) return;
+            taskPinGroupEditorSet(undefined);
         },
         projectArchive: (projectId) => list.projectArchive(projectId),
         async worktreeCreate(projectId) {
@@ -10274,6 +10450,9 @@ export function happyAgentWorkspaceStoreCreate(
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
+            const mark = taskPinGroupEditor?.mark;
+            if (mark?.kind === "image" && mark.blob !== undefined) URL.revokeObjectURL(mark.url);
+            taskPinGroupEditor = undefined;
             stop();
             botCreateRelease(true);
             for (const parked of [...createDraftsParked.values(), ...createDraftsSent])

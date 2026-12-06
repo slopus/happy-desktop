@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import {
+    appVersionArgument,
     buildIdentityArgument,
     debugMetricsArgument,
     doNotTrackArgument,
@@ -68,6 +69,9 @@ function systemRead(): DesktopSystem {
 }
 
 const identity = buildIdentityRead();
+const appVersion = process.argv
+    .find((value) => value.startsWith(appVersionArgument))
+    ?.slice(appVersionArgument.length);
 const debugMetricsEnabled = process.argv.includes(debugMetricsArgument);
 
 const bridge: HappyDesktopBridge = {
@@ -77,6 +81,7 @@ const bridge: HappyDesktopBridge = {
     liveMicrophoneStart: (input) => ipcRenderer.invoke(desktopIpc.liveMicrophoneStart, input),
     liveMicrophoneRevoke: () => ipcRenderer.invoke(desktopIpc.liveMicrophoneRevoke),
     ...(identity ? { buildIdentity: identity } : {}),
+    ...(appVersion ? { appVersion } : {}),
     ...(process.argv.includes(happyCloudArgument)
         ? {
               happyCloud: {

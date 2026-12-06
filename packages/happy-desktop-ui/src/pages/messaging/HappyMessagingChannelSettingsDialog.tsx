@@ -1,0 +1,296 @@
+import { useState } from "react";
+import {
+    happyMessagingChannelNameNormalize,
+    HAPPY_MESSAGING_TOPIC_LIMIT,
+    type HappyMessagingChannel,
+    type HappyMessagingMember,
+    type HappyMessagingPerson,
+    type HappyMessagingSettingsView,
+    type HappyMessagingVisibility,
+} from "happy-desktop-state";
+import { Avatar } from "../../Avatar";
+import { Badge } from "../../Badge";
+import { Banner } from "../../Banner";
+import { Button } from "../../Button";
+import { Modal } from "../../Modal";
+import { ModalOverlay } from "../../ModalOverlay";
+import { SegmentedControl } from "../../SegmentedControl";
+import { TextField } from "../../TextField";
+import { initialsOf } from "../surfaces/surfacePresentation";
+import {
+    HAPPY_MESSAGING_VISIBILITY_NOTE,
+    HAPPY_MESSAGING_VISIBILITY_SEGMENTS,
+} from "./HappyMessagingDialogs";
+import { HappyMessagingPeoplePicker } from "./HappyMessagingPeoplePicker";
+
+/** The tallest view the settings show: the full member list or picker. */
+const SETTINGS_ANCHOR_HEIGHT = 600;
+
+/** What the About view saves: each field the reader changed. */
+export interface HappyMessagingChannelSettingsChange {
+    readonly name?: string;
+    readonly topic?: string;
+    readonly visibility?: HappyMessagingVisibility;
+}
+
+export interface HappyMessagingChannelSettingsDialogProps {
+    readonly channel: HappyMessagingChannel;
+    readonly members: readonly HappyMessagingMember[];
+    readonly people: ReadonlyMap<string, HappyMessagingPerson>;
+    readonly viewerId?: string;
+    /** Whether the reader may rename, change, and archive it, and take people out. */
+    readonly admin: boolean;
+    readonly view: HappyMessagingSettingsView;
+    /** A change is on its way to the server. */
+    readonly saving: boolean;
+    readonly error?: string;
+    onViewChange: (view: HappyMessagingSettingsView) => void;
+    onSave: (change: HappyMessagingChannelSettingsChange) => void;
+    onArchive: () => void;
+    onMembersAdd: (userIds: readonly string[]) => void;
+    onMemberRemove: (userId: string) => void;
+    onClose: () => void;
+}
+
+/**
+ * One channel's settings in one card: About (its name, topic, and who can
+ * find it, and archiving it) and Members (who is in it, taking people out,
+ * and adding people, which opens in the same card with a way back). Only a
+ * channel's admins change About; anyone in it may add people.
+ */
+export function HappyMessagingChannelSettingsDialog(
+    props: HappyMessagingChannelSettingsDialogProps,
+) {
+    const channel = props.channel;
+    const [name, setName] = useState(channel.name ?? "");
+    const [topic, setTopic] = useState(channel.topic);
+    const [visibility, setVisibility] = useState(channel.visibility);
+    const [archiving, setArchiving] = useState(false);
+    const [query, setQuery] = useState("");
+    const [selected, setSelected] = useState<readonly string[]>([]);
+    const change: HappyMessagingChannelSettingsChange = {
+        ...(name.replace(/-+$/u, "") !== (channel.name ?? "") ? { name } : {}),
+        ...(topic.trim() !== channel.topic ? { topic } : {}),
+        ...(visibility !== channel.visibility ? { visibility } : {}),
+    };
+    const changed = Object.keys(change).length > 0;
+    const inChannel = new Set(props.members.map((member) => member.userId));
+    const candidates = [...props.people.values()]
+        .filter((person) => !inChannel.has(person.id))
+        .sort((left, right) => left.name.localeCompare(right.name));
+    const title = `#${channel.name ?? ""}`;
+    const footer = () => {
+        if (props.view === "add")
+            return (
+                <Button
+                    disabled={selected.length === 0}
+                    loading={props.saving}
+                    onClick={() => props.onMembersAdd(selected)}
+                >
+                    {selected.length === 0 ? "Add" : `Add ${String(selected.length)}`}
+                </Button>
+            );
+        if (props.view === "about" && archiving)
+            return (
+                <Button loading={props.saving} onClick={props.onArchive} variant="danger">
+                    Archive
+                </Button>
+            );
+        if (props.view === "about" && props.admin)
+            return (
+                <Button
+                    disabled={!changed || name.replace(/-+$/u, "") === ""}
+                    loading={props.saving}
+                    onClick={() => props.onSave(change)}
+                >
+                    Save
+                </Button>
+            );
+        return undefined;
+    };
+    const about = () =>
+        archiving ? (
+            <p className="happy-messaging-form__note">
+                {`Archiving ${title} takes it out of everyone's sidebar and stops new messages. Nobody can join it or write in it again.`}
+            </p>
+        ) : (
+            <>
+                <TextField
+                    disabled={!props.admin || props.saving}
+                    hint="Lowercase letters, numbers, - and _."
+                    label="Name"
+                    leadingIcon={visibility === "private" ? "lock" : "hash"}
+                    onValueChange={(value) => setName(happyMessagingChannelNameNormalize(value))}
+                    value={name}
+                />
+                <TextField
+                    disabled={!props.admin || props.saving}
+                    label="Topic"
+                    onValueChange={(value) => setTopic(value.slice(0, HAPPY_MESSAGING_TOPIC_LIMIT))}
+                    placeholder="What it's about"
+                    value={topic}
+                />
+                <div className="happy-messaging-form__field">
+                    <SegmentedControl
+                        aria-label="Who can find it"
+                        disabled={!props.admin || props.saving}
+                        fullWidth
+                        onChange={(value) => setVisibility(value as HappyMessagingVisibility)}
+                        segments={HAPPY_MESSAGING_VISIBILITY_SEGMENTS}
+                        size="small"
+                        value={visibility}
+                    />
+                    <p className="happy-messaging-form__note">
+                        {HAPPY_MESSAGING_VISIBILITY_NOTE[visibility]}
+                    </p>
+                </div>
+                {props.admin ? (
+                    <div className="happy-messaging-form__group">
+                        <span className="happy-messaging-form__label">Archive channel</span>
+                        <p className="happy-messaging-form__note">
+                            Its messages stay, but nobody can write in it again.
+                        </p>
+                        <div className="happy-messaging-form__row">
+                            <Button
+                                disabled={props.saving}
+                                icon="archive"
+                                onClick={() => setArchiving(true)}
+                                size="small"
+                                variant="secondary"
+                            >
+                                Archive channel
+                            </Button>
+                        </div>
+                    </div>
+                ) : (
+                    <p className="happy-messaging-form__note">
+                        Only channel admins and server owners can change these.
+                    </p>
+                )}
+            </>
+        );
+    const members = () => (
+        <>
+            <div className="happy-messaging-form__row">
+                <Button
+                    icon="plus"
+                    onClick={() => {
+                        setQuery("");
+                        setSelected([]);
+                        props.onViewChange("add");
+                    }}
+                    size="small"
+                    variant="secondary"
+                >
+                    Add people
+                </Button>
+            </div>
+            <div className="happy-messaging-members" data-happy-desktop-ui="messaging-members">
+                {props.members.map((member) => {
+                    const person = props.people.get(member.userId);
+                    const personName = person?.name ?? "Someone";
+                    const self = member.userId === props.viewerId;
+                    return (
+                        <div
+                            className="happy-messaging-members__row"
+                            data-happy-desktop-ui="messaging-member"
+                            key={member.userId}
+                        >
+                            <Avatar
+                                initials={initialsOf(personName)}
+                                placeholderSeed={member.userId}
+                                size="sm"
+                                {...(person?.imageUrl ? { imageUrl: person.imageUrl } : {})}
+                            />
+                            <span className="happy-messaging-members__name">
+                                {self ? `${personName} (you)` : personName}
+                            </span>
+                            {member.role === "admin" ? (
+                                <Badge label="Admin" variant="outline" />
+                            ) : null}
+                            {props.admin && !self ? (
+                                <Button
+                                    aria-label={`Take ${personName} out of ${title}`}
+                                    disabled={props.saving}
+                                    icon="close"
+                                    iconOnly
+                                    onClick={() => props.onMemberRemove(member.userId)}
+                                    size="small"
+                                    variant="ghost"
+                                />
+                            ) : null}
+                        </div>
+                    );
+                })}
+            </div>
+        </>
+    );
+    const back =
+        props.view === "add"
+            ? () => props.onViewChange("members")
+            : archiving
+              ? () => setArchiving(false)
+              : undefined;
+    const content = footer();
+    return (
+        <ModalOverlay onDismiss={props.saving ? undefined : props.onClose}>
+            <Modal
+                anchorHeight={SETTINGS_ANCHOR_HEIGHT}
+                busy={props.saving}
+                data-testid="happy-messaging-channel-settings"
+                {...(content === undefined ? {} : { footer: content })}
+                frame="anchored"
+                icon={channel.visibility === "private" ? "lock" : "hash"}
+                {...(back === undefined ? {} : { onBack: back, backLabel: "Back" })}
+                onClose={props.onClose}
+                size="medium"
+                title={props.view === "add" ? `Add people to ${title}` : title}
+            >
+                <div className="happy-messaging-form" data-happy-desktop-ui="messaging-form">
+                    {props.view === "add" || archiving ? null : (
+                        <SegmentedControl
+                            aria-label="Settings"
+                            fullWidth
+                            onChange={(value) =>
+                                props.onViewChange(value as HappyMessagingSettingsView)
+                            }
+                            segments={[
+                                { value: "about", label: "About" },
+                                {
+                                    value: "members",
+                                    label: `Members · ${String(props.members.length)}`,
+                                },
+                            ]}
+                            size="small"
+                            value={props.view}
+                        />
+                    )}
+                    {props.error ? (
+                        <Banner title="Not saved" tone="danger">
+                            {props.error}
+                        </Banner>
+                    ) : null}
+                    {props.view === "about" ? about() : null}
+                    {props.view === "members" ? members() : null}
+                    {props.view === "add" ? (
+                        <HappyMessagingPeoplePicker
+                            disabled={props.saving}
+                            none="Everyone on the server is in this channel already."
+                            onQueryChange={setQuery}
+                            onToggle={(userId) =>
+                                setSelected(
+                                    selected.includes(userId)
+                                        ? selected.filter((id) => id !== userId)
+                                        : [...selected, userId],
+                                )
+                            }
+                            people={candidates}
+                            query={query}
+                            selected={selected}
+                        />
+                    ) : null}
+                </div>
+            </Modal>
+        </ModalOverlay>
+    );
+}

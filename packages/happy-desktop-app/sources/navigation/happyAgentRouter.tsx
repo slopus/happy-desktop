@@ -38,6 +38,7 @@ import type {
     UsageAnalyticsStore,
     KeepAwakeStore,
     StatusBarStore,
+    DesktopNotificationsStore,
     HappyAgentFileTabKind,
     HappyAgentNavigationOrderStore,
     HappyAgentSidebarCollapseStore,
@@ -75,6 +76,7 @@ import {
     happyAgentSignInEmpty,
     type AppBuildIdentity,
     type AppHappyAgentDirectoryStore,
+    type AppHappyAgentAppVersions,
     type AppHappyAgentUpdate,
 } from "../AppHappyAgentView";
 import type { AppBugReportHost } from "../bugReport";
@@ -133,11 +135,6 @@ export interface HappyAgentRouterContext {
      * shell that signs in to Happy Cloud.
      */
     readonly cloudServersShow?: () => void;
-    /**
-     * A Happy Cloud server's handle and the account's email, for its
-     * waitlist screen. Present only for a Happy Cloud server.
-     */
-    readonly cloudWaitlist?: { readonly handle: string; readonly email?: string };
     readonly debug?: AppHappyAgentDebugStore;
     /** Live renderer diagnostics, present only in an explicitly debug-launched desktop window. */
     readonly performance?: LivePerformanceStore;
@@ -207,6 +204,8 @@ export interface HappyAgentRouterContext {
     readonly keepAwake?: KeepAwakeStore;
     /** Which optional controls the sidebar's status bar shows. */
     readonly statusBar?: StatusBarStore;
+    /** The window's Dock badge and subtask dot switches. */
+    readonly notifications?: DesktopNotificationsStore;
     /** Window-local preference for animated activity titles. */
     readonly titleShimmer?: TitleShimmerStore;
     /**
@@ -229,6 +228,8 @@ export interface HappyAgentRouterContext {
     /** Desktop-shell update state; absent when this route tree runs as plain web UI. */
     readonly update?: AppHappyAgentUpdate;
     readonly onUpdateApply?: () => void;
+    /** The renderer and native app versions, for Settings; absent outside the desktop shell. */
+    readonly appVersions?: AppHappyAgentAppVersions;
 }
 
 const rootRoute = createRootRouteWithContext<HappyAgentRouterContext>()({
@@ -277,14 +278,6 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
             <CloudServerAccessScreen
                 access={access.state}
                 appearance={appearance.mode}
-                {...(context.cloudWaitlist
-                    ? {
-                          handle: context.cloudWaitlist.handle,
-                          ...(context.cloudWaitlist.email
-                              ? { email: context.cloudWaitlist.email }
-                              : {}),
-                      }
-                    : {})}
                 {...(context.externalLinkOpen ? { onExternalOpen: context.externalLinkOpen } : {})}
             />
         ) : entry && signInEmpty ? (
@@ -669,6 +662,11 @@ const artifactRoute = createRoute({
  * the machine that keeps it. The Happy Agent is in the address because the Surface
  * is that machine's, the way its artifacts are.
  */
+const messagingChannelRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/messaging/$happyAgentId/$channelId",
+});
+
 const surfaceRoute = createRoute({
     getParentRoute: () => workspaceRoute,
     // Opening a Surface is seeing what is new in it.
@@ -804,6 +802,7 @@ const routeTree = rootRoute.addChildren([
         pipelineRunRoute,
         feedRoute,
         userProfileRoute,
+        messagingChannelRoute,
         surfaceRoute.addChildren([surfaceChatRoute]),
         botCreateRoute,
         taskCreateRoute,
@@ -921,6 +920,7 @@ function HappyAgentWorkspaceLayout() {
             matched.has(pipelinesRoute.id) ||
             matched.has(pipelineRoute.id) ||
             matched.has(pipelineRunRoute.id),
+        messagingChannel: matched.has(messagingChannelRoute.id),
         surface: matched.has(surfaceRoute.id),
         taskCreate: matched.has(taskCreateRoute.id),
         bugReportCreate: matched.has(bugReportCreateRoute.id),
@@ -961,6 +961,7 @@ function HappyAgentWorkspaceLayout() {
             {...(context.gptLive ? { gptLive: context.gptLive } : {})}
             {...(context.keepAwake ? { keepAwake: context.keepAwake } : {})}
             {...(context.statusBar ? { statusBar: context.statusBar } : {})}
+            {...(context.notifications ? { notifications: context.notifications } : {})}
             {...(context.titleShimmer ? { titleShimmer: context.titleShimmer } : {})}
             {...(context.commandPalette ? { commandPalette: context.commandPalette } : {})}
             {...(context.navigationOrder ? { navigationOrder: context.navigationOrder } : {})}
@@ -1014,6 +1015,15 @@ function HappyAgentWorkspaceLayout() {
                 void navigate({
                     params: { happyAgentId, userId },
                     to: "/people/$happyAgentId/$userId",
+                })
+            }
+            {...(shows.messagingChannel && params.channelId !== undefined
+                ? { messagingChannelId: params.channelId }
+                : {})}
+            onMessagingChannelOpen={(happyAgentId, channelId) =>
+                void navigate({
+                    params: { happyAgentId, channelId },
+                    to: "/messaging/$happyAgentId/$channelId",
                 })
             }
             {...(shows.surface && params.surfaceId !== undefined
@@ -1202,8 +1212,7 @@ function HappyAgentSettingsRoute() {
             appearance={context.appearance}
             {...(context.externalLinkOpen ? { externalLinkOpen: context.externalLinkOpen } : {})}
             {...(context.cloudWebSession ? { cloudWebSession: context.cloudWebSession } : {})}
-            update={context.update}
-            onUpdateApply={context.onUpdateApply}
+            {...(context.appVersions ? { appVersions: context.appVersions } : {})}
             {...(context.daemon ? { daemon: context.daemon } : {})}
             {...(context.debug ? { debug: context.debug } : {})}
             {...(context.consoleWatch ? { consoleWatch: context.consoleWatch } : {})}
@@ -1216,6 +1225,7 @@ function HappyAgentSettingsRoute() {
             {...(context.gptLive ? { gptLive: context.gptLive } : {})}
             {...(context.keepAwake ? { keepAwake: context.keepAwake } : {})}
             {...(context.statusBar ? { statusBar: context.statusBar } : {})}
+            {...(context.notifications ? { notifications: context.notifications } : {})}
             {...(context.attention ? { attention: context.attention } : {})}
             onCategorySelect={(section) => {
                 // Switching category takes the place of the one open, and of

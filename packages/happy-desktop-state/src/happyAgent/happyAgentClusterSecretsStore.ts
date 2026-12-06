@@ -36,7 +36,7 @@ export type HappyAgentClusterSecretScope = "global" | "agent";
 /** How an agent holds a secret: a grant, owning it, or its owner sharing it. */
 export type HappyAgentClusterSecretReachVia = "grant" | "owner" | "share";
 
-/** Which agents and workspaces a secret is given to, as the reader may see them. */
+/** Which agents a secret is given to, as the reader may see them. */
 export interface HappyAgentClusterSecretReach {
     /** An agent secret's owner first, then its subagents; a global one's agent grants. */
     readonly agents: readonly {
@@ -45,9 +45,7 @@ export interface HappyAgentClusterSecretReach {
         readonly name: string | null;
         readonly via: HappyAgentClusterSecretReachVia;
     }[];
-    /** Workspace grants, each named by its root agent's title. */
-    readonly workspaces: readonly { readonly id: string; readonly name: string | null }[];
-    /** Grants to chats or workspaces of Surfaces the reader may not see: counted, never listed. */
+    /** Agents of Surfaces the reader may not see: counted, never listed. */
     readonly hidden: number;
 }
 
@@ -85,7 +83,6 @@ const isStringOrNull = (value: unknown) => value === null || typeof value === "s
 function isReach(value: unknown): value is HappyAgentClusterSecretReach {
     if (typeof value !== "object" || value === null) return false;
     const agents = fieldOf(value, "agents");
-    const workspaces = fieldOf(value, "workspaces");
     const hidden = fieldOf(value, "hidden");
     return (
         Array.isArray(agents) &&
@@ -96,14 +93,6 @@ function isReach(value: unknown): value is HappyAgentClusterSecretReach {
                 typeof fieldOf(agent, "id") === "string" &&
                 isStringOrNull(fieldOf(agent, "name")) &&
                 ["grant", "owner", "share"].includes(fieldOf(agent, "via") as string),
-        ) &&
-        Array.isArray(workspaces) &&
-        workspaces.every(
-            (workspace: unknown) =>
-                typeof workspace === "object" &&
-                workspace !== null &&
-                typeof fieldOf(workspace, "id") === "string" &&
-                isStringOrNull(fieldOf(workspace, "name")),
         ) &&
         Number.isInteger(hidden) &&
         (hidden as number) >= 0
@@ -666,10 +655,6 @@ function scopeProject(
                 id: agent.id,
                 name: agent.name,
                 via: agent.via,
-            })),
-            workspaces: (reach?.workspaces ?? []).map((workspace) => ({
-                id: workspace.id,
-                name: workspace.name,
             })),
             hidden: reach?.hidden ?? 0,
         },

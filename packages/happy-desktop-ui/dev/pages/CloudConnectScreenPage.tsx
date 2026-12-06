@@ -10,6 +10,7 @@ export const componentNumber = "C-336";
 
 const WINDOW = { height: 760, width: 1100 } as const;
 const SMALL_WINDOW = { height: 560, width: 720 } as const;
+const MINIMUM_WINDOW = { height: 640, width: 960 } as const;
 const noop = () => undefined;
 
 /** Contains the fixed window inside its window-sized viewport. */
@@ -62,6 +63,8 @@ const SPECIMENS: readonly {
     readonly detail: string;
     readonly view: CloudConnectView;
     readonly window?: { readonly width: number; readonly height: number };
+    /** There is already something to work in: a joined reservation offers nothing to press. */
+    readonly usable?: boolean;
 }[] = [
     {
         label: "Welcome",
@@ -240,7 +243,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Waitlist joined",
-        detail: "reserved and on the waitlist · nothing moved",
+        detail: "reserved in place · field secured, Set up Happy on my machine where Reserve stood · nothing moved",
         view: {
             kind: "create",
             name: "acme",
@@ -249,6 +252,70 @@ const SPECIMENS: readonly {
             back: false,
             waitlist: { email: "you@x.com", joined: true },
         },
+    },
+    {
+        label: "Waitlist joined something usable",
+        detail: "local Happy or another server is there · no call to action, only close",
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: false,
+            waitlist: { email: "you@x.com", joined: true },
+        },
+        usable: true,
+    },
+    {
+        label: "Waitlist joined no email",
+        detail: "the account's address is not known · I'll hold it until your turn",
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: false,
+            waitlist: { joined: true },
+        },
+    },
+    {
+        label: "Waitlist joined from the welcome",
+        detail: "a waitlisted account, in the welcome's place · Back to it, or another account",
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: false,
+            start: true,
+            waitlist: { accountSwitch: true, email: "you@x.com", joined: true },
+        },
+    },
+    {
+        label: "Waitlist joined minimum window",
+        detail: "960×640 · the words, field and action fit",
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: false,
+            waitlist: { email: "you@x.com", joined: true },
+        },
+        window: MINIMUM_WINDOW,
+    },
+    {
+        label: "Waitlist minimum window",
+        detail: "960×640 · the words, field and action fit without scrolling",
+        view: {
+            kind: "create",
+            name: "acme",
+            placeholderSeed: CREATE_SEED,
+            availability: "available",
+            back: false,
+            waitlist: { email: "you@x.com" },
+        },
+        window: MINIMUM_WINDOW,
     },
     {
         label: "Waitlist failed",
@@ -363,6 +430,7 @@ export function CloudConnectScreenPage() {
                                     onServerOpen={noop}
                                     onServersContinue={noop}
                                     onServersRetry={noop}
+                                    {...(specimen.usable ? {} : { local: { onOpen: noop } })}
                                     view={specimen.view}
                                     // The create step as the app draws it: a picture
                                     // to choose and step 0 of the server's setup.

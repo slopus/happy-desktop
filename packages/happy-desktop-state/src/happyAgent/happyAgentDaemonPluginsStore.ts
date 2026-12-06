@@ -128,7 +128,7 @@ function installationsProject(
                 toolPrefix: null,
                 image: null,
                 available: true,
-                // A machine's plugins have no server-wide switch or zone defaults.
+                // A machine's plugins have no server-wide switch or tool defaults.
                 enabled: true,
                 defaultTools: null,
             };

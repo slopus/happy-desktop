@@ -991,6 +991,98 @@ function OneListDemo() {
     );
 }
 
+const PIN_PICTURE =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAT0lEQVR4nGPorvk+ufrTrOp3i6perqx8srHiwY6K2wfKrzNgFT1edokBq+j5srMMWEWvlZ5kwCp6r+QIA1bRp8X7GbCKvi3ezYBV9EvRNgD7aoNVazUeBQAAAABJRU5ErkJggg==";
+
+/** Pin groups as the app draws them: a glyph, a picture, and none; one folded. */
+const PINNED_ROWS_GROUPS: readonly SidebarItem[] = [
+    {
+        collapsed: false,
+        glyph: { name: "rocket-outline", set: "ionicons" },
+        id: "group-launch",
+        kind: "section",
+        label: "Launch",
+    },
+    { id: "pin-copy", kind: "project", label: "Landing page copy", placeholderSeed: "pin-copy" },
+    { id: "pin-pricing", kind: "project", label: "Pricing review", placeholderSeed: "pin-pricing" },
+    {
+        collapsed: false,
+        id: "group-design",
+        imageUrl: PIN_PICTURE,
+        kind: "section",
+        label: "Design reviews",
+    },
+    { id: "pin-sidebar", kind: "project", label: "Sidebar polish", placeholderSeed: "pin-sidebar" },
+    {
+        collapsed: true,
+        glyph: { name: "git-pull-request", set: "octicons" },
+        id: "group-ops",
+        kind: "section",
+        label: "Ops",
+    },
+    { id: "pin-oncall", kind: "project", label: "On-call handoff", placeholderSeed: "pin-oncall" },
+];
+
+/**
+ * Pin groups above Recent: one list of group headings, each folding its tasks,
+ * carried with them; a task moves within and between groups but never above
+ * the first heading, since every pinned task is in a group.
+ */
+function PinnedGroupsDemo() {
+    const [items, setItems] = useState(PINNED_ROWS_GROUPS);
+    const [move, setMove] = useState<string>("— drag a group or a task —");
+    return (
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <Frame height={420}>
+                <Sidebar
+                    activeItemId="pin-sidebar"
+                    foldControlPlacement="trailing"
+                    foldControlReveal="hover"
+                    onItemCollapseToggle={(id) =>
+                        setItems((current) =>
+                            current.map((item) =>
+                                item.id === id && item.collapsed !== undefined
+                                    ? { ...item, collapsed: !item.collapsed }
+                                    : item,
+                            ),
+                        )
+                    }
+                    onItemReorder={(_section, next) => {
+                        setMove(`${next.id} after ${next.afterId ?? "the start"}`);
+                        setItems((current) => oneListMove(current, next));
+                    }}
+                    onItemSelect={() => {}}
+                    sections={[
+                        { id: "pinned", items: [...items], itemsRequireHeading: true },
+                        {
+                            id: "recent",
+                            items: [
+                                {
+                                    id: "recent-notes",
+                                    kind: "project",
+                                    label: "Release notes",
+                                    placeholderSeed: "recent-notes",
+                                },
+                                {
+                                    id: "recent-ci",
+                                    kind: "project",
+                                    label: "Fix flaky CI",
+                                    placeholderSeed: "recent-ci",
+                                },
+                            ],
+                            label: "Recent",
+                        },
+                    ]}
+                    title="Work"
+                />
+            </Frame>
+            <DimensionRule
+                label={`group heading 28 px · 16 px mark, 6 px before the name · ${move}`}
+            />
+        </div>
+    );
+}
+
 function Frame(props: { children: ReactNode; height: number }) {
     return (
         <div
@@ -2236,6 +2328,14 @@ export function SidebarPage() {
                 stage="app"
             >
                 <OneListDemo />
+            </Specimen>
+            <Specimen
+                detail="Pin groups stand above Recent as one list of headings, each wearing a glyph from Ionicons or Octicons, a picture, or nothing, and folding its tasks. A group carries its tasks; a task moves within and between groups, never above the first group."
+                label="Pinned groups"
+                number="11"
+                stage="app"
+            >
+                <PinnedGroupsDemo />
             </Specimen>
         </ComponentPage>
     );

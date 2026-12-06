@@ -25,12 +25,17 @@ export interface DesktopMobilePairingOptions {
     readonly verifying: boolean;
     /** The direct pairing finished: the page offers Continue instead of Skip. */
     readonly completed: boolean;
+    /** Only the phone confirms the emoji (`MobileDirectPairingPanel`'s `phoneConfirmsAlone`). */
+    readonly phoneConfirmsAlone?: boolean;
 }
 
 /** The subtitle over the code, or over the emoji step once a phone connects. */
 export function desktopMobilePairingOptionsCopy(options: DesktopMobilePairingOptions): string {
     if (options.completed) return "Your phone can now reach this computer directly.";
-    if (options.verifying) return "Check the emoji on this computer and on your phone.";
+    if (options.verifying)
+        return options.phoneConfirmsAlone === true
+            ? "Confirm on your phone that the emoji match."
+            : "Check the emoji on this computer and on your phone.";
     return "Scan with Happy on your phone to connect straight to this computer.";
 }
 

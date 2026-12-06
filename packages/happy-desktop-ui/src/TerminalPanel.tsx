@@ -273,6 +273,12 @@ export function TerminalPanel(props: TerminalPanelProps) {
                 event.preventDefault();
                 event.stopPropagation();
                 inputSend("\x15");
+            } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                // Like macOS terminals, Cmd+Left/Right jump to the start or end of
+                // the line through readline's Ctrl-A and Ctrl-E.
+                event.preventDefault();
+                event.stopPropagation();
+                inputSend(event.key === "ArrowLeft" ? "\x01" : "\x05");
             } else if (key === "a") {
                 event.preventDefault();
                 event.stopPropagation();

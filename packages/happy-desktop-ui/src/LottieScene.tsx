@@ -176,6 +176,12 @@ export type LottieSceneProps = {
      */
     loop?: boolean;
     /**
+     * How long an `on-appear` scene holds its first frame before its play, in
+     * milliseconds. None by default. For several scenes on one page, so they
+     * do not all start together.
+     */
+    delay?: number;
+    /**
      * Which frame the scene holds whenever it is not moving. `end`, the
      * default, is the frame the play finishes on. `start` holds the first
      * frame: the scene opens on it, and every play runs to the end and then
@@ -283,6 +289,7 @@ export function LottieScene(props: LottieSceneProps) {
     // it stays decorative, with no role, tab stop, label, or pointer cursor.
     const control = interactive && play !== "on-hover";
     const loop = props.loop === true;
+    const delay = props.delay ?? 0;
 
     /*
      * Owning a worker player, a transferred OffscreenCanvas, an
@@ -536,6 +543,16 @@ export function LottieScene(props: LottieSceneProps) {
                               );
                     if (play === "on-appear" && !reduced) {
                         setPainted(true);
+                        if (delay > 0) {
+                            // Loading drew frame 0, so the wait shows the
+                            // scene's opening pose rather than its still.
+                            stillHide();
+                            const timer = view.setTimeout(() => {
+                                if (!disposed && !reduced) start();
+                            }, delay);
+                            release.push(() => view.clearTimeout(timer));
+                            return;
+                        }
                         start();
                         return;
                     }
@@ -587,7 +604,7 @@ export function LottieScene(props: LottieSceneProps) {
         // through `loopApply` below, so it never rebuilds the player. `still`
         // only covers the wait for the first one, so a later one is moot.
         // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
-    }, [play, restAt, props.name, props.size]);
+    }, [play, restAt, delay, props.name, props.size]);
 
     // eslint-disable-next-line happy-react/no-layout-effect -- hands a changed `loop` to the worker player already running; rebuilding it would restart the scene, and there is nothing to clean up
     useLayoutEffect(() => {

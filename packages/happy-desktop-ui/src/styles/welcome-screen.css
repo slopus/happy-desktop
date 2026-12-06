@@ -145,6 +145,48 @@
     width: 280px;
 }
 
+/* What the chosen way says of itself, such as that it is already set up
+   here: one line between the toggle and the action, held on every way. */
+.happy-welcome-screen__way-note {
+    flex: none;
+    min-height: 20px;
+    margin: -4px 0 -4px;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    text-align: center;
+}
+
+.happy-welcome-screen[data-backdrop="sky"] .happy-welcome-screen__way-note {
+    color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
+}
+
+/* How the work a way started is going, under its action: one or two lines,
+   held whether or not it says anything. */
+.happy-welcome-screen__way-status {
+    flex: none;
+    width: 280px;
+    min-height: 32px;
+    margin: -8px 0 0;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 16px;
+    text-align: center;
+}
+
+.happy-welcome-screen[data-backdrop="sky"] .happy-welcome-screen__way-status {
+    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+}
+
+.happy-welcome-screen[data-backdrop="sky"] .happy-welcome-screen__way-status[data-tone="problem"] {
+    color: var(--onboarding-problem);
+    font-weight: 600;
+}
+
 /* The second way forward, as wide as the first. */
 .happy-welcome-screen__alternate {
     flex: none;
@@ -190,6 +232,7 @@
     top: 12px;
     right: 16px;
     display: flex;
+    gap: 4px;
     -webkit-app-region: no-drag;
     app-region: no-drag;
 }
@@ -231,4 +274,27 @@
  */
 .happy-welcome-screen[data-backdrop="sky"] .happy-welcome-screen__appearance {
     background: color-mix(in srgb, var(--surface) 72%, transparent);
+}
+
+/* ---- Over the app ----------------------------------------------------- */
+
+/*
+ * Opened over the app (`onClose`), the screen is the whole window above it,
+ * as the Cloud sheet is, and dissolves in rather than appearing at once.
+ */
+.happy-welcome-screen[data-sheet] {
+    position: fixed;
+    z-index: 1000;
+    inset: 0;
+    animation: happy-welcome-screen-sheet-in 180ms ease backwards;
+}
+
+@keyframes happy-welcome-screen-sheet-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
 }

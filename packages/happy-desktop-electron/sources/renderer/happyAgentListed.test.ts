@@ -121,13 +121,16 @@ it("leaves out what was put away, with everything nested under it, and nothing t
 });
 
 it("counts nothing put away as unread on the rail or in the Dock", () => {
-    const unread = (archived: HappyAgentArchivedAgentsSnapshot) =>
+    const unread = (archived: HappyAgentArchivedAgentsSnapshot, subtaskUnreadShown: boolean) =>
         happyAgentEntryUnreadCount(
             ENTRY,
             projectsVisibilityStoreNoop.get(),
             happyAgentAttentionStoreNoop.get(),
             archived,
+            subtaskUnreadShown,
         );
-    expect(unread(putAway([]))).toBe(9);
-    expect(unread(putAway(["klaunch", "kfix"]))).toBe(5);
+    expect(unread(putAway([]), true)).toBe(9);
+    expect(unread(putAway(["klaunch", "kfix"]), true)).toBe(5);
+    expect(unread(putAway([]), false)).toBe(5);
+    expect(unread(putAway(["klaunch", "kfix"]), false)).toBe(3);
 });

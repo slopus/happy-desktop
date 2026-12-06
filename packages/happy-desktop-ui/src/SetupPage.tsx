@@ -170,6 +170,12 @@ export interface SetupPageProps {
     readonly children?: ReactNode;
     /** Pinned to the foot of the page, at the same place on every page. */
     readonly action?: SetupPageAction;
+    /**
+     * One short line directly above the primary action, saying why to press
+     * it. Its room is held whenever this is passed, `null` included, so the
+     * line arriving moves nothing; the action stays where it is either way.
+     */
+    readonly actionLead?: ReactNode;
     /** Under the primary action, in a slot every page reserves whether or not it is used. */
     readonly secondary?: SetupPageSecondaryAction;
     /**
@@ -244,6 +250,7 @@ export function SetupPage(props: SetupPageProps) {
         "command",
         "children",
         "action",
+        "actionLead",
         "secondary",
         "footnote",
         "help",
@@ -433,6 +440,14 @@ export function SetupPage(props: SetupPageProps) {
                         className="happy-setup-page__footer"
                         data-happy-desktop-ui="setup-page-footer"
                     >
+                        {local.actionLead === undefined ? null : (
+                            <p
+                                className="happy-setup-page__action-lead"
+                                data-happy-desktop-ui="setup-page-action-lead"
+                            >
+                                {local.actionLead}
+                            </p>
+                        )}
                         <div className="happy-setup-page__footer-primary">
                             {local.action
                                 ? ((action) =>
@@ -570,6 +585,10 @@ function setupPageSwapRef(node: HTMLElement | null): (() => void) | undefined {
         // A page hidden with its server draws nothing, so its animations never
         // end: a picture made there would wait and flash when the page returns.
         if (!(layer instanceof HTMLElement) || node.offsetParent === null) return;
+        // Only a page that crossfades fades its picture away: anywhere else,
+        // as when a page without stages is mounted again, the copy would stay
+        // over the live part for good.
+        if (node.closest("[data-transition]") === null) return;
         const ghost = node.cloneNode(true) as HTMLElement;
         // A picture, not a second page: nothing in it may be found, focused,
         // or submitted, and nothing may share an identity with the live part.

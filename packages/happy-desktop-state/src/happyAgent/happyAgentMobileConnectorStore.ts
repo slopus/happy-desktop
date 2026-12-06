@@ -7,6 +7,7 @@ import {
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
+import { happyAgentVersionAtLeast } from "../happyAgentConnection/compatibility.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
 
 /** The caller's connector socket, pairing, and paired phones, without its ordering stamp. */
@@ -37,6 +38,13 @@ export interface HappyAgentMobileConnectorSnapshot {
     readonly starting: boolean;
     readonly confirming: boolean;
     readonly cancelling: boolean;
+    /**
+     * This Happy Agent completes a pairing on the phone's confirmation alone,
+     * so this computer offers no "Emoji match" of its own. False while its
+     * version is unknown: an older one waits for both, and a newer one accepts
+     * this computer's confirmation and ignores it.
+     */
+    readonly phoneConfirmsAlone: boolean;
     /** Why the last start, confirm, or cancel was refused. Cleared by the next one. */
     readonly actionError?: string;
     readonly removal?: HappyAgentMobileDeviceRemoval;
@@ -84,7 +92,15 @@ const INITIAL: HappyAgentMobileConnectorSnapshot = {
     starting: false,
     confirming: false,
     cancelling: false,
+    phoneConfirmsAlone: false,
 };
+
+/**
+ * The first Happy Agent that completes a pairing on the phone's confirmation
+ * alone (happy-agent d43df9db0): the next one released after
+ * 2026.12.1-preview.1. A source build reports 0.0.0 and falls below it.
+ */
+export const HAPPY_AGENT_PHONE_CONFIRMS_ALONE_VERSION = "2026.12.1-preview.2";
 
 /** An older daemon has no such route. */
 const UNSUPPORTED = Symbol("unsupported");
@@ -135,6 +151,10 @@ export function happyAgentMobileConnectorStoreCreate(
             {
                 ...(removalGone ? rest : current),
                 connector: { kind: "ready", connector: { status, pairing, devices, error } },
+                phoneConfirmsAlone: happyAgentVersionAtLeast(
+                    deps.sync.health()?.version.daemon,
+                    HAPPY_AGENT_PHONE_CONFIRMS_ALONE_VERSION,
+                ),
             },
             true,
         );

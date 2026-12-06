@@ -163,7 +163,9 @@ verification job. Do not dispatch another Desktop release to retry the cask.
 If a newer stable release superseded this one and Homebrew already installs
 that version, the verification reports the newer release without a rollback.
 Never disable Gatekeeper or remove quarantine to make a cask pass. Linux CI's
-Chromium sandbox override is test-runner-only, not part of the cask or shipped app.
+Chromium sandbox override and its software compositing (`--disable-gpu`, because
+the GPU-less runner's software GL fails the welcome capture on a cold launch) are
+test-runner-only, not part of the cask or shipped app.
 
 ## macOS Universal Links
 

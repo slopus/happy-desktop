@@ -1196,7 +1196,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                 <span className="happy-agent-cluster-secret-form__hint">
                                     {secret.scope === "agent"
                                         ? "The agent and every subagent it shared it with lose it."
-                                        : "Every agent and workspace it was given to loses it."}
+                                        : "Every agent it was given to loses it."}
                                 </span>
                             </Box>
                             <Button
@@ -1320,7 +1320,7 @@ function visibleText(secret: HappyAgentClusterSecretRow): string {
 
 /**
  * Everyone a secret is given to, in full: an agent secret's subagents, or a
- * global secret's agent grants and, apart from them, its workspace grants.
+ * global secret's agent grants.
  */
 function reachFacts(secret: HappyAgentClusterSecretRow): [string, string][] {
     const { reach } = secret;
@@ -1333,9 +1333,6 @@ function reachFacts(secret: HappyAgentClusterSecretRow): [string, string][] {
     const granted = names("grant");
     return [
         ["Agents", granted.length > 0 ? granted.join(", ") : "None yet"],
-        ...(reach.workspaces.length > 0
-            ? [["Workspaces", reach.workspaces.map(agentName).join(", ")] as [string, string]]
-            : []),
         ...(reach.hidden > 0
             ? [
                   [
@@ -1414,7 +1411,7 @@ export function HappyAgentClusterSecretDeleteDialog(
                     <p className="happy-agent-cluster-secret-form__hint">
                         {props.agent
                             ? "The agent and every subagent it shared it with lose it at once. This can’t be undone."
-                            : "Every agent and workspace it was given to loses it at once. This can’t be undone."}
+                            : "Every agent it was given to loses it at once. This can’t be undone."}
                     </p>
                     {error ? (
                         <Banner tone="danger" title="Not deleted">

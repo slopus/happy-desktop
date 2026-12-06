@@ -56,11 +56,6 @@ export type HappyCloudEventType =
     | "pipeline.run.updated"
     | "pipeline.node.updated"
     | "pipeline.node.log"
-    | "zone.created"
-    | "zone.updated"
-    | "zone.deleted"
-    | "zone.plugins"
-    | "agent.zone"
     | "handbook.created"
     | "handbook.updated"
     | "handbook.applied"
@@ -68,7 +63,12 @@ export type HappyCloudEventType =
     | "handbook.folder.created"
     | "handbook.folder.updated"
     | "handbook.folder.deleted"
-    | "memory.changed";
+    | "memory.changed"
+    | "messaging.channel.updated"
+    | "messaging.member.updated"
+    | "messaging.message.created"
+    | "messaging.message.updated"
+    | "messaging.read.updated";
 
 /**
  * Events the daemon sends that the published protocol package does not name

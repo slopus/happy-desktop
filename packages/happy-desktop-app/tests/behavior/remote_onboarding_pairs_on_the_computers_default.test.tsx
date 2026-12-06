@@ -42,6 +42,7 @@ const directIdle = {
     starting: false,
     confirming: false,
     cancelling: false,
+    phoneConfirmsAlone: false,
 };
 const welcomed = { welcomeAcknowledged: true };
 const profiled = { name: "", email: "", loading: false, saving: false };

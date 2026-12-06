@@ -594,16 +594,25 @@ export function Message(props: MessageProps) {
                 {typeof local.body === "string" && plainBody()
                     ? renderMessagePlainText(local.body, inlineIncomingHoverMeta, local.references)
                     : typeof local.body === "string"
-                      ? renderMessageMarkdown(
-                            local.body,
-                            inlineIncomingHoverMeta ?? undefined,
-                            local.onFileOpen,
-                            local.generationStatus,
-                            local.onLinkOpen,
-                            local.linkOpenDefault,
-                            local.references,
-                            local.onFileLinkOpen,
-                            local.layoutRender,
+                      ? ((markdown) =>
+                            local.bodyFold ? (
+                                <div className="happy-message__markdown-fold-content">
+                                    {markdown}
+                                </div>
+                            ) : (
+                                markdown
+                            ))(
+                            renderMessageMarkdown(
+                                local.body,
+                                inlineIncomingHoverMeta ?? undefined,
+                                local.onFileOpen,
+                                local.generationStatus,
+                                local.onLinkOpen,
+                                local.linkOpenDefault,
+                                local.references,
+                                local.onFileLinkOpen,
+                                local.layoutRender,
+                            ),
                         )
                       : null}
                 {local.bodyFold ? (
@@ -886,6 +895,8 @@ export type MessageListProps = {
     footerReserveHeight?: number;
     /** A send queued during a run: carry it into view from near the bottom, without reserving reply space. */
     followKey?: string;
+    /** An idle send: while already following, hold it one third down as its reply space fills. */
+    liftKey?: string;
     /**
      * Told the first and last of the caller's rows on screen, partly or wholly,
      * each time that range or the number of rows changes. Read from the range
@@ -1291,6 +1302,8 @@ export function MessageList(props: MessageListProps) {
        arriving, the reply first of all, releases the hold. */
     const followSentHold = useRef<number | undefined>(undefined);
     const followSeen = useRef(props.followKey);
+    const liftSeen = useRef<string | undefined>(undefined);
+    const liftPending = useRef<string | undefined>(undefined);
     const wheelScrollPending = useRef(false);
     /* Scrollbar or keyboard input whose native scroll has not been reported. */
     const nativeInputPending = useRef(false);
@@ -1713,6 +1726,10 @@ export function MessageList(props: MessageListProps) {
             focus = readerFocus(viewportGeometry.current.height);
         } else if (element && nativeReaderMoveAdopt(element))
             focus = readerFocus(viewportGeometry.current.height);
+        if (props.liftKey !== liftSeen.current) {
+            liftSeen.current = props.liftKey;
+            if (following.current) liftPending.current = props.liftKey;
+        }
         if (props.followKey !== followSeen.current) {
             followSeen.current = props.followKey;
             const bottom =
@@ -1884,10 +1901,8 @@ export function MessageList(props: MessageListProps) {
             layout(index);
         /* A send just followed is held by its start, measured from the end:
            every row from it on is laid out, not only those the end shows. */
-        const sent =
-            followSentPending.current === undefined
-                ? undefined
-                : sentRowIndex(followSentPending.current);
+        const sentKey = liftPending.current ?? followSentPending.current;
+        const sent = sentKey === undefined ? undefined : sentRowIndex(sentKey);
         if (sent !== undefined) for (let index = sent; index < count; index += 1) layout(index);
         /* Width changes and new rows can leave mounted neighbours at estimates.
            Their real bodies can overflow those estimates into the viewport.
@@ -2294,6 +2309,32 @@ export function MessageList(props: MessageListProps) {
         followSentHold.current = items.length;
         /* The end was followed past the send before it was held back. */
         scrollTopWrite(element, geometrySparseInset.current + end - height - withheld);
+    }
+
+    function idleSendLift(element: HTMLElement) {
+        const key = liftPending.current;
+        if (key === undefined) return;
+        liftPending.current = undefined;
+        if (!following.current) return;
+        const index = sentRowIndex(key);
+        const start = index === undefined ? undefined : rowSizeModel.starts[index];
+        if (start === undefined) return;
+        const height = viewportGeometry.current.height;
+        const room = Math.max(
+            0,
+            start + height * (1 - LEADING_HEADER_REST_TOP) - estimatedContentHeight(),
+        );
+        statusRoomRelease();
+        rowSizeModel.statusOwed = room;
+        // Short histories have no rows to scroll above the lift line. Keep only
+        // the portion of their existing leading gap that the sent row needs.
+        const inset = Math.max(0, height * LEADING_HEADER_REST_TOP - start);
+        if (inset > 0 && spacer.current) {
+            geometrySparseInset.current = inset;
+            spacer.current.style.marginTop = `${inset}px`;
+        }
+        statusRoomApply();
+        scrollBottomFollow(element);
     }
     /**
      * Where the list opens: the restored reader position, or the newest
@@ -3505,6 +3546,7 @@ export function MessageList(props: MessageListProps) {
             )
                 readerAnchor.current = { scrollTop: element.scrollTop, type: "scrollTop" };
         }
+        idleSendLift(element);
         /* The writes above moved the reader without a scroll of theirs being
            reported — their own echo is ignored — so the way back to the end is
            judged again from where they put them. A list reopened part way up
@@ -4157,6 +4199,32 @@ export function DayDivider(props: { className?: string; label: string }) {
         >
             <span className="happy-day-divider__label" data-happy-desktop-ui="day-divider-label">
                 {props.label}
+            </span>
+        </div>
+    );
+}
+/** The height of `UnreadDivider`, which a transcript's row model counts it as. */
+export const UNREAD_DIVIDER_HEIGHT = 40;
+/**
+ * Where unread messages begin: a hairline across the column, broken by its
+ * label at the trailing edge, in the destructive role so it is found at a
+ * glance among the messages around it.
+ */
+export function UnreadDivider(props: { className?: string; label?: string }) {
+    const label = props.label ?? "New messages";
+    return (
+        <div
+            aria-label={label}
+            className={["happy-unread-divider", props.className].filter(Boolean).join(" ")}
+            data-happy-desktop-ui="unread-divider"
+            role="separator"
+        >
+            <span aria-hidden="true" className="happy-unread-divider__rule" />
+            <span
+                className="happy-unread-divider__label"
+                data-happy-desktop-ui="unread-divider-label"
+            >
+                {label}
             </span>
         </div>
     );

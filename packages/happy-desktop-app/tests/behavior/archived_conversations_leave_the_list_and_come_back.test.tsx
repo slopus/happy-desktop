@@ -350,7 +350,7 @@ it("puts a running task away without stopping it, keeps it opening from Archived
     const daemon = daemonOpen();
     const { container, lifecycle, onChatSelect, ready } = view(daemon);
     await ready();
-    expect(section(container, "Tasks")?.rows).toEqual([
+    expect(section(container, "Recent")?.rows).toEqual([
         "local/ws_launch",
         `local/${CHECKLIST_AGENT}`,
     ]);
@@ -361,9 +361,9 @@ it("puts a running task away without stopping it, keeps it opening from Archived
     expect(menu.labels).toEqual(["Leave task", "Move to Archived", "Archive task"]);
     menu.choose("put-away");
 
-    // At once: the task leaves Tasks with its subtask, for Archived. An empty
+    // At once: the task leaves Recent with its subtask, for Archived. An empty
     // list keeps its own quiet row, as it always has.
-    expect(section(container, "Tasks")?.rows).toEqual(["empty"]);
+    expect(section(container, "Recent")?.rows).toEqual(["empty"]);
     expect(section(container, "Archived · 1")?.rows).toEqual([
         "local/ws_launch",
         `local/${CHECKLIST_AGENT}`,
@@ -379,7 +379,7 @@ it("puts a running task away without stopping it, keeps it opening from Archived
 
     // Its own control brings it back where it was.
     fireEvent.click(within(row(container, "ws_launch")).getByLabelText("Restore Launch review"));
-    expect(section(container, "Tasks")?.rows).toEqual([
+    expect(section(container, "Recent")?.rows).toEqual([
         "local/ws_launch",
         `local/${CHECKLIST_AGENT}`,
     ]);
@@ -422,7 +422,7 @@ it("lists a subtask put away under a task put away in its place, and on its own 
     const subtaskMenu = menuOpen(container, CHECKLIST_AGENT);
     expect(subtaskMenu.labels).toEqual(["Move to Archived", "Archive subtask"]);
     subtaskMenu.choose("put-away");
-    expect(section(container, "Tasks")?.rows).toEqual(["local/ws_launch"]);
+    expect(section(container, "Recent")?.rows).toEqual(["local/ws_launch"]);
     expect(section(container, "Archived · 1")?.rows).toEqual([`local/${CHECKLIST_AGENT}`]);
 
     menuOpen(container, "ws_launch").choose("put-away");
@@ -439,7 +439,7 @@ it("lists a subtask put away under a task put away in its place, and on its own 
     const taskMenu = menuOpen(container, "ws_launch");
     expect(taskMenu.labels).toEqual(["Restore"]);
     taskMenu.choose("restore");
-    expect(section(container, "Tasks")?.rows).toEqual(["local/ws_launch"]);
+    expect(section(container, "Recent")?.rows).toEqual(["local/ws_launch"]);
     expect(section(container, "Archived · 1")?.rows).toEqual([`local/${CHECKLIST_AGENT}`]);
     await vi.waitFor(() => {
         expect(heldValue(daemon, TASK_AGENT)).toBeNull();

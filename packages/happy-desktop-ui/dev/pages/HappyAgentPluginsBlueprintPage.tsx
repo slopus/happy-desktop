@@ -426,7 +426,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 <HappyAgentPluginPage {...detailHandlers} pluginId="github" plugins={manager} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="The whole page for a manager: each installation's server-wide kill switch, and the tools agents in no security zone get of it. The second installation is off on this server, its defaults kept for when it is on."
+                detail="The whole page for a manager: each installation's server-wide kill switch, and the tools agents get of it. The second installation is off on this server, its defaults kept for when it is on."
                 label="Plugin, switches and default tools"
                 number="04b"
                 screen="04b-plugin-defaults-1100x1400"

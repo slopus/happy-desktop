@@ -253,6 +253,7 @@ export type HappyCloudRequest = (
     path: string,
     body?: unknown,
     headers?: Readonly<Record<string, string>>,
+    signal?: AbortSignal,
 ) => Promise<unknown>;
 
 /** A Happy Cloud route that answered and refused, with its status and parsed body. */
@@ -279,12 +280,14 @@ export function happyCloudRequestCreate(options: {
         path: string,
         body?: unknown,
         headers?: Readonly<Record<string, string>>,
+        signal?: AbortSignal,
     ): Promise<unknown> => {
         const request = options.fetch ?? fetch;
         let response: Response;
         try {
             response = await request(`${base}/${path}`, {
                 method,
+                ...(signal === undefined ? {} : { signal }),
                 headers: {
                     accept: "application/json",
                     authorization: `Bearer ${options.token}`,
@@ -299,6 +302,7 @@ export function happyCloudRequestCreate(options: {
                     : { body: body instanceof Blob ? body : JSON.stringify(body) }),
             });
         } catch (error) {
+            signal?.throwIfAborted();
             throw new UserError("Happy couldn't reach the server.", "offline", error);
         }
         // A caller asking for anything but JSON is fetching a file's bytes.

@@ -77,6 +77,16 @@ it("holds FileAttachment geometry, typography, truncation, and interactivity", a
             ),
         { width: 300, height: 80 },
     );
+    view.render(
+        () =>
+            stage(
+                "chat-fit",
+                <div style={{ width: "max-content" }}>
+                    <FileAttachment name="a.html" onOpen={() => {}} size="283 KB" variant="chat" />
+                </div>,
+            ),
+        { width: 680, height: 80 },
+    );
     await view.ready();
     /* ---- Clickable pill contract --------------------------------------- */
     const fa = view.$('[data-testid="fa"] [data-happy-desktop-ui="file-attachment"]');
@@ -173,18 +183,31 @@ it("holds FileAttachment geometry, typography, truncation, and interactivity", a
         view.$('[data-testid="chat-narrow"] [data-happy-desktop-ui="file-attachment-name"]').element
             .clientWidth,
     );
-    const action = view.$('[data-testid="chat"] [data-happy-desktop-ui="file-attachment-action"]');
+    /* A content-sized card is as wide as its widest meta line, so hover must
+       swap the lines without changing that width. */
+    const fit = view.$('[data-testid="chat-fit"] [data-happy-desktop-ui="file-attachment"]');
+    const action = view.$(
+        '[data-testid="chat-fit"] [data-happy-desktop-ui="file-attachment-action"]',
+    );
+    const metaDefault = view.$('[data-testid="chat-fit"] .happy-file-attachment__meta-default');
+    const metaHover = view.$('[data-testid="chat-fit"] .happy-file-attachment__meta-hover');
+    const restingWidth = fit.element.getBoundingClientRect().width;
+    expect(restingWidth, "card is sized by its content").toBeLessThan(420);
     expect(action.computedStyle("opacity")).toBe("0");
-    await userEvent.hover(chat.element);
+    expect(metaDefault.computedStyle("visibility")).toBe("visible");
+    expect(metaHover.computedStyle("visibility")).toBe("hidden");
+    await userEvent.hover(fit.element);
     for (const animation of action.element.getAnimations()) animation.finish();
     expect(action.computedStyle("opacity")).toBe("1");
-    expect(
-        view
-            .$('[data-testid="chat"] .happy-file-attachment__meta-default')
-            .computedStyle("display"),
-    ).toBe("none");
-    expect(
-        view.$('[data-testid="chat"] .happy-file-attachment__meta-hover').computedStyle("display"),
-    ).toBe("inline");
+    expect(metaDefault.computedStyle("visibility")).toBe("hidden");
+    expect(metaHover.computedStyle("visibility")).toBe("visible");
+    expect(fit.element.getBoundingClientRect().width, "hover keeps card width").toBe(restingWidth);
     await view.screenshot("FileAttachment.test");
+    await userEvent.unhover(fit.element);
+    for (const animation of action.element.getAnimations()) animation.finish();
+    expect(metaDefault.computedStyle("visibility")).toBe("visible");
+    expect(metaHover.computedStyle("visibility")).toBe("hidden");
+    expect(fit.element.getBoundingClientRect().width, "leaving hover keeps card width").toBe(
+        restingWidth,
+    );
 });

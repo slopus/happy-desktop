@@ -109,6 +109,8 @@ type Host = {
     /** Single-choice groups: the key picked in each group so far. */
     readonly picked: ReadonlyMap<string, string>;
     readonly pick: (group: string, elementKey: string) => void;
+    /** Lets a group's pick go when its action did not run, so the group can be answered. */
+    readonly unpick: (group: string, elementKey: string) => void;
     readonly settled: ReadonlySet<string>;
     readonly results: ReadonlyMap<string, HappyAgentGenUiActionResult>;
     readonly handbookPreview?: ReactNode;
@@ -123,9 +125,16 @@ const HostContext = createContext<Host>({
     viewerOpen: () => {},
     picked: new Map(),
     pick: () => {},
+    unpick: () => {},
     settled: new Set(),
     results: new Map(),
 });
+
+/**
+ * Whether the tappable row being drawn has run its action or is its group's
+ * pick: its chevron is then drawn as a check, the mark a button leads with.
+ */
+const PressMarkContext = createContext(false);
 
 /** Whether a box is inside a card, so a nested card drops its frame. */
 const InCardContext = createContext(false);
@@ -177,7 +186,9 @@ const DONE_MS = 1_600;
 /**
  * One activatable element's state: held while the host handles its action,
  * then done for a moment. In a single-choice group the first pick sticks, and
- * every other member of the group is disabled.
+ * every other member of the group is disabled. The pick is taken at the press,
+ * so no second member can be pressed while the host works, and is let go when
+ * the host refuses: an action that did not run never reads as the choice made.
  */
 function useActivation(
     elementKey: string,
@@ -209,6 +220,7 @@ function useActivation(
                 setTimeout(() => setPress("idle"), DONE_MS);
             },
             (error: unknown) => {
+                if (group !== undefined) host.unpick(group, elementKey);
                 if (action.type === "handbook_apply")
                     setRefusal(
                         error instanceof Error ? error.message : "The change couldn’t be applied.",
@@ -676,6 +688,8 @@ function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
         props.action,
         node.group,
     );
+    /* The same done mark a button has: for a moment after the action ran, and for good once chosen. */
+    const marked = press === "done" || chosen || result?.type === "success";
     return (
         <button
             aria-pressed={node.group === undefined ? undefined : chosen}
@@ -690,9 +704,11 @@ function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
             title={supported ? failure?.message : NOT_SUPPORTED}
             type="button"
         >
-            {node.children.map((child) => (
-                <Node key={child.key} node={child} />
-            ))}
+            <PressMarkContext value={marked}>
+                {node.children.map((child) => (
+                    <Node key={child.key} node={child} />
+                ))}
+            </PressMarkContext>
             {failure ? <span className="happy-visually-hidden">Failed</span> : null}
         </button>
     );
@@ -760,6 +776,7 @@ function SparkView(props: { node: GenUiSpark }) {
 function Node(props: { node: GenUiRenderNode }): ReactNode {
     const { node } = props;
     const host = useContext(HostContext);
+    const pressMarked = useContext(PressMarkContext);
     switch (node.type) {
         case "box":
             return <BoxView node={node} />;
@@ -775,18 +792,26 @@ function Node(props: { node: GenUiRenderNode }): ReactNode {
         }
         case "text":
             return <TextView node={node} />;
-        case "icon":
+        case "icon": {
+            /* A tappable row's chevron is its affordance, so it carries the row's done
+               mark in the same box: a check in the text's ink, where a button draws its own. */
+            const mark = pressMarked && node.role === "inline" && node.name === "chevron-right";
             return (
                 <span
                     className="gen-ui-icon"
                     data-happy-desktop-ui="gen-ui-icon"
+                    data-mark={mark ? "" : undefined}
                     data-role={node.role}
                     data-tone={node.tone}
-                    style={{ color: genUiInk(node.tone) }}
+                    style={{ color: genUiInk(mark ? "neutral" : node.tone) }}
                 >
-                    <GenUiIcon name={node.name} size={node.role === "leading" ? 16 : 14} />
+                    <GenUiIcon
+                        name={mark ? "check" : node.name}
+                        size={node.role === "leading" ? 16 : 14}
+                    />
                 </span>
             );
+        }
         case "image":
             return <Picture node={node} />;
         case "pill":
@@ -896,6 +921,14 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
             if (picked.has(group)) return;
             setPicked(new Map([...picked, [group, elementKey]]));
         },
+        unpick: (group, elementKey) =>
+            /* Called when the host answers, renders after the press that picked. */
+            setPicked((current) => {
+                if (current.get(group) !== elementKey) return current;
+                const next = new Map(current);
+                next.delete(group);
+                return next;
+            }),
         settled: props.settled ?? NONE_SETTLED,
         results: props.results ?? NO_RESULTS,
         ...(props.handbookPreview ? { handbookPreview: props.handbookPreview } : {}),

@@ -530,12 +530,12 @@ export function HappyAgentMemberDialog(props: HappyAgentMemberDialogProps) {
                             teams={props.teams}
                         />
                         {props.removable ? (
-                            <Box className="happy-agent-zones__danger">
-                                <span className="happy-agent-zones__text">
-                                    <span className="happy-agent-zones__field-label">
+                            <Box className="happy-agent-teams__danger">
+                                <span className="happy-agent-teams__text">
+                                    <span className="happy-agent-teams__field-label">
                                         Remove from server
                                     </span>
-                                    <span className="happy-agent-zones__note">
+                                    <span className="happy-agent-teams__note">
                                         They lose access until someone invites them again.
                                     </span>
                                 </span>

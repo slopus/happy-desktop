@@ -31,6 +31,14 @@ export type WelcomeScreenBackdrop =
 export interface WelcomeScreenWay extends WelcomeWay {
     readonly actionLabel: string;
     readonly actionDisabled?: boolean;
+    /** The action's work is under way, such as starting this computer's setup. */
+    readonly actionBusy?: boolean;
+    /**
+     * One line between the toggle and the action about this way, such as
+     * that it is already set up here. Its room is held on every way whenever
+     * any way has one, so choosing moves nothing.
+     */
+    readonly note?: string;
     onAction(): void;
 }
 
@@ -65,6 +73,12 @@ export interface WelcomeScreenProps {
         readonly ways: readonly WelcomeScreenWay[];
         /** Opens on another way than the first, for a fixture that shows it. */
         readonly initial?: string;
+        /**
+         * One line under the action about the work a way started, whichever
+         * way is chosen: how it is going, or why it failed. `null` holds its
+         * room with nothing in it, so the line arriving moves nothing.
+         */
+        readonly status?: { readonly text: string; readonly tone?: "problem" } | null;
     };
     /** The window's top-right corner, for the ⋯ menu of what is not the point of the screen. */
     readonly menu?: ReactNode;
@@ -101,6 +115,12 @@ export interface WelcomeScreenProps {
     readonly appearance: HappyAgentAppearanceChoice;
     /** Omit to leave out the corner switcher, on a screen inside the app. */
     onAppearanceChange?(appearance: HappyAgentAppearanceChoice): void;
+    /**
+     * Opened over the app rather than in place of it: the screen covers the
+     * whole window, and a close button in the top-right corner, after `menu`,
+     * and Esc, call this.
+     */
+    onClose?(): void;
 }
 
 /**
@@ -174,6 +194,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
         "onArtPress",
         "appearance",
         "onAppearanceChange",
+        "onClose",
     ]);
     // Which way the toggle is on: the screen's own, the press is what matters.
     const [chosen, chosenSet] = useState(
@@ -182,14 +203,35 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
     const way = local.ways
         ? (local.ways.ways.find((candidate) => candidate.id === chosen) ?? local.ways.ways[0])
         : undefined;
+    const noted = local.ways?.ways.some((candidate) => candidate.note !== undefined) === true;
+    const onClose = local.onClose;
     return (
         <div
             className={["happy-welcome-screen", local.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="welcome-screen"
             data-appearance={local.appearance}
             data-backdrop={local.backdrop?.kind}
+            data-sheet={onClose ? "" : undefined}
             data-testid={local["data-testid"]}
             style={local.style}
+            {...(onClose
+                ? {
+                      "aria-modal": true,
+                      role: "dialog",
+                      // Esc closes it wherever focus is, as the Cloud sheet does.
+                      ref: (element: HTMLDivElement | null) => {
+                          if (!element) return;
+                          const document = element.ownerDocument;
+                          const keyDown = (event: KeyboardEvent) => {
+                              if (event.key !== "Escape" || event.defaultPrevented) return;
+                              event.preventDefault();
+                              onClose();
+                          };
+                          document.addEventListener("keydown", keyDown);
+                          return () => document.removeEventListener("keydown", keyDown);
+                      },
+                  }
+                : {})}
         >
             {/* The window has no native title bar behind this screen, so the
                 screen itself has to provide somewhere to pick the window up.
@@ -236,17 +278,36 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                                     onChoose={chosenSet}
                                     ways={local.ways.ways}
                                 />
+                                {noted ? (
+                                    <p
+                                        className="happy-welcome-screen__way-note"
+                                        data-happy-desktop-ui="welcome-way-note"
+                                    >
+                                        {way.note}
+                                    </p>
+                                ) : null}
                                 <Button
                                     // eslint-disable-next-line jsx-a11y/no-autofocus -- a screen that asks one thing starts the keyboard there
                                     autoFocus={local.actionAutoFocus}
                                     className="happy-welcome-screen__action"
                                     data-way={way.id}
                                     disabled={way.actionDisabled}
+                                    loading={way.actionBusy}
                                     onClick={way.onAction}
                                     size="large"
                                 >
                                     {way.actionLabel}
                                 </Button>
+                                {local.ways.status === undefined ? null : (
+                                    <p
+                                        className="happy-welcome-screen__way-status"
+                                        data-happy-desktop-ui="welcome-way-status"
+                                        data-tone={local.ways.status?.tone}
+                                        role="status"
+                                    >
+                                        {local.ways.status?.text}
+                                    </p>
+                                )}
                             </div>
                         ) : null}
                         {local.onAction && !local.actions && !local.ways ? (
@@ -294,7 +355,21 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                 </div>
             </ScrollArea>
 
-            {local.menu ? <div className="happy-welcome-screen__menu">{local.menu}</div> : null}
+            {local.menu || onClose ? (
+                <div className="happy-welcome-screen__menu">
+                    {local.menu}
+                    {onClose ? (
+                        <Button
+                            aria-label="Close"
+                            className="happy-welcome-screen__close"
+                            icon="close"
+                            iconOnly
+                            onClick={onClose}
+                            variant="ghost"
+                        />
+                    ) : null}
+                </div>
+            ) : null}
 
             {/* Outside the scrollport as well as outside the flex flow: it is a
                 corner of the window rather than the last item of a column, and

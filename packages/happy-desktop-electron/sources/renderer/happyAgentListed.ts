@@ -24,13 +24,13 @@ import type {
  * sits under Archived instead, as quiet as a hidden bot.
  *
  * It is the one answer to "is this on screen" for everything that speaks for
- * the window as a whole: the connection rail's spinner and dot, the Dock's
- * count, and the completion chime. A conversation the sidebar does not list is
- * silent in all of them, in both directions; a hidden bot and its subtasks, a
- * task the reader never joined and its subtasks, or a session in a hidden
- * project can neither raise those signals nor clear them. Its own unread state
- * stays exactly as the host keeps it, so listing it again brings it back as it
- * was.
+ * the window as a whole: the connection rail's spinner, and through
+ * `happyAgentNotifyingConversations` its dot, the Dock's count, and the
+ * completion chime. A conversation the sidebar does not list is silent in all
+ * of them, in both directions; a hidden bot and its subtasks, a task the reader
+ * never joined and its subtasks, or a session in a hidden project can neither
+ * raise those signals nor clear them. Its own unread state stays exactly as
+ * the host keeps it, so listing it again brings it back as it was.
  *
  * A folded row's children still count, as a folded project's worktrees always
  * have: folding tidies the list, it does not take work out of the window.
@@ -81,21 +81,27 @@ export function happyAgentListedConversations(
 
 /**
  * The one notification eligibility path used by the Dock, rail, and completion
- * chime: what is listed, less a muted bot's whole tree, which the sidebar keeps
- * on screen but draws quiet.
+ * chime: the conversations that are listed, less a muted bot's whole tree,
+ * which the sidebar keeps on screen but draws quiet. The reader's own bots,
+ * the tasks they have joined, and their projects' sessions always speak for
+ * the window. A subtask, at any depth, speaks only while the reader has asked
+ * for subtask dots, so the count never includes a row that wears no dot.
  */
 export function happyAgentNotifyingConversations(
     entry: HappyAgentDirectoryEntry,
     visibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
     archived: HappyAgentArchivedAgentsSnapshot,
+    subtaskUnreadShown: boolean,
 ): readonly ConversationSummary[] {
     const quietBots = entry.bots.filter(
         (bot) => happyAgentBotAttention(attention, entry.id, bot.id) !== "normal",
     );
     const quiet = new Set([
         ...quietBots.map((bot) => bot.conversation.id),
-        ...happyAgentBotSubtasks(quietBots).map((task) => task.conversation.id),
+        ...happyAgentBotSubtasks(
+            subtaskUnreadShown ? quietBots : [...entry.bots, ...entry.tasks],
+        ).map((task) => task.conversation.id),
     ]);
     return happyAgentListedConversations(entry, visibility, attention, archived).filter(
         (conversation) => !quiet.has(conversation.id),
@@ -103,21 +109,26 @@ export function happyAgentNotifyingConversations(
 }
 
 /**
- * Whether one session belongs to this window's notification set right now. The
- * chime asks only about top-level sessions, since a delegated run never reports
- * a finish to it, so a listed subtask still finishes silently.
+ * Whether one session belongs to this window's notification set right now. A
+ * subtask is in it only while subtask dots are shown, so otherwise a listed
+ * subtask finishes silently whatever reports its finish.
  */
 export function happyAgentDirectoryNotifies(
     snapshot: HappyAgentDirectorySnapshot,
     visibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
     archived: HappyAgentArchivedAgentsSnapshot,
+    subtaskUnreadShown: boolean,
     happyAgentId: string,
     sessionId: string,
 ): boolean {
     const entry = snapshot.happyAgents.find((candidate) => candidate.id === happyAgentId);
     if (!entry) return false;
-    return happyAgentNotifyingConversations(entry, visibility, attention, archived).some(
-        (conversation) => conversation.id === sessionId,
-    );
+    return happyAgentNotifyingConversations(
+        entry,
+        visibility,
+        attention,
+        archived,
+        subtaskUnreadShown,
+    ).some((conversation) => conversation.id === sessionId);
 }

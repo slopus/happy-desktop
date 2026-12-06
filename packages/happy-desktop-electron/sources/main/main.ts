@@ -56,6 +56,7 @@ import {
     desktopTopologyIdValidate,
 } from "./runtimeValidation";
 import {
+    appVersionArgument,
     buildIdentityArgument,
     debugMetricsArgument,
     doNotTrackArgument,
@@ -82,6 +83,7 @@ import {
     type DesktopAppearanceMode,
     type DesktopCredentialImportItem,
     type DesktopComputeJoinState,
+    type DesktopConfig,
     desktopHappyCloudSignInProviderIs,
 } from "../shared/desktopContract";
 import { rendererUtilityOriginArgument } from "../shared/happyAgentRendererUtilityContract";
@@ -1314,6 +1316,7 @@ function localWindowCreate(bounds?: DesktopWindowBounds) {
             // the shell can then render its identity in the first frame.
             additionalArguments: [
                 `${liveWindowArgument}${liveWindowId}`,
+                `${appVersionArgument}${app.getVersion()}`,
                 ...(buildIdentity
                     ? [`${buildIdentityArgument}${JSON.stringify(buildIdentity)}`]
                     : []),
@@ -1902,6 +1905,14 @@ void app
         desktopConfigStore = await DesktopConfigStore.create(desktopConfigPath(), (message) =>
             desktopDebugError(message),
         );
+        // Nightly is the preview distribution: until the person chooses, it
+        // follows Desktop and Happy Agent previews, so first-run setup already
+        // downloads a preview agent. config.json is shared with the standard
+        // app, so the default is applied here and never written to disk.
+        const desktopConfigResolved = (config: DesktopConfig): DesktopConfig =>
+            desktopFlavor.kind === "local-web" && config.previewUpdatesEnabled === undefined
+                ? { ...config, previewUpdatesEnabled: true }
+                : config;
         // Apply the remembered source before the first window is created, so
         // its native background and Chromium guests start in the chosen theme.
         appearanceApply(desktopConfigStore.get().appearance);
@@ -1910,7 +1921,10 @@ void app
             appearanceApply(config.appearance);
             for (const window of BrowserWindow.getAllWindows())
                 if (!window.isDestroyed())
-                    window.webContents.send(desktopIpc.desktopConfigChanged, config);
+                    window.webContents.send(
+                        desktopIpc.desktopConfigChanged,
+                        desktopConfigResolved(config),
+                    );
         });
         app.once("will-quit", () => desktopConfigStore.close());
         const launchEnvironment = await localRuntimeProbe().then(
@@ -1929,7 +1943,10 @@ void app
             selectedBinary: () => daemonController.selectedBinary(),
         });
         daemonController = await DesktopDaemonController.create({
-            channel: desktopConfigStore.get().previewUpdatesEnabled === true ? "preview" : "stable",
+            channel:
+                desktopConfigResolved(desktopConfigStore.get()).previewUpdatesEnabled === true
+                    ? "preview"
+                    : "stable",
             environment: launchEnvironment,
             launchEnvironment: () => windowsSandbox.launchEnvironment(),
             managed: managedDaemon,
@@ -2039,7 +2056,7 @@ void app
                 window.webContents.send(desktopIpc.onboardingChanged, snapshot);
         });
         const updater = desktopUpdaterCreate({
-            preview: desktopConfigStore.get().previewUpdatesEnabled === true,
+            preview: desktopConfigResolved(desktopConfigStore.get()).previewUpdatesEnabled === true,
             flavor: desktopFlavor.kind,
             // Releases publish macOS and Windows update manifests; a packaged
             // Linux build has nothing to check against yet.
@@ -2050,7 +2067,8 @@ void app
             update: (snapshot) => runtime.updateSet(snapshot),
         });
         desktopUpdater = updater;
-        let previewUpdatesEnabled = desktopConfigStore.get().previewUpdatesEnabled === true;
+        let previewUpdatesEnabled =
+            desktopConfigResolved(desktopConfigStore.get()).previewUpdatesEnabled === true;
         runtime.subscribe((snapshot) => {
             daemonController.runtimeSet(snapshot);
             desktopDebugRuntimeLog(snapshot);
@@ -2083,15 +2101,19 @@ void app
         ipcMain.handle(desktopIpc.liveMicrophoneRevoke, (event) => {
             happyAgentRendererSession?.liveMicrophoneRevoke(event.sender, event.senderFrame);
         });
-        ipcMain.handle(desktopIpc.desktopConfigGet, () => desktopConfigStore.get());
+        ipcMain.handle(desktopIpc.desktopConfigGet, () =>
+            desktopConfigResolved(desktopConfigStore.get()),
+        );
+        // Merged against what the window was shown, so the Nightly default is
+        // never mistaken for a change and written to the shared file.
         ipcMain.handle(desktopIpc.desktopConfigWrite, (_event, config: unknown) =>
-            desktopConfigStore.write(config),
+            desktopConfigStore.update(desktopConfigResolved(desktopConfigStore.get()), config),
         );
         ipcMain.handle(desktopIpc.desktopConfigUpdate, (_event, previous: unknown, next: unknown) =>
             desktopConfigStore.update(previous, next),
         );
         desktopConfigStore.subscribe((config) => {
-            const enabled = config.previewUpdatesEnabled === true;
+            const enabled = desktopConfigResolved(config).previewUpdatesEnabled === true;
             if (previewUpdatesEnabled === enabled) return;
             previewUpdatesEnabled = enabled;
             updater.previewUpdate(enabled);

@@ -183,7 +183,6 @@ export interface HappyAgentSession {
     readonly featureAvailability: () =>
         | import("happy-desktop-state").FeatureAvailabilityStore
         | undefined;
-    readonly zones: () => import("happy-desktop-state").HappyAgentZonesStore | undefined;
     readonly cloudTeams: () => import("happy-desktop-state").HappyCloudTeamsStore | undefined;
     readonly pipelines: () => import("happy-desktop-state").PipelinesStore | undefined;
     readonly handbook: () => import("happy-desktop-state").HappyAgentHandbookStore | undefined;
@@ -199,6 +198,13 @@ export interface HappyAgentSession {
     ) => import("happy-desktop-state").PipelineNodeLogStore | undefined;
     /** Everyone on the team, which names the people and agents pipelines credit. */
     readonly team: () => import("happy-desktop-state").HappyAgentTeamRoster;
+    readonly messaging: HappyAgentWorkspaceClient["messaging"];
+    readonly messagingChannel: HappyAgentWorkspaceClient["messagingChannel"];
+    readonly messagingMedia?: (
+        channelId: string,
+        digest: string,
+        variant?: "preview" | "poster",
+    ) => string | undefined;
     readonly payments: () => import("happy-desktop-state").HappyAgentPaymentsStore | undefined;
     readonly onboardingSettings: () =>
         | import("happy-desktop-state").HappyAgentOnboardingSettingsStore
@@ -507,19 +513,21 @@ export function happyAgentConnectionOpen(input: {
             token: "happy-local-capability",
         });
     const mutationListeners = new Set<(rejection: MutationRejectedDelta) => void>();
+    // The Electron window has the desktop bridge; any other renderer is a browser tab.
+    const deviceKind = window.happyDesktop === undefined ? "web" : "desktop";
     const agentConnection: HappyAgentConnection = connectHappyAgent({
         client: directClient,
         endpoint: input.happyAgentHttpUrl,
         token: "happy-local-capability",
         memberProfileRequired: input.memberProfileRequired,
+        happyCloud: input.happyCloud === true,
         // Read ahead the sessions most likely opened next, so a first open, of a remote's
         // session above all, shows its transcript instead of a loading line.
         preloadedSessions: PRELOADED_SESSIONS,
-        // The Electron window has the desktop bridge; any other renderer is a browser tab.
         environment: () =>
             userEnvironmentReportRead({
                 deviceId: desktopDeviceId(),
-                deviceKind: window.happyDesktop === undefined ? "web" : "desktop",
+                deviceKind,
                 languages: navigator.languages,
                 now: new Date(),
             }),
@@ -686,6 +694,14 @@ export function happyAgentConnectionOpen(input: {
             ? {
                   cloudRequest,
                   cloudProviders: happyAgentCloudProvidersApiCreate(cloudRequest),
+                  messagingFileSave: (data, name) => {
+                      const url = URL.createObjectURL(data);
+                      const link = document.createElement("a");
+                      link.href = url;
+                      link.download = name;
+                      link.click();
+                      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+                  },
               }
             : {}),
         ...(input.cloudServer
@@ -737,6 +753,7 @@ export function happyAgentConnectionOpen(input: {
         terminalDriverCreate,
         terminalColorScheme: input.terminalColorScheme,
         ...(input.viewersActivity ? { viewersActivity: input.viewersActivity } : {}),
+        viewersDeviceKind: deviceKind,
         // Chromium's own viewer shows a PDF inline when this window has one;
         // anything else is offered as a download.
         artifactDocumentInline: (mimeType) =>
@@ -881,7 +898,6 @@ export function happyAgentConnectionOpen(input: {
                     compute: () => client.compute(),
                     computerMonitor: (computerId) => client.computerMonitor(computerId),
                     featureAvailability: () => client.featureAvailability(),
-                    zones: () => client.zones(),
                     cloudTeams: () => client.cloudTeams(),
                     pipelines: () => client.pipelines(),
                     handbook: () => client.handbook(),
@@ -896,6 +912,20 @@ export function happyAgentConnectionOpen(input: {
                     genUiActionResults: () => client.genUiActionResults(),
                     dailyUsage: () => client.dailyUsage(),
                     members: membersOf,
+                    messaging: () => client.messaging(),
+                    messagingChannel: (channelId) => client.messagingChannel(channelId),
+                    ...(cloudRequest && new URL(directClient.endpoint).hostname === "happy-agent"
+                        ? {
+                              // The registered renderer proxy authenticates each native media
+                              // request and forwards Range. These addresses contain no credential.
+                              messagingMedia: (
+                                  channelId: string,
+                                  digest: string,
+                                  variant?: "preview" | "poster",
+                              ) =>
+                                  `${directClient.endpoint.replace(/\/$/u, "")}/v0/messaging/channels/${encodeURIComponent(channelId)}/files/${encodeURIComponent(digest)}${variant ? `?variant=${variant}` : ""}`,
+                          }
+                        : {}),
                     userProfile: (userId) => client.userProfile(userId),
                     checkouts: (agentId) => client.checkouts(agentId),
                     taskCheckouts: (agentIds) => client.taskCheckouts(agentIds),
@@ -920,6 +950,9 @@ export function happyAgentConnectionOpen(input: {
                 // failure card's switch name the right account on the first frame.
                 const providerUsage = session.providerUsage;
                 if (providerUsage) accountKeepWarm.push(providerUsage.subscribe(() => undefined));
+                // Whether the person is at this window is said from here on, so
+                // Happy Cloud knows it on Home and Settings too, with no chat open.
+                session.viewers.presenceFollow();
                 debugEntry({
                     level: "info",
                     message: "Happy Agent product stores materialized",

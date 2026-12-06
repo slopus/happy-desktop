@@ -151,8 +151,14 @@ export type CloudConnectView = (
            * An account on no server reserves its first server's handle and
            * joins the waitlist instead: "Reserve server handle", without the
            * picture or the setup's bar. `email` is where its turn is told.
+           * `accountSwitch` marks a reservation standing in for the account's
+           * servers: it offers "Use another account", which is `onBack`.
            */
-          readonly waitlist?: { readonly email?: string; readonly joined?: true };
+          readonly waitlist?: {
+              readonly email?: string;
+              readonly joined?: true;
+              readonly accountSwitch?: true;
+          };
       }
     /** Signing in to the chosen server; once in, the screen is gone. */
     | { readonly kind: "connecting"; readonly server: CloudConnectServer }
@@ -181,6 +187,11 @@ export interface CloudConnectScreenProps {
      * lists them; the create step is the one with the ID `server`.
      */
     readonly createSteps?: readonly CloudOnboardingStep[];
+    /**
+     * Setting Happy up on this computer, which a joined reservation offers
+     * meanwhile. Absent while there is already something to work in.
+     */
+    readonly local?: { onOpen(): void };
     /** Opens a link from "Ask a question" in the browser. */
     onExternalOpen?(url: string): void;
     /** The close button, Esc, and Cancel: back to the app. */
@@ -867,11 +878,25 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     <CloudWaitlist
                                         appearance={props.appearance}
                                         availability={view.availability}
-                                        back={{
-                                            label: "Back",
-                                            onSelect: view.back ? props.onBack : dismiss,
-                                            ...(view.busy ? { disabled: true } : {}),
-                                        }}
+                                        // Back leaves the account for the welcome's ways
+                                        // to sign in. Reserved, there is nothing to go
+                                        // back to: over the app the close button leaves,
+                                        // and in a page's place Back returns to it.
+                                        {...(!view.waitlist.joined
+                                            ? {
+                                                  back: {
+                                                      label: "Back",
+                                                      onSelect: props.onBack,
+                                                      ...(view.busy ? { disabled: true } : {}),
+                                                  },
+                                              }
+                                            : view.start
+                                              ? { back: { label: "Back", onSelect: dismiss } }
+                                              : {})}
+                                        {...(view.waitlist.joined && view.waitlist.accountSwitch
+                                            ? { onAccountSwitch: props.onBack }
+                                            : {})}
+                                        {...(props.local ? { local: props.local } : {})}
                                         className={frame.className}
                                         data-testid={frame["data-testid"]}
                                         {...(view.waitlist.email

@@ -65,8 +65,26 @@ import { happyAgentSyncRead } from "./happyAgentSyncRead.js";
 import { gitSnapshotStateUpdate, type GitSnapshotState } from "./gitSnapshotState.js";
 import { CHECKING_SERVER_COMPATIBILITY, serverCompatibility } from "./compatibility.js";
 import { MessageRefusedError, projectRegistrationError } from "./errors.js";
+import { taskPinsEnvelopeRead } from "./taskPins.js";
+import {
+    happyCloudRequestCreate,
+    HappyCloudRequestRefusal,
+} from "../happyAgent/happyAgentProviderCredentials.js";
+import { UserError } from "../types.js";
+import {
+    agentOwnerNamed,
+    agentRootId,
+    botOwnerNamed,
+    desktopBootstrapCloud,
+    eventCloud,
+    taskOwnerNamed,
+} from "./workspaceless.js";
 import type { UserEnvironmentReport } from "./userEnvironment.js";
-import { deepEqual, happyAgentPermissionModeRead } from "../happyAgent/happyAgentSupport.js";
+import {
+    deepEqual,
+    happyAgentPermissionModeRead,
+    happyAgentUserError,
+} from "../happyAgent/happyAgentSupport.js";
 import { happyAgentDraftAppended } from "../happyAgent/happyAgentChatDraftAppend.js";
 import type { HappyAgentDebugLogInput } from "../happyAgent/happyAgentDebugLogStore.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
@@ -98,6 +116,7 @@ import {
     type SessionProjectionInput,
     type TranscriptInvalidMessage,
     type TranscriptMessage,
+    computeProject,
 } from "./projection.js";
 import { messageAdmission, messageProblem } from "./messageValidate.js";
 import { happyAgentProfileRead } from "../happyAgent/happyAgentProfileContract.js";
@@ -122,6 +141,9 @@ import type {
     ServerCompatibility,
     TaskOwner,
     TaskGroup,
+    TaskPinGroupUpdate,
+    TaskPinPlace,
+    TaskPins,
 } from "./types.js";
 import { sidebarReadAheadOrder, type SidebarReadAheadRows } from "./types.js";
 import type { HappyAgentGenUiConversationActions } from "../happyAgent/happyAgentGenUiActionResult.js";
@@ -157,6 +179,9 @@ const UPDATE_SLICE_MS = 8;
 /** How long a timestamp-only agent version may wait before it is announced. */
 const QUIET_AGENT_PUBLISH_MS = 1_000;
 
+/** Why a Happy Cloud server refuses project and workspace actions it has no routes for. */
+const HAPPY_CLOUD_NO_PROJECTS = "Happy Cloud has no projects or workspaces.";
+
 /**
  * The desktop bootstrap as a current daemon serves it: beside the owners and their active
  * agents, the most recently archived agents of those owners, newest first, as full agent
@@ -185,6 +210,8 @@ const FEED_READ_AHEAD_LIMIT = 1_000;
 const MUTATION_RESPONSE_TIMEOUT_MS = 60_000;
 const SEND_ATTEMPTS = 3;
 const INITIAL_SEND_RETRY_MS = 250;
+/** How many times one pin change is sent before its failure is final. */
+const TASK_PIN_ATTEMPTS = 4;
 /**
  * Draft text is optimistic, so it is projected immediately while persistence
  * waits for a short pause in typing. Emptying a draft is persisted immediately,
@@ -384,6 +411,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const now = options.now ?? Date.now;
     const reportDebug = (entry: HappyAgentDebugLogInput): void => options.onDebugEntry?.(entry);
     const nextId = cuid2Create(now);
+    const happyCloud = options.happyCloud === true;
     const sessions = new Map<string, SessionEntry>();
     const userSessions = new Map<string, Set<SessionEntry>>();
     let userProfilesRevision = 0;
@@ -697,6 +725,19 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         tasks: [],
         workspaces: [],
     }));
+    /**
+     * The caller's pin groups, or null while the server has stated none (one
+     * without pins never does). Only a state with a higher revision replaces
+     * it, from a bootstrap, a mutation answer, or a read, so an answer
+     * and its own event arriving in either order settle on the newer one.
+     */
+    let taskPins: TaskPins | null = null;
+    /** Adopts `next` when it is newer than what is held; says whether it was. */
+    const taskPinsAdopt = (next: TaskPins): boolean => {
+        if (taskPins !== null && next.revision <= taskPins.revision) return false;
+        taskPins = next;
+        return true;
+    };
     /*
      * Which projects the next groups publish has to project again. Agent versions,
      * drafts, modes and Git scans name the projects they reach. Anything else that
@@ -1167,7 +1208,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const { botGroups, groups, taskGroups } = groupsStore.getState();
         for (const subscriber of groupSubscribers) {
             if (subscriber.closed) continue;
-            subscriber.onChange(groups, state, botGroups, taskGroups, changes);
+            subscriber.onChange(groups, state, botGroups, taskGroups, changes, taskPins);
             for (const delta of deltas) subscriber.onDelta?.(delta);
         }
     };
@@ -1441,6 +1482,31 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         return at === undefined ? undefined : index.catalog.tasks[at];
     };
 
+    /**
+     * On Happy Cloud, `agent` named by the bot or task that owns its root agent, or by that root
+     * agent while no owner is held; the owner's arrival names its whole tree again.
+     */
+    const agentOwned = (agent: Agent): Agent => {
+        if (!happyCloud) return agent;
+        const root = agentRootId(agent);
+        const index = agentIndexCurrent();
+        const rank = index.found.get(root)?.rank;
+        const { bots, tasks } = index.catalog;
+        const owner =
+            rank === undefined
+                ? undefined
+                : rank < bots.length
+                  ? bots[rank]
+                  : rank < bots.length + tasks.length
+                    ? tasks[rank - bots.length]
+                    : undefined;
+        return agentOwnerNamed(agent, owner?.agent.id === root ? owner.id : root);
+    };
+    /** On Happy Cloud, the bot and its tree named by its own ID. */
+    const botOwned = (bot: Bot): Bot => (happyCloud ? botOwnerNamed(bot) : bot);
+    /** On Happy Cloud, the task and its tree named by its own ID. */
+    const taskOwned = (task: Task): Task => (happyCloud ? taskOwnerNamed(task) : task);
+
     const agentOf = (agentId: string): Agent | undefined => {
         const held = agentIndexCurrent().found.get(agentId);
         if (held !== undefined) return held.agent;
@@ -1462,7 +1528,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         current.version.localeCompare(updated.version) <= 0;
 
     const replaceAgent = (agent: Agent): void => {
-        announceAgent(storeAgent(agent));
+        announceAgent(storeAgent(agentOwned(agent)));
         publishGroups();
     };
 
@@ -2514,11 +2580,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             source: "sync",
         });
         const running = (async (): Promise<void> => {
-            const bootstrap: DesktopBootstrapCurrent =
+            const received: DesktopBootstrapCurrent =
                 read ??
                 (await client.getDesktopBootstrap({
                     signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
                 }));
+            const bootstrap = happyCloud ? desktopBootstrapCloud(received) : received;
             if (rootController.signal.aborted) return;
             // A current daemon's bootstrap is its health as well, and the freshest one.
             if (bootstrap.health !== undefined) sync.writer.healthReceived(bootstrap.health);
@@ -2558,6 +2625,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 workspaces: owners.workspaces,
             });
             taskOwnersEnsure(bootstrap.tasks ?? []);
+            // A server without pins never states them; this connection keeps
+            // the newest full state from bootstrap, mutation replies or SSE.
+            if (happyCloud) {
+                const pins = taskPinsEnvelopeRead(received);
+                if (pins !== undefined) taskPinsAdopt(pins);
+            }
             const gitWorkspaceIds = new Set(
                 activeGitWorkspaceIds(bootstrap.projects, bootstrap.workspaces),
             );
@@ -2699,6 +2772,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      * comparisons settle almost every agent update; the lookup runs only for one that may count.
      */
     const gitWatchReach = (agent: Agent): void => {
+        if (happyCloud) return;
         if (agent.updatedAt <= gitWatched.floor || gitWatched.named.has(agent.workspaceId)) return;
         const workspace = workspaceOf(agent.workspaceId);
         // Judged by what the selection itself ranks on, so a renewal always takes the workspace in.
@@ -2723,6 +2797,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      * `git.updated`, a workspace gone) is not set back by it.
      */
     const gitWatchStart = (workspaceIds: readonly string[]): void => {
+        // Happy Cloud keeps no git watch: it has no workspaces to scan.
+        if (happyCloud) return;
         const generation = ++gitWatchGeneration;
         const sent = new Map(gitStates);
         background(
@@ -2767,7 +2843,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     };
 
     const renewGitWatch = async (): Promise<void> => {
-        if (config === undefined) return;
+        if (config === undefined || happyCloud) return;
         const watched = groupsStore.getState();
         const workspaceIds = gitWatchSelectNow(watched.projects, watched.workspaces);
         const watchedGit = await optional(() =>
@@ -2894,7 +2970,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     };
 
     /** Reads one project whole, adopting it unless a newer version landed meanwhile. */
-    const projectRefetch = (projectId: string): void =>
+    const projectRefetch = (projectId: string): void => {
+        // Happy Cloud has no projects to read.
+        if (happyCloud) return;
         refetchCoalesced(`project:${projectId}`, () =>
             client.getProject(projectId, { signal: rootController.signal }).then(({ project }) => {
                 const latest = groupsStore
@@ -2911,9 +2989,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 publishGroups();
             }),
         );
+    };
 
     /** Reads one workspace whole, adopting it unless a newer version landed meanwhile. */
-    const workspaceRefetch = (workspaceId: string): void =>
+    const workspaceRefetch = (workspaceId: string): void => {
+        // Happy Cloud has no workspaces to read.
+        if (happyCloud) return;
         refetchCoalesced(`workspace:${workspaceId}`, () =>
             client
                 .getWorkspace(workspaceId, { signal: rootController.signal })
@@ -2933,6 +3014,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     gitWatchReadyRenew(latest, workspace);
                 }),
         );
+    };
 
     /** A checkout that has just been made is watched now, not at the next renewal. */
     const gitWatchReadyRenew = (before: Workspace | undefined, after: Workspace): void => {
@@ -2973,13 +3055,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     };
 
     /** Adopts a task route's answer: the task, and the caller's place in it or none. */
-    const taskResponseAdopt = ({
-        task,
-        membership,
-    }: {
+    const taskResponseAdopt = (response: {
         readonly task: Task;
         readonly membership: TaskMembership | null;
     }): void => {
+        const task = taskOwned(response.task);
+        const { membership } = response;
         const latest = taskOf(task.id);
         const adoptTask =
             latest === undefined ||
@@ -3051,13 +3132,19 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 
     /** Applies one event; what it changes is published with the rest of its burst. */
     const applyEventNow = (event: HappyAgentEvent): void =>
-        publishDefer(() => applyEventPayload(event));
+        publishDefer(() => applyEventPayload(happyCloud ? eventCloud(event, agentOwned) : event));
 
     const applyEventPayload = (event: HappyAgentEvent): void => {
         // Happy Cloud's repository events are not in the protocol package's union.
         const cloudEvent = event as unknown as { readonly type: string; readonly payload: unknown };
         if (cloudEvent.type === "repository.updated") {
             repositoryUpdated(cloudEvent.payload);
+            return;
+        }
+        // An event announces a revision; the authenticated snapshot confirms it.
+        if (happyCloud && cloudEvent.type === "task_pins.updated") {
+            const pins = taskPinsEnvelopeRead(cloudEvent.payload);
+            if (pins !== undefined) taskPinsRefresh(pins.revision);
             return;
         }
         const eventAgentId = agentIdOfEvent(event);
@@ -3154,7 +3241,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     refetchCoalesced(`bot:${botId}`, () =>
                         client.getBot(botId, { signal: rootController.signal }).then(({ bot }) => {
                             groupsStore.setState((state) => ({
-                                bots: replaceResource(state.bots, bot),
+                                bots: replaceResource(state.bots, botOwned(bot)),
                             }));
                             publishGroups();
                         }),
@@ -3166,7 +3253,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     version: event.payload.version,
                 };
                 if (!ownerUpdate("bot", bot.id, () => bot))
-                    groupsStore.setState((state) => ({ bots: replaceResource(state.bots, bot) }));
+                    groupsStore.setState((state) => ({
+                        bots: replaceResource(state.bots, botOwned(bot)),
+                    }));
                 publishGroups();
                 return;
             }
@@ -5070,6 +5159,134 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     };
 
     /**
+     * Happy Cloud's own routes with this connection's bearer, for the pin
+     * routes the protocol package has no methods for. Absent elsewhere.
+     */
+    const cloudRequest = happyCloud
+        ? happyCloudRequestCreate({
+              endpoint,
+              token: options.token,
+              ...(options.fetch ? { fetch: options.fetch } : {}),
+          })
+        : undefined;
+
+    let taskPinsWantedRevision = 0;
+    let taskPinsReading = false;
+    const taskPinsRefresh = (revision: number): void => {
+        const request = cloudRequest;
+        if (request === undefined || taskPins === null || revision <= taskPins.revision) return;
+        taskPinsWantedRevision = Math.max(taskPinsWantedRevision, revision);
+        if (taskPinsReading) return;
+        taskPinsReading = true;
+        void (async () => {
+            try {
+                while (!closed && (taskPins?.revision ?? 0) < taskPinsWantedRevision) {
+                    const wanted = taskPinsWantedRevision;
+                    const pins = taskPinsEnvelopeRead(
+                        await request(
+                            "GET",
+                            "v0/task-pins",
+                            undefined,
+                            undefined,
+                            deadlineSignal(),
+                        ),
+                    );
+                    if (closed) return;
+                    if (pins === undefined || pins.revision < wanted)
+                        throw new Error("The pinned tasks snapshot was incomplete.");
+                    if (taskPinsAdopt(pins)) publishGroups();
+                }
+            } catch (error) {
+                if (closed || (taskPins?.revision ?? 0) >= taskPinsWantedRevision) return;
+                reportBackgroundError(error);
+                // The desktop bootstrap includes both pins and memberships,
+                // so the existing feed recovery also recovers Recent's order.
+                daemonVerify = true;
+                retryUpdates();
+            } finally {
+                taskPinsReading = false;
+            }
+        })();
+    };
+
+    /**
+     * Sends one pin change and adopts the whole state it answers with,
+     * resolving with that state's revision once it is published. Every
+     * attempt sends the same body under the same mutation ID, so an attempt
+     * whose answer was lost is not applied twice: each change names its place
+     * absolutely and a new group carries the ID made for it here. Changes go
+     * one after another, in the order they were asked for, so a group made by
+     * one exists before the next names it. A refusal rejects with the
+     * server's words; the caller states it, so nothing reports it again here.
+     */
+    const taskPinsChange = (
+        action: MutationAction,
+        method: "POST" | "PATCH" | "PUT" | "DELETE",
+        path: string,
+        body: Readonly<Record<string, unknown>> | Blob,
+    ): Promise<number> => {
+        const mutationId = nextId();
+        const sent = body instanceof Blob ? body : { ...body, mutationId };
+        return new Promise<number>((resolve, reject) => {
+            mutation(
+                action,
+                mutationId,
+                async () => {
+                    if (cloudRequest === undefined)
+                        throw new UserError("This server keeps no pinned tasks.", "unsupported");
+                    let retryMs = INITIAL_SEND_RETRY_MS;
+                    for (let attempt = 1; ; attempt += 1) {
+                        try {
+                            const answer = await cloudRequest(
+                                method,
+                                path,
+                                sent,
+                                undefined,
+                                deadlineSignal(),
+                            );
+                            const pins = taskPinsEnvelopeRead(answer);
+                            if (pins === undefined)
+                                throw new UserError("The server did not confirm the pin change.");
+                            return pins;
+                        } catch (error) {
+                            // An upload whose bytes were collected before they
+                            // were recorded is asked to be sent again.
+                            const retryable =
+                                !(error instanceof HappyCloudRequestRefusal) ||
+                                error.status === 408 ||
+                                error.status === 429 ||
+                                error.status >= 500 ||
+                                (body instanceof Blob && error.status === 409);
+                            if (
+                                rootController.signal.aborted ||
+                                !retryable ||
+                                attempt >= TASK_PIN_ATTEMPTS
+                            )
+                                throw error;
+                            await wait(retryMs, rootController.signal);
+                            retryMs = Math.min(retryMs * 2, MAXIMUM_RECONNECT_MS);
+                        }
+                    }
+                },
+                (pins) => {
+                    if (taskPinsAdopt(pins)) publishGroups();
+                    resolve(pins.revision);
+                },
+                (error) => {
+                    reject(happyAgentUserError(error));
+                    return false;
+                },
+                undefined,
+                "task-pins",
+            );
+        });
+    };
+    const taskPinPath = (taskId: string, verb: "pin" | "unpin"): string =>
+        `v0/tasks/${encodeURIComponent(taskId)}/${verb}`;
+    const taskPinGroupPath = (groupId: string): string =>
+        `v0/task-pin-groups/${encodeURIComponent(groupId)}`;
+
+    /**
      * Archives or unarchives a task for everyone, guarded by the version this
      * connection holds. The host refuses a caller it does not let archive the
      * task, and a version someone else has already moved past; both refusals
@@ -5419,6 +5636,17 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     background(runGitWatchRenewal());
 
     return {
+        happyCloud,
+        conversationIdOf: (agent) => agentOwned(agent).workspaceId,
+        conversationAt(groupId) {
+            const agent = (botOf(groupId) ?? taskOf(groupId))?.agent;
+            if (agent === undefined) return undefined;
+            const compute = agent.compute === undefined ? undefined : computeProject(agent.compute);
+            return {
+                agentId: agent.id,
+                computerId: compute?.kind === "computer" ? compute.computerId : null,
+            };
+        },
         compatibility: () => compatibility,
         teammates: () =>
             teammates.flatMap((teammate) =>
@@ -5448,6 +5676,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 groupState(),
                 groupsStore.getState().botGroups,
                 groupsStore.getState().taskGroups,
+                undefined,
+                taskPins,
             );
             return {
                 projects: () => {
@@ -5572,6 +5802,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         },
         projects: {
             async add(path, addOptions = {}) {
+                if (happyCloud) throw new UserError(HAPPY_CLOUD_NO_PROJECTS);
                 try {
                     const response = await client.registerProject(
                         {
@@ -5633,14 +5864,16 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     "create_project",
                     projectId,
                     () =>
-                        client.cloneProject(
-                            {
-                                name: input.name,
-                                projectId,
-                                source: input.source,
-                            },
-                            { signal: rootController.signal },
-                        ),
+                        happyCloud
+                            ? Promise.reject(new UserError(HAPPY_CLOUD_NO_PROJECTS))
+                            : client.cloneProject(
+                                  {
+                                      name: input.name,
+                                      projectId,
+                                      source: input.source,
+                                  },
+                                  { signal: rootController.signal },
+                              ),
                     ({ project }) =>
                         adoptProject(project, [{ type: "project_added", projectId: project.id }]),
                 );
@@ -5648,6 +5881,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         },
         createWorkspace(input) {
             const workspaceId = nextId();
+            if (happyCloud)
+                return mutation("create_workspace", workspaceId, () =>
+                    Promise.reject(new UserError(HAPPY_CLOUD_NO_PROJECTS)),
+                );
             const project = groupsStore
                 .getState()
                 .projects.find((candidate) => candidate.id === input.projectId);
@@ -6597,10 +6834,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             // mutation key, so a request repeated after a dropped answer
             // settles on the bot that was already made rather than a second.
             const botId = nextId();
-            const workspaceId = nextId();
+            // Happy Cloud has no workspace: its bot is named by its own ID.
+            const workspaceId = happyCloud ? botId : nextId();
             const agentId = nextId();
             const bot = (async () => {
-                const { bot } = await client.createBot(
+                const { bot: created } = await client.createBot(
                     {
                         agentId,
                         id: botId,
@@ -6609,10 +6847,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         // absent name as "name it from the first message", and
                         // an empty string as a name it must refuse.
                         ...(name === undefined ? {} : { name }),
-                        workspaceId,
+                        ...(happyCloud ? {} : { workspaceId }),
                     },
                     { signal: rootController.signal },
                 );
+                const bot = botOwned(created);
                 groupsStore.setState((state) => ({ bots: replaceResource(state.bots, bot) }));
                 // The same delta `bot.created` publishes. The event will arrive
                 // too and land on the identical record; announcing it here is
@@ -6651,7 +6890,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     ),
                 ({ bot: updated }) => {
                     groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, updated),
+                        bots: replaceResource(state.bots, botOwned(updated)),
                     }));
                     publishGroups();
                 },
@@ -6691,7 +6930,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     }
                 },
                 ({ bot }) => {
-                    groupsStore.setState((state) => ({ bots: replaceResource(state.bots, bot) }));
+                    groupsStore.setState((state) => ({
+                        bots: replaceResource(state.bots, botOwned(bot)),
+                    }));
                     adoptAgent(bot.agent);
                     publishGroups();
                 },
@@ -6725,7 +6966,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     }),
                 ({ bot: updated }) => {
                     groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, updated),
+                        bots: replaceResource(state.bots, botOwned(updated)),
                     }));
                     publishGroups();
                 },
@@ -6762,7 +7003,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     ),
                 ({ bot: updated }) => {
                     groupsStore.setState((state) => ({
-                        bots: replaceResource(state.bots, updated),
+                        bots: replaceResource(state.bots, botOwned(updated)),
                     }));
                     publishGroups();
                 },
@@ -6826,12 +7067,68 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         unarchiveTask(taskId) {
             return taskArchivalSet(taskId, false);
         },
+        taskPin(taskId, place) {
+            return taskPinsChange(
+                "pin_task",
+                "POST",
+                taskPinPath(taskId, "pin"),
+                "groupId" in place
+                    ? { groupId: place.groupId, afterTaskId: place.afterTaskId }
+                    : {
+                          newGroup: {
+                              id: place.newGroup.id,
+                              name: place.newGroup.name,
+                              icon:
+                                  place.newGroup.glyph === null
+                                      ? null
+                                      : { kind: "glyph", name: place.newGroup.glyph },
+                              afterGroupId: place.newGroup.afterGroupId,
+                          },
+                          afterTaskId: null,
+                      },
+            );
+        },
+        taskUnpin(taskId) {
+            return taskPinsChange("unpin_task", "POST", taskPinPath(taskId, "unpin"), {});
+        },
+        taskPinGroupUpdate(groupId, update) {
+            return taskPinsChange("update_pin_group", "PATCH", taskPinGroupPath(groupId), {
+                ...(update.name === undefined ? {} : { name: update.name }),
+                ...(update.glyph === undefined
+                    ? {}
+                    : {
+                          icon:
+                              update.glyph === null ? null : { kind: "glyph", name: update.glyph },
+                      }),
+                ...(update.collapsed === undefined ? {} : { collapsed: update.collapsed }),
+            });
+        },
+        taskPinGroupImageSet(groupId, image) {
+            return taskPinsChange(
+                "set_pin_group_image",
+                "PUT",
+                `${taskPinGroupPath(groupId)}/image`,
+                image,
+            );
+        },
+        taskPinGroupReorder(groupId, afterGroupId) {
+            return taskPinsChange(
+                "reorder_pin_group",
+                "POST",
+                `${taskPinGroupPath(groupId)}/reorder`,
+                { afterGroupId },
+            );
+        },
+        taskPinGroupDelete(groupId) {
+            return taskPinsChange("delete_pin_group", "DELETE", taskPinGroupPath(groupId), {});
+        },
         createTask(name, mode) {
             // As with a bot, all three identities are named here, and the task
             // id doubles as the mutation key so a request repeated after a
             // dropped answer settles on the task already made.
             const taskId = nextId();
-            const workspaceId = nextId();
+            // Happy Cloud has no workspace: its task is named by its own ID.
+            const workspaceId = happyCloud ? taskId : nextId();
             const agentId = nextId();
             const createdAt = now();
             // Publish all three identities before requesting creation.
@@ -6909,7 +7206,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         // Left out rather than sent blank: an absent name is
                         // what asks the host to name it from the first message.
                         ...(name === undefined ? {} : { name }),
-                        workspaceId,
+                        ...(happyCloud ? {} : { workspaceId }),
                     },
                     { signal: rootController.signal },
                 )
@@ -6957,7 +7254,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     adoptAgent(response.task.agent);
                     const entry = sessions.get(agentId);
                     if (entry !== undefined) background(requestSessionLoad(entry));
-                    return response.task;
+                    return taskOwned(response.task);
                 });
             // Both task actions and agent writes depend on successful creation.
             const created = task.then(() => undefined);
@@ -7209,7 +7506,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     );
                 },
                 ({ bot }) => {
-                    groupsStore.setState((state) => ({ bots: replaceResource(state.bots, bot) }));
+                    groupsStore.setState((state) => ({
+                        bots: replaceResource(state.bots, botOwned(bot)),
+                    }));
                     adoptAgent(bot.agent);
                     publishGroups();
                 },

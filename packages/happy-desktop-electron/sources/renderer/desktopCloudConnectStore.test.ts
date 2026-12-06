@@ -24,7 +24,7 @@ function cloudCreate(passwordSignIn: DesktopHappyCloud["passwordSignIn"]) {
         serverConnect: vi.fn(),
         imageRead: vi.fn(async () => undefined),
         serverRemove: vi.fn(),
-        accountSignOut: vi.fn(),
+        accountSignOut: vi.fn(async () => undefined),
         passwordSignIn: vi.fn(async (login: string, password: string) => {
             const answer = await passwordSignIn(login, password);
             if (answer.ok) account.signedIn = true;
@@ -327,10 +327,11 @@ it("lands a signed-in account from the start page on creating its first server",
     });
     store.welcomeConnectOpen();
     await vi.waitFor(() => expect(store.get()).toEqual({ ...FIRST_SERVER, start: true }));
-    // No empty list behind it: Back leaves the screen, still signed in.
+    // No empty list behind it: Back signs the account out onto the welcome,
+    // so the next opening starts clean instead of on the reservation.
     store.back();
-    expect(store.get()).toBeUndefined();
-    expect(cloud.accountSignOut).not.toHaveBeenCalled();
+    expect(store.get()).toEqual({ kind: "welcome", start: true });
+    expect(cloud.accountSignOut).toHaveBeenCalled();
 });
 
 it("lists an account's servers, and create goes back to them", async () => {

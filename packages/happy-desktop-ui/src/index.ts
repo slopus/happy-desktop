@@ -337,6 +337,10 @@ export {
     type OcticonName,
     type OcticonProps,
     octiconNames,
+    type VectorGlyph,
+    VectorGlyphIcon,
+    type VectorGlyphIconProps,
+    vectorGlyphOf,
 } from "./vectorIcons/VectorIcon";
 export {
     DayDivider,
@@ -352,6 +356,8 @@ export {
     type MessageSegment,
     SystemNotice,
     type SystemNoticeSegment,
+    UNREAD_DIVIDER_HEIGHT,
+    UnreadDivider,
 } from "./Message";
 export {
     messageListRowHeightCheckInstall,
@@ -536,6 +542,12 @@ export {
     type HappyAgentTaskBrowseDialogProps,
     type HappyAgentTaskBrowseEntry,
 } from "./HappyAgentTaskBrowseDialog";
+export {
+    TASK_PIN_GROUP_GLYPHS,
+    TaskPinGroupDialog,
+    type TaskPinGroupDialogMark,
+    type TaskPinGroupDialogProps,
+} from "./TaskPinGroupDialog";
 export {
     HappyAgentActivityPanel,
     type HappyAgentActivityCompute,
@@ -1094,9 +1106,22 @@ export {
     type HappyAgentTodoSurfacePageProps,
 } from "./pages/surfaces/HappyAgentTodoSurfacePage";
 export {
-    HappyAgentMessagesSurfacePage,
-    type HappyAgentMessagesSurfacePageProps,
-} from "./pages/surfaces/HappyAgentMessagesSurfacePage";
+    HappyMessagingChannelPage,
+    type HappyMessagingChannelPageProps,
+} from "./pages/messaging/HappyMessagingChannelPage";
+export {
+    HappyMessagingChannelCreateDialog,
+    type HappyMessagingChannelCreateDialogProps,
+    HappyMessagingDmCreateDialog,
+    type HappyMessagingDmCreateDialogProps,
+    HappyMessagingBrowseDialog,
+    type HappyMessagingBrowseDialogProps,
+} from "./pages/messaging/HappyMessagingDialogs";
+export {
+    HappyMessagingChannelSettingsDialog,
+    type HappyMessagingChannelSettingsChange,
+    type HappyMessagingChannelSettingsDialogProps,
+} from "./pages/messaging/HappyMessagingChannelSettingsDialog";
 export {
     HappyAgentDocumentSurfacePage,
     type HappyAgentDocumentSurfaceContent,
@@ -1182,6 +1207,13 @@ export {
     type HappyAgentLinkOpenPlacementChoice,
     type HappyAgentScrollbarVisibilityChoice,
 } from "./pages/settings/HappyAgentGeneralSettings";
+export {
+    HappyAgentVersionsSettings,
+    type HappyAgentVersionStatus,
+    type HappyAgentVersionsAgent,
+    type HappyAgentVersionsComponent,
+    type HappyAgentVersionsSettingsProps,
+} from "./pages/settings/HappyAgentVersionsSettings";
 export {
     HappyAgentExperimentalSettings,
     type HappyAgentExperimentalSettingsProps,
@@ -1315,15 +1347,19 @@ export {
     type HappyAgentMembersSettingsProps,
 } from "./pages/settings/HappyAgentMembersSettings";
 export {
+    HAPPY_AGENT_TEAM_COLOR_LABEL,
     HAPPY_AGENT_TEAM_DESCRIPTION_LIMIT,
+    HAPPY_AGENT_TEAM_PALETTE,
     HappyAgentTeamDeleteDialog,
     HappyAgentTeamDetailsDialog,
+    HappyAgentTeamMark,
     HappyAgentTeamPage,
     HappyAgentTeamPickDialog,
     HappyAgentTeamsChoiceFields,
     HappyAgentTeamsSettings,
     type HappyAgentTeamCandidateRow,
     type HappyAgentTeamChoiceRow,
+    type HappyAgentTeamColorName,
     type HappyAgentTeamDeleteDialogProps,
     type HappyAgentTeamDetailsDialogProps,
     type HappyAgentTeamDraftView,
@@ -1357,6 +1393,7 @@ export {
     type HappyAgentOnboardingRequirementChoice,
     type HappyAgentOnboardingSettingsProps,
     type HappyAgentOnboardingStepRow,
+    type HappyAgentTaskAutoArchiveRow,
 } from "./pages/settings/HappyAgentOnboardingSettings";
 export {
     HappyAgentPaymentsSettings,
@@ -1384,46 +1421,6 @@ export {
     type HappyAgentComputeSettingsProps,
     type HappyAgentComputeSystemName,
 } from "./pages/settings/HappyAgentComputeSettings";
-export {
-    HAPPY_AGENT_ZONE_COLOR_LABEL,
-    HAPPY_AGENT_ZONE_DESCRIPTION_LIMIT,
-    HAPPY_AGENT_ZONE_PALETTE,
-    HappyAgentPermissionsSettings,
-    HappyAgentTeamMark,
-    HappyAgentZoneDeleteDialog,
-    HappyAgentZoneDetailsDialog,
-    HappyAgentZonePage,
-    HappyAgentZonePickDialog,
-    HappyAgentZoneMark,
-    type HappyAgentPermissionsSettingsProps,
-    type HappyAgentZoneCandidateRow,
-    type HappyAgentZoneColorName,
-    type HappyAgentZoneComputeView,
-    type HappyAgentZoneDeleteDialogProps,
-    type HappyAgentZoneDetailsDialogProps,
-    type HappyAgentZoneBotRow,
-    type HappyAgentZoneEntryRef,
-    type HappyAgentZoneInternetView,
-    type HappyAgentZoneMemberRow,
-    type HappyAgentZonePageProps,
-    type HappyAgentZonePickDialogProps,
-    type HappyAgentZoneDraftView,
-    type HappyAgentZonePersonRow,
-    type HappyAgentZoneRow,
-    type HappyAgentZoneTeamRow,
-} from "./pages/settings/HappyAgentPermissionsSettings";
-export {
-    HappyAgentZonePluginsSection,
-    HappyAgentZonePoliciesSection,
-    HappyAgentZonePolicyPage,
-    type HappyAgentZonePluginRow,
-    type HappyAgentZonePluginsSectionProps,
-    type HappyAgentZonePoliciesSectionProps,
-    type HappyAgentZonePolicyPageProps,
-    type HappyAgentZonePolicyRow,
-    type HappyAgentZonePolicyTestView,
-    type HappyAgentZoneToolRow,
-} from "./pages/settings/HappyAgentZoneAccess";
 export {
     HappyAgentCredentialImport,
     type HappyAgentCredentialImportProps,

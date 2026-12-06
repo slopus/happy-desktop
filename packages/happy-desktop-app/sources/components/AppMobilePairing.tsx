@@ -50,6 +50,7 @@ export function appMobilePairingOptions(
         verifying: mobileDirectPairingEngaged(connector),
         completed:
             connector.kind === "ready" && connector.connector.pairing?.status === "completed",
+        phoneConfirmsAlone: props.snapshot.phoneConfirmsAlone,
     };
 }
 
@@ -107,6 +108,7 @@ function AppMobilePairingOptions(
             directStarting={snapshot.starting}
             directConfirming={snapshot.confirming}
             directCancelling={snapshot.cancelling}
+            directPhoneConfirmsAlone={snapshot.phoneConfirmsAlone}
             {...(snapshot.actionError ? { directActionError: snapshot.actionError } : {})}
             onDirectStart={guarded(props.direct.pairingStart)}
             onDirectConfirm={guarded(props.direct.pairingConfirm)}

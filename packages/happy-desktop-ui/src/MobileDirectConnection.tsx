@@ -143,6 +143,12 @@ export interface MobileDirectPairingPanelProps {
     readonly starting?: boolean;
     readonly confirming?: boolean;
     readonly cancelling?: boolean;
+    /**
+     * The Happy Agent completes a pairing on the phone's answer alone, so this
+     * computer only shows the emoji and Don't match. Otherwise both screens
+     * answer, and this one offers Emoji match too.
+     */
+    readonly phoneConfirmsAlone?: boolean;
     /** Why the last start, confirm, or cancel was refused. */
     readonly actionError?: string;
     /** QR code edge in px; a layout may still shrink it through `--happy-qr-code-size`. */
@@ -391,11 +397,13 @@ function EmojiVerification(
     },
 ) {
     const { pairing } = props;
-    const busy = props.confirming === true || props.cancelling === true;
     const compact = props.density === "compact";
-    // In a chat, this computer's answer stays where it was given.
-    const answered = compact && (pairing.desktopConfirmed || props.paired === true);
+    const paired = props.paired === true;
     const titleId = useId();
+    const phoneAlone = props.phoneConfirmsAlone === true;
+    const busy = props.confirming === true || props.cancelling === true;
+    // In a chat, this computer's answer stays where it was given.
+    const answered = !phoneAlone && compact && (pairing.desktopConfirmed || paired);
     const waitingForPhone = pairing.desktopConfirmed && !pairing.mobileConfirmed;
     return (
         <div
@@ -407,27 +415,28 @@ function EmojiVerification(
             role="group"
             tabIndex={-1}
         >
-            {compact ? null : (
-                <h3 className="happy-mobile-pairing__title" id={titleId}>
-                    Do the emoji match?
-                </h3>
-            )}
             {pairing.device ? <DeviceClaim device={pairing.device} /> : null}
+            {/* The question comes first, so the emoji read as its answer. */}
+            <p className="happy-mobile-direct-pairing__instruction" id={titleId}>
+                Does your phone show the same four emoji, in this order?
+            </p>
             {pairing.emoji ? (
                 <MobileDirectEmoji emoji={pairing.emoji} size={compact ? 48 : 64} />
             ) : null}
-            {compact ? (
-                <p className="happy-mobile-direct-pairing__instruction" id={titleId}>
-                    Does your phone show the same four emoji, in this order?
-                </p>
-            ) : (
-                <p className="happy-mobile-direct-pairing__instruction">
-                    Check that your phone shows these four emoji in this order. If any differ,
-                    choose Don&apos;t match.
-                </p>
-            )}
-            {props.paired ? (
-                // The progress row's own one line, so the answer under it stays put.
+            <PairingActions>
+                {phoneAlone ? (
+                    <PhoneAloneAnswer {...props} paired={paired} />
+                ) : (
+                    <BothScreensAnswers
+                        {...props}
+                        answered={answered}
+                        busy={busy}
+                        waitingForPhone={waitingForPhone}
+                    />
+                )}
+            </PairingActions>
+            {/* Under the answers; the success line replaces it. */}
+            {paired ? (
                 <Box
                     className="happy-mobile-direct-pairing__progress"
                     data-happy-desktop-ui="mobile-direct-pairing-progress"
@@ -439,6 +448,19 @@ function EmojiVerification(
                     />
                     <span className="happy-mobile-pairing__expiry">
                         It reaches this computer directly.
+                    </span>
+                </Box>
+            ) : phoneAlone ? (
+                <Box
+                    className="happy-mobile-direct-pairing__progress"
+                    data-happy-desktop-ui="mobile-direct-pairing-progress"
+                >
+                    <span className="happy-mobile-direct-pairing__progress-note">
+                        <Spinner size={14} />
+                        If they match, tap Emoji match on your phone.
+                    </span>
+                    <span className="happy-mobile-pairing__expiry">
+                        Expires in {pairingCountdown(pairing.expiresAt, props.now)}
                     </span>
                 </Box>
             ) : answered ? (
@@ -463,71 +485,111 @@ function EmojiVerification(
                     </span>
                 </Box>
             )}
-            <PairingActions>
-                {answered ? (
-                    <>
-                        <Button
-                            aria-pressed="true"
-                            className="happy-mobile-direct-pairing__chosen"
-                            data-chosen=""
-                            disabled
-                            icon="check"
-                            size="medium"
-                            variant="primary"
-                        >
-                            Emoji match
-                        </Button>
-                        <Button disabled size="medium" variant="secondary">
-                            Don&apos;t match
-                        </Button>
-                    </>
-                ) : pairing.desktopConfirmed ? (
-                    <>
-                        {waitingForPhone ? (
-                            <span className="happy-mobile-direct-pairing__progress-note">
-                                <Spinner size={14} />
-                                Waiting for the phone to confirm…
-                            </span>
-                        ) : null}
-                        <Button
-                            disabled={props.blocked || busy}
-                            loading={props.cancelling}
-                            onClick={props.onReject}
-                            size="medium"
-                            variant="ghost"
-                        >
-                            Cancel pairing
-                        </Button>
-                    </>
-                ) : (
-                    /* The answer to give first, where every default answer in
-                       Happy stands: on the left. */
-                    <>
-                        <Button
-                            data-testid="happy-mobile-direct-confirm"
-                            disabled={props.blocked || busy}
-                            icon="check"
-                            loading={props.confirming}
-                            onClick={props.onConfirm}
-                            size="medium"
-                            variant="primary"
-                        >
-                            Emoji match
-                        </Button>
-                        <Button
-                            data-testid="happy-mobile-direct-reject"
-                            disabled={props.blocked || busy}
-                            loading={props.cancelling}
-                            onClick={props.onReject}
-                            size="medium"
-                            variant="secondary"
-                        >
-                            Don&apos;t match
-                        </Button>
-                    </>
-                )}
-            </PairingActions>
         </div>
+    );
+}
+
+/** Only the phone answers: this computer can still call it off. */
+function PhoneAloneAnswer(
+    props: MobileDirectPairingPanelProps & { readonly blocked: boolean; readonly paired: boolean },
+) {
+    return (
+        /* Kept in place once paired, faded, so nothing under it moves. */
+        <Button
+            className="happy-mobile-direct-pairing__answer"
+            data-answered={props.paired ? "" : undefined}
+            data-testid="happy-mobile-direct-reject"
+            disabled={props.paired || props.blocked || props.cancelling === true}
+            loading={props.cancelling}
+            onClick={props.onReject}
+            size="medium"
+            variant="secondary"
+        >
+            Don&apos;t match
+        </Button>
+    );
+}
+
+/** Both screens answer: two equal answers here, the affirmative on the right. */
+function BothScreensAnswers(
+    props: MobileDirectPairingPanelProps & {
+        readonly blocked: boolean;
+        readonly answered: boolean;
+        readonly busy: boolean;
+        readonly waitingForPhone: boolean;
+    },
+) {
+    if (props.answered)
+        return (
+            /* Settled, not offered: both fade, and the one given keeps only an
+               outline, so neither reads as pressable. */
+            <>
+                <Button
+                    className="happy-mobile-direct-pairing__answer"
+                    data-answered=""
+                    disabled
+                    size="medium"
+                    variant="secondary"
+                >
+                    Don&apos;t match
+                </Button>
+                <Button
+                    aria-pressed="true"
+                    className="happy-mobile-direct-pairing__answer"
+                    data-answered=""
+                    data-chosen=""
+                    disabled
+                    icon="check"
+                    size="medium"
+                    variant="secondary"
+                >
+                    Emoji match
+                </Button>
+            </>
+        );
+    if (props.waitingForPhone)
+        return (
+            <>
+                <span className="happy-mobile-direct-pairing__progress-note">
+                    <Spinner size={14} />
+                    Waiting for the phone to confirm…
+                </span>
+                <Button
+                    disabled={props.blocked || props.busy}
+                    loading={props.cancelling}
+                    onClick={props.onReject}
+                    size="medium"
+                    variant="ghost"
+                >
+                    Cancel pairing
+                </Button>
+            </>
+        );
+    return (
+        <>
+            <Button
+                className="happy-mobile-direct-pairing__answer"
+                data-testid="happy-mobile-direct-reject"
+                disabled={props.blocked || props.busy}
+                loading={props.cancelling}
+                onClick={props.onReject}
+                size="medium"
+                variant="secondary"
+            >
+                Don&apos;t match
+            </Button>
+            <Button
+                className="happy-mobile-direct-pairing__answer"
+                data-testid="happy-mobile-direct-confirm"
+                disabled={props.blocked || props.busy}
+                loading={props.confirming}
+                onClick={props.onConfirm}
+                size="medium"
+                variant="secondary"
+            >
+                Emoji match
+            </Button>
+        </>
     );
 }
 

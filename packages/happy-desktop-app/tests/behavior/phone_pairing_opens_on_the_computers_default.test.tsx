@@ -51,6 +51,7 @@ const waiting: HappyAgentMobileConnectorSnapshot = {
     starting: false,
     confirming: false,
     cancelling: false,
+    phoneConfirmsAlone: false,
 };
 
 function slots(container: HTMLElement): string[] {

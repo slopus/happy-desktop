@@ -236,7 +236,7 @@
     --happy-tile-red-fill: rgb(255 59 48 / 0.11);
     --happy-tile-teal: #1c9fb8;
     --happy-tile-teal-fill: rgb(48 176 199 / 0.14);
-    /* A zone's two further palette hues, solid only, under its white glyph. */
+    /* A team's two further palette hues, solid only, under its white glyph. */
     --happy-tile-amber: #d99a00;
     --happy-tile-pink: #ff2d55;
     /* iOS's system grey, for a solid settings tile (IconTile); no fill pair. */

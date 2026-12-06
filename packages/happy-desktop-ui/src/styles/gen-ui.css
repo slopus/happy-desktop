@@ -942,10 +942,6 @@ button.gen-ui-press[data-role="tile"]:hover:not(:disabled) .gen-ui-image {
     opacity: 0.48;
 }
 
-.gen-ui-press[data-picked] .gen-ui-icon[data-role="inline"]:last-child {
-    color: var(--text);
-}
-
 .gen-ui-button {
     max-width: 100%;
 }

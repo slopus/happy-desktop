@@ -1067,6 +1067,11 @@ export function Composer(props: ComposerProps) {
         });
     };
     const onKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+        // Every key of an IME composition is the IME's: Enter picks a candidate
+        // rather than sending or running a command. 229 is the legacy "processing"
+        // keyCode WebKit reports for the Enter that ends a composition, after
+        // `isComposing` has already gone false.
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         const historyDirection = historyChordOf(event.nativeEvent);
         if (historyDirection) {
             // Prevented here, the browser runs neither its own Undo nor the
@@ -1075,13 +1080,7 @@ export function Composer(props: ComposerProps) {
             historyStep(historyDirection);
             return;
         }
-        if (
-            event.key === "Tab" &&
-            event.shiftKey &&
-            audienceEnabled() &&
-            !busy &&
-            !event.nativeEvent.isComposing
-        ) {
+        if (event.key === "Tab" && event.shiftKey && audienceEnabled() && !busy) {
             event.preventDefault();
             audienceToggle();
             return;
@@ -1090,7 +1089,6 @@ export function Composer(props: ComposerProps) {
             (event.key === "Backspace" || event.key === "Delete") &&
             // Cmd+Backspace takes the whole line, mentions and all.
             !event.metaKey &&
-            !event.nativeEvent.isComposing &&
             draft.tags.length > 0 &&
             tagDelete(event.currentTarget, event.key === "Backspace")
         ) {
@@ -1167,12 +1165,7 @@ export function Composer(props: ComposerProps) {
          * draft with something in it stops the run just the same, even though
          * the send control has taken the circle back from stop.
          */
-        if (
-            event.key === "Escape" &&
-            props.running &&
-            props.onStop &&
-            !event.nativeEvent.isComposing
-        ) {
+        if (event.key === "Escape" && props.running && props.onStop) {
             event.preventDefault();
             props.onStop();
             return;

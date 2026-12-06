@@ -17,6 +17,11 @@ import type {
     ThemeMode,
 } from "happy-desktop-state";
 import {
+    happyMessagingChannelTitle,
+    type HappyMessagingChannelId,
+    type HappyMessagingSnapshot,
+} from "happy-desktop-state";
+import {
     HAPPY_AGENT_UNTITLED_SESSION_TITLE,
     happyAgentArtifactTypeLabel,
     happyAgentSessionGroupIdOf,
@@ -98,6 +103,7 @@ export type CommandPaletteCommand =
       }
     | { readonly kind: "workspaceOpen"; readonly happyAgentId: string; readonly groupId: string }
     | { readonly kind: "surfaceOpen"; readonly happyAgentId: string; readonly surfaceId: string }
+    | { readonly kind: "messagingChannelOpen"; readonly channelId: HappyMessagingChannelId }
     | { readonly kind: "artifactOpen"; readonly happyAgentId: string; readonly artifactId: string }
     /** A person's profile on a Happy Cloud server. */
     | { readonly kind: "userProfileOpen"; readonly happyAgentId: string; readonly userId: string }
@@ -341,6 +347,7 @@ export interface CommandPaletteInput extends CommandPaletteContext {
      */
     readonly remote?: readonly HappyAgentSearchHit[];
     readonly surfaces?: CommandPaletteSurfaceSources;
+    readonly messaging?: HappyMessagingSnapshot;
     /** The artifacts the palette's own catalog has read, newest first. */
     readonly artifacts?: readonly HappyAgentArtifact[];
     readonly themeMode: ThemeMode;
@@ -1121,6 +1128,47 @@ function surfaceRows(input: CommandPaletteInput): Ranked[] {
     return shared;
 }
 
+function messagingRows(input: CommandPaletteInput): Ranked[] {
+    const messaging = input.messaging;
+    if (messaging?.status !== "ready") return [];
+    const query = input.query.trim().toLowerCase();
+    return [...messaging.channels, ...messaging.dms].flatMap(({ channel }): Ranked[] => {
+        const title = happyMessagingChannelTitle(channel, messaging.people, messaging.viewerId);
+        const meta =
+            channel.kind === "dm"
+                ? "Direct message"
+                : channel.visibility === "private"
+                  ? "Private channel"
+                  : "Channel";
+        const rank = rowRank(query, title, meta, channel.topic, channel.name ?? "");
+        if (rank === undefined) return [];
+        const id = `messaging:${channel.id}`;
+        return [
+            {
+                rank,
+                key: id,
+                updatedAt: channel.lastMessageAt ?? channel.updatedAt,
+                row: {
+                    kind: "command",
+                    id,
+                    title,
+                    meta,
+                    glyph: {
+                        kind: "icon",
+                        name:
+                            channel.kind === "dm"
+                                ? "users"
+                                : channel.visibility === "private"
+                                  ? "lock"
+                                  : "hash",
+                    },
+                    command: { kind: "messagingChannelOpen", channelId: channel.id },
+                },
+            },
+        ];
+    });
+}
+
 /** What a typed query finds among the artifacts the palette has read, by title. */
 function artifactRows(input: CommandPaletteInput): Ranked[] {
     const query = input.query.trim().toLowerCase();
@@ -1343,12 +1391,12 @@ function actionOffers(
             row: {
                 kind: "command",
                 id: "action:task-create",
-                title: "New task",
+                title: "New thread",
                 glyph: { kind: "icon", name: "tasks" },
                 shortcut: APP_SHORTCUTS.taskCreate,
                 command: { kind: "taskCreate" },
             },
-            keywords: "create start work",
+            keywords: "create start work task",
         });
     if (context.workspaceCreateAvailable)
         offers.push({
@@ -1456,7 +1504,13 @@ function localFound(input: CommandPaletteInput, offers: readonly WorkOffer[]): R
         (offer) => rowRank(query, offer.row.title, ...offer.keywords),
         Infinity,
     );
-    return [...work, ...tabRows(input), ...artifactRows(input), ...surfaceRows(input)]
+    return [
+        ...work,
+        ...tabRows(input),
+        ...artifactRows(input),
+        ...surfaceRows(input),
+        ...messagingRows(input),
+    ]
         .sort(
             (left, right) =>
                 left.rank - right.rank ||
