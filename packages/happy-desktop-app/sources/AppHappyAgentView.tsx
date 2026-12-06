@@ -10837,13 +10837,18 @@ function useArtifactViewerReady(
 ): boolean {
     const named =
         artifactId === undefined ? undefined : `${artifactId}@${String(version ?? "latest")}`;
-    useDisposableLease(viewer && named !== undefined ? named : undefined, () => {
-        if (viewer && artifactId !== undefined && artifactViewersOpened.get(viewer) !== named) {
-            artifactViewersOpened.set(viewer, named);
-            viewer.artifactOpen(artifactId, version);
-        }
-        return ARTIFACT_VIEWER_OPENED;
-    });
+    // Keyed by the viewer too: switching between two tabs, or two chats' panels,
+    // on the same artifact hands over a different viewer that must be opened.
+    useDisposableLease(
+        viewer && named !== undefined ? `${artifactViewerKey(viewer)}:${named}` : undefined,
+        () => {
+            if (viewer && artifactId !== undefined && artifactViewersOpened.get(viewer) !== named) {
+                artifactViewersOpened.set(viewer, named);
+                viewer.artifactOpen(artifactId, version);
+            }
+            return ARTIFACT_VIEWER_OPENED;
+        },
+    );
     const viewed = useSyncExternalStore(
         viewer?.subscribe ?? artifactViewerSubscribeNoop,
         viewer?.get ?? artifactViewerNone,
@@ -10860,6 +10865,17 @@ function useArtifactViewerReady(
 
 /** What each tab viewer was last opened on, so showing its tab again does not open it anew. */
 const artifactViewersOpened = new WeakMap<HappyAgentArtifactViewerStore, string | undefined>();
+/** A name for each tab viewer, so its lease tells one viewer from another. */
+const artifactViewerKeys = new WeakMap<HappyAgentArtifactViewerStore, number>();
+let artifactViewerKeyNext = 0;
+function artifactViewerKey(viewer: HappyAgentArtifactViewerStore): number {
+    let key = artifactViewerKeys.get(viewer);
+    if (key === undefined) {
+        key = artifactViewerKeyNext++;
+        artifactViewerKeys.set(viewer, key);
+    }
+    return key;
+}
 /** What opening a tab's viewer leaves to undo: nothing, since the viewer is the tab's. */
 const ARTIFACT_VIEWER_OPENED: Disposable = { [Symbol.dispose]: () => undefined };
 const artifactViewerSubscribeNoop = () => () => undefined;
