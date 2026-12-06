@@ -54,6 +54,7 @@ import {
     HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE,
     happyAgentTaskLayoutChatDock,
     happyAgentTaskLayoutChatFloat,
+    happyAgentTaskLayoutFilePathValid,
     happyAgentTaskLayoutNormalise,
     happyAgentTaskLayoutSideCollapsedSet,
     happyAgentTaskLayoutSizeSet,
@@ -2147,6 +2148,23 @@ interface HappyAgentPanelShared {
     readonly controls?: ReactNode;
     /** One of this viewer's views was chosen in the strip, so it comes to the front. */
     readonly onLocalSelect: () => void;
+}
+
+/**
+ * Whether a cloud task hides one of this viewer's own side views: its Files,
+ * and a file a shared tab could show instead. What no shared tab can show —
+ * a file read through a link out of the task's tree, a file named by a path
+ * a tab cannot hold, the edits made to a file outside the task's folder —
+ * is still shown here.
+ */
+function taskPanelViewHidden(id: string, panelFile: HappyAgentFileTabSnapshot | undefined): boolean {
+    return (
+        id === "files" ||
+        (id === HAPPY_AGENT_PANEL_FILE_VIEW_ID &&
+            panelFile !== undefined &&
+            panelFile.linked === undefined &&
+            happyAgentTaskLayoutFilePathValid(panelFile.path))
+    );
 }
 
 /** The live tool tabs currently drawn on one side of the workspace. */
@@ -8859,10 +8877,17 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         groupId: HappyAgentGroupId,
         path: string,
         kind: HappyAgentFileTabKind,
+        selection?: HappyAgentFileLineRange,
     ): boolean =>
         taskPanes !== undefined &&
         props.chatId !== undefined &&
-        props.workspace.taskFileOpen(props.chatId as HappyAgentSessionId, groupId, path, kind);
+        props.workspace.taskFileOpen(
+            props.chatId as HappyAgentSessionId,
+            groupId,
+            path,
+            kind,
+            selection,
+        );
     /** The folder a file link names within the task's tree, if it names one. */
     const taskLinkGroup = (link: HappyAgentFileLink): HappyAgentGroupId | undefined => {
         if (layoutTask === undefined) return undefined;
@@ -8968,6 +8993,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             } else if (target === undefined || target.kind === "open") {
                 const shown = target?.path ?? path;
                 if (taskFileShow(openGroup.id, shown, fileTabKind(shown))) return;
+                // A path no shared tab can hold is read beside the chat, since
+                // a cloud task keeps no file tabs of this viewer's own in main.
+                if (happyAgentOnline())
+                    props.workspace.fileReferenceOpen(openGroup.id, shown, fileTabKind(shown));
+                return;
             }
         }
         if (target?.kind === "workspace") {
@@ -9197,6 +9227,24 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         else props.workspace.panel.tabClose(viewId as HappyAgentPanelTabId);
     };
     const activeTabClose = () => {
+        // In a task's side pane, Cmd-W closes what is in front there: the
+        // shared tab, for everyone, though never the task's own chat; or the
+        // view of this viewer's own that is drawn, never one hidden behind it.
+        if (taskPanes !== undefined && workspaceFocusedPane.current === "side" && taskSideShown) {
+            if (taskSideFront !== undefined) {
+                if (!(taskSideFront.kind === "chat" && taskSideFront.agentId === taskOwnAgentId))
+                    taskTabClose(taskSideFront.id);
+                return;
+            }
+            const now = props.workspace.panel.get();
+            if (!now.open) return;
+            const drawn = taskPanelViewHidden(now.activeViewId, props.workspace.get().panelFile)
+                ? "activity"
+                : now.activeViewId;
+            if (drawn === "files" || drawn === "artifacts") return;
+            panelViewClose(drawn);
+            return;
+        }
         // A task's shared tab in front of the focused pane closes for everyone.
         // Its own chat in main is the task, and goes the way it always has.
         const sharedFront =
@@ -9449,7 +9497,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     : {})}
                 happyAgentOnline={happyAgentOnline}
                 onMainFileOpen={(path, kind, selection) => {
-                    if (taskFileShow(file.groupId, path, kind)) return;
+                    if (taskFileShow(file.groupId, path, kind, selection)) return;
+                    // A cloud task keeps no file tabs of this viewer's own in
+                    // main; what no shared tab can name is read beside it.
+                    if (taskPanes !== undefined) {
+                        props.workspace.fileReferenceOpen(file.groupId, path, kind, selection);
+                        return;
+                    }
                     // The address names the file; the region is the ask that came
                     // with it, and the tab keeps it because a file's own address is
                     // re-applied as a preview and leaves a region alone.
@@ -9725,7 +9779,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 onFileOpen={(path, selection) => {
                     if (!happyAgentOnline() || !openGroup.create) return;
                     const target = workspacePathRelative(path, openGroup.create.cwd);
-                    if (taskFileShow(openGroup.id, target, fileTabKind(target))) return;
+                    if (taskFileShow(openGroup.id, target, fileTabKind(target), selection)) return;
                     // A reference is a claim about the checkout, and the
                     // checkout is asked before a tab is opened on the claim.
                     props.workspace.fileReferenceOpen(
@@ -14561,10 +14615,7 @@ function HappyAgentPanelBody(
     // of this viewer's own; one left open here stands behind Activity. A file
     // read through a link out of the task's tree is still previewed here.
     const localHidden = (id: string): boolean =>
-        props.shared !== undefined &&
-        (id === "files" ||
-            id === "change" ||
-            (id === HAPPY_AGENT_PANEL_FILE_VIEW_ID && props.panelFile?.linked === undefined));
+        props.shared !== undefined && taskPanelViewHidden(id, props.panelFile);
     // While a task's shared tab is in front, none of this viewer's views is.
     const activeViewId: HappyAgentPanelSnapshot["activeViewId"] | "shared" =
         props.shared?.front !== undefined
