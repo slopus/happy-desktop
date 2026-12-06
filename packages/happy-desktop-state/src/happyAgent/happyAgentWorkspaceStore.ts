@@ -2340,7 +2340,8 @@ export interface HappyAgentWorkspaceStore {
      * its subtasks, and the tab's view is `kind` as `fileOpen` would show it,
      * its changes where it was modified. Reported by whether it could: false
      * where `chatId` is not a task with a layout, `groupId` is not a folder of
-     * its tree, or `path` is not one a tab can name.
+     * its tree, or `path` is not one a tab can name. `"diff"` is kept even
+     * where Git has no change for it: the tab shows the conversation's edits.
      */
     taskFileOpen(
         chatId: HappyAgentSessionId,
@@ -2684,10 +2685,16 @@ export function happyAgentWorkspaceStoreCreate(
         memoryWrite: (groupId, memory) => client.memory.groupPanelWrite(groupId, memory),
         // A file or its changes opened beside the conversation of a checkout
         // nobody has sized takes half the room, kept from then on; a size
-        // already set is the reader's and stays.
+        // already set is the reader's and stays, and a file moved across by
+        // drag sizes nothing.
         detailOpened: () => {
             const groupId = addressedGroupId;
-            if (groupId === undefined || disposed || groupView(groupId).panelSize !== undefined)
+            if (
+                groupId === undefined ||
+                disposed ||
+                viewPlacing ||
+                groupView(groupId).panelSize !== undefined
+            )
                 return;
             viewPreferencesWrite(groupId, { panelSize: HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE });
             recompute();
@@ -2697,6 +2704,8 @@ export function happyAgentWorkspaceStoreCreate(
     const listeners = new Set<() => void>();
     let active = false;
     let disposed = false;
+    /** True while a view is being moved between the strips, which sizes nothing. */
+    let viewPlacing = false;
     let unsubscribeList: (() => void) | undefined;
     let unsubscribeWorkspaceFiles: (() => void) | undefined;
     let unsubscribeComputeRunners: (() => void) | undefined;
@@ -9557,7 +9566,12 @@ export function happyAgentWorkspaceStoreCreate(
                         activeMainViewId = undefined;
                         displayedMainViewId = undefined;
                     }
-                    panel.fileViewOpen();
+                    viewPlacing = true;
+                    try {
+                        panel.fileViewOpen();
+                    } finally {
+                        viewPlacing = false;
+                    }
                 } else {
                     panel.fileViewClose();
                     // A glance the reader settled on is a document they keep,
@@ -10117,7 +10131,15 @@ export function happyAgentWorkspaceStoreCreate(
                 happyAgentTaskLayoutTabOpen(
                     task.layout,
                     own,
-                    { kind: "file", agentId, path, view: fileKindResolve(groupId, path, kind) },
+                    {
+                        kind: "file",
+                        agentId,
+                        path,
+                        // Changes asked for are shown, as the conversation's
+                        // edits where Git keeps none; otherwise the file shows
+                        // its changes where it has some.
+                        view: kind === "diff" ? kind : fileKindResolve(groupId, path, kind),
+                    },
                     "side",
                 ),
             );
