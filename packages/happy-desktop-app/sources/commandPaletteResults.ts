@@ -1348,7 +1348,7 @@ function actionOffers(
                 shortcut: APP_SHORTCUTS.taskCreate,
                 command: { kind: "taskCreate" },
             },
-            keywords: "create start work",
+            keywords: "create start work task document",
         });
     if (context.workspaceCreateAvailable)
         offers.push({

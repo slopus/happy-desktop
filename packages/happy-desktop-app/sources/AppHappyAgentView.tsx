@@ -2990,7 +2990,9 @@ function happyAgentTasksSection(
     const offline = happyAgent.status !== "connected";
     return {
         id: happyAgentTasksSectionId(happyAgent.id),
-        label: "Tasks",
+        // Recent, not Tasks: a task started from the Document template is
+        // the document it made, so the list holds documents worked on too.
+        label: "Recent",
         items: happyAgentSidebarTree(happyAgent)
             .tasks.flatMap((task) => [
                 taskSidebarItem(
@@ -3013,7 +3015,7 @@ function happyAgentTasksSection(
                 id: happyAgentItemId(happyAgent.id, item.id),
                 ...happyAgentSidebarItemAvailability(item, happyAgent),
             })),
-        // The New task row under Search is the main way to make a task; the
+        // The New row under Search is the main way to make a task; the
         // heading's + makes one on this machine and shows only on hover. The
         // chord stays on the row. Task search is available through the
         // global search controls.
@@ -4336,7 +4338,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             {...(sidebarTaskCreateHappyAgent
                 ? {
                       composeActive: props.taskCreateOpen === true,
-                      composeLabel: "New task",
+                      composeLabel: "New",
                       composeShortcut: APP_SHORTCUTS.taskCreate,
                       onCompose: () => {
                           if (sidebarTaskCreateHappyAgent.status !== "connected")
@@ -4956,7 +4958,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         // a task with its own draft, on the same surface.
         if ((props.taskCreateOpen || props.bugReportCreateOpen) && active?.session?.workspace)
             return (
-                <CreationTabbedPane label={props.bugReportCreateOpen ? "Bug report" : "New task"}>
+                <CreationTabbedPane
+                    barHidden
+                    label={props.bugReportCreateOpen ? "Bug report" : "New task"}
+                >
                     <HappyAgentCreateTaskSurface
                         purpose={props.bugReportCreateOpen ? "bugReport" : "task"}
                         happyAgentOnline={activeHappyAgentOnline}
@@ -5420,7 +5425,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 {...(taskCreateTarget !== undefined
                                     ? {
                                           sidebarCollapsedAction: {
-                                              label: "New task",
+                                              label: "New",
                                               shortcut: APP_SHORTCUTS.taskCreate,
                                               onClick: () =>
                                                   props.onTaskCreateOpen?.(taskCreateTarget),
@@ -7243,6 +7248,12 @@ interface ArtifactEditorHost {
 }
 const ArtifactEditorContext = createContext<ArtifactEditorHost | undefined>(undefined);
 
+/** No task's documents: the conversation of anything but a task. */
+const TASK_DOCUMENTS_NONE: {
+    readonly get: () => HappyAgentArtifactCatalogSnapshot | undefined;
+    readonly subscribe: (listener: () => void) => () => void;
+} = { get: () => undefined, subscribe: () => () => undefined };
+
 /**
  * The live editor a viewer shows as a collaborative artifact's content, and
  * who else is looking at it, once the artifact is read. Each list, document,
@@ -7799,6 +7810,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const openBot = workspace.list.bots.find(
         (bot) => bot.conversation.id === openGroup?.singleConversationId,
     );
+    // A task's own conversation, not a subtask's, is shown as the document it made.
+    const openTask = workspace.list.tasks.find(
+        (task) => task.conversation.id === openGroup?.singleConversationId,
+    );
+    const openTaskDocuments =
+        openTask !== undefined && props.chatId === openTask.conversation.id
+            ? props.artifacts?.taskDocuments(openTask.id)
+            : undefined;
     // Whether another session may be added here. A workspace whose checkout is
     // still being prepared already has the one it was made with and can take no
     // second: Happy Agent does not queue an agent against a checkout that is not there,
@@ -8690,6 +8709,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             />
         ) : (
             <HappyAgentConversationBody
+                {...(openTaskDocuments ? { taskDocuments: openTaskDocuments } : {})}
                 instanceId={props.instanceId}
                 {...(props.onInvalidMessageReport === undefined
                     ? {}
@@ -10361,6 +10381,8 @@ function HappyAgentGroupComposer(props: {
 
 /** The open conversation's materialization states, inside the directory's tabs. */
 function HappyAgentConversationBody(props: {
+    /** The documents of the task this is the conversation of; see `HappyAgentConversationSurface`. */
+    taskDocuments?: HappyAgentArtifactCatalogStore;
     /** Opens a bug report about a message that failed to display, prefilled with what names it. */
     onInvalidMessageReport?: (
         sessionId: string,
@@ -10451,6 +10473,7 @@ function HappyAgentConversationBody(props: {
     if (conversation.type === "ready")
         return (
             <HappyAgentConversationSurface
+                {...(props.taskDocuments ? { taskDocuments: props.taskDocuments } : {})}
                 instanceId={props.instanceId}
                 activitySelected={props.activitySelected}
                 {...(props.artifacts ? { artifacts: props.artifacts } : {})}
@@ -11054,6 +11077,12 @@ function happyAgentDelegatedElapsedMs(
 }
 
 function HappyAgentConversationSurface(props: {
+    /**
+     * The documents of the task this is the conversation of. With one, the
+     * newest is the body and the conversation floats over it as a card; see
+     * `ConversationView.document`.
+     */
+    taskDocuments?: HappyAgentArtifactCatalogStore;
     /** Opens a bug report about a message that failed to display, prefilled with what names it. */
     onInvalidMessageReport?: (
         sessionId: string,
@@ -11137,6 +11166,25 @@ function HappyAgentConversationSurface(props: {
 }) {
     const { conversation, workspace } = props;
     const genUiMachine = useGenUiMachine();
+    /* A task that made a document is shown as it: the newest of them fills
+       the body, live, and the conversation floats over it as a card. */
+    const taskDocumentsStore = props.taskDocuments ?? TASK_DOCUMENTS_NONE;
+    const taskDocuments = useSyncExternalStore(
+        taskDocumentsStore.subscribe,
+        taskDocumentsStore.get,
+        taskDocumentsStore.get,
+    );
+    const taskDocument = taskDocuments?.artifacts.find((artifact) => artifact.status === "active");
+    const documentEditorHost = use(ArtifactEditorContext);
+    const taskDocumentView =
+        taskDocument !== undefined && documentEditorHost !== undefined && props.artifacts ? (
+            <HappyAgentDocumentSurface
+                focusOnType={false}
+                key={taskDocument.id}
+                store={props.artifacts.document(taskDocument.id)}
+                user={documentEditorHost.user}
+            />
+        ) : undefined;
     const previewBindings = useConversationPreviews({
         workspace,
         entries: conversation.entries,
@@ -11309,6 +11357,9 @@ function HappyAgentConversationSurface(props: {
             : undefined;
     return (
         <ConversationView
+            {...(taskDocumentView === undefined
+                ? {}
+                : { document: taskDocumentView, documentChat: { title: props.groupName } })}
             references={references}
             genUi={conversationGenUiHostCreate({
                 workspace,
@@ -12125,9 +12176,18 @@ function happyAgentNamingDialog(
  * `TabbedPane`, so the band's surface, hairline, height, and window drag are
  * the workspace's own rather than a header made to look like them.
  */
-function CreationTabbedPane(props: { children: ReactNode; label: string }) {
+function CreationTabbedPane(props: {
+    children: ReactNode;
+    label: string;
+    /**
+     * Draws no strip, as a task with one conversation draws none once it is
+     * made: the band floats over the content, keeping only its window drag.
+     */
+    barHidden?: boolean;
+}) {
     return (
         <TabbedPane
+            {...(props.barHidden ? { barHidden: true, barOverlay: true } : {})}
             activeId="create"
             onSelect={() => {}}
             size="medium"
@@ -12349,7 +12409,14 @@ function HappyAgentCreateTaskSurface(props: {
                             note="Sending creates the task"
                         />
                     }
-                    composerPlaceholder="What should it work on?"
+                    composerPlaceholder={
+                        taskCreate.template === "document"
+                            ? "What is the document for?"
+                            : "What should it work on?"
+                    }
+                    {...(taskCreate.templatePrompt === undefined
+                        ? {}
+                        : { composerQuote: taskCreate.templatePrompt })}
                     submitDisabled={props.unavailable !== undefined}
                     // The Happy Agent's global skills, which the first message
                     // may run before the task's own agent exists.
@@ -12377,6 +12444,8 @@ function HappyAgentCreateTaskSurface(props: {
             emptyContent={
                 <HappyAgentCreateTaskPage
                     purpose={taskCreate.purpose}
+                    template={taskCreate.template}
+                    onTemplateChange={(template) => store.taskCreateTemplateUpdate(template)}
                     {...(taskCreate.error === undefined ? {} : { error: taskCreate.error })}
                     {...(props.unavailable === undefined
                         ? {}

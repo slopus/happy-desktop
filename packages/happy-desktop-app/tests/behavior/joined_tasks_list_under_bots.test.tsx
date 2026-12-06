@@ -298,7 +298,7 @@ const menuLabels = () =>
 
 it("lists the joined tasks under the bots, in the reader's order, with their subtasks nested", () => {
     const { container } = view();
-    expect(sectionLabels(container)).toEqual(["Bots", "Tasks", "Projects"]);
+    expect(sectionLabels(container)).toEqual(["Bots", "Recent", "Projects"]);
     expect(rowIds(container)).toEqual([
         "feed",
         "artifacts",
@@ -416,16 +416,16 @@ it("hides each connection's Projects section the moment its setting changes", ()
     });
     expect(sectionLabels(container)).toEqual([
         "Bots",
-        "Tasks",
+        "Recent",
         "Projects",
         "Bots",
-        "Tasks",
+        "Recent",
         "Projects",
     ]);
     expect(rowIds(container)).toContain("team/prj_one");
 
     act(() => projectsVisibility.projectsHiddenUpdate("local", true));
-    expect(sectionLabels(container)).toEqual(["Bots", "Tasks", "Bots", "Tasks", "Projects"]);
+    expect(sectionLabels(container)).toEqual(["Bots", "Recent", "Bots", "Recent", "Projects"]);
     expect(rowIds(container)).not.toContain("local/prj_one");
     expect(rowIds(container)).toContain("team/prj_one");
     // Bots and tasks stay listed on both connections.
@@ -494,7 +494,7 @@ it("offers a quiet Browse row when nothing is joined", () => {
     const { container, actions } = view({
         entries: (actions) => [entry("local", actions, { tasks: [] })],
     });
-    expect(sectionLabels(container)).toEqual(["Bots", "Tasks", "Projects"]);
+    expect(sectionLabels(container)).toEqual(["Bots", "Recent", "Projects"]);
     const empty = container.querySelector<HTMLButtonElement>(EMPTY_ROW)!;
     expect(empty.querySelector('[data-happy-desktop-ui="sidebar-item-label"]')!.textContent).toBe(
         "Browse",
@@ -514,10 +514,10 @@ it("leaves the Tasks section out entirely on a Happy Agent from before tasks", (
 /** A Happy Agent that makes and renames tasks, not only lists them. */
 const CREATES = "0.4.87-preview.6";
 
-/** The New task row directly under Search, the sidebar's one way to make a task. */
+/** The New row directly under Search, the sidebar's one way to make a task. */
 const NEW_TASK_ROW = '[data-happy-desktop-ui="sidebar-item"][data-item-id="new-chat"]';
 
-it("makes a task from the New task row under Search", () => {
+it("makes a task from the New row under Search", () => {
     const onTaskCreateOpen = vi.fn();
     const { container, actions } = view({
         onTaskCreateOpen,
@@ -525,7 +525,7 @@ it("makes a task from the New task row under Search", () => {
     });
     const create = container.querySelector<HTMLButtonElement>(NEW_TASK_ROW)!;
     expect(create).not.toBeNull();
-    expect(create.textContent).toContain("New task");
+    expect(create.textContent).toContain("New");
     expect(container.querySelector('[aria-label="Browse tasks"]')).toBeNull();
 
     fireEvent.click(create);
