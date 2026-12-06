@@ -182,6 +182,12 @@ export interface HappyAgentTask {
     /** Whether the reader may archive and unarchive it. */
     readonly canArchive: boolean;
     /**
+     * Present while the task is the reader's draft: made, not started, and
+     * seen by nobody else until their first message to it publishes it.
+     * Archiving a draft discards it.
+     */
+    readonly draft?: true;
+    /**
      * The reader's place in it; absent until they join. `recentAt` is when it
      * last mattered to them, the later of its last activity and when they last
      * unpinned it, which orders Recent on a server that has pins (absent reads as never).

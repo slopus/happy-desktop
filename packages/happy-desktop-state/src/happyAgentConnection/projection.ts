@@ -1226,6 +1226,7 @@ export function projectTasks(
                 createdAt: task.createdAt,
                 archived: task.status === "archived" || task.archivedAt !== null,
                 canArchive: task.canArchive === true,
+                ...(task.draft === true ? { draft: true as const } : {}),
                 ...(membership === undefined
                     ? {}
                     : {

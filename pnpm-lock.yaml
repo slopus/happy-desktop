@@ -5,6 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
+  '@slopus/happy-agent-client@0.0.192':
+    hash: 64e5b123f6fa88ac521ede911b0ba580f12b49c73b008118ae46d0464b59536b
+    path: patches/@slopus__happy-agent-client@0.0.192.patch
   dmg-builder@26.15.3:
     hash: 11ffba544ba41d1f7803f89510ef59ae6cd159061bc3f1526e84e0c7e9d66bd7
     path: patches/dmg-builder@26.15.3.patch
@@ -163,7 +166,7 @@ importers:
         version: 0.34.52
       '@slopus/happy-agent-client':
         specifier: 0.0.192
-        version: 0.0.192
+        version: 0.0.192(patch_hash=64e5b123f6fa88ac521ede911b0ba580f12b49c73b008118ae46d0464b59536b)
       electron-updater:
         specifier: ^6.8.9
         version: 6.8.9(patch_hash=5c9a21b3eddba64e3cd8de285f909c9153ef313443f6c636c14806a95f452457)
@@ -263,7 +266,7 @@ importers:
     dependencies:
       '@slopus/happy-agent-client':
         specifier: 0.0.192
-        version: 0.0.192
+        version: 0.0.192(patch_hash=64e5b123f6fa88ac521ede911b0ba580f12b49c73b008118ae46d0464b59536b)
       happy-desktop-state:
         specifier: workspace:*
         version: link:../happy-desktop-state
@@ -306,7 +309,7 @@ importers:
         version: 0.34.52
       '@slopus/happy-agent-client':
         specifier: 0.0.192
-        version: 0.0.192
+        version: 0.0.192(patch_hash=64e5b123f6fa88ac521ede911b0ba580f12b49c73b008118ae46d0464b59536b)
       picomatch:
         specifier: 4.0.5
         version: 4.0.5
@@ -7402,7 +7405,7 @@ snapshots:
 
   '@slopus/ghostty-web@0.1.3': {}
 
-  '@slopus/happy-agent-client@0.0.192':
+  '@slopus/happy-agent-client@0.0.192(patch_hash=64e5b123f6fa88ac521ede911b0ba580f12b49c73b008118ae46d0464b59536b)':
     dependencies:
       '@noble/hashes': 1.8.0
       '@sinclair/typebox': 0.34.52

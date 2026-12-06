@@ -862,6 +862,11 @@ export interface TaskGroup {
      */
     canArchive: boolean;
     /**
+     * Present while the task is a draft: the caller's own, unseen by anyone
+     * else and not started, until their first message to it publishes it.
+     */
+    draft?: true;
+    /**
      * The caller's place in the task, present only while they have joined it.
      * `recentAt` is the later of the agent's last activity and when the caller
      * last unpinned it (`returnedAt`), which is what orders Recent.
@@ -1511,8 +1516,10 @@ export interface HappyAgentConnection {
      *
      * Publishes the task, membership and agent synchronously. Writes wait for
      * creation and use `mode`; a refusal removes the placeholder before rejection.
+     * A `draft` is made without being started and stays the caller's alone until
+     * their first message to its agent publishes it.
      */
-    createTask(name?: string, mode?: CreateTaskMode): TaskCreationRequest;
+    createTask(name?: string, mode?: CreateTaskMode, draft?: boolean): TaskCreationRequest;
     /** Renames a task for everyone, guarded by its version; ends automatic naming. */
     renameTask(taskId: string, name: string): MutationId;
     close(): void;

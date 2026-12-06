@@ -1435,6 +1435,9 @@ export function botCreatingSidebarItem(
     };
 }
 
+/** The trailing lane a draft task's "Draft" mark stands in. */
+const TASK_DRAFT_MARK_WIDTH = 32;
+
 /**
  * A joined task as its row: a bot's row in every respect but the face, which
  * in a team is the owner's rather than the task's own — a task has none. The
@@ -1449,7 +1452,8 @@ export function botCreatingSidebarItem(
  * The trailing control leaves the task. Leaving is the reader's own act on
  * their own list and loses nothing — the task carries on for everyone else and
  * can be joined again — so it is the row's default; archiving, which ends the
- * task for everybody, waits in the row's menu for the people allowed to.
+ * task for everybody, waits in the row's menu for the people allowed to. A
+ * draft is the reader's alone, so it says "Draft" and its control discards it.
  */
 function taskSidebarItem(
     task: HappyAgentTask,
@@ -1465,9 +1469,12 @@ function taskSidebarItem(
         ...taskFace(task),
         ...(repositories.length > 0 ? { repositories } : {}),
         ...(changeStats ? { changeStats } : {}),
+        // A draft says so in a lane of its own width, so the row keeps its
+        // geometry when the first message publishes it and the mark goes.
+        ...(task.draft === true ? { meta: "Draft", trailingWidth: TASK_DRAFT_MARK_WIDTH } : {}),
         action: {
             icon: "close" as const,
-            label: `Leave ${task.name}`,
+            label: task.draft === true ? "Discard draft" : `Leave ${task.name}`,
             reveal: "hover" as const,
         },
         ...sidebarActivity(task.conversation.activity),
@@ -1851,6 +1858,24 @@ export function rowMenuItems(
     // Archiving ends it for every member, so it is offered only to the people
     // the host says may do that — its owner and the team's owner.
     const task = tasks.find((entry) => entry.workspaceId === item.id);
+    // A draft is the reader's alone: there is nobody to leave it to, so it is
+    // discarded rather than left, which archives it.
+    if (task?.draft === true)
+        return [
+            ...(taskRenamable
+                ? ([
+                      { kind: "item", id: ROW_MENU_RENAME, label: "Rename task", icon: "edit" },
+                      { kind: "separator" },
+                  ] as const)
+                : []),
+            {
+                kind: "item",
+                id: ROW_MENU_ARCHIVE,
+                label: "Discard draft",
+                icon: "archive",
+                danger: true,
+            },
+        ];
     if (task)
         return [
             ...(taskRenamable
@@ -4313,7 +4338,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // A bug is reported in a task of its own, with a draft of its own: the
     // template becomes its unsent first message, naming what was on screen by
     // its `happy://` link so the agent can read it, and the caret waits at the
-    // end of it. The ordinary new-task draft is not touched.
+    // end of it. The ordinary new-task draft is not touched. On a server that
+    // makes draft tasks, the report is a draft task, opened at once.
     const bugReportWorkspace = active?.session?.workspace;
     const bugReportTaskTarget =
         active &&
@@ -4340,6 +4366,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ...(bugReportStartedFrom === undefined ? {} : { startedFrom: bugReportStartedFrom }),
             ...(invalidMessage === undefined ? {} : { invalidMessage }),
         });
+        if (bugReportWorkspace.get().taskDraftsSupported === true) {
+            bugReportWorkspace.taskDraftOpen(draft);
+            composerTypingFocusAtEnd(draft);
+            return;
+        }
         bugReportWorkspace.bugReportCreateOpen();
         // A bug report already being written is come back to as it was;
         // only a fresh one is given the template.
@@ -4930,10 +4961,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 if (happyAgent.status !== "connected") return;
                 const workspace = happyAgent.session?.workspace;
                 // The control on a task leaves it — the reader's own list
-                // loses the row, and the task carries on for everyone else.
+                // loses the row, and the task carries on for everyone else. A
+                // draft has nobody else, so its control discards it instead.
                 const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
                 if (task && workspace) {
-                    void workspace.taskLeave(task.id).catch(() => undefined);
+                    void (
+                        task.draft === true
+                            ? workspace.taskArchive(task.id)
+                            : workspace.taskLeave(task.id)
+                    ).catch(() => undefined);
                     return;
                 }
                 const owner = rowOwnerFind(happyAgent.projects, row.id);
