@@ -147,13 +147,13 @@ it("drops a file search answered after the token moved on", async () => {
     unsubscribe();
 });
 
-it("offers teammates in a new bot's first message, with no files to search", () => {
+it("offers teammates in a new task's first message, with no files to search", () => {
     const { workspace, client, unsubscribe } = store(() => Promise.resolve([]));
-    workspace.botCreateOpen();
-    const composer = workspace.get().botCreate?.composer;
+    workspace.taskCreateOpen();
+    const composer = workspace.get().taskCreate?.composer;
     expect(composer?.get().capabilities.mentions).toBe(true);
 
-    workspace.botCreateTaskUpdate("Loop in @bob");
+    workspace.taskCreateMessageUpdate("Loop in @bob");
     expect(composer?.get().mentionCandidates).toEqual([
         {
             id: "user:u_bob",

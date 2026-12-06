@@ -676,7 +676,8 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
     };
     /** A draft nothing has been done in: unnamed, unsaid, unwritten, and not archived. */
     const taskDraftEmpty = (task: Task): boolean => {
-        if (task.draft !== true || task.status !== "active" || task.name !== "New Task") return false;
+        if (task.draft !== true || task.status !== "active" || task.name !== "New Task")
+            return false;
         const history = historyOf(task.agent.id);
         if (history.pending.length > 0 || history.runs.length > 0) return false;
         return (drafts.get(task.agent.id)?.value?.text ?? "").trim().length === 0;

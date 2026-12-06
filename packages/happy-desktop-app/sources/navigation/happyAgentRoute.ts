@@ -32,6 +32,11 @@ export type HappyAgentRoute =
           readonly chatId: string;
       }
     | { readonly kind: "chats" }
+    /**
+     * Where a bug report is made: a task on the addressed machine, with a
+     * draft of its own beside the ordinary new task's.
+     */
+    | { readonly kind: "bugReportCreate"; readonly happyAgentId: string }
     /** One machine's feed for the reader: what happened there, newest change first. */
     | { readonly kind: "feed"; readonly happyAgentId: string }
     | {
@@ -80,6 +85,8 @@ export type HappyAgentRoute =
           readonly surfaceId: string;
           readonly chat?: { readonly groupId: string; readonly chatId: string };
       }
+    /** Where a new task is made, on the machine it will live on, as a bot is. */
+    | { readonly kind: "taskCreate"; readonly happyAgentId: string }
     /** A channel or direct conversation on a Happy Cloud server. */
     | {
           readonly kind: "messagingChannel";
@@ -112,6 +119,8 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
             return `/chats/${part(route.happyAgentId)}/${part(route.groupId)}/${part(route.chatId)}`;
         case "chats":
             return "/chats";
+        case "bugReportCreate":
+            return `/bug-reports/new/${part(route.happyAgentId)}`;
         case "feed":
             return `/feed/${part(route.happyAgentId)}`;
         case "file": {
@@ -158,6 +167,8 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
                 : "";
             return `/surfaces/${part(route.happyAgentId)}/${part(route.surfaceId)}${chat}`;
         }
+        case "taskCreate":
+            return `/tasks/new/${part(route.happyAgentId)}`;
         case "userProfile":
             return `/people/${part(route.happyAgentId)}/${part(route.userId)}`;
     }
@@ -202,6 +213,10 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
                 : { artifactId: second, kind: "artifact", happyAgentId: first };
         case "blueprint":
             return segments.length === 1 ? { kind: "blueprint" } : undefined;
+        case "bug-reports":
+            return first === "new" && second !== undefined && segments.length === 3
+                ? { kind: "bugReportCreate", happyAgentId: second }
+                : undefined;
         case "bots":
             return first === "new" && second !== undefined && segments.length === 3
                 ? { kind: "botCreate", happyAgentId: second }
@@ -299,6 +314,10 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
                       surfaceId: second,
                   }
                 : undefined;
+        case "tasks":
+            return first === "new" && second !== undefined && segments.length === 3
+                ? { kind: "taskCreate", happyAgentId: second }
+                : undefined;
         default:
             return undefined;
     }
@@ -346,6 +365,10 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
         }
         case "chats":
             return { kind: "chats" };
+        case "bugReportCreate": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            return happyAgentId ? { kind: "bugReportCreate", happyAgentId } : undefined;
+        }
         case "feed": {
             const happyAgentId = fieldOf(record, "happyAgentId");
             return happyAgentId ? { kind: "feed", happyAgentId } : undefined;
@@ -460,6 +483,10 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
                       surfaceId,
                   }
                 : undefined;
+        }
+        case "taskCreate": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            return happyAgentId ? { kind: "taskCreate", happyAgentId } : undefined;
         }
         case "userProfile": {
             const happyAgentId = fieldOf(record, "happyAgentId");

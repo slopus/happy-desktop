@@ -74,7 +74,7 @@ const PROJECTS = [
 
 function workspace() {
     const calls: string[] = [];
-    let drafted = "";
+    const taskComposer = composerStoreCreate("task-create");
     const conversationComposer = composerStoreCreate(SESSION);
     const snapshot = {
         list: {
@@ -127,7 +127,7 @@ function workspace() {
         workspaceFilesLoading: false,
         fileComments: { comments: [] },
         reviews: new Map(),
-        taskDraftsSupported: true,
+        taskCreate: { composer: composerSourceOf(taskComposer) },
     };
     const store = {
         get: () => snapshot,
@@ -139,21 +139,20 @@ function workspace() {
             },
         }),
         subscribe: () => () => undefined,
-        taskDraftOpen: (text: string) => {
-            calls.push("taskDraftOpen");
-            drafted = text;
-        },
+        bugReportCreateOpen: () => calls.push("bugReportCreateOpen"),
+        taskCreateMessageUpdate: (text: string) => taskComposer.getState().textUpdate(text),
         [Symbol.dispose]: () => undefined,
     };
     const proxy = new Proxy(store, {
         get: (target, property) =>
             property in target ? target[property as keyof typeof target] : () => undefined,
     }) as unknown as HappyAgentWorkspaceStore;
-    return { proxy, calls, draft: () => drafted };
+    return { proxy, calls, draft: () => taskComposer.getState().text };
 }
 
 function view() {
     const space = workspace();
+    const opened: string[] = [];
     const snapshot: AppHappyAgentDirectorySnapshot = {
         happyAgents: [
             {
@@ -195,6 +194,7 @@ function view() {
         <AppHappyAgentView
             appearance={appearanceStoreCreate({ mode: "light" })}
             bugReportHost={{ desktopVersion: "2026.11.3", os: "macOS 15.6.0" }}
+            onBugReportCreateOpen={(id) => opened.push(id)}
             onChatSelect={() => undefined}
             onFileClose={() => undefined}
             onFileSelect={() => undefined}
@@ -206,15 +206,16 @@ function view() {
         />,
     );
     onTestFinished(() => rendered.unmount());
-    return { rendered, ...space };
+    return { rendered, opened, ...space };
 }
 
 it("reports a message that failed to display with the bug report prefilled", () => {
-    const { rendered, calls, draft } = view();
+    const { rendered, opened, calls, draft } = view();
     expect(rendered.getByText("Hey, this message failed to display.")).toBeTruthy();
 
     fireEvent.click(rendered.getByRole("button", { name: "Report bug" }));
-    expect(calls).toEqual(["taskDraftOpen"]);
+    expect(calls).toEqual(["bugReportCreateOpen"]);
+    expect(opened).toEqual(["connection:cloud"]);
     expect(draft()).toContain("A message failed to display.");
     expect(draft()).toContain("Server: Happy Cloud");
     expect(draft()).toContain(`Session: ${SESSION}`);
