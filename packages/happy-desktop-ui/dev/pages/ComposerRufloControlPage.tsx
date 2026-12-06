@@ -30,7 +30,7 @@ function Footer(props: { onUnavailable: string; open?: boolean }) {
                 flexDirection: "column",
                 justifyContent: "flex-end",
                 width: 480,
-                height: props.open ? 220 : 40,
+                height: props.open ? 280 : 40,
             }}
         >
             <ComposerFooterBar
