@@ -1,13 +1,17 @@
 /**
  * How the window marks what is waiting for the reader. The window's own choice,
  * kept by the host like the status bar's. The Dock badge counts until the
- * reader turns it off, and subtasks stay unmarked until the reader asks for
- * their dots.
+ * reader turns it off, and subtasks stay unmarked and uncounted until the
+ * reader asks for their dots.
  */
 export interface DesktopNotificationsSnapshot {
-    /** The Dock icon counts the top-level conversations waiting for the reader. */
+    /** The Dock icon counts the conversations waiting for the reader. */
     readonly dockBadgeShown: boolean;
-    /** A subtask's sidebar row wears the unread dot its conversation has. */
+    /**
+     * A subtask's sidebar row wears the unread dot its conversation has, and
+     * the subtask counts toward the Dock badge and the rail's dot. Off, it
+     * does neither.
+     */
     readonly subtaskUnreadShown: boolean;
 }
 

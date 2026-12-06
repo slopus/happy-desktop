@@ -1007,6 +1007,12 @@ function DesktopScreens(props: DesktopRendererProps) {
         props.attention.get,
         props.attention.get,
     );
+    // Subtasks light the rail's dot exactly when they wear their own.
+    const subtaskUnreadShown = useSyncExternalStore(
+        props.notifications.subscribe,
+        props.notifications.get,
+        props.notifications.get,
+    ).subtaskUnreadShown;
     // Only which machine a voice call points into: the call's transcript moves
     // many times a second and must not re-render the shell.
     const voiceFocusConnectionId = useSyncExternalStore(
@@ -1085,7 +1091,12 @@ function DesktopScreens(props: DesktopRendererProps) {
                         status: entry.status,
                         working: listed.some((conversation) => conversation.activity === "running"),
                         unread:
-                            happyAgentEntryUnreadCount(entry, projectsVisibility, attention) > 0,
+                            happyAgentEntryUnreadCount(
+                                entry,
+                                projectsVisibility,
+                                attention,
+                                subtaskUnreadShown,
+                            ) > 0,
                         ...(entry.node?.avatar ? { avatar: entry.node.avatar } : {}),
                         // A call pointing into a machine not on screen is said on its
                         // rail button, the one place that machine is visible.
@@ -2187,6 +2198,7 @@ if (mediaPreviewBridge) {
                         completionChimeWanted({
                             attention: attention.get(),
                             projectsVisibility: projectsVisibility.get(),
+                            subtaskUnreadShown: notifications.get().subtaskUnreadShown,
                             directory: happyAgents.get(),
                             happyAgentId,
                             sessionId,

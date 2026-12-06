@@ -89,14 +89,15 @@ export type HappyAgentGeneralSettingsProps = {
     completionSound?: HappyAgentCompletionSound;
     onCompletionSoundChange?: (sound: HappyAgentCompletionSound) => void;
     /**
-     * Whether the app icon counts the top-level conversations waiting for the
-     * reader. Absent where the host has no icon to mark, which offers no control.
+     * Whether the app icon counts the conversations waiting for the reader.
+     * Absent where the host has no icon to mark, which offers no control.
      */
     dockBadgeShown?: boolean;
     onDockBadgeShownChange?: (shown: boolean) => void;
     /**
-     * Whether subtask rows in the sidebar wear their unread dots. Absent where
-     * the host keeps no such choice, which offers no control.
+     * Whether subtask rows in the sidebar wear their unread dots and count
+     * toward the badge. Absent where the host keeps no such choice, which
+     * offers no control.
      */
     subtaskUnreadShown?: boolean;
     onSubtaskUnreadShownChange?: (shown: boolean) => void;
@@ -391,7 +392,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                                     size="small"
                                 />
                             }
-                            description="Count your bots and joined tasks with unread replies on the app icon. Subtasks never count."
+                            description="Count your bots and joined tasks with unread replies on the app icon. Subtasks count only while their dots are on."
                             htmlFor="happy-agent-settings-dock-badge"
                             label="Unread badge"
                         />
@@ -407,7 +408,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                                     size="small"
                                 />
                             }
-                            description="Mark subtasks with unread replies in the sidebar. They never count toward the badge."
+                            description="Mark subtasks with unread replies in the sidebar and count them toward the badge."
                             htmlFor="happy-agent-settings-subtask-unread"
                             label="Unread dots on subtasks"
                         />

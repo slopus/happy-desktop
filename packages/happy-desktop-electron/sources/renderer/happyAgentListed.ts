@@ -69,23 +69,26 @@ export function happyAgentListedConversations(
 
 /**
  * The one notification eligibility path used by the Dock, rail, and completion
- * chime: the top-level conversations that are listed, less a muted bot. Only
- * the reader's own bots, the tasks they have joined, and their projects'
- * sessions speak for the window; a subtask never does, at any depth, so its
- * unread is left to its own row and the chat that opens it.
+ * chime: the conversations that are listed, less a muted bot's whole tree,
+ * which the sidebar keeps on screen but draws quiet. The reader's own bots,
+ * the tasks they have joined, and their projects' sessions always speak for
+ * the window. A subtask, at any depth, speaks only while the reader has asked
+ * for subtask dots, so the count never includes a row that wears no dot.
  */
 export function happyAgentNotifyingConversations(
     entry: HappyAgentDirectoryEntry,
     visibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
+    subtaskUnreadShown: boolean,
 ): readonly ConversationSummary[] {
+    const quietBots = entry.bots.filter(
+        (bot) => happyAgentBotAttention(attention, entry.id, bot.id) !== "normal",
+    );
     const quiet = new Set([
-        ...entry.bots
-            .filter((bot) => happyAgentBotAttention(attention, entry.id, bot.id) !== "normal")
-            .map((bot) => bot.conversation.id),
-        ...happyAgentBotSubtasks([...entry.bots, ...entry.tasks]).map(
-            (task) => task.conversation.id,
-        ),
+        ...quietBots.map((bot) => bot.conversation.id),
+        ...happyAgentBotSubtasks(
+            subtaskUnreadShown ? quietBots : [...entry.bots, ...entry.tasks],
+        ).map((task) => task.conversation.id),
     ]);
     return happyAgentListedConversations(entry, visibility, attention).filter(
         (conversation) => !quiet.has(conversation.id),
@@ -94,19 +97,20 @@ export function happyAgentNotifyingConversations(
 
 /**
  * Whether one session belongs to this window's notification set right now. A
- * subtask is never in it, so a listed subtask finishes silently whatever
- * reports its finish.
+ * subtask is in it only while subtask dots are shown, so otherwise a listed
+ * subtask finishes silently whatever reports its finish.
  */
 export function happyAgentDirectoryNotifies(
     snapshot: HappyAgentDirectorySnapshot,
     visibility: ProjectsVisibilitySnapshot,
     attention: HappyAgentAttentionSnapshot,
+    subtaskUnreadShown: boolean,
     happyAgentId: string,
     sessionId: string,
 ): boolean {
     const entry = snapshot.happyAgents.find((candidate) => candidate.id === happyAgentId);
     if (!entry) return false;
-    return happyAgentNotifyingConversations(entry, visibility, attention).some(
+    return happyAgentNotifyingConversations(entry, visibility, attention, subtaskUnreadShown).some(
         (conversation) => conversation.id === sessionId,
     );
 }

@@ -95,7 +95,7 @@ function completionChimeRender(context: AudioContext): AudioBuffer {
 }
 
 /**
- * Whether one finished top-level conversation should chime, by the person's
+ * Whether one finished conversation should chime, by the person's
  * choices for its connection and for the bot it belongs to, if any.
  *
  * `focused` means the reader is looking at that connection right now: it is
@@ -105,6 +105,8 @@ function completionChimeRender(context: AudioContext): AudioBuffer {
 export function completionChimeWanted(input: {
     readonly attention: HappyAgentAttentionSnapshot;
     readonly projectsVisibility: ProjectsVisibilitySnapshot;
+    /** Whether subtasks wear their unread dots, and so speak for the window too. */
+    readonly subtaskUnreadShown: boolean;
     readonly directory: HappyAgentDirectorySnapshot;
     readonly happyAgentId: string;
     readonly sessionId: string;
@@ -122,6 +124,7 @@ export function completionChimeWanted(input: {
         input.directory,
         input.projectsVisibility,
         input.attention,
+        input.subtaskUnreadShown,
         input.happyAgentId,
         input.sessionId,
     );
