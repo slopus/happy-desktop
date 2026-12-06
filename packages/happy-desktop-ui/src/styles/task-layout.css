@@ -294,21 +294,12 @@
 }
 
 /*
- * Panes beside each other are narrow, so a pane's strip gives way before it
- * scrolls: its tabs shrink from their titles' widths together, each title
- * fading out within its tab, down to a minimum that still shows the icon and
- * the start of the title. Only tabs that cannot fit at that minimum scroll.
+ * A pane's tab is as wide as its title, up to one width whatever the pane's
+ * width: a longer title fades out within it. Tabs never shrink; a strip too
+ * long for its pane scrolls, and the tab in front is brought into view.
  */
-.happy-task-layout__pane-content
-    .happy-tabbed-pane[data-tab-sizing="content"]
-    :is(.happy-tabbed-pane__strip, .happy-tabbed-pane__tabs) {
-    flex: 0 1 auto;
-    min-width: 0;
-}
-
 .happy-task-layout__pane-content .happy-tabbed-pane[data-tab-sizing="content"] .happy-tabs__tab {
-    flex: 0 1 auto;
-    min-width: 64px;
+    max-width: 240px;
 }
 
 .happy-task-layout {
