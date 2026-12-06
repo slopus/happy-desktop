@@ -22,9 +22,9 @@ const session = (
     ...overrides,
 });
 
-it("calls a session with no title yet a new task, never by its id", () => {
-    expect(happyAgentConversationSummaryProject(session()).title).toBe("New task");
-    expect(happyAgentConversationSummaryProject(session({ title: "  " })).title).toBe("New task");
+it("calls a session with no title yet a new thread, never by its id", () => {
+    expect(happyAgentConversationSummaryProject(session()).title).toBe("New thread");
+    expect(happyAgentConversationSummaryProject(session({ title: "  " })).title).toBe("New thread");
     expect(happyAgentConversationSummaryProject(session({ recap: "Fixing the build" })).title).toBe(
         "Fixing the build",
     );

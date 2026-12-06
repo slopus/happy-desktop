@@ -298,7 +298,7 @@ const menuLabels = () =>
 
 it("lists the joined tasks under the bots, in the reader's order, with their subtasks nested", () => {
     const { container } = view();
-    expect(sectionLabels(container)).toEqual(["Bots", "Tasks", "Projects"]);
+    expect(sectionLabels(container)).toEqual(["Bots", "Recent", "Projects"]);
     expect(rowIds(container)).toEqual([
         "feed",
         "artifacts",
@@ -400,7 +400,7 @@ it("moves a task within the reader's own list with Alt+Arrow", () => {
     vi.unstubAllGlobals();
 });
 
-it("leaves browsing tasks off the Tasks heading", () => {
+it("leaves browsing tasks off the Recent heading", () => {
     const { container } = view();
     expect(container.querySelector('[aria-label="Browse tasks"]')).toBeNull();
 });
@@ -416,16 +416,16 @@ it("hides each connection's Projects section the moment its setting changes", ()
     });
     expect(sectionLabels(container)).toEqual([
         "Bots",
-        "Tasks",
+        "Recent",
         "Projects",
         "Bots",
-        "Tasks",
+        "Recent",
         "Projects",
     ]);
     expect(rowIds(container)).toContain("team/prj_one");
 
     act(() => projectsVisibility.projectsHiddenUpdate("local", true));
-    expect(sectionLabels(container)).toEqual(["Bots", "Tasks", "Bots", "Tasks", "Projects"]);
+    expect(sectionLabels(container)).toEqual(["Bots", "Recent", "Bots", "Recent", "Projects"]);
     expect(rowIds(container)).not.toContain("local/prj_one");
     expect(rowIds(container)).toContain("team/prj_one");
     // Bots and tasks stay listed on both connections.
@@ -494,7 +494,7 @@ it("offers a quiet Browse row when nothing is joined", () => {
     const { container, actions } = view({
         entries: (actions) => [entry("local", actions, { tasks: [] })],
     });
-    expect(sectionLabels(container)).toEqual(["Bots", "Tasks", "Projects"]);
+    expect(sectionLabels(container)).toEqual(["Bots", "Recent", "Projects"]);
     const empty = container.querySelector<HTMLButtonElement>(EMPTY_ROW)!;
     expect(empty.querySelector('[data-happy-desktop-ui="sidebar-item-label"]')!.textContent).toBe(
         "Browse",
@@ -503,7 +503,7 @@ it("offers a quiet Browse row when nothing is joined", () => {
     expect(actions.taskBrowseOpen).toHaveBeenCalledTimes(1);
 });
 
-it("leaves the Tasks section out entirely on a Happy Agent from before tasks", () => {
+it("leaves the Recent section out entirely on a Happy Agent from before tasks", () => {
     const { container } = view({
         entries: (actions) => [entry("local", actions, { tasks: [], version: "0.4.86" })],
     });
@@ -514,10 +514,10 @@ it("leaves the Tasks section out entirely on a Happy Agent from before tasks", (
 /** A Happy Agent that makes and renames tasks, not only lists them. */
 const CREATES = "0.4.87-preview.6";
 
-/** The New task row directly under Search, the sidebar's one way to make a task. */
+/** The New thread row directly under Search, the sidebar's one way to make a task. */
 const NEW_TASK_ROW = '[data-happy-desktop-ui="sidebar-item"][data-item-id="new-chat"]';
 
-it("makes a task from the New task row under Search", () => {
+it("makes a task from the New thread row under Search", () => {
     const onTaskCreateOpen = vi.fn();
     const { container, actions } = view({
         onTaskCreateOpen,
@@ -525,7 +525,7 @@ it("makes a task from the New task row under Search", () => {
     });
     const create = container.querySelector<HTMLButtonElement>(NEW_TASK_ROW)!;
     expect(create).not.toBeNull();
-    expect(create.textContent).toContain("New task");
+    expect(create.textContent).toContain("New thread");
     expect(container.querySelector('[aria-label="Browse tasks"]')).toBeNull();
 
     fireEvent.click(create);
@@ -533,14 +533,14 @@ it("makes a task from the New task row under Search", () => {
     expect(actions.taskBrowseOpen).not.toHaveBeenCalled();
 });
 
-it("makes a task from the hover-revealed + on the Tasks heading", () => {
+it("makes a task from the hover-revealed + on the Recent heading", () => {
     const onTaskCreateOpen = vi.fn();
     const { container, actions } = view({
         onTaskCreateOpen,
         entries: (actions) => [entry("local", actions, { version: CREATES })],
     });
     const plus = container.querySelector<HTMLButtonElement>(
-        '[aria-label="New task"][data-happy-desktop-ui="sidebar-section-action"]',
+        '[aria-label="New thread"][data-happy-desktop-ui="sidebar-section-action"]',
     )!;
     expect(plus).not.toBeNull();
     expect(plus.getAttribute("data-reveal")).toBe("hover");
@@ -616,7 +616,7 @@ const commandHeld =
 const commandN = (target: Element | Window = window) =>
     fireEvent.keyDown(target, { key: "n", code: "KeyN", ...commandHeld });
 
-it("opens New task on the machine on screen with Command-N, and shows the chord on its row", () => {
+it("opens New thread on the machine on screen with Command-N, and shows the chord on its row", () => {
     const onTaskCreateOpen = vi.fn();
     const { container } = view({
         onTaskCreateOpen,
@@ -654,7 +654,7 @@ it("leaves Command-N alone on a Happy Agent that cannot make tasks", () => {
     ).toBeNull();
 });
 
-it("offers New task in the command palette with its chord, only where a task can be made", () => {
+it("offers New thread in the command palette with its chord, only where a task can be made", () => {
     const context = {
         archivedSessions: [],
         bots: [],
@@ -676,7 +676,7 @@ it("offers New task in the command palette with its chord, only where a task can
     }).flatMap((section) => section.rows);
     const task = rows.find((candidate) => candidate.id === "action:task-create");
     expect(task).toMatchObject({
-        title: "New task",
+        title: "New thread",
         shortcut: { caps: APP_SHORTCUTS.taskCreate.caps },
         command: { kind: "taskCreate" },
     });

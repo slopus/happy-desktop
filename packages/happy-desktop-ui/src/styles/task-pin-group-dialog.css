@@ -1,0 +1,76 @@
+/* The pin group dialog: its name, then the icon and the picture it may wear. */
+.happy-task-pin-group {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.happy-task-pin-group__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.happy-task-pin-group__label {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-task-pin-group__note {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+/* The offered glyphs wrap in rows of 32px choices, 4px apart. */
+.happy-task-pin-group__glyphs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.happy-task-pin-group__glyph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.happy-task-pin-group__glyph:hover {
+    background: var(--happy-hover-fill);
+    color: var(--text);
+}
+
+.happy-task-pin-group__glyph[aria-checked="true"] {
+    border-color: var(--text);
+    color: var(--text);
+}
+
+.happy-task-pin-group__glyph:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: 1px;
+}
+
+.happy-task-pin-group__picture {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.happy-task-pin-group__preview {
+    display: block;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    object-fit: cover;
+}

@@ -74,3 +74,31 @@ export function Octicon(props: OcticonProps) {
 
 export const ioniconNames = Object.keys(ioniconsGlyphs) as IoniconName[];
 export const octiconNames = Object.keys(octiconsGlyphs) as OcticonName[];
+
+/**
+ * One glyph from either family, for a mark the reader picked by name, such as
+ * a pin group's. Resolved from a name with `vectorGlyphOf`, so an unknown name
+ * never reaches the font.
+ */
+export type VectorGlyph =
+    | { readonly set: "ionicons"; readonly name: IoniconName }
+    | { readonly set: "octicons"; readonly name: OcticonName };
+
+/** The glyph a family and name address, or undefined when the family draws no such glyph. */
+export function vectorGlyphOf(set: "ionicons" | "octicons", name: string): VectorGlyph | undefined {
+    if (set === "ionicons")
+        return Object.hasOwn(ioniconsGlyphs, name) ? { set, name: name as IoniconName } : undefined;
+    return Object.hasOwn(octiconsGlyphs, name) ? { set, name: name as OcticonName } : undefined;
+}
+
+export type VectorGlyphIconProps = VectorIconBaseProps & { glyph: VectorGlyph };
+
+/** A `VectorGlyph`, drawn by its own family. */
+export function VectorGlyphIcon(props: VectorGlyphIconProps) {
+    const { glyph, ...rest } = props;
+    return glyph.set === "ionicons" ? (
+        <Ionicon {...rest} name={glyph.name} />
+    ) : (
+        <Octicon {...rest} name={glyph.name} />
+    );
+}

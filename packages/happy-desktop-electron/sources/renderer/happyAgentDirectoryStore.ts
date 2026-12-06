@@ -208,6 +208,10 @@ export interface HappyAgentDirectoryEntry {
     readonly taskRepositories?: Pick<HappyAgentTaskRepositoriesSnapshot, "tasks" | "changed">;
     /** Task acts the host refused, with the reason to show. */
     readonly taskFailures: HappyAgentSessionListSnapshot["taskFailures"];
+    /** The reader's pin groups; absent from a server without pins. */
+    readonly taskPins?: HappyAgentSessionListSnapshot["taskPins"];
+    /** Why the last pin change did not go through. */
+    readonly taskPinFailure?: HappyAgentSessionListSnapshot["taskPinFailure"];
     readonly session?: HappyAgentSession;
     readonly setup?: HappyAgentConnectionHandle["setup"];
     /** The server refused this window's sign-in; absent while it holds. */
@@ -476,6 +480,8 @@ function projectsRead(
     | "botFailures"
     | "tasks"
     | "taskFailures"
+    | "taskPins"
+    | "taskPinFailure"
 > {
     const workspace = session.workspace.get();
     const projects = workspace.list.projects;
@@ -490,6 +496,8 @@ function projectsRead(
         botFailures: workspace.list.botFailures,
         tasks: workspace.list.tasks,
         taskFailures: workspace.list.taskFailures,
+        taskPins: workspace.list.taskPins,
+        taskPinFailure: workspace.list.taskPinFailure,
     };
 }
 
@@ -506,6 +514,8 @@ function projectsMatch(
         | "botFailures"
         | "tasks"
         | "taskFailures"
+        | "taskPins"
+        | "taskPinFailure"
     >,
 ): boolean {
     return (
@@ -517,7 +527,9 @@ function projectsMatch(
         entry.subtaskFailures === next.subtaskFailures &&
         entry.botFailures === next.botFailures &&
         entry.tasks === next.tasks &&
-        entry.taskFailures === next.taskFailures
+        entry.taskFailures === next.taskFailures &&
+        entry.taskPins === next.taskPins &&
+        entry.taskPinFailure === next.taskPinFailure
     );
 }
 
@@ -1085,6 +1097,8 @@ export function happyAgentDirectoryStoreCreate(
             botFailures: NO_BOT_FAILURES,
             tasks: NO_TASKS,
             taskFailures: NO_TASK_FAILURES,
+            taskPins: undefined,
+            taskPinFailure: undefined,
             session: undefined,
             setup: undefined,
         };

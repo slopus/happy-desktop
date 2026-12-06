@@ -23,6 +23,7 @@ import { CountBadge, KeyCap } from "./Badge";
 import { Button } from "./Button";
 import { happyWordmarkLightUrl } from "./assets";
 import { Icon, type IconName } from "./Icon";
+import { VectorGlyphIcon, type VectorGlyph } from "./vectorIcons/VectorIcon";
 import { IconTile, type IconTileTone } from "./IconTile";
 import {
     commandShortcut,
@@ -111,6 +112,12 @@ export type SidebarItem = {
     repositories?: readonly RepositoryStackEntry[];
     /** The row's glyph. A `person`/`agent`/`project` row paints it inside the avatar tile. */
     icon?: IconName;
+    /**
+     * A `section` heading's own mark, before its title: a glyph the reader
+     * picked from either family, as a pin group wears. A heading with an
+     * `imageUrl` shows that picture in the same box instead.
+     */
+    glyph?: VectorGlyph;
     /**
      * The hue of the tile a `person`/`agent`/`project` row's glyph sits on, for
      * a row that is one kind of place, such as Artifacts or a todo list. Absent
@@ -345,6 +352,8 @@ export type SidebarSection = {
      * own order arrangeable but takes none from elsewhere.
      */
     acceptsDrops?: boolean;
+    /** All rows belong to heading items; do not let a row land above the first. */
+    itemsRequireHeading?: boolean;
     /** Make the label and trailing chevron one disclosure button. */
     headingDisclosure?: boolean;
     /** Plain context, visible below open and folded headings. */
@@ -1215,6 +1224,7 @@ function dragSlotsBlocked(
     all: readonly SidebarItem[],
     peers: readonly string[],
     from: number,
+    itemsRequireHeading: boolean,
 ): readonly boolean[] {
     const breaks = (item: SidebarItem): boolean =>
         (item.depth ?? 0) === 0 && (item.kind === "section" || item.kind === "separator");
@@ -1232,6 +1242,9 @@ function dragSlotsBlocked(
         return end;
     };
     const shown = new Set(visibleRows(all).map((row) => row.item.id));
+    // A list that opens with a section has no loose run above it to hold a
+    // row, so no row lands there: every row stays inside some section.
+    const sectioned = itemsRequireHeading && all[0]?.kind === "section";
     const movedId = peers[from];
     const at = all.findIndex((item) => item.id === movedId);
     if (at < 0) return peers.map(() => false);
@@ -1250,6 +1263,7 @@ function dragSlotsBlocked(
                 section && rest[insert]!.kind !== "separator"
                     ? blockEnd(rest, insert)
                     : runEnd(rest, insert);
+        if (sectioned && !section && insert === 0) return true;
         const after = visibleRows([...rest.slice(0, insert), ...moved, ...rest.slice(insert)]);
         const still = new Set(after.map((row) => row.item.id));
         for (const id of shown) if (!still.has(id)) return true;
@@ -2233,6 +2247,21 @@ function SidebarRow({
                 tabIndex={props.tabStop === undefined ? undefined : props.tabStop ? 0 : -1}
                 type="button"
             >
+                {item().imageUrl || item().glyph ? (
+                    /* The reader's own mark for the heading leads its title, in
+                       a fixed box, so a picture and a glyph stand alike. */
+                    <span
+                        aria-hidden="true"
+                        className="happy-sidebar__section-item-mark"
+                        data-happy-desktop-ui="sidebar-section-item-mark"
+                    >
+                        {item().imageUrl ? (
+                            <img alt="" draggable={false} src={item().imageUrl} />
+                        ) : (
+                            <VectorGlyphIcon glyph={item().glyph!} size={14} />
+                        )}
+                    </span>
+                ) : null}
                 <span
                     className="happy-sidebar__section-item-label"
                     data-happy-desktop-ui="sidebar-section-item-label"
@@ -3727,7 +3756,13 @@ export function Sidebar(props: SidebarProps) {
         const peers = units.map((unit) => items[unit[0]!]!.id);
         const blocked =
             parentId === undefined && !across
-                ? dragSlotsBlocked(listItemsOf(listId) ?? items, peers, blockIndex)
+                ? dragSlotsBlocked(
+                      listItemsOf(listId) ?? items,
+                      peers,
+                      blockIndex,
+                      sections.find((section) => section.id === listId)?.itemsRequireHeading ===
+                          true,
+                  )
                 : undefined;
         const held = blocks[blockIndex]!;
         const heldFirst = bounds[held[0]!];
@@ -4138,7 +4173,13 @@ export function Sidebar(props: SidebarProps) {
         const peers = units.map((unit) => items[unit[0]!]!.id);
         const blocked =
             parentId === undefined
-                ? dragSlotsBlocked(listItemsOf(listId) ?? items, peers, from)
+                ? dragSlotsBlocked(
+                      listItemsOf(listId) ?? items,
+                      peers,
+                      from,
+                      sections.find((section) => section.id === listId)?.itemsRequireHeading ===
+                          true,
+                  )
                 : [];
         const step = event.key === "ArrowUp" ? -1 : 1;
         let to = from + step;

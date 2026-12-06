@@ -65,6 +65,11 @@ import { happyAgentSyncRead } from "./happyAgentSyncRead.js";
 import { gitSnapshotStateUpdate, type GitSnapshotState } from "./gitSnapshotState.js";
 import { CHECKING_SERVER_COMPATIBILITY, serverCompatibility } from "./compatibility.js";
 import { MessageRefusedError, projectRegistrationError } from "./errors.js";
+import { taskPinsEnvelopeRead } from "./taskPins.js";
+import {
+    happyCloudRequestCreate,
+    HappyCloudRequestRefusal,
+} from "../happyAgent/happyAgentProviderCredentials.js";
 import { UserError } from "../types.js";
 import {
     agentOwnerNamed,
@@ -75,7 +80,11 @@ import {
     taskOwnerNamed,
 } from "./workspaceless.js";
 import type { UserEnvironmentReport } from "./userEnvironment.js";
-import { deepEqual, happyAgentPermissionModeRead } from "../happyAgent/happyAgentSupport.js";
+import {
+    deepEqual,
+    happyAgentPermissionModeRead,
+    happyAgentUserError,
+} from "../happyAgent/happyAgentSupport.js";
 import { happyAgentDraftAppended } from "../happyAgent/happyAgentChatDraftAppend.js";
 import type { HappyAgentDebugLogInput } from "../happyAgent/happyAgentDebugLogStore.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
@@ -132,6 +141,9 @@ import type {
     ServerCompatibility,
     TaskOwner,
     TaskGroup,
+    TaskPinGroupUpdate,
+    TaskPinPlace,
+    TaskPins,
 } from "./types.js";
 import { sidebarReadAheadOrder, type SidebarReadAheadRows } from "./types.js";
 import type { HappyAgentGenUiConversationActions } from "../happyAgent/happyAgentGenUiActionResult.js";
@@ -198,6 +210,8 @@ const FEED_READ_AHEAD_LIMIT = 1_000;
 const MUTATION_RESPONSE_TIMEOUT_MS = 60_000;
 const SEND_ATTEMPTS = 3;
 const INITIAL_SEND_RETRY_MS = 250;
+/** How many times one pin change is sent before its failure is final. */
+const TASK_PIN_ATTEMPTS = 4;
 /**
  * Draft text is optimistic, so it is projected immediately while persistence
  * waits for a short pause in typing. Emptying a draft is persisted immediately,
@@ -711,6 +725,19 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         tasks: [],
         workspaces: [],
     }));
+    /**
+     * The caller's pin groups, or null while the server has stated none (one
+     * without pins never does). Only a state with a higher revision replaces
+     * it, from a bootstrap, a mutation answer, or a read, so an answer
+     * and its own event arriving in either order settle on the newer one.
+     */
+    let taskPins: TaskPins | null = null;
+    /** Adopts `next` when it is newer than what is held; says whether it was. */
+    const taskPinsAdopt = (next: TaskPins): boolean => {
+        if (taskPins !== null && next.revision <= taskPins.revision) return false;
+        taskPins = next;
+        return true;
+    };
     /*
      * Which projects the next groups publish has to project again. Agent versions,
      * drafts, modes and Git scans name the projects they reach. Anything else that
@@ -1181,7 +1208,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const { botGroups, groups, taskGroups } = groupsStore.getState();
         for (const subscriber of groupSubscribers) {
             if (subscriber.closed) continue;
-            subscriber.onChange(groups, state, botGroups, taskGroups, changes);
+            subscriber.onChange(groups, state, botGroups, taskGroups, changes, taskPins);
             for (const delta of deltas) subscriber.onDelta?.(delta);
         }
     };
@@ -2598,6 +2625,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 workspaces: owners.workspaces,
             });
             taskOwnersEnsure(bootstrap.tasks ?? []);
+            // A server without pins never states them; this connection keeps
+            // the newest full state from bootstrap, mutation replies or SSE.
+            if (happyCloud) {
+                const pins = taskPinsEnvelopeRead(received);
+                if (pins !== undefined) taskPinsAdopt(pins);
+            }
             const gitWorkspaceIds = new Set(
                 activeGitWorkspaceIds(bootstrap.projects, bootstrap.workspaces),
             );
@@ -3106,6 +3139,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const cloudEvent = event as unknown as { readonly type: string; readonly payload: unknown };
         if (cloudEvent.type === "repository.updated") {
             repositoryUpdated(cloudEvent.payload);
+            return;
+        }
+        // An event announces a revision; the authenticated snapshot confirms it.
+        if (happyCloud && cloudEvent.type === "task_pins.updated") {
+            const pins = taskPinsEnvelopeRead(cloudEvent.payload);
+            if (pins !== undefined) taskPinsRefresh(pins.revision);
             return;
         }
         const eventAgentId = agentIdOfEvent(event);
@@ -5120,6 +5159,134 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     };
 
     /**
+     * Happy Cloud's own routes with this connection's bearer, for the pin
+     * routes the protocol package has no methods for. Absent elsewhere.
+     */
+    const cloudRequest = happyCloud
+        ? happyCloudRequestCreate({
+              endpoint,
+              token: options.token,
+              ...(options.fetch ? { fetch: options.fetch } : {}),
+          })
+        : undefined;
+
+    let taskPinsWantedRevision = 0;
+    let taskPinsReading = false;
+    const taskPinsRefresh = (revision: number): void => {
+        const request = cloudRequest;
+        if (request === undefined || taskPins === null || revision <= taskPins.revision) return;
+        taskPinsWantedRevision = Math.max(taskPinsWantedRevision, revision);
+        if (taskPinsReading) return;
+        taskPinsReading = true;
+        void (async () => {
+            try {
+                while (!closed && (taskPins?.revision ?? 0) < taskPinsWantedRevision) {
+                    const wanted = taskPinsWantedRevision;
+                    const pins = taskPinsEnvelopeRead(
+                        await request(
+                            "GET",
+                            "v0/task-pins",
+                            undefined,
+                            undefined,
+                            deadlineSignal(),
+                        ),
+                    );
+                    if (closed) return;
+                    if (pins === undefined || pins.revision < wanted)
+                        throw new Error("The pinned tasks snapshot was incomplete.");
+                    if (taskPinsAdopt(pins)) publishGroups();
+                }
+            } catch (error) {
+                if (closed || (taskPins?.revision ?? 0) >= taskPinsWantedRevision) return;
+                reportBackgroundError(error);
+                // The desktop bootstrap includes both pins and memberships,
+                // so the existing feed recovery also recovers Recent's order.
+                daemonVerify = true;
+                retryUpdates();
+            } finally {
+                taskPinsReading = false;
+            }
+        })();
+    };
+
+    /**
+     * Sends one pin change and adopts the whole state it answers with,
+     * resolving with that state's revision once it is published. Every
+     * attempt sends the same body under the same mutation ID, so an attempt
+     * whose answer was lost is not applied twice: each change names its place
+     * absolutely and a new group carries the ID made for it here. Changes go
+     * one after another, in the order they were asked for, so a group made by
+     * one exists before the next names it. A refusal rejects with the
+     * server's words; the caller states it, so nothing reports it again here.
+     */
+    const taskPinsChange = (
+        action: MutationAction,
+        method: "POST" | "PATCH" | "PUT" | "DELETE",
+        path: string,
+        body: Readonly<Record<string, unknown>> | Blob,
+    ): Promise<number> => {
+        const mutationId = nextId();
+        const sent = body instanceof Blob ? body : { ...body, mutationId };
+        return new Promise<number>((resolve, reject) => {
+            mutation(
+                action,
+                mutationId,
+                async () => {
+                    if (cloudRequest === undefined)
+                        throw new UserError("This server keeps no pinned tasks.", "unsupported");
+                    let retryMs = INITIAL_SEND_RETRY_MS;
+                    for (let attempt = 1; ; attempt += 1) {
+                        try {
+                            const answer = await cloudRequest(
+                                method,
+                                path,
+                                sent,
+                                undefined,
+                                deadlineSignal(),
+                            );
+                            const pins = taskPinsEnvelopeRead(answer);
+                            if (pins === undefined)
+                                throw new UserError("The server did not confirm the pin change.");
+                            return pins;
+                        } catch (error) {
+                            // An upload whose bytes were collected before they
+                            // were recorded is asked to be sent again.
+                            const retryable =
+                                !(error instanceof HappyCloudRequestRefusal) ||
+                                error.status === 408 ||
+                                error.status === 429 ||
+                                error.status >= 500 ||
+                                (body instanceof Blob && error.status === 409);
+                            if (
+                                rootController.signal.aborted ||
+                                !retryable ||
+                                attempt >= TASK_PIN_ATTEMPTS
+                            )
+                                throw error;
+                            await wait(retryMs, rootController.signal);
+                            retryMs = Math.min(retryMs * 2, MAXIMUM_RECONNECT_MS);
+                        }
+                    }
+                },
+                (pins) => {
+                    if (taskPinsAdopt(pins)) publishGroups();
+                    resolve(pins.revision);
+                },
+                (error) => {
+                    reject(happyAgentUserError(error));
+                    return false;
+                },
+                undefined,
+                "task-pins",
+            );
+        });
+    };
+    const taskPinPath = (taskId: string, verb: "pin" | "unpin"): string =>
+        `v0/tasks/${encodeURIComponent(taskId)}/${verb}`;
+    const taskPinGroupPath = (groupId: string): string =>
+        `v0/task-pin-groups/${encodeURIComponent(groupId)}`;
+
+    /**
      * Archives or unarchives a task for everyone, guarded by the version this
      * connection holds. The host refuses a caller it does not let archive the
      * task, and a version someone else has already moved past; both refusals
@@ -5509,6 +5676,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 groupState(),
                 groupsStore.getState().botGroups,
                 groupsStore.getState().taskGroups,
+                undefined,
+                taskPins,
             );
             return {
                 projects: () => {
@@ -6897,6 +7066,61 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         },
         unarchiveTask(taskId) {
             return taskArchivalSet(taskId, false);
+        },
+        taskPin(taskId, place) {
+            return taskPinsChange(
+                "pin_task",
+                "POST",
+                taskPinPath(taskId, "pin"),
+                "groupId" in place
+                    ? { groupId: place.groupId, afterTaskId: place.afterTaskId }
+                    : {
+                          newGroup: {
+                              id: place.newGroup.id,
+                              name: place.newGroup.name,
+                              icon:
+                                  place.newGroup.glyph === null
+                                      ? null
+                                      : { kind: "glyph", name: place.newGroup.glyph },
+                              afterGroupId: place.newGroup.afterGroupId,
+                          },
+                          afterTaskId: null,
+                      },
+            );
+        },
+        taskUnpin(taskId) {
+            return taskPinsChange("unpin_task", "POST", taskPinPath(taskId, "unpin"), {});
+        },
+        taskPinGroupUpdate(groupId, update) {
+            return taskPinsChange("update_pin_group", "PATCH", taskPinGroupPath(groupId), {
+                ...(update.name === undefined ? {} : { name: update.name }),
+                ...(update.glyph === undefined
+                    ? {}
+                    : {
+                          icon:
+                              update.glyph === null ? null : { kind: "glyph", name: update.glyph },
+                      }),
+                ...(update.collapsed === undefined ? {} : { collapsed: update.collapsed }),
+            });
+        },
+        taskPinGroupImageSet(groupId, image) {
+            return taskPinsChange(
+                "set_pin_group_image",
+                "PUT",
+                `${taskPinGroupPath(groupId)}/image`,
+                image,
+            );
+        },
+        taskPinGroupReorder(groupId, afterGroupId) {
+            return taskPinsChange(
+                "reorder_pin_group",
+                "POST",
+                `${taskPinGroupPath(groupId)}/reorder`,
+                { afterGroupId },
+            );
+        },
+        taskPinGroupDelete(groupId) {
+            return taskPinsChange("delete_pin_group", "DELETE", taskPinGroupPath(groupId), {});
         },
         createTask(name, mode) {
             // As with a bot, all three identities are named here, and the task
