@@ -288,26 +288,31 @@
     --happy-task-layout-toggle-lane: 36px;
 }
 
-/* An open side pane's strip starts after its show and hide control. */
+/* An open side pane's strip and grab band start after its show and hide
+   control, however deep in the pane's content its strip stands. */
 .happy-task-layout[data-side-toggle]:not([data-side-collapsed])
     > .happy-task-layout__pane[data-pane="side"]
-    > .happy-task-layout__pane-content
-    > .happy-tabbed-pane
-    > :is(.happy-tabbed-pane__bar, .happy-tabbed-pane__grab) {
-    padding-left: var(--happy-task-layout-toggle-lane);
+    > .happy-task-layout__pane-content {
+    --happy-tabbed-pane-lead-lane: var(--happy-task-layout-toggle-lane);
 }
 
 /* Folded, the control stands at main's trailing top corner, and main's own
-   strip and controls end before it. */
+   strip, controls, and grab band end before it. */
+.happy-task-layout[data-side-toggle][data-side-collapsed]
+    > .happy-task-layout__pane[data-pane="main"]
+    > .happy-task-layout__pane-content {
+    --happy-tabbed-pane-end-lane: calc(
+        var(--happy-task-layout-toggle-lane) - 2px +
+            var(--happy-desktop-app-shell-caption-inset, 0px)
+    );
+}
+
 .happy-task-layout[data-side-toggle][data-side-collapsed]
     > .happy-task-layout__pane[data-pane="main"]
     > .happy-task-layout__pane-content
     > .happy-tabbed-pane
-    > :is(.happy-tabbed-pane__bar, .happy-tabbed-pane__grab) {
-    padding-right: calc(
-        var(--happy-task-layout-toggle-lane) - 2px +
-            var(--happy-desktop-app-shell-caption-inset, 0px)
-    );
+    > .happy-tabbed-pane__bar {
+    padding-right: var(--happy-tabbed-pane-end-lane);
 }
 
 /* While the divider is held nothing under the pointer is selected or hovered. */
