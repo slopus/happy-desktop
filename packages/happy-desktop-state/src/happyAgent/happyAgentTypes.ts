@@ -7,6 +7,7 @@
 
 import type { ConversationSummary } from "../conversation/conversationSummary.js";
 import type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
+import type { HappyAgentTaskLayout } from "./happyAgentTaskLayout.js";
 import type { HappyAgentTaskPins } from "./happyAgentTaskPins.js";
 
 export type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
@@ -189,6 +190,12 @@ export interface HappyAgentTask {
     readonly draft?: true;
     /** The reader's place in it; absent until they join. */
     readonly membership?: { readonly orderKey: string };
+    /**
+     * What the task shows beyond its plain chat, shared by everyone on it;
+     * `null` is the plain chat. Absent where tasks keep no layout, which is
+     * every Happy Agent but Happy Cloud.
+     */
+    readonly layout?: HappyAgentTaskLayout | null;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { agentArchived, agentArchivedAt } from "./agentArchived.js";
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
+import { taskLayoutOf } from "./taskLayout.js";
 import { happyAgentPreviewResultRead } from "../happyAgent/happyAgentPreviewsStore.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
 import { gitSnapshotProject, type GitSnapshotState } from "./gitSnapshotState.js";
@@ -1263,6 +1264,8 @@ export function projectTasks(
                 ),
                 unread: unreadOf([task.agent]),
             };
+            const layout = taskLayoutOf(task);
+            if (layout !== undefined) value.layout = layout;
             rows?.set(task, value);
             return value;
         });
