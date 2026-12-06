@@ -171,8 +171,8 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
                     <EmptyState
                         description={
                             props.canChange
-                                ? "A policy gates or refuses what people and agents may do with this server's computers, repositories, vaults, plugins and secrets."
-                                : "Nobody has written a policy yet. Access follows this server's own permissions."
+                                ? "Nothing is allowed without an allow policy, so nobody can use this server's computers, repositories, vaults, plugins or secrets. Add an allow policy, such as one for the team members on every object of a kind."
+                                : "This server has no policies, so nothing is allowed. Ask an owner to add one."
                         }
                         icon="shield"
                         title="No policies yet"
@@ -185,8 +185,8 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
                 <HappyAgentSettingsSection
                     description={
                         props.canChange
-                            ? "Each policy gates or refuses what its objects allow. A rules policy is read while the server answers; a code policy decides when an object is used."
-                            : "What this server gates or refuses. You can read them but not change them."
+                            ? "Nothing is allowed unless an allow policy grants it, and a deny policy refuses whatever it covers. Every server starts with default allow policies for everyone. A rules policy is read while the server answers; a code policy decides when an object is used."
+                            : "What this server allows and refuses. You can read them but not change them."
                     }
                     title="Policies"
                 >

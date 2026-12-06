@@ -23,8 +23,8 @@ export const HAPPY_AGENT_POLICY_KIND_TEXT: Readonly<
 
 /** What each mode does, in one line under the choice. */
 export const HAPPY_AGENT_POLICY_MODE_TEXT: Readonly<Record<HappyAgentPolicyMode, string>> = {
-    allow: "A gate: only those a rule grants may do the actions it names.",
-    deny: "A refusal: whatever it covers is refused.",
+    allow: "A grant: nothing is allowed unless an allow policy grants it.",
+    deny: "A refusal: whatever it covers is refused, even where an allow policy grants it.",
 };
 
 /** What each format is, in one line under the choice. */
@@ -53,12 +53,15 @@ export function happyAgentPolicyRuleEmpty(): HappyAgentPolicyDraftRule {
         key: ruleKey(),
         teams: [],
         users: [],
+        exceptTeams: [],
+        exceptUsers: [],
         actors: "any",
         actions: [],
         branches: [],
         repos: [],
         plugins: [],
         tools: [],
+        toolClasses: [],
         paths: [],
         message: null,
     };
@@ -171,12 +174,15 @@ function ruleJson(rule: HappyAgentPolicyRule): Record<string, unknown> {
     return {
         ...(rule.teams.length > 0 ? { teams: rule.teams } : {}),
         ...(rule.users.length > 0 ? { users: rule.users } : {}),
+        ...(rule.exceptTeams.length > 0 ? { exceptTeams: rule.exceptTeams } : {}),
+        ...(rule.exceptUsers.length > 0 ? { exceptUsers: rule.exceptUsers } : {}),
         ...(rule.actors === "any" ? {} : { actors: rule.actors }),
         ...(rule.actions.length > 0 ? { actions: rule.actions } : {}),
         ...(rule.branches.length > 0 ? { branches: rule.branches } : {}),
         ...(rule.repos.length > 0 ? { repos: rule.repos } : {}),
         ...(rule.plugins.length > 0 ? { plugins: rule.plugins } : {}),
         ...(rule.tools.length > 0 ? { tools: rule.tools } : {}),
+        ...(rule.toolClasses.length > 0 ? { toolClasses: rule.toolClasses } : {}),
         ...(rule.paths.length > 0 ? { paths: rule.paths } : {}),
         ...(rule.message === null ? {} : { message: rule.message }),
     };
@@ -210,11 +216,14 @@ export function happyAgentPolicyRulesParse(
         for (const name of [
             "teams",
             "users",
+            "exceptTeams",
+            "exceptUsers",
             "actions",
             "branches",
             "repos",
             "plugins",
             "tools",
+            "toolClasses",
             "paths",
         ]) {
             const value = texts(rule[name], name);
@@ -222,8 +231,14 @@ export function happyAgentPolicyRulesParse(
             lists[name] = value;
         }
         const actors = rule.actors;
-        if (actors !== undefined && actors !== "any" && actors !== "people" && actors !== "agents")
-            return { error: '"actors" is "any", "people" or "agents".' };
+        if (
+            actors !== undefined &&
+            actors !== "any" &&
+            actors !== "people" &&
+            actors !== "agents" &&
+            actors !== "chief_of_staff"
+        )
+            return { error: '"actors" is "any", "people", "agents" or "chief_of_staff".' };
         const message = rule.message;
         if (message !== undefined && typeof message !== "string")
             return { error: '"message" is a string.' };
@@ -231,12 +246,15 @@ export function happyAgentPolicyRulesParse(
             key: ruleKey(),
             teams: lists.teams ?? [],
             users: lists.users ?? [],
+            exceptTeams: lists.exceptTeams ?? [],
+            exceptUsers: lists.exceptUsers ?? [],
             actors: (actors as HappyAgentPolicyActors | undefined) ?? "any",
             actions: lists.actions ?? [],
             branches: lists.branches ?? [],
             repos: lists.repos ?? [],
             plugins: lists.plugins ?? [],
             tools: lists.tools ?? [],
+            toolClasses: lists.toolClasses ?? [],
             paths: lists.paths ?? [],
             message: typeof message === "string" ? message : null,
         });

@@ -41,6 +41,10 @@ const CONDITION_TEXT: Readonly<Record<string, { readonly label: string; readonly
         branches: { label: "Branches", hint: "Patterns such as feature/*, comma separated" },
         plugins: { label: "Plugins", hint: "Plugin IDs such as github, comma separated" },
         tools: { label: "Tools", hint: "Patterns such as merge*, comma separated" },
+        toolClasses: {
+            label: "Tool classes",
+            hint: "read, safe or destructive, comma separated; covers tools added later too",
+        },
         paths: { label: "Paths", hint: "Patterns such as Legal/*, comma separated" },
     };
 
@@ -92,6 +96,8 @@ function RuleEditor(props: {
                 return rule.plugins;
             case "tools":
                 return rule.tools;
+            case "toolClasses":
+                return rule.toolClasses;
             case "paths":
                 return rule.paths;
             default:
@@ -111,6 +117,9 @@ function RuleEditor(props: {
                 return;
             case "tools":
                 change({ tools: patterns });
+                return;
+            case "toolClasses":
+                change({ toolClasses: patterns });
                 return;
             case "paths":
                 change({ paths: patterns });
@@ -138,12 +147,18 @@ function RuleEditor(props: {
                 aria-label="Who the rule is about"
                 disabled={props.disabled}
                 onChange={(value) =>
-                    change({ actors: value === "people" || value === "agents" ? value : "any" })
+                    change({
+                        actors:
+                            value === "people" || value === "agents" || value === "chief_of_staff"
+                                ? value
+                                : "any",
+                    })
                 }
                 segments={[
                     { value: "any", label: "Anyone" },
                     { value: "people", label: "People" },
                     { value: "agents", label: "Agents" },
+                    { value: "chief_of_staff", label: "Chief of Staff" },
                 ]}
                 size="small"
                 value={rule.actors}
@@ -196,6 +211,32 @@ function RuleEditor(props: {
                 label="People"
                 onValueChange={(value) => change({ users: happyAgentPolicyPatterns(value) })}
                 value={rule.users.join(", ")}
+            />
+            {(schema?.teams ?? []).length > 0 ? (
+                <Box className="happy-agent-policies__field">
+                    <span className="happy-agent-policies__label">Except teams</span>
+                    <Box className="happy-agent-policies__chips">
+                        {(schema?.teams ?? []).map((team) => (
+                            <Chip
+                                disabled={props.disabled}
+                                key={team}
+                                label={team}
+                                onToggle={() =>
+                                    change({ exceptTeams: toggled(rule.exceptTeams, team) })
+                                }
+                                selected={rule.exceptTeams.includes(team)}
+                            />
+                        ))}
+                    </Box>
+                </Box>
+            ) : null}
+            <TextField
+                disabled={props.disabled}
+                fullWidth
+                hint="User IDs, comma separated; the rule is not for them"
+                label="Except people"
+                onValueChange={(value) => change({ exceptUsers: happyAgentPolicyPatterns(value) })}
+                value={rule.exceptUsers.join(", ")}
             />
             {(schema?.conditions ?? []).map((condition) => (
                 <TextField

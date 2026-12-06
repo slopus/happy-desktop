@@ -2,7 +2,7 @@
  * Access policies as the cluster models them, and the per-object status its
  * listings carry beside the objects a policy covers.
  *
- * A policy gates or refuses what people and agents may do with the team's
+ * A policy grants or refuses what people and agents may do with the team's
  * computers, repositories, vaults, plugin installations and secrets. The
  * cluster owns the whole contract: the kinds, the actions and conditions of
  * each kind, and the status of one object, so nothing here is inferred from
@@ -21,8 +21,8 @@ export const HAPPY_AGENT_POLICY_KINDS: readonly HappyAgentPolicyKind[] = [
 ];
 
 /**
- * `allow` gates what it covers: only those it grants may do the actions it
- * names. `deny` refuses what it covers.
+ * `allow` grants what it covers: nothing is allowed unless an allow policy
+ * grants it. `deny` refuses what it covers, whatever grants it.
  */
 export type HappyAgentPolicyMode = "allow" | "deny";
 
@@ -39,8 +39,11 @@ export type HappyAgentPolicyTargets =
     | { readonly kind: HappyAgentPolicyKind; readonly ids: readonly string[] }
     | { readonly kind: HappyAgentPolicyKind; readonly all: true };
 
-/** Who one rule is about: anyone, the people on the team, or their agents. */
-export type HappyAgentPolicyActors = "any" | "people" | "agents";
+/**
+ * Who one rule is about: anyone, the people on the team, their agents, or an
+ * agent in the Chief of Staff conversation of the member it acts for.
+ */
+export type HappyAgentPolicyActors = "any" | "people" | "agents" | "chief_of_staff";
 
 /**
  * One rule of a `rules` policy. Every list is a set of patterns where `*`
@@ -49,6 +52,10 @@ export type HappyAgentPolicyActors = "any" | "people" | "agents";
 export interface HappyAgentPolicyRule {
     readonly teams: readonly string[];
     readonly users: readonly string[];
+    /** Teams the rule is not for, even when `teams` names them. */
+    readonly exceptTeams: readonly string[];
+    /** People the rule is not for, by user ID. */
+    readonly exceptUsers: readonly string[];
     readonly actors: HappyAgentPolicyActors;
     /** Actions of the policy's kind, as its schema names them; `*` is all of them. */
     readonly actions: readonly string[];
@@ -56,6 +63,8 @@ export interface HappyAgentPolicyRule {
     readonly repos: readonly string[];
     readonly plugins: readonly string[];
     readonly tools: readonly string[];
+    /** Tool classes a plugin declares: `read`, `safe`, `destructive`. */
+    readonly toolClasses: readonly string[];
     readonly paths: readonly string[];
     /** Shown to whoever the rule refuses; only a `deny` policy carries one. */
     readonly message: string | null;
@@ -155,7 +164,7 @@ function targetsRead(value: unknown): HappyAgentPolicyTargets | undefined {
 }
 
 function actorsOf(value: unknown): HappyAgentPolicyActors {
-    return value === "people" || value === "agents" ? value : "any";
+    return value === "people" || value === "agents" || value === "chief_of_staff" ? value : "any";
 }
 
 function ruleRead(value: unknown): HappyAgentPolicyRule | undefined {
@@ -164,12 +173,15 @@ function ruleRead(value: unknown): HappyAgentPolicyRule | undefined {
     return {
         teams: textsOf(rule.teams),
         users: textsOf(rule.users),
+        exceptTeams: textsOf(rule.exceptTeams),
+        exceptUsers: textsOf(rule.exceptUsers),
         actors: actorsOf(rule.actors),
         actions: textsOf(rule.actions),
         branches: textsOf(rule.branches),
         repos: textsOf(rule.repos),
         plugins: textsOf(rule.plugins),
         tools: textsOf(rule.tools),
+        toolClasses: textsOf(rule.toolClasses),
         paths: textsOf(rule.paths),
         message: textOrNull(rule.message),
     };
