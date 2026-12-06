@@ -1343,12 +1343,12 @@ function actionOffers(
             row: {
                 kind: "command",
                 id: "action:task-create",
-                title: "New task",
+                title: "New thread",
                 glyph: { kind: "icon", name: "tasks" },
                 shortcut: APP_SHORTCUTS.taskCreate,
                 command: { kind: "taskCreate" },
             },
-            keywords: "create start work",
+            keywords: "create start work task",
         });
     if (context.workspaceCreateAvailable)
         offers.push({

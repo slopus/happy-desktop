@@ -992,6 +992,34 @@
     background: transparent;
 }
 
+/* A heading's own mark — a pin group's glyph or picture — leads its title in a
+   16px box, 6px before it. A heading without one keeps its title where it was. */
+.happy-sidebar__section-item:has(.happy-sidebar__section-item-mark) {
+    gap: 6px;
+}
+
+.happy-sidebar__section-item-mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: var(--text-secondary);
+}
+
+.happy-sidebar__section-item-mark > img {
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    object-fit: cover;
+}
+
+.happy-sidebar__section-item:hover .happy-sidebar__section-item-mark {
+    color: var(--text);
+}
+
 .happy-sidebar__section-item-label {
     flex: 1 1 auto;
     min-width: 0;

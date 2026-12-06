@@ -1,4 +1,5 @@
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
+import { membershipReturnedAt } from "./taskPins.js";
 import { happyAgentPreviewResultRead } from "../happyAgent/happyAgentPreviewsStore.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
 import { gitSnapshotProject, type GitSnapshotState } from "./gitSnapshotState.js";
@@ -1231,6 +1232,10 @@ export function projectTasks(
                           membership: {
                               orderKey: membership.orderKey,
                               joinedAt: membership.joinedAt,
+                              recentAt: Math.max(
+                                  task.agent.lastActivityAt ?? 0,
+                                  membershipReturnedAt(membership) ?? 0,
+                              ),
                           },
                       }),
                 owner: ownerOf(task),

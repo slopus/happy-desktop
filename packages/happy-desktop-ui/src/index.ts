@@ -337,6 +337,10 @@ export {
     type OcticonName,
     type OcticonProps,
     octiconNames,
+    type VectorGlyph,
+    VectorGlyphIcon,
+    type VectorGlyphIconProps,
+    vectorGlyphOf,
 } from "./vectorIcons/VectorIcon";
 export {
     DayDivider,
@@ -536,6 +540,12 @@ export {
     type HappyAgentTaskBrowseDialogProps,
     type HappyAgentTaskBrowseEntry,
 } from "./HappyAgentTaskBrowseDialog";
+export {
+    TASK_PIN_GROUP_GLYPHS,
+    TaskPinGroupDialog,
+    type TaskPinGroupDialogMark,
+    type TaskPinGroupDialogProps,
+} from "./TaskPinGroupDialog";
 export {
     HappyAgentActivityPanel,
     type HappyAgentActivityCompute,

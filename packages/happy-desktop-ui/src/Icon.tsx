@@ -100,7 +100,8 @@ export type IconName =
     | "vault"
     | "folder-open"
     | "book"
-    | "folder";
+    | "folder"
+    | "pin";
 export type IconProps = {
     name: IconName;
     /*
@@ -300,6 +301,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     // A closed folder: a place pages are kept, as a handbook files them, and
     // moving something into one. Distinct from `folder-open`, which reveals.
     folder: { set: "ionicons", name: "folder-outline" },
+    // Keeping a task in one of the reader's own groups above Recent.
+    pin: { set: "ionicons", name: "pin-outline" },
     mobile: { set: "ionicons", name: "phone-portrait-outline" },
     smile: { set: "ionicons", name: "happy-outline" },
     paperclip: { set: "ionicons", name: "attach-outline" },

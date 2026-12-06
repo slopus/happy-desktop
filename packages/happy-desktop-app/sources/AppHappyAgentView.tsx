@@ -30,6 +30,8 @@ import {
     happyAgentClockStoreCreate,
     happyAgentSidebarTree,
     happyAgentTabsOrdered,
+    happyAgentTaskPinsTaskIds,
+    HAPPY_AGENT_TASK_PIN_GROUP_NAME_MAX,
     type ConversationFileDiff,
     type GptLiveVoiceFocus,
     type HappyAgentSidebarProject,
@@ -151,6 +153,8 @@ import type {
     HappyAgentSubtaskRoot,
     HappyAgentTask,
     HappyAgentTaskId,
+    HappyAgentTaskPinGroupEditor,
+    HappyAgentTaskPins,
     HappyAgentTaskRepository,
     HappyAgentBotId,
     HappyAgentFeedUnreadSnapshot,
@@ -323,6 +327,8 @@ import {
     HappyAgentCreateTaskPage,
     HappyAgentProjectCloneDialog,
     HappyAgentTaskBrowseDialog,
+    TASK_PIN_GROUP_GLYPHS,
+    TaskPinGroupDialog,
     HappyAgentSurfaceCreateDialog,
     HappyAgentSurfaceUnsupportedPage,
     HappyAgentSurfaceNotMadePage,
@@ -415,6 +421,21 @@ import {
     type CommandPaletteTab,
 } from "./commandPaletteResults";
 import { openExternalLink } from "./externalLink";
+import {
+    TASK_PIN_GROUP_MENU_DELETE,
+    TASK_PIN_GROUP_MENU_EDIT,
+    TASK_PIN_GROUP_MENU_ICON_REMOVE,
+    TASK_PIN_MENU_NEW_GROUP,
+    TASK_PIN_MENU_UNPIN,
+    taskPinGlyphOf,
+    taskPinGroupDialogMark,
+    taskPinGroupMenuItems,
+    taskPinGroupRowParse,
+    taskPinGroupSidebarItem,
+    taskPinMenuGroup,
+    taskPinMenuItems,
+    taskPinMoveResolve,
+} from "./taskPinsSidebar";
 import {
     BUG_REPORT_DISCORD_URL,
     BUG_REPORT_X_URL,
@@ -690,6 +711,14 @@ export interface AppHappyAgentEntry {
             readonly error: { readonly message: string };
         }
     >;
+    /**
+     * The reader's pin groups, drawn above Recent. Absent from a server that
+     * has no pins, where Recent keeps the reader's own order and no row offers
+     * to pin.
+     */
+    readonly taskPins?: HappyAgentTaskPins;
+    /** Why the last pin change did not go through, said in the sidebar's notice. */
+    readonly taskPinFailure?: { readonly message: string };
     /**
      * Why the picture chosen for this server when it was created was not kept.
      * The server is there either way; this is said once in the sidebar's notice
@@ -2544,6 +2573,7 @@ function happyAgentItemId(happyAgentId: string, id: string): string {
 const HAPPY_AGENT_SECTION_PREFIX = "happy-agent:";
 const HAPPY_AGENT_BOTS_SECTION_PREFIX = "happy-agent-bots:";
 const HAPPY_AGENT_TASKS_SECTION_PREFIX = "happy-agent-tasks:";
+const HAPPY_AGENT_PINS_SECTION_PREFIX = "happy-agent-pins:";
 const HAPPY_AGENT_SURFACES_SECTION_PREFIX = "happy-agent-surfaces:";
 
 function happyAgentSectionId(happyAgentId: string): string {
@@ -2558,6 +2588,10 @@ function happyAgentTasksSectionId(happyAgentId: string): string {
     return `${HAPPY_AGENT_TASKS_SECTION_PREFIX}${happyAgentId}`;
 }
 
+function happyAgentPinsSectionId(happyAgentId: string): string {
+    return `${HAPPY_AGENT_PINS_SECTION_PREFIX}${happyAgentId}`;
+}
+
 function happyAgentSurfacesSectionId(happyAgentId: string): string {
     return `${HAPPY_AGENT_SURFACES_SECTION_PREFIX}${happyAgentId}`;
 }
@@ -2566,9 +2600,14 @@ function happyAgentSurfacesSectionId(happyAgentId: string): string {
 function happyAgentSectionParse(sectionId: string):
     | {
           readonly happyAgentId: string;
-          readonly kind: "bots" | "tasks" | "surfaces" | "projects";
+          readonly kind: "bots" | "pins" | "tasks" | "surfaces" | "projects";
       }
     | undefined {
+    if (sectionId.startsWith(HAPPY_AGENT_PINS_SECTION_PREFIX))
+        return {
+            happyAgentId: sectionId.slice(HAPPY_AGENT_PINS_SECTION_PREFIX.length),
+            kind: "pins",
+        };
     if (sectionId.startsWith(HAPPY_AGENT_SURFACES_SECTION_PREFIX))
         return {
             happyAgentId: sectionId.slice(HAPPY_AGENT_SURFACES_SECTION_PREFIX.length),
@@ -2883,6 +2922,11 @@ function happyAgentSections(
                       ),
                   ]
                 : []),
+            // The reader's pin groups stand between the bots and Recent, and
+            // only while there is a group: an empty list draws nothing.
+            ...((happyAgent.taskPins?.groups.length ?? 0) > 0
+                ? [happyAgentPinsSection(happyAgent, titleShimmerEnabled)]
+                : []),
             // A Happy Agent from before tasks has no task list to show, so it
             // offers no heading that could only ever stand empty.
             ...(happyAgentTasksSupported(happyAgent)
@@ -2973,11 +3017,70 @@ function happyAgentBotsSection(
     };
 }
 
+/** A joined task's row with its subtasks nested under it, as Recent and a pin group list it. */
+function taskSidebarItems(
+    happyAgent: AppHappyAgentEntry,
+    task: HappyAgentTask,
+    titleShimmerEnabled: boolean,
+): SidebarItem[] {
+    return [
+        taskSidebarItem(
+            task,
+            titleShimmerEnabled,
+            taskRepositoryStack(happyAgent.taskRepositories, task),
+            taskChangeStats(happyAgent.taskRepositories, task),
+        ),
+        ...botSubtaskSidebarItems(
+            task.subtasks,
+            happyAgent.projects,
+            titleShimmerEnabled,
+            1,
+            happyAgent.taskRepositories,
+            happyAgent.taskRepositories?.tasks.get(task.id),
+        ),
+    ];
+}
+
 /**
- * The reader's joined tasks, under a heading of their own below the bots and
- * in the reader's own order. Each is a bot's row with its owner's face, and its
- * delegated subtasks nest under it exactly as a bot's do. The heading stays
- * even when the list is empty, offering the first task from there.
+ * The reader's pin groups, above Recent, as one list: each group's heading,
+ * wearing its mark and folding as the server keeps it, then its tasks in the
+ * reader's order. Groups are carried with their tasks, and tasks move within
+ * and between groups, through the sidebar's own arranging.
+ */
+function happyAgentPinsSection(
+    happyAgent: AppHappyAgentEntry,
+    titleShimmerEnabled: boolean,
+): SidebarSection {
+    const tasks = happyAgentSidebarTree(happyAgent).tasks;
+    return {
+        id: happyAgentPinsSectionId(happyAgent.id),
+        itemsRequireHeading: true,
+        items: (happyAgent.taskPins?.groups ?? [])
+            .flatMap((group) => [
+                taskPinGroupSidebarItem(group),
+                ...group.taskIds.flatMap((taskId) => {
+                    const task = tasks.find((entry) => entry.id === taskId);
+                    return task === undefined
+                        ? []
+                        : taskSidebarItems(happyAgent, task, titleShimmerEnabled);
+                }),
+            ])
+            .map((item) => ({
+                ...item,
+                id: happyAgentItemId(happyAgent.id, item.id),
+                ...happyAgentSidebarItemAvailability(item, happyAgent),
+            })),
+    };
+}
+
+/**
+ * The reader's joined tasks, under the Recent heading below the bots and any
+ * pin groups. On a server with pins, Recent leaves out the pinned tasks and is
+ * ordered by when each last mattered, which the server decides, so its rows
+ * are not arranged by hand; elsewhere it keeps the reader's own order. Each is
+ * a bot's row with its owner's face, and its delegated subtasks nest under it
+ * exactly as a bot's do. The heading stays even when the list is empty,
+ * offering the first thread from there.
  */
 function happyAgentTasksSection(
     happyAgent: AppHappyAgentEntry,
@@ -2988,26 +3091,20 @@ function happyAgentTasksSection(
     // taking them away, so the rows below do not move.
     const materialized = happyAgent.session !== undefined;
     const offline = happyAgent.status !== "connected";
+    const pins = happyAgent.taskPins;
+    const pinned = pins === undefined ? undefined : happyAgentTaskPinsTaskIds(pins);
     return {
         id: happyAgentTasksSectionId(happyAgent.id),
-        label: "Tasks",
+        label: "Recent",
         items: happyAgentSidebarTree(happyAgent)
-            .tasks.flatMap((task) => [
-                taskSidebarItem(
-                    task,
-                    titleShimmerEnabled,
-                    taskRepositoryStack(happyAgent.taskRepositories, task),
-                    taskChangeStats(happyAgent.taskRepositories, task),
+            .tasks.filter((task) => pinned?.has(task.id) !== true)
+            .flatMap((task) =>
+                taskSidebarItems(happyAgent, task, titleShimmerEnabled).map((item) =>
+                    pinned !== undefined && (item.depth ?? 0) === 0
+                        ? { ...item, reorderable: false }
+                        : item,
                 ),
-                ...botSubtaskSidebarItems(
-                    task.subtasks,
-                    happyAgent.projects,
-                    titleShimmerEnabled,
-                    1,
-                    happyAgent.taskRepositories,
-                    happyAgent.taskRepositories?.tasks.get(task.id),
-                ),
-            ])
+            )
             .map((item) => ({
                 ...item,
                 id: happyAgentItemId(happyAgent.id, item.id),
@@ -3022,7 +3119,7 @@ function happyAgentTasksSection(
                   action: {
                       disabled: offline,
                       icon: "plus" as const,
-                      label: "New task",
+                      label: "New thread",
                       reveal: "hover" as const,
                   },
                   // Nothing joined yet leaves one quiet New row under the
@@ -3265,6 +3362,11 @@ function sidebarMutationFailure(
             return {
                 message: happyAgent.pictureFailure,
                 dismiss: () => store.pictureFailureDismiss?.(happyAgent.id),
+            };
+        if (happyAgent.taskPinFailure !== undefined)
+            return {
+                message: `Could not change your pinned tasks. ${happyAgent.taskPinFailure.message}`,
+                dismiss: () => workspace?.taskPinFailureDismiss(),
             };
         for (const task of happyAgent.tasks ?? []) {
             const failure = happyAgent.taskFailures?.get(task.id);
@@ -4336,7 +4438,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             {...(sidebarTaskCreateHappyAgent
                 ? {
                       composeActive: props.taskCreateOpen === true,
-                      composeLabel: "New task",
+                      composeLabel: "New thread",
                       composeShortcut: APP_SHORTCUTS.taskCreate,
                       onCompose: () => {
                           if (sidebarTaskCreateHappyAgent.status !== "connected")
@@ -4426,7 +4528,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           )
                         : [];
                 }
-                return rowAgentLinkMenuItems(
+                // A pin group's heading offers what is done to the group.
+                const pinGroupId = taskPinGroupRowParse(row.id);
+                if (pinGroupId !== undefined) {
+                    const group = happyAgent.taskPins?.groups.find(
+                        (entry) => entry.id === pinGroupId,
+                    );
+                    return group ? taskPinGroupMenuItems(group, ROW_MENU_RENAME) : [];
+                }
+                const menu = rowAgentLinkMenuItems(
                     happyAgent,
                     row.id,
                     rowMenuItems(
@@ -4441,6 +4551,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         happyAgent.happyCloud === true,
                     ),
                 );
+                // A task is pinned from its own menu, on a server that keeps pins.
+                const pinnable = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
+                return pinnable && happyAgent.taskPins
+                    ? [...menu, ...taskPinMenuItems(happyAgent.taskPins, pinnable.id)]
+                    : menu;
             }}
             // Each heading makes its own kind of thing on the Happy Agent it
             // names: a bot is named on a surface of its own, a project is chosen
@@ -4483,6 +4598,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     const happyAgent = happyAgentOf(row.happyAgentId);
                     const workspace = happyAgent?.session?.workspace;
                     if (happyAgent?.status !== "connected" || !workspace) return;
+                    const pinGroupId = taskPinGroupRowParse(row.id);
+                    if (pinGroupId !== undefined) {
+                        workspace.taskPinGroupRename(pinGroupId, name);
+                        return;
+                    }
                     const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
                     if (task) {
                         void workspace.taskRename(task.id, name).catch(() => undefined);
@@ -4541,6 +4661,37 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 }
                 const workspace = happyAgent.session?.workspace;
                 if (!workspace) return;
+                const pinGroupId = taskPinGroupRowParse(row.id);
+                if (pinGroupId !== undefined) {
+                    if (actionId === TASK_PIN_GROUP_MENU_EDIT)
+                        workspace.taskPinGroupEditorOpen({ kind: "edit", groupId: pinGroupId });
+                    if (actionId === TASK_PIN_GROUP_MENU_ICON_REMOVE)
+                        workspace.taskPinGroupGlyphUpdate(pinGroupId, null);
+                    if (actionId === TASK_PIN_GROUP_MENU_DELETE)
+                        workspace.taskPinGroupDelete(pinGroupId);
+                    return;
+                }
+                const pinTask = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
+                const pinTo = taskPinMenuGroup(actionId);
+                if (pinTask && pinTo !== undefined) {
+                    // Pinned last in the group, under the tasks already there.
+                    const group = happyAgent.taskPins?.groups.find((entry) => entry.id === pinTo);
+                    workspace.taskPin(pinTask.id, {
+                        kind: "group",
+                        groupId: pinTo,
+                        afterTaskId:
+                            group?.taskIds.filter((id) => id !== pinTask.id).at(-1) ?? null,
+                    });
+                    return;
+                }
+                if (pinTask && actionId === TASK_PIN_MENU_NEW_GROUP) {
+                    workspace.taskPinGroupEditorOpen({ kind: "create", taskId: pinTask.id });
+                    return;
+                }
+                if (pinTask && actionId === TASK_PIN_MENU_UNPIN) {
+                    workspace.taskUnpin(pinTask.id);
+                    return;
+                }
                 const subtask = happyAgentBotSubtasks([
                     ...happyAgent.bots,
                     ...(happyAgent.tasks ?? []),
@@ -4734,6 +4885,32 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 if (!workspace) return;
                 const moved = happyAgentItemParse(move.id).id;
                 const after = move.afterId === null ? null : happyAgentItemParse(move.afterId).id;
+                // The pinned list: a group carried with its tasks, or a task
+                // moved within or between groups. A subtask stays under its task.
+                if (section.kind === "pins") {
+                    if (move.parentId) {
+                        void workspace
+                            .subtaskReorder(
+                                moved as HappyAgentSessionId,
+                                after as HappyAgentSessionId | null,
+                            )
+                            .catch(() => undefined);
+                        return;
+                    }
+                    const pins = happyAgent.taskPins;
+                    const resolved =
+                        pins === undefined
+                            ? undefined
+                            : taskPinMoveResolve(pins, happyAgent.tasks ?? [], {
+                                  id: moved,
+                                  afterId: after,
+                              });
+                    if (resolved?.kind === "group")
+                        workspace.taskPinGroupReorder(resolved.groupId, resolved.afterGroupId);
+                    if (resolved?.kind === "task")
+                        workspace.taskPin(resolved.taskId, resolved.target);
+                    return;
+                }
                 // A task's row is addressed by its workspace, the way a bot's
                 // is, and the move lands in the reader's own order — nobody
                 // else's list changes.
@@ -4802,13 +4979,25 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }}
             // A row is folded shut by this window's own record, so a project
             // whose checkouts are hidden stays hidden as its Happy Agent comes and goes.
-            {...(props.sidebarCollapse
-                ? {
-                      onItemCollapseToggle: (id: string) => {
-                          sidebarCollapseStore.rowCollapseToggle(id);
-                      },
-                  }
-                : {})}
+            // A pin group folds on the server instead, following the reader
+            // to every device.
+            onItemCollapseToggle={(id: string) => {
+                const row = happyAgentItemParse(id);
+                const pinGroupId = taskPinGroupRowParse(row.id);
+                if (pinGroupId !== undefined) {
+                    const happyAgent = happyAgentOf(row.happyAgentId);
+                    const group = happyAgent?.taskPins?.groups.find(
+                        (entry) => entry.id === pinGroupId,
+                    );
+                    if (group && happyAgent?.status === "connected")
+                        happyAgent.session?.workspace.taskPinGroupCollapsedUpdate(
+                            pinGroupId,
+                            !group.collapsed,
+                        );
+                    return;
+                }
+                if (props.sidebarCollapse) sidebarCollapseStore.rowCollapseToggle(id);
+            }}
             sections={[
                 happyAgentTopSection(
                     active?.id ?? props.happyAgentId,
@@ -4956,7 +5145,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         // a task with its own draft, on the same surface.
         if ((props.taskCreateOpen || props.bugReportCreateOpen) && active?.session?.workspace)
             return (
-                <CreationTabbedPane label={props.bugReportCreateOpen ? "Bug report" : "New task"}>
+                <CreationTabbedPane label={props.bugReportCreateOpen ? "Bug report" : "New thread"}>
                     <HappyAgentCreateTaskSurface
                         purpose={props.bugReportCreateOpen ? "bugReport" : "task"}
                         happyAgentOnline={activeHappyAgentOnline}
@@ -5420,14 +5609,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 {...(taskCreateTarget !== undefined
                                     ? {
                                           sidebarCollapsedAction: {
-                                              label: "New task",
+                                              label: "New thread",
                                               shortcut: APP_SHORTCUTS.taskCreate,
                                               onClick: () =>
                                                   props.onTaskCreateOpen?.(taskCreateTarget),
                                           },
                                       }
                                     : {})}
-                                // The open sidebar's New task row is the one Create on
+                                // The open sidebar's New thread row is the one Create on
                                 // screen; the header offers it only while the sidebar hides.
                                 sidebarOwnsCreate={sidebarTaskCreateHappyAgent !== undefined}
                             >
@@ -11789,7 +11978,34 @@ function HappyAgentWindowDialogs(props: {
                       props.unavailable,
                   )
                 : null}
+            {workspace.taskPinGroupEditor
+                ? taskPinGroupDialog(workspace.taskPinGroupEditor, props.workspace)
+                : null}
         </>
+    );
+}
+
+/** The pin group dialog: a new group for the task being pinned, or one being changed. */
+function taskPinGroupDialog(
+    editor: HappyAgentTaskPinGroupEditor,
+    store: HappyAgentWorkspaceStore,
+): ReactNode {
+    return (
+        <TaskPinGroupDialog
+            {...(editor.imageError === undefined ? {} : { error: editor.imageError })}
+            glyphs={TASK_PIN_GROUP_GLYPHS}
+            mark={taskPinGroupDialogMark(editor.mark)}
+            mode={editor.target.kind}
+            name={editor.name}
+            nameMax={HAPPY_AGENT_TASK_PIN_GROUP_NAME_MAX}
+            onClose={() => store.taskPinGroupEditorClose()}
+            onGlyphSelect={(glyph) =>
+                store.taskPinGroupEditorGlyphUpdate(glyph === null ? null : taskPinGlyphOf(glyph))
+            }
+            onImagePick={(file) => store.taskPinGroupEditorImageUpdate(file)}
+            onNameChange={(value) => store.taskPinGroupEditorNameUpdate(value)}
+            onSave={() => store.taskPinGroupEditorSave()}
+        />
     );
 }
 

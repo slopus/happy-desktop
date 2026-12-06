@@ -334,7 +334,7 @@ it("creates a task, addressing its conversation at once and confirming the host'
         "The task's folder could not be created.",
     );
     expect(harness.list.get().mutationError?.message).toContain(
-        "The new task may not have been created:",
+        "The new thread may not have been created:",
     );
     expect(harness.list.get().mutationError?.message).not.toContain("other");
 });

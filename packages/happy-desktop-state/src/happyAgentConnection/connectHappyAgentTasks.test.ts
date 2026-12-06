@@ -162,7 +162,11 @@ it("keeps tasks and memberships current from the realtime events", async () => {
         membership: { joinedAt: 2, orderKey: "2", taskId: "task_c", userId: null },
     });
     await vi.waitFor(() =>
-        expect(taskIn(watch.tasks, "task_c")?.membership).toEqual({ orderKey: "2", joinedAt: 2 }),
+        expect(taskIn(watch.tasks, "task_c")?.membership).toEqual({
+            orderKey: "2",
+            joinedAt: 2,
+            recentAt: 0,
+        }),
     );
     daemon.eventEmit("task.reordered", {
         membership: { joinedAt: 1, orderKey: "9", taskId: "task_a", userId: null },
@@ -201,7 +205,11 @@ it("stays read after opening a task the bootstrap listed as unread for the viewe
     await vi.waitFor(() =>
         expect(taskIn(watch.tasks, "task_unread")?.session.unread).toBeUndefined(),
     );
-    expect(taskIn(watch.tasks, "task_unread")?.membership).toEqual({ orderKey: "5", joinedAt: 1 });
+    expect(taskIn(watch.tasks, "task_unread")?.membership).toEqual({
+        orderKey: "5",
+        joinedAt: 1,
+        recentAt: 0,
+    });
 });
 
 it("joins, moves, and leaves through the task routes, putting a join at the top", async () => {
