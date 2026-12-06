@@ -58,6 +58,8 @@
    different thing and stays. */
 .happy-code-editor .cm-content {
     padding: 0 0 32px;
+    /* Clear of a chat floated over the pane, where one is (task-layout.css). */
+    padding-bottom: max(32px, var(--happy-task-layout-floating-clearance, 0px));
 }
 
 .happy-code-editor .cm-line {

@@ -54,7 +54,9 @@ export type TabbedPaneProps = {
     tabMenuItems?: (tab: TabItem) => MenuItem[];
     onTabMenuSelect?: (tab: TabItem, actionId: string) => void;
     /** Where a tab from this pane may be moved to; see `Tabs`. */
-    transferTargets?: readonly TabTransferTarget[];
+    transferTargets?:
+        | readonly TabTransferTarget[]
+        | ((tab: TabItem) => readonly TabTransferTarget[]);
     /** Whether one tab may leave this pane at all. Default: all may. */
     transferable?: (tab: TabItem) => boolean;
     /**
@@ -435,7 +437,13 @@ export function TabbedPane(props: TabbedPaneProps) {
     // A strip being dropped on is shown, whatever the pane's tab count says.
     const barHidden = local.barHidden === true && local.dropState === undefined;
     const active = local.tabs.find((tab) => tab.id === local.activeId);
-    const targets = local.transferTargets ?? [];
+    const given = local.transferTargets;
+    const targets =
+        given === undefined || active === undefined
+            ? []
+            : typeof given === "function"
+              ? given(active)
+              : given;
     const grabbed =
         local.barGrab === true &&
         barHidden &&
