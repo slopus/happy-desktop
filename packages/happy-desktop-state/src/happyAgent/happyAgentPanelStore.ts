@@ -413,6 +413,19 @@ export interface HappyAgentPanelStore {
     ): void;
 
     /**
+     * Applies the shared side pane of the task the addressed group is, named
+     * by `key`: whether the layout has one, whether it is folded, and which of
+     * its tabs is in front. Authoritative input from the panel's owner,
+     * reported with every projection of the task; the same key again does
+     * nothing. The panel open is this viewer's own view in front of that
+     * pane, and it stays in front only until the pane changes, by anyone: a
+     * new key closes the panel, so what the layout now says is what is shown.
+     * The key is remembered with the panel, so a reload does not open it again
+     * over a pane that has changed since.
+     */
+    sharedSideApply(key: string): void;
+
+    /**
      * Applies the compute one agent's server states for it. This is
      * authoritative input from the panel's owner, like `scopeApply`: when the
      * compute is detached or its computer goes offline, every page opened for
@@ -572,7 +585,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     /** Which live tool tab each group had selected, so returning to it lands there. */
     const activeByGroup = new Map<HappyAgentGroupId, HappyAgentPanelTabId>();
     /** Whether each group's panel was showing, and how wide, when it was left. */
-    const chromeByGroup = new Map<HappyAgentGroupId, { open: boolean }>();
+    const chromeByGroup = new Map<HappyAgentGroupId, { open: boolean; sharedSide?: string }>();
     /** What each group's panel was showing when it was left, beside its live tabs. */
     const viewsByGroup = new Map<HappyAgentGroupId, PanelGroupViews>();
     /** Groups whose remembered arrangement has already been read back in this run. */
@@ -583,6 +596,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     /** Why a shell cannot be started in the current scope; supplied by the owner. */
     let terminalRefusal: string | undefined;
     let open = false;
+    /** The shared side pane the addressed group's panel was last told of; see `sharedSideApply`. */
+    let sharedSide: string | undefined;
     let activeViewId: HappyAgentPanelSnapshot["activeViewId"] = "files";
     let activityViewShown = false;
     let usageViewShown = false;
@@ -810,6 +825,9 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         );
         deps.memoryWrite(group, {
             open: addressed ? open : (chromeByGroup.get(group)?.open ?? false),
+            ...((addressed ? sharedSide : chromeByGroup.get(group)?.sharedSide) === undefined
+                ? {}
+                : { sharedSide: addressed ? sharedSide : chromeByGroup.get(group)?.sharedSide }),
             browsers: browsers.map(({ tab, agentId, networkId }) => ({
                 url: tab.url ?? "about:blank",
                 label: tab.label,
@@ -973,7 +991,10 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         const active = remembered?.placement === "panel" ? remembered.id : undefined;
         if (active) activeByGroup.set(group, active);
         else activeByGroup.delete(group);
-        chromeByGroup.set(group, { open: memory.open });
+        chromeByGroup.set(group, {
+            open: memory.open,
+            ...(memory.sharedSide === undefined ? {} : { sharedSide: memory.sharedSide }),
+        });
         if (memory.artifactView !== undefined)
             viewsByGroup.set(group, {
                 activeViewId: active ?? (memory.active.type === "artifact" ? "artifact" : "files"),
@@ -1359,7 +1380,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             const added = browserTabAdd(group, agent, network, url);
             activeViewId = selected;
             if (!added) return;
-            chromeByGroup.set(group, { open: true });
+            chromeByGroup.set(group, { ...chromeByGroup.get(group), open: true });
             remember(group);
         },
         artifactBrowserOpen(artifactId, live, label) {
@@ -1530,7 +1551,10 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 return;
             }
             if (groupId) {
-                chromeByGroup.set(groupId, { open });
+                chromeByGroup.set(groupId, {
+                    open,
+                    ...(sharedSide === undefined ? {} : { sharedSide }),
+                });
                 viewsByGroup.set(groupId, {
                     activeViewId,
                     ...(artifactView === undefined ? {} : { artifactView }),
@@ -1554,6 +1578,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             artifactView = left?.artifactView;
             const chrome = nextGroupId ? chromeByGroup.get(nextGroupId) : undefined;
             open = chrome?.open ?? false;
+            sharedSide = chrome?.sharedSide;
             const remembered =
                 nextGroupId === undefined ? undefined : activeByGroup.get(nextGroupId);
             const drawn = tabs.find(
@@ -1572,6 +1597,17 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             }
             filesArrivalGroupId = undefined;
             recompute();
+        },
+
+        sharedSideApply(key) {
+            if (disposed || key === sharedSide) return;
+            // The first key a group hears of is where it starts from; any
+            // later one is the shared pane moving past this viewer's view.
+            const moved = sharedSide !== undefined && open;
+            sharedSide = key;
+            if (moved) open = false;
+            remember();
+            if (moved) recompute();
         },
 
         computeApply(agentId, compute) {
