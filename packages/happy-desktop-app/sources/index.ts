@@ -9,6 +9,7 @@ export {
     type AppHappyAgentAccess,
     type AppHappyAgentSignIn,
     type AppHappyAgentSession,
+    type AppHappyAgentAppVersions,
     type AppHappyAgentUpdate,
     type AppHappyAgentViewProps,
 } from "./AppHappyAgentView";

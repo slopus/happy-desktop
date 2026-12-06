@@ -1208,6 +1208,13 @@ export {
     type HappyAgentScrollbarVisibilityChoice,
 } from "./pages/settings/HappyAgentGeneralSettings";
 export {
+    HappyAgentVersionsSettings,
+    type HappyAgentVersionStatus,
+    type HappyAgentVersionsAgent,
+    type HappyAgentVersionsComponent,
+    type HappyAgentVersionsSettingsProps,
+} from "./pages/settings/HappyAgentVersionsSettings";
+export {
     HappyAgentExperimentalSettings,
     type HappyAgentExperimentalSettingsProps,
 } from "./pages/settings/HappyAgentExperimentalSettings";

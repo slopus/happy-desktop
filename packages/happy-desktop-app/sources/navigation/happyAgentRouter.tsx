@@ -75,6 +75,7 @@ import {
     happyAgentSignInEmpty,
     type AppBuildIdentity,
     type AppHappyAgentDirectoryStore,
+    type AppHappyAgentAppVersions,
     type AppHappyAgentUpdate,
 } from "../AppHappyAgentView";
 import type { AppBugReportHost } from "../bugReport";
@@ -219,6 +220,8 @@ export interface HappyAgentRouterContext {
     /** Desktop-shell update state; absent when this route tree runs as plain web UI. */
     readonly update?: AppHappyAgentUpdate;
     readonly onUpdateApply?: () => void;
+    /** The renderer and native app versions, for Settings; absent outside the desktop shell. */
+    readonly appVersions?: AppHappyAgentAppVersions;
 }
 
 const rootRoute = createRootRouteWithContext<HappyAgentRouterContext>()({
@@ -1200,8 +1203,7 @@ function HappyAgentSettingsRoute() {
             appearance={context.appearance}
             {...(context.externalLinkOpen ? { externalLinkOpen: context.externalLinkOpen } : {})}
             {...(context.cloudWebSession ? { cloudWebSession: context.cloudWebSession } : {})}
-            update={context.update}
-            onUpdateApply={context.onUpdateApply}
+            {...(context.appVersions ? { appVersions: context.appVersions } : {})}
             {...(context.daemon ? { daemon: context.daemon } : {})}
             {...(context.debug ? { debug: context.debug } : {})}
             {...(context.consoleWatch ? { consoleWatch: context.consoleWatch } : {})}

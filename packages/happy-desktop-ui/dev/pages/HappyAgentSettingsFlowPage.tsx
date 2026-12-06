@@ -110,21 +110,30 @@ function Screen(props: { number: string; screen: string; id: string; children: R
 function General(props: { pickerOpen?: boolean }) {
     return (
         <HappyAgentGeneralSettings
-            agent={{
-                availableVersion: "0.3.1",
-                installedVersion: "0.3.0",
-                managed: true,
-                message: "Happy Agent 0.3.1 is ready to install.",
-                operation: "idle",
-                readyVersion: "0.3.1",
-                runningVersion: "0.3.0",
-                runtime: "ready",
-                updateAvailable: true,
-                versions: [
-                    { downloaded: true, prerelease: false, version: "0.3.1" },
-                    { downloaded: false, prerelease: true, version: "0.3.1-rc.2" },
-                    { downloaded: true, prerelease: false, version: "0.3.0" },
-                ],
+            versions={{
+                previewUpdatesEnabled: false,
+                onPreviewUpdatesChange: noop,
+                serverLabel: "This computer",
+                onAgentCheck: noop,
+                onAgentRestart: noop,
+                onAgentUpgrade: noop,
+                onAgentVersionSelect: noop,
+                agent: {
+                    availableVersion: "0.3.1",
+                    installedVersion: "0.3.0",
+                    managed: true,
+                    message: "Happy Agent 0.3.1 is ready to install.",
+                    operation: "idle",
+                    readyVersion: "0.3.1",
+                    runningVersion: "0.3.0",
+                    runtime: "ready",
+                    updateAvailable: true,
+                    versions: [
+                        { downloaded: true, prerelease: false, version: "0.3.1" },
+                        { downloaded: false, prerelease: true, version: "0.3.1-rc.2" },
+                        { downloaded: true, prerelease: false, version: "0.3.0" },
+                    ],
+                },
             }}
             appearance="system"
             defaultAccessMenus={settingsMenus("claude", "anthropic/opus-5-5")}
@@ -140,12 +149,6 @@ function General(props: { pickerOpen?: boolean }) {
             onKeepAwakeChange={noop}
             completionSound="focused"
             onCompletionSoundChange={noop}
-            onAgentCheck={noop}
-            onAgentRestart={noop}
-            onAgentUpgrade={noop}
-            onAgentVersionSelect={noop}
-            onPreviewUpdatesChange={noop}
-            previewUpdatesEnabled={false}
             onUsageAnalyticsChange={noop}
             usageAnalyticsEnabled
             onPermissionModeChange={noop}

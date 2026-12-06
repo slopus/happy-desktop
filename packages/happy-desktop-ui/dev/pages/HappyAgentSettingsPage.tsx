@@ -776,34 +776,58 @@ export function HappyAgentSettingsBlueprintPage() {
                         title="General"
                     >
                         <HappyAgentGeneralSettings
-                            desktopUpdate={{
-                                action: "restart",
-                                detail:
-                                    updateStatus === "downloading" ? "64% downloaded" : undefined,
-                                status: updateStatus,
-                                version: "0.0.102-preview.18",
-                            }}
-                            onDesktopUpdateApply={noop}
-                            // The ordinary resting state of a machine with an update:
-                            // the check found it and fetched it without asking, so
-                            // the version is already on disk and the only thing left
-                            // is the interruption nobody has agreed to yet.
-                            agent={{
-                                availableVersion: "0.3.1",
-                                installedVersion: "0.3.0",
-                                managed: true,
-                                message: "Happy Agent 0.3.1 is ready to install.",
-                                operation: "idle",
-                                readyVersion: "0.3.1",
-                                runningVersion: "0.3.0",
-                                runtime: "ready",
-                                updateAvailable: true,
-                                versions: [
-                                    { downloaded: true, prerelease: false, version: "0.3.1" },
-                                    { downloaded: false, prerelease: true, version: "0.3.1-rc.2" },
-                                    { downloaded: true, prerelease: false, version: "0.3.0" },
-                                    { downloaded: true, prerelease: false, version: "0.2.9" },
-                                ],
+                            versions={{
+                                previewUpdatesEnabled: true,
+                                onPreviewUpdatesChange: noop,
+                                renderer: {
+                                    version: "2026.12.2-preview.3",
+                                    status: { type: "current" },
+                                },
+                                onRendererReload: noop,
+                                native: {
+                                    version: "2026.12.2-preview.1",
+                                    status:
+                                        updateStatus === "downloaded"
+                                            ? { type: "ready", version: "2026.12.2-preview.2" }
+                                            : {
+                                                  type: "downloading",
+                                                  version: "2026.12.2-preview.2",
+                                                  ...(updateStatus === "downloading"
+                                                      ? { fraction: 0.64 }
+                                                      : {}),
+                                              },
+                                },
+                                onNativeRestart: noop,
+                                serverLabel: "This computer",
+                                // The ordinary resting state of a machine with an update:
+                                // the check found it and fetched it without asking, so
+                                // the version is already on disk and the only thing left
+                                // is the interruption nobody has agreed to yet.
+                                agent: {
+                                    availableVersion: "0.3.1",
+                                    installedVersion: "0.3.0",
+                                    managed: true,
+                                    message: "Happy Agent 0.3.1 is ready to install.",
+                                    operation: "idle",
+                                    readyVersion: "0.3.1",
+                                    runningVersion: "0.3.0",
+                                    runtime: "ready",
+                                    updateAvailable: true,
+                                    versions: [
+                                        { downloaded: true, prerelease: false, version: "0.3.1" },
+                                        {
+                                            downloaded: false,
+                                            prerelease: true,
+                                            version: "0.3.1-rc.2",
+                                        },
+                                        { downloaded: true, prerelease: false, version: "0.3.0" },
+                                        { downloaded: true, prerelease: false, version: "0.2.9" },
+                                    ],
+                                },
+                                onAgentCheck: noop,
+                                onAgentRestart: noop,
+                                onAgentUpgrade: noop,
+                                onAgentVersionSelect: noop,
                             }}
                             appearance="system"
                             {...settingsDefaultModel(false)}
@@ -822,12 +846,6 @@ export function HappyAgentSettingsBlueprintPage() {
                             onDockBadgeShownChange={noop}
                             subtaskUnreadShown={false}
                             onSubtaskUnreadShownChange={noop}
-                            onAgentCheck={noop}
-                            onAgentRestart={noop}
-                            onAgentUpgrade={noop}
-                            onAgentVersionSelect={noop}
-                            onPreviewUpdatesChange={noop}
-                            previewUpdatesEnabled
                             onUsageAnalyticsChange={noop}
                             usageAnalyticsEnabled
                             onPermissionModeChange={noop}
@@ -1578,8 +1596,6 @@ export function HappyAgentSettingsBlueprintPage() {
                         toolCallsGrouped={false}
                         titleShimmerEnabled={false}
                         unavailable="Happy Agent is offline. Showing the last synced defaults."
-                        onPreviewUpdatesChange={noop}
-                        previewUpdatesEnabled={false}
                     />
                 </HappyAgentSettingsShell>
             </FullScreenSpecimen>

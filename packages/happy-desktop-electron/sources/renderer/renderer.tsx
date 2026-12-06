@@ -37,6 +37,7 @@ import {
     type AppHappyAgentUpdateStore,
     type AppHappyAgentOutageStore,
     type AppHappyAgentReleaseNotesStore,
+    type AppHappyAgentAppVersions,
     type AppHappyAgentUpdate,
     type AppHappyAgentDebugStore,
     type AppHappyAgentProfilerStore,
@@ -129,6 +130,7 @@ import {
     type LivePerformanceStore,
     type ConsoleWatchStore,
     type MediaWindowOpener,
+    type HappyAgentVersionStatus,
     type MenuItem,
 } from "happy-desktop-ui";
 import {
@@ -434,6 +436,67 @@ function workspaceUpdate(
     };
 }
 
+/**
+ * The renderer and the native app, each with its own update, for Settings.
+ * A hosted renderer updates by reloading; the native app by restarting.
+ */
+function appVersions(
+    bridge: HappyDesktopBridge,
+    native: DesktopUpdateSnapshot | undefined,
+    hosted: LocalWebUpdateSnapshot,
+): AppHappyAgentAppVersions {
+    return {
+        renderer: {
+            version: localWebBuild?.version ?? __HAPPY_RENDERER_VERSION__,
+            status:
+                hosted.status === "available"
+                    ? {
+                          type: "ready",
+                          version:
+                              hosted.version !== localWebBuild?.version
+                                  ? hosted.version
+                                  : `${hosted.version} (build ${hosted.buildId.slice(0, 7)})`,
+                      }
+                    : { type: "current" },
+        },
+        onRendererReload: () => window.location.reload(),
+        ...(bridge.appVersion !== undefined || native !== undefined
+            ? {
+                  native: {
+                      ...(bridge.appVersion ? { version: bridge.appVersion } : {}),
+                      status: nativeVersionStatus(native),
+                  },
+                  onNativeRestart: () => desktopAction(bridge.updateInstall()),
+              }
+            : {}),
+    };
+}
+
+function nativeVersionStatus(update: DesktopUpdateSnapshot | undefined): HappyAgentVersionStatus {
+    switch (update?.status) {
+        case undefined:
+        case "idle":
+            return { type: "current" };
+        case "checking":
+            return { type: "checking" };
+        case "available":
+        case "downloading":
+            return {
+                type: "downloading",
+                ...(update.availableVersion ? { version: update.availableVersion } : {}),
+                ...(update.downloadedFraction !== undefined
+                    ? { fraction: update.downloadedFraction }
+                    : {}),
+            };
+        case "downloaded":
+            return update.availableVersion
+                ? { type: "ready", version: update.availableVersion }
+                : { type: "current" };
+        case "error":
+            return { type: "failed", message: update.message ?? "The update check failed." };
+    }
+}
+
 function ChoosingScreen(props: {
     bridge: HappyDesktopBridge;
     update: DesktopUpdateSnapshot;
@@ -539,6 +602,7 @@ function HappyAgentBoundary(props: {
     settings: HappyAgentSettingsStore;
     titleShimmer: TitleShimmerStore;
     update?: WorkspaceUpdate;
+    appVersions: AppHappyAgentAppVersions;
     windowState: HappyAgentWindowStore;
     /** A Happy Cloud server's: its account's servers, from its setup's first step. */
     cloudServersShow?: () => void;
@@ -573,6 +637,7 @@ function HappyAgentBoundary(props: {
                     ? { externalLinkOpen: desktopExternalLinkOpen(props.bridge) }
                     : {}),
                 ...(props.cloudServersShow ? { cloudServersShow: props.cloudServersShow } : {}),
+                appVersions: props.appVersions,
                 ...(update
                     ? {
                           onUpdateApply: () => {
@@ -1025,6 +1090,12 @@ function DesktopRenderer(props: DesktopRendererProps) {
 }
 
 function DesktopScreens(props: DesktopRendererProps) {
+    const runtime = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
+    const hostedUpdate = useSyncExternalStore(
+        props.localWebUpdate.subscribe,
+        props.localWebUpdate.get,
+        props.localWebUpdate.get,
+    );
     const directory = useSyncExternalStore(
         props.happyAgents.subscribe,
         props.happyAgents.get,
@@ -1278,6 +1349,11 @@ function DesktopScreens(props: DesktopRendererProps) {
                                         happyAgents={ui.directory}
                                         settings={ui.settings}
                                         titleShimmer={props.titleShimmer}
+                                        appVersions={appVersions(
+                                            props.bridge,
+                                            runtime?.update,
+                                            hostedUpdate,
+                                        )}
                                         windowState={surfaceWindowState}
                                     />
                                 </HappyAgentConnectionBoundary>
@@ -1559,6 +1635,7 @@ function DesktopRuntimeContent(
             settings={props.settings}
             titleShimmer={props.titleShimmer}
             update={snapshot ? workspaceUpdate(snapshot.update, hostedUpdate) : undefined}
+            appVersions={appVersions(props.bridge, snapshot?.update, hostedUpdate)}
             windowState={props.windowState}
         />
     );

@@ -32,6 +32,7 @@ import {
     type MessageSettingsLinks,
     type MessageHandbookPages,
     type MessageReferences,
+    type HappyAgentVersionsComponent,
 } from "happy-desktop-ui";
 import {
     conversationFileChanges,
@@ -632,6 +633,17 @@ function agentUpdateOffer(daemon: AppHappyAgentDaemonSnapshot):
     if (daemon.readyVersion !== undefined)
         return { status: "downloaded", version: daemon.readyVersion };
     return undefined;
+}
+
+/**
+ * The parts of this app every server it opens shares, each with its own
+ * version and update state, for Settings › Versions.
+ */
+export interface AppHappyAgentAppVersions {
+    readonly renderer?: HappyAgentVersionsComponent;
+    readonly native?: HappyAgentVersionsComponent;
+    readonly onRendererReload?: () => void;
+    readonly onNativeRestart?: () => void;
 }
 
 export interface AppHappyAgentUpdate {

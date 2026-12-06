@@ -184,8 +184,8 @@ import {
     hostHappyAgent,
     type AppHappyAgentDirectorySnapshot,
     type AppHappyAgentDirectoryStore,
+    type AppHappyAgentAppVersions,
     type AppHappyAgentEntry,
-    type AppHappyAgentUpdate,
 } from "../AppHappyAgentView";
 
 /** The categories the local settings window offers, in the order they are listed. */
@@ -566,9 +566,8 @@ export interface AppHappyAgentSettingsViewProps {
     externalLinkOpen?: (url: string) => void;
     /** Present only in the cloud web app. */
     cloudWebSession?: AppCloudWebSession;
-    /** Application update status remains visible here while the footer waits for a download. */
-    update?: AppHappyAgentUpdate;
-    onUpdateApply?: () => void;
+    /** The renderer and native app versions every server shares; absent outside the desktop shell. */
+    appVersions?: AppHappyAgentAppVersions;
     /** Managed Happy Agent controls, present only in the native desktop shell. */
     daemon?: AppHappyAgentDaemonStore;
     /**
@@ -2027,17 +2026,47 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ) : (
                 <HappyAgentGeneralSettings
                     appearanceModes={props.appearance.supportedModes}
-                    desktopUpdate={props.update}
-                    onDesktopUpdateApply={props.onUpdateApply}
-                    {...(props.daemon
+                    {...(props.appVersions || props.daemon || happyCloud
                         ? {
-                              agent: daemonView,
-                              onAgentCheck: daemonStore.daemonCheck,
-                              onAgentRestart: daemonStore.daemonRestart,
-                              onAgentUpgrade: daemonStore.daemonUpgrade,
-                              onAgentVersionSelect: daemonStore.daemonVersionSelect,
-                              previewUpdatesEnabled: settings.previewUpdatesEnabled,
-                              onPreviewUpdatesChange: props.settings.previewUpdatesUpdate,
+                              versions: {
+                                  ...(props.appVersions?.renderer
+                                      ? { renderer: props.appVersions.renderer }
+                                      : {}),
+                                  ...(props.appVersions?.native
+                                      ? { native: props.appVersions.native }
+                                      : {}),
+                                  ...(props.appVersions?.onRendererReload
+                                      ? { onRendererReload: props.appVersions.onRendererReload }
+                                      : {}),
+                                  ...(props.appVersions?.onNativeRestart
+                                      ? { onNativeRestart: props.appVersions.onNativeRestart }
+                                      : {}),
+                                  serverLabel: happyCloud
+                                      ? (host?.label ?? "Happy Cloud")
+                                      : "This computer",
+                                  ...(props.daemon
+                                      ? {
+                                            previewUpdatesEnabled: settings.previewUpdatesEnabled,
+                                            onPreviewUpdatesChange:
+                                                props.settings.previewUpdatesUpdate,
+                                        }
+                                      : {}),
+                                  // A Happy Cloud server runs and updates its own
+                                  // cluster; the agent on this computer is not it.
+                                  ...(happyCloud
+                                      ? {
+                                            cluster: host?.version ? { version: host.version } : {},
+                                        }
+                                      : props.daemon
+                                        ? {
+                                              agent: daemonView,
+                                              onAgentCheck: daemonStore.daemonCheck,
+                                              onAgentRestart: daemonStore.daemonRestart,
+                                              onAgentUpgrade: daemonStore.daemonUpgrade,
+                                              onAgentVersionSelect: daemonStore.daemonVersionSelect,
+                                          }
+                                        : {}),
+                              },
                           }
                         : {})}
                     appearance={appearance.mode}

@@ -1,0 +1,210 @@
+/*
+ * Settings › Versions. Every row is two lines of fixed height: name, scope tag
+ * and version above; one status line below with the same four slots — mark,
+ * sentence, progress, action — in every state. Nothing in a row is added or
+ * removed as its update moves on, so no row ever changes height and nothing
+ * beside or below it moves.
+ */
+
+.happy-agent-versions__channel,
+.happy-agent-versions__group-label,
+.happy-agent-versions__row {
+    font-family: var(--happy-font-ui);
+}
+
+.happy-agent-versions__channel {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-agent-versions__channel-text {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.happy-agent-versions__channel-label,
+.happy-agent-versions__name {
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    font-synthesis: none;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-agent-versions__channel-description {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-versions__group-label {
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-end;
+    height: 32px;
+    padding-bottom: 4px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    line-height: 16px;
+    text-transform: uppercase;
+}
+
+.happy-agent-versions__row {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-block: 8px 12px;
+    border-bottom: 1px solid var(--divider);
+}
+
+/* The label above a group's first row already separates it. */
+.happy-agent-versions__group-label + .happy-agent-versions__row {
+    padding-top: 0;
+}
+
+.happy-agent-versions__head,
+.happy-agent-versions__status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    min-width: 0;
+}
+
+.happy-agent-versions__spacer {
+    flex: 1 1 0;
+}
+
+/* A tag, not a pill: square-cornered, quiet, in the version's own mono. */
+.happy-agent-versions__tag {
+    flex: none;
+    padding: 0 5px;
+    border: 1px solid var(--divider);
+    border-radius: 3px;
+    background: var(--surface-high);
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 10px;
+    font-synthesis: none;
+    letter-spacing: 0.02em;
+    line-height: 16px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.happy-agent-versions__version {
+    color: var(--text);
+    font-family: var(--happy-font-mono);
+    font-size: 12px;
+    font-synthesis: none;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.happy-agent-versions__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+}
+
+.happy-agent-versions__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--status-connected);
+}
+
+.happy-agent-versions__status[data-tone="ready"] .happy-agent-versions__dot {
+    background: var(--box-warning-text);
+}
+
+.happy-agent-versions__status[data-tone="failed"] .happy-agent-versions__dot {
+    background: var(--status-error);
+}
+
+.happy-agent-versions__status[data-tone="quiet"] .happy-agent-versions__dot {
+    background: var(--text-secondary);
+}
+
+.happy-agent-versions__text {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-versions__status[data-tone="ready"] .happy-agent-versions__text {
+    color: var(--text);
+}
+
+/* Both trailing slots keep their width whether or not they hold anything. */
+.happy-agent-versions__progress {
+    display: flex;
+    flex: none;
+    align-items: center;
+    width: 96px;
+}
+
+.happy-agent-versions__action {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    width: 104px;
+}
+
+.happy-agent-versions__bar {
+    position: relative;
+    width: 100%;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--divider);
+}
+
+.happy-agent-versions__bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--text-link);
+    transition: width 200ms var(--happy-motion-ease-out);
+}
+
+.happy-agent-versions__bar[data-indeterminate] .happy-agent-versions__bar-fill {
+    width: 35%;
+    animation: happy-agent-versions-sweep 1.2s ease-in-out infinite;
+}
+
+@keyframes happy-agent-versions-sweep {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: translateX(290%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-agent-versions__bar[data-indeterminate] .happy-agent-versions__bar-fill {
+        width: 100%;
+        animation: none;
+        opacity: 0.5;
+    }
+}
