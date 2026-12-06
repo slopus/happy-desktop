@@ -506,6 +506,8 @@ export function happyAgentConnectionOpen(input: {
             token: "happy-local-capability",
         });
     const mutationListeners = new Set<(rejection: MutationRejectedDelta) => void>();
+    // The Electron window has the desktop bridge; any other renderer is a browser tab.
+    const deviceKind = window.happyDesktop === undefined ? "web" : "desktop";
     const agentConnection: HappyAgentConnection = connectHappyAgent({
         client: directClient,
         endpoint: input.happyAgentHttpUrl,
@@ -515,11 +517,10 @@ export function happyAgentConnectionOpen(input: {
         // Read ahead the sessions most likely opened next, so a first open, of a remote's
         // session above all, shows its transcript instead of a loading line.
         preloadedSessions: PRELOADED_SESSIONS,
-        // The Electron window has the desktop bridge; any other renderer is a browser tab.
         environment: () =>
             userEnvironmentReportRead({
                 deviceId: desktopDeviceId(),
-                deviceKind: window.happyDesktop === undefined ? "web" : "desktop",
+                deviceKind,
                 languages: navigator.languages,
                 now: new Date(),
             }),
@@ -737,6 +738,7 @@ export function happyAgentConnectionOpen(input: {
         terminalDriverCreate,
         terminalColorScheme: input.terminalColorScheme,
         ...(input.viewersActivity ? { viewersActivity: input.viewersActivity } : {}),
+        viewersDeviceKind: deviceKind,
         // Chromium's own viewer shows a PDF inline when this window has one;
         // anything else is offered as a download.
         artifactDocumentInline: (mimeType) =>
@@ -919,6 +921,9 @@ export function happyAgentConnectionOpen(input: {
                 // failure card's switch name the right account on the first frame.
                 const providerUsage = session.providerUsage;
                 if (providerUsage) accountKeepWarm.push(providerUsage.subscribe(() => undefined));
+                // Whether the person is at this window is said from here on, so
+                // Happy Cloud knows it on Home and Settings too, with no chat open.
+                session.viewers.presenceFollow();
                 debugEntry({
                     level: "info",
                     message: "Happy Agent product stores materialized",

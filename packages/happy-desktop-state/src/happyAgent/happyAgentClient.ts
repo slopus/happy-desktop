@@ -4,7 +4,11 @@ import type {
     TerminalColorScheme,
     TerminalDriverCreate,
 } from "../modules/terminal/terminalState.js";
-import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
+import {
+    HappyAgentApiError,
+    type HappyAgentClient,
+    type UserDeviceKind,
+} from "@slopus/happy-agent-client";
 import { happyAgentProjectAddError } from "./happyAgentProjectRegistration.js";
 import {
     happyAgentFileLinkWorkspaceResolve,
@@ -765,6 +769,8 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly terminalColorScheme: () => TerminalColorScheme;
     /** Whether the person is at this window, for what it says it views; omitted counts them always there. */
     readonly viewersActivity?: HappyAgentViewersActivity;
+    /** The kind of device this window is, said with `active` to a server that hears it; omitted, never said. */
+    readonly viewersDeviceKind?: UserDeviceKind;
 }
 
 interface ChatBinding {
@@ -1328,6 +1334,7 @@ export function happyAgentWorkspaceClientCreate(
                 sync: deps.connection.sync,
                 team: () => deps.connection.team(),
                 ...(deps.viewersActivity ? { activity: deps.viewersActivity } : {}),
+                ...(deps.viewersDeviceKind ? { deviceKind: deps.viewersDeviceKind } : {}),
                 // Who views something is kept as long as the thing itself is:
                 // a chat while its store is in the recent-chat cache above, so
                 // going back to a chat shows its header as it was left, and a
