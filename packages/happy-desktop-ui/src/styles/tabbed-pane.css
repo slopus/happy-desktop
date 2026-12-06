@@ -106,7 +106,7 @@
 .happy-tabbed-pane[data-bar-overlay][data-bar-hidden] {
     --happy-main-inset-top: 0px;
     --happy-main-cover-top: var(--happy-tabbed-pane-bar-height);
-    --happy-main-veil-top: calc(var(--happy-tabbed-pane-bar-height) + 32px);
+    --happy-main-veil-top: calc(var(--happy-tabbed-pane-bar-height) + 24px);
 }
 
 .happy-tabbed-pane[data-bar-overlay] > .happy-tabbed-pane__bar {
@@ -155,9 +155,10 @@
 }
 
 /* Without its bar the body runs to the pane's top edge, under whatever window
-   controls ride there. A veil the height of the bar and more, in the body's own
-   surface, lets what scrolls up there dissolve rather than run into those
-   controls. It never moves anything and takes no pointer, and nothing under
+   controls ride there. A veil in the body's own surface, solid for the bar's
+   height and then fading over 24px, keeps what scrolls up there from running
+   into those controls. The fade is short and eased: a long linear one read as
+   stacked bands. It never moves anything and takes no pointer, and nothing under
    it starts a selection; in a desktop window it is also the band the window
    is held by, in the strip's place (app-shell.css). */
 .happy-tabbed-pane__veil {
@@ -174,11 +175,13 @@
     left: 1px;
     display: block;
     height: var(--happy-main-veil-top);
+    /* Solid over the bar's height, then gone within 24px on the same eased
+       curve the floating chat card's history fades by. */
     background: linear-gradient(
         to bottom,
-        var(--surface),
-        color-mix(in srgb, var(--surface) 85%, transparent) 35%,
-        color-mix(in srgb, var(--surface) 45%, transparent) 70%,
+        var(--surface) calc(100% - 24px),
+        color-mix(in srgb, var(--surface) 65%, transparent) calc(100% - 16px),
+        color-mix(in srgb, var(--surface) 20%, transparent) calc(100% - 8px),
         transparent
     );
     pointer-events: none;
