@@ -193,6 +193,34 @@
     overflow: auto;
 }
 
+/*
+ * A task shown as its document: the document fills the body and is the
+ * positioned surface the chat card floats over. The page keeps room under its
+ * last line, so the end of the document scrolls clear of the folded card: the
+ * card's 94px, the 16px under it, and 18px over it.
+ */
+.happy-conversation__document {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+}
+
+.happy-conversation__document-page {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+}
+
+.happy-conversation__document-page .happy-document-editor .bn-editor,
+.happy-conversation__document-page .happy-markdown-document__body {
+    padding-bottom: 128px;
+}
+
 /* A conversation that arrives within a moment shows nothing rather than
    flashing the snail: the same 250ms `RetainedViews` holds a switch for. */
 .happy-conversation__loading-delayed {

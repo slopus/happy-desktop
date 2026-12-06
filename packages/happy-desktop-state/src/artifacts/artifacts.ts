@@ -75,6 +75,13 @@ export interface HappyAgentArtifacts {
      * filters never narrow what a search can find.
      */
     search(): HappyAgentArtifactCatalogStore;
+    /**
+     * The documents one task made, newest first: the catalog narrowed to the
+     * task's own artifacts of type `rich_document`. A task that made one is
+     * shown as its document, with the conversation under it. The most
+     * recently asked for are kept, like `tabViewer`.
+     */
+    taskDocuments(taskId: string): HappyAgentArtifactCatalogStore;
     /** The open artifact, its history, and the version on screen. */
     viewer(): HappyAgentArtifactViewerStore;
     /**
@@ -176,6 +183,7 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
     let viewer: HappyAgentArtifactViewerStore | undefined;
     /** The main content's artifact tabs' viewers, the least recently asked for first. */
     const tabViewers = new Map<string, HappyAgentArtifactViewerStore>();
+    const taskDocuments = new Map<string, HappyAgentArtifactCatalogStore>();
     let titles: HappyAgentArtifactTitlesStore | undefined;
     let inline: HappyAgentInlineArtifactsStore | undefined;
     let people: HappyAgentArtifactPeople | undefined;
@@ -290,6 +298,33 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                     { pagesAll: true },
                 ),
             ));
+        },
+        taskDocuments(taskId) {
+            const kept = taskDocuments.get(taskId);
+            taskDocuments.delete(taskId);
+            const documents =
+                kept ??
+                inert(
+                    happyAgentArtifactCatalogStoreCreate({
+                        client: deps.client,
+                        sync: deps.sync,
+                        authorsSeen: (authors) => peopleOf().request(authors),
+                    }),
+                );
+            if (kept === undefined) {
+                // Narrowed before anything subscribes, so its first read is the task's.
+                documents.filterTypeUpdate("rich_document");
+                documents.filterSourceUpdate({ kind: "task", id: taskId });
+            }
+            if (disposed) return documents;
+            taskDocuments.set(taskId, documents);
+            // The task on screen asks with every render, so it is never the one let go.
+            for (const [staleId, stale] of taskDocuments) {
+                if (taskDocuments.size <= TAB_VIEWERS_KEPT) break;
+                taskDocuments.delete(staleId);
+                stale[Symbol.dispose]();
+            }
+            return documents;
         },
         viewer() {
             return (viewer ??= viewerCreate());
@@ -420,6 +455,8 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
             viewer?.[Symbol.dispose]();
             for (const viewer of tabViewers.values()) viewer[Symbol.dispose]();
             tabViewers.clear();
+            for (const documents of taskDocuments.values()) documents[Symbol.dispose]();
+            taskDocuments.clear();
             titles?.[Symbol.dispose]();
             inline?.[Symbol.dispose]();
             people?.[Symbol.dispose]();

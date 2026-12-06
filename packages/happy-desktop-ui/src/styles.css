@@ -47,6 +47,7 @@
 @import "./styles/shimmer-text.css";
 @import "./styles/checkbox.css";
 @import "./styles/segmented-control.css";
+@import "./styles/choice-tiles.css";
 @import "./styles/audience-toggle.css";
 @import "./styles/dev-build-menu.css";
 @import "./styles/sidebar-keep-awake-menu.css";
@@ -143,6 +144,7 @@
 @import "./styles/tool-call-preview.css";
 @import "./styles/context-meter.css";
 @import "./styles/conversation.css";
+@import "./styles/conversation-chat-card.css";
 @import "./styles/chat-conversation.css";
 @import "./styles/happy-agent-usage.css";
 @import "./styles/happy-agent-devices.css";
