@@ -36,7 +36,8 @@
     max-width: var(--happy-document-measure);
     margin: 0 auto;
     padding: var(--happy-document-inset);
-    padding-bottom: 64px;
+    /* Clear of a chat floated over the pane, where one is (task-layout.css). */
+    padding-bottom: max(64px, var(--happy-task-layout-floating-clearance, 0px));
     font-size: 15px;
     line-height: 24px;
 }
