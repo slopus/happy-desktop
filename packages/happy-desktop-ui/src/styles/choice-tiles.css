@@ -1,0 +1,86 @@
+/*
+ * C-376 ChoiceTiles — a row of equal tiles, an icon over a word, one chosen.
+ *
+ * Each tile is 112 × 92: a 24px glyph 8px over a 20px line, centred, so the
+ * ink sits as far from the left and right edges as from the top and bottom
+ * (the frame rule of master-plans/11-design.md). Every tile keeps its border,
+ * so choosing one repaints it and moves nothing.
+ */
+
+.happy-choice-tiles,
+.happy-choice-tiles * {
+    box-sizing: border-box;
+}
+
+.happy-choice-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-choice-tiles__tile {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 112px;
+    height: 92px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-md);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    transition:
+        background 120ms ease,
+        border-color 120ms ease,
+        color 120ms ease;
+}
+
+.happy-choice-tiles__tile:hover:not(:disabled) {
+    background: var(--surface-high);
+}
+
+.happy-choice-tiles__tile[data-chosen] {
+    border-color: color-mix(in srgb, var(--text) 28%, transparent);
+    background: var(--surface-highest);
+}
+
+.happy-choice-tiles__tile:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+.happy-choice-tiles__tile:disabled {
+    cursor: not-allowed;
+    opacity: 0.48;
+}
+
+.happy-choice-tiles__icon {
+    display: flex;
+    flex: none;
+    color: var(--text-secondary);
+}
+
+.happy-choice-tiles__tile[data-chosen] .happy-choice-tiles__icon {
+    color: var(--text);
+}
+
+.happy-choice-tiles__label {
+    display: block;
+    flex: none;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

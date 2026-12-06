@@ -12,8 +12,14 @@ import {
     MarkdownLayoutCacheContext,
     type LinkOpenHandler,
     type LinkOpenPlacement,
+    renderMessageMarkdown,
 } from "./MessageMarkdown";
 import type { MessageReferences } from "./messageReferences";
+import {
+    ConversationChatCard,
+    type ConversationChatCardPlacement,
+    type ConversationChatCardState,
+} from "./ConversationChatCard";
 import { conversationGenUi } from "./conversationGenUi";
 import type { GenUiMessageHost } from "./genUi/GenUiMessage";
 import {
@@ -29,7 +35,7 @@ import {
     type HappyAgentTraceViewer,
 } from "happy-desktop-state";
 import { type ActivityMotion, type ActivityTreatment } from "./AgentActivityRow";
-import { ToolCallsGroupedContext } from "./AgentToolSection";
+import { AgentToolSection, ToolCallsGroupedContext } from "./AgentToolSection";
 import {
     AgentWorkingStatus,
     type AgentWaitStatus,
@@ -264,6 +270,20 @@ export type ConversationViewProps = {
     notice?: ReactNode;
     /** Replaces the conversation body while an owner-selected panel is open. */
     panel?: ReactNode;
+    /**
+     * A document this conversation is about, which takes the whole body over.
+     * The conversation then floats over it as a `ConversationChatCard`: the
+     * transcript, unchanged, and the dock, unchanged, in a card the reader
+     * can fold to its input, minimize, move and resize. Absent, the
+     * transcript is the body and the dock sits under it.
+     */
+    document?: ReactNode;
+    /** The card over `document`: what its header calls the chat, and how it is first drawn. */
+    documentChat?: {
+        readonly title: string;
+        readonly initialState?: ConversationChatCardState;
+        readonly initialPlacement?: ConversationChatCardPlacement;
+    };
     /**
      * The write end under the transcript, usually a `ConversationDock`. Absent,
      * the conversation is only read here.
@@ -692,7 +712,9 @@ export function ConversationView(props: ConversationViewProps) {
        opened with "View traces" shows every call again, all its sections at
        once. Without Group tool calls every call is its own row, and there are
        no sections. */
-    const toolCallsGrouped = use(ToolCallsGroupedContext);
+    /* Over a document the chat is a card beside the work, so its tool calls
+       are always grouped: a run is one line, live its latest call. */
+    const toolCallsGrouped = use(ToolCallsGroupedContext) || props.document !== undefined;
     const toolSections = toolCallsGrouped
         ? conversationToolSections(
               steering.transcript,
@@ -1076,6 +1098,71 @@ export function ConversationView(props: ConversationViewProps) {
                   startsGroup: props.agentAuthor !== undefined,
                   closesMessage: false,
               });
+    /*
+     * With a document, the document is the whole body and the conversation
+     * floats over it as a card: its header, the transcript while the reader
+     * has it open, and this view's own dock. Folded, the header carries the
+     * run of tool calls still going, as the one line the transcript draws.
+     */
+    let liveToolSection: ConversationToolSection | undefined;
+    if (props.document !== undefined && props.running === true)
+        for (const section of toolSections.sections.values())
+            if (section.live) liveToolSection = section;
+    /* Once the turn is over, the agent's last answer is what a folded card says. */
+    const lastEntry = props.entries.at(-1);
+    const documentReply =
+        props.document !== undefined &&
+        props.running !== true &&
+        lastEntry?.kind === "message" &&
+        lastEntry.message.sender?.kind === "agent" &&
+        lastEntry.message.generationStatus !== "streaming" &&
+        lastEntry.message.text.trim().length > 0
+            ? renderMessageMarkdown(lastEntry.message.text)
+            : undefined;
+    const documentHold = (transcript: ReactNode): ReactNode =>
+        props.document === undefined ? (
+            transcript
+        ) : (
+            <div
+                className="happy-conversation__document"
+                data-happy-desktop-ui="conversation-document"
+            >
+                <ConversationChatCard
+                    beneath={
+                        <div
+                            className="happy-conversation__document-page"
+                            data-happy-desktop-ui="conversation-document-page"
+                        >
+                            {props.document}
+                        </div>
+                    }
+                    dock={props.dock}
+                    history={transcript}
+                    {...(props.documentChat?.initialPlacement
+                        ? { initialPlacement: props.documentChat.initialPlacement }
+                        : {})}
+                    {...(props.documentChat?.initialState
+                        ? { initialState: props.documentChat.initialState }
+                        : {})}
+                    {...(liveToolSection
+                        ? {
+                              activity: (
+                                  <AgentToolSection
+                                      section={liveToolSection}
+                                      {...(props.now === undefined ? {} : { now: props.now })}
+                                      {...(props.references
+                                          ? { references: props.references }
+                                          : {})}
+                                  />
+                              ),
+                          }
+                        : {})}
+                    label={`Chat: ${props.documentChat?.title ?? "Chat"}`}
+                    {...(documentReply === undefined ? {} : { reply: documentReply })}
+                    working={props.running === true}
+                />
+            </div>
+        );
     return (
         <section
             className={["happy-conversation", props.className].filter(Boolean).join(" ")}
@@ -1092,329 +1179,355 @@ export function ConversationView(props: ConversationViewProps) {
                 </div>
             ) : null}
 
-            {props.panel ? (
-                <ScrollArea
-                    axes="both"
-                    className="happy-conversation__panel"
-                    data-happy-desktop-ui="conversation-panel"
-                    viewportClassName="happy-conversation__panel-viewport"
-                >
-                    {props.panel}
-                </ScrollArea>
-            ) : props.loading ? (
-                <ScrollArea
-                    axes="both"
-                    className="happy-conversation__empty"
-                    data-happy-desktop-ui="conversation-loading"
-                    viewportClassName="happy-conversation__empty-viewport"
-                >
-                    <EmptyState
-                        animation="snail"
-                        // Shown by a switch with nothing else to show, the snail
-                        // comes in at once; see `RetainedViewUnreadyContext`.
-                        className={
-                            use(RetainedViewUnreadyContext)
-                                ? undefined
-                                : "happy-conversation__loading-delayed"
-                        }
-                        description="Reading its transcript."
-                        icon="chat"
-                        size="panel"
-                        title="Loading conversation…"
-                    />
-                </ScrollArea>
-            ) : props.entries.length === 0 && props.leadingHeader === undefined ? (
-                <ScrollArea
-                    axes="both"
-                    className="happy-conversation__empty"
-                    data-happy-desktop-ui="conversation-empty"
-                    viewportClassName="happy-conversation__empty-viewport"
-                >
-                    {props.emptyContent ?? (
+            {documentHold(
+                props.panel ? (
+                    <ScrollArea
+                        axes="both"
+                        className="happy-conversation__panel"
+                        data-happy-desktop-ui="conversation-panel"
+                        viewportClassName="happy-conversation__panel-viewport"
+                    >
+                        {props.panel}
+                    </ScrollArea>
+                ) : props.loading ? (
+                    <ScrollArea
+                        axes="both"
+                        className="happy-conversation__empty"
+                        data-happy-desktop-ui="conversation-loading"
+                        viewportClassName="happy-conversation__empty-viewport"
+                    >
                         <EmptyState
-                            // A conversation with nothing in it is something small
-                            // about to come out, so that is what it looks like.
-                            animation="hatching-chick"
-                            description="Send a message to start working in this conversation."
+                            animation="snail"
+                            // Shown by a switch with nothing else to show, the snail
+                            // comes in at once; see `RetainedViewUnreadyContext`.
+                            className={
+                                use(RetainedViewUnreadyContext)
+                                    ? undefined
+                                    : "happy-conversation__loading-delayed"
+                            }
+                            description="Reading its transcript."
                             icon="chat"
                             size="panel"
-                            title="Nothing here yet"
+                            title="Loading conversation…"
                         />
-                    )}
-                </ScrollArea>
-            ) : (
-                <MarkdownLayoutCacheContext.Provider value={rowHeightCache.text}>
-                    <MessageList
-                        /* Inputs every row's estimate may read. The live status is
+                    </ScrollArea>
+                ) : props.entries.length === 0 && props.leadingHeader === undefined ? (
+                    <ScrollArea
+                        axes="both"
+                        className="happy-conversation__empty"
+                        data-happy-desktop-ui="conversation-empty"
+                        viewportClassName="happy-conversation__empty-viewport"
+                    >
+                        {props.emptyContent ?? (
+                            <EmptyState
+                                // A conversation with nothing in it is something small
+                                // about to come out, so that is what it looks like.
+                                animation="hatching-chick"
+                                description="Send a message to start working in this conversation."
+                                icon="chat"
+                                size="panel"
+                                title="Nothing here yet"
+                            />
+                        )}
+                    </ScrollArea>
+                ) : (
+                    <MarkdownLayoutCacheContext.Provider value={rowHeightCache.text}>
+                        <MessageList
+                            /* Inputs every row's estimate may read. The live status is
                        not one: only the final row reads it, as its successor,
                        and the list asks that row again with the footer. */
-                        estimateDependencies={[
-                            props.errorAssistance,
-                            props.errorAssistanceUnavailable,
-                            // Which actions a card offers sizes it; their identity does not.
-                            props.failureActions?.onRetry === undefined,
-                            props.failureActions?.onNewChat === undefined,
-                            props.failureActions?.onSwitch === undefined,
-                            props.failureClock,
-                            failureTargets,
-                            currentFailureId,
-                            // The labels the switch can show and which one it shows now.
-                            switchTargets?.map(conversationFailureTargetLabel).join("\n"),
-                            switchPreferred && conversationFailureTargetKey(switchPreferred),
-                            props.viewerId,
-                            props.activityTreatment,
-                            rowExpansion,
-                            conversationReferencesSignature(steering.transcript, props.references),
-                            inlinePageGeneration,
-                            inlinePages?.artifacts,
-                            inlinePages?.artifactRender === undefined,
-                            inlinePages?.liveRender === undefined,
-                        ]}
-                        estimateRowSize={(index, width) =>
-                            conversationRowHeight(...rowGeometry(index, width))
-                        }
-                        cachedRowSize={(index, width) =>
-                            conversationRowHeightCached(...rowGeometry(index, width))
-                        }
-                        prepareRowSize={(index, width) =>
-                            conversationRowHeightPrepare(...rowGeometry(index, width))
-                        }
-                        estimateRows={conversationMediaRunRows(listEntries, mediaRuns, (entry) => {
-                            if (entry.kind === "message") {
-                                const fold =
-                                    entry.message.sender?.kind === "human"
-                                        ? messageExpanded(entry)
-                                            ? "message-open"
-                                            : "message-closed"
-                                        : "";
-                                const layouts = inlineLayouts.messages.get(entry.message.id);
-                                if (layouts === undefined) return fold;
-                                let frames = "";
-                                for (const layout of layouts.layouts.values())
-                                    frames += mediaVideoFramesSignature(
-                                        layout.members.map((member) => member.item),
-                                        framesAt,
-                                    );
-                                return `${fold}|${layouts.signature}|${frames}`;
+                            estimateDependencies={[
+                                props.errorAssistance,
+                                props.errorAssistanceUnavailable,
+                                // Which actions a card offers sizes it; their identity does not.
+                                props.failureActions?.onRetry === undefined,
+                                props.failureActions?.onNewChat === undefined,
+                                props.failureActions?.onSwitch === undefined,
+                                props.failureClock,
+                                failureTargets,
+                                currentFailureId,
+                                // The labels the switch can show and which one it shows now.
+                                switchTargets?.map(conversationFailureTargetLabel).join("\n"),
+                                switchPreferred && conversationFailureTargetKey(switchPreferred),
+                                props.viewerId,
+                                props.activityTreatment,
+                                rowExpansion,
+                                conversationReferencesSignature(
+                                    steering.transcript,
+                                    props.references,
+                                ),
+                                inlinePageGeneration,
+                                inlinePages?.artifacts,
+                                inlinePages?.artifactRender === undefined,
+                                inlinePages?.liveRender === undefined,
+                            ]}
+                            estimateRowSize={(index, width) =>
+                                conversationRowHeight(...rowGeometry(index, width))
                             }
-                            /* A section's row is one line whatever it holds. */
-                            if (toolSections.sections.has(entryKey(entry))) return "section";
-                            /* So is an answered question's, under Group tool calls. */
-                            if (questionLine(entry)) return "question-line";
-                            const placed = [
-                                ...(inlineLayouts.hidden.get(entryKey(entry)) ?? []),
-                            ].join(",");
-                            const failure = requestFailureFor(entry);
-                            if (failure)
-                                return `${placed}|${failure.retry ? "retry" : "failed"}:${failure.message}`;
-                            const presentation =
-                                entry.kind === "agentActivity" && entry.activity.kind === "tool"
-                                    ? entry.activity.tool.presentation
-                                    : undefined;
-                            const frames =
-                                presentation?.type === "media"
-                                    ? mediaVideoFramesSignature(presentation.items, framesAt)
-                                    : "";
-                            return frames === "" ? placed : `${placed}|${frames}`;
-                        })}
-                        estimateRowWidth={contentWidth}
-                        estimateVersion={textLayoutGeneration}
-                        footer={workingStatusRow}
-                        footerBefore={transcript.length}
-                        /* The status and any queued message arrive with a
+                            cachedRowSize={(index, width) =>
+                                conversationRowHeightCached(...rowGeometry(index, width))
+                            }
+                            prepareRowSize={(index, width) =>
+                                conversationRowHeightPrepare(...rowGeometry(index, width))
+                            }
+                            estimateRows={conversationMediaRunRows(
+                                listEntries,
+                                mediaRuns,
+                                (entry) => {
+                                    if (entry.kind === "message") {
+                                        const fold =
+                                            entry.message.sender?.kind === "human"
+                                                ? messageExpanded(entry)
+                                                    ? "message-open"
+                                                    : "message-closed"
+                                                : "";
+                                        const layouts = inlineLayouts.messages.get(
+                                            entry.message.id,
+                                        );
+                                        if (layouts === undefined) return fold;
+                                        let frames = "";
+                                        for (const layout of layouts.layouts.values())
+                                            frames += mediaVideoFramesSignature(
+                                                layout.members.map((member) => member.item),
+                                                framesAt,
+                                            );
+                                        return `${fold}|${layouts.signature}|${frames}`;
+                                    }
+                                    /* A section's row is one line whatever it holds. */
+                                    if (toolSections.sections.has(entryKey(entry)))
+                                        return "section";
+                                    /* So is an answered question's, under Group tool calls. */
+                                    if (questionLine(entry)) return "question-line";
+                                    const placed = [
+                                        ...(inlineLayouts.hidden.get(entryKey(entry)) ?? []),
+                                    ].join(",");
+                                    const failure = requestFailureFor(entry);
+                                    if (failure)
+                                        return `${placed}|${failure.retry ? "retry" : "failed"}:${failure.message}`;
+                                    const presentation =
+                                        entry.kind === "agentActivity" &&
+                                        entry.activity.kind === "tool"
+                                            ? entry.activity.tool.presentation
+                                            : undefined;
+                                    const frames =
+                                        presentation?.type === "media"
+                                            ? mediaVideoFramesSignature(
+                                                  presentation.items,
+                                                  framesAt,
+                                              )
+                                            : "";
+                                    return frames === "" ? placed : `${placed}|${frames}`;
+                                },
+                            )}
+                            estimateRowWidth={contentWidth}
+                            estimateVersion={textLayoutGeneration}
+                            footer={workingStatusRow}
+                            footerBefore={transcript.length}
+                            /* The status and any queued message arrive with a
                            send, whoever made it, or with a retry or switch of a
                            failed turn; a reader at the bottom sees where the
                            reply will start rather than having it held below
                            the composer. */
-                        footerFollowed={sendPending || replyNext || resumeNext}
-                        footerReserveHeight={queuedStatusHeight}
-                        followKey={props.steeringSendId}
-                        {...(props.leadingHeader
-                            ? {
-                                  header: props.leadingHeader.content,
-                                  headerHeight: props.leadingHeader.height,
-                                  headerLift: props.leadingHeader.lift,
-                              }
-                            : {})}
-                        footerHeight={workingStatusHeight}
-                        initialScrollPosition={props.scrollPosition}
-                        rowFallbackKey={(index) => listEntries[index]?.traceFoldTargetId}
-                        rowAnchorKey={(index) => listEntries[index]?.traceFoldAnchorId}
-                        // The conversation is this list's lifetime: switching to
-                        // another one mounts its own list, which is what lets each
-                        // restore its own position instead of inheriting one.
-                        key={props.conversationId}
-                        onScrollPositionChange={props.onScrollPositionChange}
-                        onStartReached={props.onStartReached}
-                        {...(props.onTracesSeen || props.onEntriesSeen
-                            ? {
-                                  onVisibleRowsChange: (
-                                      first: number,
-                                      last: number,
-                                      element: HTMLElement,
-                                  ) => {
-                                      traceList.current = element;
-                                      props.onTracesSeen?.(
-                                          traceViewer,
-                                          conversationTracesOnScreen(traceSpans, first, last),
-                                      );
-                                      props.onEntriesSeen?.(
-                                          entriesViewer,
-                                          conversationEntriesOnScreen(
-                                              listEntries,
-                                              toolSections.sections,
-                                              first,
-                                              last,
-                                          ),
-                                      );
-                                  },
-                              }
-                            : {})}
-                        jumpToEnd
-                        /* Shimmers exactly while the status line spins: not on
+                            footerFollowed={sendPending || replyNext || resumeNext}
+                            footerReserveHeight={queuedStatusHeight}
+                            followKey={props.steeringSendId}
+                            {...(props.leadingHeader
+                                ? {
+                                      header: props.leadingHeader.content,
+                                      headerHeight: props.leadingHeader.height,
+                                      headerLift: props.leadingHeader.lift,
+                                  }
+                                : {})}
+                            footerHeight={workingStatusHeight}
+                            initialScrollPosition={props.scrollPosition}
+                            rowFallbackKey={(index) => listEntries[index]?.traceFoldTargetId}
+                            rowAnchorKey={(index) => listEntries[index]?.traceFoldAnchorId}
+                            // The conversation is this list's lifetime: switching to
+                            // another one mounts its own list, which is what lets each
+                            // restore its own position instead of inheriting one.
+                            key={props.conversationId}
+                            onScrollPositionChange={props.onScrollPositionChange}
+                            onStartReached={props.onStartReached}
+                            {...(props.onTracesSeen || props.onEntriesSeen
+                                ? {
+                                      onVisibleRowsChange: (
+                                          first: number,
+                                          last: number,
+                                          element: HTMLElement,
+                                      ) => {
+                                          traceList.current = element;
+                                          props.onTracesSeen?.(
+                                              traceViewer,
+                                              conversationTracesOnScreen(traceSpans, first, last),
+                                          );
+                                          props.onEntriesSeen?.(
+                                              entriesViewer,
+                                              conversationEntriesOnScreen(
+                                                  listEntries,
+                                                  toolSections.sections,
+                                                  first,
+                                                  last,
+                                              ),
+                                          );
+                                      },
+                                  }
+                                : {})}
+                            jumpToEnd
+                            /* Shimmers exactly while the status line spins: not on
                            a question or a wait, and on through delegation. */
-                        jumpToEndWorking={
-                            statusVisible &&
-                            !awaitingInput &&
-                            !scheduledWait &&
-                            (delegating || props.workingWait === undefined)
-                        }
-                        paddingEnd={24}
-                        virtualize
-                    >
-                        {listEntries.map((entry, index) => {
-                            const source = conversationRowSource(index);
-                            const submission = submissionFor(entry);
-                            const inlinePage = inlinePageOf(entry);
-                            return (
-                                <ConversationRow
-                                    /* The key leads the spread props below so React
+                            jumpToEndWorking={
+                                statusVisible &&
+                                !awaitingInput &&
+                                !scheduledWait &&
+                                (delegating || props.workingWait === undefined)
+                            }
+                            paddingEnd={24}
+                            virtualize
+                        >
+                            {listEntries.map((entry, index) => {
+                                const source = conversationRowSource(index);
+                                const submission = submissionFor(entry);
+                                const inlinePage = inlinePageOf(entry);
+                                return (
+                                    <ConversationRow
+                                        /* The key leads the spread props below so React
                                    takes its direct element path for each of the
                                    transcript's rows instead of copying props. */
-                                    key={entry.kind === "message" ? entry.message.id : entry.id}
-                                    {...(inlinePage ? { inlinePage: inlinePage.props } : {})}
-                                    errorAssistance={errorAssistanceFor(entry)}
-                                    failure={failureFor(entry)}
-                                    onErrorAssistanceRequest={props.onErrorAssistanceRequest}
-                                    onInvalidMessageReport={props.onInvalidMessageReport}
-                                    activityMotion={props.motion}
-                                    activityTreatment={props.activityTreatment}
-                                    {...(props.streamingCaret === undefined
-                                        ? {}
-                                        : { streamingCaret: props.streamingCaret })}
-                                    {...(entry.kind === "message" && entry.contextNote !== undefined
-                                        ? { contextNote: entry.contextNote }
-                                        : {})}
-                                    activityAuthor={
-                                        props.agentAuthor &&
-                                        (conversationAgentRowStartsGroup(source, index) ||
-                                            conversationTurnStatusStartsGroup(source, index))
-                                            ? props.agentAuthor
-                                            : undefined
-                                    }
-                                    className={conversationRowClassNameQueued(
-                                        conversationRowClassName(
-                                            source,
-                                            index,
-                                            index < transcript.length && statusVisible,
-                                            props.viewerId,
-                                        ),
-                                        index >= transcript.length,
-                                    )}
-                                    entry={entry}
-                                    grouped={
-                                        entry.kind === "message"
-                                            ? conversationMessageGrouped(source, index)
-                                            : undefined
-                                    }
-                                    {...((run) =>
-                                        run
-                                            ? {
-                                                  ownRunText: run.text,
-                                                  ownRunMessageCount: run.count,
-                                              }
-                                            : {})(
-                                        conversationOwnRun(
-                                            source,
-                                            index,
-                                            props.viewerId,
-                                            index < transcript.length ? 0 : transcript.length,
-                                        ),
-                                    )}
-                                    onImageOpen={props.onImageOpen}
-                                    onAttachmentOpen={props.onAttachmentOpen}
-                                    onRequestAnswer={props.onRequestAnswer}
-                                    onRequestSelectionChange={props.onRequestSelectionChange}
-                                    onEntryExpandedChange={entryExpandedChange}
-                                    messageExpanded={
-                                        entry.kind === "message" &&
-                                        entry.message.sender?.kind === "human"
-                                            ? messageExpanded(entry)
-                                            : undefined
-                                    }
-                                    requestSelection={
-                                        entry.kind === "request"
-                                            ? props.requestSelections?.get(entry.request.requestId)
-                                            : undefined
-                                    }
-                                    onToolSelect={props.onToolSelect}
-                                    {...(props.onToolMediaOpen
-                                        ? { onToolMediaOpen: props.onToolMediaOpen }
-                                        : {})}
-                                    {...((run) => (run ? { mediaRun: run } : {}))(
-                                        mediaRuns.get(entryKey(entry)),
-                                    )}
-                                    {...placedOf(entry)}
-                                    {...((section) => (section ? { toolSection: section } : {}))(
-                                        toolSections.sections.get(entryKey(entry)),
-                                    )}
-                                    questionLine={questionLine(entry)}
-                                    onDelegationSelect={props.onDelegationSelect}
-                                    now={
-                                        conversationEntryReadsNow(entry) ||
-                                        toolSections.sections.get(entryKey(entry))?.live
-                                            ? props.now
-                                            : undefined
-                                    }
-                                    {...(props.onFileOpen ? { onFileOpen: props.onFileOpen } : {})}
-                                    {...(props.onFileLinkOpen
-                                        ? { onFileLinkOpen: props.onFileLinkOpen }
-                                        : {})}
-                                    {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
-                                    {...(props.references ? { references: props.references } : {})}
-                                    {...(props.linkOpenDefault
-                                        ? { linkOpenDefault: props.linkOpenDefault }
-                                        : {})}
-                                    onTraceToggle={props.onTraceToggle}
-                                    /* Either kind of row can be the one a turn hung
+                                        key={entry.kind === "message" ? entry.message.id : entry.id}
+                                        {...(inlinePage ? { inlinePage: inlinePage.props } : {})}
+                                        errorAssistance={errorAssistanceFor(entry)}
+                                        failure={failureFor(entry)}
+                                        onErrorAssistanceRequest={props.onErrorAssistanceRequest}
+                                        onInvalidMessageReport={props.onInvalidMessageReport}
+                                        activityMotion={props.motion}
+                                        activityTreatment={props.activityTreatment}
+                                        {...(props.streamingCaret === undefined
+                                            ? {}
+                                            : { streamingCaret: props.streamingCaret })}
+                                        {...(entry.kind === "message" &&
+                                        entry.contextNote !== undefined
+                                            ? { contextNote: entry.contextNote }
+                                            : {})}
+                                        activityAuthor={
+                                            props.agentAuthor &&
+                                            (conversationAgentRowStartsGroup(source, index) ||
+                                                conversationTurnStatusStartsGroup(source, index))
+                                                ? props.agentAuthor
+                                                : undefined
+                                        }
+                                        className={conversationRowClassNameQueued(
+                                            conversationRowClassName(
+                                                source,
+                                                index,
+                                                index < transcript.length && statusVisible,
+                                                props.viewerId,
+                                            ),
+                                            index >= transcript.length,
+                                        )}
+                                        entry={entry}
+                                        grouped={
+                                            entry.kind === "message"
+                                                ? conversationMessageGrouped(source, index)
+                                                : undefined
+                                        }
+                                        {...((run) =>
+                                            run
+                                                ? {
+                                                      ownRunText: run.text,
+                                                      ownRunMessageCount: run.count,
+                                                  }
+                                                : {})(
+                                            conversationOwnRun(
+                                                source,
+                                                index,
+                                                props.viewerId,
+                                                index < transcript.length ? 0 : transcript.length,
+                                            ),
+                                        )}
+                                        onImageOpen={props.onImageOpen}
+                                        onAttachmentOpen={props.onAttachmentOpen}
+                                        onRequestAnswer={props.onRequestAnswer}
+                                        onRequestSelectionChange={props.onRequestSelectionChange}
+                                        onEntryExpandedChange={entryExpandedChange}
+                                        messageExpanded={
+                                            entry.kind === "message" &&
+                                            entry.message.sender?.kind === "human"
+                                                ? messageExpanded(entry)
+                                                : undefined
+                                        }
+                                        requestSelection={
+                                            entry.kind === "request"
+                                                ? props.requestSelections?.get(
+                                                      entry.request.requestId,
+                                                  )
+                                                : undefined
+                                        }
+                                        onToolSelect={props.onToolSelect}
+                                        {...(props.onToolMediaOpen
+                                            ? { onToolMediaOpen: props.onToolMediaOpen }
+                                            : {})}
+                                        {...((run) => (run ? { mediaRun: run } : {}))(
+                                            mediaRuns.get(entryKey(entry)),
+                                        )}
+                                        {...placedOf(entry)}
+                                        {...((section) =>
+                                            section ? { toolSection: section } : {})(
+                                            toolSections.sections.get(entryKey(entry)),
+                                        )}
+                                        questionLine={questionLine(entry)}
+                                        onDelegationSelect={props.onDelegationSelect}
+                                        now={
+                                            conversationEntryReadsNow(entry) ||
+                                            toolSections.sections.get(entryKey(entry))?.live
+                                                ? props.now
+                                                : undefined
+                                        }
+                                        {...(props.onFileOpen
+                                            ? { onFileOpen: props.onFileOpen }
+                                            : {})}
+                                        {...(props.onFileLinkOpen
+                                            ? { onFileLinkOpen: props.onFileLinkOpen }
+                                            : {})}
+                                        {...(props.onLinkOpen
+                                            ? { onLinkOpen: props.onLinkOpen }
+                                            : {})}
+                                        {...(props.references
+                                            ? { references: props.references }
+                                            : {})}
+                                        {...(props.linkOpenDefault
+                                            ? { linkOpenDefault: props.linkOpenDefault }
+                                            : {})}
+                                        onTraceToggle={props.onTraceToggle}
+                                        /* Either kind of row can be the one a turn hung
                                    its control on: the answer when the turn is
                                    folded up, the row its work starts on when it
                                    is open. */
-                                    traceOpen={conversationEntryTraceOpen(
-                                        entry,
-                                        props.expandedTurnIds,
-                                    )}
-                                    requestError={
-                                        submission?.status === "failed"
-                                            ? submission.error
-                                            : undefined
-                                    }
-                                    requestRetryAnswers={
-                                        submission?.status === "failed"
-                                            ? submission.answers
-                                            : undefined
-                                    }
-                                    requestPending={submission?.status === "pending"}
-                                    rowExpanded={rowExpanded(entry)}
-                                    viewerId={props.viewerId}
-                                />
-                            );
-                        })}
-                    </MessageList>
-                </MarkdownLayoutCacheContext.Provider>
+                                        traceOpen={conversationEntryTraceOpen(
+                                            entry,
+                                            props.expandedTurnIds,
+                                        )}
+                                        requestError={
+                                            submission?.status === "failed"
+                                                ? submission.error
+                                                : undefined
+                                        }
+                                        requestRetryAnswers={
+                                            submission?.status === "failed"
+                                                ? submission.answers
+                                                : undefined
+                                        }
+                                        requestPending={submission?.status === "pending"}
+                                        rowExpanded={rowExpanded(entry)}
+                                        viewerId={props.viewerId}
+                                    />
+                                );
+                            })}
+                        </MessageList>
+                    </MarkdownLayoutCacheContext.Provider>
+                ),
             )}
 
-            {props.dock}
+            {props.document === undefined ? props.dock : null}
 
             {props.overlay ? <WindowOverlay>{props.overlay}</WindowOverlay> : null}
         </section>
