@@ -55,10 +55,13 @@
 }
 
 .happy-desktop-app-shell[data-window-controls]
-    :is(
-        .happy-desktop-app-shell__workspace > .happy-tabbed-pane:first-child,
-        .happy-task-layout__pane-content > .happy-tabbed-pane
-    )
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane:first-child
+    > .happy-tabbed-pane__bar,
+.happy-desktop-app-shell[data-window-controls]
+    .happy-task-layout__pane[data-pane="side"]
+    > .happy-task-layout__pane-content
+    > .happy-tabbed-pane
     > .happy-tabbed-pane__bar {
     padding-right: var(--happy-desktop-app-shell-caption-inset, 0px);
 }

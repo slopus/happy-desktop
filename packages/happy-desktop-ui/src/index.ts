@@ -104,11 +104,7 @@ export {
     type ApprovalRequest,
     type ApprovalResolution,
 } from "./ApprovalCard";
-export {
-    AppShell,
-    APP_SHELL_SIDEBAR_SHORTCUT,
-    type AppShellProps,
-} from "./AppShell";
+export { AppShell, APP_SHELL_SIDEBAR_SHORTCUT, type AppShellProps } from "./AppShell";
 export {
     Avatar,
     type AvatarProps,
@@ -642,6 +638,7 @@ export {
     TaskLayout,
     taskLayoutSizeAt,
     type TaskLayoutDropTarget,
+    type TaskLayoutPaneName,
     type TaskLayoutProps,
     type TaskLayoutSplitSize,
 } from "./TaskLayout";

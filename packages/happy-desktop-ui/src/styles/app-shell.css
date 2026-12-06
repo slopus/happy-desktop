@@ -30,14 +30,6 @@
     font-synthesis: none;
 }
 
-/* An embedded shell owns only the workspace and inspector inside a window-level
-   shell. The outer shell enforces the desktop minimum and keeps navigation
-   mounted, so this surface must shrink to the region it is given. */
-.happy-desktop-app-shell[data-embedded] {
-    min-width: 0;
-    min-height: 0;
-}
-
 /* Integrated window chrome shares a single band with the pane's tabs. */
 .happy-desktop-app-shell[data-navigation-chrome="integrated"] {
     --happy-integrated-leading-inset: var(--happy-panel-inset);
@@ -310,17 +302,13 @@
 }
 
 /* The band's tabs start past the controls and their hairline. The main strip
-   is the workspace's own, or the strip of a task layout's main pane in it. */
+   is the workspace's own, or the strip of a task layout's main pane in it:
+   either way the strip of a box marked as the workspace. */
 .happy-desktop-app-shell[data-sidebar-travel]
     > .happy-desktop-app-shell__body
     .happy-desktop-app-shell__main
-    :is(
-        .happy-desktop-app-shell__workspace > .happy-tabbed-pane,
-        .happy-desktop-app-shell__workspace
-            .happy-task-layout__pane[data-pane="main"]
-            > .happy-task-layout__pane-content
-            > .happy-tabbed-pane
-    )
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane
     > .happy-tabbed-pane__bar {
     padding-left: 0;
 }
@@ -328,13 +316,8 @@
 .happy-desktop-app-shell[data-sidebar-travel][data-sidebar-collapsed]
     > .happy-desktop-app-shell__body
     .happy-desktop-app-shell__main
-    :is(
-        .happy-desktop-app-shell__workspace > .happy-tabbed-pane,
-        .happy-desktop-app-shell__workspace
-            .happy-task-layout__pane[data-pane="main"]
-            > .happy-task-layout__pane-content
-            > .happy-tabbed-pane
-    )
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane
     > .happy-tabbed-pane__bar {
     padding-left: calc(var(--happy-integrated-leading-inset) + 60px + 56px);
 }
@@ -346,26 +329,16 @@
     > .happy-desktop-app-shell__body
     > .happy-desktop-app-shell__content
     > .happy-desktop-app-shell__main
-    :is(
-        .happy-desktop-app-shell__workspace > .happy-tabbed-pane,
-        .happy-desktop-app-shell__workspace
-            .happy-task-layout__pane[data-pane="main"]
-            > .happy-task-layout__pane-content
-            > .happy-tabbed-pane
-    )
+    > .happy-desktop-app-shell__workspace
+    > .happy-tabbed-pane
     > .happy-tabbed-pane__body,
 .happy-desktop-app-shell[data-sidebar-travel]:not([data-sidebar-collapsed])
     > .happy-desktop-app-shell__body
     > .happy-desktop-app-shell__content
     > .happy-desktop-app-shell__main
     > .happy-desktop-app-shell__workspace
-    :is(
-        .happy-desktop-app-shell__workspace > .happy-tabbed-pane,
-        .happy-desktop-app-shell__workspace
-            .happy-task-layout__pane[data-pane="main"]
-            > .happy-task-layout__pane-content
-            > .happy-tabbed-pane
-    )
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane
     > .happy-tabbed-pane__body {
     box-shadow: inset 1px 0 var(--divider);
     overflow: hidden;
@@ -384,26 +357,14 @@
 }
 
 .happy-desktop-app-shell__main:has(
-        :is(
-        .happy-desktop-app-shell__workspace > .happy-tabbed-pane,
-        .happy-desktop-app-shell__workspace
-            .happy-task-layout__pane[data-pane="main"]
-            > .happy-task-layout__pane-content
-            > .happy-tabbed-pane
-    )[data-bar-hidden]
+        [data-app-shell-pane="workspace"] > .happy-tabbed-pane[data-bar-hidden]
     )
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed] {
     background: transparent;
 }
 
 .happy-desktop-app-shell__main:has(
-        :is(
-        .happy-desktop-app-shell__workspace > .happy-tabbed-pane,
-        .happy-desktop-app-shell__workspace
-            .happy-task-layout__pane[data-pane="main"]
-            > .happy-task-layout__pane-content
-            > .happy-tabbed-pane
-    )[data-bar-hidden]
+        [data-app-shell-pane="workspace"] > .happy-tabbed-pane[data-bar-hidden]
     )
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
     > .happy-desktop-app-shell__sidebar-controls-rule {
@@ -414,13 +375,8 @@
 .happy-desktop-app-shell[data-navigation-chrome="integrated"][data-window-controls][data-sidebar-collapsed]:not(
         [data-sidebar-collapsed-layout="overlay"]
     )
-    :is(
-        .happy-desktop-app-shell__workspace > .happy-tabbed-pane,
-        .happy-desktop-app-shell__workspace
-            .happy-task-layout__pane[data-pane="main"]
-            > .happy-task-layout__pane-content
-            > .happy-tabbed-pane
-    ):first-child
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane:first-child
     .happy-tabbed-pane__bar {
     padding-left: 0;
 }
@@ -499,22 +455,12 @@
    32px further down, over the top of whatever lies there, and a side pane
    taking over the workspace put its header's Copy link and Delete under it. */
 .happy-desktop-app-shell[data-window-controls]
-    :is(
-        .happy-desktop-app-shell__workspace > .happy-tabbed-pane,
-        .happy-desktop-app-shell__workspace
-            .happy-task-layout__pane[data-pane="main"]
-            > .happy-task-layout__pane-content
-            > .happy-tabbed-pane
-    ):not(.happy-panel-header ~ *)
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane:not(.happy-panel-header ~ *)
     > .happy-tabbed-pane__bar,
 .happy-desktop-app-shell[data-window-controls]
-    :is(
-        .happy-desktop-app-shell__workspace > .happy-tabbed-pane,
-        .happy-desktop-app-shell__workspace
-            .happy-task-layout__pane[data-pane="main"]
-            > .happy-task-layout__pane-content
-            > .happy-tabbed-pane
-    ):not(.happy-panel-header ~ *)
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane:not(.happy-panel-header ~ *)
     > .happy-tabbed-pane__veil
     > .happy-tabbed-pane__veil-band,
 .happy-desktop-app-shell[data-window-controls]
@@ -522,9 +468,7 @@
     > .happy-task-layout__pane-content
     > .happy-tabbed-pane
     > :is(.happy-tabbed-pane__bar, .happy-tabbed-pane__grab),
-.happy-desktop-app-shell[data-window-controls]
-    .happy-task-layout__pane[data-pane="side"][data-collapsed]
-    > .happy-task-layout__toggle {
+.happy-desktop-app-shell[data-window-controls] .happy-task-layout__toggle[data-shut] {
     -webkit-app-region: drag;
     app-region: drag;
 }
@@ -534,13 +478,7 @@
    top band of its column, and its own controls opt out below. */
 .happy-desktop-app-shell[data-window-controls]
     .happy-desktop-app-shell__main:has(
-        :is(
-        .happy-desktop-app-shell__workspace > .happy-tabbed-pane,
-        .happy-desktop-app-shell__workspace
-            .happy-task-layout__pane[data-pane="main"]
-            > .happy-task-layout__pane-content
-            > .happy-tabbed-pane
-    )[data-bar-hidden]
+        [data-app-shell-pane="workspace"] > .happy-tabbed-pane[data-bar-hidden]
     )
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed] {
     -webkit-app-region: drag;
@@ -720,13 +658,8 @@
 /* Same reservation on whichever strip heads the workspace once the sidebar is
    hidden and the traffic lights plus the floating toggle sit over it. */
 .happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
-    :is(
-        .happy-desktop-app-shell__workspace > .happy-tabbed-pane,
-        .happy-desktop-app-shell__workspace
-            .happy-task-layout__pane[data-pane="main"]
-            > .happy-task-layout__pane-content
-            > .happy-tabbed-pane
-    ):first-child
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane:first-child
     .happy-tabbed-pane__bar {
     padding-left: calc(var(--happy-desktop-app-shell-chrome-inset) + 44px);
 }
@@ -1037,4 +970,3 @@
     .happy-tabs__tab-underline {
     opacity: 1;
 }
-

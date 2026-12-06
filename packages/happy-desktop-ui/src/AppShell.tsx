@@ -1,6 +1,5 @@
 import { partitionComponentProps } from "./componentProps";
 import {
-    useContext,
     useLayoutEffect,
     useRef,
     useState,
@@ -31,12 +30,6 @@ import { Tooltip } from "./Tooltip";
 import { WindowOverlayHostContext } from "./WindowOverlay";
 export type AppShellProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     children: ReactNode;
-    /**
-     * Fills a region owned by another AppShell instead of imposing the desktop
-     * window's minimum size. This lets a product surface own its workspace and
-     * inspector while the outer window keeps navigation chrome mounted.
-     */
-    embedded?: boolean;
     sidebar?: ReactNode;
     style?: CSSProperties;
     titleBar?: ReactNode;
@@ -282,14 +275,9 @@ export function AppShell(props: AppShellProps) {
     // surfaces that portal into it render from this shell's own subtree and
     // must be told once the node they hang from exists.
     const [overlayHost, setOverlayHost] = useState<HTMLDivElement | null>(null);
-    // A surface that covers the window belongs to the window. An embedded shell
-    // owns only a workspace inside another one, so it hands the lane it was
-    // given straight on rather than opening one of its own.
-    const outerOverlayHost = useContext(WindowOverlayHostContext);
     const [local, rest] = partitionComponentProps(props, [
         "children",
         "className",
-        "embedded",
         "sidebar",
         "style",
         "titleBar",
@@ -364,9 +352,9 @@ export function AppShell(props: AppShellProps) {
     // in the background: content that loaded since simply shows up next time.
     const findRun = (query: string, step: 0 | 1 | -1) => {
         const current = shell.current;
-        // The innermost workspace: a surface may nest its own shell inside
-        // this one's workspace, and a `TaskLayout` marks its main pane as the
-        // workspace, so a side pane beside it is not searched.
+        // The innermost workspace: a `TaskLayout` in this one's workspace
+        // marks its main pane's content as the workspace, so a side pane
+        // beside it is not searched.
         const roots = current
             ? [...current.querySelectorAll('[data-app-shell-pane="workspace"]')].filter(
                   (pane) => pane.querySelector('[data-app-shell-pane="workspace"]') === null,
@@ -589,11 +577,10 @@ export function AppShell(props: AppShellProps) {
             : {}),
     };
     return (
-        <WindowOverlayHostContext.Provider value={local.embedded ? outerOverlayHost : overlayHost}>
+        <WindowOverlayHostContext.Provider value={overlayHost}>
             <div
                 {...rest}
                 className={["happy-desktop-app-shell", local.className].filter(Boolean).join(" ")}
-                data-embedded={local.embedded ? "" : undefined}
                 data-happy-desktop-ui="app-shell"
                 data-sidebar-collapsed={sidebarHidden ? "" : undefined}
                 data-sidebar-collapsed-layout={local.sidebarCollapsedLayout}
@@ -757,13 +744,11 @@ export function AppShell(props: AppShellProps) {
                 resolved against the window rather than against whatever
                 positioned layer it happened to be opened from — see
                 `WindowOverlay`. The node draws nothing and takes no room. */}
-                {local.embedded ? null : (
-                    <div
-                        className="happy-desktop-app-shell__overlays"
-                        data-happy-desktop-ui="app-shell-overlays"
-                        ref={setOverlayHost}
-                    />
-                )}
+                <div
+                    className="happy-desktop-app-shell__overlays"
+                    data-happy-desktop-ui="app-shell-overlays"
+                    ref={setOverlayHost}
+                />
                 {linkMenu ? (
                     <LinkContextMenu
                         href={linkMenu.href}
