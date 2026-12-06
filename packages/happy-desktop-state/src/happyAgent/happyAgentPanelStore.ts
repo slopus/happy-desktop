@@ -152,6 +152,18 @@ export interface HappyAgentPanelSnapshot {
      */
     readonly devicesViewOpen: boolean;
     /**
+     * Whether the chat a task floats over its main pane is opened to its last
+     * messages for this viewer. Everyone shares that the chat floats; how far
+     * each of them has it open is their own.
+     */
+    readonly floatingChatExpanded: boolean;
+    /**
+     * The file this viewer last asked a task's Files to show, from a file
+     * tab's "Reveal in Files". Files marks it while no file of its own pane is
+     * in front.
+     */
+    readonly filesRevealPath?: string;
+    /**
      * The permanent files view, the permanent list of the chat's artifacts, the
      * transient tool preview, the transient file viewer, or one live tool tab.
      */
@@ -237,6 +249,10 @@ export interface HappyAgentPanelStore {
     devicesSelect(): void;
     /** Closes the Devices tab. Nothing it opened is closed with it. */
     devicesClose(): void;
+    /** Opens a task's floating chat to its last messages, or folds it to its composer. */
+    floatingChatExpandedSet(expanded: boolean): void;
+    /** Marks a file in a task's Files; see `filesRevealPath`. */
+    filesRevealPathSet(path: string | undefined): void;
     /**
      * Opens or replaces the transient Preview tab with one conversation tool
      * entry, or with one file it presented when `mediaIndex` names it.
@@ -571,6 +587,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     let activityViewShown = false;
     let usageViewShown = false;
     let devicesViewShown = false;
+    let floatingChatExpanded = false;
+    let filesRevealPath: string | undefined;
     let previewEntryId: string | undefined;
     let previewMediaIndex: number | undefined;
     let previewConversationId: HappyAgentSessionId | undefined;
@@ -598,6 +616,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         activeViewId: "files",
         usageViewOpen: false,
         devicesViewOpen: false,
+        floatingChatExpanded: false,
         fileViewOpen: false,
         filesViewOpen: true,
         browserRecent: NO_RECENT,
@@ -644,6 +663,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             activeViewId,
             usageViewOpen: usageViewShown,
             devicesViewOpen: devicesViewShown,
+            floatingChatExpanded,
+            ...(filesRevealPath === undefined ? {} : { filesRevealPath }),
             fileViewOpen: fileViewShown,
             filesViewOpen: filesViewShown,
             browserRecent: (groupId && recentByGroup.get(groupId)) || NO_RECENT,
@@ -699,6 +720,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             next.activeViewId === snapshot.activeViewId &&
             next.usageViewOpen === snapshot.usageViewOpen &&
             next.devicesViewOpen === snapshot.devicesViewOpen &&
+            next.floatingChatExpanded === snapshot.floatingChatExpanded &&
+            next.filesRevealPath === snapshot.filesRevealPath &&
             next.previewEntryId === snapshot.previewEntryId &&
             next.previewMediaIndex === snapshot.previewMediaIndex &&
             next.changeViewPath === snapshot.changeViewPath &&
@@ -723,6 +746,10 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             activeViewId: next.activeViewId,
             usageViewOpen: next.usageViewOpen,
             devicesViewOpen: next.devicesViewOpen,
+            floatingChatExpanded: next.floatingChatExpanded,
+            ...(next.filesRevealPath === undefined
+                ? {}
+                : { filesRevealPath: next.filesRevealPath }),
             fileViewOpen: next.fileViewOpen,
             filesViewOpen: next.filesViewOpen,
             browserRecent: next.browserRecent,
@@ -1153,6 +1180,16 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             activeViewId = "devices";
             open = true;
             remember();
+            recompute();
+        },
+        floatingChatExpandedSet(expanded) {
+            if (disposed || floatingChatExpanded === expanded) return;
+            floatingChatExpanded = expanded;
+            recompute();
+        },
+        filesRevealPathSet(path) {
+            if (disposed || filesRevealPath === path) return;
+            filesRevealPath = path;
             recompute();
         },
         devicesClose() {
