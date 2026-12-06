@@ -361,6 +361,7 @@ export {
     type LinkOpenPlacement,
     type MessageGenerationStatus,
     type MessageSettingsLinks,
+    renderMessageMarkdown,
 } from "./MessageMarkdown";
 export {
     messageFileLinkFromHref,
@@ -652,7 +653,6 @@ export {
     type PaneHeaderChrome,
     type PaneHeaderProps,
 } from "./PaneControls";
-export { FloatingChat, type FloatingChatProps } from "./FloatingChat";
 export {
     DeferredPane,
     type DeferredPaneCurrent,

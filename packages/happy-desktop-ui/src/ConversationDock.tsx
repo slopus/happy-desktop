@@ -49,13 +49,6 @@ export type ConversationDockProps = {
     composerFocusKey?: string;
     "data-testid"?: string;
     /**
-     * `docked`, the default, is the grounded bar under a transcript, on the
-     * transcript's column. `floating` is the composer by itself for a card
-     * that already frames it, such as `FloatingChat`: no bar, no column, no
-     * insets, so the card's own inset is the only one around it.
-     */
-    placement?: "docked" | "floating";
-    /**
      * Stops the current run; the send control becomes this while running.
      *
      * Deliberately not folded into `disabled`: a closed composer is not the
@@ -305,7 +298,6 @@ export function ConversationDock(props: ConversationDockProps) {
         <div
             className={["happy-conversation__dock", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="conversation-dock"
-            data-placement={props.placement === "floating" ? "floating" : undefined}
             data-testid={props["data-testid"]}
             style={props.style}
         >

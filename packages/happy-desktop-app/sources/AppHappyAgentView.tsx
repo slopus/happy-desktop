@@ -299,6 +299,8 @@ import {
     type CommandPaletteResultsSection,
     commandPaletteResultsRows,
     ContextMeter,
+    ConversationChatCard,
+    renderMessageMarkdown,
     ChangedFileDiff,
     FileChangeDiff,
     CodeEditor,
@@ -306,7 +308,6 @@ import {
     ComposerModelControl,
     type ComposerModelUsageWatch,
     ConversationDock,
-    FloatingChat,
     PaneControls,
     PaneHeader,
     type PaneHeaderChrome,
@@ -10076,11 +10077,99 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             <HappyAgentTaskFloatingChat
                 agentId={taskFloatingAgent}
                 artifactOpen={(artifactId, version) => taskArtifactBeside?.(artifactId, version)}
-                composer={(controls) =>
+                dock={
                     taskFloatingOwn && conversation.type === "ready" ? (
                         <HappyAgentComposerDock
                             composer={conversation.value.composer}
-                            composerControls={controls}
+                            composerControls={
+                                conversation.value.menus ? (
+                                    <ComposerModelControl
+                                        {...happyAgentComposerModelControlProps(
+                                            conversation.value.menus,
+                                            {
+                                                usageWatch: modelUsageWatch,
+                                                sessionId: taskFloatingAgent,
+                                                ...chiefOfStaffNameProps(workspace.list.bots),
+                                                onChiefOfStaffAsk: (request) =>
+                                                    props.workspace.chiefOfStaffDraftAppend(
+                                                        request,
+                                                    ),
+                                                disabled:
+                                                    conversationReadOnly ||
+                                                    conversation.value.modelLocked,
+                                                onEffortChange: (
+                                                    effort?: HappyAgentThinkingLevel,
+                                                ) => {
+                                                    if (happyAgentOnline())
+                                                        props.workspace.sessionEffortUpdate(effort);
+                                                },
+                                                onModelChange: (
+                                                    selection: HappyAgentModelSelection,
+                                                ) => {
+                                                    if (happyAgentOnline())
+                                                        props.workspace.sessionModelUpdate(
+                                                            selection,
+                                                        );
+                                                },
+                                            },
+                                        )}
+                                    />
+                                ) : undefined
+                            }
+                            composerFooterControl={
+                                <ComposerFooterBar
+                                    leading={
+                                        <HappyAgentSessionControls
+                                            disabled={conversationReadOnly}
+                                            fields={["permission", "tier"]}
+                                            menuPlacement="above"
+                                            variant="ghost"
+                                            menus={conversation.value.menus}
+                                            onEffortChange={(effort?: HappyAgentThinkingLevel) => {
+                                                if (happyAgentOnline())
+                                                    props.workspace.sessionEffortUpdate(effort);
+                                            }}
+                                            onModelChange={(
+                                                selection: HappyAgentModelSelection,
+                                            ) => {
+                                                if (happyAgentOnline())
+                                                    props.workspace.sessionModelUpdate(selection);
+                                            }}
+                                            onPermissionModeChange={(
+                                                mode: HappyAgentPermissionMode,
+                                            ) => {
+                                                if (happyAgentOnline())
+                                                    props.workspace.sessionPermissionModeUpdate(
+                                                        mode,
+                                                    );
+                                            }}
+                                            onServiceTierChange={(tier?: HappyAgentServiceTier) => {
+                                                if (happyAgentOnline())
+                                                    props.workspace.sessionServiceTierUpdate(tier);
+                                            }}
+                                        />
+                                    }
+                                    trailing={
+                                        conversation.value.contextGauge ? (
+                                            <ContextMeter
+                                                approximate={
+                                                    conversation.value.contextGauge.approximate
+                                                }
+                                                compactTokens={
+                                                    conversation.value.contextGauge.compactTokens
+                                                }
+                                                measured={conversation.value.contextGauge.measured}
+                                                totalTokens={
+                                                    conversation.value.contextGauge.totalTokens
+                                                }
+                                                usedTokens={
+                                                    conversation.value.contextGauge.usedTokens
+                                                }
+                                            />
+                                        ) : undefined
+                                    }
+                                />
+                            }
                             composerPlaceholder={
                                 conversationReadOnly
                                     ? (conversationReadOnlyReason ?? composerPlaceholder(undefined))
@@ -10118,39 +10207,26 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     value,
                                 )
                             }
-                            placement="floating"
                             running={conversation.value.running}
+                            subagentsRunning={conversation.value.subagentsRunning}
                         />
                     ) : (
                         <ConversationDock
                             composer={TASK_FLOATING_COMPOSER_CLOSED}
-                            composerControls={controls}
                             composerPlaceholder={`Write to ${taskFloatingName} in its own chat`}
                             disabled
                             onComposerSend={() => undefined}
                             onComposerValueChange={() => undefined}
-                            placement="floating"
                             running={false}
                         />
                     )
                 }
                 expanded={panel.floatingChatExpanded}
                 name={taskFloatingName}
-                onDock={() =>
-                    taskLayoutChange((stored, own) =>
-                        happyAgentTaskLayoutChatDock(stored, own, "side"),
-                    )
-                }
                 onExpandedChange={(expanded) =>
                     props.workspace.panel.floatingChatExpandedSet(expanded)
                 }
                 previewContext={taskPreviewContext}
-                send={(text) => {
-                    if (happyAgentOnline())
-                        void props.workspace
-                            .messageSend(taskFloatingAgent, text)
-                            .catch(() => undefined);
-                }}
                 workspace={props.workspace}
             />
         );
@@ -15166,20 +15242,16 @@ interface HappyAgentTaskFloatingChatProps {
     /** Whose chat it is, as its tab would name it: "Plan the 2.0 launch". */
     readonly name: string;
     /**
-     * Draws the chat's composer with `controls` riding in it. For the task's
-     * own chat it is the real dock, writing the same draft its tab does; for
-     * another agent's chat, which is read here and written to in its own
-     * chat, a closed one that says so.
+     * The chat's composer, as its tab draws it. For the task's own chat it is
+     * the real dock, writing the same draft its tab does; for another agent's
+     * chat, which is read here and written to in its own chat, a closed one
+     * that says so.
      */
-    readonly composer: (controls: ReactNode) => ReactNode;
-    /** Sends text to this chat as the person's message, the way its Send does. */
-    readonly send: (text: string) => void;
+    readonly dock: ReactNode;
     /** Whether this viewer has the chat opened to its last messages. */
     readonly expanded: boolean;
     /** Opens the chat to its last messages, or folds it to its composer; this viewer's own. */
     readonly onExpandedChange: (expanded: boolean) => void;
-    /** Opens the chat to the side as a tab, for everyone, leaving the overlay. */
-    readonly onDock: () => void;
     /** What the transcript reads the chat through. */
     readonly workspace: HappyAgentWorkspaceStore;
     readonly artifactOpen: (artifactId: HappyAgentArtifactId, version?: number) => void;
@@ -15187,44 +15259,47 @@ interface HappyAgentTaskFloatingChatProps {
 }
 
 /**
- * SEAM: the chat a task floats over its main pane, drawn in `TaskLayout`'s
+ * The chat a task floats over its main pane, drawn in `TaskLayout`'s
  * `floating` slot, a layer over the whole main pane that takes no pointer
  * itself. The pane's documents keep `--happy-task-layout-floating-clearance`
- * clear at their end, and a press in the pane is never stopped on its way.
+ * clear at their end, and a press in the pane is never stopped on its way:
+ * the card folds on it.
  *
- * Today it draws `FloatingChat` with its transcript and composer. The real
- * card replaces this function's body, and only it.
+ * It reads the chat for as long as it floats, so the folded card can say
+ * whether the agent is working and, once its turn is over, its last answer.
  */
 function HappyAgentTaskFloatingChat(props: HappyAgentTaskFloatingChatProps) {
-    const label = `Chat with ${props.name}`;
+    const chat = useDisposableLease(props.agentId, () =>
+        props.workspace.conversationWatch(props.agentId),
+    );
+    const store = chat ?? happyAgentPanelChatNone;
+    const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const chatSnapshot = snapshot.type === "ready" ? snapshot.chat : undefined;
+    const running = chatSnapshot?.runStatus === "running";
+    const lastEntry = chatSnapshot?.entries.at(-1);
+    const reply =
+        !running &&
+        lastEntry?.kind === "message" &&
+        lastEntry.message.sender?.kind === "agent" &&
+        lastEntry.message.generationStatus !== "streaming" &&
+        lastEntry.message.text.trim().length > 0
+            ? renderMessageMarkdown(lastEntry.message.text)
+            : undefined;
     return (
-        <FloatingChat
-            composer={props.composer(
-                <PaneControls
-                    controls={[
-                        props.expanded
-                            ? { id: "fold", icon: "chevron-down", label: "Hide messages" }
-                            : { id: "fold", icon: "chevron-up", label: "Show messages" },
-                        { id: "dock", icon: "panel-expand", label: "Open chat to the side" },
-                    ]}
-                    label={label}
-                    onControl={(id) => {
-                        if (id === "fold") props.onExpandedChange(!props.expanded);
-                        else props.onDock();
-                    }}
-                    tooltipPlacement="top"
-                />,
-            )}
-            expanded={props.expanded}
-            label={label}
-            transcript={
-                <HappyAgentTaskChatView
-                    agentId={props.agentId}
+        <ConversationChatCard
+            dock={props.dock}
+            history={
+                <HappyAgentPanelChatSurface
                     artifactOpen={props.artifactOpen}
+                    chat={chat}
                     previewContext={props.previewContext}
-                    workspace={props.workspace}
                 />
             }
+            label={`Chat with ${props.name}`}
+            onOpenChange={props.onExpandedChange}
+            open={props.expanded}
+            {...(reply === undefined ? {} : { reply })}
+            working={running}
         />
     );
 }
