@@ -1,7 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { EmptyState } from "../../src/EmptyState";
 import type { IconName } from "../../src/Icon";
-import { TaskLayout, type TaskLayoutSplitSize } from "../../src/TaskLayout";
+import {
+    TASK_LAYOUT_DEFAULT_SIZE,
+    TaskLayout,
+    type TaskLayoutSplitSize,
+} from "../../src/TaskLayout";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -28,23 +32,28 @@ function Frame(props: { readonly children: ReactNode }) {
 
 /** A split whose divider is live: drag it, or focus it and use the arrow keys. */
 function LiveSplit() {
-    const [size, setSize] = useState<TaskLayoutSplitSize>({ kind: "snap", ratio: "3:1" });
+    const [size, setSize] = useState<TaskLayoutSplitSize>(TASK_LAYOUT_DEFAULT_SIZE);
+    const [collapsed, setCollapsed] = useState(false);
     return (
         <>
             <Frame>
                 <TaskLayout
                     main={<Stand icon="chat" title="Main" />}
+                    onSideCollapsedChange={setCollapsed}
                     onSizeChange={setSize}
                     paneMinWidth={160}
                     side={<Stand icon="doc" title="Side" />}
+                    sideCollapsed={collapsed}
                     size={size}
                 />
             </Frame>
             <DimensionRule
                 label={
-                    size.kind === "snap"
-                        ? `snap ${size.ratio} · follows the frame`
-                        : `fixed · ${size.pane} held at ${String(size.px)} px`
+                    collapsed
+                        ? "side pane folded away · its show control at the trailing top corner"
+                        : size.kind === "ratio"
+                          ? `ratio ${String(size.main)}:${String(size.side)} · follows the frame`
+                          : `fixed · side held at ${String(size.side)} px · main follows the frame`
                 }
             />
         </>
@@ -55,12 +64,12 @@ export function TaskLayoutPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="A task's panes: one main pane, optionally a side pane across a divider that snaps at 1:3, 1:2, 1:1, 2:1 and 3:1, optionally a chat floated over the bottom of main. It draws no header; what comes and goes over the panes moves nothing under it."
+            summary="A task's panes: one main pane, optionally a side pane across a divider that snaps at 1:2, 1:1 and 2:1 and otherwise holds the side pane at a width, a side pane that folds away, optionally a chat floated over the bottom of main. It draws no header; what comes and goes over the panes moves nothing under it."
             title="Task layout"
             width={976}
         >
             <Specimen
-                detail="main takes three parts of four unless told otherwise; the divider owns the one hairline between the panes"
+                detail="main takes two parts of three until sized; the divider owns the one hairline between the panes; the show and hide control stands at the leading top corner of the side pane"
                 label="Split, live divider"
                 number="L-01"
                 stage="app"
@@ -78,7 +87,7 @@ export function TaskLayoutPage() {
                 <div style={{ padding: "24px" }}>
                     <Frame>
                         <TaskLayout
-                            dividerPreview={{ kind: "snap", ratio: "1:1" }}
+                            dividerPreview={{ kind: "ratio", main: 1, side: 1 }}
                             main={<Stand icon="chat" title="Main" />}
                             paneMinWidth={160}
                             side={<Stand icon="doc" title="Side" />}
@@ -88,7 +97,7 @@ export function TaskLayoutPage() {
                 </div>
             </Specimen>
             <Specimen
-                detail="held anywhere else, it follows the pointer and names the width the narrower pane would keep"
+                detail="held anywhere else, it follows the pointer and names the width the side pane would keep; main takes the rest and follows the window"
                 label="Divider held between snap points"
                 number="L-03"
                 stage="app"
@@ -96,7 +105,7 @@ export function TaskLayoutPage() {
                 <div style={{ padding: "24px" }}>
                     <Frame>
                         <TaskLayout
-                            dividerPreview={{ kind: "fixed", pane: "side", px: 260 }}
+                            dividerPreview={{ kind: "fixed", side: 260 }}
                             main={<Stand icon="chat" title="Main" />}
                             paneMinWidth={160}
                             side={<Stand icon="doc" title="Side" />}
@@ -106,7 +115,7 @@ export function TaskLayoutPage() {
                 </div>
             </Specimen>
             <Specimen
-                detail="the trailing quarter that becomes the side pane, and the bottom lane a floated chat stands in; armed and over are a TransferZone's"
+                detail="the trailing third that becomes the side pane at 2:1, and the bottom lane a floated chat stands in; armed and over are a TransferZone's"
                 label="Drop targets"
                 number="L-04"
                 stage="app"
@@ -122,7 +131,11 @@ export function TaskLayoutPage() {
                     <Frame>
                         <TaskLayout
                             dropTargets={{
-                                side: { id: "l04-side", label: "Open to the side", state: "armed" },
+                                split: {
+                                    id: "l04-split",
+                                    label: "Open to the side",
+                                    state: "armed",
+                                },
                                 floating: {
                                     id: "l04-floating",
                                     label: "Float the chat here",
@@ -132,7 +145,25 @@ export function TaskLayoutPage() {
                             main={<Stand icon="doc" title="Main" />}
                         />
                     </Frame>
-                    <DimensionRule label="side 25% below the 40 band · floating 128 high beside it · inset 8 · radius 10" />
+                    <DimensionRule label="split a third below the 40 band · floating 128 high beside it · inset 8 · radius 10" />
+                </div>
+            </Specimen>
+            <Specimen
+                detail="folded away, the side pane stays mounted out of sight and main takes the whole width; its show control stands at the trailing top corner of the layout"
+                label="Side pane folded away"
+                number="L-05"
+                stage="app"
+            >
+                <div style={{ padding: "24px" }}>
+                    <Frame>
+                        <TaskLayout
+                            main={<Stand icon="chat" title="Main" />}
+                            onSideCollapsedChange={() => undefined}
+                            side={<Stand icon="doc" title="Side" />}
+                            sideCollapsed
+                        />
+                    </Frame>
+                    <DimensionRule label="toggle 28 · inset 6 · in the 40 band" />
                 </div>
             </Specimen>
         </ComponentPage>
