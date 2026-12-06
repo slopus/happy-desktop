@@ -667,13 +667,13 @@ const SCREENS: readonly Screen[] = [
     {
         id: "i1-one-tab",
         label: "I1 · Before a second tab",
-        detail: "Each pane has one tab. The chat runs to the top edge; the document starts below a held band, where its controls stand.",
+        detail: "Each pane has one tab. The task's chat runs to the top edge with nothing over it; the document starts below a held band, where its one header row stands: its author and name, then ⋯, its link, and close.",
         content: (scope) => <Split main={[CHAT]} scope={scope} side={[PLAN]} size={I_SIZE} />,
     },
     {
         id: "i2-two-tabs",
         label: "I2 · After a second tab arrives in each pane",
-        detail: "A second tab arrived in both panes. Each strip is laid over the top of its pane: no line of the transcript or the document has moved, and the controls are where they were.",
+        detail: "A second tab arrived in both panes. Each strip takes the band the pane was holding, and the document's ⋯ and link drop one row, ending where they did; close is now the tab's. No line of the transcript or the document has moved.",
         content: (scope) => (
             <Split main={[CHAT, FUNNEL]} scope={scope} side={[PLAN, PRICING]} size={I_SIZE} />
         ),
