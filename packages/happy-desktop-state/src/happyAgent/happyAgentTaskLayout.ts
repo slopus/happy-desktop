@@ -327,6 +327,24 @@ export function happyAgentTaskLayoutSame(
     return JSON.stringify(left) === JSON.stringify(right);
 }
 
+/**
+ * An overlay about to gain a side pane: its floated chat comes back into
+ * main as the first tab, behind what main shows, so making a split never
+ * loses the chat. Any other layout is as it was.
+ */
+function unfloated(layout: HappyAgentTaskLayout): HappyAgentTaskLayout {
+    if (layout.kind !== "overlay") return layout;
+    const chat: HappyAgentTaskLayoutTab = {
+        id: happyAgentTaskLayoutTabIdCreate(),
+        kind: "chat",
+        agentId: layout.agentId,
+    };
+    return {
+        kind: "single",
+        main: { tabs: [chat, ...layout.main.tabs], active: layout.main.active },
+    };
+}
+
 /** `layout` with `pane` replaced, made again so the result is a layout the server keeps. */
 function paneReplace(
     layout: HappyAgentTaskLayout,
@@ -385,7 +403,8 @@ export function happyAgentTaskLayoutTabClose(
 /**
  * Moves a tab to `to`, at `index` among that pane's tabs or after the last,
  * and brings it to the front there. Moving to the side of a layout without
- * one opens the side pane with it. Moving within a pane reorders it.
+ * one opens the side pane with it, an overlay's floated chat coming back into
+ * main as a tab (see `unfloated`). Moving within a pane reorders it.
  *
  * A side pane's one tab, not a chat, moved to main as a whole (no `index`)
  * while main holds only the task's own chat becomes main, with that chat
@@ -424,7 +443,7 @@ export function happyAgentTaskLayoutTabMove(
         if (to === "main") return paneReplace(layout, "main", insert(layout.main), ownAgentId);
         return layoutMake(ownAgentId, {
             kind: "split",
-            main: remove(layout.main),
+            main: remove(unfloated(layout).main),
             side: insert(undefined),
             size: null,
             sideCollapsed: false,
@@ -468,7 +487,8 @@ export type HappyAgentTaskLayoutTabOpen = HappyAgentTaskLayoutTab extends infer 
  * Opens something in `pane`, after the tab in front there, and brings it to
  * the front. What is open already, anywhere in the layout, is brought to the
  * front where it is instead, and a file opened again in another view takes
- * that view. Opening to the side shows the side pane.
+ * that view. Opening to the side shows the side pane; an overlay's floated
+ * chat comes back into main as a tab (see `unfloated`).
  *
  * A file that ends up in front of the side pane of a split nobody has sized
  * gives the split half the room, in the same change, as the server's
@@ -531,7 +551,7 @@ function tabOpen(
         });
     return layoutMake(ownAgentId, {
         kind: "split",
-        main: layout.main,
+        main: unfloated(layout).main,
         side: { tabs: [candidate], active: candidate.id },
         size: null,
         sideCollapsed: false,
