@@ -394,11 +394,6 @@ const setupScreens: readonly {
         render: () => setup({ direct: direct.phoneConfirmed }),
     },
     {
-        id: "setup-desktop-confirmed",
-        label: "Onboarding · emoji answered, waiting for the phone",
-        render: () => setup({ direct: direct.desktopConfirmed }),
-    },
-    {
         id: "setup-older-agent",
         label: "Onboarding · older Happy Agent",
         render: () => setup({ direct: direct.unsupported }),
