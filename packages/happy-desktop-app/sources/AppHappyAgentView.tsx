@@ -2052,6 +2052,13 @@ interface HappyAgentPanelShared {
     readonly transferable: boolean;
     /** Whether a shared tab is a chat's that can float over main. */
     readonly floatable: (stripId: string) => boolean;
+    /** A shared tab's menu, and the row chosen from it; see `taskTabMenuItems`. */
+    readonly menuItems: (stripId: string) => MenuItem[];
+    readonly onMenuSelect: (stripId: string, itemId: string) => void;
+    /** Whether the shared tab in front is a chat, which runs to the pane's top edge. */
+    readonly frontChat: boolean;
+    /** The pane's own controls over its top edge, acting on the shared tab in front. */
+    readonly controls?: ReactNode;
     /** One of this viewer's views was chosen in the strip, so it comes to the front. */
     readonly onLocalSelect: () => void;
 }
@@ -2288,6 +2295,26 @@ const tabsOrdered = happyAgentTabsOrdered;
 
 /** The tab action ids the strip's context menu dispatches back to this surface. */
 const TAB_MENU_CLOSE = "close";
+/** The rows of a task's shared tab's menu; see `taskTabMenuItems`. */
+const TASK_TAB_MENU_MOVE = "task-tab-move";
+const TASK_TAB_MENU_VIEW = "task-tab-view:";
+const TASK_TAB_MENU_CLOSE_ITEM = {
+    kind: "item",
+    id: "task-tab-close",
+    label: "Close tab",
+} as const satisfies MenuItem;
+const TASK_TAB_MENU_REVEAL_FILES_ITEM = {
+    kind: "item",
+    id: "task-tab-reveal-files",
+    label: "Reveal in Files",
+    icon: "files",
+} as const satisfies MenuItem;
+const TASK_TAB_VIEW_LABELS: Readonly<Record<HappyAgentFileTabKind, string>> = {
+    file: "Show file",
+    diff: "Show changes",
+    document: "Show page",
+    media: "Show file",
+};
 const FILE_TAB_REVEAL_ITEM = {
     kind: "item",
     id: "reveal",
@@ -8448,6 +8475,120 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 ? happyAgentTaskLayoutNormalise({ kind: "single", main: stored.main }, own)
                 : stored,
         );
+    /** A shared tab by its id, in either pane. */
+    const taskTabFind = (tabId: HappyAgentTaskLayoutTabId): HappyAgentTaskLayoutTab | undefined =>
+        [...(taskPanes?.main.tabs ?? []), ...(taskPanes?.side?.tabs ?? [])].find(
+            (tab) => tab.id === tabId,
+        );
+    /**
+     * What a shared tab's menu offers, in its context menu and behind its
+     * pane's ⋯ alike: a file's other sensible views and its place in Files,
+     * then close. Moving it to the other pane is the strip's own item, and
+     * the ⋯ menu puts the same one first.
+     */
+    const taskTabMenuItems = (tabId: HappyAgentTaskLayoutTabId): MenuItem[] => {
+        const tab = taskTabFind(tabId);
+        if (tab === undefined) return [];
+        const items: MenuItem[] = [];
+        if (tab.kind === "file") {
+            const natural = fileTabKind(tab.path);
+            // A media file has one view. Text has itself and its changes, where
+            // it has some; a page also has its source.
+            const changed =
+                tab.agentId !== taskOwnAgentId ||
+                panelChanges.some(
+                    (change) => change.path === tab.path || change.displayPath === tab.path,
+                );
+            const views: HappyAgentFileTabKind[] =
+                natural === "media"
+                    ? []
+                    : [
+                          natural,
+                          ...(natural === "document" ? (["file"] as const) : []),
+                          ...(changed ? (["diff"] as const) : []),
+                      ];
+            for (const view of views)
+                if (view !== tab.view)
+                    items.push({
+                        kind: "item",
+                        id: `${TASK_TAB_MENU_VIEW}${view}`,
+                        label:
+                            view === "file" && natural === "document"
+                                ? "Show source"
+                                : TASK_TAB_VIEW_LABELS[view],
+                    });
+            if (tab.agentId === taskOwnAgentId) items.push(TASK_TAB_MENU_REVEAL_FILES_ITEM);
+        }
+        if (!(tab.kind === "chat" && tab.agentId === taskOwnAgentId)) {
+            if (items.length > 0) items.push({ kind: "separator" });
+            items.push(TASK_TAB_MENU_CLOSE_ITEM);
+        }
+        return items;
+    };
+    /** Acts on a row of a shared tab's menu; see `taskTabMenuItems`. */
+    const taskTabMenuSelect = (tabId: HappyAgentTaskLayoutTabId, itemId: string) => {
+        const tab = taskTabFind(tabId);
+        const pane = taskPaneOf(tabId);
+        if (tab === undefined || pane === undefined) return;
+        if (itemId === TASK_TAB_MENU_MOVE) taskTabMove(tabId, pane === "main" ? "side" : "main");
+        else if (itemId === TASK_TAB_MENU_CLOSE_ITEM.id) taskTabClose(tabId);
+        else if (tab.kind === "file" && itemId.startsWith(TASK_TAB_MENU_VIEW))
+            taskTabOpen(
+                {
+                    kind: "file",
+                    agentId: tab.agentId,
+                    path: tab.path,
+                    view: itemId.slice(TASK_TAB_MENU_VIEW.length) as HappyAgentFileTabKind,
+                },
+                pane,
+            );
+        else if (tab.kind === "file" && itemId === TASK_TAB_MENU_REVEAL_FILES_ITEM.id) {
+            // Files opens on every file, its folders open down to this one,
+            // which it marks for this viewer.
+            if (openGroup) props.workspace.fileScopeUpdate(openGroup.id, "all");
+            const parts = tab.path.split("/");
+            for (let end = 1; end < parts.length; end += 1)
+                props.workspace.fileTreeExpandedUpdate(parts.slice(0, end).join("/"), true);
+            props.workspace.panel.filesRevealPathSet(tab.path);
+            taskTabOpen({ kind: "files", agentId: tab.agentId }, pane);
+        }
+    };
+    /**
+     * A pane's own controls over its top edge, acting on the tab in front:
+     * its menu, then close at the pane's very edge. Close stays in its place,
+     * dimmed, while the task's own chat is in front.
+     */
+    const taskPaneControls = (
+        pane: HappyAgentTaskLayoutPaneName,
+        front: HappyAgentTaskLayoutTab,
+        label: string,
+    ): ReactNode => {
+        const own = front.kind === "chat" && front.agentId === taskOwnAgentId;
+        const menu: MenuItem[] = [
+            {
+                kind: "item",
+                id: TASK_TAB_MENU_MOVE,
+                icon: pane === "main" ? "panel-expand" : "panel-collapse",
+                label: pane === "main" ? "Move to the side panel" : "Move to the main content",
+            },
+            ...taskTabMenuItems(front.id).filter(
+                (item) => !(item.kind === "item" && item.id === TASK_TAB_MENU_CLOSE_ITEM.id),
+            ),
+        ];
+        return (
+            <PaneControls
+                controls={[
+                    { id: "more", icon: "more", label: "More", menu },
+                    { id: "close", icon: "close", label: "Close tab", disabled: own },
+                ]}
+                label={`${label} pane`}
+                onControl={(id) => {
+                    if (id === "close") taskTabClose(front.id);
+                }}
+                onMenuSelect={(_control, itemId) => taskTabMenuSelect(front.id, itemId)}
+            />
+        );
+    };
     // Opening an artifact beside the chat opens it as a shared tab.
     const taskArtifactBeside =
         taskPanes === undefined
@@ -9509,11 +9650,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         search: workspace.fileSearch,
         onSearchQueryChange: (query: string) => props.workspace.fileSearchUpdate(query),
         // The file in front: a cloud task's beside main, or this viewer's own.
+        // In a task, the file it was last asked to reveal while none is.
         ...(taskSideFront?.kind === "file" && taskSideFront.agentId === taskOwnAgentId
             ? { selectedPath: taskSideFront.path }
-            : activeFile
-              ? { selectedPath: activeFile.path }
-              : {}),
+            : taskPanes !== undefined && panel.filesRevealPath !== undefined
+              ? { selectedPath: panel.filesRevealPath }
+              : activeFile
+                ? { selectedPath: activeFile.path }
+                : {}),
         workspaceFiles: workspace.workspaceFiles,
         workspaceFilesLoading: workspace.workspaceFilesLoading,
     };
@@ -9855,6 +9999,16 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
               ...taskLocalMainItems,
           ]
         : groupTabs;
+    // Main's own controls stand over its top edge whenever it is not a lone
+    // chat, in the same place with and without the strip, acting on the
+    // shared tab in front. One of this viewer's views in front has the
+    // strip's close instead.
+    const taskMainControls =
+        taskPanes !== undefined &&
+        taskMainFront !== undefined &&
+        taskPaneChrome(mainStripTabs.length, taskMainFront.kind === "chat") !== "none"
+            ? taskPaneControls("main", taskMainFront, taskTabItem(taskMainFront).label)
+            : undefined;
     const mainStripActiveId = taskPanes
         ? taskMainLocalFront
             ? workspace.activeMainViewId!
@@ -9919,6 +10073,24 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       const tabId = taskTabIdOf(stripId);
                       return tabId !== undefined && taskTabFloatable(tabId);
                   },
+                  menuItems: (stripId) => {
+                      const tabId = taskTabIdOf(stripId);
+                      return tabId === undefined ? [] : taskTabMenuItems(tabId);
+                  },
+                  onMenuSelect: (stripId, itemId) => {
+                      const tabId = taskTabIdOf(stripId);
+                      if (tabId !== undefined) taskTabMenuSelect(tabId, itemId);
+                  },
+                  frontChat: taskSideFront?.kind === "chat",
+                  ...(taskSideFront === undefined
+                      ? {}
+                      : {
+                            controls: taskPaneControls(
+                                "side",
+                                taskSideFront,
+                                taskTabItem(taskSideFront).label,
+                            ),
+                        }),
                   transferable: true,
                   onLocalSelect: () => {
                       if (!props.workspace.panel.get().open) props.workspace.panel.panelToggle();
@@ -10286,11 +10458,18 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     // Who else is looking at the session, while the
                                     // session is what the main pane shows.
                                     trailing={
-                                        props.chatId !== undefined && mainConversationShown ? (
-                                            <HappyAgentViewersSlot
-                                                target={{ type: "agent", id: props.chatId }}
-                                                viewers={props.viewers}
-                                            />
+                                        (props.chatId !== undefined && mainConversationShown) ||
+                                        taskMainControls !== undefined ? (
+                                            <>
+                                                {props.chatId !== undefined &&
+                                                mainConversationShown ? (
+                                                    <HappyAgentViewersSlot
+                                                        target={{ type: "agent", id: props.chatId }}
+                                                        viewers={props.viewers}
+                                                    />
+                                                ) : null}
+                                                {taskMainControls}
+                                            </>
                                         ) : undefined
                                     }
                                     // One document needs no strip: the band floats over the
@@ -10486,6 +10665,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                               }
                                     }
                                     tabMenuItems={(tab) => {
+                                        const sharedTab = taskTabIdOf(tab.id);
+                                        if (sharedTab !== undefined)
+                                            return taskTabMenuItems(sharedTab);
                                         // A chat's tab is its agent: it offers the agent's
                                         // link and its row in the sidebar, and no sweeps.
                                         // The detached subagent's runner owns it, so it
@@ -10515,6 +10697,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         ];
                                     }}
                                     onTabMenuSelect={(tab, actionId) => {
+                                        const sharedTab = taskTabIdOf(tab.id);
+                                        if (sharedTab !== undefined) {
+                                            taskTabMenuSelect(sharedTab, actionId);
+                                            return;
+                                        }
                                         if (actionId === MENU_AGENT_LINK_COPY) {
                                             const link = tabAgentLink(tab.id);
                                             if (link !== undefined)
@@ -14192,10 +14379,28 @@ function HappyAgentPanelBody(
             : []),
         ...toolTabItems(panelTools),
     ];
-    // The strip holds what can be opened, not the panel's listings.
+    // The strip holds what can be opened, not the panel's listings. Beside a
+    // task's shared side pane, this viewer's own views are listed while one
+    // of them is open.
     const tabs = baseTabs.filter(
-        (tab) => tab.id !== "artifacts" && tab.id !== "usage" && tab.id !== "devices",
+        (tab) =>
+            tab.id !== "artifacts" &&
+            tab.id !== "usage" &&
+            tab.id !== "devices" &&
+            (props.shared === undefined ||
+                props.shared.tabs.length === 0 ||
+                props.panel.open),
     );
+    // A shared side pane's chrome follows from what it holds, as main's does:
+    // a lone chat has none, a lone anything else only its controls, and two
+    // or more tabs the strip, in the band the pane already holds clear.
+    const sharedChrome =
+        shared === undefined || shared.tabs.length === 0
+            ? undefined
+            : taskPaneChrome(
+                  shared.tabs.length + tabs.length,
+                  shared.frontChat,
+              );
     return (
         <>
             {/* The whole panel accepts a tab dragged out of the main strip,
@@ -14220,6 +14425,17 @@ function HappyAgentPanelBody(
                         ) : undefined
                     }
                     activeId={props.shared?.front ?? activeViewId}
+                    {...(sharedChrome === undefined
+                        ? {}
+                        : {
+                              barOverlay: true,
+                              barHidden: sharedChrome !== "strip",
+                              barHeld: sharedChrome !== "none",
+                              barGrab: true,
+                              ...(sharedChrome !== "none" && shared?.controls !== undefined
+                                  ? { trailing: shared.controls }
+                                  : {}),
+                          })}
                     tabSizing="content"
                     closePresentation="overlay"
                     overflowFade
@@ -14269,12 +14485,18 @@ function HappyAgentPanelBody(
                         else props.onViewTransfer(tabId);
                     }}
                     tabMenuItems={(tab) =>
-                        tab.id === HAPPY_AGENT_PANEL_FILE_VIEW_ID &&
+                        shared && sharedHas(tab.id)
+                            ? shared.menuItems(tab.id)
+                            : tab.id === HAPPY_AGENT_PANEL_FILE_VIEW_ID &&
                         props.onPanelFileReveal !== undefined
                             ? [FILE_TAB_REVEAL_ITEM]
                             : []
                     }
                     onTabMenuSelect={(tab, actionId) => {
+                        if (shared && sharedHas(tab.id)) {
+                            shared.onMenuSelect(tab.id, actionId);
+                            return;
+                        }
                         if (
                             tab.id === HAPPY_AGENT_PANEL_FILE_VIEW_ID &&
                             actionId === FILE_TAB_REVEAL_ITEM.id

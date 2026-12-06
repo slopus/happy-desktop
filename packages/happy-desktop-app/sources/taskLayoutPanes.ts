@@ -79,13 +79,10 @@ export function taskPanesOf(
  */
 export type TaskPaneChrome = "none" | "controls" | "strip";
 
-/** The chrome a pane of `count` tabs draws, its front tab being `front`. */
-export function taskPaneChrome(
-    count: number,
-    front: HappyAgentTaskLayoutTab | undefined,
-): TaskPaneChrome {
+/** The chrome a pane of `count` tabs draws, `frontChat` saying its front tab is a chat. */
+export function taskPaneChrome(count: number, frontChat: boolean): TaskPaneChrome {
     if (count > 1) return "strip";
-    return front === undefined || front.kind === "chat" ? "none" : "controls";
+    return frontChat ? "none" : "controls";
 }
 
 /** The pane holding `agentId`'s chat, if any. */
