@@ -373,6 +373,7 @@ function subtasksProject(tasks: BotGroup["subtasks"]): readonly HappyAgentBotSub
         ...(task.scope === undefined ? {} : { scope: task.scope }),
         conversation: happyAgentConversationSummaryProject(conversationProject(task.session)),
         subtasks: subtasksProject(task.subtasks),
+        ...(task.layout === undefined ? {} : { layout: happyAgentTaskLayoutProject(task.layout) }),
     }));
 }
 
