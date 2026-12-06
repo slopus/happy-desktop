@@ -309,7 +309,6 @@ export function TaskLayout(props: TaskLayoutProps) {
         if (sizeOwned) setSizeLocal(next);
         local.onSizeChange?.(next);
     };
-    const size = dragSize ?? local.dividerPreview ?? settled;
     const dragging = dragSize !== undefined || local.dividerPreview !== undefined;
     // Only a split already open glides to a new size. Opening, unfolding, and
     // a split arriving go straight to their widths in the commit that shows
@@ -317,17 +316,48 @@ export function TaskLayout(props: TaskLayoutProps) {
     // first be crushed to its minimum beside a side pane taking the rest.
     // Kept from the previous render, so the commit that changes the split's
     // presence carries no transition and a later size change does.
+    //
+    // A glide keeps drawing the size it leaves for one frame, and takes the
+    // new one in the next: a transition starts when its style changes, so
+    // work that holds the first frame back, such as a first file's viewer
+    // loading, would otherwise spend the whole glide before anything is
+    // painted and the panes would jump.
     const sideOpen = split && !collapsed && !takeover;
     const sizeKey = sideOpen ? sizeText(settled) : null;
-    const [glide, setGlide] = useState({ key: sizeKey, on: false });
-    if (glide.key !== sizeKey)
-        setGlide({ key: sizeKey, on: glide.key !== null && sizeKey !== null });
+    const [glide, setGlide] = useState({
+        key: sizeKey,
+        on: false,
+        drawn: settled,
+        target: settled,
+    });
+    if (glide.key !== sizeKey) {
+        const gliding = glide.key !== null && sizeKey !== null;
+        setGlide({
+            key: sizeKey,
+            on: gliding,
+            drawn: gliding ? glide.drawn : settled,
+            target: settled,
+        });
+    }
+    const glidePending = glide.drawn !== glide.target;
+    // eslint-disable-next-line happy-react/no-layout-effect -- the size a glide goes to must be drawn in the frame after the one that still shows the size it leaves; only an animation frame says when that is, and it is cancelled with the glide
+    useLayoutEffect(() => {
+        if (!glidePending) return;
+        const frame = requestAnimationFrame(() =>
+            setGlide((current) => ({ ...current, drawn: current.target })),
+        );
+        return () => cancelAnimationFrame(frame);
+    }, [glidePending, glide.key]);
+    const size = dragSize ?? local.dividerPreview ?? (sideOpen ? glide.drawn : settled);
     const dragEnd = () => {
         const current = drag.current;
         if (!current) return;
         drag.current = null;
         setDragSize(undefined);
         setDragTotal(undefined);
+        // The panes already stand at the size let go of: nothing glides back
+        // to where the drag began first.
+        setGlide((before) => ({ ...before, drawn: current.size }));
         sizeSet(current.size);
     };
     const keyboardResize = (delta: number | "start" | "end") => {
