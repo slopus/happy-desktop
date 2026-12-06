@@ -84,6 +84,12 @@ export function HappyAgentPluginPage(props: HappyAgentPluginPageProps) {
     );
     const install = usePluginAct();
     const feature = plugin?.kind === "feature" || installations[0]?.kind === "feature";
+    // An installation card listing the tools with switches already shows them.
+    const toolsToggled =
+        snapshot.manage &&
+        !feature &&
+        props.onDefaultToolsChange !== undefined &&
+        installations.some((installation) => installation.available && installation.defaultTools);
     const back = props.onBack ? (
         <Button
             aria-label="Back"
@@ -182,7 +188,7 @@ export function HappyAgentPluginPage(props: HappyAgentPluginPageProps) {
                             Only people who manage plugins can install and set them up.
                         </p>
                     )}
-                    {plugin && plugin.tools.length > 0 ? (
+                    {plugin && plugin.tools.length > 0 && !toolsToggled ? (
                         <section className="happy-agent-plugins__section">
                             <h2 className="happy-agent-plugins__heading">Tools</h2>
                             <ul className="happy-agent-plugin__tools">
