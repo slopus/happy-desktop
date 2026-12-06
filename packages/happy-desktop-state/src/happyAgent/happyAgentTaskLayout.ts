@@ -344,21 +344,30 @@ export function happyAgentTaskLayoutSame(
 }
 
 /**
- * An overlay about to gain a side pane: its floated chat comes back into
- * main as the first tab, behind what main shows, so making a split never
- * loses the chat. Any other layout is as it was.
+ * A layout without a side pane gaining one with `tab` in front, as the
+ * server's `open_task_tab` makes it: main keeps its tabs and the one it
+ * shows, and an overlay's floated chat docks as the side pane's first tab,
+ * behind `tab`, so making a split never loses the chat. Main left with
+ * nothing takes the chat instead, and the side pane holds `tab` alone.
  */
-function unfloated(layout: HappyAgentTaskLayout): HappyAgentTaskLayout {
-    if (layout.kind !== "overlay") return layout;
-    const chat: HappyAgentTaskLayoutTab = {
-        id: happyAgentTaskLayoutTabIdCreate(),
-        kind: "chat",
-        agentId: layout.agentId,
-    };
-    return {
-        kind: "single",
-        main: { tabs: [chat, ...layout.main.tabs], active: layout.main.active },
-    };
+function sideOpened(
+    layout: Exclude<HappyAgentTaskLayout, { kind: "split" }>,
+    main: HappyAgentTaskLayoutPane,
+    tab: HappyAgentTaskLayoutTab,
+    ownAgentId: HappyAgentSessionId,
+): HappyAgentTaskLayout | null {
+    const chat: HappyAgentTaskLayoutTab | undefined =
+        layout.kind === "overlay"
+            ? { id: happyAgentTaskLayoutTabIdCreate(), kind: "chat", agentId: layout.agentId }
+            : undefined;
+    const docked = chat !== undefined && main.tabs.length > 0;
+    return layoutMake(ownAgentId, {
+        kind: "split",
+        main: docked || chat === undefined ? main : { tabs: [chat], active: chat.id },
+        side: { tabs: docked ? [chat, tab] : [tab], active: tab.id },
+        size: null,
+        sideCollapsed: false,
+    });
 }
 
 /** `layout` with `pane` replaced, made again so the result is a layout the server keeps. */
@@ -419,8 +428,8 @@ export function happyAgentTaskLayoutTabClose(
 /**
  * Moves a tab to `to`, at `index` among that pane's tabs or after the last,
  * and brings it to the front there. Moving to the side of a layout without
- * one opens the side pane with it, an overlay's floated chat coming back into
- * main as a tab (see `unfloated`). Moving within a pane reorders it.
+ * one opens the side pane with it, an overlay's floated chat docking behind
+ * it (see `sideOpened`). Moving within a pane reorders it.
  *
  * A side pane's one tab, not a chat, moved to main as a whole (no `index`)
  * while main holds only the task's own chat becomes main, with that chat
@@ -457,13 +466,7 @@ export function happyAgentTaskLayoutTabMove(
     };
     if (layout.kind !== "split") {
         if (to === "main") return paneReplace(layout, "main", insert(layout.main), ownAgentId);
-        return layoutMake(ownAgentId, {
-            kind: "split",
-            main: remove(unfloated(layout).main),
-            side: insert(undefined),
-            size: null,
-            sideCollapsed: false,
-        });
+        return sideOpened(layout, remove(layout.main), tab, ownAgentId);
     }
     const mainOnly = layout.main.tabs.length === 1 ? layout.main.tabs[0] : undefined;
     if (
@@ -504,7 +507,7 @@ export type HappyAgentTaskLayoutTabOpen = HappyAgentTaskLayoutTab extends infer 
  * the front. What is open already, anywhere in the layout, is brought to the
  * front where it is instead, and a file opened again in another view takes
  * that view. Opening to the side shows the side pane; an overlay's floated
- * chat comes back into main as a tab (see `unfloated`).
+ * chat docks there behind what opened (see `sideOpened`).
  *
  * A file that ends up in front of the side pane of a split nobody has sized
  * gives the split half the room, in the same change, as the server's
@@ -565,13 +568,7 @@ function tabOpen(
             side: after(layout.side),
             sideCollapsed: false,
         });
-    return layoutMake(ownAgentId, {
-        kind: "split",
-        main: unfloated(layout).main,
-        side: { tabs: [candidate], active: candidate.id },
-        size: null,
-        sideCollapsed: false,
-    });
+    return sideOpened(layout, layout.main, candidate, ownAgentId);
 }
 
 /** Sets the split's size; the person's, kept from then on. */
