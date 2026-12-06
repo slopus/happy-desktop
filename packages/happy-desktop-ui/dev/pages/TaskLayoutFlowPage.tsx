@@ -206,7 +206,11 @@ function Pane(props: {
             overflowFade
             size="medium"
             tabSizing="content"
-            tabs={props.tabs.map((tab) => ({ ...tab, closable: tab.id !== CHAT.id }))}
+            // A task's strip names its tabs, with no kind icon; its own chat never closes.
+            tabs={props.tabs.map(({ icon: _icon, ...tab }) => ({
+                ...tab,
+                closable: tab.id !== CHAT.id,
+            }))}
             transferTargets={props.moves?.targets}
         >
             {active.id === CHAT.id ? (

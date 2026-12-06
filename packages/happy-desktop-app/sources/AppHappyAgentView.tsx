@@ -2046,6 +2046,13 @@ const TASK_PANEL_TRANSFER_TARGETS: readonly TabTransferTarget[] = [
     },
 ];
 
+/** A tab as a task's strip shows it: by its name, with no kind icon. */
+function taskStripItem(tab: TabItem): TabItem {
+    if (tab.icon === undefined) return tab;
+    const { icon: _icon, ...named } = tab;
+    return named;
+}
+
 /**
  * A task's shared side pane, drawn by the panel ahead of this viewer's own
  * views. Its tabs are named by strip id; see `taskTabStripId`.
@@ -10924,7 +10931,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                             groupTabsClose(ids);
                                         }
                                     }}
-                                    tabs={mainStripTabs}
+                                    // A task's strip names its tabs, with no kind icon.
+                                    tabs={
+                                        taskPanes ? mainStripTabs.map(taskStripItem) : mainStripTabs
+                                    }
                                 >
                                     {/* The whole content area accepts a tab dragged out
                                 of the panel, so the reader aims at where the
@@ -14612,7 +14622,8 @@ function HappyAgentPanelBody(
             >
                 <TabbedPane
                     actions={
-                        props.canStartBrowser ? (
+                        // A task's side pane is added to from main's +.
+                        props.canStartBrowser && shared === undefined ? (
                             <Button
                                 aria-label="New tab"
                                 icon="plus"
@@ -14703,7 +14714,8 @@ function HappyAgentPanelBody(
                         )
                             props.onPanelFileReveal?.();
                     }}
-                    tabs={shared ? [...shared.tabs, ...tabs] : tabs}
+                    // A task's strip names its tabs, with no kind icon.
+                    tabs={shared ? [...shared.tabs, ...tabs].map(taskStripItem) : tabs}
                     // The listing opens content rather than being content, and a
                     // tool-call preview is bound to an entry of the conversation
                     // the main content is showing; neither has a form over there.
