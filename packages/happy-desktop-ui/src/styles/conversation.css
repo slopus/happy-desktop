@@ -274,20 +274,6 @@
     padding-left: 12px;
 }
 
-/* A floating composer is framed by the card it is on: that card owns the
-   surface and the one inset around it, so the dock keeps none of its own. */
-.happy-conversation__dock[data-placement="floating"] {
-    max-height: none;
-    padding-bottom: 0;
-    background: transparent;
-}
-
-.happy-conversation__dock[data-placement="floating"] > * {
-    max-width: none;
-    padding-right: 0;
-    padding-left: 0;
-}
-
 .happy-conversation__dock-inner {
     display: flex;
     flex: 1 1 auto;

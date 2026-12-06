@@ -81,7 +81,7 @@ export type TaskLayoutProps = {
     sideToggleShortcut?: KeyboardShortcut;
     /**
      * A chat floated over the bottom of the main pane, usually a
-     * `FloatingChat`. It is laid over the pane, which keeps its whole box.
+     * `ConversationChatCard`. It is laid over the pane, which keeps its whole box.
      */
     floating?: ReactNode;
     /** The narrowest either pane may be dragged to. */
