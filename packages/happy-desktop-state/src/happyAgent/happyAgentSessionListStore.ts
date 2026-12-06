@@ -2007,6 +2007,11 @@ export function happyAgentSessionListStoreCreate(
      * not pull the panes from under the hand moving them. `timer` is the
      * pause that gathers quick changes into one write; `sending` is the write
      * in flight, after which a layout set meanwhile is sent at once.
+     *
+     * A confirmed write is held on until the catalog has moved on from what
+     * it said when the confirmation came (`confirmedOver`): the host's answer
+     * reaches the catalog just after it reaches here, and letting go first
+     * would draw the old layout for that moment.
      */
     const taskLayoutIntents = new Map<
         HappyAgentTaskId,
@@ -2014,8 +2019,22 @@ export function happyAgentSessionListStoreCreate(
             layout: HappyAgentTaskLayout | null;
             timer: ReturnType<typeof setTimeout> | undefined;
             sending: boolean;
+            confirmedOver?: { readonly layout: HappyAgentTaskLayout | null | undefined };
         }
     >();
+    /** Lets go of each confirmed write the catalog now carries, or has since moved past. */
+    const taskLayoutConfirmedRelease = (tasks: readonly HappyAgentTask[]): void => {
+        for (const [taskId, intent] of taskLayoutIntents) {
+            if (intent.confirmedOver === undefined) continue;
+            const layout = tasks.find((task) => task.id === taskId)?.layout;
+            if (
+                layout === undefined ||
+                intent.confirmedOver.layout === undefined ||
+                !happyAgentTaskLayoutSame(layout, intent.confirmedOver.layout)
+            )
+                taskLayoutIntents.delete(taskId);
+        }
+    };
     let taskLayoutsSource: readonly HappyAgentTask[] | undefined;
     let taskLayoutsHeld: ReadonlyMap<HappyAgentTaskId, HappyAgentTaskLayout | null> | undefined;
     let taskLayoutsOver: readonly HappyAgentTask[] = [];
@@ -2064,6 +2083,13 @@ export function happyAgentSessionListStoreCreate(
                     return;
                 }
                 if (intent.timer !== undefined) return;
+                const held = internal
+                    .getState()
+                    .catalog.tasks.find((task) => task.id === taskId)?.layout;
+                if (held !== undefined && !happyAgentTaskLayoutSame(held, sent)) {
+                    intent.confirmedOver = { layout: held };
+                    return;
+                }
                 taskLayoutIntents.delete(taskId);
                 publish();
             },
@@ -2272,6 +2298,7 @@ export function happyAgentSessionListStoreCreate(
                     sessionsLocal,
                     snapshot,
                 });
+                taskLayoutConfirmedRelease(tasks);
                 // A snapshot that says what it changed since the one projected
                 // last costs only those projects.
                 const { changes } = snapshot;
@@ -3814,6 +3841,7 @@ export function happyAgentSessionListStoreCreate(
                 });
             else {
                 intent.layout = next;
+                delete intent.confirmedOver;
                 if (intent.timer !== undefined) clearTimeout(intent.timer);
                 intent.timer = setTimeout(() => taskLayoutSend(taskId), TASK_LAYOUT_SEND_DELAY_MS);
             }

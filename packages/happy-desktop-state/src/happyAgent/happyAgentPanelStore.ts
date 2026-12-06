@@ -437,6 +437,12 @@ export interface HappyAgentPanelDeps {
      */
     readonly memoryRead?: (groupId: HappyAgentGroupId) => HappyAgentPanelMemory | undefined;
     readonly memoryWrite?: (groupId: HappyAgentGroupId, memory: HappyAgentPanelMemory) => void;
+    /**
+     * A file's contents or changes were brought to the front of the panel by
+     * someone opening them, after the panel shows them; its owner may size
+     * the split for them in the same call.
+     */
+    readonly detailOpened?: () => void;
 }
 
 interface Tab {
@@ -1183,6 +1189,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             open = true;
             remember();
             recompute();
+            deps.detailOpened?.();
         },
         changeViewClose() {
             if (disposed) return;
@@ -1199,6 +1206,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             open = true;
             remember();
             recompute();
+            deps.detailOpened?.();
         },
         fileViewClose() {
             if (disposed) return;
