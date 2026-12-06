@@ -30,7 +30,7 @@ export interface DesktopMobilePairingOptions {
 /** The subtitle over the code, or over the emoji step once a phone connects. */
 export function desktopMobilePairingOptionsCopy(options: DesktopMobilePairingOptions): string {
     if (options.completed) return "Your phone can now reach this computer directly.";
-    if (options.verifying) return "Check the emoji on this computer and on your phone.";
+    if (options.verifying) return "Confirm on your phone that the emoji match.";
     return "Scan with Happy on your phone to connect straight to this computer.";
 }
 
