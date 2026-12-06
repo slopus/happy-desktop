@@ -7,7 +7,6 @@ import {
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
-import { HAPPY_AGENT_ZONE_COLORS, type HappyAgentZoneColor } from "./happyAgentZonesStore.js";
 
 /**
  * `owners`: everyone whose owner flag is set, holding every permission.
@@ -15,6 +14,32 @@ import { HAPPY_AGENT_ZONE_COLORS, type HappyAgentZoneColor } from "./happyAgentZ
  * neither can be deleted; every other team is `custom`.
  */
 export type HappyCloudTeamKind = "owners" | "members" | "custom";
+
+/** The fixed palette a team's colour is picked from; the cluster refuses any other. */
+export type HappyCloudTeamColor =
+    | "gray"
+    | "red"
+    | "orange"
+    | "amber"
+    | "green"
+    | "teal"
+    | "blue"
+    | "indigo"
+    | "purple"
+    | "pink";
+
+export const HAPPY_CLOUD_TEAM_COLORS: readonly HappyCloudTeamColor[] = [
+    "gray",
+    "red",
+    "orange",
+    "amber",
+    "green",
+    "teal",
+    "blue",
+    "indigo",
+    "purple",
+    "pink",
+];
 
 /** The longest name and description the cluster takes. */
 export const HAPPY_CLOUD_TEAM_NAME_MAX = 64;
@@ -31,7 +56,7 @@ export interface HappyCloudTeam {
     readonly kind: HappyCloudTeamKind;
     readonly name: string;
     readonly description: string;
-    readonly color: HappyAgentZoneColor;
+    readonly color: HappyCloudTeamColor;
     readonly image: HappyCloudTeamImage | null;
     /** What being in it gives, besides what the teams containing it give. */
     readonly permissions: readonly string[];
@@ -110,7 +135,7 @@ export interface HappyCloudTeamOpen {
 export interface HappyCloudTeamDraft {
     readonly name: string;
     readonly description: string;
-    readonly color: HappyAgentZoneColor;
+    readonly color: HappyCloudTeamColor;
 }
 
 export interface HappyCloudTeamDetails {
@@ -173,7 +198,7 @@ export interface HappyCloudTeamsStore {
     teamDetailsClose(): void;
     teamNameUpdate(value: string): void;
     teamDescriptionUpdate(value: string): void;
-    teamColorUpdate(color: HappyAgentZoneColor): void;
+    teamColorUpdate(color: HappyCloudTeamColor): void;
     teamDetailsSave(): void;
     teamImageUpload(image: Blob): void;
     teamImageRemove(): void;
@@ -227,7 +252,7 @@ export function happyCloudTeamRead(endpoint: string, value: unknown): HappyCloud
         kind,
         name: typeof entry.name === "string" ? entry.name : entry.id,
         description: typeof entry.description === "string" ? entry.description : "",
-        color: HAPPY_AGENT_ZONE_COLORS.find((color) => color === entry.color) ?? "gray",
+        color: HAPPY_CLOUD_TEAM_COLORS.find((color) => color === entry.color) ?? "gray",
         image:
             typeof image?.url === "string" && typeof image.digest === "string"
                 ? { url: happyAgentImageUrl(endpoint, image.url, image.digest) }

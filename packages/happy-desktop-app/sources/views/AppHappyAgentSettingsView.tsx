@@ -69,7 +69,6 @@ import {
     happyAgentPluginsStoreNone,
     happyAgentComputeStoreNoop,
     type HappyAgentComputeSnapshot,
-    happyAgentZonesStoreNoop,
     happyAgentOnboardingSettingsStoreNoop,
     happyAgentPaymentsStoreNoop,
     happyAgentDailyUsageStoreNoop,
@@ -166,7 +165,6 @@ import { HappyAgentVersionProvider } from "../HappyAgentVersionProvider";
 import { AppOnboardingSettings } from "./AppOnboardingSettings";
 import { AppPaymentsSettings } from "./AppPaymentsSettings";
 import { AppComputeSettings } from "./AppComputeSettings";
-import { AppPermissionsSettings, appPermissionsHeading } from "./AppPermissionsSettings";
 import { AppTeamsSettings, appTeamsHeading } from "./AppTeamsSettings";
 import { AppRepositoriesSettings } from "./AppRepositoriesSettings";
 import { AppClusterSecretSettings } from "./AppClusterSecretSettings";
@@ -228,10 +226,6 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // The tools a machine offers agents and the server installed; listed only
     // where the machine serves plugins.
     { group: "Agents", icon: "plugin", id: "plugins", label: "Plugins", tone: "orange" },
-    // The server's zones decide which plugins and tools agents get, so they sit
-    // beside Plugins; offered only on Happy Cloud. Its address stays
-    // `permissions`, so links to it keep working.
-    { group: "Agents", icon: "shield", id: "permissions", label: "Security Zones", tone: "red" },
     // A Happy Cloud server's own setup. Administration and Danger are listed
     // only to its owners; Administration is what each person is asked for when
     // they first join, listed only where the server reports onboarding gates
@@ -510,7 +504,6 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     usage: "What each provider account has spent",
     repositories: "The code this server's agents work on",
     compute: "The computers agents run on",
-    permissions: "The server's security zones and who may join each",
     administration: "How this server is set up for everyone on it",
     danger: "Deleting this server for everyone",
     payments: "Credit, the card on file and what agents spend",
@@ -775,7 +768,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const stateOpen = section === "debug";
     const repositoriesStore = host?.session?.repositories?.();
     const computeStore = host?.session?.compute?.();
-    const zonesStore = host?.session?.zones?.();
     const teamsStore = host?.session?.cloudTeams?.();
     // A category the host cannot serve is left out of the list rather than
     // shown and refused.
@@ -786,7 +778,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             (category.id !== "repositories" || repositoriesStore !== undefined) &&
             (category.id !== "compute" || computeStore !== undefined) &&
             (category.id !== "plugins" || pluginsStore !== undefined) &&
-            (category.id !== "permissions" || zonesStore !== undefined) &&
             (category.id !== "teams" || teamsStore !== undefined) &&
             (category.id !== "handbook" || handbookPresent) &&
             (category.id !== "system-monitor" || systemMonitorShown) &&
@@ -951,14 +942,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (computeShown ?? happyAgentComputeStoreNoop).subscribe,
         (computeShown ?? happyAgentComputeStoreNoop).get,
         (computeShown ?? happyAgentComputeStoreNoop).get,
-    );
-    // Zones are read, and followed through their events, only while
-    // Zones is on screen.
-    const zonesShown = section === "permissions" ? zonesStore : undefined;
-    const zones = useSyncExternalStore(
-        (zonesShown ?? happyAgentZonesStoreNoop).subscribe,
-        (zonesShown ?? happyAgentZonesStoreNoop).get,
-        (zonesShown ?? happyAgentZonesStoreNoop).get,
     );
     // Teams are read, and followed through their events, only while Teams
     // is on screen.
@@ -1133,8 +1116,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const mobileLinkHeading = mobileLink
         ? happyAgentMobileLinkHeading(mobileLink.step, mobileLink.pairingOptions)
         : undefined;
-    // A zone's page is a page inside Zones, its header leading back to the list.
-    const zoneHeading = zonesShown ? appPermissionsHeading(zones, zonesShown) : undefined;
     // A team's page is a page inside Teams, its header leading back to the list.
     const teamHeading = teamsShown ? appTeamsHeading(teams, teamsShown) : undefined;
     // A plugin's page is a page inside Plugins, its header leading back to the list.
@@ -1152,7 +1133,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ? undefined
             : computerMonitorHeadingOf(compute, props.computerMonitorId);
     const subpageHeading =
-        mobileLinkHeading ?? zoneHeading ?? teamHeading ?? pluginHeading ?? computerMonitorHeading;
+        mobileLinkHeading ?? teamHeading ?? pluginHeading ?? computerMonitorHeading;
     // The shell every category stands in. Handbook draws it itself, since its
     // header names the open page and carries that page's controls.
     const shell = {
@@ -1169,15 +1150,13 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         onClose: props.onClose,
         ...(mobileLink
             ? { onBack: mobileLink.setup.close }
-            : zoneHeading
-              ? { onBack: zoneHeading.onBack }
-              : teamHeading
-                ? { onBack: teamHeading.onBack }
-                : pluginHeading
-                  ? { onBack: () => props.onCategorySelect("plugins") }
-                  : computerMonitorHeading
-                    ? { onBack: () => props.onCategorySelect("compute") }
-                    : {}),
+            : teamHeading
+              ? { onBack: teamHeading.onBack }
+              : pluginHeading
+                ? { onBack: () => props.onCategorySelect("plugins") }
+                : computerMonitorHeading
+                  ? { onBack: () => props.onCategorySelect("compute") }
+                  : {}),
         windowControls: props.platform === "desktop",
         windowFullScreen: windowState.fullScreen,
         windowTrafficLights: windowState.trafficLights,
@@ -1900,14 +1879,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             : {})}
                         snapshot={compute}
                         store={computeShown}
-                    />
-                ) : null
-            ) : section === "permissions" ? (
-                zonesShown ? (
-                    <AppPermissionsSettings
-                        bots={host?.bots ?? []}
-                        snapshot={zones}
-                        store={zonesShown}
                     />
                 ) : null
             ) : section === "teams" ? (

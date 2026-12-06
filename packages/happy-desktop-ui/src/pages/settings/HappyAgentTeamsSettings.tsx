@@ -11,18 +11,80 @@ import { Spinner } from "../../Spinner";
 import { Switch } from "../../Switch";
 import { TextField } from "../../TextField";
 import { SearchField } from "../../TitleBar";
-import {
-    HAPPY_AGENT_ZONE_COLOR_LABEL,
-    HAPPY_AGENT_ZONE_PALETTE,
-    HappyAgentTeamMark,
-    type HappyAgentZoneColorName,
-} from "./HappyAgentPermissionsSettings";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 /*
- * Settings › Teams shares its parts with Settings › Zones: the same
- * rows, headers, entries, forms and colour swatches (happy-agent-zones-settings.css).
+ * Settings › Teams shares its parts with Settings › Members: the same rows,
+ * headers, entries, forms and notes (happy-agent-teams-settings.css).
  */
+
+/** The fixed palette a team's colour is picked from. */
+export type HappyAgentTeamColorName =
+    | "gray"
+    | "red"
+    | "orange"
+    | "amber"
+    | "green"
+    | "teal"
+    | "blue"
+    | "indigo"
+    | "purple"
+    | "pink";
+
+/** The palette in the order the picker offers it. */
+export const HAPPY_AGENT_TEAM_PALETTE: readonly HappyAgentTeamColorName[] = [
+    "gray",
+    "red",
+    "orange",
+    "amber",
+    "green",
+    "teal",
+    "blue",
+    "indigo",
+    "purple",
+    "pink",
+];
+
+export const HAPPY_AGENT_TEAM_COLOR_LABEL: Readonly<Record<HappyAgentTeamColorName, string>> = {
+    gray: "Gray",
+    red: "Red",
+    orange: "Orange",
+    amber: "Amber",
+    green: "Green",
+    teal: "Teal",
+    blue: "Blue",
+    indigo: "Indigo",
+    purple: "Purple",
+    pink: "Pink",
+};
+
+/** A team's picture, or a tile in its colour under a group of people where it has none. */
+export function HappyAgentTeamMark(props: {
+    readonly color: HappyAgentTeamColorName;
+    readonly imageUrl?: string;
+    readonly size?: "medium" | "large";
+}) {
+    return (
+        <span
+            aria-hidden="true"
+            className="happy-agent-teams__mark"
+            data-color={props.color}
+            data-happy-desktop-ui="team-mark"
+            data-size={props.size ?? "medium"}
+        >
+            {props.imageUrl ? (
+                <img
+                    alt=""
+                    className="happy-agent-teams__mark-image"
+                    draggable={false}
+                    src={props.imageUrl}
+                />
+            ) : (
+                <Icon name="users" size={props.size === "large" ? 24 : 18} />
+            )}
+        </span>
+    );
+}
 
 /**
  * `owners` and `members` follow the server's people and are never deleted;
@@ -39,7 +101,7 @@ export interface HappyAgentTeamRow {
     readonly kind: HappyAgentTeamKindView;
     readonly name: string;
     readonly description: string;
-    readonly color: HappyAgentZoneColorName;
+    readonly color: HappyAgentTeamColorName;
     readonly imageUrl?: string;
     /** Everyone in it, through the teams inside it too. */
     readonly memberCount: number;
@@ -73,7 +135,7 @@ function teamMeta(team: HappyAgentTeamRow): string {
 /** The word beside a team's name that says it follows the server's people. */
 function HappyAgentTeamTag(props: { readonly kind: HappyAgentTeamKindView }) {
     if (props.kind === "custom") return null;
-    return <span className="happy-agent-zones__tag">Built in</span>;
+    return <span className="happy-agent-teams__tag">Built in</span>;
 }
 
 function HappyAgentTeamItem(props: {
@@ -83,7 +145,7 @@ function HappyAgentTeamItem(props: {
     const team = props.team;
     return (
         <button
-            className="happy-agent-zones__row"
+            className="happy-agent-teams__row"
             data-happy-desktop-ui="team"
             onClick={() => props.onOpen(team.id)}
             type="button"
@@ -92,19 +154,19 @@ function HappyAgentTeamItem(props: {
                 color={team.color}
                 {...(team.imageUrl ? { imageUrl: team.imageUrl } : {})}
             />
-            <span className="happy-agent-zones__text">
-                <span className="happy-agent-zones__title">
-                    <span className="happy-agent-zones__name">{team.name}</span>
+            <span className="happy-agent-teams__text">
+                <span className="happy-agent-teams__title">
+                    <span className="happy-agent-teams__name">{team.name}</span>
                     <HappyAgentTeamTag kind={team.kind} />
                 </span>
                 {team.description ? (
-                    <span className="happy-agent-zones__description">{team.description}</span>
+                    <span className="happy-agent-teams__description">{team.description}</span>
                 ) : null}
-                <span className="happy-agent-zones__meta" data-wrap="">
+                <span className="happy-agent-teams__meta" data-wrap="">
                     {teamMeta(team)}
                 </span>
             </span>
-            <span aria-hidden="true" className="happy-agent-zones__row-actions">
+            <span aria-hidden="true" className="happy-agent-teams__row-actions">
                 <Icon name="chevron-right" size={16} />
             </span>
         </button>
@@ -152,14 +214,14 @@ export function HappyAgentTeamsSettings(props: HappyAgentTeamsSettingsProps) {
                 description="A person holds every permission of each team they are in. Owners hold everything, and everyone is in Members. A team can hold other teams, whose people are then in it too."
                 title="Teams"
             >
-                <Box className="happy-agent-zones__list" data-happy-desktop-ui="teams">
+                <Box className="happy-agent-teams__list" data-happy-desktop-ui="teams">
                     {props.teams.map((team) => (
                         <HappyAgentTeamItem key={team.id} onOpen={props.onTeamOpen} team={team} />
                     ))}
                 </Box>
             </HappyAgentSettingsSection>
             {props.manage ? (
-                <Box className="happy-agent-zones__actions">
+                <Box className="happy-agent-teams__actions">
                     <Button
                         icon="plus"
                         onClick={props.onTeamCreate}
@@ -199,7 +261,7 @@ export interface HappyAgentTeamPersonRow {
 export interface HappyAgentTeamNestedRow {
     readonly id: string;
     readonly name: string;
-    readonly color: HappyAgentZoneColorName;
+    readonly color: HappyAgentTeamColorName;
     readonly imageUrl?: string;
     readonly detail: string;
 }
@@ -279,24 +341,24 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
     const peopleChange = props.manage && custom && props.peopleLocked === undefined;
     return (
         <>
-            <Box className="happy-agent-zones__header" data-happy-desktop-ui="team-header">
+            <Box className="happy-agent-teams__header" data-happy-desktop-ui="team-header">
                 <HappyAgentTeamMark
                     color={team.color}
                     size="large"
                     {...(team.imageUrl ? { imageUrl: team.imageUrl } : {})}
                 />
-                <span className="happy-agent-zones__text">
-                    <span className="happy-agent-zones__title">
-                        <span className="happy-agent-zones__name" data-size="large">
+                <span className="happy-agent-teams__text">
+                    <span className="happy-agent-teams__title">
+                        <span className="happy-agent-teams__name" data-size="large">
                             {team.name}
                         </span>
                         <HappyAgentTeamTag kind={team.kind} />
                     </span>
-                    <span className="happy-agent-zones__meta" data-wrap="">
+                    <span className="happy-agent-teams__meta" data-wrap="">
                         {teamMeta(team)}
                     </span>
                     {team.description ? (
-                        <span className="happy-agent-zones__description">{team.description}</span>
+                        <span className="happy-agent-teams__description">{team.description}</span>
                     ) : null}
                 </span>
                 <Button
@@ -319,13 +381,13 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
             >
                 {props.permissions.map((permission) => (
                     <Box
-                        className="happy-agent-zones__entry"
+                        className="happy-agent-teams__entry"
                         data-happy-desktop-ui="team-permission"
                         key={permission.id}
                     >
-                        <span className="happy-agent-zones__text">
-                            <span className="happy-agent-zones__tool-name">{permission.id}</span>
-                            <span className="happy-agent-zones__meta" data-wrap="">
+                        <span className="happy-agent-teams__text">
+                            <span className="happy-agent-teams__tool-name">{permission.id}</span>
+                            <span className="happy-agent-teams__meta" data-wrap="">
                                 {permission.locked
                                     ? `${permission.description} ${permission.locked}`
                                     : permission.description}
@@ -343,7 +405,7 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                             />
                         ) : (
                             <span
-                                className="happy-agent-zones__count"
+                                className="happy-agent-teams__count"
                                 data-none={permission.held ? undefined : ""}
                             >
                                 {permission.held ? "Held" : "Not held"}
@@ -354,7 +416,7 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
             </HappyAgentSettingsSection>
             <HappyAgentSettingsSection description={PEOPLE_NOTE[team.kind]} title="People">
                 {props.manage && custom && props.peopleLocked ? (
-                    <Box className="happy-agent-zones__none">{props.peopleLocked}</Box>
+                    <Box className="happy-agent-teams__none">{props.peopleLocked}</Box>
                 ) : null}
                 {props.people === undefined ? (
                     <Box className="happy-agent-settings__pending">
@@ -362,11 +424,11 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                         <span>Reading who is in it…</span>
                     </Box>
                 ) : props.people.length === 0 ? (
-                    <Box className="happy-agent-zones__none">Nobody is in this team yet.</Box>
+                    <Box className="happy-agent-teams__none">Nobody is in this team yet.</Box>
                 ) : (
                     props.people.map((person) => (
                         <Box
-                            className="happy-agent-zones__entry"
+                            className="happy-agent-teams__entry"
                             data-happy-desktop-ui="team-person"
                             key={person.id}
                         >
@@ -376,19 +438,19 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                                 size="sm"
                                 {...(person.imageUrl ? { imageUrl: person.imageUrl } : {})}
                             />
-                            <span className="happy-agent-zones__text">
+                            <span className="happy-agent-teams__text">
                                 {props.onProfileOpen ? (
                                     <button
-                                        className="happy-agent-zones__name happy-agent-members__profile"
+                                        className="happy-agent-teams__name happy-agent-members__profile"
                                         onClick={() => props.onProfileOpen?.(person.id)}
                                         type="button"
                                     >
                                         {person.name}
                                     </button>
                                 ) : (
-                                    <span className="happy-agent-zones__name">{person.name}</span>
+                                    <span className="happy-agent-teams__name">{person.name}</span>
                                 )}
-                                <span className="happy-agent-zones__meta">{person.detail}</span>
+                                <span className="happy-agent-teams__meta">{person.detail}</span>
                             </span>
                             {peopleChange && person.direct ? (
                                 <HappyAgentTeamRemove
@@ -406,7 +468,7 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                 )}
             </HappyAgentSettingsSection>
             {peopleChange ? (
-                <Box className="happy-agent-zones__actions">
+                <Box className="happy-agent-teams__actions">
                     <Button
                         icon="plus"
                         onClick={props.onPeopleAdd}
@@ -424,11 +486,11 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                         title="Teams inside"
                     >
                         {props.nested.length === 0 ? (
-                            <Box className="happy-agent-zones__none">No teams inside it.</Box>
+                            <Box className="happy-agent-teams__none">No teams inside it.</Box>
                         ) : (
                             props.nested.map((nested) => (
                                 <Box
-                                    className="happy-agent-zones__entry"
+                                    className="happy-agent-teams__entry"
                                     data-happy-desktop-ui="team-nested"
                                     key={nested.id}
                                 >
@@ -436,11 +498,11 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                                         color={nested.color}
                                         {...(nested.imageUrl ? { imageUrl: nested.imageUrl } : {})}
                                     />
-                                    <span className="happy-agent-zones__text">
-                                        <span className="happy-agent-zones__name">
+                                    <span className="happy-agent-teams__text">
+                                        <span className="happy-agent-teams__name">
                                             {nested.name}
                                         </span>
-                                        <span className="happy-agent-zones__meta">
+                                        <span className="happy-agent-teams__meta">
                                             {nested.detail}
                                         </span>
                                     </span>
@@ -460,7 +522,7 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                         )}
                     </HappyAgentSettingsSection>
                     {peopleChange ? (
-                        <Box className="happy-agent-zones__actions">
+                        <Box className="happy-agent-teams__actions">
                             <Button
                                 icon="plus"
                                 onClick={props.onTeamsAdd}
@@ -481,7 +543,7 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
 export interface HappyAgentTeamDraftView {
     readonly name: string;
     readonly description: string;
-    readonly color: HappyAgentZoneColorName;
+    readonly color: HappyAgentTeamColorName;
 }
 
 export interface HappyAgentTeamDetailsDialogProps {
@@ -500,7 +562,7 @@ export interface HappyAgentTeamDetailsDialogProps {
     readonly error?: string;
     onNameChange: (value: string) => void;
     onDescriptionChange: (value: string) => void;
-    onColorChange: (color: HappyAgentZoneColorName) => void;
+    onColorChange: (color: HappyAgentTeamColorName) => void;
     onImagePick: (file: File) => void;
     onImageRemove: () => void;
     onSave: () => void;
@@ -518,10 +580,10 @@ function HappyAgentTeamField(props: {
     readonly children: ReactNode;
 }) {
     return (
-        <Box className="happy-agent-zones__field">
-            <span className="happy-agent-zones__field-label">{props.label}</span>
+        <Box className="happy-agent-teams__field">
+            <span className="happy-agent-teams__field-label">{props.label}</span>
             {props.children}
-            {props.hint ? <span className="happy-agent-zones__note">{props.hint}</span> : null}
+            {props.hint ? <span className="happy-agent-teams__note">{props.hint}</span> : null}
         </Box>
     );
 }
@@ -570,7 +632,7 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                 size="large"
                 title={props.team ? (readOnly ? draft.name : "Edit details") : "New team"}
             >
-                <Box className="happy-agent-zones__form" data-happy-desktop-ui="team-details">
+                <Box className="happy-agent-teams__form" data-happy-desktop-ui="team-details">
                     {props.error ? (
                         <Banner tone="danger" title="Not saved">
                             {props.error}
@@ -586,7 +648,7 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                                       : "Add a picture once the team is created. Until then it shows its colour.",
                               })}
                     >
-                        <Box className="happy-agent-zones__picture">
+                        <Box className="happy-agent-teams__picture">
                             <HappyAgentTeamMark
                                 color={draft.color}
                                 size="large"
@@ -635,14 +697,14 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                     {readOnly ? (
                         <>
                             <HappyAgentTeamField label="Description">
-                                <span className="happy-agent-zones__value" data-wrap="">
+                                <span className="happy-agent-teams__value" data-wrap="">
                                     {draft.description || "No description"}
                                 </span>
                             </HappyAgentTeamField>
                             <HappyAgentTeamField label="Colour">
-                                <span className="happy-agent-zones__color" data-color={draft.color}>
-                                    <span className="happy-agent-zones__swatch-dot" />
-                                    {HAPPY_AGENT_ZONE_COLOR_LABEL[draft.color]}
+                                <span className="happy-agent-teams__color" data-color={draft.color}>
+                                    <span className="happy-agent-teams__swatch-dot" />
+                                    {HAPPY_AGENT_TEAM_COLOR_LABEL[draft.color]}
                                 </span>
                             </HappyAgentTeamField>
                         </>
@@ -653,7 +715,7 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                                     hint="Owners and Members keep their names."
                                     label="Name"
                                 >
-                                    <span className="happy-agent-zones__value">{draft.name}</span>
+                                    <span className="happy-agent-teams__value">{draft.name}</span>
                                 </HappyAgentTeamField>
                             ) : (
                                 <TextField
@@ -684,23 +746,23 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                             <HappyAgentTeamField label="Colour">
                                 <Box
                                     aria-label="Colour"
-                                    className="happy-agent-zones__swatches"
+                                    className="happy-agent-teams__swatches"
                                     role="radiogroup"
                                 >
-                                    {HAPPY_AGENT_ZONE_PALETTE.map((color) => (
+                                    {HAPPY_AGENT_TEAM_PALETTE.map((color) => (
                                         <button
                                             aria-checked={draft.color === color}
-                                            aria-label={HAPPY_AGENT_ZONE_COLOR_LABEL[color]}
-                                            className="happy-agent-zones__swatch"
+                                            aria-label={HAPPY_AGENT_TEAM_COLOR_LABEL[color]}
+                                            className="happy-agent-teams__swatch"
                                             data-color={color}
                                             disabled={props.saving}
                                             key={color}
                                             onClick={() => props.onColorChange(color)}
                                             role="radio"
-                                            title={HAPPY_AGENT_ZONE_COLOR_LABEL[color]}
+                                            title={HAPPY_AGENT_TEAM_COLOR_LABEL[color]}
                                             type="button"
                                         >
-                                            <span className="happy-agent-zones__swatch-dot" />
+                                            <span className="happy-agent-teams__swatch-dot" />
                                         </button>
                                     ))}
                                 </Box>
@@ -708,14 +770,14 @@ export function HappyAgentTeamDetailsDialog(props: HappyAgentTeamDetailsDialogPr
                         </>
                     )}
                     {readOnly || props.team?.kind !== "custom" ? null : (
-                        <Box className="happy-agent-zones__danger">
-                            <span className="happy-agent-zones__text">
-                                <span className="happy-agent-zones__field-label">
+                        <Box className="happy-agent-teams__danger">
+                            <span className="happy-agent-teams__text">
+                                <span className="happy-agent-teams__field-label">
                                     Delete this team
                                 </span>
-                                <span className="happy-agent-zones__note">
+                                <span className="happy-agent-teams__note">
                                     {props.team.deleteLocked ??
-                                        "Its people lose what it gave them, and it leaves every team, security zone, vault and secret that lists it."}
+                                        "Its people lose what it gave them, and it leaves every team, vault and secret that lists it."}
                                 </span>
                             </span>
                             <Button
@@ -740,7 +802,7 @@ export interface HappyAgentTeamCandidateRow {
     readonly name: string;
     readonly imageUrl?: string;
     /** A team's colour; a person has none. */
-    readonly color?: HappyAgentZoneColorName;
+    readonly color?: HappyAgentTeamColorName;
     readonly detail?: string;
     /** Why it can't be picked, such as a team that already holds this one. */
     readonly locked?: string;
@@ -806,7 +868,7 @@ export function HappyAgentTeamPickDialog(props: HappyAgentTeamPickDialogProps) {
                 onClose={props.saving ? undefined : close}
                 size="medium"
                 subheader={
-                    <Box className="happy-agent-zones__search">
+                    <Box className="happy-agent-teams__search">
                         <SearchField
                             onChange={props.onQueryChange}
                             placeholder={text.search}
@@ -817,26 +879,26 @@ export function HappyAgentTeamPickDialog(props: HappyAgentTeamPickDialogProps) {
                 }
                 title={text.title}
             >
-                <Box className="happy-agent-zones__form" data-happy-desktop-ui="team-pick">
+                <Box className="happy-agent-teams__form" data-happy-desktop-ui="team-pick">
                     {props.error ? (
                         <Banner tone="danger" title="Not added">
                             {props.error}
                         </Banner>
                     ) : null}
                     {shown.length === 0 ? (
-                        <Box className="happy-agent-zones__none">
+                        <Box className="happy-agent-teams__none">
                             {props.candidates.length === 0
                                 ? text.none
                                 : `Nothing matches “${props.query.trim()}”.`}
                         </Box>
                     ) : (
-                        <Box className="happy-agent-zones__picks">
+                        <Box className="happy-agent-teams__picks">
                             {shown.map((candidate) => {
                                 const picked = props.selected.includes(candidate.id);
                                 const locked = candidate.locked !== undefined;
                                 return (
                                     <Box
-                                        className="happy-agent-zones__pick"
+                                        className="happy-agent-teams__pick"
                                         data-happy-desktop-ui="team-pick-row"
                                         data-picked={picked ? "" : undefined}
                                         key={candidate.id}
@@ -849,7 +911,7 @@ export function HappyAgentTeamPickDialog(props: HappyAgentTeamPickDialogProps) {
                                         />
                                         {/* The whole row picks; the checkbox keeps the keyboard. */}
                                         <button
-                                            className="happy-agent-zones__pick-label"
+                                            className="happy-agent-teams__pick-label"
                                             disabled={props.saving || locked}
                                             onClick={() => props.onToggle(candidate.id)}
                                             tabIndex={-1}
@@ -874,12 +936,12 @@ export function HappyAgentTeamPickDialog(props: HappyAgentTeamPickDialogProps) {
                                                         : {})}
                                                 />
                                             )}
-                                            <span className="happy-agent-zones__text">
-                                                <span className="happy-agent-zones__name">
+                                            <span className="happy-agent-teams__text">
+                                                <span className="happy-agent-teams__name">
                                                     {candidate.name}
                                                 </span>
                                                 {candidate.locked || candidate.detail ? (
-                                                    <span className="happy-agent-zones__meta">
+                                                    <span className="happy-agent-teams__meta">
                                                         {candidate.locked ?? candidate.detail}
                                                     </span>
                                                 ) : null}
@@ -926,15 +988,15 @@ export function HappyAgentTeamDeleteDialog(props: HappyAgentTeamDeleteDialogProp
                 title={`Delete ${props.name}?`}
                 tone="danger"
             >
-                <Box className="happy-agent-zones__form" data-happy-desktop-ui="team-delete">
+                <Box className="happy-agent-teams__form" data-happy-desktop-ui="team-delete">
                     {props.error ? (
                         <Banner tone="danger" title="Not deleted">
                             {props.error}
                         </Banner>
                     ) : (
-                        <p className="happy-agent-zones__note">
-                            Its people lose what it gave them. It leaves every team, security zone,
-                            vault and secret that lists it.
+                        <p className="happy-agent-teams__note">
+                            Its people lose what it gave them. It leaves every team, vault and
+                            secret that lists it.
                         </p>
                     )}
                 </Box>
@@ -947,7 +1009,7 @@ export function HappyAgentTeamDeleteDialog(props: HappyAgentTeamDeleteDialogProp
 export interface HappyAgentTeamChoiceRow {
     readonly id: string;
     readonly name: string;
-    readonly color: HappyAgentZoneColorName;
+    readonly color: HappyAgentTeamColorName;
     readonly imageUrl?: string;
     readonly detail?: string;
     /** Why the reader can't give or take it, such as permissions they don't hold. */
@@ -981,11 +1043,11 @@ export function HappyAgentTeamsChoiceFields(props: HappyAgentTeamsChoiceFieldsPr
                 : [...props.chosen, id],
         );
     return (
-        <Box className="happy-agent-zones__form" data-happy-desktop-ui="teams-choice">
-            <Box className="happy-agent-zones__toggle">
-                <span className="happy-agent-zones__text">
-                    <span className="happy-agent-zones__field-label">Owner</span>
-                    <span className="happy-agent-zones__note">
+        <Box className="happy-agent-teams__form" data-happy-desktop-ui="teams-choice">
+            <Box className="happy-agent-teams__toggle">
+                <span className="happy-agent-teams__text">
+                    <span className="happy-agent-teams__field-label">Owner</span>
+                    <span className="happy-agent-teams__note">
                         {props.ownerLocked ??
                             "Owners hold every permission and manage the server itself."}
                     </span>
@@ -1002,17 +1064,17 @@ export function HappyAgentTeamsChoiceFields(props: HappyAgentTeamsChoiceFieldsPr
                 label="Teams"
             >
                 {props.teams.length === 0 ? (
-                    <Box className="happy-agent-zones__none">
+                    <Box className="happy-agent-teams__none">
                         This server has no teams of its own yet.
                     </Box>
                 ) : (
-                    <Box className="happy-agent-zones__picks">
+                    <Box className="happy-agent-teams__picks">
                         {props.teams.map((team) => {
                             const picked = props.chosen.includes(team.id);
                             const locked = props.disabled === true || team.locked !== undefined;
                             return (
                                 <Box
-                                    className="happy-agent-zones__pick"
+                                    className="happy-agent-teams__pick"
                                     data-happy-desktop-ui="teams-choice-row"
                                     data-picked={picked ? "" : undefined}
                                     key={team.id}
@@ -1024,7 +1086,7 @@ export function HappyAgentTeamsChoiceFields(props: HappyAgentTeamsChoiceFieldsPr
                                         onChange={() => toggle(team.id)}
                                     />
                                     <button
-                                        className="happy-agent-zones__pick-label"
+                                        className="happy-agent-teams__pick-label"
                                         disabled={locked}
                                         onClick={() => toggle(team.id)}
                                         tabIndex={-1}
@@ -1034,12 +1096,12 @@ export function HappyAgentTeamsChoiceFields(props: HappyAgentTeamsChoiceFieldsPr
                                             color={team.color}
                                             {...(team.imageUrl ? { imageUrl: team.imageUrl } : {})}
                                         />
-                                        <span className="happy-agent-zones__text">
-                                            <span className="happy-agent-zones__name">
+                                        <span className="happy-agent-teams__text">
+                                            <span className="happy-agent-teams__name">
                                                 {team.name}
                                             </span>
                                             {team.locked || team.detail ? (
-                                                <span className="happy-agent-zones__meta">
+                                                <span className="happy-agent-teams__meta">
                                                     {team.locked ?? team.detail}
                                                 </span>
                                             ) : null}

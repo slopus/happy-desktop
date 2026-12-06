@@ -58,7 +58,7 @@ const teams: readonly HappyAgentTeamRow[] = [
         id: "admins",
         kind: "custom",
         name: "Admins",
-        description: "Run the server day to day: people, teams and zones.",
+        description: "Run the server day to day: people, teams and policy.",
         color: "blue",
         memberCount: 1,
         permissionCount: 4,
@@ -111,15 +111,14 @@ const permissionList: readonly { readonly id: string; readonly description: stri
     { id: "usage.view_server", description: "See what the whole server has spent." },
     { id: "members.manage", description: "Invite people and remove them." },
     { id: "teams.manage", description: "Make teams and change who is in them." },
-    { id: "zones.manage", description: "Make zones and change who may join them." },
     { id: "payments.manage", description: "Change the card and buy credit." },
     { id: "policy.edit", description: "Change the server's security policy." },
 ];
 
 const HELD: Readonly<Record<string, readonly string[]>> = {
     members: ["content.write", "compute.use", "secrets.own", "usage.view_server"],
-    admins: ["members.manage", "teams.manage", "zones.manage", "usage.view_server"],
-    design: ["content.write", "zones.manage"],
+    admins: ["members.manage", "teams.manage", "policy.edit", "usage.view_server"],
+    design: ["content.write", "compute.use"],
     contractors: [],
     finance: ["payments.manage", "usage.view_server"],
 };
