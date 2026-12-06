@@ -414,6 +414,7 @@ import {
     type HappyAgentArtifactLabels,
     type HappyAgentArtifactSourceChoice,
     TabbedPane,
+    type TabbedPaneProps,
     TaskLayout,
     type TaskLayoutPaneName,
     TextField,
@@ -2154,6 +2155,8 @@ interface HappyAgentPanelShared {
     readonly frontChat: boolean;
     /** The pane's own controls over its top edge, acting on the shared tab in front. */
     readonly controls?: ReactNode;
+    /** The same rows as the controls' ⋯, offered by a right click on a lone tab's band. */
+    readonly bandMenu?: TabbedPaneProps["bandMenu"];
     /** One of this viewer's views was chosen in the strip, so it comes to the front. */
     readonly onLocalSelect: () => void;
 }
@@ -8857,23 +8860,38 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
      * its menu, then close at the pane's very edge. Close stays in its place,
      * dimmed, while the task's own chat is in front.
      */
+    const taskPaneMenu = (
+        pane: HappyAgentTaskLayoutPaneName,
+        front: HappyAgentTaskLayoutTab,
+    ): MenuItem[] => [
+        {
+            kind: "item",
+            id: TASK_TAB_MENU_MOVE,
+            icon: pane === "main" ? "panel-expand" : "panel-collapse",
+            label: pane === "main" ? "Move to the side panel" : "Move to the main content",
+        },
+        ...taskTabMenuItems(front.id).filter(
+            (item) => !(item.kind === "item" && item.id === TASK_TAB_MENU_CLOSE_ITEM.id),
+        ),
+    ];
+    /**
+     * What a right click on the band of a pane with one tab offers: the rows
+     * of the pane's ⋯, acting on that tab.
+     */
+    const taskPaneBandMenu = (
+        pane: HappyAgentTaskLayoutPaneName,
+        front: HappyAgentTaskLayoutTab,
+    ) => ({
+        items: taskPaneMenu(pane, front),
+        onSelect: (itemId: string) => taskTabMenuSelect(front.id, itemId),
+    });
     const taskPaneControls = (
         pane: HappyAgentTaskLayoutPaneName,
         front: HappyAgentTaskLayoutTab,
         label: string,
     ): ReactNode => {
         const own = front.kind === "chat" && front.agentId === taskOwnAgentId;
-        const menu: MenuItem[] = [
-            {
-                kind: "item",
-                id: TASK_TAB_MENU_MOVE,
-                icon: pane === "main" ? "panel-expand" : "panel-collapse",
-                label: pane === "main" ? "Move to the side panel" : "Move to the main content",
-            },
-            ...taskTabMenuItems(front.id).filter(
-                (item) => !(item.kind === "item" && item.id === TASK_TAB_MENU_CLOSE_ITEM.id),
-            ),
-        ];
+        const menu = taskPaneMenu(pane, front);
         return (
             <PaneControls
                 controls={[
@@ -10467,6 +10485,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                 taskSideFront,
                                 taskTabItem(taskSideFront).label,
                             ),
+                            bandMenu: taskPaneBandMenu("side", taskSideFront),
                         }),
                   transferable: true,
                   onLocalSelect: () => {
@@ -10879,6 +10898,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     // that document the full height without moving it.
                                     barOverlay
                                     barHidden={mainStripTabs.length <= 1}
+                                    {...(taskMainControls !== undefined &&
+                                    taskMainFront !== undefined &&
+                                    !taskMainLocalFront
+                                        ? { bandMenu: taskPaneBandMenu("main", taskMainFront) }
+                                        : {})}
                                     // A chat runs to the pane's top edge with the strip
                                     // or without it, so a second tab arriving over it
                                     // moves none of its rows.
@@ -14867,6 +14891,9 @@ function HappyAgentPanelBody(
                               barGrab: true,
                               ...(sharedChrome !== "none" && shared?.controls !== undefined
                                   ? { trailing: shared.controls }
+                                  : {}),
+                              ...(sharedChrome === "controls" && shared?.bandMenu !== undefined
+                                  ? { bandMenu: shared.bandMenu }
                                   : {}),
                           })}
                     tabSizing="content"
