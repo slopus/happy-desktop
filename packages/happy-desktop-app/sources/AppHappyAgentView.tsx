@@ -51,7 +51,7 @@ import {
     happyAgentSidebarTree,
     happyAgentTabsOrdered,
     happyAgentTaskPinsTaskIds,
-    happyAgentTaskLayoutSizeDefault,
+    HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE,
     happyAgentTaskLayoutSideCollapsedSet,
     happyAgentTaskLayoutSizeSet,
     happyAgentTaskLayoutTabClose,
@@ -9846,19 +9846,16 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                           sideToggleShortcut: APP_SHORTCUTS.panelToggle,
                       })}
                 // A task's shared side pane is sized for everyone. Otherwise
-                // the size this checkout was last left at. Where nobody has
-                // sized it, a file's contents or changes in front take half
-                // the room and anything else a third, as in a task's layout.
-                // Passed on every render rather than seeded once, so moving to
-                // another project shows that project's size instead of
-                // carrying this one's across.
+                // the size this checkout was last left at, or a third where
+                // nobody has sized it; opening a file beside the chat stores
+                // half the room, so it never shrinks back when another tab
+                // comes to the front. Passed on every render rather than
+                // seeded once, so moving to another project shows that
+                // project's size instead of carrying this one's across.
                 size={
                     taskPanes?.size ??
                     workspace.panelSize ??
-                    happyAgentTaskLayoutSizeDefault(
-                        panel.open &&
-                            (panel.activeViewId === "file" || panel.activeViewId === "change"),
-                    )
+                    HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE
                 }
                 onSizeChange={(size) => {
                     // A snap is a ratio, anywhere else the side's held width,
