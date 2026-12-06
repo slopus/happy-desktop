@@ -29,6 +29,7 @@ export function AppOnboardingSettings(props: {
             {...(snapshot.saveError ? { saveError: snapshot.saveError.message } : {})}
             loading={snapshot.loading}
             onStepRequirementChange={store.gateRequirementUpdate}
+            onTaskAutoArchiveChange={store.taskAutoArchiveMinutesUpdate}
             steps={snapshot.gates.map(
                 (gate): HappyAgentOnboardingStepRow => ({
                     id: gate.id,
@@ -39,6 +40,7 @@ export function AppOnboardingSettings(props: {
                     saving: gate.saving,
                 }),
             )}
+            {...(snapshot.taskAutoArchive ? { taskAutoArchive: snapshot.taskAutoArchive } : {})}
         />
     );
 }

@@ -42,7 +42,9 @@ const cases: readonly {
         props: {
             loading: false,
             steps,
+            taskAutoArchive: { minutes: 1440, editable: true, saving: false },
             onStepRequirementChange: noop,
+            onTaskAutoArchiveChange: noop,
         },
     },
     {
@@ -51,6 +53,7 @@ const cases: readonly {
         props: {
             loading: false,
             steps: steps.map((step) => ({ ...step, editable: false })),
+            taskAutoArchive: { minutes: 1440, editable: false, saving: false },
             onStepRequirementChange: noop,
         },
     },
@@ -62,6 +65,17 @@ const cases: readonly {
             steps,
             saveError: "Only owners can change onboarding.",
             onStepRequirementChange: noop,
+        },
+    },
+    {
+        id: "archive-only",
+        label: "Auto-archive only, custom delay saving",
+        props: {
+            loading: false,
+            steps: [],
+            taskAutoArchive: { minutes: 2 * 1440, editable: true, saving: true },
+            onStepRequirementChange: noop,
+            onTaskAutoArchiveChange: noop,
         },
     },
     {
@@ -81,7 +95,7 @@ export function HappyAgentOnboardingSettingsPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Settings › Administration on Happy Cloud, shown to owners: each step a joining person is asked for, off, optional or required. Organization onboarding is the operator's and is not listed."
+            summary="Settings › Administration on Happy Cloud, shown to owners: each step a joining person is asked for, off, optional or required. Organization onboarding is the operator's and is not listed. Below, how long a task everyone has left waits before it is archived."
             title="Administration settings"
         >
             {modes.flatMap((mode) =>

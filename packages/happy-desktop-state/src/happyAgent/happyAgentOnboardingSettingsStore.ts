@@ -27,17 +27,35 @@ export interface HappyAgentOnboardingGateSetting {
     readonly saving: boolean;
 }
 
+/**
+ * How long a task everyone has left may stay without activity before the server
+ * archives it, as Settings › Administration shows it.
+ */
+export interface HappyAgentTaskAutoArchiveSetting {
+    /** Minutes; 0 archives it as soon as the last person leaves and its agent is idle. */
+    readonly minutes: number;
+    /** Whether this reader holds `config.manage`, which changing it takes. */
+    readonly editable: boolean;
+    /** A change the server has not answered yet. */
+    readonly saving: boolean;
+}
+
+/** The longest `tasks.autoArchiveMinutes` the server takes: a year. */
+export const HAPPY_AGENT_TASK_AUTO_ARCHIVE_MINUTES_MAX = 525_600;
+
 export interface HappyAgentOnboardingSettingsSnapshot {
     /** True until the first answer. */
     readonly loading: boolean;
     /**
-     * Whether the server reports any gate the team may set. A server deployed
-     * before onboarding gates, or one whose gates are all the operator's,
-     * reports none, and Settings leaves the page out.
+     * Whether the server reports anything the team may set here: an onboarding
+     * gate or the task auto-archive delay. A server that reports neither, as
+     * one deployed before both, has Settings leave the page out.
      */
     readonly available: boolean;
     /** Every gate the team may set, in the server's order. */
     readonly gates: readonly HappyAgentOnboardingGateSetting[];
+    /** Absent where the server reports no `tasks.autoArchiveMinutes`, as an older one. */
+    readonly taskAutoArchive?: HappyAgentTaskAutoArchiveSetting;
     readonly error?: UserError;
     /** Why the last change was not saved; it was put back. */
     readonly saveError?: UserError;
@@ -45,17 +63,21 @@ export interface HappyAgentOnboardingSettingsSnapshot {
 
 /**
  * Settings › Administration on Happy Cloud: which onboarding gates each joining
- * person is asked for, read from the layered settings in `GET /v0/config`. Followed through
- * `config.updated` and `onboarding.updated` while it is on screen.
+ * person is asked for, read from the layered settings in `GET /v0/config`, and how
+ * long a task everyone left waits before it is archived (`config.tasks`). Followed
+ * through `config.updated` and `onboarding.updated` while it is on screen.
  */
 export interface HappyAgentOnboardingSettingsStore {
     get(): HappyAgentOnboardingSettingsSnapshot;
     subscribe(listener: () => void): () => void;
     gateRequirementUpdate(gateId: string, requirement: HappyAgentOnboardingRequirement): void;
+    /** Sets the task auto-archive delay, in whole minutes, where the reader may. */
+    taskAutoArchiveMinutesUpdate(minutes: number): void;
     [Symbol.dispose](): void;
 }
 
 const GATE_PREFIX = "onboarding.gates.";
+const CONFIG_MANAGE = "config.manage";
 
 const EMPTY: HappyAgentOnboardingSettingsSnapshot = {
     loading: true,
@@ -85,15 +107,31 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
     let follow: AbortController | undefined;
     /** Values sent and not yet answered, by setting key; a read keeps showing them. */
     const pending = new Map<string, unknown>();
+    /** The auto-archive delay sent and not yet answered; a read keeps showing it. */
+    let archivePending: number | undefined;
 
     const set = (change: Partial<HappyAgentOnboardingSettingsSnapshot>): void => {
         store.setState(change, false);
     };
 
     const read = async (): Promise<void> => {
-        const answer = await deps.request("GET", "v0/config");
+        const [answer, permissions] = await Promise.all([
+            deps.request("GET", "v0/config"),
+            deps.request("GET", "v0/permissions"),
+        ]);
         if (disposed) return;
         const config = recordOf(recordOf(answer)?.config);
+        const granted = recordOf(permissions)?.granted;
+        const manage = Array.isArray(granted) && granted.includes(CONFIG_MANAGE);
+        const archiveMinutes = recordOf(config?.tasks)?.autoArchiveMinutes;
+        const taskAutoArchive: HappyAgentTaskAutoArchiveSetting | undefined =
+            typeof archiveMinutes === "number" && Number.isInteger(archiveMinutes)
+                ? {
+                      minutes: archivePending ?? archiveMinutes,
+                      editable: manage,
+                      saving: archivePending !== undefined,
+                  }
+                : undefined;
         const settings = recordOf(config?.settings) ?? {};
         const operator = recordOf(config?.operatorSettings) ?? {};
         const layers = recordOf(config?.settingLayers) ?? {};
@@ -117,13 +155,14 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
             });
         }
         const current = store.getState();
-        const { error: _cleared, ...rest } = current;
+        const { error: _cleared, taskAutoArchive: _replaced, ...rest } = current;
         store.setState(
             {
                 ...rest,
                 loading: false,
-                available: gates.length > 0,
+                available: gates.length > 0 || taskAutoArchive !== undefined,
                 gates: referencesPreserve(current.gates, gates),
+                ...(taskAutoArchive ? { taskAutoArchive } : {}),
             },
             true,
         );
@@ -168,17 +207,12 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
         })().catch(() => undefined);
     };
 
-    /** Shows `value` for `key` at once, sends it, and puts the server's back if refused. */
-    const save = (key: string, value: unknown, show: () => void): void => {
-        pending.set(key, value);
+    /** Sends `body`; a refusal is said, and the read that follows puts the server's value back. */
+    const send = (body: Record<string, unknown>, settled: () => void): void => {
         const { saveError: _cleared, ...rest } = store.getState();
         store.setState(rest, true);
-        show();
         void deps
-            .request("PATCH", "v0/config", {
-                settings: { [key]: value },
-                mutationId: crypto.randomUUID(),
-            })
+            .request("PATCH", "v0/config", { ...body, mutationId: crypto.randomUUID() })
             .then(
                 () => undefined,
                 (error: unknown) => {
@@ -186,9 +220,18 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
                 },
             )
             .finally(() => {
-                if (pending.get(key) === value) pending.delete(key);
+                settled();
                 load();
             });
+    };
+
+    /** Shows `value` for `key` at once, sends it, and puts the server's back if refused. */
+    const save = (key: string, value: unknown, show: () => void): void => {
+        pending.set(key, value);
+        send({ settings: { [key]: value } }, () => {
+            if (pending.get(key) === value) pending.delete(key);
+        });
+        show();
     };
 
     return {
@@ -224,6 +267,21 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
                 }),
             );
         },
+        taskAutoArchiveMinutesUpdate(minutes) {
+            const setting = store.getState().taskAutoArchive;
+            if (disposed || !setting?.editable || setting.minutes === minutes) return;
+            if (
+                !Number.isInteger(minutes) ||
+                minutes < 0 ||
+                minutes > HAPPY_AGENT_TASK_AUTO_ARCHIVE_MINUTES_MAX
+            )
+                return;
+            archivePending = minutes;
+            send({ tasks: { autoArchiveMinutes: minutes } }, () => {
+                if (archivePending === minutes) archivePending = undefined;
+            });
+            set({ taskAutoArchive: { ...setting, minutes, saving: true } });
+        },
         [Symbol.dispose]() {
             disposed = true;
             follow?.abort();
@@ -240,5 +298,6 @@ export const happyAgentOnboardingSettingsStoreNoop: HappyAgentOnboardingSettings
     get: () => INERT_SNAPSHOT,
     subscribe: () => () => undefined,
     gateRequirementUpdate: () => undefined,
+    taskAutoArchiveMinutesUpdate: () => undefined,
     [Symbol.dispose]: () => undefined,
 };

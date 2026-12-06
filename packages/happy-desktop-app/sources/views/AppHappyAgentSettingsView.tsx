@@ -228,8 +228,8 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     { group: "Agents", icon: "plugin", id: "plugins", label: "Plugins", tone: "orange" },
     // A Happy Cloud server's own setup. Administration and Danger are listed
     // only to its owners; Administration is what each person is asked for when
-    // they first join, listed only where the server reports onboarding gates
-    // its owners may set. Payments, the server's credit and card, keeps its own
+    // they first join and how long a task everyone left waits before it is
+    // archived, listed only where the server reports either. Payments, the server's credit and card, keeps its own
     // gate: listed where the server takes payments and the reader may manage
     // them, owner or not.
     { group: "Admin", icon: "shield", id: "administration", label: "Administration", tone: "blue" },
@@ -690,7 +690,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const host = hostHappyAgent(directory);
     const happyCloud = host?.happyCloud === true;
     // Followed while Settings is open: whether Administration is listed at all
-    // depends on the server reporting onboarding settings.
+    // depends on the server reporting onboarding or task auto-archive settings.
     const onboardingSettingsStore = host?.session?.onboardingSettings?.();
     const onboardingSettings = useSyncExternalStore(
         (onboardingSettingsStore ?? happyAgentOnboardingSettingsStoreNoop).subscribe,
@@ -725,7 +725,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     );
     const paymentsAbsent = !paymentsStore || (!payments.loading && !payments.available);
     // A link to Administration on a server that reports no onboarding gate the
-    // team may set opens the default category, once the server has said so.
+    // team may set and no task auto-archive delay opens the default category,
+    // once the server has said so.
     const onboardingAbsent =
         !onboardingSettingsStore || (!onboardingSettings.loading && !onboardingSettings.available);
     // Followed while Settings is open: the Admin group is listed only once the
