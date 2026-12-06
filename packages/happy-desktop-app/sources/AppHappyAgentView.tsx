@@ -2071,7 +2071,10 @@ interface HappyAgentPanelShared {
  * a tab cannot hold, the edits made to a file outside the task's folder —
  * is still shown here.
  */
-function taskPanelViewHidden(id: string, panelFile: HappyAgentFileTabSnapshot | undefined): boolean {
+function taskPanelViewHidden(
+    id: string,
+    panelFile: HappyAgentFileTabSnapshot | undefined,
+): boolean {
     return (
         id === "files" ||
         (id === HAPPY_AGENT_PANEL_FILE_VIEW_ID &&
@@ -10048,10 +10051,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
           )
         : [];
     const mainStripTabs: TabItem[] = taskPanes
-        ? [
-              ...taskPanes.main.tabs.map(taskTabItem),
-              ...taskLocalMainItems,
-          ]
+        ? [...taskPanes.main.tabs.map(taskTabItem), ...taskLocalMainItems]
         : groupTabs;
     // Main's own controls stand over its top edge whenever it is not a lone
     // chat, in the same place with and without the strip, acting on the
@@ -14438,9 +14438,7 @@ function HappyAgentPanelBody(
             tab.id !== "artifacts" &&
             tab.id !== "usage" &&
             tab.id !== "devices" &&
-            (props.shared === undefined ||
-                props.shared.tabs.length === 0 ||
-                props.panel.open),
+            (props.shared === undefined || props.shared.tabs.length === 0 || props.panel.open),
     );
     // A shared side pane's chrome follows from what it holds, as main's does:
     // a lone chat has none, a lone anything else only its controls, and two
@@ -14448,10 +14446,7 @@ function HappyAgentPanelBody(
     const sharedChrome =
         shared === undefined || shared.tabs.length === 0
             ? undefined
-            : taskPaneChrome(
-                  shared.tabs.length + tabs.length,
-                  shared.frontChat,
-              );
+            : taskPaneChrome(shared.tabs.length + tabs.length, shared.frontChat);
     return (
         <>
             {/* The whole panel accepts a tab dragged out of the main strip,
@@ -14539,9 +14534,9 @@ function HappyAgentPanelBody(
                         shared && sharedHas(tab.id)
                             ? shared.menuItems(tab.id)
                             : tab.id === HAPPY_AGENT_PANEL_FILE_VIEW_ID &&
-                        props.onPanelFileReveal !== undefined
-                            ? [FILE_TAB_REVEAL_ITEM]
-                            : []
+                                props.onPanelFileReveal !== undefined
+                              ? [FILE_TAB_REVEAL_ITEM]
+                              : []
                     }
                     onTabMenuSelect={(tab, actionId) => {
                         if (shared && sharedHas(tab.id)) {
