@@ -1,5 +1,8 @@
 import { EmptyState } from "../../src/EmptyState";
-import { PaneControls, type PaneControl } from "../../src/PaneControls";
+import { Avatar } from "../../src/Avatar";
+import { Button } from "../../src/Button";
+import type { MenuItem } from "../../src/Menu";
+import { PaneControls, PaneHeader, type PaneControl } from "../../src/PaneControls";
 import { TabbedPane } from "../../src/TabbedPane";
 import type { TabItem } from "../../src/Tabs";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
@@ -33,40 +36,64 @@ const MAIN: readonly PaneControl[] = [
 const PLAN: TabItem = { id: "plan", label: "Launch plan", icon: "doc" };
 const PAGE: TabItem = { id: "page", label: "happy.engineering/pricing", icon: "globe" };
 
-function Pane(props: { readonly tabs: TabItem[] }) {
+/** A pane of `width` showing the plan, with the header its tabs call for. */
+function Pane(props: { readonly tabs: TabItem[]; readonly width?: number }) {
+    const lone = props.tabs.length <= 1;
     return (
         <div
             style={{
                 border: "1px solid var(--divider)",
                 display: "flex",
                 height: "200px",
-                width: "420px",
+                width: `${String(props.width ?? 420)}px`,
             }}
         >
             <TabbedPane
                 activeId="plan"
                 barHeld
-                barHidden={props.tabs.length <= 1}
+                barHidden={lone}
                 barOverlay
                 onSelect={noop}
                 size="medium"
                 tabSizing="content"
-                tabs={props.tabs}
-                trailing={
-                    <PaneControls controls={SIDE} label="Launch plan pane" onControl={noop} />
-                }
+                tabs={props.tabs.map(({ icon: _icon, ...tab }) => ({ ...tab, closable: true }))}
             >
-                <EmptyState icon="doc" size="panel" title="Launch plan" />
+                <PaneHeader
+                    chrome={{
+                        layout: lone ? "lone" : "strip",
+                        menu: MOVE,
+                        onMenuSelect: noop,
+                        onClose: noop,
+                    }}
+                    label="Launch plan"
+                    mark={<Avatar initials="QA" size="xs" />}
+                    title="Launch plan"
+                    tools={
+                        <Button
+                            aria-label="Copy link"
+                            icon="link"
+                            iconOnly
+                            size="small"
+                            variant="ghost"
+                        />
+                    }
+                >
+                    <EmptyState icon="doc" size="panel" title="Launch plan" />
+                </PaneHeader>
             </TabbedPane>
         </div>
     );
 }
 
+const MOVE: readonly MenuItem[] = [
+    { kind: "item", id: "move", icon: "panel-expand", label: "Move to the side" },
+];
+
 export function PaneControlsPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="The few small controls a pane keeps when it has no header: more, then close at the very edge; moving to the other pane is in the menu. A bare row of ghost buttons, in one place whether the pane shows one document or a strip."
+            summary="A pane's controls. PaneControls is a bare row of ghost buttons. PaneHeader is the one row of chrome over a view in a pane: lone, its mark and name, then one ⋯ holding the pane's rows and the view's own, the view's buttons, and close, in the band the pane holds; under a strip only the view's ⋯ and buttons, one row lower, ending where they did."
             title="Pane controls"
         >
             <div className="specimen-grid">
@@ -90,25 +117,36 @@ export function PaneControlsPage() {
                     </div>
                 </Specimen>
                 <Specimen
-                    detail="one document: no bar, the controls stand in the band the pane holds for its strip"
-                    label="On a pane with one document"
+                    detail="one document: no strip; its one header row stands in the band the pane holds above it"
+                    label="PaneHeader, lone"
                     number="K-02"
                     stage="app"
                 >
                     <div style={{ padding: "24px" }}>
                         <Pane tabs={[PLAN]} />
-                        <DimensionRule label="TabbedPane trailing · barHidden · barHeld · band 40" />
+                        <DimensionRule label="band 40 · name at 12 · controls 14 (half a button) from the edge" />
                     </div>
                 </Specimen>
                 <Specimen
-                    detail="a second tab: the strip arrives in the held band and the controls have not moved"
-                    label="On a pane with a strip"
+                    detail="a second tab: the strip takes the band; ⋯ and the link drop one row and end where they did; close is the tab's"
+                    label="PaneHeader under a strip"
                     number="K-03"
                     stage="app"
                 >
                     <div style={{ padding: "24px" }}>
                         <Pane tabs={[PLAN, PAGE]} />
-                        <DimensionRule label="same trailing lane · same inset" />
+                        <DimensionRule label="one row below the strip · same trailing edge" />
+                    </div>
+                </Specimen>
+                <Specimen
+                    detail="a pane wider than the content column: the controls end on the column's trailing edge, the name stays at the pane's inset"
+                    label="PaneHeader in a wide pane"
+                    number="K-04"
+                    stage="app"
+                >
+                    <div style={{ padding: "24px" }}>
+                        <Pane tabs={[PLAN]} width={1100} />
+                        <DimensionRule label="controls end at (pane + 880) / 2" />
                     </div>
                 </Specimen>
             </div>
