@@ -13,7 +13,7 @@ import {
     useExtension,
     useExtensionState,
 } from "@blocknote/react";
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { commandShortcut, type KeyboardShortcut } from "./keyboardShortcut";
 import { Tooltip } from "./Tooltip";
 import { Octicon, type OcticonName } from "./vectorIcons/VectorIcon";
@@ -306,9 +306,22 @@ export function DocumentFormattingToolbar() {
     );
 }
 
+/** Opens a link in a new browsing context, where the host gives no link handling of its own. */
+export function documentLinkOpenDefault(url: string): void {
+    window.open(url, "_blank", "noopener,noreferrer");
+}
+
+/**
+ * Follows a link in the document: the host's own link handling, which knows
+ * Happy's links and where a web address opens.
+ */
+export const DocumentLinkOpenContext =
+    createContext<(url: string) => void>(documentLinkOpenDefault);
+
 /** The bar over a link the caret is in or the pointer rests on: where it goes, and what to do with it. */
 export function DocumentLinkToolbar(props: LinkToolbarProps) {
     const editor = useBlockNoteEditor();
+    const linkOpen = useContext(DocumentLinkOpenContext);
     const links = useExtension(LinkToolbarExtension);
     const [editing, setEditing] = useState(false);
     if (editing)
@@ -336,17 +349,17 @@ export function DocumentLinkToolbar(props: LinkToolbarProps) {
             <a
                 className="happy-document-editor__bar-url"
                 href={props.url}
+                onClick={(event) => {
+                    event.preventDefault();
+                    linkOpen(props.url);
+                }}
                 rel="noreferrer"
                 target="_blank"
                 title={props.url}
             >
                 {props.url}
             </a>
-            <BarButton
-                icon="link-external"
-                label="Open link"
-                onPress={() => window.open(props.url, "_blank", "noopener,noreferrer")}
-            />
+            <BarButton icon="link-external" label="Open link" onPress={() => linkOpen(props.url)} />
             <BarButton
                 icon="pencil"
                 label="Edit link"

@@ -926,6 +926,7 @@ function HappyAgentWorkspaceLayout() {
     if (!context.happyAgents) return null;
     const view = (
         <AppHappyAgentView
+            onHappyLinkOpen={(url) => happyAgentRouterHappyLinkOpen(router, url)}
             navigationHistory={{
                 canGoBack: steps.startsWith("1"),
                 canGoForward: steps.endsWith("1"),

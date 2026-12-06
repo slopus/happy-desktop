@@ -60,6 +60,7 @@ import { ArtifactLivePage, type ArtifactLiveRenderer } from "./ArtifactLivePage"
 import { genUiArtifactHost, type GenUiInlineHost } from "./ArtifactInlineContent";
 import { HappyAgentArtifactHtmlFrame } from "./HappyAgentArtifactHtmlFrame";
 import type { MessageReferences } from "../../messageReferences";
+import type { FileLinkOpenHandler } from "../../fileReference";
 
 export interface HappyAgentArtifactViewerProps {
     /** The open artifact, its history, and the version on screen, as the viewer store holds them. */
@@ -117,6 +118,12 @@ export interface HappyAgentArtifactViewerProps {
      * version carries, as a message's do. Absent, each reads as its label.
      */
     entities?: MessageReferences;
+    /**
+     * Opens a `happy://` or `happy-file://` file link a Markdown version
+     * carries: a file in an agent's or workspace's folder. Absent, each reads
+     * as its label.
+     */
+    onFileLinkOpen?: FileLinkOpenHandler;
     /**
      * Runs what a Gen UI version's controls ask for. Absent, they report
      * nowhere: the viewer has no conversation of its own to send to.
@@ -380,6 +387,9 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     content={viewer.content}
                                     diff={diffOffered && viewer.markdownView === "diff"}
                                     {...(props.entities ? { entities: props.entities } : {})}
+                                    {...(props.onFileLinkOpen
+                                        ? { onFileLinkOpen: props.onFileLinkOpen }
+                                        : {})}
                                     files={viewer.files}
                                     key={viewer.version?.number ?? 0}
                                     onFileDownload={props.onFileDownload}
@@ -666,6 +676,7 @@ function ArtifactContent(props: {
     entities?: MessageReferences;
     files: readonly HappyAgentArtifactFileLink[];
     onFileDownload: (link: HappyAgentArtifactFileLink) => void;
+    onFileLinkOpen?: FileLinkOpenHandler;
     /** Escape was pressed inside a running page; heard only while it is full screen. */
     escapePressed?: () => void;
     /** A running app asked to close; offered only for a page that declared itself one. */
@@ -728,6 +739,7 @@ function ArtifactContent(props: {
                         diff={markdownDiffCompute(before.text, content.text)}
                         {...(props.entities ? { entities: props.entities } : {})}
                         onFileOpen={onFileOpen}
+                        {...(props.onFileLinkOpen ? { onFileLinkOpen: props.onFileLinkOpen } : {})}
                         references={references}
                         // A long document is mostly unchanged, and the diff is
                         // read for the change; a little context stays beside it.
@@ -739,6 +751,7 @@ function ArtifactContent(props: {
                     className="happy-agent-artifact-viewer__markdown"
                     {...(props.entities ? { entities: props.entities } : {})}
                     onFileOpen={onFileOpen}
+                    {...(props.onFileLinkOpen ? { onFileLinkOpen: props.onFileLinkOpen } : {})}
                     references={references}
                     text={content.text}
                 />
