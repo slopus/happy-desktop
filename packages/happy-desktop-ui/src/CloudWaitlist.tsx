@@ -26,10 +26,11 @@ export interface CloudWaitlistProps {
     /** The account's address, where the email saying it is their turn goes. */
     readonly email?: string;
     /**
-     * Joined, the way on to Happy on this computer meanwhile: its setup, or,
-     * once `setUp`, local Happy itself. Absent, joined offers nothing to press.
+     * Joined, the way on to Happy on this computer meanwhile: its setup.
+     * Absent, as when there is already something to work in, joined offers
+     * nothing to press; the action's room stays empty.
      */
-    readonly local?: { readonly setUp: boolean; onOpen(): void };
+    readonly local?: { onOpen(): void };
     /** Joined, "Use another account" under the action, where this stands in for the account's servers. */
     onAccountSwitch?(): void;
     /** Why the last reservation failed, said in the field's line as every Cloud step does. */
@@ -96,7 +97,7 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
             {...(local
                 ? {
                       action: {
-                          label: local.setUp ? "Open local Happy" : "Set up Happy on my machine",
+                          label: "Set up Happy on my machine",
                           onSelect: () => local.onOpen(),
                       },
                   }
@@ -114,9 +115,7 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
             // action without moving it.
             actionLead={
                 local
-                    ? local.setUp
-                        ? "You already have local Happy set up."
-                        : "Cloud is great, but why wait? Start using Happy on your computer or self-host today!"
+                    ? "Cloud is great, but why wait? Start using Happy on your computer or self-host today!"
                     : null
             }
             art={<LottieScene name="tickets" replayLabel="Reserve server handle" size={96} />}

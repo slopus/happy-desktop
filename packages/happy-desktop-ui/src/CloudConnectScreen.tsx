@@ -188,10 +188,10 @@ export interface CloudConnectScreenProps {
      */
     readonly createSteps?: readonly CloudOnboardingStep[];
     /**
-     * Happy on this computer, which a joined reservation offers meanwhile:
-     * whether it is set up, and the way into it (its setup, or local Happy).
+     * Setting Happy up on this computer, which a joined reservation offers
+     * meanwhile. Absent while there is already something to work in.
      */
-    readonly local?: { readonly setUp: boolean; onOpen(): void };
+    readonly local?: { onOpen(): void };
     /** Opens a link from "Ask a question" in the browser. */
     onExternalOpen?(url: string): void;
     /** The close button, Esc, and Cancel: back to the app. */

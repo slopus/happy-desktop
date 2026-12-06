@@ -84,7 +84,7 @@ function welcome(
                         id: "cloud",
                         label: "Happy Cloud",
                         onAction: noop,
-                        tag: options.waitlisted ? "Beta · Waitlisted" : "Beta",
+                        tag: options.waitlisted ? "Beta · Waitlist" : "Beta",
                     },
                 ],
             }}
@@ -191,7 +191,7 @@ function cloudSignIn(
                 onTestLoginChange={noop}
                 onTestPasswordChange={noop}
                 onTestSignIn={noop}
-                local={{ onOpen: noop, setUp: false }}
+                local={{ onOpen: noop }}
                 view={view}
                 {...(view.kind === "create"
                     ? {
@@ -317,7 +317,7 @@ export function WelcomeFlowPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="The first launch's welcome, as the phones' first screen: Happy's slides, the Local / Happy Cloud (Beta) toggle, one action whose words follow it, and ⋯ with Get help in the top-right corner. Happy Cloud's action opens its sign-in in the welcome's place, with its own five slides and the same ⋯. The same welcome comes back whenever nothing is left to work in (Happy Cloud tagged “Beta · Waitlisted” while a server waits its turn), and the sidebar's + opens it over the app with a close button, Local saying when this computer already runs Happy. Each viewport is named for `pnpm blueprint:screens`."
+            summary="The first launch's welcome, as the phones' first screen: Happy's slides, the Local / Happy Cloud (Beta) toggle, one action whose words follow it, and ⋯ with Get help in the top-right corner. Happy Cloud's action opens its sign-in in the welcome's place, with its own five slides and the same ⋯. The same welcome comes back whenever nothing is left to work in (Happy Cloud tagged “Beta · Waitlist” while a server waits its turn), and the sidebar's + opens it over the app with a close button, Local saying when this computer already runs Happy. Each viewport is named for `pnpm blueprint:screens`."
             title="Welcome flow"
         >
             {windows.flatMap((window) =>

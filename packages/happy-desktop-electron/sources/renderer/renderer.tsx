@@ -801,7 +801,7 @@ function desktopRemoteWaitlisted(directory: HappyAgentDirectorySnapshot): boolea
 }
 
 /**
- * The welcome's Happy Cloud half: tagged "Waitlisted" too while one of this
+ * The welcome's Happy Cloud half: tagged "Waitlist" too while one of this
  * app's servers waits its turn.
  */
 function desktopWelcomeWayCloud(waitlisted: boolean) {
@@ -1662,15 +1662,22 @@ function DesktopCloudConnect(props: {
     store: DesktopCloudConnectStore;
     appearance: AppearanceStore;
     runtime: DesktopRuntimeStore;
+    happyAgents: HappyAgentDirectoryStore;
     localHappy: DesktopLocalHappy;
     externalOpen?: (url: string) => void;
 }): ReactNode {
     const view = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
-    // A reservation offers Happy on this computer meanwhile.
+    // A reservation offers setting Happy up on this computer only while there
+    // is nothing else to work in; otherwise it offers nothing to press.
     const localSetUp = useSyncExternalStore(
         props.runtime.subscribe,
         () => desktopLocalSetUp(props.runtime.get()),
         () => desktopLocalSetUp(props.runtime.get()),
+    );
+    const remoteUsable = useSyncExternalStore(
+        props.happyAgents.subscribe,
+        () => desktopRemoteUsable(props.happyAgents.get()),
+        () => desktopRemoteUsable(props.happyAgents.get()),
     );
     const appearance = useSyncExternalStore(
         props.appearance.subscribe,
@@ -1688,7 +1695,7 @@ function DesktopCloudConnect(props: {
         <CloudConnectScreen
             appearance={appearance.mode}
             createSteps={appCloudServerCreateSteps}
-            local={{ setUp: localSetUp, onOpen: props.localHappy.open }}
+            {...(localSetUp || remoteUsable ? {} : { local: { onOpen: props.localHappy.open } })}
             {...(props.externalOpen ? { onExternalOpen: props.externalOpen } : {})}
             {...(pictureStore && picture
                 ? {
@@ -2727,6 +2734,7 @@ if (mediaPreviewBridge) {
                     {cloudConnect ? (
                         <DesktopCloudConnect
                             appearance={appearance}
+                            happyAgents={happyAgents}
                             localHappy={localHappy}
                             runtime={runtimeStore}
                             store={cloudConnect}

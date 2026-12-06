@@ -63,8 +63,8 @@ const SPECIMENS: readonly {
     readonly detail: string;
     readonly view: CloudConnectView;
     readonly window?: { readonly width: number; readonly height: number };
-    /** Whether this computer already runs Happy, as a joined reservation offers it. */
-    readonly localSetUp?: boolean;
+    /** There is already something to work in: a joined reservation offers nothing to press. */
+    readonly usable?: boolean;
 }[] = [
     {
         label: "Welcome",
@@ -254,8 +254,8 @@ const SPECIMENS: readonly {
         },
     },
     {
-        label: "Waitlist joined local ready",
-        detail: "this computer already runs Happy · Open local Happy",
+        label: "Waitlist joined something usable",
+        detail: "local Happy or another server is there · no call to action, only close",
         view: {
             kind: "create",
             name: "acme",
@@ -264,7 +264,7 @@ const SPECIMENS: readonly {
             back: false,
             waitlist: { email: "you@x.com", joined: true },
         },
-        localSetUp: true,
+        usable: true,
     },
     {
         label: "Waitlist joined no email",
@@ -430,7 +430,7 @@ export function CloudConnectScreenPage() {
                                     onServerOpen={noop}
                                     onServersContinue={noop}
                                     onServersRetry={noop}
-                                    local={{ onOpen: noop, setUp: specimen.localSetUp === true }}
+                                    {...(specimen.usable ? {} : { local: { onOpen: noop } })}
                                     view={specimen.view}
                                     // The create step as the app draws it: a picture
                                     // to choose and step 0 of the server's setup.

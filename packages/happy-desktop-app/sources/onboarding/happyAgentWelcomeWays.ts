@@ -27,4 +27,4 @@ export const happyAgentWelcomeWayLocalReady = {
 } as const;
 
 /** The Happy Cloud half's tag while one of this app's servers waits its turn. */
-export const happyAgentWelcomeWayCloudWaitlistedTag = "Beta · Waitlisted";
+export const happyAgentWelcomeWayCloudWaitlistedTag = "Beta · Waitlist";
