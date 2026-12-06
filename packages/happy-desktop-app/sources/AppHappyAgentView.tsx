@@ -54,6 +54,7 @@ import {
     happyAgentTabsOrdered,
     happyAgentTaskPinsTaskIds,
     HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE,
+    happyAgentLayoutOwnerEntry,
     happyAgentTaskLayoutChatDock,
     happyAgentTaskLayoutChatFloat,
     happyAgentTaskLayoutFilePathValid,
@@ -750,7 +751,10 @@ export interface AppHappyAgentEntry {
      */
     readonly subtaskFailures?: ReadonlyMap<
         string,
-        { readonly action: "archive" | "reorder"; readonly error: { readonly message: string } }
+        {
+            readonly action: "archive" | "reorder" | "layout";
+            readonly error: { readonly message: string };
+        }
     >;
     /**
      * Bots whose archive the host refused, by bot. The reason is stated under
@@ -3686,7 +3690,7 @@ function sidebarMutationFailure(
             const failure = happyAgent.subtaskFailures?.get(task.conversation.id);
             if (failure)
                 return {
-                    message: `Could not ${failure.action === "archive" ? "archive" : "move"} “${task.conversation.title}”. ${failure.error.message}`,
+                    message: `Could not ${failure.action === "archive" ? "archive" : failure.action === "layout" ? "change the layout of" : "move"} “${task.conversation.title}”. ${failure.error.message}`,
                     dismiss: () =>
                         workspace?.subtaskFailureDismiss(
                             task.conversation.id as HappyAgentSessionId,
@@ -8506,20 +8510,17 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             ? workspace.list.worktreeCreateFailures.get(props.groupId as HappyAgentWorktreeId)
             : undefined;
     // A cloud task keeps one layout for everyone on it: shared tabs in a main
-    // pane and an optional side pane. It is drawn while the task's own chat is
-    // the one open. A subtask opened on its own, a bot, and every local
-    // project keep the strip and the panel as they were.
-    const layoutTask =
-        openGroup === undefined || props.chatId === undefined
-            ? undefined
-            : tasksOpenable(workspace.list).find(
-                  (task) =>
-                      task.layout !== undefined &&
-                      task.workspaceId === openGroup.id &&
-                      task.conversation.id === props.chatId,
-              );
+    // pane and an optional side pane, and each of its subtasks keeps its own.
+    // The workspace says whose is drawn: the task's while its own chat is the
+    // one open, a subtask's while that subtask's chat is opened on its own. A
+    // bot and every local project keep the strip and the panel as they were.
+    const layoutOwner = openGroup === undefined ? undefined : workspace.layoutOwner;
+    const layoutTask = layoutOwner && happyAgentLayoutOwnerEntry(layoutOwner);
+    const layoutOwnerName =
+        layoutOwner?.kind === "task" ? layoutOwner.task.name : layoutTask?.conversation.title;
+    // The agent whose chat always stays in the layout: the task's or the subtask's.
     const taskOwnAgentId = layoutTask?.conversation.id as HappyAgentSessionId | undefined;
-    // The task's subtasks, each with the folder it works in.
+    // The owner's subtasks, each with the folder it works in.
     const taskSubtasks = happyAgentBotSubtasks(layoutTask ? [layoutTask] : []);
     // A cloud task shows its files as shared tabs, so it keeps no file tabs
     // of this viewer's own in main.
@@ -8673,12 +8674,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             ownAgentId: HappyAgentSessionId,
         ) => HappyAgentTaskLayout | null,
     ) => {
-        if (layoutTask === undefined || taskOwnAgentId === undefined) return;
-        const current = tasksOpenable(props.workspace.get().list).find(
-            (task) => task.id === layoutTask.id,
-        );
-        if (current?.layout === undefined) return;
-        props.workspace.taskLayoutUpdate(layoutTask.id, change(current.layout, taskOwnAgentId));
+        const owner = props.workspace.get().layoutOwner;
+        if (owner === undefined || taskOwnAgentId === undefined) return;
+        const current = happyAgentLayoutOwnerEntry(owner);
+        if (current.conversation.id !== taskOwnAgentId || current.layout === undefined) return;
+        const next = change(current.layout, taskOwnAgentId);
+        if (owner.kind === "task") props.workspace.taskLayoutUpdate(owner.task.id, next);
+        else props.workspace.subtaskLayoutUpdate(taskOwnAgentId, next);
     };
     // Which tab each pane shows. The layout's `active` is everyone's; a local
     // view this viewer opened stands in front of it for them alone until they
@@ -10333,7 +10335,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             : taskSubtasks.find((candidate) => candidate.conversation.id === taskFloatingAgent);
     const taskFloatingOwn = taskFloatingAgent !== undefined && taskFloatingAgent === taskOwnAgentId;
     const taskFloatingName = taskFloatingOwn
-        ? (layoutTask?.name ?? "the task")
+        ? (layoutOwnerName ?? "the task")
         : (taskFloatingSubtask?.conversation.title ?? "the agent");
     const taskFloating: ReactNode =
         taskFloatingAgent === undefined ? undefined : !taskFloatingOwn &&
