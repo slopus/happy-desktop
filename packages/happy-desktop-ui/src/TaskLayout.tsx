@@ -1,5 +1,12 @@
 import { partitionComponentProps } from "./componentProps";
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+    Activity,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type CSSProperties,
+    type ReactNode,
+} from "react";
 import { Button } from "./Button";
 import type { IconName } from "./Icon";
 import type { KeyboardShortcut } from "./keyboardShortcut";
@@ -18,6 +25,8 @@ import { TransferZone } from "./TransferZone";
 export type TaskLayoutSplitSize =
     | { readonly kind: "ratio"; readonly main: number; readonly side: number }
     | { readonly kind: "fixed"; readonly side: number };
+
+export type TaskLayoutPaneName = "main" | "side";
 
 /** One place a carried tab, artifact, or chat can be dropped. */
 export interface TaskLayoutDropTarget {
@@ -50,7 +59,9 @@ export type TaskLayoutProps = {
     /**
      * Supplying it gives the side pane its show and hide control: at the
      * leading end of the side pane's own top band while the pane is open, and
-     * at the layout's trailing top corner while it is folded away.
+     * at the layout's trailing top corner while it is folded away. A layout
+     * without a side pane shows the folded control too; pressing it asks for
+     * one, and the owner says what it holds.
      */
     onSideCollapsedChange?: (collapsed: boolean) => void;
     /** Announced on the side pane's show and hide control. */
@@ -62,6 +73,17 @@ export type TaskLayoutProps = {
     floating?: ReactNode;
     /** The narrowest either pane may be dragged to. */
     paneMinWidth?: number;
+    /**
+     * The narrowest main may be beside an open side pane. Narrower than that
+     * and the side pane is laid over main, which keeps its own layout
+     * underneath and cannot be reached until the side pane is folded away.
+     */
+    mainReadableWidth?: number;
+    /**
+     * Reports which pane the reader last pressed in or moved focus into, the
+     * one the keyboard's pane commands act on. Main until the side pane is.
+     */
+    onFocusedPaneChange?: (pane: TaskLayoutPaneName) => void;
     /** Accessible name of the divider. */
     dividerLabel?: string;
     /**
@@ -195,6 +217,8 @@ export function TaskLayout(props: TaskLayoutProps) {
         "dropTargets",
         "floating",
         "main",
+        "mainReadableWidth",
+        "onFocusedPaneChange",
         "onSideCollapsedChange",
         "onSizeChange",
         "paneMinWidth",
@@ -213,6 +237,62 @@ export function TaskLayout(props: TaskLayoutProps) {
     const min = local.paneMinWidth ?? PANE_MIN_WIDTH;
     const split = local.side !== undefined && local.side !== null;
     const collapsed = split && local.sideCollapsed === true;
+    const [width, setWidth] = useState(0);
+    // The layout's own width, so the side pane can tell when main beside it
+    // would be too narrow to read. React Compiler keeps this callback's
+    // identity, so the observer lives as long as the node.
+    const widthRef = (node: HTMLDivElement | null) => {
+        root.current = node;
+        if (node === null) return;
+        setWidth(Math.round(node.getBoundingClientRect().width));
+        const observer = new ResizeObserver(([entry]) => {
+            if (entry) setWidth(Math.round(entry.contentRect.width));
+        });
+        observer.observe(node);
+        return () => observer.disconnect();
+    };
+    const takeover =
+        split &&
+        !collapsed &&
+        local.mainReadableWidth !== undefined &&
+        width > 0 &&
+        width < min + DIVIDER_WIDTH + local.mainReadableWidth;
+    const [focusedPane, setFocusedPane] = useState<TaskLayoutPaneName>("main");
+    const paneFocusRead = (target: EventTarget | null): void => {
+        if (!(target instanceof Element)) return;
+        // Moving the boundary changes geometry, not which pane the keys act on.
+        if (target.closest('[data-happy-desktop-ui="task-layout-divider"]')) return;
+        const pane = target.closest<HTMLElement>("[data-task-layout-pane]");
+        if (pane?.closest('[data-happy-desktop-ui="task-layout"]') !== root.current) return;
+        const name: TaskLayoutPaneName = pane.dataset.taskLayoutPane === "side" ? "side" : "main";
+        setFocusedPane(name);
+        local.onFocusedPaneChange?.(name);
+    };
+    const shownFocus: TaskLayoutPaneName = split && !collapsed ? focusedPane : "main";
+    // Where focus was before a side pane took main over, to hand back after.
+    const lastFocus = useRef<HTMLElement | null>(null);
+    const takeoverFocus = useRef<{ element: HTMLElement | null } | undefined>(undefined);
+    const sideNode = useRef<HTMLDivElement>(null);
+    // eslint-disable-next-line happy-react/no-layout-effect -- a takeover changes real browser focus after inert commits; the prior focused node is recorded by focus events before that commit so the mounted draft and selection can be restored
+    useLayoutEffect(() => {
+        const side = sideNode.current;
+        if (takeover) {
+            takeoverFocus.current ??= { element: lastFocus.current };
+            if (side && !side.contains(document.activeElement)) {
+                const control = Array.from(
+                    side.querySelectorAll<HTMLElement>(
+                        'button:not([disabled]), input:not([disabled], [type="hidden"]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+                    ),
+                ).find((element) => element.checkVisibility() && !element.closest("[inert]"));
+                (control ?? side).focus({ preventScroll: true });
+            }
+            return;
+        }
+        const restore = takeoverFocus.current?.element;
+        takeoverFocus.current = undefined;
+        if (restore?.isConnected && !restore.closest("[inert]"))
+            restore.focus({ preventScroll: true });
+    }, [takeover]);
     const settled = local.size ?? TASK_LAYOUT_DEFAULT_SIZE;
     const size = dragSize ?? local.dividerPreview ?? settled;
     const dragging = dragSize !== undefined || local.dividerPreview !== undefined;
@@ -237,9 +317,17 @@ export function TaskLayout(props: TaskLayoutProps) {
         const floor = Math.min(min, (dragTotal - DIVIDER_WIDTH) / 2);
         return at >= floor && dragTotal - DIVIDER_WIDTH - at >= floor;
     };
-    const zone = (target: TaskLayoutDropTarget | undefined, children: ReactNode): ReactNode =>
+    // A pane's content always stands in one box, the drop zone itself when
+    // the pane is one, so what lies in it is found at one depth either way.
+    const content = (
+        target: TaskLayoutDropTarget | undefined,
+        part: string,
+        children: ReactNode,
+    ): ReactNode =>
         target ? (
             <TransferZone
+                className="happy-task-layout__pane-content"
+                data-happy-desktop-ui={part}
                 icon={target.icon ?? "panel-expand"}
                 id={target.id}
                 label={target.label}
@@ -248,29 +336,72 @@ export function TaskLayout(props: TaskLayoutProps) {
                 {children}
             </TransferZone>
         ) : (
-            children
+            <div className="happy-task-layout__pane-content" data-happy-desktop-ui={part}>
+                {children}
+            </div>
         );
-    const toggleLabel = collapsed ? "Show side pane" : "Hide side pane";
+    const shut = collapsed || !split;
+    const toggleLabel = shut ? "Show side pane" : "Hide side pane";
+    // One node in one place in the tree whether the pane is open or folded,
+    // so pressing it keeps focus on it.
+    const toggle = local.onSideCollapsedChange ? (
+        <div
+            className="happy-task-layout__toggle"
+            data-happy-desktop-ui="task-layout-side-toggle"
+            data-shut={shut ? "" : undefined}
+        >
+            <Tooltip
+                align={shut ? "end" : "start"}
+                label={toggleLabel}
+                placement="bottom"
+                shortcut={local.sideToggleShortcut}
+            >
+                <Button
+                    aria-keyshortcuts={local.sideToggleShortcut?.aria}
+                    aria-label={toggleLabel}
+                    aria-pressed={!shut}
+                    icon={shut ? "panel-expand" : "panel-collapse"}
+                    iconOnly
+                    onClick={() => local.onSideCollapsedChange?.(!shut)}
+                    size="small"
+                    variant="ghost"
+                />
+            </Tooltip>
+        </div>
+    ) : null;
     return (
         <div
             {...rest}
             className={["happy-task-layout", local.className].filter(Boolean).join(" ")}
             data-dragging={dragging ? "" : undefined}
+            data-focused-pane={shownFocus}
             data-happy-desktop-ui="task-layout"
             data-kind={split ? "split" : local.floating ? "overlay" : "single"}
-            data-side-collapsed={collapsed ? "" : undefined}
-            data-side-toggle={split && local.onSideCollapsedChange ? "" : undefined}
-            ref={root}
+            data-side-collapsed={collapsed || !split ? "" : undefined}
+            data-side-toggle={local.onSideCollapsedChange ? "" : undefined}
+            data-takeover={takeover ? "" : undefined}
+            onFocusCapture={(event) => {
+                if (!takeover && event.target instanceof HTMLElement)
+                    lastFocus.current = event.target;
+                paneFocusRead(event.target);
+            }}
+            onPointerDownCapture={(event) => paneFocusRead(event.target)}
+            ref={widthRef}
             style={local.style}
         >
+            {/* Main is the workspace a window's find searches; a side pane
+                beside it is not. */}
             <div
                 className="happy-task-layout__pane"
+                data-app-shell-pane="workspace"
                 data-floating={local.floating ? "" : undefined}
                 data-happy-desktop-ui="task-layout-main"
                 data-pane="main"
-                style={split && !collapsed ? paneStyle(size, "main", min) : undefined}
+                data-task-layout-pane="main"
+                inert={takeover}
+                style={split && !collapsed && !takeover ? paneStyle(size, "main", min) : undefined}
             >
-                {zone(local.dropTargets?.main, local.main)}
+                {content(local.dropTargets?.main, "task-layout-main-content", local.main)}
                 {local.dropTargets?.split ? (
                     <div
                         className="happy-task-layout__drop"
@@ -311,7 +442,7 @@ export function TaskLayout(props: TaskLayoutProps) {
                     </div>
                 ) : null}
             </div>
-            {split && !collapsed ? (
+            {split && !collapsed && !takeover ? (
                 <div
                     aria-label={local.dividerLabel ?? "Resize panes"}
                     aria-orientation="vertical"
@@ -375,43 +506,21 @@ export function TaskLayout(props: TaskLayoutProps) {
                     data-collapsed={collapsed ? "" : undefined}
                     data-happy-desktop-ui="task-layout-side"
                     data-pane="side"
-                    style={collapsed ? undefined : paneStyle(size, "side", min)}
+                    data-task-layout-pane="side"
+                    ref={sideNode}
+                    style={collapsed || takeover ? undefined : paneStyle(size, "side", min)}
+                    tabIndex={-1}
                 >
-                    {/* Kept mounted while folded away, and out of the row. */}
-                    <div
-                        className="happy-task-layout__pane-content"
-                        data-happy-desktop-ui="task-layout-side-content"
-                    >
-                        {zone(local.dropTargets?.side, local.side)}
-                    </div>
-                    {/* One node in one place in the tree whether the pane is
-                        open or folded, so pressing it keeps focus on it. */}
-                    {local.onSideCollapsedChange ? (
-                        <div
-                            className="happy-task-layout__toggle"
-                            data-happy-desktop-ui="task-layout-side-toggle"
-                        >
-                            <Tooltip
-                                align={collapsed ? "end" : "start"}
-                                label={toggleLabel}
-                                placement="bottom"
-                                shortcut={local.sideToggleShortcut}
-                            >
-                                <Button
-                                    aria-keyshortcuts={local.sideToggleShortcut?.aria}
-                                    aria-label={toggleLabel}
-                                    aria-pressed={!collapsed}
-                                    icon={collapsed ? "panel-expand" : "panel-collapse"}
-                                    iconOnly
-                                    onClick={() => local.onSideCollapsedChange?.(!collapsed)}
-                                    size="small"
-                                    variant="ghost"
-                                />
-                            </Tooltip>
-                        </div>
-                    ) : null}
+                    {/* Kept mounted while folded away, out of the row and out
+                        of reach, so what it shows is there when it opens. */}
+                    <Activity mode={collapsed ? "hidden" : "visible"}>
+                        {content(local.dropTargets?.side, "task-layout-side-content", local.side)}
+                    </Activity>
+                    {toggle}
                 </div>
-            ) : null}
+            ) : (
+                toggle
+            )}
             {split && !collapsed && dragging ? (
                 <div
                     aria-hidden="true"
