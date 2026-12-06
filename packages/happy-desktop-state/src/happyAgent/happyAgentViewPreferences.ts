@@ -72,7 +72,6 @@ export interface HappyAgentViewPreferencesPersistence {
     write(document: HappyAgentViewPreferencesDocument): void;
 }
 
-
 /**
  * How many checkouts one window will remember the arrangement of. Far past the
  * number anybody has open, and small enough that a record nobody prunes stays a
