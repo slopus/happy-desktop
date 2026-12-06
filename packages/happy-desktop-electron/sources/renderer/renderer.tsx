@@ -796,6 +796,38 @@ function desktopRemoteUsable(directory: HappyAgentDirectorySnapshot): boolean {
 }
 
 /** Whether any server in this app is waiting its turn on Happy Cloud's waitlist. */
+/**
+ * How the setup a welcome's Local started is going, said under its action,
+ * as \`DesktopLocalOffScreen\` says it: busy while its request is out, then
+ * why it failed. Subscribing setup here starts none of its machine work: its
+ * download and start wait for \`agentSetupBegin\`, and everything else for a
+ * running local Happy Agent.
+ */
+function useDesktopLocalSetupProgress(onboarding: LocalOnboardingStore): {
+    readonly busy: boolean;
+    readonly status: { readonly text: string; readonly tone?: "problem" } | null;
+} {
+    const busy = useSyncExternalStore(
+        onboarding.subscribe,
+        () => onboarding.get().pending,
+        () => onboarding.get().pending,
+    );
+    const failure = useSyncExternalStore(
+        onboarding.subscribe,
+        () => onboarding.get().failure?.message,
+        () => onboarding.get().failure?.message,
+    );
+    return {
+        busy,
+        status:
+            failure !== undefined
+                ? { text: failure, tone: "problem" }
+                : busy
+                  ? { text: "Starting Happy on this computer…" }
+                  : null,
+    };
+}
+
 function desktopRemoteWaitlisted(directory: HappyAgentDirectorySnapshot): boolean {
     return directory.happyAgents.some((entry) => entry.access?.state === "waitlisted");
 }
@@ -915,6 +947,7 @@ function DesktopRenderer(props: DesktopRendererProps) {
         () => desktopRemoteWaitlisted(props.happyAgents.get()),
         () => desktopRemoteWaitlisted(props.happyAgents.get()),
     );
+    const setupProgress = useDesktopLocalSetupProgress(props.onboarding);
     const cloudConnect = props.cloudConnect;
     // A first launch opens on the welcome itself. It needs nothing from the
     // machine, so it is not held behind the boot cover while the main process
@@ -953,8 +986,13 @@ function DesktopRenderer(props: DesktopRendererProps) {
                     ? {
                           ways: {
                               label: happyAgentWelcomeWaysLabel,
+                              status: setupProgress.status,
                               ways: [
-                                  { ...happyAgentWelcomeWayLocal, onAction: localBegin },
+                                  {
+                                      ...happyAgentWelcomeWayLocal,
+                                      ...(setupProgress.busy ? { actionBusy: true } : {}),
+                                      onAction: localBegin,
+                                  },
                                   {
                                       ...desktopWelcomeWayCloud(waitlisted),
                                       onAction: () => {
@@ -1618,10 +1656,12 @@ function DesktopWays(props: {
     runtime: DesktopRuntimeStore;
     happyAgents: HappyAgentDirectoryStore;
     cloudConnect: DesktopCloudConnectStore;
+    onboarding: LocalOnboardingStore;
     localHappy: DesktopLocalHappy;
     externalOpen?: (url: string) => void;
 }): ReactNode {
     const { open } = useSyncExternalStore(props.ways.subscribe, props.ways.get, props.ways.get);
+    const setupProgress = useDesktopLocalSetupProgress(props.onboarding);
     const appearance = useSyncExternalStore(
         props.appearance.subscribe,
         props.appearance.get,
@@ -1648,10 +1688,12 @@ function DesktopWays(props: {
             slides={happyAgentWelcomeSlides}
             ways={{
                 label: happyAgentWelcomeWaysLabel,
+                status: localSetUp ? null : setupProgress.status,
                 ways: [
                     {
                         ...happyAgentWelcomeWayLocal,
                         ...(localSetUp ? happyAgentWelcomeWayLocalReady : {}),
+                        ...(!localSetUp && setupProgress.busy ? { actionBusy: true } : {}),
                         onAction: props.localHappy.open,
                     },
                     {
@@ -2626,11 +2668,23 @@ if (mediaPreviewBridge) {
         // welcome as the welcome's own Local does, else local Happy itself.
         // Either way it is selected, so the setup or the workspace is what
         // shows once whatever covered it is gone.
+        // The "+" ways stay up over the app while this computer's setup is
+        // asked to start, saying how it goes, and give way once it has.
+        let waysAwaitLocal = false;
+        appDisposers.push(
+            runtimeStore.subscribe(() => {
+                if (!waysAwaitLocal || !desktopLocalSetUp(runtimeStore.get())) return;
+                waysAwaitLocal = false;
+                ways.waysClose();
+            }),
+        );
         const localHappy: DesktopLocalHappy = {
             open() {
                 cloudConnect?.connectCancel();
-                ways.waysClose();
-                if (!welcome.get().welcomeAcknowledged || !desktopLocalSetUp(runtimeStore.get())) {
+                if (welcome.get().welcomeAcknowledged && desktopLocalSetUp(runtimeStore.get())) {
+                    ways.waysClose();
+                } else {
+                    waysAwaitLocal = ways.get().open;
                     desktopBootSkip();
                     onboarding.agentSetupBegin();
                     welcome.welcomeAcknowledge();
@@ -2734,6 +2788,7 @@ if (mediaPreviewBridge) {
                         <DesktopWays
                             appearance={appearance}
                             cloudConnect={cloudConnect}
+                            onboarding={onboarding}
                             happyAgents={happyAgents}
                             localHappy={localHappy}
                             runtime={runtimeStore}

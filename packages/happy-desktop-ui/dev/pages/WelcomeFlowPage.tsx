@@ -55,7 +55,13 @@ const slides: readonly WelcomeSlide[] = [
 function welcome(
     appearance: "dark" | "light",
     initial: "local" | "cloud",
-    options: { waitlisted?: boolean; sheet?: boolean; localReady?: boolean } = {},
+    options: {
+        waitlisted?: boolean;
+        sheet?: boolean;
+        localReady?: boolean;
+        /** Local's setup asked to start, or refused. */
+        setup?: "busy" | "failed";
+    } = {},
 ) {
     const screen = (
         <WelcomeScreen
@@ -67,6 +73,15 @@ function welcome(
             ways={{
                 initial,
                 label: "Where Happy runs",
+                status:
+                    options.setup === "failed"
+                        ? {
+                              text: "Happy could not start setting up Happy Agent. The download server did not answer.",
+                              tone: "problem",
+                          }
+                        : options.setup === "busy"
+                          ? { text: "Starting Happy on this computer…" }
+                          : null,
                 ways: [
                     {
                         actionLabel: options.localReady
@@ -74,6 +89,7 @@ function welcome(
                             : "Set up Happy on this computer",
                         id: "local",
                         label: "Local",
+                        ...(options.setup === "busy" ? { actionBusy: true } : {}),
                         ...(options.localReady
                             ? { note: "You already have local Happy set up." }
                             : {}),
@@ -286,6 +302,18 @@ const screens: readonly {
         id: "waitlisted-account-dark",
         label: "Happy Cloud · waitlisted account, from the welcome",
         render: () => cloudSignIn("dark", waitlistedAccount),
+    },
+    {
+        appearance: "light",
+        id: "setup-busy-light",
+        label: "Local · setup starting",
+        render: () => welcome("light", "local", { setup: "busy" }),
+    },
+    {
+        appearance: "dark",
+        id: "setup-failed-dark",
+        label: "Local · setup could not start",
+        render: () => welcome("dark", "local", { setup: "failed" }),
     },
     {
         appearance: "light",

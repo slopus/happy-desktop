@@ -31,6 +31,8 @@ export type WelcomeScreenBackdrop =
 export interface WelcomeScreenWay extends WelcomeWay {
     readonly actionLabel: string;
     readonly actionDisabled?: boolean;
+    /** The action's work is under way, such as starting this computer's setup. */
+    readonly actionBusy?: boolean;
     /**
      * One line between the toggle and the action about this way, such as
      * that it is already set up here. Its room is held on every way whenever
@@ -71,6 +73,12 @@ export interface WelcomeScreenProps {
         readonly ways: readonly WelcomeScreenWay[];
         /** Opens on another way than the first, for a fixture that shows it. */
         readonly initial?: string;
+        /**
+         * One line under the action about the work a way started, whichever
+         * way is chosen: how it is going, or why it failed. `null` holds its
+         * room with nothing in it, so the line arriving moves nothing.
+         */
+        readonly status?: { readonly text: string; readonly tone?: "problem" } | null;
     };
     /** The window's top-right corner, for the ⋯ menu of what is not the point of the screen. */
     readonly menu?: ReactNode;
@@ -284,11 +292,22 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                                     className="happy-welcome-screen__action"
                                     data-way={way.id}
                                     disabled={way.actionDisabled}
+                                    loading={way.actionBusy}
                                     onClick={way.onAction}
                                     size="large"
                                 >
                                     {way.actionLabel}
                                 </Button>
+                                {local.ways.status === undefined ? null : (
+                                    <p
+                                        className="happy-welcome-screen__way-status"
+                                        data-happy-desktop-ui="welcome-way-status"
+                                        data-tone={local.ways.status?.tone}
+                                        role="status"
+                                    >
+                                        {local.ways.status?.text}
+                                    </p>
+                                )}
                             </div>
                         ) : null}
                         {local.onAction && !local.actions && !local.ways ? (
