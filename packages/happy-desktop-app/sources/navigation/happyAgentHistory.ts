@@ -113,7 +113,8 @@ function settingsRoute(route: HappyAgentRoute): boolean {
         route.kind === "settingsSection" ||
         route.kind === "settingsPlugin" ||
         route.kind === "settingsHandbookItem" ||
-        route.kind === "settingsComputerMonitor"
+        route.kind === "settingsComputerMonitor" ||
+        route.kind === "settingsClusterSecret"
     );
 }
 

@@ -1176,60 +1176,64 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                 placeholder="Optional"
                                 value={description}
                             />
-                            <fieldset className="happy-agent-cluster-secret-form__group">
-                                <legend>Value</legend>
-                                {value === undefined ? (
-                                    <Box className="happy-agent-cluster-secret-form__value">
-                                        <span className="happy-agent-cluster-secret-form__hint">
-                                            Set {secret.updatedAt}. Nobody can read it back.
-                                        </span>
-                                        <Button
-                                            disabled={disabled}
-                                            onClick={() =>
-                                                setValue(
-                                                    happyAgentClusterSecretValueDraftOf(secret),
-                                                )
-                                            }
-                                            size="small"
-                                            variant="secondary"
-                                        >
-                                            Replace value
-                                        </Button>
-                                    </Box>
-                                ) : (
-                                    <>
-                                        <p>
-                                            {secret.type === "environment"
-                                                ? "The new variables replace every variable in the bundle."
-                                                : "The new value replaces the old one everywhere it is used."}
-                                        </p>
-                                        <ValueFields
-                                            attempted={attempted}
-                                            disabled={disabled}
-                                            errors={errors}
-                                            fixedHeaders
-                                            nextId={nextId}
-                                            onChange={(next, id) => {
-                                                setValue(next);
-                                                if (id !== undefined) setNextId(id);
-                                                setError(undefined);
-                                            }}
-                                            onSubmit={save}
-                                            value={value}
-                                        />
-                                        <Box className="happy-agent-cluster-secret-form__add">
+                            {/* An endpoint that adds no credential has no value to replace. */}
+                            {secret.type === "endpoint" &&
+                            secret.public.algorithm.kind === "none" ? null : (
+                                <fieldset className="happy-agent-cluster-secret-form__group">
+                                    <legend>Value</legend>
+                                    {value === undefined ? (
+                                        <Box className="happy-agent-cluster-secret-form__value">
+                                            <span className="happy-agent-cluster-secret-form__hint">
+                                                Set {secret.updatedAt}. Nobody can read it back.
+                                            </span>
                                             <Button
-                                                disabled={saving}
-                                                onClick={() => setValue(undefined)}
+                                                disabled={disabled}
+                                                onClick={() =>
+                                                    setValue(
+                                                        happyAgentClusterSecretValueDraftOf(secret),
+                                                    )
+                                                }
                                                 size="small"
-                                                variant="ghost"
+                                                variant="secondary"
                                             >
-                                                Keep the current value
+                                                Replace value
                                             </Button>
                                         </Box>
-                                    </>
-                                )}
-                            </fieldset>
+                                    ) : (
+                                        <>
+                                            <p>
+                                                {secret.type === "environment"
+                                                    ? "The new variables replace every variable in the bundle."
+                                                    : "The new value replaces the old one everywhere it is used."}
+                                            </p>
+                                            <ValueFields
+                                                attempted={attempted}
+                                                disabled={disabled}
+                                                errors={errors}
+                                                fixedHeaders
+                                                nextId={nextId}
+                                                onChange={(next, id) => {
+                                                    setValue(next);
+                                                    if (id !== undefined) setNextId(id);
+                                                    setError(undefined);
+                                                }}
+                                                onSubmit={save}
+                                                value={value}
+                                            />
+                                            <Box className="happy-agent-cluster-secret-form__add">
+                                                <Button
+                                                    disabled={saving}
+                                                    onClick={() => setValue(undefined)}
+                                                    size="small"
+                                                    variant="ghost"
+                                                >
+                                                    Keep the current value
+                                                </Button>
+                                            </Box>
+                                        </>
+                                    )}
+                                </fieldset>
+                            )}
                         </>
                     ) : null}
                     {props.onDeleteOpen && secret.access.delete ? (
@@ -1297,15 +1301,24 @@ function secretFacts(
                 ],
                 [
                     "Headers",
-                    secret.public.algorithm.headers
-                        .map((header) =>
-                            header.prefix
-                                ? `${header.name} (${header.prefix.trim()} …)`
-                                : header.name,
-                        )
-                        .join(", "),
+                    secret.public.algorithm.kind === "none"
+                        ? "None; requests are sent as they are"
+                        : secret.public.algorithm.headers
+                              .map((header) =>
+                                  header.prefix
+                                      ? `${header.name} (${header.prefix.trim()} …)`
+                                      : header.name,
+                              )
+                              .join(", "),
                 ],
             );
+            if (secret.public.via) {
+                const upstream = secret.public.via.tunnel.upstream;
+                facts.push([
+                    "Tunnel",
+                    `To ${upstream.scheme}://${upstream.host}:${String(upstream.port)}, in Settings › Tunnels`,
+                ]);
+            }
             break;
         case "ssh_key":
             facts.push(

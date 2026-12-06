@@ -792,6 +792,13 @@ const settingsComputerMonitorRoute = createRoute({
     path: "/settings/compute/$computerId/monitor",
 });
 
+/** One Happy Cloud secret, open inside Settings › Secrets, as a tunnel's route links to it. */
+const settingsClusterSecretRoute = createRoute({
+    component: HappyAgentSettingsRoute,
+    getParentRoute: () => rootRoute,
+    path: "/settings/secrets/$secretId",
+});
+
 const routeTree = rootRoute.addChildren([
     indexRoute,
     chatsRootRoute,
@@ -821,6 +828,7 @@ const routeTree = rootRoute.addChildren([
     settingsPluginRoute,
     settingsHandbookItemRoute,
     settingsComputerMonitorRoute,
+    settingsClusterSecretRoute,
     pluginsRoute,
     pluginRoute,
     handbookRoute,
@@ -1261,11 +1269,15 @@ function HappyAgentSettingsRoute() {
             onComputerMonitorOpen={(computerId) =>
                 void navigate(settingsComputerMonitorTo(computerId))
             }
+            onClusterSecretOpen={(secretId) =>
+                void navigate({ params: { secretId }, to: "/settings/secrets/$secretId" })
+            }
             happyAgents={context.happyAgents}
             platform={context.platform}
             {...(params.pluginId === undefined ? {} : { pluginId: params.pluginId })}
             {...(params.itemId === undefined ? {} : { handbookItemId: params.itemId })}
             {...(params.computerId === undefined ? {} : { computerMonitorId: params.computerId })}
+            {...(params.secretId === undefined ? {} : { clusterSecretId: params.secretId })}
             section={
                 params.pluginId !== undefined
                     ? "plugins"
@@ -1273,7 +1285,9 @@ function HappyAgentSettingsRoute() {
                       ? "handbook"
                       : params.computerId !== undefined
                         ? "compute"
-                        : (params.section ?? HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY)
+                        : params.secretId !== undefined
+                          ? "secrets"
+                          : (params.section ?? HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY)
             }
             settings={context.settings}
             {...(context.titleShimmer ? { titleShimmer: context.titleShimmer } : {})}

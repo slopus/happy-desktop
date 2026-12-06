@@ -97,6 +97,8 @@ export interface HappyAgentClusterSecretSettingsProps {
     /** What expiry countdowns read; one clock ticks every row, and only while one expires. */
     readonly clock: HappyAgentClusterSecretClock;
     readonly initialDialog?: HappyAgentClusterSecretDialog;
+    /** Told when a dialog closes, so a page that opened one by its address can leave it. */
+    onDialogClose?(): void;
     onSecretCreate(input: HappyAgentClusterSecretCreateInput): Promise<void>;
     onSecretUpdate(
         secretId: string,
@@ -125,7 +127,10 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
         ...group,
         secrets: props.secrets.filter((secret) => secret.scope === group.scope),
     })).filter((group) => group.secrets.length > 0);
-    const close = () => setDialog(undefined);
+    const close = () => {
+        setDialog(undefined);
+        props.onDialogClose?.();
+    };
     const open = dialog?.kind === "create" ? undefined : dialog;
     const opened = open ? props.secrets.find((secret) => secret.id === open.secretId) : undefined;
     const canCreate = props.owners.length > 0;

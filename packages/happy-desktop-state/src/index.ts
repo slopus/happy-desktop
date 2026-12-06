@@ -285,6 +285,7 @@ export * from "./happyAgent/happyAgentGenUiActions.js";
 export * from "./happyAgent/happyAgentGenUiActionResultsStore.js";
 export * from "./happyAgent/happyAgentGenUiActionResult.js";
 export * from "./happyAgent/happyAgentComputeStore.js";
+export * from "./happyAgent/happyAgentTunnelsStore.js";
 export * from "./features/featureAvailabilityStore.js";
 export * from "./pipelines/pipelineTypes.js";
 export * from "./pipelines/pipelinesStore.js";

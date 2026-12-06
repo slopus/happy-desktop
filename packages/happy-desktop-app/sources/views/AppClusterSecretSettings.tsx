@@ -24,10 +24,21 @@ export function AppClusterSecretSettings(props: {
     /** The server's policies, for the ones covering each secret. */
     readonly policies: HappyAgentPoliciesSnapshot;
     readonly unavailable?: string;
+    /** A secret to open on arrival, as a tunnel's route links to it. */
+    readonly openSecretId?: string;
+    /** Leaves the opened secret's address once its dialog closes. */
+    readonly onSecretClose?: () => void;
 }) {
     const { snapshot, store } = props;
+    const openSecretId = props.openSecretId;
     return (
         <HappyAgentClusterSecretSettings
+            // A secret named by the address opens once, as the page arrives at it.
+            key={openSecretId ?? ""}
+            {...(openSecretId === undefined
+                ? {}
+                : { initialDialog: { kind: "edit", secretId: openSecretId } })}
+            {...(props.onSecretClose ? { onDialogClose: props.onSecretClose } : {})}
             clock={props.clock ?? CLOCK_STOPPED}
             loading={snapshot.loading}
             {...(snapshot.error ? { error: snapshot.error.message } : {})}
