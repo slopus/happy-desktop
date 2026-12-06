@@ -11,7 +11,7 @@ import {
 import type { KeyboardShortcut } from "./keyboardShortcut";
 import { type MenuItem } from "./Menu";
 import { Tabs, type TabItem, type TabsSize } from "./Tabs";
-import type { TabTransferTarget } from "./tabTransfer";
+import type { TabTransferTarget, TransferZoneState } from "./tabTransfer";
 
 export type TabbedPaneProps = {
     className?: string;
@@ -77,6 +77,24 @@ export type TabbedPaneProps = {
      * the body keeps what it shows where it was as the inset changes.
      */
     barHidden?: boolean;
+    /**
+     * Keeps an overlaid bar's height clear at the top of the body while the
+     * bar is hidden, for a pane whose one document starts below that band.
+     * The strip then arrives in room the pane was already holding: the body's
+     * inset is the same with and without it, so nothing is scrolled, veiled,
+     * or covered when a second tab opens. A transcript wants the opposite, to
+     * run to the pane's top edge, and leaves this off.
+     */
+    barHeld?: boolean;
+    /**
+     * Shows the strip as somewhere a carried tab, artifact, or chat can be
+     * dropped: `armed` outlines it, `over` also marks the slot at `dropIndex`.
+     * A pane with a hidden bar shows it for as long as this is set, in its own
+     * band, since a strip that is not there cannot be dropped on.
+     */
+    dropState?: TransferZoneState;
+    /** The index a drop on the strip would insert at; see `Tabs.insertIndex`. */
+    dropIndex?: number;
 };
 
 /**
@@ -221,6 +239,7 @@ export function TabbedPane(props: TabbedPaneProps) {
     const [local, rest] = partitionComponentProps(props, [
         "actions",
         "activeId",
+        "barHeld",
         "barHidden",
         "barOverlay",
         "children",
@@ -229,6 +248,8 @@ export function TabbedPane(props: TabbedPaneProps) {
         "closeShortcut",
         "closePresentation",
         "closeRevealedId",
+        "dropIndex",
+        "dropState",
         "onClose",
         "onDoubleClick",
         "onIntent",
@@ -278,11 +299,14 @@ export function TabbedPane(props: TabbedPaneProps) {
         }
         viewport.scrollTo({ behavior: "auto", left });
     }, [local.activeId, local.tabSizing]);
+    // A strip being dropped on is shown, whatever the pane's tab count says.
+    const barHidden = local.barHidden === true && local.dropState === undefined;
     return (
         <div
             {...rest}
             className={["happy-tabbed-pane", local.className].filter(Boolean).join(" ")}
-            data-bar-hidden={local.barHidden ? "" : undefined}
+            data-bar-held={local.barHeld ? "" : undefined}
+            data-bar-hidden={barHidden ? "" : undefined}
             data-bar-overlay={local.barOverlay ? "" : undefined}
             data-happy-desktop-ui="tabbed-pane"
             data-size={local.size ?? "small"}
@@ -310,7 +334,11 @@ export function TabbedPane(props: TabbedPaneProps) {
                     />
                 </div>
             ) : null}
-            <div className="happy-tabbed-pane__bar" data-happy-desktop-ui="tabbed-pane-bar">
+            <div
+                className="happy-tabbed-pane__bar"
+                data-drop-state={local.dropState}
+                data-happy-desktop-ui="tabbed-pane-bar"
+            >
                 <div
                     className="happy-tabbed-pane__scroller"
                     data-fade-end={local.overflowFade && overflowEnd ? "" : undefined}
@@ -355,6 +383,7 @@ export function TabbedPane(props: TabbedPaneProps) {
                             closeShortcut={local.closeShortcut}
                             closePresentation={local.closePresentation}
                             closeRevealedId={local.closeRevealedId}
+                            insertIndex={local.dropState === "over" ? local.dropIndex : undefined}
                             onClose={local.onClose}
                             onDoubleClick={local.onDoubleClick}
                             onIntent={local.onIntent}
@@ -389,7 +418,7 @@ export function TabbedPane(props: TabbedPaneProps) {
             </div>
             <TabbedPaneBody
                 activeId={local.activeId}
-                insetHidden={local.barOverlay ? local.barHidden : undefined}
+                insetHidden={local.barOverlay ? barHidden && !local.barHeld : undefined}
             >
                 {local.children}
             </TabbedPaneBody>

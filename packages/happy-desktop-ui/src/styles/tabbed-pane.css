@@ -181,6 +181,35 @@
     height: var(--happy-tabbed-pane-bar-height);
 }
 
+/*
+ * A held band: the bar is hidden but its height stays clear at the top of the
+ * body, so the body's inset is the same with the strip and without it. The
+ * document under it starts below the band, there is nothing passing under the
+ * band to veil, and the strip arriving covers only room that was already
+ * empty. The pane's trailing controls stand in the band either way.
+ */
+.happy-tabbed-pane[data-bar-overlay][data-bar-hidden][data-bar-held] {
+    --happy-main-inset-top: var(--happy-tabbed-pane-bar-height);
+    --happy-main-cover-top: 0px;
+    --happy-main-veil-top: 0px;
+}
+
+.happy-tabbed-pane[data-bar-overlay][data-bar-hidden][data-bar-held] > .happy-tabbed-pane__veil {
+    display: none;
+}
+
+/* The strip as somewhere to drop: outlined while a drag could end on it, and
+   in the drop colour while the pointer is over it, as a `TransferZone` is. */
+.happy-tabbed-pane__bar[data-drop-state="armed"] {
+    outline: 2px dashed color-mix(in srgb, var(--text-secondary) 40%, transparent);
+    outline-offset: -4px;
+}
+
+.happy-tabbed-pane__bar[data-drop-state="over"] {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -4px;
+}
+
 .happy-tabbed-pane__scroller {
     display: flex;
     flex: 0 1 auto;
