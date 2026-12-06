@@ -517,8 +517,22 @@
         [contenteditable="true"]
     ):is(
         :not(.happy-tabbed-pane__body *),
-        :is(.happy-panel-header, .happy-tabbed-pane__bar, .happy-agent-artifact-header--compact) *
+        :is(
+                .happy-panel-header,
+                .happy-tabbed-pane__bar,
+                .happy-agent-artifact-header--compact,
+                .happy-pane-header
+            )
+            *
     ) {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+/* A task layout's divider crosses the bands the window is held by: its lane
+   is a resize handle there as everywhere else along it. */
+.happy-desktop-app-shell[data-window-controls]
+    :is(.happy-task-layout__divider, .happy-task-layout__divider-lane) {
     -webkit-app-region: no-drag;
     app-region: no-drag;
 }
