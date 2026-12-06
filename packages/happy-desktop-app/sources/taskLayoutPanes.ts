@@ -31,67 +31,61 @@ export function taskTabIdOf(stripId: string): HappyAgentTaskLayoutTabId | undefi
         : undefined;
 }
 
-/**
- * The chat an `overlay` layout floats, drawn as the side pane's one tab until
- * the floating chat is wired. Its id holds a colon, which no stored tab's can,
- * so no operation ever finds it in the layout.
- */
-const OVERLAY_CHAT_TAB = "overlay:chat" as HappyAgentTaskLayoutTabId;
-
 /** One pane as drawn: its shared tabs and the one in front of them. */
 export interface TaskPane {
     readonly tabs: readonly HappyAgentTaskLayoutTab[];
     readonly active: HappyAgentTaskLayoutTabId;
-    /**
-     * The pane stands in for something that is not a pane of the layout (an
-     * overlay's floated chat), so nothing in it can be closed, moved, or
-     * reordered.
-     */
-    readonly fixed: boolean;
 }
 
 /** A task's layout as its panes are drawn. */
 export interface TaskPanes {
     readonly main: TaskPane;
     readonly side?: TaskPane;
+    /** The chat floated over main, by its agent; an `overlay` layout's `agentId`. */
+    readonly floating?: HappyAgentSessionId;
     /** The shared side pane is folded away; false where there is none. */
     readonly sideCollapsed: boolean;
     /** The split's size as drawn; absent where the layout has no split. */
     readonly size?: HappyAgentTaskLayoutSize;
 }
 
-/**
- * The panes `stored` draws, `null` being the plain chat as a lone tab in
- * main. An `overlay` is drawn as its main pane with the floated chat in the
- * side pane until the floating chat card is wired to the layout.
- */
+/** The panes `stored` draws, `null` being the plain chat as a lone tab in main. */
 export function taskPanesOf(
     stored: HappyAgentTaskLayout | null,
     ownAgentId: HappyAgentSessionId,
 ): TaskPanes {
     const layout = happyAgentTaskLayoutShown(stored, ownAgentId);
-    const main: TaskPane = { ...layout.main, fixed: false };
     switch (layout.kind) {
         case "single":
-            return { main, sideCollapsed: false };
+            return { main: layout.main, sideCollapsed: false };
         case "split":
             return {
-                main,
-                side: { ...layout.side, fixed: false },
+                main: layout.main,
+                side: layout.side,
                 sideCollapsed: layout.sideCollapsed,
                 size: happyAgentTaskLayoutSizeShown(layout),
             };
         case "overlay":
-            return {
-                main,
-                side: {
-                    tabs: [{ id: OVERLAY_CHAT_TAB, kind: "chat", agentId: layout.agentId }],
-                    active: OVERLAY_CHAT_TAB,
-                    fixed: true,
-                },
-                sideCollapsed: false,
-            };
+            return { main: layout.main, floating: layout.agentId, sideCollapsed: false };
     }
+}
+
+/**
+ * How a pane's top edge is drawn, from what it holds and never stored: a lone
+ * chat runs to the edge with nothing over it; a lone anything else keeps the
+ * strip's band clear and shows only its pane controls there; two or more
+ * tabs, shared or this viewer's own, show the strip in that same band, so a
+ * second tab arriving moves nothing.
+ */
+export type TaskPaneChrome = "none" | "controls" | "strip";
+
+/** The chrome a pane of `count` tabs draws, its front tab being `front`. */
+export function taskPaneChrome(
+    count: number,
+    front: HappyAgentTaskLayoutTab | undefined,
+): TaskPaneChrome {
+    if (count > 1) return "strip";
+    return front === undefined || front.kind === "chat" ? "none" : "controls";
 }
 
 /** The pane holding `agentId`'s chat, if any. */
