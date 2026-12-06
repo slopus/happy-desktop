@@ -1,4 +1,8 @@
-import type { HappyAgentTaskLayout } from "./happyAgentTaskLayout.js";
+import {
+    happyAgentTaskLayoutSizeClamp,
+    type HappyAgentTaskLayout,
+    type HappyAgentTaskLayoutSize,
+} from "./happyAgentTaskLayout.js";
 import type { SidebarReadAheadRows } from "../happyAgentConnection/types.js";
 import { happyAgentPanelChatOpen, type HappyAgentPanelChatHandle } from "./happyAgentPanelChat.js";
 import type { HappyAgentDeviceBridgesStore } from "./happyAgentDeviceBridgesStore.js";
@@ -880,13 +884,13 @@ export interface HappyAgentWorkspaceSnapshot {
      */
     readonly reviews: ReadonlyMap<HappyAgentGroupId, HappyAgentReview>;
     /**
-     * How wide the right panel is in the addressed checkout, in CSS pixels, or
-     * nothing where this reader has never sized it and the product's own default
-     * applies. Absent rather than pre-filled, because a remembered width and a
-     * width nobody chose are different things and only the first should survive
+     * How the reader sized the split beside the right panel in the addressed
+     * checkout, or nothing where they never have and the product's own default
+     * applies. Absent rather than pre-filled, because a remembered size and a
+     * size nobody chose are different things and only the first should survive
      * a change to the default.
      */
-    readonly panelWidth?: number;
+    readonly panelSize?: HappyAgentTaskLayoutSize;
     /**
      * Directories the reader opened in the tree, by full path.
      *
@@ -2082,8 +2086,8 @@ export interface HappyAgentWorkspaceStore {
     /** Keeps the written note. An empty one is a cancel, not an empty comment. */
     commentDraftSubmit(): void;
     commentRemove(commentId: HappyAgentCommentId): void;
-    /** Records how wide the reader left the right panel in this checkout. */
-    panelWidthUpdate(groupId: HappyAgentGroupId, width: number): void;
+    /** Records how the reader sized the split beside the right panel in this checkout. */
+    panelSizeUpdate(groupId: HappyAgentGroupId, size: HappyAgentTaskLayoutSize): void;
     /**
      * Records that the reader wants one directory open or closed.
      *
@@ -3522,7 +3526,7 @@ export function happyAgentWorkspaceStoreCreate(
             nextFileScope === "all"
                 ? "tree"
                 : (nextView.fileLayout ?? HAPPY_AGENT_FILE_LAYOUT_DEFAULT);
-        const nextPanelWidth = nextView.panelWidth;
+        const nextPanelSize = nextView.panelSize;
         // Recomputed here rather than remembered: it is derived from the same
         // list snapshot this projection is built from, so it cannot lag behind
         // the rows it describes. The panel is told too, since a shell is started
@@ -3578,7 +3582,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.fileComments === fileComments &&
                 snapshot.fileOpenFailure === fileOpenFailure &&
                 snapshot.reviews === reviews &&
-                snapshot.panelWidth === nextPanelWidth &&
+                snapshot.panelSize === nextPanelSize &&
                 snapshot.fileTreeExpanded === fileTreeExpanded &&
                 snapshot.fileTreeCollapsed === fileTreeCollapsed &&
                 snapshot.workspaceFiles === workspaceFiles &&
@@ -3610,7 +3614,7 @@ export function happyAgentWorkspaceStoreCreate(
                           fileComments,
                           ...(fileOpenFailure === undefined ? {} : { fileOpenFailure }),
                           reviews,
-                          ...(nextPanelWidth === undefined ? {} : { panelWidth: nextPanelWidth }),
+                          ...(nextPanelSize === undefined ? {} : { panelSize: nextPanelSize }),
                           fileTreeExpanded,
                           fileTreeCollapsed,
                           ...(workspaceFiles ? { workspaceFiles } : {}),
@@ -9632,10 +9636,17 @@ export function happyAgentWorkspaceStoreCreate(
             fileCommentsProject();
             recompute();
         },
-        panelWidthUpdate(groupId, width) {
-            const next = Math.round(width);
-            if (!Number.isFinite(next) || groupView(groupId).panelWidth === next) return;
-            viewPreferencesWrite(groupId, { panelWidth: next });
+        panelSizeUpdate(groupId, size) {
+            const next = happyAgentTaskLayoutSizeClamp(size);
+            const current = groupView(groupId).panelSize;
+            if (
+                current !== undefined &&
+                current.kind === next.kind &&
+                current.side === next.side &&
+                (current.kind === "fixed" || (next.kind === "ratio" && current.main === next.main))
+            )
+                return;
+            viewPreferencesWrite(groupId, { panelSize: next });
             recompute();
         },
         fileTreeExpandedUpdate(path, expanded) {

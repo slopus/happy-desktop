@@ -107,6 +107,15 @@ export const HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE: HappyAgentTaskLayoutSize = {
 const FILE_SIZE: HappyAgentTaskLayoutSize = { kind: "ratio", main: 1, side: 1 };
 
 /**
+ * What a split nobody has sized is drawn at: half the room while a file's
+ * contents or changes are in front of the side pane, a third otherwise. A
+ * task's layout and a local project's panel follow the same rule.
+ */
+export function happyAgentTaskLayoutSizeDefault(fileInFront: boolean): HappyAgentTaskLayoutSize {
+    return fileInFront ? FILE_SIZE : HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE;
+}
+
+/**
  * The layout as the server stated it, with this client's identifiers. The
  * wire shape and this one are the same tree; the connection's reader has
  * already refused anything else, so only the brands are added here.
@@ -154,7 +163,7 @@ export function happyAgentTaskLayoutSizeShown(
 ): HappyAgentTaskLayoutSize {
     if (layout.size !== null) return layout.size;
     const front = layout.side.tabs.find((tab) => tab.id === layout.side.active);
-    return front?.kind === "file" ? FILE_SIZE : HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE;
+    return happyAgentTaskLayoutSizeDefault(front?.kind === "file");
 }
 
 /**
@@ -201,7 +210,13 @@ function paneOf(
 }
 
 function sizeClamp(size: HappyAgentTaskLayoutSize | null): HappyAgentTaskLayoutSize | null {
-    if (size === null) return null;
+    return size === null ? null : happyAgentTaskLayoutSizeClamp(size);
+}
+
+/** A size within the server's bounds: whole parts of 1-16, or a side of 120-4096px. */
+export function happyAgentTaskLayoutSizeClamp(
+    size: HappyAgentTaskLayoutSize,
+): HappyAgentTaskLayoutSize {
     const part = (value: number) => Math.min(RATIO_PART_MAX, Math.max(1, Math.round(value)));
     return size.kind === "ratio"
         ? { kind: "ratio", main: part(size.main), side: part(size.side) }
