@@ -578,7 +578,7 @@ export function happyAgentTaskLayoutSideCollapsedSet(
 
 /**
  * Floats `agentId`'s chat over main. Its chat tab, wherever it was, leaves
- * the panes; a side pane left without tabs goes with it.
+ * the panes, and a side pane's tabs join main's, since an overlay has none.
  */
 export function happyAgentTaskLayoutChatFloat(
     stored: HappyAgentTaskLayout | null,
@@ -592,10 +592,16 @@ export function happyAgentTaskLayoutChatFloat(
     };
     const main = keep(layout.main);
     const side = layout.kind === "split" ? keep(layout.side) : undefined;
-    // Main shows what the side pane did when the chat was all main had.
-    const shown = main.tabs.length > 0 ? main : side;
-    if (shown === undefined || shown.tabs.length === 0) return stored;
-    return layoutMake(ownAgentId, { kind: "overlay", main: shown, agentId });
+    // An overlay has no side pane, so its tabs join main's after them, and
+    // main shows what the side pane did when the chat was all main had.
+    const tabs = [...main.tabs, ...(side?.tabs ?? [])];
+    if (tabs.length === 0) return stored;
+    const active = main.tabs.some((tab) => tab.id === main.active) ? main.active : side?.active;
+    return layoutMake(ownAgentId, {
+        kind: "overlay",
+        main: { tabs, active: active ?? tabs[0]!.id },
+        agentId,
+    });
 }
 
 /** Docks the floated chat as a tab in `pane`. */
