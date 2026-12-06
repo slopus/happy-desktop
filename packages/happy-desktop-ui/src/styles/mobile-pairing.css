@@ -203,11 +203,21 @@
     gap: 8px;
 }
 
-/* The answer given, kept in place: drawn as chosen, not as unavailable. */
-.happy-mobile-direct-pairing__chosen.happy-button:disabled {
-    background-color: var(--button-primary-background);
-    opacity: 1;
+/* The two answers share one face and one width, whatever their labels. */
+.happy-mobile-direct-pairing__answer.happy-button {
+    min-width: 148px;
+}
+
+/* Once answered both fade a little; the one given keeps only an outline, so
+   it reads as chosen without looking like it can still be pressed. */
+.happy-mobile-direct-pairing__answer.happy-button[data-answered]:disabled {
+    opacity: 0.55;
     cursor: default;
+}
+
+.happy-mobile-direct-pairing__answer.happy-button[data-chosen] {
+    border-color: var(--text);
+    background-color: transparent;
 }
 
 .happy-mobile-direct-pairing__verify[data-density="compact"]

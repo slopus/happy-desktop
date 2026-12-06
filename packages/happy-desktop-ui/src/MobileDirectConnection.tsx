@@ -413,9 +413,7 @@ function EmojiVerification(
                 </h3>
             )}
             {pairing.device ? <DeviceClaim device={pairing.device} /> : null}
-            {pairing.emoji ? (
-                <MobileDirectEmoji emoji={pairing.emoji} size={compact ? 48 : 64} />
-            ) : null}
+            {/* The question comes first, so the emoji read as its answer. */}
             {compact ? (
                 <p className="happy-mobile-direct-pairing__instruction" id={titleId}>
                     Does your phone show the same four emoji, in this order?
@@ -426,6 +424,9 @@ function EmojiVerification(
                     choose Don&apos;t match.
                 </p>
             )}
+            {pairing.emoji ? (
+                <MobileDirectEmoji emoji={pairing.emoji} size={compact ? 48 : 64} />
+            ) : null}
             {props.paired ? (
                 // The progress row's own one line, so the answer under it stays put.
                 <Box
@@ -465,20 +466,29 @@ function EmojiVerification(
             )}
             <PairingActions>
                 {answered ? (
+                    /* Settled, not offered: both fade, and the one given keeps
+                       only an outline, so neither reads as pressable. */
                     <>
                         <Button
+                            className="happy-mobile-direct-pairing__answer"
+                            data-answered=""
+                            disabled
+                            size="medium"
+                            variant="secondary"
+                        >
+                            Don&apos;t match
+                        </Button>
+                        <Button
                             aria-pressed="true"
-                            className="happy-mobile-direct-pairing__chosen"
+                            className="happy-mobile-direct-pairing__answer"
+                            data-answered=""
                             data-chosen=""
                             disabled
                             icon="check"
                             size="medium"
-                            variant="primary"
+                            variant="secondary"
                         >
                             Emoji match
-                        </Button>
-                        <Button disabled size="medium" variant="secondary">
-                            Don&apos;t match
                         </Button>
                     </>
                 ) : pairing.desktopConfirmed ? (
@@ -500,21 +510,10 @@ function EmojiVerification(
                         </Button>
                     </>
                 ) : (
-                    /* The answer to give first, where every default answer in
-                       Happy stands: on the left. */
+                    /* Two equal answers, the affirmative on the right. */
                     <>
                         <Button
-                            data-testid="happy-mobile-direct-confirm"
-                            disabled={props.blocked || busy}
-                            icon="check"
-                            loading={props.confirming}
-                            onClick={props.onConfirm}
-                            size="medium"
-                            variant="primary"
-                        >
-                            Emoji match
-                        </Button>
-                        <Button
+                            className="happy-mobile-direct-pairing__answer"
                             data-testid="happy-mobile-direct-reject"
                             disabled={props.blocked || busy}
                             loading={props.cancelling}
@@ -523,6 +522,17 @@ function EmojiVerification(
                             variant="secondary"
                         >
                             Don&apos;t match
+                        </Button>
+                        <Button
+                            className="happy-mobile-direct-pairing__answer"
+                            data-testid="happy-mobile-direct-confirm"
+                            disabled={props.blocked || busy}
+                            loading={props.confirming}
+                            onClick={props.onConfirm}
+                            size="medium"
+                            variant="secondary"
+                        >
+                            Emoji match
                         </Button>
                     </>
                 )}

@@ -9,6 +9,8 @@ export interface SetupDriftProps {
 interface DriftPlacement {
     readonly name: LottieSceneName;
     readonly style: CSSProperties;
+    /** When its one play starts, in ms: some time after it has faded in. */
+    readonly playDelay: number;
 }
 
 /** A uniform number in [min, max). */
@@ -29,14 +31,16 @@ function driftPlace(scenes: readonly LottieSceneName[]): DriftPlacement[] {
         const slots = onLeft ? left : scenes.length - left;
         const band = 66 / slots;
         const size = Math.round(between(64, 104));
+        const appear = between(0.2, 2.4);
         return {
             name,
+            playDelay: Math.round((appear + between(1, 6)) * 1000),
             style: {
                 "--happy-setup-drift-x": `${between(onLeft ? 5 : 81, onLeft ? 19 : 95).toFixed(1)}%`,
                 "--happy-setup-drift-y": `${(14 + band * slot + between(0.2, 0.8) * band).toFixed(1)}%`,
                 "--happy-setup-drift-dx": `${Math.round(between(-36, 36))}px`,
                 "--happy-setup-drift-dy": `${Math.round(between(-48, 48))}px`,
-                "--happy-setup-drift-delay": `${between(0.2, 2.4).toFixed(2)}s`,
+                "--happy-setup-drift-delay": `${appear.toFixed(2)}s`,
                 "--happy-setup-drift-duration": `${between(16, 28).toFixed(1)}s`,
                 width: size,
                 height: size,
@@ -47,7 +51,8 @@ function driftPlace(scenes: readonly LottieSceneName[]): DriftPlacement[] {
 
 /**
  * Ambient scenes down both sides of a setup page: each one fades in after its
- * own short wait and then wanders slowly back and forth, looping as it goes.
+ * own short wait, plays once a random while later, and wanders slowly back
+ * and forth.
  * Pure decoration behind the page, so it is hidden from assistive technology,
  * never takes a pointer or focus, and holds still under reduced motion.
  *
@@ -64,7 +69,7 @@ export function SetupDrift(props: SetupDriftProps) {
                     style={placement.style}
                 >
                     <LottieScene
-                        loop
+                        delay={placement.playDelay}
                         name={placement.name}
                         replayLabel=""
                         size={Number(placement.style.width)}
