@@ -317,7 +317,7 @@ function Pane(props: {
 }
 
 /** The window as the app assembles it: shell, sidebar, and the task as the main lane. */
-function Window(props: { readonly children: ReactNode }) {
+function Window(props: { readonly children: ReactNode; readonly sidebarCollapsed?: boolean }) {
     return (
         <div style={{ display: "flex", transform: "translateZ(0)", width: "100%", height: "100%" }}>
             <AppShell
@@ -340,6 +340,7 @@ function Window(props: { readonly children: ReactNode }) {
                         sections={SIDEBAR_SECTIONS}
                     />
                 }
+                sidebarCollapsed={props.sidebarCollapsed}
                 sidebarCollapsedLayout="overlay"
                 sidebarCollapsible
                 sidebarDefaultWidth={288}
@@ -583,6 +584,8 @@ interface Screen {
     readonly id: string;
     readonly label: string;
     readonly detail: string;
+    /** The window's sidebar folded away, giving the task the whole width. */
+    readonly sidebarCollapsed?: boolean;
     readonly content: (scope: string) => ReactNode;
 }
 
@@ -616,6 +619,15 @@ const SCREENS: readonly Screen[] = [
         label: "D · Split, a document and the chat",
         detail: 'layout: { kind: "split", size: null }. The document is main, with its menu and close; the chat is the side pane, bare but for its hide control.',
         content: (scope) => <Split main={[PLAN]} scope={scope} side={[CHAT]} />,
+    },
+    {
+        id: "d2-wide-document",
+        label: "D2 · A document in a wide main",
+        detail: "layout: { kind: \"split\", size: { kind: \"fixed\", side: 360 } }, the sidebar folded. Main is wider than the content column, so the document's ⋯, link, and close end on the column's trailing edge, not the pane's; its name stays at the pane's inset.",
+        sidebarCollapsed: true,
+        content: (scope) => (
+            <Split main={[PLAN]} scope={scope} side={[CHAT]} size={{ kind: "fixed", side: 360 }} />
+        ),
     },
     {
         id: "e-side-tabs",
@@ -762,7 +774,9 @@ export function TaskLayoutFlowPage() {
                     screen={`${screen.id}-1440x900`}
                     window={WINDOW}
                 >
-                    <Window>{screen.content(screen.id)}</Window>
+                    <Window sidebarCollapsed={screen.sidebarCollapsed}>
+                        {screen.content(screen.id)}
+                    </Window>
                 </FullScreenSpecimen>
             ))}
         </ComponentPage>
