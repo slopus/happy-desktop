@@ -321,16 +321,17 @@
 }
 
 /*
- * A size the layout comes to by itself, such as a file's changes coming to
+ * A size an open split comes to by itself, such as a file's changes coming to
  * the front of the side pane, is one glide to the new widths. A drag follows
- * the pointer and does not glide.
+ * the pointer and does not glide, and the side pane opening, unfolding, or
+ * arriving is one frame, as folding it is (`TaskLayout` sets the attribute).
  */
-.happy-task-layout:not([data-dragging]) > .happy-task-layout__pane {
+.happy-task-layout[data-glide] > .happy-task-layout__pane {
     transition: flex-basis 180ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .happy-task-layout:not([data-dragging]) > .happy-task-layout__pane {
+    .happy-task-layout[data-glide] > .happy-task-layout__pane {
         transition: none;
     }
 }

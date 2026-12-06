@@ -311,6 +311,17 @@ export function TaskLayout(props: TaskLayoutProps) {
     };
     const size = dragSize ?? local.dividerPreview ?? settled;
     const dragging = dragSize !== undefined || local.dividerPreview !== undefined;
+    // Only a split already open glides to a new size. Opening, unfolding, and
+    // a split arriving go straight to their widths in the commit that shows
+    // the side pane, as folding does: main gliding from the whole row would
+    // first be crushed to its minimum beside a side pane taking the rest.
+    // Kept from the previous render, so the commit that changes the split's
+    // presence carries no transition and a later size change does.
+    const sideOpen = split && !collapsed && !takeover;
+    const sizeKey = sideOpen ? sizeText(settled) : null;
+    const [glide, setGlide] = useState({ key: sizeKey, on: false });
+    if (glide.key !== sizeKey)
+        setGlide({ key: sizeKey, on: glide.key !== null && sizeKey !== null });
     const dragEnd = () => {
         const current = drag.current;
         if (!current) return;
@@ -399,6 +410,7 @@ export function TaskLayout(props: TaskLayoutProps) {
             className={["happy-task-layout", local.className].filter(Boolean).join(" ")}
             data-dragging={dragging ? "" : undefined}
             data-focused-pane={shownFocus}
+            data-glide={glide.on && !dragging ? "" : undefined}
             data-happy-desktop-ui="task-layout"
             data-kind={split ? "split" : local.floating ? "overlay" : "single"}
             data-side-collapsed={collapsed || !split ? "" : undefined}
