@@ -159,6 +159,7 @@
 @import "./styles/mobile-link-codes.css";
 @import "./styles/happy-agent-secret-settings.css";
 @import "./styles/happy-agent-cluster-secret-settings.css";
+@import "./styles/happy-agent-tunnels-settings.css";
 @import "./styles/happy-agent-teams-settings.css";
 @import "./styles/task-pin-group-dialog.css";
 @import "./styles/secret-value-field.css";

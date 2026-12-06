@@ -1480,6 +1480,23 @@ export {
     type HappyAgentComputeSystemName,
 } from "./pages/settings/HappyAgentComputeSettings";
 export {
+    HappyAgentTunnelAddDialog,
+    HappyAgentTunnelRemoveDialog,
+    HappyAgentTunnelRenameDialog,
+    HappyAgentTunnelRouteAddDialog,
+    HappyAgentTunnelRouteRemoveDialog,
+    HappyAgentTunnelsSettings,
+    type HappyAgentTunnelAddDialogProps,
+    type HappyAgentTunnelAddStage,
+    type HappyAgentTunnelConfirmDialogProps,
+    type HappyAgentTunnelRenameDialogProps,
+    type HappyAgentTunnelRouteAddDialogProps,
+    type HappyAgentTunnelRouteDraftView,
+    type HappyAgentTunnelRouteRow,
+    type HappyAgentTunnelRow,
+    type HappyAgentTunnelsSettingsProps,
+} from "./pages/settings/HappyAgentTunnelsSettings";
+export {
     HappyAgentCredentialImport,
     type HappyAgentCredentialImportProps,
     type HappyAgentCredentialImportRow,

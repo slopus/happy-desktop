@@ -167,10 +167,36 @@ export type HappyAgentClusterGitCredentialPublic = Omit<
     readonly operations: readonly ("read" | "write")[];
 };
 
+/**
+ * Where an endpoint's requests go when a tunnel carries them: the tunnel, and
+ * the upstream the tunnel machine sends them to.
+ */
+export interface HappyAgentClusterEndpointVia {
+    readonly tunnel: {
+        readonly tunnelId: string;
+        readonly upstream: {
+            readonly scheme: "http" | "https";
+            readonly host: string;
+            readonly port: number;
+        };
+        readonly hostHeader?: string;
+    };
+}
+
+/**
+ * An endpoint's public data. A tunnel route may add no credential at all
+ * (`none`) and names its tunnel in `via`; `@slopus/happy-agent-client` does
+ * not carry either yet, so they are read here until it does.
+ */
+export type HappyAgentClusterEndpointPublic = Omit<ClusterEndpointPublic, "algorithm"> & {
+    readonly algorithm: ClusterEndpointPublic["algorithm"] | { readonly kind: "none" };
+    readonly via?: HappyAgentClusterEndpointVia;
+};
+
 /** One catalog secret as metadata. Its value is write-only and never enters this shape. */
 export type HappyAgentClusterSecret = HappyAgentClusterSecretFields &
     (
-        | { readonly type: "endpoint"; readonly public: ClusterEndpointPublic }
+        | { readonly type: "endpoint"; readonly public: HappyAgentClusterEndpointPublic }
         | { readonly type: "ssh_key"; readonly public: ClusterSshKeyPublic }
         | { readonly type: "git_credential"; readonly public: HappyAgentClusterGitCredentialPublic }
         | { readonly type: "environment"; readonly public: ClusterEnvironmentPublic }
@@ -620,7 +646,7 @@ export function happyAgentClusterSecretProject(secret: ClusterSecret): HappyAgen
     };
     switch (secret.type) {
         case "endpoint":
-            return { ...fields, type: secret.type, public: secret.public };
+            return { ...fields, type: secret.type, public: endpointPublicProject(secret.public) };
         case "ssh_key":
             return { ...fields, type: secret.type, public: secret.public };
         case "git_credential":
@@ -637,6 +663,45 @@ export function happyAgentClusterSecretProject(secret: ClusterSecret): HappyAgen
         case "environment":
             return { ...fields, type: secret.type, public: secret.public };
     }
+}
+
+function endpointPublicProject(endpoint: ClusterEndpointPublic): HappyAgentClusterEndpointPublic {
+    const wire: object = endpoint;
+    const algorithm = fieldOf(wire, "algorithm");
+    const via = viaRead(fieldOf(wire, "via"));
+    return {
+        targets: endpoint.targets,
+        algorithm:
+            typeof algorithm === "object" &&
+            algorithm !== null &&
+            fieldOf(algorithm, "kind") === "none"
+                ? { kind: "none" }
+                : endpoint.algorithm,
+        ...(via === undefined ? {} : { via }),
+    };
+}
+
+function viaRead(value: unknown): HappyAgentClusterEndpointVia | undefined {
+    if (typeof value !== "object" || value === null) return undefined;
+    const tunnel = fieldOf(value, "tunnel");
+    if (typeof tunnel !== "object" || tunnel === null) return undefined;
+    const tunnelId = fieldOf(tunnel, "tunnelId");
+    const upstream = fieldOf(tunnel, "upstream");
+    if (typeof tunnelId !== "string" || typeof upstream !== "object" || upstream === null)
+        return undefined;
+    const scheme = fieldOf(upstream, "scheme");
+    const host = fieldOf(upstream, "host");
+    const port = fieldOf(upstream, "port");
+    const hostHeader = fieldOf(tunnel, "hostHeader");
+    if ((scheme !== "http" && scheme !== "https") || typeof host !== "string") return undefined;
+    if (typeof port !== "number" || !Number.isInteger(port)) return undefined;
+    return {
+        tunnel: {
+            tunnelId,
+            upstream: { scheme, host, port },
+            ...(typeof hostHeader === "string" ? { hostHeader } : {}),
+        },
+    };
 }
 
 function scopeProject(

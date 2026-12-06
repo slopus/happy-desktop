@@ -39,6 +39,7 @@ export type HappyCloudEventType =
     | "features.updated"
     | "compute.nodes.updated"
     | "compute.approvals.updated"
+    | "tunnels.changed"
     | "plugins.changed"
     | "onboarding.updated"
     | "invite.created"

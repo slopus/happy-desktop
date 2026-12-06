@@ -30,6 +30,7 @@ export const HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES: readonly HappyAgentSettingsC
     { group: "Server", icon: "shield", id: "policies", label: "Policies", tone: "purple" },
     { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
     { group: "Agents", icon: "terminal", id: "compute", label: "Compute", tone: "blue" },
+    { group: "Agents", icon: "link", id: "tunnels", label: "Tunnels", tone: "red" },
     {
         group: "Agents",
         icon: "repository",
