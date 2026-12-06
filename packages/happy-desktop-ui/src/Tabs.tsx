@@ -678,7 +678,8 @@ export function Tabs(props: TabsProps) {
               )
             : undefined;
         const zone = drop?.zone;
-        if (!carried && current.carried) transferZonesArm(targets(tab).map((target) => target.zone));
+        if (!carried && current.carried)
+            transferZonesArm(targets(tab).map((target) => target.zone));
         const carriedOrigin =
             carried && !current.carried && list.current
                 ? fixedBlockMeasure(list.current)
