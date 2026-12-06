@@ -486,6 +486,21 @@ const chatFileRoute = createRoute({
                 replace: true,
                 to: "/chats/$happyAgentId/$groupId/$chatId",
             });
+        // A cloud task shows a file one way: as a shared tab beside its chat.
+        // The address then goes back to the chat rather than naming the file.
+        if (
+            workspace?.taskFileOpen(
+                params.chatId as HappyAgentSessionId,
+                groupId,
+                params.filePath,
+                fileKind,
+            )
+        )
+            throw redirect({
+                params: { chatId: params.chatId, groupId, happyAgentId: params.happyAgentId },
+                replace: true,
+                to: "/chats/$happyAgentId/$groupId/$chatId",
+            });
         workspace?.conversationOpen(params.chatId as HappyAgentSessionId, groupId);
         workspace?.filePreview(groupId, params.filePath, fileKind);
     },

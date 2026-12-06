@@ -86,7 +86,10 @@ export type HappyAgentTaskLayout =
           readonly kind: "split";
           readonly main: HappyAgentTaskLayoutPane;
           readonly side: HappyAgentTaskLayoutPane;
-          /** Null until a person sizes it; see `happyAgentTaskLayoutSizeShown`. */
+          /**
+           * Null until a person sizes it or opens a file beside main; see
+           * `happyAgentTaskLayoutSizeShown` and `happyAgentTaskLayoutTabOpen`.
+           */
           readonly size: HappyAgentTaskLayoutSize | null;
           readonly sideCollapsed: boolean;
       };
@@ -96,24 +99,28 @@ const TABS_MAX = 64;
 const RATIO_PART_MAX = 16;
 const FIXED_SIDE_MIN = 120;
 const FIXED_SIDE_MAX = 4096;
+const FILE_PATH_MAX_BYTES = 4096;
 
-/** What a split is drawn at before anyone has sized it. */
+/**
+ * What a split is drawn at before anyone has sized it, whatever is in front.
+ * A task's layout and a local project's panel share it.
+ */
 export const HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE: HappyAgentTaskLayoutSize = {
     kind: "ratio",
     main: 2,
     side: 1,
 };
-/** What a split with a file's contents or changes in front of its side pane is drawn at. */
-const FILE_SIZE: HappyAgentTaskLayoutSize = { kind: "ratio", main: 1, side: 1 };
 
 /**
- * What a split nobody has sized is drawn at: half the room while a file's
- * contents or changes are in front of the side pane, a third otherwise. A
- * task's layout and a local project's panel follow the same rule.
+ * What a split is given when a person opens a file beside main while nobody
+ * has sized it: half the room. It is stored, so it holds when the file closes
+ * or another tab comes to the front, and a size already set is never touched.
  */
-export function happyAgentTaskLayoutSizeDefault(fileInFront: boolean): HappyAgentTaskLayoutSize {
-    return fileInFront ? FILE_SIZE : HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE;
-}
+export const HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE: HappyAgentTaskLayoutSize = {
+    kind: "ratio",
+    main: 1,
+    side: 1,
+};
 
 /**
  * The layout as the server stated it, with this client's identifiers. The
@@ -124,6 +131,19 @@ export function happyAgentTaskLayoutProject(
     layout: TaskLayout | null | undefined,
 ): HappyAgentTaskLayout | null | undefined {
     return layout as HappyAgentTaskLayout | null | undefined;
+}
+
+/**
+ * Whether `path` names a file the way a file tab may: relative to the agent's
+ * folder, 1-4096 bytes, without an empty, `.` or `..` segment.
+ */
+export function happyAgentTaskLayoutFilePathValid(path: string): boolean {
+    const bytes = new TextEncoder().encode(path).length;
+    return (
+        bytes >= 1 &&
+        bytes <= FILE_PATH_MAX_BYTES &&
+        path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..")
+    );
 }
 
 const tabIdCreate = cuid2Create(Date.now);
@@ -153,17 +173,14 @@ export function happyAgentTaskLayoutShown(
 }
 
 /**
- * What a split is drawn at. A person's size, once they have set one, is used
- * as it is. Until then it follows the side pane's tab in front: a file's
- * contents or changes take half the room, anything else a third. Opening
- * something therefore never writes a size, so a size is only ever a person's.
+ * What a split is drawn at: its stored size, or the default where it has
+ * none. Which tab is in front never changes it, so switching tabs never
+ * resizes the split.
  */
 export function happyAgentTaskLayoutSizeShown(
     layout: Extract<HappyAgentTaskLayout, { kind: "split" }>,
 ): HappyAgentTaskLayoutSize {
-    if (layout.size !== null) return layout.size;
-    const front = layout.side.tabs.find((tab) => tab.id === layout.side.active);
-    return happyAgentTaskLayoutSizeDefault(front?.kind === "file");
+    return layout.size ?? HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE;
 }
 
 /**
@@ -431,8 +448,27 @@ export type HappyAgentTaskLayoutTabOpen = HappyAgentTaskLayoutTab extends infer 
  * the front. What is open already, anywhere in the layout, is brought to the
  * front where it is instead, and a file opened again in another view takes
  * that view. Opening to the side shows the side pane.
+ *
+ * A file that ends up in front of the side pane of a split nobody has sized
+ * gives the split half the room, in the same change, as the server's
+ * `open_task_tab` does. Nothing else opened, and no move, ever sizes it.
  */
 export function happyAgentTaskLayoutTabOpen(
+    stored: HappyAgentTaskLayout | null,
+    ownAgentId: HappyAgentSessionId,
+    opened: HappyAgentTaskLayoutTabOpen,
+    pane: HappyAgentTaskLayoutPaneName,
+): HappyAgentTaskLayout | null {
+    const next = tabOpen(stored, ownAgentId, opened, pane);
+    if (opened.kind !== "file" || pane !== "side" || next?.kind !== "split" || next.size !== null)
+        return next;
+    const front = next.side.tabs.find((tab) => tab.id === next.side.active);
+    return front?.kind === "file" && front.agentId === opened.agentId && front.path === opened.path
+        ? { ...next, size: HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE }
+        : next;
+}
+
+function tabOpen(
     stored: HappyAgentTaskLayout | null,
     ownAgentId: HappyAgentSessionId,
     opened: HappyAgentTaskLayoutTabOpen,
