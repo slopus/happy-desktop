@@ -2,6 +2,8 @@ import { act, render, waitFor } from "@testing-library/react";
 import { RouterProvider } from "@tanstack/react-router";
 import { expect, it, onTestFinished, vi } from "vitest";
 import type {
+    HappyAgentAgentTitlesSnapshot,
+    HappyAgentAgentTitlesStore,
     HappyAgentClockStore,
     HappyAgentConnectionStore,
     HappyAgentHost,
@@ -52,11 +54,20 @@ const OFF_REFUSAL = {
 };
 
 function workspace(): HappyAgentWorkspaceStore {
+    const titles: HappyAgentAgentTitlesSnapshot = new Map();
+    const agentTitles: HappyAgentAgentTitlesStore = {
+        get: () => titles,
+        subscribe: () => () => undefined,
+        request: () => undefined,
+        [Symbol.dispose]: () => undefined,
+    };
     const snapshot = {
         list: {
             bots: [],
             tasks: [],
             taskDirectory: [],
+            tasksArchived: [],
+            archivedSessions: [],
             projects: { type: "ready" as const, value: [] },
         },
         conversation: { type: "unloaded" as const },
@@ -84,6 +95,7 @@ function workspace(): HappyAgentWorkspaceStore {
     } as unknown as HappyAgentPanelStore;
     const known: Record<PropertyKey, unknown> = {
         get: () => snapshot,
+        agentTitles: () => agentTitles,
         deviceBridgeSupport: () => undefined,
         conversationsRetained: HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
         panel,

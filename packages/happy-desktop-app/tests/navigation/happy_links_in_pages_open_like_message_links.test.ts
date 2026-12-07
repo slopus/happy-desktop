@@ -45,6 +45,9 @@ function windowWith() {
         },
         bots: [],
         tasks: [],
+        taskDirectory: [],
+        tasksArchived: [],
+        archivedSessions: [],
     };
     // A page that is not live, already read: its link opens the panel's viewer.
     const titles = new Map([
