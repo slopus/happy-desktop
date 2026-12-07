@@ -5140,7 +5140,10 @@ export function happyAgentWorkspaceStoreCreate(
         }
         taskFileHolds.delete(id);
         const held = fileTabs.find((tab) => tab.id === id);
-        if (!held || disposed) return;
+        // A view let go only because it went out of sight takes it back when
+        // shown again, so an unsaved edit, which the cache never keeps, stays
+        // on the tab for it.
+        if (!held || disposed || held.draft !== undefined) return;
         fileTabCacheStore(held);
         fileTabRelease(id);
         fileTabs = fileTabs.filter((tab) => tab.id !== id);
