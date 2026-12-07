@@ -1,6 +1,10 @@
 import { useContext, useState, type CSSProperties, type ReactNode } from "react";
 import { MarkdownLayoutCacheContext } from "./MessageMarkdown";
-import { conversationMessageCompactLayout } from "./conversationRowHeight";
+import {
+    conversationMessageCompactLayout,
+    conversationMessagePeerBarWidth,
+    type ConversationMessagePeople,
+} from "./conversationRowHeight";
 import { useMessageListRowWidth } from "./messageListRowWidth";
 import type { FileLinkOpenHandler, FileOpenHandler } from "./fileReference";
 import type { LinkOpenHandler, LinkOpenPlacement } from "./MessageMarkdown";
@@ -46,7 +50,15 @@ import { conversationErrorTitle } from "./conversationErrorTitle";
 import { DelegatedAgentActivity } from "./DelegatedAgentActivity";
 import { TurnSummary } from "./TurnSummary";
 import { AgentTraceRow } from "./AgentTraceRow";
-import { DayDivider, Message, SystemNotice, UnreadDivider, type MessageImage } from "./Message";
+import {
+    DayDivider,
+    Message,
+    SystemNotice,
+    UnreadDivider,
+    type MessageImage,
+    type MessagePeer,
+} from "./Message";
+import { personHue } from "./personHue";
 import { ContextMenu } from "./ContextMenu";
 import type { MenuItem } from "./Menu";
 import {
@@ -105,6 +117,11 @@ export type ConversationEntryViewProps = {
     contextNote?: string;
     /** Consecutive entry from the same author: no avatar/author row. */
     grouped?: boolean;
+    /**
+     * The transcript is among people, and this is where a person's message
+     * stands in it: the same value its row was sized from. See `MessagePeer`.
+     */
+    people?: ConversationMessagePeople;
     /**
      * The text the copy under the reader's own message takes: their whole run
      * of messages, given only to the row that closes the run.
@@ -677,7 +694,23 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                       messageExpanded: props.messageExpanded,
                   },
                   textCache,
+                  props.people,
               );
+    const people = author?.kind === "human" ? props.people : undefined;
+    const barWidth =
+        people === undefined || rowWidth === undefined
+            ? undefined
+            : conversationMessagePeerBarWidth(entry, rowWidth, people);
+    const peer: MessagePeer | undefined =
+        people === undefined
+            ? undefined
+            : {
+                  opens: people.opens,
+                  closes: people.closes,
+                  ...(people.named ? { name: personHue(author?.userId ?? author?.id ?? "") } : {}),
+                  ...(people.lane ? { lane: true, face: people.closes } : {}),
+                  ...(barWidth === undefined ? {} : { barWidth }),
+              };
     return (
         <>
             <Message
@@ -754,6 +787,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                       }
                     : {})}
                 own={own}
+                {...(peer ? { peer } : {})}
                 ownActions={
                     own && props.ownRunText !== undefined ? (
                         <CopyButton

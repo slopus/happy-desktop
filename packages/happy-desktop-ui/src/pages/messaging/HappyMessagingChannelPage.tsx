@@ -5,21 +5,15 @@ import {
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
     type HappyMessagingMessageId,
-    type HappyMessagingSettingsView,
 } from "happy-desktop-state";
-import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { ConversationDock } from "../../ConversationDock";
 import { ConversationView } from "../../ConversationView";
 import { EmptyState } from "../../EmptyState";
-import { Icon } from "../../Icon";
 import type { MessageListScrollPosition } from "../../Message";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
-import { PanelHeader } from "../../PanelHeader";
-import { initialsOf } from "../surfaces/surfacePresentation";
-import { happyMessagingMemberCountText } from "./HappyMessagingDialogs";
 import {
     HappyMessagingDraftAttachments,
     HappyMessagingPhotoGallery,
@@ -30,9 +24,6 @@ import {
     messagingConversationEntries,
     messagingConversationReferences,
 } from "./messagingConversation";
-
-/** How many faces the header shows before the rest become a count. */
-const HEADER_FACES = 3;
 
 export interface HappyMessagingChannelPageProps {
     /** The channel as its store holds it, with this window's own changes applied. */
@@ -61,8 +52,6 @@ export interface HappyMessagingChannelPageProps {
     onFailureDismiss: () => void;
     /** Joins a public channel the reader is looking at from outside. */
     onJoin: () => void;
-    /** Opens the channel's settings on one view; a direct message has none. */
-    onSettingsOpen: (view: HappyMessagingSettingsView) => void;
     /**
      * Why nothing can be posted right now, such as the server being
      * unreachable. Writing stays open; sending waits.
@@ -79,14 +68,21 @@ export interface HappyMessagingChannelPageProps {
  * HappyMessagingChannelPage — one channel or direct message among the people
  * on a server, with no agent in it.
  *
- * The header names it — `#name` with its topic, or the people in a direct
- * message — and shows who is in it; the faces open its members, the gear its
- * settings. Messages read as in any conversation: the reader's own on the
- * right, everyone else's on the left under their name and face, consecutive
- * ones from one person run together, and "New messages" where the unread ones
- * began when the reader came in. Scrolling to the top reads the history before
- * it. Any message can be marked unread from; the reader's own can be edited,
- * in the composer, or deleted. `@` in the composer names the people in it.
+ * The page is only the conversation and its composer, as an agent's is: it
+ * draws no header of its own. Its name is the tab's and the sidebar row's, and
+ * its topic, members, and settings are reached from the strip above it
+ * (`HappyMessagingChannelAbout`) and from those two menus.
+ *
+ * Messages read as a messenger's: the reader's own on the right, everyone
+ * else's on the left, a run from one person opening on their name inside the
+ * first bubble and closing beside their face. A direct message with one other
+ * person shows neither. "New messages" stands where the unread ones began when
+ * the reader came in. A short channel rests on the composer and grows upward,
+ * and a message sent lands at the bottom: nobody replies in the room an
+ * agent's answer would take, so none is held. Scrolling to the top reads the
+ * history before it. Any message can be marked unread from; the reader's own
+ * can be edited, in the composer, or deleted. `@` in the composer names the
+ * people in it.
  *
  * It never stands in for the channel with a loader or an error: what is held
  * is shown, a message posted appears at once and is marked as sending until
@@ -127,9 +123,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
         () => messagingConversationReferences(people, viewerId),
         [people, viewerId],
     );
-    const latestSend = sending.at(-1)?.id;
-    const [initialSend] = useState(latestSend);
     const dm = channel?.kind === "dm";
+    /* With one other person there is nobody to tell apart: no names, no faces. */
+    const direct = dm && (channel.dmUserIds?.filter((id) => id !== viewerId).length ?? 0) <= 1;
     const title =
         channel === undefined ? "" : happyMessagingChannelTitle(channel, snapshot.people, viewerId);
     const composer: ComposerSnapshot = {
@@ -187,87 +183,6 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                 ) : null}
             </div>
         );
-    const header = () => {
-        const memberIds = snapshot.members.map((member) => member.userId);
-        // A direct message is named by the others in it, so their faces lead it.
-        const faces = dm ? memberIds.filter((id) => id !== viewerId) : memberIds;
-        const shown = faces.slice(0, HEADER_FACES);
-        const stack =
-            shown.length === 0 ? null : (
-                <span
-                    aria-hidden="true"
-                    className="happy-messaging-header__faces"
-                    data-happy-desktop-ui="messaging-header-faces"
-                >
-                    {shown.map((userId) => {
-                        const person = snapshot.people.get(userId);
-                        return (
-                            <Avatar
-                                className="happy-messaging-header__face"
-                                initials={initialsOf(person?.name ?? "Someone")}
-                                key={userId}
-                                placeholderSeed={userId}
-                                size="xs"
-                                {...(person?.imageUrl ? { imageUrl: person.imageUrl } : {})}
-                            />
-                        );
-                    })}
-                </span>
-            );
-        return (
-            <PanelHeader className="happy-messaging-header">
-                <div className="happy-messaging-header__lead">
-                    {dm ? (
-                        stack
-                    ) : (
-                        <span className="happy-messaging-header__mark">
-                            <Icon
-                                name={channel?.visibility === "private" ? "lock" : "hash"}
-                                size={16}
-                            />
-                        </span>
-                    )}
-                    <h1 className="happy-messaging-header__title">
-                        {dm || channel === undefined ? title : (channel.name ?? "")}
-                    </h1>
-                    {channel !== undefined && channel.topic !== "" ? (
-                        <>
-                            <span aria-hidden="true" className="happy-messaging-header__dot" />
-                            <span className="happy-messaging-header__topic" title={channel.topic}>
-                                {channel.topic}
-                            </span>
-                        </>
-                    ) : null}
-                </div>
-                {!dm && channel !== undefined ? (
-                    <div className="happy-messaging-header__actions">
-                        <Button
-                            aria-label={`${happyMessagingMemberCountText(channel.memberCount)}: see who is in it`}
-                            className="happy-messaging-header__members"
-                            onClick={() => props.onSettingsOpen("members")}
-                            size="small"
-                            title="Members"
-                            variant="ghost"
-                        >
-                            {stack}
-                            <span className="happy-messaging-header__count">
-                                {String(channel.memberCount)}
-                            </span>
-                        </Button>
-                        <Button
-                            aria-label="Channel settings"
-                            icon="settings"
-                            iconOnly
-                            onClick={() => props.onSettingsOpen("about")}
-                            size="small"
-                            title="Channel settings"
-                            variant="ghost"
-                        />
-                    </div>
-                ) : null}
-            </PanelHeader>
-        );
-    };
     const joinable =
         snapshot.status === "ready" && snapshot.membership === null && channel !== undefined;
     const unavailableChannel = snapshot.status === "missing";
@@ -302,13 +217,12 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             }}
             style={props.style}
         >
-            {header()}
             <ConversationView
                 conversationId={`messaging:${channelId}`}
                 entries={entries}
                 emptyContent={emptyContent}
                 loading={snapshot.status === "loading" && entries.length === 0}
-                liftSendId={latestSend !== initialSend ? latestSend : undefined}
+                people={direct ? "direct" : "group"}
                 viewerId={viewerId}
                 references={references}
                 scrollPosition={props.initialScrollPosition}

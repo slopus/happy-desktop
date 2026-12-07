@@ -1110,6 +1110,10 @@ export {
     type HappyMessagingChannelPageProps,
 } from "./pages/messaging/HappyMessagingChannelPage";
 export {
+    HappyMessagingChannelAbout,
+    type HappyMessagingChannelAboutProps,
+} from "./pages/messaging/HappyMessagingChannelAbout";
+export {
     HappyMessagingChannelCreateDialog,
     type HappyMessagingChannelCreateDialogProps,
     HappyMessagingDmCreateDialog,

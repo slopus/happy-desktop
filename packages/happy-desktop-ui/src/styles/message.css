@@ -581,6 +581,139 @@
     color: var(--text);
 }
 
+/* ---- Among people ------------------------------------------------------ */
+/*
+ * A channel or direct message draws people's messages as a messenger draws a
+ * group. A row pads 2px toward a neighbour of its own run and 8px at the
+ * run's edge, so a run's bubbles sit 4px apart and two runs 16px. Someone
+ * else's run opens on their name, inside the first bubble, and closes beside
+ * their face; the bubbles between keep the same edge with neither. Every
+ * value here is mirrored by `PEOPLE_*` in `conversationRowHeight.ts`.
+ */
+.happy-message[data-peer]:not([data-agent]) {
+    padding-top: 2px;
+    padding-bottom: 2px;
+}
+
+.happy-message[data-peer][data-peer-opens]:not([data-agent]) {
+    padding-top: 8px;
+}
+
+.happy-message[data-peer][data-peer-closes]:not([data-agent]) {
+    padding-bottom: 8px;
+}
+
+/* The face lane: a 28px face on the composer's own leading edge, then 8px. */
+.happy-message[data-peer][data-peer-lane]:not([data-agent]):not([data-own]) {
+    padding-left: 48px;
+}
+
+/* The face stands in the lane with its bottom on the bottom of the bubble
+   that closes the run, which is the row's content edge. */
+.happy-message[data-peer]:not([data-agent]):not([data-own]) .happy-message__gutter {
+    top: auto;
+    bottom: 8px;
+    left: 12px;
+    width: 28px;
+    height: 28px;
+}
+
+.happy-message__peer-face {
+    display: flex;
+    flex: none;
+    width: 28px;
+    height: 28px;
+}
+
+/* The name is the bubble's first line: an 18px label and 2px before the text.
+   A long one ends in an ellipsis at the bubble's cap rather than wrapping. */
+.happy-message__peer-name {
+    display: block;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-message__body > .happy-message__peer-name + * {
+    margin-top: 2px;
+}
+
+/* A folded body spaces its children with an 8px gap; the name keeps its 2px. */
+.happy-message__body[data-body-fold] > .happy-message__peer-name {
+    margin-bottom: -6px;
+}
+
+.happy-message__peer-name[data-tone="blue"] {
+    color: var(--happy-tile-blue);
+}
+
+.happy-message__peer-name[data-tone="green"] {
+    color: var(--happy-tile-green);
+}
+
+.happy-message__peer-name[data-tone="orange"] {
+    color: var(--happy-tile-orange);
+}
+
+.happy-message__peer-name[data-tone="indigo"] {
+    color: var(--happy-tile-indigo);
+}
+
+.happy-message__peer-name[data-tone="purple"] {
+    color: var(--happy-tile-purple);
+}
+
+.happy-message__peer-name[data-tone="red"] {
+    color: var(--happy-tile-red);
+}
+
+.happy-message__peer-name[data-tone="teal"] {
+    color: var(--happy-tile-teal);
+}
+
+/* A message with no text has no bubble to open on the name, so the name takes
+   a 28px bar in the bubble's fill over what the message shows. Over a picture
+   or a recording the bar is as wide as it and joins its top edge, which reads
+   as one bubble; over a file it is as wide as the name and keeps the 4px that
+   separates a message's blocks. */
+.happy-message__peer-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    height: 28px;
+    padding: 0 10px;
+    background: var(--surface-pressed);
+    border-radius: var(--happy-radius-md);
+}
+
+.happy-message__peer-bar[data-joined] {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+.happy-message:not([data-has-body]) .happy-message__peer-bar[data-joined] + .happy-message__media,
+.happy-message:not([data-has-body])
+    .happy-message__peer-bar[data-joined]
+    + .happy-message__attachments {
+    margin-top: 0;
+}
+
+.happy-message__peer-bar[data-joined]
+    + .happy-message__media
+    .happy-media-flow__row:first-child
+    .happy-message__media-item,
+.happy-message__peer-bar[data-joined]
+    + .happy-message__attachments
+    > .happy-conversation-video:first-child {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
 /* Every ink stays legible on the accent fill of an own bubble. Inline code
    carries no fill (matching the body), so it just inherits the on-accent text;
    the segment pills keep a tint so they stay visible. */

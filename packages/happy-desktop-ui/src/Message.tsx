@@ -32,6 +32,7 @@ import {
     mediaJustifiedPlan,
 } from "./mediaLayout";
 import { MediaFlow } from "./MediaFlow";
+import type { PersonHue } from "./personHue";
 import {
     MESSAGE_PLAIN_FOLD_LABELS,
     messagePlainTextNormalize,
@@ -150,6 +151,33 @@ export function MessageMediaItem(props: {
     );
 }
 export type MessageDeliveryState = "failed" | "pending_steering" | "sending" | "sent";
+/**
+ * How a person's message stands among other people's, as a messenger draws a
+ * group. The row pads toward its run: close to a neighbour of the same
+ * author, further from anyone else's.
+ */
+export type MessagePeer = {
+    /** The first message of its author's run. */
+    readonly opens: boolean;
+    /** The last message of its author's run. */
+    readonly closes: boolean;
+    /**
+     * Opens the bubble on the author's name, in this colour, instead of a
+     * line above it. A message with no text carries it in a bar of its own
+     * over its pictures.
+     */
+    readonly name?: PersonHue;
+    /** Stands the author's face beside the bubble, level with its bottom. */
+    readonly face?: boolean;
+    /** Keeps the lane the face stands in clear, so a run's bubbles share one edge. */
+    readonly lane?: boolean;
+    /**
+     * The painted width of the picture or recording the name bar sits on,
+     * when the message has no text and opens on one: the bar takes that width
+     * and joins it. Absent, the bar is as wide as the name.
+     */
+    readonly barWidth?: number;
+};
 export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     /** Author is an agent → accent AGENT badge next to the name. */
     agent?: boolean;
@@ -273,6 +301,13 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
      * render as a left neutral bubble; agents render on the surface unbubbled.
      */
     own?: boolean;
+    /**
+     * The message is one of several people's in a channel or direct message.
+     * Someone else's then reads as a messenger bubble: no author line above
+     * it, its time after its last word, and its name and face where `peer`
+     * says. Agents never take it.
+     */
+    peer?: MessagePeer;
     reactions?: MessageReaction[];
     style?: CSSProperties;
     /**
@@ -414,6 +449,7 @@ export function Message(props: MessageProps) {
         "onReactionSelect",
         "own",
         "ownActions",
+        "peer",
         "reactions",
         "style",
         "time",
@@ -428,10 +464,23 @@ export function Message(props: MessageProps) {
     const plainBody = () => local.bodyFormat === "plain";
     const hasAttachments = () => hasRenderableChild(attachments);
     const grouped = () => local.grouped || local.compact;
-    const showIncomingIdentity = () => !local.own && !grouped();
+    /* Someone else's message among people: its identity is inside and beside
+       its bubble, never on a line above it. */
+    const peerIncoming = local.peer !== undefined && !local.own && !local.agent;
+    const showIncomingIdentity = () => !local.own && !grouped() && !peerIncoming;
     /* The leading incoming message owns the author line. Grouped follow-ups keep
        their hover metadata inline after the body instead of repeating identity. */
-    const showIncomingMeta = () => !local.own && !grouped();
+    const showIncomingMeta = () => !local.own && !grouped() && !peerIncoming;
+    const peerName =
+        peerIncoming && local.peer?.name !== undefined ? (
+            <span
+                className="happy-message__peer-name"
+                data-happy-desktop-ui="message-peer-name"
+                data-tone={local.peer.name}
+            >
+                {local.author}
+            </span>
+        ) : null;
     const authorActionLabel = () => `View ${local.author}’s profile`;
     /* The conversation's own agent wears the Happy logo; a bot keeps the picture
        its Happy Agent gives it. */
@@ -591,6 +640,7 @@ export function Message(props: MessageProps) {
                 ref={body}
             >
                 {ownAutomatedLine}
+                {peerName}
                 {typeof local.body === "string" && plainBody()
                     ? renderMessagePlainText(local.body, inlineIncomingHoverMeta, local.references)
                     : typeof local.body === "string"
@@ -658,6 +708,7 @@ export function Message(props: MessageProps) {
         ) : (
             <div className="happy-message__body" data-happy-desktop-ui="message-body">
                 {ownAutomatedLine}
+                {peerName}
                 {segments().map((segment, index) => (
                     <span key={`${segment.kind}-${index}`}>{renderSegment(segment)}</span>
                 ))}
@@ -680,7 +731,7 @@ export function Message(props: MessageProps) {
     const shownImages = local.images?.slice(0, MESSAGE_MEDIA_MAX) ?? [];
     const mediaPlan = mediaJustifiedPlan(shownImages, MESSAGE_MEDIA_LIMITS);
     const groupedIncomingLine =
-        !local.own && grouped() && bodyNode !== null ? (
+        !local.own && (grouped() || peerIncoming) && bodyNode !== null ? (
             <div
                 className="happy-message__incoming-line"
                 data-happy-desktop-ui="message-incoming-line"
@@ -739,6 +790,10 @@ export function Message(props: MessageProps) {
                 local.streamingCaret && local.generationStatus === "streaming" ? "" : undefined
             }
             data-grouped={grouped() ? "" : undefined}
+            data-peer={local.peer && !local.agent ? "" : undefined}
+            data-peer-opens={local.peer?.opens && !local.agent ? "" : undefined}
+            data-peer-closes={local.peer?.closes && !local.agent ? "" : undefined}
+            data-peer-lane={peerIncoming && local.peer?.lane ? "" : undefined}
             data-has-body={local.body || local.emptyText !== undefined ? "" : undefined}
             data-happy-desktop-ui="message"
             aria-busy={
@@ -751,7 +806,18 @@ export function Message(props: MessageProps) {
             style={local.style}
         >
             <div className="happy-message__gutter" data-happy-desktop-ui="message-gutter">
-                {showIncomingIdentity() ? renderDanglingAvatar() : null}
+                {peerIncoming ? (
+                    local.peer?.face ? (
+                        <span
+                            className="happy-message__peer-face"
+                            data-happy-desktop-ui="message-peer-face"
+                        >
+                            {renderAvatar("sm")}
+                        </span>
+                    ) : null
+                ) : showIncomingIdentity() ? (
+                    renderDanglingAvatar()
+                ) : null}
             </div>
             <div className="happy-message__content" data-happy-desktop-ui="message-content">
                 {/* Own messages carry no meta row — the accent bubble on the
@@ -796,6 +862,22 @@ export function Message(props: MessageProps) {
                 ) : (
                     (groupedIncomingLine ?? bodyNode)
                 )}
+                {/* With no text there is no bubble to open on the name, so
+                    it takes a bar of its own over what the message shows. */}
+                {peerName !== null && bodyNode === null ? (
+                    <div
+                        className="happy-message__peer-bar"
+                        data-happy-desktop-ui="message-peer-bar"
+                        data-joined={local.peer?.barWidth === undefined ? undefined : ""}
+                        style={
+                            local.peer?.barWidth === undefined
+                                ? undefined
+                                : { width: `${String(local.peer.barWidth)}px` }
+                        }
+                    >
+                        {peerName}
+                    </div>
+                ) : null}
                 {shownImages.length > 0 ? (
                     <MediaFlow
                         align={local.own ? "end" : "start"}

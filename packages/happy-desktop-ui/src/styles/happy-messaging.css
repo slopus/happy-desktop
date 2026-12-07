@@ -81,7 +81,7 @@
 
 .happy-messaging-channel {
     --happy-messaging-column: var(--happy-content-measure);
-    /* Where every message's text starts inside the column. */
+    /* The join line's inset, the composer's own, inside the column. */
     --happy-messaging-column-inset: 20px;
     display: flex;
     flex: 1 1 0%;
@@ -95,102 +95,93 @@
     font-synthesis: none;
 }
 
-/* ---- Header band --------------------------------------------------------
-   The band itself is the shared PanelHeader, so its height, inset, and drag
-   contract are a chat header's. These rules only lay out what it carries, on
-   the edges of the column the messages are read in. */
+/* ---- The strip's trailing lane -------------------------------------------
+   What a channel's tab strip says about it beyond its name: its topic, then
+   the faces and number of the people in it. The page under the strip draws no
+   header. The topic is the reader's own text, so it ends in an ellipsis at a
+   fixed cap and never widens the lane; the faces and the count stay whole. */
 
-.happy-messaging-header {
-    container-type: inline-size;
-    padding-inline: calc(
-        max(0px, (100% - var(--happy-messaging-column)) / 2) + var(--happy-messaging-column-inset)
-    );
+.happy-messaging-about,
+.happy-messaging-about * {
+    box-sizing: border-box;
 }
 
-/* The mark, name, and topic share one lane, which takes the band's free space
-   and pushes the members and settings to its far edge. */
-.happy-messaging-header__lead {
-    display: flex;
-    flex: 1 1 0%;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-.happy-messaging-header__mark {
+.happy-messaging-about {
     display: flex;
     flex: none;
     align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    color: var(--text-secondary);
+    gap: 4px;
+    min-width: 0;
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
 }
 
-.happy-messaging-header__title {
+.happy-messaging-about__topic,
+.happy-messaging-about__members {
+    margin: 0;
+    border: 0;
+    border-radius: var(--happy-hover-radius);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.happy-messaging-about__topic {
     flex: 0 1 auto;
     min-width: 0;
-    margin: 0;
+    max-width: 240px;
+    height: 28px;
+    padding: 0 8px;
     overflow: hidden;
-    color: var(--text);
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 20px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.happy-messaging-header__dot {
-    flex: none;
-    width: 3px;
-    height: 3px;
-    border-radius: var(--happy-radius-pill);
-    background: var(--text-secondary);
-}
-
-/* Secondary to the name, so it gives up its width first. */
-.happy-messaging-header__topic {
-    flex: 0 4 auto;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--text-secondary);
     font-size: 12px;
-    line-height: 16px;
+    line-height: 28px;
+    text-align: start;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.happy-messaging-header__actions {
+.happy-messaging-about__members {
     display: flex;
     flex: none;
     align-items: center;
-    gap: 4px;
-}
-
-.happy-messaging-header__faces {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 4px;
-}
-
-.happy-messaging-header__members {
     gap: 6px;
+    height: 28px;
+    padding: 0 8px 0 4px;
 }
 
-.happy-messaging-header__count {
-    color: var(--text-secondary);
+button.happy-messaging-about__topic,
+button.happy-messaging-about__members {
+    cursor: pointer;
+}
+
+button.happy-messaging-about__topic:hover,
+button.happy-messaging-about__members:hover {
+    background: var(--happy-hover-fill);
+    color: var(--text);
+}
+
+button.happy-messaging-about__topic:focus-visible,
+button.happy-messaging-about__members:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-messaging-about__faces {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+}
+
+.happy-messaging-about__count {
     font-size: 12px;
     font-weight: 500;
     line-height: 16px;
     font-variant-numeric: tabular-nums;
-}
-
-@container (max-width: 479px) {
-    .happy-messaging-header__dot,
-    .happy-messaging-header__topic {
-        display: none;
-    }
 }
 
 /* ---- Composer ------------------------------------------------------------ */

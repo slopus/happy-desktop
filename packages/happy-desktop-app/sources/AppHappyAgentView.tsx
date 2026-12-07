@@ -3,11 +3,13 @@ import {
     happyMessagingStoreNoop,
     type HappyMessagingChannelId,
     type HappyMessagingChannelStore,
+    type HappyMessagingSettingsView,
     type HappyMessagingSnapshot,
     type HappyMessagingStore,
 } from "happy-desktop-state";
 import {
     HappyMessagingDialogs,
+    HappyMessagingPane,
     HappyMessagingView,
     messagingMenuItems,
     messagingMenuSelect,
@@ -4148,6 +4150,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const messagingEntries = [...messaging.channels, ...messaging.dms];
     const messagingEntryOf = (rowId: string) =>
         messagingEntries.find(({ channel }) => messagingRowId(channel.id) === rowId);
+    /* A channel's settings open over the channel itself, so asking for them
+       from another row's menu shows that channel first. Its store keeps the
+       request until the channel has been read. */
+    const messagingSettingsOpen = (
+        id: HappyMessagingChannelId,
+        view: HappyMessagingSettingsView,
+    ) => {
+        active?.session?.messagingChannel?.(id)?.settingsOpen(view);
+        if (active && props.messagingChannelId !== id)
+            props.onMessagingChannelOpen?.(active.id, id);
+    };
     const messagingChannelOpen = (id: HappyMessagingChannelId) => {
         if (active) props.onMessagingChannelOpen?.(active.id, id);
     };
@@ -4757,7 +4770,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }}
             onItemMenuSelect={(item, actionId) => {
                 const entry = messagingEntryOf(item.id);
-                if (entry) return messagingMenuSelect(messagingStore, entry.channel.id, actionId);
+                if (entry)
+                    return messagingMenuSelect(
+                        messagingStore,
+                        entry.channel.id,
+                        actionId,
+                        messagingSettingsOpen,
+                    );
                 const row = happyAgentItemParse(item.id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
@@ -5266,7 +5285,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 ? happyMessagingChannelTitle(entry.channel, messaging.people, messaging.viewerId)
                 : "Messaging";
             return (
-                <CreationTabbedPane label={title}>
+                <HappyMessagingPane
+                    entry={entry}
+                    label={title}
+                    onMenuSelect={(action) =>
+                        messagingMenuSelect(messagingStore, id, action, messagingSettingsOpen)
+                    }
+                    snapshot={messaging}
+                    store={store}
+                >
                     {store ? (
                         <HappyMessagingView
                             key={id}
@@ -5289,7 +5316,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             icon="chat"
                         />
                     )}
-                </CreationTabbedPane>
+                </HappyMessagingPane>
             );
         }
         // The workbench belongs to no machine and needs no connection: it renders the
