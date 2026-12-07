@@ -214,6 +214,23 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
         );
     const peopleOf = (): HappyAgentArtifactPeople =>
         (people ??= inert(happyAgentArtifactPeopleCreate(deps.client, deps.team)));
+    /** One document's live store, made once and kept for the connection. */
+    const documentOf = (artifactId: HappyAgentArtifactId): HappyAgentSurfaceDocumentStore => {
+        let store = documents.get(artifactId);
+        if (store === undefined) {
+            const created = creating.get(artifactId);
+            store = inert(
+                happyAgentSurfaceDocumentStoreCreate({
+                    client: happyAgentArtifactDocumentClient(deps.client),
+                    sync: deps.sync,
+                    surfaceId: artifactId as string as HappyAgentSurfaceId,
+                    ...(created === undefined ? {} : { surfaceCreated: created }),
+                }),
+            );
+            if (!disposed) documents.set(artifactId, store);
+        }
+        return store;
+    };
     /**
      * Makes a document, todo list, or calendar the reader named, under an id
      * minted here, in the conversation `agentId` when one is named. Its picture
@@ -260,10 +277,20 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                       },
                   );
         creating.set(artifactId, created);
+        // A document is given its store while it is being made, so the store
+        // knows it was made here however late its tab opens: it is open for
+        // writing at once, with the caret in its first line. A refusal lets
+        // it go, since nothing will open it.
+        const made = type === "rich_document" ? documentOf(artifactId) : undefined;
         const done = (): void => {
             creating.delete(artifactId);
         };
-        created.then(done, done);
+        created.then(done, () => {
+            done();
+            if (made === undefined || documents.get(artifactId) !== made) return;
+            documents.delete(artifactId);
+            made[Symbol.dispose]();
+        });
         return { artifactId, created };
     }
     return {
@@ -377,22 +404,7 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
             }
             return store;
         },
-        document(artifactId) {
-            let store = documents.get(artifactId);
-            if (store === undefined) {
-                const created = creating.get(artifactId);
-                store = inert(
-                    happyAgentSurfaceDocumentStoreCreate({
-                        client: happyAgentArtifactDocumentClient(deps.client),
-                        sync: deps.sync,
-                        surfaceId: artifactId as string as HappyAgentSurfaceId,
-                        ...(created === undefined ? {} : { surfaceCreated: created }),
-                    }),
-                );
-                if (!disposed) documents.set(artifactId, store);
-            }
-            return store;
-        },
+        document: documentOf,
         calendar(artifactId) {
             let store = calendars.get(artifactId);
             if (store === undefined) {
