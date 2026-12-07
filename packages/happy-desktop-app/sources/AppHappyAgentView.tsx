@@ -8441,8 +8441,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         taskPanes === undefined || taskMainLocalFront
             ? undefined
             : taskPanes.main.tabs.find((tab) => tab.id === taskPanes.main.active);
+    // This viewer's own view is in front of a task's side pane while one is
+    // open there that a shared tab does not stand for. A panel left open on
+    // nothing else, as a reload leaves one whose new tab was not kept, holds
+    // nothing in front.
+    const taskSideLocal =
+        panel.open && !taskPanelViewHidden(panel.activeViewId, workspace.panelFile);
     const taskSideFront =
-        taskPanes?.side === undefined || panel.open
+        taskPanes?.side === undefined || taskSideLocal
             ? undefined
             : taskPanes.side.tabs.find((tab) => tab.id === taskPanes.side!.active);
     // The side pane is shown while the layout shows it, or while this viewer
@@ -8450,7 +8456,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // pane for this viewer only, and nothing is written.
     const taskSideShown =
         taskPanes !== undefined &&
-        ((taskPanes.side !== undefined && !taskPanes.sideCollapsed) || panel.open);
+        ((taskPanes.side !== undefined && !taskPanes.sideCollapsed) || taskSideLocal);
     const taskOwnChatPane =
         taskPanes && taskOwnAgentId ? taskPanesChatPane(taskPanes, taskOwnAgentId) : undefined;
     const taskSideLocalClear = () => {
@@ -9073,7 +9079,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     };
     const panelViewClose = (viewId: string) => {
         if (viewId === "files") props.workspace.panel.filesClose();
-        else if (viewId === "usage") props.workspace.usagePanelClose();
+        // Activity closes only where it is a view of this viewer's own, in a
+        // task's side pane; beside a checkout it is the panel's permanent tab.
+        else if (viewId === "activity") {
+            if (taskPanes !== undefined) props.workspace.activityPanelClose();
+        } else if (viewId === "usage") props.workspace.usagePanelClose();
         else if (viewId === "devices") props.workspace.panel.devicesClose();
         else if (viewId === "preview") props.workspace.panel.previewClose();
         else if (viewId === "change") props.workspace.panel.changeViewClose();
@@ -9093,11 +9103,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             }
             const now = props.workspace.panel.get();
             if (!now.open) return;
-            const drawn = taskPanelViewHidden(now.activeViewId, props.workspace.get().panelFile)
-                ? "activity"
-                : now.activeViewId;
-            if (drawn === "files" || drawn === "artifacts") return;
-            panelViewClose(drawn);
+            if (taskPanelViewHidden(now.activeViewId, props.workspace.get().panelFile)) return;
+            if (now.activeViewId === "artifacts") return;
+            panelViewClose(now.activeViewId);
             return;
         }
         // A task's shared tab in front of the focused pane closes for everyone.
@@ -14663,16 +14671,16 @@ function HappyAgentPanelBody(
     // content is drawn there, and the panel neither lists it nor renders it.
     const panelTools = toolTabsPlaced(props.panel, "panel");
     // A cloud task shows Files and its files as shared tabs, never as views
-    // of this viewer's own; one left open here stands behind Activity. A file
-    // read through a link out of the task's tree is still previewed here.
+    // of this viewer's own; one left open here is not drawn. A file read
+    // through a link out of the task's tree is still previewed here.
     const localHidden = (id: string): boolean =>
         props.shared !== undefined && taskPanelViewHidden(id, props.panelFile);
     // While a task's shared tab is in front, none of this viewer's views is.
-    const activeViewId: HappyAgentPanelSnapshot["activeViewId"] | "shared" =
+    const activeViewId: HappyAgentPanelSnapshot["activeViewId"] | "shared" | "none" =
         props.shared?.front !== undefined
             ? "shared"
             : localHidden(props.panel.activeViewId)
-              ? "activity"
+              ? "none"
               : props.panel.activeViewId;
     const shared = props.shared;
     const sharedHas = (id: string) => shared?.tabs.some((tab) => tab.id === id) === true;
@@ -14694,7 +14702,13 @@ function HappyAgentPanelBody(
         : [];
     const baseTabs: TabItem[] = [
         // Activity is permanent and first: what the chat is doing and has done.
-        { closable: false, icon: "agents" as const, id: "activity", label: "Activity" },
+        // A task's side pane holds it only while it was opened there, as a
+        // view of this viewer's own that closes like the others.
+        ...(props.shared === undefined
+            ? [{ closable: false, icon: "agents" as const, id: "activity", label: "Activity" }]
+            : props.panel.activeViewId === "activity"
+              ? [{ closable: true, icon: "agents" as const, id: "activity", label: "Activity" }]
+              : []),
         ...(props.panel.filesViewOpen && !localHidden("files")
             ? [{ closable: true, icon: "files" as const, id: "files", label: "Files" }]
             : []),
@@ -15172,7 +15186,9 @@ function HappyAgentPanelBody(
                                 title="No file open"
                             />
                         )
-                    ) : activeToolTab || activeViewId === "shared" ? null : ( // Already drawn above: a tool, or a task's shared tab.
+                    ) : activeToolTab ||
+                      activeViewId === "shared" ||
+                      activeViewId === "none" ? null : ( // Already drawn above: a tool, or a task's shared tab; or nothing of this viewer's.
                         <EmptyState
                             description="Select Files, Activity, Usage, a preview, or a live tool tab."
                             icon="files"
