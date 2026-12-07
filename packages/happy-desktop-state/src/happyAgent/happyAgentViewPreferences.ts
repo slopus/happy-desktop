@@ -131,6 +131,17 @@ function panelSizeParse(value: unknown): HappyAgentTaskLayoutSize | undefined {
 }
 
 /**
+ * The panel width a record written before the split kept a task layout size
+ * held, in CSS pixels: the side held at that width, within the layout's
+ * bounds. The next write leaves `panelWidth` out, so it is read only until
+ * then.
+ */
+function legacyPanelWidthParse(value: unknown): HappyAgentTaskLayoutSize | undefined {
+    if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+    return happyAgentTaskLayoutSizeClamp({ kind: "fixed", side: value });
+}
+
+/**
  * One stored record read back as arrangements this version understands.
  *
  * Anything unrecognised is dropped field by field rather than record by record,
@@ -144,7 +155,7 @@ function groupParse(value: unknown): HappyAgentGroupViewPreferences | undefined 
     const raw = value as Record<string, unknown>;
     const fileScope = scopeParse(raw.fileScope);
     const fileLayout = layoutParse(raw.fileLayout);
-    const panelSize = panelSizeParse(raw.panelSize);
+    const panelSize = panelSizeParse(raw.panelSize) ?? legacyPanelWidthParse(raw.panelWidth);
     const fileTreeOpened = pathsParse(raw.fileTreeOpened);
     const fileTreeClosed = pathsParse(raw.fileTreeClosed);
     const group: HappyAgentGroupViewPreferences = {
