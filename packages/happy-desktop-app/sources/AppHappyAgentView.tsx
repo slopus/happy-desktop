@@ -1,4 +1,5 @@
 import {
+    type HappyAgentContextGauge,
     happyMessagingChannelTitle,
     happyMessagingStoreNoop,
     type HappyMessagingChannelId,
@@ -397,6 +398,7 @@ import {
     HappyAgentProjectSettingsDialog,
     HappyAgentBotSettingsDialog,
     HappyAgentSessionControls,
+    type HappyAgentSessionControlsProps,
     type HappyAgentUserInputAnswerMap,
     HappyAgentUsagePanel,
     HappyAgentDevicesPanel,
@@ -8536,6 +8538,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const taskOwnAgentId = layoutTask?.conversation.id as HappyAgentSessionId | undefined;
     // The owner's subtasks, each with the folder it works in.
     const taskSubtasks = happyAgentBotSubtasks(layoutTask ? [layoutTask] : []);
+    const taskSubtaskOf = (agentId: HappyAgentSessionId | undefined) =>
+        taskSubtasks.find((subtask) => subtask.conversation.id === agentId);
     // A cloud task shows its files as shared tabs, so it keeps no file tabs
     // of this viewer's own in main.
     const groupFileTabs =
@@ -8800,11 +8804,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (pane === "side") taskSideLocalClear();
         else taskMainLocalClear();
     };
+    /** Every shared tab, main's first. */
+    const taskTabs = [...(taskPanes?.main.tabs ?? []), ...(taskPanes?.side?.tabs ?? [])];
+    /** A shared tab by its id, in either pane. */
+    const taskTabFind = (tabId: HappyAgentTaskLayoutTabId): HappyAgentTaskLayoutTab | undefined =>
+        taskTabs.find((tab) => tab.id === tabId);
     /** The chat a shared tab shows, if it is a chat's tab. */
     const taskTabChat = (tabId: HappyAgentTaskLayoutTabId): HappyAgentSessionId | undefined => {
-        const tab = [...(taskPanes?.main.tabs ?? []), ...(taskPanes?.side?.tabs ?? [])].find(
-            (candidate) => candidate.id === tabId,
-        );
+        const tab = taskTabFind(tabId);
         return tab?.kind === "chat" ? tab.agentId : undefined;
     };
     /**
@@ -8815,9 +8822,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         const agentId = taskTabChat(tabId);
         return (
             agentId !== undefined &&
-            [...(taskPanes?.main.tabs ?? []), ...(taskPanes?.side?.tabs ?? [])].some(
-                (tab) => !(tab.kind === "chat" && tab.agentId === agentId),
-            )
+            taskTabs.some((tab) => !(tab.kind === "chat" && tab.agentId === agentId))
         );
     };
     /** Floats a chat's tab's chat over main, for everyone. */
@@ -8832,11 +8837,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             stored?.kind === "overlay"
                 ? happyAgentTaskLayoutNormalise({ kind: "single", main: stored.main }, own)
                 : stored,
-        );
-    /** A shared tab by its id, in either pane. */
-    const taskTabFind = (tabId: HappyAgentTaskLayoutTabId): HappyAgentTaskLayoutTab | undefined =>
-        [...(taskPanes?.main.tabs ?? []), ...(taskPanes?.side?.tabs ?? [])].find(
-            (tab) => tab.id === tabId,
         );
     /**
      * What a shared tab's menu offers, in its context menu and behind its
@@ -8996,8 +8996,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         const target = link.target;
         if (target.type === "workspace") return target.workspaceId;
         if (target.agentId === taskOwnAgentId) return layoutTask.workspaceId;
-        return taskSubtasks.find((subtask) => subtask.conversation.id === target.agentId)
-            ?.workspaceId;
+        return taskSubtaskOf(target.agentId)?.workspaceId;
     };
     /**
      * Follows a file link into the task's own tree, its agent's or a
@@ -9017,8 +9016,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             taskPanes === undefined ||
             target.type !== "agent" ||
             !happyAgentTaskLayoutFilePathValid(link.path) ||
-            (target.agentId !== taskOwnAgentId &&
-                !taskSubtasks.some((subtask) => subtask.conversation.id === target.agentId))
+            (target.agentId !== taskOwnAgentId && taskSubtaskOf(target.agentId) === undefined)
         )
             return false;
         taskTabOpen(
@@ -10143,9 +10141,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     const own = sessionTabs(openGroup, props.titleShimmerEnabled, true)[0];
                     if (own) return { ...own, id, closable };
                 }
-                const subtask = taskSubtasks.find(
-                    (candidate) => candidate.conversation.id === tab.agentId,
-                );
+                const subtask = taskSubtaskOf(tab.agentId);
                 return {
                     id,
                     closable,
@@ -10215,7 +10211,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             case "chat":
                 return tab.agentId === taskOwnAgentId
                     ? mainConversationBody
-                    : !taskSubtasks.some((candidate) => candidate.conversation.id === tab.agentId)
+                    : taskSubtaskOf(tab.agentId) === undefined
                       ? framed(taskTabMissing(tab))
                       : framed(
                             <HappyAgentTaskChatView
@@ -10275,9 +10271,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                               })}
                         url={tab.url}
                         workspaceId={
-                            taskSubtasks.find(
-                                (candidate) => candidate.conversation.id === tab.agentId,
-                            )?.workspaceId ??
+                            taskSubtaskOf(tab.agentId)?.workspaceId ??
                             layoutTask?.workspaceId ??
                             (props.groupId as HappyAgentGroupId)
                         }
@@ -10286,9 +10280,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             case "files": {
                 if (tab.agentId === taskOwnAgentId)
                     return <HappyAgentFilesView {...filesView} pane={chrome} />;
-                const subtask = taskSubtasks.find(
-                    (candidate) => candidate.conversation.id === tab.agentId,
-                );
+                const subtask = taskSubtaskOf(tab.agentId);
                 if (subtask === undefined) return framed(taskTabMissing(tab));
                 // Only the open chat's folder is listed here; another agent's
                 // is listed in its own chat.
@@ -10313,9 +10305,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 const groupId =
                     tab.agentId === taskOwnAgentId
                         ? layoutTask?.workspaceId
-                        : taskSubtasks.find(
-                              (candidate) => candidate.conversation.id === tab.agentId,
-                          )?.workspaceId;
+                        : taskSubtaskOf(tab.agentId)?.workspaceId;
                 if (groupId === undefined) return framed(taskTabMissing(tab));
                 // Where Git keeps no change for a file of the task's own
                 // folder, its changes are what the conversation's edits did.
@@ -10377,9 +10367,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // can be let go, leaving main as it is.
     const taskFloatingAgent = taskPanes?.floating;
     const taskFloatingSubtask =
-        taskFloatingAgent === undefined
-            ? undefined
-            : taskSubtasks.find((candidate) => candidate.conversation.id === taskFloatingAgent);
+        taskFloatingAgent === undefined ? undefined : taskSubtaskOf(taskFloatingAgent);
     const taskFloatingOwn = taskFloatingAgent !== undefined && taskFloatingAgent === taskOwnAgentId;
     const taskFloatingName = taskFloatingOwn
         ? (layoutOwnerName ?? "the task")
@@ -10433,60 +10421,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     />
                                 ) : undefined
                             }
-                            composerFooterControl={
-                                <ComposerFooterBar
-                                    leading={
-                                        <HappyAgentSessionControls
-                                            disabled={conversationReadOnly}
-                                            fields={["permission", "tier"]}
-                                            menuPlacement="above"
-                                            variant="ghost"
-                                            menus={conversation.value.menus}
-                                            onEffortChange={(effort?: HappyAgentThinkingLevel) => {
-                                                if (happyAgentOnline())
-                                                    props.workspace.sessionEffortUpdate(effort);
-                                            }}
-                                            onModelChange={(
-                                                selection: HappyAgentModelSelection,
-                                            ) => {
-                                                if (happyAgentOnline())
-                                                    props.workspace.sessionModelUpdate(selection);
-                                            }}
-                                            onPermissionModeChange={(
-                                                mode: HappyAgentPermissionMode,
-                                            ) => {
-                                                if (happyAgentOnline())
-                                                    props.workspace.sessionPermissionModeUpdate(
-                                                        mode,
-                                                    );
-                                            }}
-                                            onServiceTierChange={(tier?: HappyAgentServiceTier) => {
-                                                if (happyAgentOnline())
-                                                    props.workspace.sessionServiceTierUpdate(tier);
-                                            }}
-                                        />
-                                    }
-                                    trailing={
-                                        conversation.value.contextGauge ? (
-                                            <ContextMeter
-                                                approximate={
-                                                    conversation.value.contextGauge.approximate
-                                                }
-                                                compactTokens={
-                                                    conversation.value.contextGauge.compactTokens
-                                                }
-                                                measured={conversation.value.contextGauge.measured}
-                                                totalTokens={
-                                                    conversation.value.contextGauge.totalTokens
-                                                }
-                                                usedTokens={
-                                                    conversation.value.contextGauge.usedTokens
-                                                }
-                                            />
-                                        ) : undefined
-                                    }
-                                />
-                            }
+                            composerFooterControl={sessionFooterBar(
+                                props.workspace,
+                                conversation.value.menus,
+                                conversationReadOnly,
+                                happyAgentOnline,
+                                conversation.value.contextGauge,
+                            )}
                             composerPlaceholder={
                                 conversationReadOnly
                                     ? (conversationReadOnlyReason ?? composerPlaceholder(undefined))
@@ -12230,6 +12171,59 @@ function chiefOfStaffNameProps(bots: readonly HappyAgentBot[]): { chiefOfStaffNa
     return chief ? { chiefOfStaffName: chief.name } : {};
 }
 
+/**
+ * The row under a session's composer: its access mode and speed, then at the
+ * far end how much of the window the session has spent. The reader is about
+ * to type one more message, and this is where they find out whether it still
+ * fits and when to compact. Before the provider's first measurement, the
+ * declared window still appears with an empty-state count so the context
+ * surface is discoverable.
+ */
+function sessionFooterBar(
+    workspace: HappyAgentWorkspaceStore,
+    menus: HappyAgentSessionControlsProps["menus"],
+    disabled: boolean,
+    online: () => boolean,
+    contextGauge: HappyAgentContextGauge | undefined,
+): ReactNode {
+    return (
+        <ComposerFooterBar
+            leading={
+                <HappyAgentSessionControls
+                    disabled={disabled}
+                    fields={["permission", "tier"]}
+                    menuPlacement="above"
+                    variant="ghost"
+                    menus={menus}
+                    onEffortChange={(effort?: HappyAgentThinkingLevel) => {
+                        if (online()) workspace.sessionEffortUpdate(effort);
+                    }}
+                    onModelChange={(selection: HappyAgentModelSelection) => {
+                        if (online()) workspace.sessionModelUpdate(selection);
+                    }}
+                    onPermissionModeChange={(mode: HappyAgentPermissionMode) => {
+                        if (online()) workspace.sessionPermissionModeUpdate(mode);
+                    }}
+                    onServiceTierChange={(tier?: HappyAgentServiceTier) => {
+                        if (online()) workspace.sessionServiceTierUpdate(tier);
+                    }}
+                />
+            }
+            trailing={
+                contextGauge ? (
+                    <ContextMeter
+                        approximate={contextGauge.approximate}
+                        compactTokens={contextGauge.compactTokens}
+                        measured={contextGauge.measured}
+                        totalTokens={contextGauge.totalTokens}
+                        usedTokens={contextGauge.usedTokens}
+                    />
+                ) : undefined
+            }
+        />
+    );
+}
+
 function HappyAgentGroupComposer(props: {
     composer: ComposerSource;
     composerNotice?: readonly string[];
@@ -13426,59 +13420,13 @@ function HappyAgentConversationSurface(props: {
                     composerControls={
                         <>{modelControl ? <ComposerModelControl {...modelControl} /> : null}</>
                     }
-                    composerFooterControl={
-                        <ComposerFooterBar
-                            leading={
-                                <>
-                                    <HappyAgentSessionControls
-                                        disabled={!configurable}
-                                        fields={["permission", "tier"]}
-                                        menuPlacement="above"
-                                        variant="ghost"
-                                        menus={conversation.menus}
-                                        onEffortChange={(effort?: HappyAgentThinkingLevel) => {
-                                            if (props.happyAgentOnline())
-                                                workspace.sessionEffortUpdate(effort);
-                                        }}
-                                        onModelChange={(selection: HappyAgentModelSelection) => {
-                                            if (props.happyAgentOnline())
-                                                workspace.sessionModelUpdate(selection);
-                                        }}
-                                        onPermissionModeChange={(
-                                            mode: HappyAgentPermissionMode,
-                                        ) => {
-                                            if (props.happyAgentOnline())
-                                                workspace.sessionPermissionModeUpdate(mode);
-                                        }}
-                                        onServiceTierChange={(tier?: HappyAgentServiceTier) => {
-                                            if (props.happyAgentOnline())
-                                                workspace.sessionServiceTierUpdate(tier);
-                                        }}
-                                    />
-                                </>
-                            }
-                            /* How much of the window this session has spent, at the far
-                               end of the same row as the access mode and the speed: the
-                               reader is about to type one more message, and this is
-                               where they find out whether it still fits and when to
-                               compact. Before the provider's first measurement, the
-                               declared window still appears with an empty-state count
-                               so the context surface is discoverable. */
-                            trailing={
-                                <>
-                                    {conversation.contextGauge ? (
-                                        <ContextMeter
-                                            approximate={conversation.contextGauge.approximate}
-                                            compactTokens={conversation.contextGauge.compactTokens}
-                                            measured={conversation.contextGauge.measured}
-                                            totalTokens={conversation.contextGauge.totalTokens}
-                                            usedTokens={conversation.contextGauge.usedTokens}
-                                        />
-                                    ) : null}
-                                </>
-                            }
-                        />
-                    }
+                    composerFooterControl={sessionFooterBar(
+                        workspace,
+                        conversation.menus,
+                        !configurable,
+                        props.happyAgentOnline,
+                        conversation.contextGauge,
+                    )}
                     onAbort={
                         props.canAbort
                             ? () => {
