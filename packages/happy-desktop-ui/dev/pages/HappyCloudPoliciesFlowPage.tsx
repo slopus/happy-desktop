@@ -41,8 +41,6 @@ const secretsPolicy: HappyAgentPolicy = {
             {
                 teams: ["infra"],
                 users: [],
-                exceptTeams: [],
-                exceptUsers: [],
                 actors: "any",
                 actions: ["view", "use"],
                 branches: [],
@@ -51,6 +49,7 @@ const secretsPolicy: HappyAgentPolicy = {
                 tools: [],
                 toolClasses: [],
                 paths: [],
+                not: [],
                 message: null,
             },
         ],
@@ -66,7 +65,7 @@ const secretsPolicy: HappyAgentPolicy = {
 
 const repositoryPolicy: HappyAgentPolicy = {
     id: "p_repos_release",
-    description: "Agents never force-push or delete a ref on a release branch.",
+    description: "Agents never force-push or delete a ref on a release branch, except Infra's.",
     mode: "deny",
     targets: { kind: "repository", all: true },
     body: {
@@ -75,8 +74,6 @@ const repositoryPolicy: HappyAgentPolicy = {
             {
                 teams: [],
                 users: [],
-                exceptTeams: [],
-                exceptUsers: [],
                 actors: "agents",
                 actions: ["force_push", "delete_ref"],
                 branches: ["release/*", "main"],
@@ -85,6 +82,19 @@ const repositoryPolicy: HappyAgentPolicy = {
                 tools: [],
                 toolClasses: [],
                 paths: [],
+                not: [
+                    {
+                        teams: ["infra"],
+                        users: [],
+                        actors: "any",
+                        branches: [],
+                        repos: [],
+                        plugins: [],
+                        tools: [],
+                        toolClasses: [],
+                        paths: [],
+                    },
+                ],
                 message: "Release branches are protected. Ask a person to push it.",
             },
         ],

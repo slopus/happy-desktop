@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type {
     HappyAgentPolicy,
+    HappyAgentPolicyClause,
     HappyAgentPolicyKind,
     HappyAgentPolicyObject,
-    HappyAgentPolicyRule,
     HappyAgentPolicySchema,
 } from "happy-desktop-state";
 import { Banner } from "../../Banner";
@@ -20,6 +20,7 @@ import { Switch } from "../../Switch";
 import { TextField } from "../../TextField";
 import { HappyAgentPolicyTags } from "./HappyAgentPolicyNotices";
 import {
+    happyAgentPolicyClauseEmpty,
     happyAgentPolicyDraftRefusal,
     happyAgentPolicyPatterns,
     happyAgentPolicyRuleEmpty,
@@ -73,33 +74,31 @@ function toggled(values: readonly string[], value: string): readonly string[] {
     return values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value];
 }
 
-/** One rule of a rules policy, as the structured editor shows it. */
-function RuleEditor(props: {
-    readonly rule: HappyAgentPolicyDraftRule;
-    readonly index: number;
-    readonly deny: boolean;
+/** Whom and where a rule, or one of its exceptions, is about: its actors, teams, people and conditions. */
+function ClauseFields(props: {
+    readonly clause: HappyAgentPolicyClause;
     readonly schema?: HappyAgentPolicySchema;
     readonly disabled: boolean;
-    onChange: (rule: HappyAgentPolicyDraftRule) => void;
-    onRemove?: () => void;
+    /** Says the fields are an exception's, in their hints. */
+    readonly exception: boolean;
+    onChange: (part: Partial<HappyAgentPolicyClause>) => void;
 }) {
-    const { rule, schema } = props;
-    const change = (part: Partial<HappyAgentPolicyRule>): void =>
-        props.onChange({ ...rule, ...part });
+    const { clause, schema } = props;
+    const change = props.onChange;
     const conditionValue = (condition: string): readonly string[] => {
         switch (condition) {
             case "repos":
-                return rule.repos;
+                return clause.repos;
             case "branches":
-                return rule.branches;
+                return clause.branches;
             case "plugins":
-                return rule.plugins;
+                return clause.plugins;
             case "tools":
-                return rule.tools;
+                return clause.tools;
             case "toolClasses":
-                return rule.toolClasses;
+                return clause.toolClasses;
             case "paths":
-                return rule.paths;
+                return clause.paths;
             default:
                 return [];
         }
@@ -127,24 +126,11 @@ function RuleEditor(props: {
         }
     };
     return (
-        <Box className="happy-agent-policies__rule" data-happy-desktop-ui="happy-agent-policy-rule">
-            <Box className="happy-agent-policies__rule-head">
-                <span className="happy-agent-policies__heading">
-                    {`Rule ${String(props.index + 1)}`}
-                </span>
-                {props.onRemove ? (
-                    <Button
-                        disabled={props.disabled}
-                        onClick={props.onRemove}
-                        size="small"
-                        variant="ghost"
-                    >
-                        Remove
-                    </Button>
-                ) : null}
-            </Box>
+        <>
             <SegmentedControl
-                aria-label="Who the rule is about"
+                aria-label={
+                    props.exception ? "Who the exception is about" : "Who the rule is about"
+                }
                 disabled={props.disabled}
                 onChange={(value) =>
                     change({
@@ -161,8 +147,87 @@ function RuleEditor(props: {
                     { value: "chief_of_staff", label: "Chief of Staff" },
                 ]}
                 size="small"
-                value={rule.actors}
+                value={clause.actors}
             />
+            {(schema?.teams ?? []).length > 0 ? (
+                <Box className="happy-agent-policies__field">
+                    <span className="happy-agent-policies__label">Teams</span>
+                    <Box className="happy-agent-policies__chips">
+                        {(schema?.teams ?? []).map((team) => (
+                            <Chip
+                                disabled={props.disabled}
+                                key={team}
+                                label={team}
+                                onToggle={() => change({ teams: toggled(clause.teams, team) })}
+                                selected={clause.teams.includes(team)}
+                            />
+                        ))}
+                    </Box>
+                </Box>
+            ) : null}
+            <TextField
+                disabled={props.disabled}
+                fullWidth
+                hint={
+                    props.exception
+                        ? "User IDs, comma separated"
+                        : "User IDs, comma separated; empty means everyone the rule's actors cover"
+                }
+                label="People"
+                onValueChange={(value) => change({ users: happyAgentPolicyPatterns(value) })}
+                value={clause.users.join(", ")}
+            />
+            {(schema?.conditions ?? []).map((condition) => (
+                <TextField
+                    disabled={props.disabled}
+                    fullWidth
+                    hint={CONDITION_TEXT[condition]?.hint ?? "Patterns, comma separated"}
+                    key={condition}
+                    label={CONDITION_TEXT[condition]?.label ?? condition}
+                    onValueChange={(value) =>
+                        conditionChange(condition, happyAgentPolicyPatterns(value))
+                    }
+                    value={conditionValue(condition).join(", ")}
+                />
+            ))}
+        </>
+    );
+}
+
+/** One rule of a rules policy, as the structured editor shows it. */
+function RuleEditor(props: {
+    readonly rule: HappyAgentPolicyDraftRule;
+    readonly index: number;
+    readonly deny: boolean;
+    readonly schema?: HappyAgentPolicySchema;
+    readonly disabled: boolean;
+    onChange: (rule: HappyAgentPolicyDraftRule) => void;
+    onRemove?: () => void;
+}) {
+    const { rule, schema } = props;
+    const change = (part: Partial<HappyAgentPolicyDraftRule>): void =>
+        props.onChange({ ...rule, ...part });
+    const clauseChange = (key: string, part: Partial<HappyAgentPolicyClause>): void =>
+        change({
+            not: rule.not.map((clause) => (clause.key === key ? { ...clause, ...part } : clause)),
+        });
+    return (
+        <Box className="happy-agent-policies__rule" data-happy-desktop-ui="happy-agent-policy-rule">
+            <Box className="happy-agent-policies__rule-head">
+                <span className="happy-agent-policies__heading">
+                    {`Rule ${String(props.index + 1)}`}
+                </span>
+                {props.onRemove ? (
+                    <Button
+                        disabled={props.disabled}
+                        onClick={props.onRemove}
+                        size="small"
+                        variant="ghost"
+                    >
+                        Remove
+                    </Button>
+                ) : null}
+            </Box>
             <Box className="happy-agent-policies__field">
                 <span className="happy-agent-policies__label">Actions</span>
                 <Box className="happy-agent-policies__chips">
@@ -188,69 +253,58 @@ function RuleEditor(props: {
                     ) : null}
                 </Box>
             </Box>
-            {(schema?.teams ?? []).length > 0 ? (
-                <Box className="happy-agent-policies__field">
-                    <span className="happy-agent-policies__label">Teams</span>
-                    <Box className="happy-agent-policies__chips">
-                        {(schema?.teams ?? []).map((team) => (
-                            <Chip
-                                disabled={props.disabled}
-                                key={team}
-                                label={team}
-                                onToggle={() => change({ teams: toggled(rule.teams, team) })}
-                                selected={rule.teams.includes(team)}
-                            />
-                        ))}
-                    </Box>
-                </Box>
-            ) : null}
-            <TextField
+            <ClauseFields
+                clause={rule}
                 disabled={props.disabled}
-                fullWidth
-                hint="User IDs, comma separated; empty means everyone the rule's actors cover"
-                label="People"
-                onValueChange={(value) => change({ users: happyAgentPolicyPatterns(value) })}
-                value={rule.users.join(", ")}
+                exception={false}
+                onChange={change}
+                {...(schema ? { schema } : {})}
             />
-            {(schema?.teams ?? []).length > 0 ? (
-                <Box className="happy-agent-policies__field">
-                    <span className="happy-agent-policies__label">Except teams</span>
-                    <Box className="happy-agent-policies__chips">
-                        {(schema?.teams ?? []).map((team) => (
-                            <Chip
-                                disabled={props.disabled}
-                                key={team}
-                                label={team}
-                                onToggle={() =>
-                                    change({ exceptTeams: toggled(rule.exceptTeams, team) })
-                                }
-                                selected={rule.exceptTeams.includes(team)}
-                            />
-                        ))}
+            {rule.not.map((clause, at) => (
+                <Box
+                    className="happy-agent-policies__clause"
+                    data-happy-desktop-ui="happy-agent-policy-clause"
+                    key={clause.key}
+                >
+                    <Box className="happy-agent-policies__rule-head">
+                        <span className="happy-agent-policies__label">
+                            {rule.not.length === 1
+                                ? "Except when"
+                                : `Except when (${String(at + 1)})`}
+                        </span>
+                        <Button
+                            disabled={props.disabled}
+                            onClick={() =>
+                                change({
+                                    not: rule.not.filter((entry) => entry.key !== clause.key),
+                                })
+                            }
+                            size="small"
+                            variant="ghost"
+                        >
+                            Remove
+                        </Button>
                     </Box>
+                    <ClauseFields
+                        clause={clause}
+                        disabled={props.disabled}
+                        exception
+                        onChange={(part) => clauseChange(clause.key, part)}
+                        {...(schema ? { schema } : {})}
+                    />
                 </Box>
-            ) : null}
-            <TextField
-                disabled={props.disabled}
-                fullWidth
-                hint="User IDs, comma separated; the rule is not for them"
-                label="Except people"
-                onValueChange={(value) => change({ exceptUsers: happyAgentPolicyPatterns(value) })}
-                value={rule.exceptUsers.join(", ")}
-            />
-            {(schema?.conditions ?? []).map((condition) => (
-                <TextField
-                    disabled={props.disabled}
-                    fullWidth
-                    hint={CONDITION_TEXT[condition]?.hint ?? "Patterns, comma separated"}
-                    key={condition}
-                    label={CONDITION_TEXT[condition]?.label ?? condition}
-                    onValueChange={(value) =>
-                        conditionChange(condition, happyAgentPolicyPatterns(value))
-                    }
-                    value={conditionValue(condition).join(", ")}
-                />
             ))}
+            <Box className="happy-agent-policies__actions">
+                <Button
+                    disabled={props.disabled || rule.not.length >= 16}
+                    icon="plus"
+                    onClick={() => change({ not: [...rule.not, happyAgentPolicyClauseEmpty()] })}
+                    size="small"
+                    variant="ghost"
+                >
+                    Add exception
+                </Button>
+            </Box>
             {props.deny ? (
                 <TextField
                     disabled={props.disabled}

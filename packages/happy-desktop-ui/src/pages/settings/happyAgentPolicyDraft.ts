@@ -1,8 +1,10 @@
 import {
     HAPPY_AGENT_POLICY_KINDS,
     type HappyAgentPolicy,
+    happyAgentPolicyRuleJson,
     type HappyAgentPolicyActors,
     type HappyAgentPolicyBody,
+    type HappyAgentPolicyClause,
     type HappyAgentPolicyFormat,
     type HappyAgentPolicyKind,
     type HappyAgentPolicyMode,
@@ -33,37 +35,57 @@ export const HAPPY_AGENT_POLICY_FORMAT_TEXT: Readonly<Record<HappyAgentPolicyFor
     code: "A Python program the server runs on each operation. It decides when the object is used.",
 };
 
+/** One `not` clause inside a draft rule, with the key its row keeps. */
+export type HappyAgentPolicyDraftClause = HappyAgentPolicyClause & { readonly key: string };
+
 /**
  * One rule inside a draft, with the key its row keeps: a rule has no ID of
  * its own, and removing one must not move the fields of the rules under it.
  */
-export type HappyAgentPolicyDraftRule = HappyAgentPolicyRule & { readonly key: string };
+export type HappyAgentPolicyDraftRule = Omit<HappyAgentPolicyRule, "not"> & {
+    readonly key: string;
+    readonly not: readonly HappyAgentPolicyDraftClause[];
+};
 
-let rules = 0;
+let rows = 0;
 
-/** The key one draft rule keeps for as long as the form is open. */
-function ruleKey(): string {
-    rules += 1;
-    return `rule-${String(rules)}`;
+/** The key one draft rule or clause keeps for as long as the form is open. */
+function rowKey(): string {
+    rows += 1;
+    return `row-${String(rows)}`;
 }
 
-/** A rule with no condition on anything: the editor's new row. */
-export function happyAgentPolicyRuleEmpty(): HappyAgentPolicyDraftRule {
+/** A clause naming nothing yet: the editor's new exception. */
+export function happyAgentPolicyClauseEmpty(): HappyAgentPolicyDraftClause {
     return {
-        key: ruleKey(),
+        key: rowKey(),
         teams: [],
         users: [],
-        exceptTeams: [],
-        exceptUsers: [],
         actors: "any",
-        actions: [],
         branches: [],
         repos: [],
         plugins: [],
         tools: [],
         toolClasses: [],
         paths: [],
+    };
+}
+
+/** A rule with no condition on anything: the editor's new row. */
+export function happyAgentPolicyRuleEmpty(): HappyAgentPolicyDraftRule {
+    return {
+        ...happyAgentPolicyClauseEmpty(),
+        actions: [],
+        not: [],
         message: null,
+    };
+}
+
+function draftRuleOf(rule: HappyAgentPolicyRule): HappyAgentPolicyDraftRule {
+    return {
+        ...rule,
+        key: rowKey(),
+        not: rule.not.map((clause) => ({ ...clause, key: rowKey() })),
     };
 }
 
@@ -120,7 +142,7 @@ export function happyAgentPolicyDraftOf(policy: HappyAgentPolicy): HappyAgentPol
         code: policy.body.format === "code" ? policy.body.code : "",
         rules:
             policy.body.format === "rules"
-                ? policy.body.rules.map((rule) => ({ ...rule, key: ruleKey() }))
+                ? policy.body.rules.map(draftRuleOf)
                 : [happyAgentPolicyRuleEmpty()],
         json: null,
     };
@@ -167,25 +189,56 @@ export function happyAgentPolicyDraftRefusal(draft: HappyAgentPolicyDraft): stri
 
 /** The rules document as the raw view shows it. */
 export function happyAgentPolicyRulesJson(rules: readonly HappyAgentPolicyRule[]): string {
-    return `${JSON.stringify({ rules: rules.map(ruleJson) }, null, 2)}\n`;
+    return `${JSON.stringify({ rules: rules.map(happyAgentPolicyRuleJson) }, null, 2)}\n`;
 }
 
-function ruleJson(rule: HappyAgentPolicyRule): Record<string, unknown> {
+const ACTORS: readonly HappyAgentPolicyActors[] = ["any", "people", "agents", "chief_of_staff"];
+
+const CLAUSE_LISTS = [
+    "teams",
+    "users",
+    "branches",
+    "repos",
+    "plugins",
+    "tools",
+    "toolClasses",
+    "paths",
+] as const;
+
+/** A rule's or clause's who-and-where fields from raw JSON, or why they cannot be read. */
+function clauseParse(
+    entry: Record<string, unknown>,
+    at: string,
+): HappyAgentPolicyClause | { readonly error: string } {
+    const lists: Partial<Record<(typeof CLAUSE_LISTS)[number], readonly string[]>> = {};
+    for (const name of CLAUSE_LISTS) {
+        const field = entry[name];
+        if (field === undefined) continue;
+        if (!Array.isArray(field) || field.some((item: unknown) => typeof item !== "string"))
+            return { error: `${at}"${name}" is a list of strings.` };
+        lists[name] = field as readonly string[];
+    }
+    const actors = entry.actors ?? "any";
+    const actor = ACTORS.find((known) => known === actors);
+    if (actor === undefined)
+        return { error: `${at}"actors" is "any", "people", "agents" or "chief_of_staff".` };
     return {
-        ...(rule.teams.length > 0 ? { teams: rule.teams } : {}),
-        ...(rule.users.length > 0 ? { users: rule.users } : {}),
-        ...(rule.exceptTeams.length > 0 ? { exceptTeams: rule.exceptTeams } : {}),
-        ...(rule.exceptUsers.length > 0 ? { exceptUsers: rule.exceptUsers } : {}),
-        ...(rule.actors === "any" ? {} : { actors: rule.actors }),
-        ...(rule.actions.length > 0 ? { actions: rule.actions } : {}),
-        ...(rule.branches.length > 0 ? { branches: rule.branches } : {}),
-        ...(rule.repos.length > 0 ? { repos: rule.repos } : {}),
-        ...(rule.plugins.length > 0 ? { plugins: rule.plugins } : {}),
-        ...(rule.tools.length > 0 ? { tools: rule.tools } : {}),
-        ...(rule.toolClasses.length > 0 ? { toolClasses: rule.toolClasses } : {}),
-        ...(rule.paths.length > 0 ? { paths: rule.paths } : {}),
-        ...(rule.message === null ? {} : { message: rule.message }),
+        teams: lists.teams ?? [],
+        users: lists.users ?? [],
+        actors: actor,
+        branches: lists.branches ?? [],
+        repos: lists.repos ?? [],
+        plugins: lists.plugins ?? [],
+        tools: lists.tools ?? [],
+        toolClasses: lists.toolClasses ?? [],
+        paths: lists.paths ?? [],
     };
+}
+
+function objectOf(value: unknown): Record<string, unknown> | undefined {
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : undefined;
 }
 
 /** The rules a raw document holds, or why it cannot be read. */
@@ -203,59 +256,31 @@ export function happyAgentPolicyRulesParse(
     if (!Array.isArray(rules)) return { error: 'The document needs a "rules" array.' };
     const read: HappyAgentPolicyDraftRule[] = [];
     for (const entry of rules) {
-        if (typeof entry !== "object" || entry === null || Array.isArray(entry))
-            return { error: "Every rule is an object." };
-        const rule = entry as Record<string, unknown>;
-        const texts = (field: unknown, name: string): readonly string[] | string => {
-            if (field === undefined) return [];
-            if (!Array.isArray(field) || field.some((item: unknown) => typeof item !== "string"))
-                return `"${name}" is a list of strings.`;
-            return field as readonly string[];
-        };
-        const lists: Record<string, readonly string[]> = {};
-        for (const name of [
-            "teams",
-            "users",
-            "exceptTeams",
-            "exceptUsers",
-            "actions",
-            "branches",
-            "repos",
-            "plugins",
-            "tools",
-            "toolClasses",
-            "paths",
-        ]) {
-            const value = texts(rule[name], name);
-            if (typeof value === "string") return { error: value };
-            lists[name] = value;
+        const rule = objectOf(entry);
+        if (rule === undefined) return { error: "Every rule is an object." };
+        const who = clauseParse(rule, "");
+        if ("error" in who) return who;
+        const actions = rule.actions ?? [];
+        if (!Array.isArray(actions) || actions.some((item: unknown) => typeof item !== "string"))
+            return { error: '"actions" is a list of strings.' };
+        const not = rule.not ?? [];
+        if (!Array.isArray(not)) return { error: '"not" is a list of clauses.' };
+        const clauses: HappyAgentPolicyDraftClause[] = [];
+        for (const item of not) {
+            const clause = objectOf(item);
+            if (clause === undefined) return { error: 'Every clause of "not" is an object.' };
+            const parsed = clauseParse(clause, '"not": ');
+            if ("error" in parsed) return parsed;
+            clauses.push({ ...parsed, key: rowKey() });
         }
-        const actors = rule.actors;
-        if (
-            actors !== undefined &&
-            actors !== "any" &&
-            actors !== "people" &&
-            actors !== "agents" &&
-            actors !== "chief_of_staff"
-        )
-            return { error: '"actors" is "any", "people", "agents" or "chief_of_staff".' };
         const message = rule.message;
         if (message !== undefined && typeof message !== "string")
             return { error: '"message" is a string.' };
         read.push({
-            key: ruleKey(),
-            teams: lists.teams ?? [],
-            users: lists.users ?? [],
-            exceptTeams: lists.exceptTeams ?? [],
-            exceptUsers: lists.exceptUsers ?? [],
-            actors: (actors as HappyAgentPolicyActors | undefined) ?? "any",
-            actions: lists.actions ?? [],
-            branches: lists.branches ?? [],
-            repos: lists.repos ?? [],
-            plugins: lists.plugins ?? [],
-            tools: lists.tools ?? [],
-            toolClasses: lists.toolClasses ?? [],
-            paths: lists.paths ?? [],
+            ...who,
+            key: rowKey(),
+            actions: actions as readonly string[],
+            not: clauses,
             message: typeof message === "string" ? message : null,
         });
     }

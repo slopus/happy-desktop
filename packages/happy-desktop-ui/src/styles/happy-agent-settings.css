@@ -2751,6 +2751,16 @@ button.happy-agent-members__row:focus-visible {
     justify-content: space-between;
 }
 
+.happy-agent-policies__clause {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--surface-pressed);
+}
+
 .happy-agent-policies__chips {
     display: flex;
     flex-wrap: wrap;
