@@ -312,6 +312,14 @@ export async function createClusterLeaveFixture(options: {
         network: {},
         presence: { states: {} },
     };
+    const chiefStep = {
+        done: true,
+        name: "Chief of Staff",
+        botId: "fixture-chief",
+        agentId: "fixture-chief-agent",
+        canTalk: true,
+    };
+    const providersStep = { done: true, signedIn: [], readyNow: [] };
     const onboarding = {
         completed: true,
         finished: true,
@@ -322,8 +330,11 @@ export async function createClusterLeaveFixture(options: {
         steps: {
             profile: { done: true },
             project: { done: false },
-            providers: { done: true, signedIn: [] },
+            providers: providersStep,
+            chiefOfStaff: chiefStep,
         },
+        member: { completed: true, steps: { profile: { done: true }, providers: providersStep } },
+        server: { completed: true, steps: { providers: providersStep, chiefOfStaff: chiefStep } },
     };
     const cloud = {
         status: "disconnected",
@@ -406,6 +417,27 @@ export async function createClusterLeaveFixture(options: {
         runComplete(run);
         return agent;
     };
+
+    const chief = agentCreate(chiefStep.agentId, chiefStep.name, reader.id);
+    const chiefBot = () => ({
+        id: chiefStep.botId,
+        name: chief.title,
+        username: "chief",
+        isAdmin: true,
+        kind: "personal",
+        revision: 1,
+        systemKey: "chief_of_staff",
+        stories: false,
+        compute: SANDBOX,
+        status: "active",
+        avatar: null,
+        agent: agentView(chief),
+        orderKey: "0",
+        version: NEVER,
+        createdAt: startedAt,
+        updatedAt: startedAt,
+        archivedAt: null,
+    });
 
     for (let index = 0; index < taskCount; index++) {
         const owner = index % 2 === 0 ? alex : mia;
@@ -649,6 +681,31 @@ export async function createClusterLeaveFixture(options: {
                     return json(res, health);
                 case "/v0/config":
                     return json(res, { config });
+                case "/v0/cloud":
+                    return json(res, { cloud });
+                case "/v0/cloud/providers":
+                    return json(res, {
+                        providers: [],
+                        capabilities: {
+                            apiKeys: false,
+                            claudeSetupToken: false,
+                            codexSignIn: false,
+                            claudeSignIn: false,
+                            credentialEndpoints: false,
+                        },
+                    });
+                case "/v0/permissions": {
+                    const role = profileView(userId).role;
+                    return json(res, {
+                        owner: role === "owner",
+                        teams: [],
+                        granted: [],
+                        role,
+                        permissions: [],
+                    });
+                }
+                case "/v0/usage":
+                    return json(res, { providers: [], hour: {}, day: {}, week: {}, month: {} });
                 case "/v0/profile":
                     return json(res, { profile: profileView(userId) });
                 case "/v0/onboarding":
@@ -660,7 +717,9 @@ export async function createClusterLeaveFixture(options: {
                     });
                 }
                 case "/v0/bots":
-                    return json(res, { bots: [] });
+                    return json(res, { bots: [chiefBot()] });
+                case "/v0/bots/fixture-chief":
+                    return json(res, { bot: chiefBot() });
                 case "/v0/surfaces":
                     return json(res, { surfaces: [] });
                 case "/v0/connections":
@@ -690,7 +749,7 @@ export async function createClusterLeaveFixture(options: {
                         happyIntegration,
                         userSettings: [],
                         projects: [],
-                        bots: [],
+                        bots: [chiefBot()],
                         surfaces: [],
                         archivedAgents: [],
                         tasks: [...tasks.values()].map((task) => taskView(task, userId)),
@@ -762,6 +821,15 @@ export async function createClusterLeaveFixture(options: {
             }
         }
 
+        if (method === "POST" && path === "/v0/onboarding/complete") {
+            req.resume();
+            return json(res, {
+                completed: true,
+                firstCompletion: false,
+                landOn: "chief",
+                landingAgentId: chief.id,
+            });
+        }
         const [, , entity, entityId, action, key] = path.split("/");
         if (
             entity === "viewers" &&
