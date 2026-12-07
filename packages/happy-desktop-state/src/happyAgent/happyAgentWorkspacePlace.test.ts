@@ -7,7 +7,6 @@ import {
     happyAgentPlacePeekKeepSteps,
     happyAgentPlacePeekOpenSteps,
     happyAgentPlaceSnapshotOf,
-    happyAgentPlaceStepsApply,
     happyAgentPlaceTraverseSteps,
     type HappyAgentPeekId,
     type HappyAgentPeekTarget,
@@ -16,7 +15,6 @@ import {
     type HappyAgentWorkspaceInner,
 } from "./happyAgentWorkspacePlace.js";
 
-type Inner = HappyAgentWorkspaceInner | undefined;
 const PEEK = "peek-1" as HappyAgentPeekId;
 const PLAN: HappyAgentPeekTarget = { kind: "artifact", artifactId: "plan" as HappyAgentArtifactId };
 const NOTES: HappyAgentPeekTarget = {
@@ -24,15 +22,22 @@ const NOTES: HappyAgentPeekTarget = {
     artifactId: "notes" as HappyAgentArtifactId,
 };
 
-/** Applies steps to a stack of bare inner places, one page entry at its root. */
+/** Applies steps to a stack of bare inner places, as the window's history applies them. */
 function apply(stack: HappyAgentPlaceStack, steps: readonly HappyAgentPlaceStep[]) {
-    const next = happyAgentPlaceStepsApply<Inner>(
-        { entries: stack.inners, index: stack.index },
-        steps,
-        (inner) => inner,
-        (entry) => entry,
-    );
-    return { inners: next.entries, index: next.index };
+    let inners = [...stack.inners];
+    let index = stack.index;
+    for (const step of steps) {
+        if (step.kind === "go") index = step.index;
+        else if (step.kind === "drop") {
+            inners.splice(step.from, step.to - step.from);
+            if (index >= step.to) index -= step.to - step.from;
+            else if (index >= step.from) index = step.from - 1;
+        } else {
+            inners = [...inners.slice(0, index + 1), step.inner];
+            index = inners.length - 1;
+        }
+    }
+    return { inners, index };
 }
 
 const page: HappyAgentPlaceStack = { inners: [undefined], index: 0 };
@@ -42,14 +47,12 @@ const always = () => true;
 const never = () => undefined;
 
 it("opens a peek on the page and walks a link inside it as its next place", () => {
-    expect(happyAgentPlaceSnapshotOf(opened)).toMatchObject({
+    expect(happyAgentPlaceSnapshotOf(opened)).toEqual({
         focus: "peek",
-        peek: { index: 0, count: 1 },
+        peek: { peekId: PEEK, target: PLAN },
     });
-    expect(happyAgentPlaceSnapshotOf(inside)).toMatchObject({
-        focus: "peek",
-        peek: { peekId: PEEK, target: NOTES, index: 1, count: 2 },
-    });
+    expect(inside.inners).toHaveLength(3);
+    expect(happyAgentPlaceSnapshotOf(inside).peek).toEqual({ peekId: PEEK, target: NOTES });
 });
 
 it("closes at once from any place, leaving its places ahead and saying where it was left", () => {

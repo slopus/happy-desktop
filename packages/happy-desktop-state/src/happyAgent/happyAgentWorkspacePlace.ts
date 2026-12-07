@@ -50,13 +50,10 @@ export type HappyAgentWorkspaceInner =
           readonly target: HappyAgentPeekTarget;
       };
 
-/** The peek on screen, and where in its own places it stands. */
+/** The peek on screen: which one, and what its place shows. */
 export interface HappyAgentPeekSnapshot {
     readonly peekId: HappyAgentPeekId;
     readonly target: HappyAgentPeekTarget;
-    /** Its place among its own, from 0. */
-    readonly index: number;
-    readonly count: number;
 }
 
 export interface HappyAgentWorkspacePlaceSnapshot {
@@ -85,7 +82,6 @@ export type HappyAgentWorkspacePlaceOutput =
       }
     | { readonly type: "peekClosed" }
     | { readonly type: "peekKept"; readonly where: HappyAgentPeekKeep }
-    | { readonly type: "sideOpened" }
     | { readonly type: "sideGone" };
 
 /**
@@ -94,8 +90,8 @@ export type HappyAgentWorkspacePlaceOutput =
  *
  * Each action changes this store first, as if it stood alone, then tells its
  * creator. A window's stack listens and answers with `placeApplied`, which is
- * what its entries say; standing alone, as in Blueprint, the store's own
- * answer is the whole of it.
+ * what its entries say; standing alone, the store's own answer is the whole
+ * of it.
  */
 export interface HappyAgentWorkspacePlaceStore {
     get(): HappyAgentWorkspacePlaceSnapshot;
@@ -108,8 +104,6 @@ export interface HappyAgentWorkspacePlaceStore {
     peekClose(): void;
     /** The peek's thing was made main or put in the side pane: its places go. */
     peekKeep(where: HappyAgentPeekKeep): void;
-    /** Something was just opened in the side pane, which takes focus. */
-    sideOpen(): void;
     /** The side pane was folded or emptied: focus there goes back to main. */
     sideGone(): void;
     /**
@@ -128,9 +122,7 @@ function snapshotSame(
     return (
         one.focus === other.focus &&
         one.peek?.peekId === other.peek?.peekId &&
-        one.peek?.target === other.peek?.target &&
-        one.peek?.index === other.peek?.index &&
-        one.peek?.count === other.peek?.count
+        one.peek?.target === other.peek?.target
     );
 }
 
@@ -176,10 +168,8 @@ export function happyAgentWorkspacePlaceStoreOwnedCreate(
             if (pane !== "peek") listener({ type: "focusUpdated", pane });
         },
         peekOpen(target) {
-            const open = snapshot.peek;
-            const peekId = open?.peekId ?? happyAgentPeekIdCreate();
-            const index = open === undefined ? 0 : open.index + 1;
-            set({ focus: "peek", peek: { peekId, target, index, count: index + 1 } });
+            const peekId = snapshot.peek?.peekId ?? happyAgentPeekIdCreate();
+            set({ focus: "peek", peek: { peekId, target } });
             listener({ type: "peekOpened", peekId, target });
         },
         peekClose() {
@@ -190,10 +180,6 @@ export function happyAgentWorkspacePlaceStoreOwnedCreate(
         peekKeep(where) {
             set({ focus: where });
             listener({ type: "peekKept", where });
-        },
-        sideOpen() {
-            set({ ...snapshot, focus: "side" });
-            listener({ type: "sideOpened" });
         },
         sideGone() {
             if (snapshot.focus === "side") set({ ...snapshot, focus: "main" });
@@ -224,7 +210,7 @@ export function happyAgentWorkspacePlaceStoreOwnedCreate(
 /*
  * The rules: what each gesture does to a window's stack. They are pure, over
  * the stack's inner places alone, so the window's history applies them to its
- * entries and Blueprint applies the same steps to a plain array it draws.
+ * entries.
  *
  * A page entry has no inner place. Inner entries sit directly above the page
  * entry they belong to, its "base": at most one `side` entry right on the
@@ -276,16 +262,7 @@ export function happyAgentPlaceSnapshotOf(
     const inner = stack.inners[stack.index];
     if (inner === undefined) return MAIN;
     if (inner.kind === "side") return { focus: "side" };
-    const range = happyAgentPlacePeekRange(stack)!;
-    return {
-        focus: "peek",
-        peek: {
-            peekId: inner.peekId,
-            target: inner.target,
-            index: stack.index - range.from,
-            count: range.to - range.from,
-        },
-    };
+    return { focus: "peek", peek: { peekId: inner.peekId, target: inner.target } };
 }
 
 /**
@@ -371,13 +348,6 @@ export function happyAgentPlacePeekKeepSteps(
     return steps;
 }
 
-/** Something opened in the side pane by hand: focus goes there, as a press would take it. */
-export function happyAgentPlaceSideOpenSteps(
-    stack: HappyAgentPlaceStack,
-): readonly HappyAgentPlaceStep[] {
-    return stack.inners[stack.index] === undefined ? happyAgentPlaceFocusSteps(stack, "side") : [];
-}
-
 /**
  * Back or Forward by `step` entries. Forward onto a closed peek lands on the
  * place it was left at. An inner place that no longer exists is stepped over
@@ -432,28 +402,4 @@ export function happyAgentPlaceLeaveSteps(
         ...(stack.index === base ? [] : [{ kind: "go", index: base } as const]),
         { kind: "drop", from: base + 1, to },
     ];
-}
-
-/** Applies steps to a plain stack, the way the window's history applies them to its entries. */
-export function happyAgentPlaceStepsApply<Entry>(
-    stack: { readonly entries: readonly Entry[]; readonly index: number },
-    steps: readonly HappyAgentPlaceStep[],
-    entryOf: (inner: HappyAgentWorkspaceInner, base: Entry) => Entry,
-    innerOf: (entry: Entry) => HappyAgentWorkspaceInner | undefined,
-): { readonly entries: readonly Entry[]; readonly index: number } {
-    let entries = [...stack.entries];
-    let index = stack.index;
-    for (const step of steps) {
-        if (step.kind === "go") index = step.index;
-        else if (step.kind === "drop") {
-            entries = [...entries.slice(0, step.from), ...entries.slice(step.to)];
-            if (index >= step.to) index -= step.to - step.from;
-            else if (index >= step.from) index = step.from - 1;
-        } else {
-            const base = happyAgentPlaceBase({ inners: entries.map(innerOf), index }, index);
-            entries = [...entries.slice(0, index + 1), entryOf(step.inner, entries[base]!)];
-            index = entries.length - 1;
-        }
-    }
-    return { entries, index };
 }
