@@ -257,21 +257,8 @@ export {
     type KeyboardShortcut,
 } from "./keyboardShortcut";
 export { WindowShortcuts, type WindowShortcutAction } from "./WindowShortcuts";
-export { PeekSheet, PEEK_MAIN_SHORTCUT, type PeekSheetProps } from "./PeekSheet";
-export {
-    PeekLinksContext,
-    usePeekLink,
-    type PeekLink,
-    type PeekLinkBinding,
-    type PeekLinks,
-    type PeekOpenHow,
-} from "./peekLinks";
-export {
-    escapeLayerRef,
-    escapeLayerRegister,
-    type EscapeLayerLevel,
-    type EscapeLayerScope,
-} from "./escapeLayers";
+export { PeekSheet } from "./PeekSheet";
+export { PeekLinksContext, type PeekLink, type PeekLinks } from "./peekLinks";
 export type { HtmlPreviewFailure, HtmlPreviewProps, HtmlPreviewRenderer } from "./htmlPreview";
 export {
     INLINE_PAGE_CONTENT_GAP,
