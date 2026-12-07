@@ -11047,7 +11047,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             else placeStore.peekOpen(target);
         },
     };
-    const peekChrome: PaneHeaderChrome = { layout: "strip" };
+    // A peek names what it shows in one row, as a pane with one tab does; it
+    // has no rows of a pane's own, and closing is the sheet's.
+    const peekChrome: PaneHeaderChrome = { layout: "lone" };
     /** What the peek shows, with the view a pane would show it with. */
     const peekContent = (target: HappyAgentPeekTarget): ReactNode => {
         if (target.kind === "chat")

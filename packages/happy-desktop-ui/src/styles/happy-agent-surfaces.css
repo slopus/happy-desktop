@@ -419,7 +419,10 @@
    widened by what those gutters take beyond its own, so the text stands where
    every other page's content does and the side menu hangs out past it. */
 
-.happy-agent-document-surface {
+/* An artifact viewer showing a document states the same column, for its
+   header to line up with. */
+.happy-agent-document-surface,
+[data-column="collaborative"] {
     --happy-agent-surface-column-inset: 64px;
     --happy-agent-surface-column: calc(
         var(--happy-content-measure) + 2 *
@@ -430,7 +433,8 @@
 /* In a task's pane too narrow for the reading gutters, such as the side of a
    3:1 split, the text takes them: the column keeps the frame's own 24px. */
 @container happy-task-pane (max-width: 479px) {
-    .happy-agent-document-surface {
+    .happy-agent-document-surface,
+    [data-column="collaborative"] {
         --happy-agent-surface-column-inset: 24px;
     }
 }

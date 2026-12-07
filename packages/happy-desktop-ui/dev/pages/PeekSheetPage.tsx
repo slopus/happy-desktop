@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { agentAuthor, happyAgentOwnerAuthor } from "happy-desktop-state";
+import { Avatar } from "../../src/Avatar";
+import { Button } from "../../src/Button";
 import { ConversationView } from "../../src/ConversationView";
 import { EmptyState } from "../../src/EmptyState";
 import { FileEditor } from "../../src/FileEditor";
@@ -15,8 +17,8 @@ import { DOCUMENT_USER, PLAN_MARKDOWN, PRICING_ENTRIES } from "./taskLayoutFixtu
 export const componentNumber = "C-379";
 
 const noop = () => undefined;
-/** A peek draws its thing as a pane with a strip would: its controls in the view's own row. */
-const CHROME: PaneHeaderChrome = { layout: "strip" };
+/** A peek names its thing in one row, as a pane with one tab does. */
+const CHROME: PaneHeaderChrome = { layout: "lone" };
 const SIGN_PS1 = `# Signs the Windows installer before it is uploaded.
 param([string]$Installer)
 
@@ -30,7 +32,17 @@ export type PeekShows = "document" | "file" | "chat";
 function PlanDocument() {
     const window = useDocumentAlone(PLAN_MARKDOWN, DOCUMENT_USER);
     return (
-        <PaneHeader chrome={CHROME} label="Launch plan" title="Launch plan">
+        // A document reads down the content column, as the artifact viewer marks it.
+        <PaneHeader
+            chrome={CHROME}
+            data-column="collaborative"
+            label="Launch plan"
+            mark={<Avatar initials="QA" size="xs" />}
+            title="Launch plan"
+            tools={
+                <Button aria-label="Copy link" icon="link" iconOnly size="small" variant="ghost" />
+            }
+        >
             <HappyAgentDocumentSurfacePage
                 content={{
                     kind: "live",

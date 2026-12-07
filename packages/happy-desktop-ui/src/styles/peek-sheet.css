@@ -47,7 +47,10 @@
     border: 1px solid var(--divider);
     border-radius: var(--happy-radius-shell);
     background: var(--surface);
-    box-shadow: 0 24px 64px var(--shadow-elevated);
+    /* The palette's lift: a contact line under the hairline, then wide faint
+       layers with no visible edge. In the dark, where a shadow barely reads,
+       the hairline and the dimmed pane carry the separation. */
+    box-shadow: var(--command-palette-shadow);
 }
 
 .happy-peek-sheet__sheet:focus {
@@ -67,7 +70,42 @@
 
 .happy-peek-sheet__action {
     border-radius: 50%;
-    box-shadow: 0 4px 12px var(--shadow-subtle);
+    box-shadow: 0 2px 8px var(--shadow-color);
+}
+
+/* A view that names itself in one header row stands it in a band the sheet
+   holds clear above the view, as a pane with one tab does. */
+.happy-peek-sheet__sheet:has(.happy-pane-header[data-layout="lone"]) {
+    --happy-main-inset-top: var(--happy-tabbed-pane-bar-height, 40px);
+    padding-top: var(--happy-main-inset-top);
+}
+
+/* What reads down a column names itself over that column: its mark and name
+   start on the text's leading edge, as its controls end on the column's
+   trailing one. Wide, the text starts where every page's content does, one
+   gutter into the content column, which is centred in the scrollport left of
+   its scrollbar's kept lane; narrow, at the view's own inset. A view with no
+   column, such as a page or a file, keeps the row's own inset. */
+.happy-peek-sheet__sheet [data-column] .happy-pane-header {
+    --happy-pane-header-lead-inset: max(
+        var(--happy-peek-sheet-column-inset),
+        (100% - var(--happy-scrollbar-track) - var(--happy-content-measure)) / 2 +
+            var(--happy-content-gutter)
+    );
+}
+
+.happy-peek-sheet__sheet [data-column="collaborative"] {
+    --happy-peek-sheet-column-inset: var(--happy-agent-surface-column-inset);
+}
+
+.happy-peek-sheet__sheet [data-column="markdown"] {
+    --happy-peek-sheet-column-inset: var(--happy-document-inset-inline);
+}
+
+.happy-peek-sheet__sheet [data-column="gen_ui"] {
+    --happy-peek-sheet-column-inset: calc(
+        var(--happy-content-gutter) + var(--happy-chat-frame-outset)
+    );
 }
 
 /* The peek owns its whole box as a hit surface (app-shell.css, drag regions,

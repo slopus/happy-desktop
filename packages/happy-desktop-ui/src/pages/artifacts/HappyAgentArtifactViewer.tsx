@@ -316,6 +316,15 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
         <div
             className={["happy-agent-artifact-viewer", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="happy-agent-artifact-viewer"
+            // What it shows reads down the content column, and which column:
+            // a header that lines its name up with the text reads it.
+            data-column={
+                viewer.content.type === "markdown" ||
+                viewer.content.type === "collaborative" ||
+                viewer.content.type === "gen_ui"
+                    ? viewer.content.type
+                    : undefined
+            }
             data-pane={props.pane ? "" : undefined}
             data-testid={props["data-testid"]}
             style={props.style}
