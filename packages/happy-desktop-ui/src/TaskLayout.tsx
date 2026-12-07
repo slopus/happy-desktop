@@ -87,8 +87,10 @@ export type TaskLayoutProps = {
     /** The narrowest either pane may be dragged to. */
     paneMinWidth?: number;
     /**
-     * The narrowest main may be beside an open side pane. Narrower than that
-     * and the side pane is laid over main, which keeps its own layout
+     * The narrowest main may be beside an open side pane: no drag, snap, or
+     * held side width puts it under this, and a held side gives way to it as
+     * the window narrows. A layout too narrow for it beside the side pane's
+     * minimum lays the side pane over main, which keeps its own layout
      * underneath and cannot be reached until the side pane is folded away.
      */
     mainReadableWidth?: number;
@@ -140,11 +142,35 @@ function ratioMainWidth(main: number, side: number, total: number): number {
     return Math.round(((total - DIVIDER_WIDTH) * main) / (main + side));
 }
 
-/** The main pane's width under `size`, in a layout `total` wide. */
-function mainWidthOf(size: TaskLayoutSplitSize, total: number): number {
-    return size.kind === "fixed"
-        ? total - DIVIDER_WIDTH - size.side
-        : ratioMainWidth(size.main, size.side, total);
+/**
+ * The narrowest each pane may be in a layout `total` wide: the side its
+ * minimum, and main its own floor where the room allows it beside that.
+ */
+function paneFloors(
+    total: number,
+    paneMinWidth: number,
+    mainMinWidth: number,
+): { readonly main: number; readonly side: number } {
+    const room = total - DIVIDER_WIDTH;
+    const side = Math.min(paneMinWidth, room / 2);
+    return { main: Math.max(side, Math.min(mainMinWidth, room - side)), side };
+}
+
+/**
+ * The main pane's width under `size`, in a layout `total` wide, as drawn:
+ * a size that would leave either pane under its floor stands at the floor.
+ */
+function mainWidthOf(
+    size: TaskLayoutSplitSize,
+    total: number,
+    paneMinWidth: number,
+    mainMinWidth: number,
+): number {
+    const floors = paneFloors(total, paneMinWidth, mainMinWidth);
+    const room = total - DIVIDER_WIDTH;
+    const main =
+        size.kind === "fixed" ? room - size.side : ratioMainWidth(size.main, size.side, total);
+    return Math.min(room - floors.side, Math.max(floors.main, main));
 }
 
 /**
@@ -157,13 +183,14 @@ export function taskLayoutSizeAt(
     mainWidth: number,
     total: number,
     paneMinWidth: number = PANE_MIN_WIDTH,
+    mainMinWidth: number = paneMinWidth,
 ): TaskLayoutSplitSize {
     const room = total - DIVIDER_WIDTH;
-    const min = Math.min(paneMinWidth, room / 2);
-    const main = Math.min(room - min, Math.max(min, mainWidth));
+    const floors = paneFloors(total, paneMinWidth, mainMinWidth);
+    const main = Math.min(room - floors.side, Math.max(floors.main, mainWidth));
     for (const snap of SNAPS) {
         const at = ratioMainWidth(snap.main, snap.side, total);
-        if (at < min || room - at < min) continue;
+        if (at < floors.main || room - at < floors.side) continue;
         if (Math.abs(at - main) <= SNAP_DISTANCE) return { kind: "ratio", ...snap };
     }
     return { kind: "fixed", side: Math.round(room - main) };
@@ -174,20 +201,27 @@ export function taskLayoutSizeAt(
  * beside the 1px divider, rounded to a whole pixel, and the side takes what
  * is left: the divider then always stands on the pixel grid, where two panes
  * sized by `flex-grow` alone would meet between pixels at most window widths.
- * A fixed side keeps its width until the window is too narrow for both panes'
- * minimums, and then gives way before main does.
+ * A fixed side keeps its width until main is down to its floor, and then
+ * gives way as the window narrows, down to its own; a ratio that would put
+ * main under its floor holds main there. Either way it is the browser that
+ * resolves it, so the divider follows the window's edge continuously.
  */
-function paneStyle(size: TaskLayoutSplitSize, pane: "main" | "side", min: number): CSSProperties {
+function paneStyle(
+    size: TaskLayoutSplitSize,
+    pane: "main" | "side",
+    min: number,
+    mainMin: number,
+): CSSProperties {
     if (size.kind === "ratio")
         return pane === "main"
             ? {
                   flex: `0 1 round(calc((100% - ${String(DIVIDER_WIDTH)}px) * ${String(size.main)} / ${String(size.main + size.side)}), 1px)`,
-                  minWidth: min,
+                  minWidth: mainMin,
               }
             : { flex: "1 1 0px", minWidth: min };
     return pane === "side"
         ? { flex: `0 1 ${String(size.side)}px`, minWidth: min }
-        : { flex: "1 1 0px", minWidth: min };
+        : { flex: "1 1 0px", minWidth: mainMin };
 }
 
 /** What the readout on a dragged divider says: the ratio, or the side's held width. */
@@ -251,6 +285,9 @@ export function TaskLayout(props: TaskLayoutProps) {
     const [dragSize, setDragSize] = useState<TaskLayoutSplitSize>();
     const [dragTotal, setDragTotal] = useState<number>();
     const min = local.paneMinWidth ?? PANE_MIN_WIDTH;
+    // Main's floor beside the side pane, which the takeover below starts
+    // under: the two agree, so main is never narrower than it beside one.
+    const mainMin = Math.max(min, local.mainReadableWidth ?? min);
     const split = local.side !== undefined && local.side !== null;
     const collapsed = split && local.sideCollapsed === true;
     const [width, setWidth] = useState(0);
@@ -371,15 +408,15 @@ export function TaskLayout(props: TaskLayoutProps) {
     const keyboardResize = (delta: number | "start" | "end") => {
         const bounds = root.current?.getBoundingClientRect();
         if (!bounds) return;
-        const from = mainWidthOf(settled, bounds.width);
+        const from = mainWidthOf(settled, bounds.width, min, mainMin);
         const to = delta === "start" ? 0 : delta === "end" ? bounds.width : from + delta;
-        sizeSet(taskLayoutSizeAt(to, bounds.width, min));
+        sizeSet(taskLayoutSizeAt(to, bounds.width, min, mainMin));
     };
     const snapAffordable = (snap: (typeof SNAPS)[number]) => {
         if (dragTotal === undefined) return true;
         const at = ratioMainWidth(snap.main, snap.side, dragTotal);
-        const floor = Math.min(min, (dragTotal - DIVIDER_WIDTH) / 2);
-        return at >= floor && dragTotal - DIVIDER_WIDTH - at >= floor;
+        const floors = paneFloors(dragTotal, min, mainMin);
+        return at >= floors.main && dragTotal - DIVIDER_WIDTH - at >= floors.side;
     };
     // A pane's content always stands in one box, the drop zone itself when
     // the pane is one, so what lies in it is found at one depth either way.
@@ -423,7 +460,9 @@ export function TaskLayout(props: TaskLayoutProps) {
     // open side pane it stands that pane's width and the divider in from the
     // layout's trailing edge.
     const sideRoom =
-        sideOpen && width > 0 ? Math.max(0, width - mainWidthOf(size, width)) : undefined;
+        sideOpen && width > 0
+            ? Math.max(0, width - mainWidthOf(size, width, min, mainMin))
+            : undefined;
     const controls =
         local.onSideCollapsedChange || local.onAdd ? (
             <div
@@ -496,7 +535,11 @@ export function TaskLayout(props: TaskLayoutProps) {
                 data-pane="main"
                 data-task-layout-pane="main"
                 inert={takeover}
-                style={split && !collapsed && !takeover ? paneStyle(size, "main", min) : undefined}
+                style={
+                    split && !collapsed && !takeover
+                        ? paneStyle(size, "main", min, mainMin)
+                        : undefined
+                }
             >
                 {content(local.dropTargets?.main, "task-layout-main-content", local.main)}
                 {local.dropTargets?.split ? (
@@ -564,7 +607,12 @@ export function TaskLayout(props: TaskLayoutProps) {
                         // Holding the pointer keeps the resize cursor wherever
                         // it goes, and keeps a page under it from taking it.
                         event.currentTarget.setPointerCapture(event.pointerId);
-                        const at = taskLayoutSizeAt(event.clientX - bounds.left, bounds.width, min);
+                        const at = taskLayoutSizeAt(
+                            event.clientX - bounds.left,
+                            bounds.width,
+                            min,
+                            mainMin,
+                        );
                         drag.current = { total: bounds.width, left: bounds.left, size: at };
                         setDragTotal(bounds.width);
                         setDragSize(at);
@@ -576,6 +624,7 @@ export function TaskLayout(props: TaskLayoutProps) {
                             event.clientX - current.left,
                             current.total,
                             min,
+                            mainMin,
                         );
                         current.size = at;
                         setDragSize(at);
@@ -608,7 +657,9 @@ export function TaskLayout(props: TaskLayoutProps) {
                     data-pane="side"
                     data-task-layout-pane="side"
                     ref={sideNode}
-                    style={collapsed || takeover ? undefined : paneStyle(size, "side", min)}
+                    style={
+                        collapsed || takeover ? undefined : paneStyle(size, "side", min, mainMin)
+                    }
                     tabIndex={-1}
                 >
                     {/* Kept mounted while folded away, out of the row and out
