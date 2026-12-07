@@ -599,7 +599,6 @@ export {
 } from "./WorkspaceLifecycleNotice";
 export { Switch, type SwitchProps, type SwitchSize } from "./Switch";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
-export { ChoiceTiles, type ChoiceTile, type ChoiceTilesProps } from "./ChoiceTiles";
 export {
     ConversationChatCard,
     type ConversationChatCardPlacement,

@@ -62,17 +62,8 @@
     letter-spacing: -0.2px;
 }
 
-/* The tiles sit 8px under the title and 8px over the lede, on top of the
-   header's own 8px gap, so the choice reads as the end of "Create a". */
-.happy-agent-create-task__templates {
-    margin: 8px 0;
-}
-
 .happy-agent-create-task__lede {
     margin: 0;
-    /* Two lines are held for every template, so choosing one never moves
-       what sits under the lede. */
-    min-height: 40px;
     max-width: 440px;
     color: var(--text-secondary);
     font-family: var(--happy-font-ui);

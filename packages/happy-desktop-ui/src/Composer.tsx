@@ -292,12 +292,6 @@ export type ComposerProps = {
     contributions?: ReactNode;
     contextItems?: ContextItem[];
     /**
-     * Words that go ahead of the draft when it is sent, shown as a quote at
-     * the top of the card above the attachments: a template's prompt. It is
-     * not part of the draft and cannot be edited here.
-     */
-    quote?: string;
-    /**
      * Slash commands offered for the current draft, already filtered by the
      * owner. Supplying them (with `onCommandSelect`) renders the command
      * popover and gives the arrow keys, Enter, and Tab to it.
@@ -1440,14 +1434,6 @@ export function Composer(props: ComposerProps) {
             ref={composerEl}
         >
             <div className="happy-composer__surface" data-happy-desktop-ui="composer-surface">
-                {props.quote ? (
-                    <blockquote
-                        className="happy-composer__quote"
-                        data-happy-desktop-ui="composer-quote"
-                    >
-                        {props.quote}
-                    </blockquote>
-                ) : null}
                 {(props.attachmentPreviews?.length ?? 0) > 0 ? (
                     <div
                         className="happy-composer__attachments"
