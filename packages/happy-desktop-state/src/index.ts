@@ -323,6 +323,7 @@ export * from "./happyAgent/happyAgentGlobalSkillsStore.js";
 export * from "./happyAgent/happyAgentSessionListStore.js";
 export * from "./happyAgent/happyAgentSettingsStore.js";
 export * from "./happyAgent/happyAgentModelPreferences.js";
+export * from "./happyAgent/happyAgentModelUsesStore.js";
 export type {
     HappyAgentUserSettingsDocument,
     HappyAgentUserSettingsPersistence,

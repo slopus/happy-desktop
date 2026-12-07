@@ -7,6 +7,8 @@
 }
 
 .happy-composer-model-control {
+    --model-menu-min: 176px;
+    --model-menu-max: 220px;
     position: relative;
     display: flex;
     flex: 0 1 auto;
@@ -110,18 +112,19 @@
     flex-direction: column;
     gap: 4px;
     padding: 6px;
+    width: max-content;
+    min-width: var(--model-menu-min);
+    max-width: var(--model-menu-max);
     background: var(--surface);
     border: 1px solid var(--modal-border);
     border-radius: 14px;
 }
 
-/* The menu is two rows, Model and Effort, above the pill at the composer's
- * trailing edge. They keep the panel's 4px gap, so a hovered row and an open
- * one stay as far apart as two highlights in the lists beside it. */
+/* Quick picks and settings share the menu above the pill's trailing edge.
+ * Each panel grows only as far as its own content needs. */
 .happy-composer-model-control__menu {
     bottom: calc(100% + 8px);
     right: 0;
-    width: 192px;
 }
 
 /* Each row names its setting, its current choice, and opens a list beside the menu. */
@@ -168,22 +171,24 @@
     white-space: nowrap;
 }
 
+/* Model, quieter effort, then the current pick's check read in sequence.
+ * Only the model name yields if the row hits the panel's width cap. */
+.happy-composer-model-control__quick-pick-effort {
+    flex: 0 0 auto;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
 /* The model and effort lists open beside the menu, bottom edges level, placed
  * when they mount. */
 .happy-composer-model-control__list-panel {
     z-index: 31;
     bottom: -1px;
-    width: max-content;
-    min-width: 128px;
 }
 
-/* The model list's inset lives on its content and footer instead of the
- * panel, so an overflowing list sets its scrollbar beside the rows, that
- * inset away. Its least width leaves a header with both usage rings room to
- * name the start of its account. */
+/* The model list's inset lives on the content and
+ * footer so an overflowing list sets its scrollbar beside the rows. */
 .happy-composer-model-control__models {
-    min-width: 216px;
-    max-width: 256px;
     padding: 6px 0;
     /* The measured cap comes from the control itself; this is the fallback for a
      * list rendered before it can be measured. */
@@ -195,10 +200,9 @@
     z-index: 32;
 }
 
-/* Wide enough that a window's line holds its name, its longest reset time, and
- * "100% left" whole; an account name takes whatever its row leaves. */
-.happy-composer-model-control__accounts {
-    width: 288px;
+/* Hover changes the reading, not the account panel's width or position. */
+.happy-composer-model-control__accounts > .happy-composer-model-control__usage {
+    contain: inline-size;
 }
 
 .happy-composer-model-control__list {

@@ -164,6 +164,8 @@ import type {
     HappyAgentClusterSecretsStore,
     HappyAgentAvailabilitySnapshot,
     HappyAgentProviderUsageStore,
+    HappyAgentModelUsesStore,
+    HappyAgentModelUsesDocument,
     HappyAgentCloudUsageStore,
     HappyAgentProvidersStore,
     HappyAgentSessionLocation,
@@ -844,6 +846,8 @@ export interface AppHappyAgentSession {
      * mean nothing.
      */
     readonly providerUsage?: HappyAgentProviderUsageStore;
+    /** Which model configurations this client sends with, for the model picker's quick picks. */
+    readonly modelUses?: HappyAgentModelUsesStore;
     /** The identity this Happy Agent authors work as, as its profile settings edit it. */
     readonly profile?: () => HappyAgentProfileStore | undefined;
     /**
@@ -5363,6 +5367,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     <HappyAgentCreateBotSurface
                         happyAgentOnline={activeHappyAgentOnline}
                         providerUsage={active.session.providerUsage}
+                        modelUses={active.session.modelUses}
                         cloudUsage={active.session.cloudUsage?.()}
                         workspace={active.session.workspace}
                         {...(activeAvailability?.refusal === undefined
@@ -5381,6 +5386,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         purpose={props.bugReportCreateOpen ? "bugReport" : "task"}
                         happyAgentOnline={activeHappyAgentOnline}
                         providerUsage={active.session.providerUsage}
+                        modelUses={active.session.modelUses}
                         cloudUsage={active.session.cloudUsage?.()}
                         workspace={active.session.workspace}
                         {...(activeAvailability?.refusal === undefined
@@ -5579,6 +5585,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             {...(session.providerUsage
                                 ? { providerUsage: session.providerUsage }
                                 : {})}
+                            {...(session.modelUses ? { modelUses: session.modelUses } : {})}
                             cloudUsage={session.cloudUsage?.()}
                             surfaceName={surfaceName}
                             {...(activeAvailability?.refusal === undefined
@@ -5705,6 +5712,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     projects={active.projects}
                     happyAgentOnline={activeHappyAgentOnline}
                     providerUsage={active.session.providerUsage}
+                    modelUses={active.session.modelUses}
                     cloudUsage={active.session.cloudUsage?.()}
                     titleShimmerEnabled={titleShimmerEnabled}
                     viewerId={viewerId}
@@ -7285,6 +7293,8 @@ function HappyAgentSurfaceChat(props: {
     artifacts?: HappyAgentArtifacts;
     clock: HappyAgentClockStore;
     providerUsage?: HappyAgentProviderUsageStore;
+    /** Which model configurations this client sends with, for the model picker's quick picks. */
+    modelUses?: HappyAgentModelUsesStore;
     /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
     cloudUsage?: HappyAgentCloudUsageStore | undefined;
     viewerId: string;
@@ -7331,6 +7341,7 @@ function HappyAgentSurfaceChat(props: {
             {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
             {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
             modelUsageWatch={modelUsageWatch}
+            modelUses={props.modelUses}
             conversation={conversation}
             emptyContent={
                 <EmptyState
@@ -7964,6 +7975,8 @@ interface HappyAgentWorkspaceSurfaceProps {
     onArtifactOpen?: (artifactId: string) => void;
     /** Account usage for the model picker's account submenu; read only while that submenu is open. */
     providerUsage?: HappyAgentProviderUsageStore;
+    /** Which model configurations this client sends with, for the model picker's quick picks. */
+    modelUses?: HappyAgentModelUsesStore;
     /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
     cloudUsage?: HappyAgentCloudUsageStore | undefined;
     /** The conversation a voice call points at in this Happy Agent, marked on its tab. */
@@ -8057,6 +8070,41 @@ function useComposerModelUsageWatch(
         () => (store ? happyAgentComposerModelUsageWatch(store, cloud) : undefined),
         [store, cloud],
     );
+}
+
+const MODEL_USES_NONE = {
+    get: (): HappyAgentModelUsesDocument | undefined => undefined,
+    subscribe: () => () => undefined,
+};
+
+/** The model picker's quick-pick tally, held for as long as the picker's owner is mounted. */
+function useModelUses(
+    store: HappyAgentModelUsesStore | undefined,
+): HappyAgentModelUsesDocument | undefined {
+    const source = store ?? MODEL_USES_NONE;
+    return useSyncExternalStore(source.subscribe, source.get, source.get);
+}
+
+/**
+ * Counts one send with the configuration the composer is on, as the picker
+ * shows it, when the draft has something to send.
+ */
+function modelUseRecord(
+    store: HappyAgentModelUsesStore | undefined,
+    menus: HappyAgentMenusSnapshot | undefined,
+    composer: ComposerSource,
+) {
+    const draft = composer.get();
+    if (!store || !menus || (draft.text.trim() === "" && draft.attachments.length === 0)) return;
+    const effort = menus.currentEffort ?? menus.currentOption?.defaultEffort;
+    const efforts = menus.currentOption?.efforts ?? [];
+    store.modelUseRecord({
+        providerId: menus.currentProviderId,
+        modelId: menus.currentModelId,
+        ...(effort !== undefined && efforts.some((option) => option.level === effort)
+            ? { effort }
+            : {}),
+    });
 }
 
 function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
@@ -9083,6 +9131,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 composer={workspace.groupComposer}
                 composerNotice={workspaceComposerNotice}
                 modelUsageWatch={modelUsageWatch}
+                modelUses={props.modelUses}
                 {...(workspace.groupSessionDraft
                     ? { draftMenus: workspace.groupSessionDraft.menus }
                     : {})}
@@ -9104,6 +9153,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     : { onInvalidMessageReport: props.onInvalidMessageReport })}
                 composerNotice={workspaceComposerNotice}
                 modelUsageWatch={modelUsageWatch}
+                modelUses={props.modelUses}
                 {...(props.artifacts ? { artifacts: props.artifacts } : {})}
                 inlineEngines={{
                     ...(props.artifactPage ? { artifactPage: props.artifactPage } : {}),
@@ -10632,6 +10682,7 @@ function HappyAgentGroupComposer(props: {
     composer: ComposerSource;
     composerNotice?: readonly string[];
     modelUsageWatch?: ComposerModelUsageWatch;
+    modelUses?: HappyAgentModelUsesStore;
     /**
      * How that first conversation will be configured, and the options behind
      * those choices. Absent until the model catalog has been read, which is
@@ -10655,6 +10706,7 @@ function HappyAgentGroupComposer(props: {
     /** The Chief of Staff bot's live name, while this Happy Agent lists one. */
     chiefOfStaffName?: string;
 }) {
+    const modelUses = useModelUses(props.modelUses);
     const workspace = props.workspace;
     const draftMenus = props.draftMenus;
     const modelsNotConfigured =
@@ -10694,6 +10746,7 @@ function HappyAgentGroupComposer(props: {
                             <ComposerModelControl
                                 {...happyAgentComposerModelControlProps(draftMenus, {
                                     usageWatch: props.modelUsageWatch,
+                                    ...(modelUses === undefined ? {} : { uses: modelUses }),
                                     ...(props.chiefOfStaffName === undefined
                                         ? {}
                                         : { chiefOfStaffName: props.chiefOfStaffName }),
@@ -10754,8 +10807,10 @@ function HappyAgentGroupComposer(props: {
                         workspace.composerFocusUpdate(props.composer.get().scopeId, focused)
                     }
                     onComposerSend={() => {
-                        if (!modelsNotConfigured && props.happyAgentOnline())
+                        if (!modelsNotConfigured && props.happyAgentOnline()) {
+                            modelUseRecord(props.modelUses, draftMenus, props.composer);
                             workspace.composerTextSubmit();
+                        }
                     }}
                     onComposerValueChange={(value) =>
                         workspace.composerTextUpdate(props.composer.get().scopeId, value)
@@ -10803,6 +10858,7 @@ function HappyAgentConversationBody(props: {
     /** The handbook pages links in the transcript can name, and where one opens. */
     referenceHandbook?: MessageHandbookPages;
     modelUsageWatch?: ComposerModelUsageWatch;
+    modelUses?: HappyAgentModelUsesStore;
     conversation: HappyAgentWorkspaceSnapshot["conversation"];
     emptyContent?: ReactNode;
     focusOnType: boolean;
@@ -10871,6 +10927,7 @@ function HappyAgentConversationBody(props: {
                 {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
                 {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
                 modelUsageWatch={props.modelUsageWatch}
+                modelUses={props.modelUses}
                 conversation={conversation.value}
                 emptyContent={props.emptyContent}
                 focusOnType={props.focusOnType}
@@ -11512,6 +11569,7 @@ function HappyAgentConversationSurface(props: {
     /** The handbook pages links in the transcript can name, and where one opens. */
     referenceHandbook?: MessageHandbookPages;
     modelUsageWatch?: ComposerModelUsageWatch;
+    modelUses?: HappyAgentModelUsesStore;
     conversation: HappyAgentConversationSnapshot;
     emptyContent?: ReactNode;
     focusOnType: boolean;
@@ -11559,6 +11617,7 @@ function HappyAgentConversationSurface(props: {
     viewerId: string;
     workspace: HappyAgentWorkspaceStore;
 }) {
+    const modelUses = useModelUses(props.modelUses);
     const { conversation, workspace } = props;
     const genUiMachine = useGenUiMachine();
     const previewBindings = useConversationPreviews({
@@ -11645,6 +11704,7 @@ function HappyAgentConversationSurface(props: {
     const modelControl = conversation.menus
         ? happyAgentComposerModelControlProps(conversation.menus, {
               usageWatch: props.modelUsageWatch,
+              ...(modelUses === undefined ? {} : { uses: modelUses }),
               sessionId: conversation.conversationId as HappyAgentSessionId,
               ...(props.chiefOfStaffName === undefined
                   ? {}
@@ -11882,8 +11942,14 @@ function HappyAgentConversationSurface(props: {
                         workspace.composerFocusUpdate(conversation.composer.get().scopeId, focused)
                     }
                     onComposerSend={() => {
-                        if (!modelsNotConfigured && props.happyAgentOnline())
+                        if (!modelsNotConfigured && props.happyAgentOnline()) {
+                            modelUseRecord(
+                                props.modelUses,
+                                conversation.menus,
+                                conversation.composer,
+                            );
                             workspace.composerTextSubmit();
+                        }
                     }}
                     onComposerValueChange={(value) =>
                         workspace.composerTextUpdate(conversation.composer.get().scopeId, value)
@@ -12613,6 +12679,8 @@ function CreationTabbedPane(props: { children: ReactNode; label: string }) {
 function HappyAgentCreateBotSurface(props: {
     happyAgentOnline: () => boolean;
     providerUsage?: HappyAgentProviderUsageStore;
+    /** Which model configurations this client sends with, for the model picker's quick picks. */
+    modelUses?: HappyAgentModelUsesStore;
     /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
     cloudUsage?: HappyAgentCloudUsageStore | undefined;
     unavailable?: string;
@@ -12625,6 +12693,7 @@ function HappyAgentCreateBotSurface(props: {
     );
     const botCreate = snapshot.botCreate;
     const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
+    const modelUses = useModelUses(props.modelUses);
     if (!botCreate) return null;
     const store = props.workspace;
     const menus = botCreate.menus;
@@ -12648,6 +12717,7 @@ function HappyAgentCreateBotSurface(props: {
                             <ComposerModelControl
                                 {...happyAgentComposerModelControlProps(menus, {
                                     usageWatch: modelUsageWatch,
+                                    ...(modelUses === undefined ? {} : { uses: modelUses }),
                                     ...chiefOfStaffNameProps(snapshot.list.bots),
                                     onChiefOfStaffAsk: (request) =>
                                         store.chiefOfStaffDraftAppend(request),
@@ -12696,7 +12766,9 @@ function HappyAgentCreateBotSurface(props: {
                     }
                     onComposerFocusChange={(focused) => store.botCreateTaskFocusUpdate(focused)}
                     onComposerSend={() => {
-                        if (props.happyAgentOnline()) store.botCreateTaskSend();
+                        if (!props.happyAgentOnline()) return;
+                        modelUseRecord(props.modelUses, menus, botCreate.composer);
+                        store.botCreateTaskSend();
                     }}
                     onComposerValueChange={(value) => store.botCreateTaskUpdate(value)}
                 />
@@ -12739,6 +12811,8 @@ function HappyAgentCreateTaskSurface(props: {
     purpose: HappyAgentTaskCreatePurpose;
     happyAgentOnline: () => boolean;
     providerUsage?: HappyAgentProviderUsageStore;
+    /** Which model configurations this client sends with, for the model picker's quick picks. */
+    modelUses?: HappyAgentModelUsesStore;
     /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
     cloudUsage?: HappyAgentCloudUsageStore | undefined;
     unavailable?: string;
@@ -12751,6 +12825,7 @@ function HappyAgentCreateTaskSurface(props: {
     );
     const taskCreate = snapshot.taskCreate;
     const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
+    const modelUses = useModelUses(props.modelUses);
     if (!taskCreate || taskCreate.purpose !== props.purpose) return null;
     const store = props.workspace;
     const menus = taskCreate.menus;
@@ -12767,6 +12842,7 @@ function HappyAgentCreateTaskSurface(props: {
                             <ComposerModelControl
                                 {...happyAgentComposerModelControlProps(menus, {
                                     usageWatch: modelUsageWatch,
+                                    ...(modelUses === undefined ? {} : { uses: modelUses }),
                                     ...chiefOfStaffNameProps(snapshot.list.bots),
                                     onChiefOfStaffAsk: (request) =>
                                         store.chiefOfStaffDraftAppend(request),
@@ -12825,7 +12901,9 @@ function HappyAgentCreateTaskSurface(props: {
                     }
                     onComposerFocusChange={(focused) => store.taskCreateMessageFocusUpdate(focused)}
                     onComposerSend={() => {
-                        if (props.happyAgentOnline()) store.taskCreateMessageSend();
+                        if (!props.happyAgentOnline()) return;
+                        modelUseRecord(props.modelUses, menus, taskCreate.composer);
+                        store.taskCreateMessageSend();
                     }}
                     onComposerValueChange={(value) => store.taskCreateMessageUpdate(value)}
                 />
