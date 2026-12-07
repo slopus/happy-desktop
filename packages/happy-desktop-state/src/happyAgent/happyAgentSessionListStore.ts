@@ -1032,6 +1032,13 @@ export function happyAgentSessionListStoreCreate(
     }
     const sessionArchiveIntents = new Map<HappyAgentSessionId, SessionArchiveIntent>();
     const sessionArchiveMutationIds = new Map<string, HappyAgentSessionId>();
+    interface SessionReadIntent {
+        readonly mutationId: string;
+        /** What the host counted unread when the reader cleared it. */
+        readonly unreadCount: number | undefined;
+    }
+    const sessionReadIntents = new Map<string, SessionReadIntent>();
+    const sessionReadMutationIds = new Map<string, string>();
     /** Mutations acting on one bot subtask, by mutation, so a refusal finds its task. */
     const subtaskMutations = new Map<
         string,
@@ -1473,6 +1480,103 @@ export function happyAgentSessionListStoreCreate(
             if (found !== undefined) return found;
         }
         return undefined;
+    };
+
+    /**
+     * Keeps a chat the reader cleared read until the host lists it read too.
+     * Clearing several chats sends one mark each, and the read that follows
+     * the first answer would otherwise lay the others' dots back down until
+     * their own answers arrived.
+     */
+    const sessionReadIntentWithdraw = (mutationId: string): void => {
+        const sessionId = sessionReadMutationIds.get(mutationId);
+        if (sessionId === undefined) return;
+        sessionReadMutationIds.delete(mutationId);
+        pendingMutationIds.delete(mutationId);
+        if (sessionReadIntents.get(sessionId)?.mutationId === mutationId)
+            sessionReadIntents.delete(sessionId);
+    };
+    /** Whether a pending read still covers what the host now counts unread. */
+    const sessionReadIntentHolds = (
+        sessionId: string,
+        unread: boolean,
+        unreadCount: number | undefined,
+    ): boolean => {
+        const intent = sessionReadIntents.get(sessionId);
+        if (intent === undefined) return false;
+        // Read on the host, or written to again since: either way the host's
+        // answer is the one to show.
+        if (!unread || (unreadCount ?? 0) > (intent.unreadCount ?? 0)) {
+            sessionReadIntentWithdraw(intent.mutationId);
+            return false;
+        }
+        return true;
+    };
+    const sessionReadIntentsApply = (
+        sessions: readonly HappyAgentSessionSummary[],
+    ): readonly HappyAgentSessionSummary[] => {
+        if (sessionReadIntents.size === 0) return sessions;
+        let changed = false;
+        const applied = sessions.map((session) => {
+            if (
+                !sessionReadIntentHolds(
+                    session.id,
+                    session.unreadReason !== undefined,
+                    session.unreadCount,
+                )
+            )
+                return session;
+            changed = true;
+            return sessionReadLocally(session);
+        });
+        return changed ? applied : sessions;
+    };
+    const conversationReadIntentsApply = <
+        Root extends HappyAgentSubtaskRoot & {
+            readonly conversation: HappyAgentBot["conversation"];
+        },
+    >(
+        roots: readonly Root[],
+    ): readonly Root[] => {
+        if (sessionReadIntents.size === 0) return roots;
+        const conversationApply = (conversation: ConversationSummary): ConversationSummary =>
+            sessionReadIntentHolds(
+                conversation.id,
+                conversation.unread === true,
+                conversation.unreadCount,
+            )
+                ? conversationReadLocally(conversation)
+                : conversation;
+        const tasksApply = (
+            tasks: readonly HappyAgentBotSubtask[],
+        ): readonly HappyAgentBotSubtask[] => {
+            let changed = false;
+            const next = tasks.map((task) => {
+                const subtasks = tasksApply(task.subtasks);
+                const conversation = conversationApply(task.conversation);
+                if (subtasks === task.subtasks && conversation === task.conversation) return task;
+                changed = true;
+                return { ...task, subtasks, conversation };
+            });
+            return changed ? next : tasks;
+        };
+        let changed = false;
+        const next = roots.map((root) => {
+            const subtasks = tasksApply(root.subtasks);
+            const conversation = conversationApply(root.conversation);
+            if (subtasks === root.subtasks && conversation === root.conversation) return root;
+            changed = true;
+            return { ...root, subtasks, conversation };
+        });
+        return changed ? next : roots;
+    };
+    /** Marks a chat read on the host, holding it read here until the host agrees. */
+    const sessionReadSend = (sessionId: string, unreadCount: number | undefined): void => {
+        const mutationId = connectMutationTrack(deps.connectActions.markSessionRead(sessionId));
+        const previous = sessionReadIntents.get(sessionId);
+        if (previous !== undefined) sessionReadMutationIds.delete(previous.mutationId);
+        sessionReadIntents.set(sessionId, { mutationId, unreadCount });
+        sessionReadMutationIds.set(mutationId, sessionId);
     };
 
     /** Lays each pending sibling order over the host's tree, settling the ones it now lists. */
@@ -2026,15 +2130,19 @@ export function happyAgentSessionListStoreCreate(
                     sessionArchiveIntents.size === 0
                         ? undefined
                         : sessionArchiveIntentsApply(snapshot.sessions, observedArchivedSessions);
-                const sessionsLocal =
-                    pending === undefined || pending.sessions === snapshot.sessions
-                        ? undefined
-                        : pending.sessions;
-                const archivedSessions = pending?.archivedSessions ?? observedArchivedSessions;
-                const bots = nameIntentsApply(
-                    subtaskOrdersApply(botAvatarIntentsApply(snapshot.catalog.bots)),
+                const sessionsRead = sessionReadIntentsApply(
+                    pending?.sessions ?? snapshot.sessions,
                 );
-                const tasks = nameIntentsApply(subtaskOrdersApply(snapshot.catalog.tasks));
+                const sessionsLocal = sessionsRead === snapshot.sessions ? undefined : sessionsRead;
+                const archivedSessions = pending?.archivedSessions ?? observedArchivedSessions;
+                const bots = conversationReadIntentsApply(
+                    nameIntentsApply(
+                        subtaskOrdersApply(botAvatarIntentsApply(snapshot.catalog.bots)),
+                    ),
+                );
+                const tasks = conversationReadIntentsApply(
+                    nameIntentsApply(subtaskOrdersApply(snapshot.catalog.tasks)),
+                );
                 const previousCatalog = internal.getState().snapshot?.catalog;
                 const rootsChanged =
                     !deepEqual(previousCatalog?.bots, snapshot.catalog.bots) ||
@@ -2274,6 +2382,7 @@ export function happyAgentSessionListStoreCreate(
             sessionArchiveIntents.get(archivedSessionId)?.mutationId === rejection.mutationId
         )
             sessionArchiveIntents.delete(archivedSessionId);
+        sessionReadIntentWithdraw(rejection.mutationId);
         // A picture the host refused must come off the row now rather than at
         // the next incidental read: what the row shows is the host's face or
         // none, never one the host does not have.
@@ -2512,6 +2621,7 @@ export function happyAgentSessionListStoreCreate(
                 sessionArchiveMutationIds.delete(expired);
                 if (sessionId && sessionArchiveIntents.get(sessionId)?.mutationId === expired)
                     sessionArchiveIntents.delete(sessionId);
+                sessionReadIntentWithdraw(expired);
                 botAvatarIntentWithdraw(expired);
                 nameIntentWithdraw(expired);
                 // Too old for an answer to be heard: the row goes back to
@@ -2835,6 +2945,8 @@ export function happyAgentSessionListStoreCreate(
                       subtask?.conversation.unread === true
                     : session.unreadReason !== undefined;
             if (!unread && knownUnread !== true) return;
+            const unreadCount =
+                session?.unreadCount ?? (bot ?? ownTask ?? subtask)?.conversation.unreadCount;
             if (session?.unreadReason !== undefined) {
                 internal.setState({
                     sessionsLocal: sessionsOf().map((candidate) =>
@@ -2894,7 +3006,7 @@ export function happyAgentSessionListStoreCreate(
                 }));
                 publish();
             }
-            deps.connectActions.markSessionRead(sessionId);
+            sessionReadSend(sessionId, unreadCount);
         },
         sessionReadAll() {
             const { catalog } = internal.getState();
@@ -2907,10 +3019,11 @@ export function happyAgentSessionListStoreCreate(
                 ...catalog.bots,
                 ...catalog.tasks.filter((task) => task.membership !== undefined),
             ];
+            const unreadConversations = [...roots, ...happyAgentBotSubtasks(roots)]
+                .filter((entry) => entry.conversation.unread === true)
+                .map((entry) => entry.conversation);
             const conversationIds = new Set(
-                [...roots, ...happyAgentBotSubtasks(roots)]
-                    .filter((entry) => entry.conversation.unread === true)
-                    .map((entry) => entry.conversation.id),
+                unreadConversations.map((conversation) => conversation.id),
             );
             if (sessionIds.length === 0 && conversationIds.size === 0) return;
             const tasksRead = (
@@ -2971,8 +3084,16 @@ export function happyAgentSessionListStoreCreate(
                           },
             }));
             publish();
-            for (const sessionId of new Set([...sessionIds, ...conversationIds]))
-                deps.connectActions.markSessionRead(sessionId);
+            const unreadCounts = new Map<string, number | undefined>([
+                ...sessions
+                    .filter((session) => session.unreadReason !== undefined)
+                    .map((session) => [session.id, session.unreadCount] as const),
+                ...unreadConversations.map(
+                    (conversation) => [conversation.id, conversation.unreadCount] as const,
+                ),
+            ]);
+            for (const [sessionId, unreadCount] of unreadCounts)
+                sessionReadSend(sessionId, unreadCount);
         },
         sessionCreationWait: (sessionId) =>
             deps.connectActions.sessionCreationWait(sessionId).then((catalog) =>
