@@ -323,6 +323,21 @@
     padding-left: calc(var(--happy-integrated-leading-inset) + 60px + 56px);
 }
 
+/* Without a strip, a lone tab's header row stands in the same band: its name
+   starts past the controls and their hairline by the row's own 12px, as a
+   lone tab's name starts 12px into a pane with nothing over it. */
+.happy-desktop-app-shell[data-sidebar-travel][data-sidebar-collapsed]
+    > .happy-desktop-app-shell__body
+    .happy-desktop-app-shell__main
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane
+    > .happy-tabbed-pane__body
+    .happy-pane-header[data-layout="lone"] {
+    --happy-pane-header-lead-inset: calc(
+        var(--happy-integrated-leading-inset) + 60px + 56px + 12px
+    );
+}
+
 /* The header continues the navigation surface. Content below the band is
    edged by a hairline on its left, with square corners; the tab strip's own
    bottom rule is its top edge, so the two meet in one 1px line. */
@@ -677,6 +692,14 @@
     > .happy-tabbed-pane:first-child
     .happy-tabbed-pane__bar {
     padding-left: calc(var(--happy-desktop-app-shell-chrome-inset) + 44px);
+}
+
+.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane:first-child
+    > .happy-tabbed-pane__body
+    .happy-pane-header[data-layout="lone"] {
+    --happy-pane-header-lead-inset: calc(var(--happy-desktop-app-shell-chrome-inset) + 44px + 12px);
 }
 
 /* A page's header keeps its title over the content column, unless that would
