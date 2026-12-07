@@ -322,7 +322,7 @@ import {
     FormRow,
     type FilePreviewKind,
     filePreviewKind,
-    Lightbox,
+    ConversationMediaLightbox,
     MarkdownDiff,
     markdownDiffCompute,
     MarkdownDocument,
@@ -12102,36 +12102,16 @@ function HappyAgentConversationSurface(props: {
             }}
             overlay={
                 openImage ? (
-                    <ModalOverlay onDismiss={() => workspace.imageClose()} placement="fill">
-                        <Lightbox
-                            alt={openImage.alt}
-                            {...(openImage.kind === "video"
-                                ? { videoUrl: openImage.url, caption: openImage.name }
-                                : {
-                                      adjacentImages: {
-                                          previous: openImage.previousUrl,
-                                          next: openImage.nextUrl,
-                                      },
-                                      imageThumbnail: openImage.thumbnail,
-                                      imageUrl: openImage.url,
-                                      onCopy: () => imageCopy(openImage.url),
-                                  })}
-                            onClose={() => workspace.imageClose()}
-                            onDownload={() =>
-                                fileDownload(openImage.name, { type: "url", url: openImage.url })
-                            }
-                            {...(openImage.total > 1
-                                ? {
-                                      position: {
-                                          index: openImage.index,
-                                          total: openImage.total,
-                                      },
-                                      onNext: () => workspace.imageNext(),
-                                      onPrevious: () => workspace.imagePrevious(),
-                                  }
-                                : {})}
-                        />
-                    </ModalOverlay>
+                    <ConversationMediaLightbox
+                        media={openImage}
+                        onClose={() => workspace.imageClose()}
+                        onCopy={imageCopy}
+                        onDownload={() =>
+                            fileDownload(openImage.name, { type: "url", url: openImage.url })
+                        }
+                        onNext={() => workspace.imageNext()}
+                        onPrevious={() => workspace.imagePrevious()}
+                    />
                 ) : undefined
             }
             requestSubmissions={conversation.requestSubmissions}

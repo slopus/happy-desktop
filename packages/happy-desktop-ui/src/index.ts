@@ -378,6 +378,11 @@ export {
 } from "./messageReferences";
 export { Lightbox, type LightboxProps } from "./Lightbox";
 export {
+    ConversationMediaLightbox,
+    type ConversationMediaLightboxItem,
+    type ConversationMediaLightboxProps,
+} from "./ConversationMediaLightbox";
+export {
     ThemeScope,
     type ScrollbarVisibility,
     type ThemeMode,

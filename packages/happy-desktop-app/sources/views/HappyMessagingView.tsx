@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from "react";
+import { imageCopy } from "../imageCopy";
 import {
     happyMessagingChannelTitle,
     happyMessagingUnread,
@@ -260,6 +261,12 @@ export function HappyMessagingPane(props: {
     return (
         <TabbedPane
             activeId="channel"
+            /* One document needs no strip, as in an agent's pane: the band
+               goes, the lane's controls stand over the transcript, and what
+               scrolls up dissolves under the same veil. */
+            barHidden
+            barOverlay
+            className="happy-messaging-pane"
             onSelect={() => {}}
             onTabMenuSelect={(_tab, action) => props.onMenuSelect(action)}
             size="medium"
@@ -298,6 +305,7 @@ export function HappyMessagingView(props: {
                 onAttachmentRemove={store.attachmentRemove}
                 onAttachmentRetry={store.attachmentRetry}
                 onAttachmentDownload={store.attachmentDownload}
+                onImageCopy={imageCopy}
                 {...(props.mediaSource ? { attachmentMediaSource: props.mediaSource } : {})}
                 onMentionSelect={store.mentionSelect}
                 onOlderLoad={store.olderLoad}

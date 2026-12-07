@@ -3,6 +3,7 @@ import { MarkdownLayoutCacheContext } from "./MessageMarkdown";
 import {
     conversationMessageCompactLayout,
     conversationMessagePeerBarWidth,
+    conversationMessageRecordingOnly,
     type ConversationMessagePeople,
 } from "./conversationRowHeight";
 import { useMessageListRowWidth } from "./messageListRowWidth";
@@ -712,6 +713,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                       : {}),
                   ...(people.lane ? { lane: true, face: people.closes } : {}),
                   ...(barWidth === undefined ? {} : { barWidth }),
+                  ...(conversationMessageRecordingOnly(entry) ? { attachmentTime: true } : {}),
               };
     return (
         <>

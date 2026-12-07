@@ -188,6 +188,11 @@ export type MessagePeer = {
      * and joins it. Absent, the bar is as wide as the name.
      */
     readonly barWidth?: number;
+    /**
+     * The message is only a recording, which carries the message's time as a
+     * picture does.
+     */
+    readonly attachmentTime?: boolean;
 };
 export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     /** Author is an agent → accent AGENT badge next to the name. */
@@ -582,9 +587,14 @@ export function Message(props: MessageProps) {
                 <AutomatedTag />
             </span>
         ) : null;
+    /* Among people every bubble, the reader's own too, shows its time at its
+       lower end. The run after the last word only keeps room for it there,
+       and `peerTime` below paints it against the bubble's trailing edge. */
+    const peerMode = local.peer !== undefined && !local.agent;
     const renderIncomingHoverMeta = (placement: "header" | "inline", leadingSeparator = false) =>
-        !local.own && (local.metaAccessory || local.time) ? (
+        (!local.own || peerMode) && (local.metaAccessory || local.time) ? (
             <span
+                aria-hidden={peerMode ? "true" : undefined}
                 className="happy-message__hover-meta"
                 data-happy-desktop-ui="message-hover-meta"
                 data-has-accessory={local.metaAccessory ? "" : undefined}
@@ -622,6 +632,12 @@ export function Message(props: MessageProps) {
     const inlineIncomingHoverMeta = showIncomingIdentity()
         ? null
         : renderIncomingHoverMeta("inline");
+    const peerTime =
+        peerMode && local.time ? (
+            <span className="happy-message__peer-time" data-happy-desktop-ui="message-peer-time">
+                {local.time}
+            </span>
+        ) : null;
     const bodyNode =
         !local.body &&
         local.emptyText === undefined &&
@@ -698,6 +714,12 @@ export function Message(props: MessageProps) {
                         data-happy-desktop-ui="message-empty-text"
                     >
                         {local.emptyText}
+                        {peerMode && inlineIncomingHoverMeta ? (
+                            <>
+                                {"\u00a0"}
+                                {inlineIncomingHoverMeta}
+                            </>
+                        ) : null}
                     </p>
                 ) : !local.body && local.generationStatus !== undefined ? (
                     <p aria-hidden="true" className="happy-message__generation-anchor">
@@ -715,6 +737,7 @@ export function Message(props: MessageProps) {
                         role="img"
                     />
                 ) : null}
+                {peerTime}
             </div>
         ) : (
             <div className="happy-message__body" data-happy-desktop-ui="message-body">
@@ -729,6 +752,7 @@ export function Message(props: MessageProps) {
                         {inlineIncomingHoverMeta}
                     </>
                 ) : null}
+                {peerTime}
             </div>
         );
     // An own attachment/image-only automated message still needs the durable
@@ -862,12 +886,14 @@ export function Message(props: MessageProps) {
                                 <AutomatedTag />
                             </span>
                         ) : null}
-                        <span
-                            className="happy-message__aside-time"
-                            data-happy-desktop-ui="message-aside-time"
-                        >
-                            {local.gutterTime ?? local.time ?? ""}
-                        </span>
+                        {peerMode ? null : (
+                            <span
+                                className="happy-message__aside-time"
+                                data-happy-desktop-ui="message-aside-time"
+                            >
+                                {local.gutterTime ?? local.time ?? ""}
+                            </span>
+                        )}
                         {bodyNode}
                     </div>
                 ) : (
@@ -919,8 +945,19 @@ export function Message(props: MessageProps) {
                     <div
                         className="happy-message__attachments"
                         data-happy-desktop-ui="message-attachments"
+                        data-peer-time={peerMode && local.peer?.attachmentTime ? "" : undefined}
                     >
                         {attachments}
+                        {/* A message of only a recording has no bubble to
+                            keep its time in either: the recording carries it. */}
+                        {peerMode && local.peer?.attachmentTime && local.time ? (
+                            <span
+                                className="happy-message__media-time"
+                                data-happy-desktop-ui="message-media-time"
+                            >
+                                {local.time}
+                            </span>
+                        ) : null}
                     </div>
                 ) : null}
                 {local.reactions && local.reactions.length > 0 ? (
