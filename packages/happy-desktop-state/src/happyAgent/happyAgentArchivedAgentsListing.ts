@@ -4,7 +4,7 @@ import {
     type HappyAgentSidebarProject,
     type HappyAgentSidebarTreeInput,
 } from "./happyAgentSidebarTree.js";
-import type { HappyAgentBot, HappyAgentBotSubtask } from "./happyAgentTypes.js";
+import type { HappyAgentBot, HappyAgentBotSubtask, HappyAgentTask } from "./happyAgentTypes.js";
 
 /**
  * What a conversation that can be put away stands for in the sidebar: a bot's
@@ -20,6 +20,11 @@ export type HappyAgentArchivableKind = "bot" | "task" | "subtask" | "session";
  */
 export function happyAgentBotArchivable(bot: HappyAgentBot): boolean {
     return bot.systemKey !== "chief_of_staff";
+}
+
+/** An unpublished draft stays in the task list until it is sent or discarded. */
+export function happyAgentTaskArchivable(task: HappyAgentTask): boolean {
+    return task.draft !== true;
 }
 
 const archivables = new WeakMap<object, ReadonlyMap<string, HappyAgentArchivableKind>>();
@@ -54,7 +59,7 @@ export function happyAgentArchivableConversations(
         subtasksAdd(bot.subtasks);
     }
     for (const task of tree.tasks) {
-        listed.set(task.conversation.id, "task");
+        if (happyAgentTaskArchivable(task)) listed.set(task.conversation.id, "task");
         subtasksAdd(task.subtasks);
     }
     for (const { project, worktrees } of tree.projects) {

@@ -197,7 +197,7 @@ function workspace(actions: Record<string, unknown>): HappyAgentWorkspaceStore {
 }
 
 /** The window, following the person's settings on `daemon` the way the shell does. */
-function view(daemon: FakeHappyAgentDaemon) {
+function view(daemon: FakeHappyAgentDaemon, task: HappyAgentTask = TASK) {
     // The acts that end or leave a conversation: none of them may run.
     const lifecycle = {
         taskArchive: vi.fn(() => Promise.resolve()),
@@ -210,7 +210,7 @@ function view(daemon: FakeHappyAgentDaemon) {
     const conversationPrefetch = vi.fn();
     const entry: AppHappyAgentEntry = {
         bots: [BOT],
-        tasks: [TASK],
+        tasks: [task],
         id: "local",
         label: "This Mac",
         projects: PROJECTS,
@@ -495,4 +495,20 @@ it("opens a session put away from Archived in the place it is in, a worktree's o
     fireEvent.pointerDown(row(container, FIX_SESSION));
     fireEvent.pointerDown(row(container, ROOT_SESSION));
     expect(conversationPrefetch.mock.calls).toEqual([[FIX_SESSION], [ROOT_SESSION]]);
+});
+
+it("keeps an unpublished draft in Recent even if another client put its id away", async () => {
+    const daemon = daemonOpen();
+    await elsewhere(daemon, TASK_AGENT, true);
+    const { container, lifecycle, ready } = view(daemon, { ...TASK, draft: true, subtasks: [] });
+    await ready();
+
+    expect(section(container, "Recent")?.rows).toEqual(["local/ws_launch"]);
+    expect(archivedSection(container)).toBeUndefined();
+    const menu = menuOpen(container, "ws_launch");
+    expect(menu.labels).toContain("Discard draft");
+    expect(menu.labels).not.toContain("Move to Archived");
+    expect(menu.labels).not.toContain("Restore");
+    expect(lifecycle.taskArchive).not.toHaveBeenCalled();
+    expect(lifecycle.taskLeave).not.toHaveBeenCalled();
 });

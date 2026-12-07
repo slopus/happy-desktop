@@ -41,6 +41,7 @@ import {
     happyAgentArchivableConversations,
     happyAgentArchivedAgentsConnection,
     happyAgentBotArchivable,
+    happyAgentTaskArchivable,
     happyAgentBotSubtasks,
     happyAgentProjectArchived,
     happyAgentSessionsArchived,
@@ -3184,7 +3185,7 @@ function taskSidebarItems(
     subtaskUnreadShown: boolean,
     away: ReadonlySet<string>,
 ): SidebarItem[] {
-    if (away.has(task.conversation.id)) return [];
+    if (happyAgentTaskArchivable(task) && away.has(task.conversation.id)) return [];
     return [
         taskSidebarItem(
             task,
@@ -3423,7 +3424,7 @@ function archivedSidebarItems(
     }
     for (const task of tree.tasks) {
         const taskListed = happyAgent.taskRepositories?.tasks.get(task.id);
-        if (away.has(task.conversation.id))
+        if (happyAgentTaskArchivable(task) && away.has(task.conversation.id))
             items.push(
                 {
                     ...taskSidebarItem(

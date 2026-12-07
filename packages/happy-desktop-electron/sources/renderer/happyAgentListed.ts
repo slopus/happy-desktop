@@ -3,6 +3,7 @@ import {
     happyAgentBotArchivable,
     happyAgentBotAttention,
     happyAgentBotSubtasks,
+    happyAgentTaskArchivable,
     happyAgentSubtasksUnarchived,
     projectsVisibilityConnection,
     type HappyAgentArchivedAgentsSnapshot,
@@ -57,7 +58,9 @@ export function happyAgentListedConversations(
                 happyAgentBotAttention(attention, entry.id, bot.id) !== "hidden" &&
                 !(happyAgentBotArchivable(bot) && away.has(bot.conversation.id)),
         ),
-        ...entry.tasks.filter((task) => !away.has(task.conversation.id)),
+        ...entry.tasks.filter(
+            (task) => !happyAgentTaskArchivable(task) || !away.has(task.conversation.id),
+        ),
     ].map((root) => ({ ...root, subtasks: happyAgentSubtasksUnarchived(root.subtasks, away) }));
     for (const root of roots) add(root.conversation);
     for (const subtask of happyAgentBotSubtasks(roots)) add(subtask.conversation);
