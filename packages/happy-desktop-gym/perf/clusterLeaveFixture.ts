@@ -42,6 +42,13 @@ interface Subtask {
     readonly parentTaskId: string;
 }
 
+type SeededTask = Target & {
+    ownerLeftAt: number | null;
+    version: string;
+    updatedAt: number;
+    readonly initialMemberIds: readonly string[];
+};
+
 export interface ClusterLeaveFixture {
     readonly kind: "isolated-protocol-replay";
     readonly baseUrl: string;
@@ -203,7 +210,7 @@ export async function createClusterLeaveFixture(options: {
     const tokens = new Map(people.map(({ id }) => [id, randomUUID()]));
     const tokenFor = (id: string) => tokens.get(id)!;
     const agents = new Map<string, Agent>();
-    const tasks = new Map<string, Target>();
+    const tasks = new Map<string, SeededTask>();
     const memberships = new Map(people.map(({ id }) => [id, new Map<string, Membership>()]));
     const channels = new Map<string, Channel>();
     const presence = new Map<string, { res: ServerResponse; userId: string }>();
@@ -269,7 +276,7 @@ export async function createClusterLeaveFixture(options: {
         repository: null,
         scope: null,
     });
-    const taskView = (task: Target, userId: string) => ({
+    const taskView = (task: SeededTask, userId: string) => ({
         id: task.id,
         name: task.label,
         visibility: "server",
@@ -279,16 +286,16 @@ export async function createClusterLeaveFixture(options: {
         compute: SANDBOX,
         status: "active",
         agent: agentView(agents.get(task.agentId)!),
-        version: NEVER,
+        version: task.version,
         createdAt: startedAt,
-        updatedAt: startedAt,
+        updatedAt: task.updatedAt,
         archivedAt: null,
         archivingAt: null,
-        ownerLeftAt: null,
+        ownerLeftAt: task.ownerLeftAt,
         draft: false,
-        canArchive: userId === alex.id || userId === mia.id,
+        canArchive: userId === task.ownerId || userId === alex.id || userId === mia.id,
     });
-    const taskRead = (task: Target, userId: string) => ({
+    const taskRead = (task: SeededTask, userId: string) => ({
         task: taskView(task, userId),
         membership: memberships.get(userId)!.get(task.id) ?? null,
     });
@@ -446,11 +453,16 @@ export async function createClusterLeaveFixture(options: {
     });
 
     for (let index = 0; index < taskCount; index++) {
-        const owner = index % 2 === 0 ? alex : mia;
-        const task: Target = {
+        const owner = index === 0 ? reader : index % 2 === 0 ? alex : mia;
+        const initialMemberIds = [reader.id, owner.id === reader.id ? alex.id : owner.id, sam.id];
+        const task: SeededTask = {
             id: `task${index + 1}`,
             agentId: `agent${index + 1}`,
             ownerId: owner.id,
+            ownerLeftAt: null,
+            version: version(),
+            updatedAt: startedAt,
+            initialMemberIds,
             label:
                 index === 0
                     ? "Release handoff"
@@ -460,10 +472,10 @@ export async function createClusterLeaveFixture(options: {
         };
         tasks.set(task.id, task);
         agentCreate(task.agentId, task.label, task.ownerId);
-        for (const person of [reader, owner, sam]) {
-            memberships.get(person.id)!.set(task.id, {
+        for (const personId of initialMemberIds) {
+            memberships.get(personId)!.set(task.id, {
                 taskId: task.id,
-                userId: person.id,
+                userId: personId,
                 orderKey: String(index),
                 joinedAt: startedAt,
                 unread: null,
@@ -471,7 +483,14 @@ export async function createClusterLeaveFixture(options: {
             });
         }
     }
-    const targets: [Target, Target] = [tasks.get("task1")!, tasks.get("task2")!];
+    const targetTasks = [tasks.get("task1")!, tasks.get("task2")!] as const;
+    const targetView = ({ id, label, ownerId, agentId }: SeededTask): Target => ({
+        id,
+        label,
+        ownerId,
+        agentId,
+    });
+    const targets: [Target, Target] = [targetView(targetTasks[0]), targetView(targetTasks[1])];
     const subtasks: Subtask[] = [];
     const nestedAgents = targets.map((target, index) => {
         const parent = agents.get(target.agentId)!;
@@ -627,7 +646,7 @@ export async function createClusterLeaveFixture(options: {
     channelPost(dm, alex.id, "Yes, I’ll follow up here with any gaps.");
 
     function taskChange(
-        task: Target,
+        task: SeededTask,
         userId: string,
         action: "join" | "leave",
         mutationId?: string,
@@ -664,6 +683,19 @@ export async function createClusterLeaveFixture(options: {
         };
         run.messages.push(message);
         runComplete(run);
+        if (userId === task.ownerId && (action === "leave" || task.ownerLeftAt !== null)) {
+            const previousVersion = task.version;
+            task.ownerLeftAt = action === "leave" ? at : null;
+            task.updatedAt = at;
+            task.version = version();
+            publish("task.updated", {
+                taskId: task.id,
+                previousVersion,
+                version: task.version,
+                changes: { ownerLeftAt: task.ownerLeftAt, updatedAt: task.updatedAt },
+                mutationId,
+            });
+        }
         publish("run.finished", { agentId: agent.id, run: runHeader(run) });
         publish("message.created", { agentId: agent.id, runId: run.id, message });
     }
@@ -867,16 +899,6 @@ export async function createClusterLeaveFixture(options: {
             ) {
                 const body = await bodyGet(req);
                 if (action === "join" || action === "leave") {
-                    // This benchmark only leaves non-owner memberships; there is no owner-left path here.
-                    if (action === "leave" && userId === task.ownerId)
-                        return json(
-                            res,
-                            {
-                                code: "unsupported",
-                                message: "Fixture does not benchmark owner leave.",
-                            },
-                            409,
-                        );
                     taskChange(
                         task,
                         userId,
@@ -1207,21 +1229,36 @@ export async function createClusterLeaveFixture(options: {
         taskId: string,
         userId: string,
         present: boolean,
+        ownerLeft: boolean,
     ): Promise<void> {
         const { task, membership } = await call<{
-            task: { status: string };
+            task: { status: string; ownerLeftAt: number | null };
             membership: Membership | null;
         }>(userId, "GET", `/v0/tasks/${taskId}`);
         if (
             task.status !== "active" ||
+            (ownerLeft ? !Number.isFinite(task.ownerLeftAt) : task.ownerLeftAt !== null) ||
             (present
                 ? membership?.userId !== userId || membership.taskId !== taskId
                 : membership !== null)
         ) {
             throw new Error(
-                `Fixture expected ${present ? "a joined" : "no"} membership for ${userId} in ${taskId}, with the task still active.`,
+                `Fixture expected ${present ? "a joined" : "no"} membership for ${userId} in ${taskId}, active with ${ownerLeft ? "a set" : "a clear"} ownerLeftAt.`,
             );
         }
+    }
+
+    function verifyTaskMemberships(task: SeededTask, readerJoined: boolean): Promise<void[]> {
+        return Promise.all(
+            task.initialMemberIds.map((userId) =>
+                verifyMembership(
+                    task.id,
+                    userId,
+                    userId !== reader.id || readerJoined,
+                    task.ownerId === reader.id && !readerJoined,
+                ),
+            ),
+        );
     }
 
     let closed = false;
@@ -1288,7 +1325,7 @@ export async function createClusterLeaveFixture(options: {
         },
         stopTraffic,
         async verifyLeft(taskId) {
-            const target = targets.find(({ id }) => id === taskId);
+            const target = targetTasks.find(({ id }) => id === taskId);
             if (!target) throw new Error("Only the two fixture leave targets may be verified.");
             const [joinedTasks] = await Promise.all([
                 call<{ tasks: { id: string }[]; memberships: Membership[] }>(
@@ -1296,9 +1333,7 @@ export async function createClusterLeaveFixture(options: {
                     "GET",
                     "/v0/tasks?scope=joined",
                 ),
-                verifyMembership(taskId, reader.id, false),
-                verifyMembership(taskId, target.ownerId, true),
-                verifyMembership(taskId, sam.id, true),
+                verifyTaskMemberships(target, false),
             ]);
             if (
                 joinedTasks.tasks.some(({ id }) => id === taskId) ||
@@ -1308,10 +1343,10 @@ export async function createClusterLeaveFixture(options: {
             }
         },
         async rejoin(taskId) {
-            if (!targets.some(({ id }) => id === taskId))
-                throw new Error("Only the two fixture leave targets may be rejoined.");
+            const target = targetTasks.find(({ id }) => id === taskId);
+            if (!target) throw new Error("Only the two fixture leave targets may be rejoined.");
             await call(reader.id, "POST", `/v0/tasks/${taskId}/join`, { mutationId: randomUUID() });
-            await verifyMembership(taskId, reader.id, true);
+            await verifyTaskMemberships(target, true);
         },
         async close() {
             if (closed) return;
