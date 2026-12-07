@@ -10881,7 +10881,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     ?.conversation.title ??
                 "Chat"
             );
-        // Asked for by name, so a peeked artifact deleted later is known to be.
+        // Its title even once deleted; one not read yet is asked for by name.
+        const held = artifactTitles.get(target.artifactId);
+        if (held?.type === "ready") return held.title.trim() || "Untitled artifact";
         return artifactTabLabelOf(artifactTitles, artifactTitlesStore, target.artifactId);
     };
     /** Puts the thing in a side pane tab, with the side pane's own rules. */
