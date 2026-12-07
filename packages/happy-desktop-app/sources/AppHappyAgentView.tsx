@@ -3251,9 +3251,12 @@ function happyAgentSections(
                 ? [happyAgentPinsSection(happyAgent, titleShimmerEnabled, subtaskUnreadShown)]
                 : []),
             // A Happy Agent from before tasks has no task list to show, so it
-            // offers no heading that could only ever stand empty.
+            // offers no heading that could only ever stand empty. An empty
+            // Recent is left out too: its only row would repeat New task.
             ...(happyAgentTasksSupported(happyAgent)
-                ? [happyAgentTasksSection(happyAgent, titleShimmerEnabled, subtaskUnreadShown)]
+                ? [
+                      happyAgentTasksSection(happyAgent, titleShimmerEnabled, subtaskUnreadShown),
+                  ].filter((section) => section.items.length > 0)
                 : []),
             // The reader's own choice in settings for this connection: the
             // section goes entirely, heading and all, rather than folding. A Happy
@@ -3411,8 +3414,8 @@ function happyAgentPinsSection(
  * pin groups, in the reader's own order, less the pinned ones. The host puts a
  * task they make, join or write in at the top. Each is
  * a bot's row with its owner's face, and its delegated subtasks nest under it
- * exactly as a bot's do. The heading stays even when the list is empty,
- * offering the first thread from there.
+ * exactly as a bot's do. The caller leaves the section out while the list
+ * is empty.
  */
 function happyAgentTasksSection(
     happyAgent: AppHappyAgentEntry,
@@ -3451,13 +3454,8 @@ function happyAgentTasksSection(
                       label: "New thread",
                       reveal: "hover" as const,
                   },
-                  // Nothing joined yet leaves one quiet New row under the
-                  // heading, kept in place while the machine is away.
-                  emptyAction: { disabled: offline, label: "New" },
               }
-            : materialized
-              ? { emptyAction: { disabled: offline, icon: "search" as const, label: "Browse" } }
-              : {}),
+            : {}),
     };
 }
 
