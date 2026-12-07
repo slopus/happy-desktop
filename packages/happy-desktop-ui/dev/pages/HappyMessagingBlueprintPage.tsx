@@ -146,6 +146,35 @@ const handlers = {
 };
 
 /** A long afternoon in the channel: runs of every length from all four people. */
+/* Short runs that alternate between the reader and two others across three
+   days, so every gap of the rhythm is on screen: within a run, between runs,
+   and around a day's pill and the unread one. */
+const rhythmMessages = messagesOf(
+    Array.from({ length: 30 }, (_, index): FixtureMessage => {
+        const authors = ["u-ada", "u-ada", "u-jamie", "u-ada", "u-remy", "u-remy", "u-ada"];
+        const texts = [
+            "Morning.",
+            "Is the build from last night up?",
+            "It is, on the preview channel.",
+            "Great, taking a look now.",
+            "The sidebar rows look right to me.",
+            "Badges too.",
+            "Agreed. One thing: the unread pill reads a little heavy next to the date, so I'd keep it as quiet as the day's.",
+        ];
+        return {
+            authorUserId: authors[index % authors.length]!,
+            text: texts[index % texts.length]!,
+        };
+    }),
+).map((message, index) => {
+    /* The last three days as of now, so their pills read as a reader's do. */
+    const createdAt =
+        new Date().setHours(9, 0, 0, 0) +
+        (Math.floor(index / 10) - 2) * 86_400_000 +
+        (index % 10) * 60_000;
+    return { ...message, createdAt };
+});
+
 const manyMessages = messagesOf(
     Array.from({ length: 36 }, (_, index): FixtureMessage => {
         const authors = [
@@ -715,6 +744,15 @@ export function HappyMessagingBlueprintPage() {
                     left={<Channel channel={{ ...read, messages: manyMessages }} />}
                     right={<AgentChat entries={manyAgentEntries} />}
                 />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="You, someone, you: 2px inside a run, 8px between runs, 16px around a day's pill and the unread one. The day on screen keeps its pill under the tab strip."
+                label="Rhythm and separators"
+                number="05d"
+                screen="rhythm"
+                window={windowSize}
+            >
+                <Channel channel={{ ...read, messages: rhythmMessages, unreadFromSeq: 27 }} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A picture in a channel and one in an agent's conversation open in the same viewer."

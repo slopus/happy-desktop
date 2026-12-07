@@ -256,6 +256,8 @@
     --happy-messaging-wallpaper-ink: #dce0e8;
     --happy-messaging-incoming-background: #ffffff;
     --happy-messaging-bubble-shadow: 0 1px 1px rgb(0 0 0 / 0.08);
+    --happy-messaging-separator-background: rgb(255 255 255 / 0.8);
+    --happy-messaging-unread-text: #006ee6;
     /* The time over a message's last picture, on its dark pill. */
     --happy-media-time-text: #ffffff;
     /* A team's two further palette hues, solid only, under its white glyph. */
@@ -747,6 +749,8 @@
         --happy-messaging-wallpaper-ink: #272727;
         --happy-messaging-incoming-background: #2c2c2e;
         --happy-messaging-bubble-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
+        --happy-messaging-separator-background: rgb(0 0 0 / 0.4);
+        --happy-messaging-unread-text: #6cb4ff;
         /* The time over a message's last picture, on its dark pill. */
         --happy-media-time-text: #ffffff;
         --happy-tile-amber: #e6a800;
@@ -1000,6 +1004,8 @@
     --happy-messaging-wallpaper-ink: #272727;
     --happy-messaging-incoming-background: #2c2c2e;
     --happy-messaging-bubble-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
+    --happy-messaging-separator-background: rgb(0 0 0 / 0.4);
+    --happy-messaging-unread-text: #6cb4ff;
     /* The time over a message's last picture, on its dark pill. */
     --happy-media-time-text: #ffffff;
     --happy-tile-amber: #e6a800;
@@ -1052,6 +1058,8 @@
     --happy-messaging-wallpaper-ink: #161616;
     --happy-messaging-incoming-background: #1c1c1c;
     --happy-messaging-bubble-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
+    --happy-messaging-separator-background: rgb(0 0 0 / 0.4);
+    --happy-messaging-unread-text: #6cb4ff;
     --input-text: #ececec;
     --input-placeholder: #6e6e6e;
     --permission-button-inactive-background: #1c1c1c;

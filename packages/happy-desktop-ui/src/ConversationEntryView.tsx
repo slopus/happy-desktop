@@ -124,6 +124,11 @@ export type ConversationEntryViewProps = {
      */
     people?: ConversationMessagePeople;
     /**
+     * How the transcript draws the lines between its days and before what is
+     * unread: among people, as pills on the wallpaper.
+     */
+    separators?: "pill";
+    /**
      * The text the copy under the reader's own message takes: their whole run
      * of messages, given only to the row that closes the run.
      */
@@ -285,7 +290,12 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const textCache = useContext(MarkdownLayoutCacheContext);
     const entry = props.entry;
     const [menu, setMenu] = useState<{ x: number; y: number }>();
-    if (entry.kind === "unreadDivider") return <UnreadDivider />;
+    if (entry.kind === "unreadDivider")
+        return props.separators === "pill" ? (
+            <UnreadDivider label="Unread messages" pill />
+        ) : (
+            <UnreadDivider />
+        );
     if (entry.kind === "delegation") {
         /* A delegated child opens its turn the same way a tool call does, so it
            carries the identity header and the trace control when it is the
@@ -487,7 +497,13 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 />
             );
         if (entry.variant === "divider")
-            return <DayDivider className={props.className} label={entry.text} />;
+            return (
+                <DayDivider
+                    className={props.className}
+                    label={entry.text}
+                    pill={props.separators === "pill"}
+                />
+            );
         const notice =
             entry.failure !== undefined ? (
                 <ConversationFailureCard
@@ -711,7 +727,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                   ...(people.named
                       ? { name: personNameTone(author?.userId ?? author?.id ?? "") }
                       : {}),
-                  ...(people.lane ? { lane: true, face: people.closes } : {}),
+                  ...(people.lane ? { lane: true, face: people.closes && !own } : {}),
                   ...(barWidth === undefined ? {} : { barWidth }),
                   ...(conversationMessageRecordingOnly(entry) ? { attachmentTime: true } : {}),
               };

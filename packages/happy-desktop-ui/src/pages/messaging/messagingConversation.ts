@@ -93,11 +93,8 @@ type ChannelTranscript = Pick<
 >;
 
 const DAY_MS = 24 * 60 * 60_000;
-const dayFormat = new Intl.DateTimeFormat(undefined, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-});
+const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "long" });
+const dayFormat = new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" });
 const dayYearFormat = new Intl.DateTimeFormat(undefined, {
     month: "long",
     day: "numeric",
@@ -115,6 +112,10 @@ function dayLabel(day: number, now: number): string {
     const today = dayStart(now);
     if (day === today) return "Today";
     if (day === dayStart(today - DAY_MS / 2)) return "Yesterday";
+    /* Within the last week a day's name is enough: noon, six days back, falls
+       in the earliest day that has one. */
+    if (day < today && day >= dayStart(today + DAY_MS / 2 - 6 * DAY_MS))
+        return weekdayFormat.format(day);
     return new Date(day).getFullYear() === new Date(now).getFullYear()
         ? dayFormat.format(day)
         : dayYearFormat.format(day);

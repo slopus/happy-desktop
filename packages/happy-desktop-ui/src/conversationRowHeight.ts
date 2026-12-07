@@ -394,16 +394,28 @@ const BUBBLE_PADDING = 24;
 const BUBBLE_PADDING_BLOCK = 20;
 /**
  * `.happy-message[data-peer]`: a row among people keeps its whole gap above
- * it, 3px under a neighbour of its own run and 12px where it opens one, so a
+ * it, 2px under a neighbour of its own run and 8px where it opens one, so a
  * new message never changes the row before it.
  */
-const PEOPLE_PADDING = { opens: 12, within: 3 } as const;
+const PEOPLE_PADDING = { opens: 8, within: 2 } as const;
 /**
- * `.happy-message[data-peer-lane]`: the lane every bubble of someone else's
- * keeps clear on its left in a group, where the face closing each run stands:
- * the row's 48px leading padding in place of an incoming row's 18px.
+ * `.happy-day-divider[data-pill]` and `.happy-unread-divider[data-pill]`: a
+ * 24px pill with 16px above it and 8px below, which the 8px of the run it
+ * opens makes 16px too.
  */
-export const PEOPLE_FACE_LANE = 30;
+export const PEOPLE_SEPARATOR_HEIGHT = 48;
+/**
+ * Among people someone else's bubble stands 20px from the row's leading edge,
+ * as the reader's own does from the trailing one, not an incoming row's 18px.
+ */
+const PEOPLE_INCOMING_INSET = INCOMING_INSET + 2;
+/**
+ * `.happy-message[data-peer-lane]`: the lane every bubble keeps clear in a
+ * group, on its left for someone else's, where the face closing each run
+ * stands, and on its right for the reader's own, so both edges stand the same
+ * 48px in: the row's 48px padding in place of the 20px it has without one.
+ */
+export const PEOPLE_FACE_LANE = 28;
 /** `.happy-message__peer-name`: the 18px name line and the 2px between it and the words. */
 const PEOPLE_NAME_HEIGHT = 20;
 /**
@@ -756,7 +768,8 @@ export function messageBodyMeasure(
     if (people)
         return (
             Math.min(
-                (width - (treatment === "incoming" ? INCOMING_INSET : OWN_INSET)) * BUBBLE_CAP,
+                (width - (treatment === "incoming" ? PEOPLE_INCOMING_INSET : OWN_INSET)) *
+                    BUBBLE_CAP,
                 PEOPLE_BUBBLE_MAX,
             ) - PEOPLE_BUBBLE_PADDING
         );
@@ -786,9 +799,17 @@ export function noticeRowHeight(
  * the row padding alone, before any bubble cap. An agent's body has no bubble,
  * so its column is its body measure.
  */
-export function messageContentMeasure(width: number, treatment: MessageTreatment): number {
+export function messageContentMeasure(
+    width: number,
+    treatment: MessageTreatment,
+    /** Among people, where someone else's row has the reader's own inset. */
+    people = false,
+): number {
     if (treatment === "agent") return width - agentInset();
-    return width - (treatment === "incoming" ? INCOMING_INSET : OWN_INSET);
+    return (
+        width -
+        (treatment === "incoming" ? (people ? PEOPLE_INCOMING_INSET : INCOMING_INSET) : OWN_INSET)
+    );
 }
 /** Height of a message's photos at the measure its treatment leaves them. */
 export function messageMediaHeight(
@@ -796,8 +817,9 @@ export function messageMediaHeight(
     width: number,
     treatment: MessageTreatment,
     hasBody: boolean,
+    people = false,
 ): number {
-    return mediaHeight(images, messageContentMeasure(width, treatment), hasBody);
+    return mediaHeight(images, messageContentMeasure(width, treatment, people), hasBody);
 }
 /**
  * Height of a message row: its chrome for the author treatment and grouping,
@@ -863,7 +885,7 @@ function messageFoldedBodyMeasure(input: MessageRowHeightInput): number {
     const cap =
         input.people !== undefined
             ? Math.min(
-                  messageContentMeasure(input.width, input.treatment) * BUBBLE_CAP,
+                  messageContentMeasure(input.width, input.treatment, true) * BUBBLE_CAP,
                   PEOPLE_BUBBLE_MAX,
               ) - PEOPLE_BUBBLE_PADDING
             : messageContentMeasure(input.width, input.treatment) * BUBBLE_CAP - BUBBLE_PADDING;
@@ -1037,7 +1059,7 @@ function conversationMessageHeightInput(
 export type ConversationMessagePeople = ConversationPeopleRun & {
     /** The bubble opens on its author's name. */
     readonly named: boolean;
-    /** The row keeps the face lane clear on its left. */
+    /** The row keeps the face lane clear: on its left, or on its right when the reader's own. */
     readonly lane: boolean;
 };
 export function conversationMessagePeople(
@@ -1049,12 +1071,10 @@ export function conversationMessagePeople(
     const entry = entries[index];
     const run = conversationPeopleRun(entries, index);
     if (entry?.kind !== "message" || run === undefined) return undefined;
-    const others = context.people === "group" && entry.message.sender?.id !== context.viewerId;
+    const group = context.people === "group";
+    const others = group && entry.message.sender?.id !== context.viewerId;
     return PEOPLE_ROWS[
-        (run.opens ? 1 : 0) |
-            (run.closes ? 2 : 0) |
-            (others && run.opens ? 4 : 0) |
-            (others ? 8 : 0)
+        (run.opens ? 1 : 0) | (run.closes ? 2 : 0) | (others && run.opens ? 4 : 0) | (group ? 8 : 0)
     ];
 }
 /* Every value a row among people can take, made once: a memoized row is
@@ -1092,6 +1112,7 @@ export function conversationMessagePeerBarWidth(
         messageContentMeasure(
             contentWidth(listWidth) - (people.lane ? PEOPLE_FACE_LANE : 0),
             "incoming",
+            true,
         ),
     );
     const photos: MediaFlowImage[] = [];
@@ -1581,7 +1602,9 @@ export function conversationRowHeight(
                 () => computeNoticeHeight(entry, width, context.expanded ?? false, cache?.text),
             );
         if (entry.variant === "divider")
-            return rowHeightCached(cache, entry, "notice:divider", () => DIVIDER_HEIGHT);
+            return context.people === undefined
+                ? rowHeightCached(cache, entry, "notice:divider", () => DIVIDER_HEIGHT)
+                : PEOPLE_SEPARATOR_HEIGHT;
         /* A notice that opens its turn wears the same identity header a
            tool-first row does, and therefore the same chrome above it, with
            the same 6px a run of tool rows opens under it. */
@@ -1763,7 +1786,8 @@ export function conversationRowHeight(
                     : 0),
         );
     if (entry.kind === "invalidMessage") return INVALID_MESSAGE_HEIGHT;
-    if (entry.kind === "unreadDivider") return UNREAD_DIVIDER_HEIGHT;
+    if (entry.kind === "unreadDivider")
+        return context.people === undefined ? UNREAD_DIVIDER_HEIGHT : PEOPLE_SEPARATOR_HEIGHT;
     const message = entry.message;
     const agent = message.sender?.kind === "agent";
     const own = message.sender !== undefined && message.sender.id === context.viewerId;
@@ -1870,14 +1894,24 @@ export function conversationRowHeight(
                     videos +=
                         Math.min(
                             CONVERSATION_VIDEO_WIDTH,
-                            Math.max(0, messageContentMeasure(mediaWidth, treatment)),
+                            Math.max(
+                                0,
+                                messageContentMeasure(mediaWidth, treatment, people !== undefined),
+                            ),
                         ) /
                             conversationVideoAspect(attachment) -
                         ATTACHMENT_CARD_HEIGHT;
                 }
             }
         }
-        if (images.length > 0) height += messageMediaHeight(images, mediaWidth, treatment, hasBody);
+        if (images.length > 0)
+            height += messageMediaHeight(
+                images,
+                mediaWidth,
+                treatment,
+                hasBody,
+                people !== undefined,
+            );
         if (cards > 0)
             height +=
                 (hasBody ? MEDIA_MARGIN : MEDIA_MARGIN_BARE) +

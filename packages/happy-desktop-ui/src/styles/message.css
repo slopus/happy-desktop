@@ -584,20 +584,31 @@
 /* ---- Among people ------------------------------------------------------ */
 /*
  * A channel or direct message draws people's messages as a messenger draws a
- * group. A row keeps its whole gap above it: 3px under a neighbour of its own
- * run and 12px where it opens one, so a new message never changes the row
+ * group. A row keeps its whole gap above it: 2px under a neighbour of its own
+ * run and 8px where it opens one, so a new message never changes the row
  * before it. Someone else's run opens on their name, inside the first bubble,
  * and closes beside their face; the bubbles between keep the same edge with
  * neither. Every value here is mirrored by `PEOPLE_*` in
  * `conversationRowHeight.ts`, and is the phones' own.
  */
 .happy-message[data-peer]:not([data-agent]) {
-    padding-top: 3px;
+    padding-top: 2px;
     padding-bottom: 0;
 }
 
 .happy-message[data-peer][data-peer-opens]:not([data-agent]) {
-    padding-top: 12px;
+    padding-top: 8px;
+}
+
+/* Someone else's bubble stands as far from the leading edge as the reader's
+   own does from the trailing one: 20px, or 48px each where a group keeps the
+   face lane. */
+.happy-message[data-peer]:not([data-agent]):not([data-own]) {
+    padding-left: 20px;
+}
+
+.happy-message[data-peer][data-peer-lane][data-own]:not([data-agent]) {
+    padding-right: 48px;
 }
 
 /* The reader's own bubbles are the filled, coloured ones, and everyone
@@ -1745,6 +1756,23 @@
     width: 100%;
 }
 
+/* A section spans its rows, and its head rides at the top of the viewport,
+   under whatever covers the pane's top, until the section's end carries it
+   away. The head's own box is the heading row's, 8px taller above than the
+   clearance wanted there. */
+.happy-message-list__section {
+    position: absolute;
+    left: 0;
+    z-index: 2;
+    width: 100%;
+    pointer-events: none;
+}
+
+.happy-message-list__section-head {
+    position: sticky;
+    top: calc(var(--happy-main-cover-top, 0px) - 8px);
+}
+
 /* ---- DayDivider ------------------------------------------------------- */
 
 .happy-day-divider {
@@ -1772,6 +1800,44 @@
     text-transform: uppercase;
     color: var(--text-secondary);
     white-space: nowrap;
+}
+
+/* Among people a day is named by a pill on the wallpaper: a 24px pill, 16px
+   under whatever is above it and, with the 8px of the run it opens, 16px over
+   what follows (`PEOPLE_SEPARATOR_HEIGHT`). */
+.happy-day-divider[data-pill],
+.happy-unread-divider[data-pill] {
+    box-sizing: border-box;
+    justify-content: center;
+    gap: 0;
+    height: 48px;
+    padding: 16px 20px 8px;
+}
+
+.happy-day-divider[data-pill] .happy-day-divider__label,
+.happy-unread-divider[data-pill] .happy-unread-divider__label {
+    box-sizing: border-box;
+    height: 24px;
+    padding: 4px 10px;
+    background: var(--happy-messaging-separator-background);
+    border-radius: 999px;
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text-primary);
+}
+
+.happy-unread-divider[data-pill] .happy-unread-divider__label {
+    color: var(--happy-messaging-unread-text);
+}
+
+/* A virtual list draws each day's pill once, in the section that keeps it at
+   the top of the viewport; the row under it only holds its place. */
+.happy-message-list__virtual-row .happy-day-divider[data-pill] .happy-day-divider__label {
+    visibility: hidden;
 }
 
 /* ---- UnreadDivider ---------------------------------------------------- */
