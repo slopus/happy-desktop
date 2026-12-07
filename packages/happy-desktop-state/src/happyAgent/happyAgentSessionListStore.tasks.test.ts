@@ -133,7 +133,7 @@ it.each([false, true])(
         const creation = harness.list.taskCreate({ name: "New", selection });
         // The connection is told what the conversation runs on with the
         // creation itself, so its first words already run on it.
-        expect(harness.actions.createTask).toHaveBeenCalledWith("New", selection);
+        expect(harness.actions.createTask).toHaveBeenCalledWith("New", selection, false);
         let ready = false;
         void creation.ready.then(
             () => (ready = true),
@@ -301,7 +301,7 @@ it("creates a task, addressing its conversation at once and confirming the host'
     }));
 
     const creation = harness.list.taskCreate({ name: "  Invoice rounding  " });
-    expect(harness.actions.createTask).toHaveBeenCalledWith("Invoice rounding", undefined);
+    expect(harness.actions.createTask).toHaveBeenCalledWith("Invoice rounding", undefined, false);
     // Its address is known in the call: the connection named every id.
     expect(creation).toMatchObject({
         taskId: "new",
@@ -329,7 +329,7 @@ it("creates a task, addressing its conversation at once and confirming the host'
     const refused = harness.list.taskCreate({ name: "   " });
     await expect(refused.created).rejects.toThrow("The task's folder could not be created.");
     await expect(refused.ready).rejects.toThrow("The task's folder could not be created.");
-    expect(harness.actions.createTask).toHaveBeenLastCalledWith(undefined, undefined);
+    expect(harness.actions.createTask).toHaveBeenLastCalledWith(undefined, undefined, false);
     expect(harness.list.get().mutationError?.message).toContain(
         "The task's folder could not be created.",
     );
