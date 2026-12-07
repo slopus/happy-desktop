@@ -56,9 +56,10 @@
     min-width: 0;
 }
 
-/* A switch of the view's own that leads the row takes the pointer; its mark
-   and name are the band's, which carries the tab. */
-.happy-pane-header__lead > :not(.happy-pane-header__mark, .happy-pane-header__name) {
+/* A switch of the view's own that leads the row takes the pointer; its mark,
+   name, and notes are the band's, which carries the tab. */
+.happy-pane-header__lead
+    > :not(.happy-pane-header__mark, .happy-pane-header__name, .happy-pane-header__note) {
     pointer-events: auto;
 }
 
