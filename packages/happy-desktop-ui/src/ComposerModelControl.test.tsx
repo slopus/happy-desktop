@@ -79,7 +79,7 @@ it("composes the controlled model picker into the composer and navigates its men
     const send = view.$('[data-testid="composer"] [aria-label="Send message"]');
     expect(slot.element.contains(control.element)).toBe(true);
     expect(trigger.bounds().height).toBe(32);
-    expect(trigger.bounds().width).toBeGreaterThanOrEqual(160);
+    expect(trigger.bounds().width).toBeGreaterThanOrEqual(152);
     expect(trigger.bounds().width).toBeLessThan(240);
     expect(trigger.bounds().x + trigger.bounds().width).toBeCloseTo(send.bounds().x - 8, 1);
     expect(trigger.computedStyles(["background-color", "border-radius", "color"])).toEqual({
@@ -107,7 +107,7 @@ it("composes the controlled model picker into the composer and navigates its men
     const menu = view.$(
         '[data-testid="control"] [data-happy-desktop-ui="composer-model-control-menu"]',
     );
-    expect(menu.bounds().width).toBe(176);
+    expect(menu.bounds().width).toBe(190);
     expect(menu.bounds().x + menu.bounds().width).toBeCloseTo(
         control.bounds().x + control.bounds().width,
         1,

@@ -464,7 +464,9 @@ function Setting(props: {
         >
             <span>{props.label}</span>
             <span className="happy-composer-model-control__setting-value">{props.value}</span>
-            <Icon name="chevron-right" size={20} />
+            <span className="happy-composer-model-control__setting-chevron">
+                <Icon name="chevron-right" size={16} />
+            </span>
         </button>
     );
 }
@@ -1661,7 +1663,11 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                         <span className="happy-composer-model-control__effort">{effortLabel}</span>
                     ) : null}
                 </span>
-                {hasModels ? <Icon name="chevron-down" size={20} /> : null}
+                {hasModels ? (
+                    <span className="happy-composer-model-control__trigger-chevron">
+                        <Icon name="chevron-down" size={16} />
+                    </span>
+                ) : null}
             </button>
             {hasModels && open ? (
                 <div
@@ -1691,7 +1697,8 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                             {pick.effort.shortLabel ?? pick.effort.label}
                                         </span>
                                     ) : null}
-                                    {pick.selected ? <Check /> : null}
+                                    {/* Always laid out, so every effort ends on the same edge. */}
+                                    <Check />
                                 </button>
                             ))}
                             <div

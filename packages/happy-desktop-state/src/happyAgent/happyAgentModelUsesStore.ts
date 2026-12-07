@@ -128,33 +128,60 @@ export function happyAgentModelUsesStoreCreate(
     };
 }
 
+/** Where the catalog puts one configuration, which decides where its quick pick sits. */
+export interface HappyAgentModelUsePlace {
+    /** The family its provider belongs to, such as Claude; a family's picks sit together. */
+    readonly family: string;
+    /** The model's place in its family as the catalog lists it, strongest first. */
+    readonly model: number;
+    /** The effort's place among the model's own, least to most. */
+    readonly effort: number;
+    /** The account's place in the catalog, which settles one model served by two accounts. */
+    readonly account: number;
+}
+
 /**
- * The most used configurations the catalog can still serve, most used first,
- * then gathered by model: a model's other efforts follow its most used one,
- * so a model sits in one place however its efforts rank. Ties keep the order
- * each was first used, so the list does not shuffle between equal counts.
+ * The most used configurations the catalog can still serve, gathered by
+ * family. Families are ordered by their most used pick, so the family the
+ * person reaches for most leads. Inside a family the picks read strongest
+ * first whatever their counts: the catalog's model order, then the higher
+ * effort of one model. Ties in use keep the order each was first used, so the
+ * list does not shuffle between equal counts.
+ *
+ * `place` answers where the catalog puts a configuration, and nothing for one
+ * it can no longer serve.
  */
 export function happyAgentModelUsesTop(
     document: HappyAgentModelUsesDocument,
-    available: (use: HappyAgentModelUse) => boolean,
+    place: (use: HappyAgentModelUse) => HappyAgentModelUsePlace | undefined,
     limit = 3,
 ): readonly HappyAgentModelUse[] {
     const top = document.uses
-        .map((use, index) => ({ use, index }))
-        .filter((entry) => available(entry.use))
+        .flatMap((use, index) => {
+            const placed = place(use);
+            return placed === undefined ? [] : [{ use, index, place: placed }];
+        })
         .sort((left, right) => right.use.count - left.use.count || left.index - right.index)
-        .slice(0, limit)
-        .map((entry) => entry.use);
-    const families = new Map<string, HappyAgentModelUse[]>();
-    for (const use of top) {
-        const key = `${use.providerId}\n${use.modelId}`;
-        const family = families.get(key) ?? [];
-        family.push({
-            providerId: use.providerId,
-            modelId: use.modelId,
-            ...(use.effort === undefined ? {} : { effort: use.effort }),
-        });
-        families.set(key, family);
+        .slice(0, limit);
+    const families = new Map<string, (typeof top)[number][]>();
+    for (const entry of top) {
+        const family = families.get(entry.place.family) ?? [];
+        family.push(entry);
+        families.set(entry.place.family, family);
     }
-    return [...families.values()].flat();
+    return [...families.values()].flatMap((family) =>
+        family
+            // The family arrives most used first; sorting is stable, so that order settles a tie.
+            .sort(
+                (left, right) =>
+                    left.place.model - right.place.model ||
+                    right.place.effort - left.place.effort ||
+                    left.place.account - right.place.account,
+            )
+            .map(({ use }) => ({
+                providerId: use.providerId,
+                modelId: use.modelId,
+                ...(use.effort === undefined ? {} : { effort: use.effort }),
+            })),
+    );
 }

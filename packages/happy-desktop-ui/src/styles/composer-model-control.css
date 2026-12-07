@@ -81,6 +81,15 @@
     color: var(--text-secondary);
 }
 
+/* The pill's chevron is the menu's own: the same size and quiet colour as the
+ * ones on Model and Effort, so the closed pill and its open menu read as one. */
+.happy-composer-model-control__trigger-chevron {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    color: var(--text-secondary);
+}
+
 /* The usage warning: one ring before the model name, present only while the
  * selected account runs low, so a quiet pill reserves no room for it. The
  * ring's 12px box sits on the pill's centre line with the name's 18px line. */
@@ -125,6 +134,8 @@
 .happy-composer-model-control__menu {
     bottom: calc(100% + 8px);
     right: 0;
+    min-width: 190px;
+    max-width: 264px;
 }
 
 /* Each row names its setting, its current choice, and opens a list beside the menu. */
@@ -171,12 +182,40 @@
     white-space: nowrap;
 }
 
-/* Model, quieter effort, then the current pick's check read in sequence.
+/* The chevron reads as a quiet hint a step after the value, not as part of it.
+ * Its glyph is narrower than its box, so pulling the box out by its side bearing
+ * ends the ink where a check ends below the quick picks, both on the row's inset. */
+.happy-composer-model-control__setting-chevron {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    margin-left: 4px;
+    margin-right: -5px;
+    color: var(--text-secondary);
+}
+
+/* The model leads; its effort sits right, level with the values below, and the
+ * check keeps its slot after it on every pick, so efforts end on one edge.
  * Only the model name yields if the row hits the panel's width cap. */
+.happy-composer-model-control__quick-pick > .happy-composer-model-control__name {
+    margin-right: auto;
+}
+
 .happy-composer-model-control__quick-pick-effort {
     flex: 0 0 auto;
     color: var(--text-secondary);
     white-space: nowrap;
+}
+
+/* The check's ink starts where the chevron's does below it, so its effort ends
+ * level with the values; the check's wider ink runs on past the chevron's. */
+.happy-composer-model-control__quick-pick > .happy-composer-model-control__check {
+    margin-right: -6px;
+}
+
+.happy-composer-model-control__quick-pick:not([aria-checked="true"])
+    > .happy-composer-model-control__check {
+    visibility: hidden;
 }
 
 /* The model and effort lists open beside the menu, bottom edges level, placed

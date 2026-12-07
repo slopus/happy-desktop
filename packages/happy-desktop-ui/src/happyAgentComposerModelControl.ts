@@ -201,17 +201,33 @@ export function happyAgentComposerModelControlProps(
             (option) =>
                 option.providerId === providerId && option.modelId === modelId && !option.disabled,
         );
+    /* A family's models in the catalog's order, which lists the strongest first;
+     * one model served by several accounts takes a single place. */
+    const familyModels = new Map<string, string[]>();
+    for (const option of menus.modelOptions) {
+        const family = familyOf(option.providerType);
+        const models = familyModels.get(family) ?? [];
+        if (!models.includes(option.modelId)) models.push(option.modelId);
+        familyModels.set(family, models);
+    }
     const quickPicks =
         handlers.uses === undefined
             ? []
             : happyAgentModelUsesTop(handlers.uses, (use) => {
                   const option = optionOf(use.providerId, use.modelId);
-                  return (
-                      option !== undefined &&
-                      (option.efforts.length === 0
-                          ? use.effort === undefined
-                          : option.efforts.some((effort) => effort.level === use.effort))
+                  if (option === undefined) return undefined;
+                  const effort = option.efforts.findIndex(
+                      (candidate) => candidate.level === use.effort,
                   );
+                  if (option.efforts.length === 0 ? use.effort !== undefined : effort < 0)
+                      return undefined;
+                  const family = familyOf(option.providerType);
+                  return {
+                      family,
+                      model: familyModels.get(family)?.indexOf(option.modelId) ?? 0,
+                      effort,
+                      account: menus.modelOptions.indexOf(option),
+                  };
               }).flatMap((use) => {
                   const option = optionOf(use.providerId, use.modelId);
                   return option === undefined
