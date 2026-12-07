@@ -616,7 +616,7 @@
    two, so re-pointing them here colours its links, code and mentions too. The
    reader's bubble in an agent's conversation takes the same fill and keeps its
    own shape. */
-.happy-message[data-peer][data-own]:not([data-agent]) {
+.happy-message[data-own]:not([data-agent]) {
     --user-message-background: var(--happy-messaging-own-background);
     --user-message-text: var(--happy-messaging-own-text);
 }

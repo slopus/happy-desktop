@@ -746,8 +746,8 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             : {
                   opens: people.opens,
                   closes: people.closes,
-                  ...(people.named
-                      ? { name: personNameTone(author?.userId ?? author?.id ?? "") }
+                  ...(people.named && author !== undefined
+                      ? { name: personNameTone(author.userId ?? author.id) }
                       : {}),
                   ...(people.lane ? { lane: true, face: people.closes && !own } : {}),
                   ...(barWidth === undefined ? {} : { barWidth }),
