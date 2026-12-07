@@ -19,6 +19,8 @@ import {
     happyAgentOnboardingStoreCreate,
     happyAgentMobileConnectorStoreCreate,
     welcomeStoreCreate,
+    happyAgentModelUsesStoreCreate,
+    type HappyAgentModelUsesStore,
     type WelcomeStore,
     type HappyAgentOnboardingStore,
     HappyAgentApiError,
@@ -71,6 +73,7 @@ import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
 import { desktopScrollMemoryPersistence } from "./desktopScrollMemory";
 import { desktopViewPreferencesPersistence } from "./desktopViewPreferences";
 import { desktopWelcomePersistence } from "./desktopWelcome";
+import { desktopModelUsesPersistence } from "./desktopModelUses";
 import { desktopOnboardingState, desktopOnboardingStateUpdate } from "./desktopOnboardingState";
 import {
     desktopCloudServerCreated,
@@ -164,6 +167,8 @@ export interface HappyAgentSession {
     readonly mobileConnector: () => HappyAgentMobileConnectorStore;
     readonly profile: () => HappyAgentProfileStore | undefined;
     readonly providerUsage: HappyAgentProviderUsageStore | undefined;
+    /** Which model configurations this window sends with, for the picker's quick picks. */
+    readonly modelUses: HappyAgentModelUsesStore;
     readonly providers: HappyAgentProvidersStore;
     readonly providerSignIn: () =>
         | import("happy-desktop-state").HappyAgentProviderSignInStore
@@ -239,6 +244,8 @@ export interface HappyAgentSession {
     readonly securityPolicy: HappyAgentSecurityPolicyStore;
     readonly secrets: () => HappyAgentSecretsStore;
     readonly clusterSecrets: () => HappyAgentClusterSecretsStore | undefined;
+    /** Happy Cloud's access policies; undefined on a Happy Agent daemon. */
+    readonly policies: () => import("happy-desktop-state").HappyAgentPoliciesStore | undefined;
     /** This Happy Agent's published artifacts, materialized as their surfaces open. */
     readonly artifacts: HappyAgentArtifacts;
     /** The reader's feed on this Happy Agent, materialized as its surfaces open. */
@@ -560,6 +567,9 @@ export function happyAgentConnectionOpen(input: {
         { deviceBridges: input.deviceBridges ?? false, happyCloud: input.happyCloud === true },
     );
     const welcome = welcomeStoreCreate(desktopWelcomePersistence(input.happyAgentId));
+    const modelUses = happyAgentModelUsesStoreCreate(
+        desktopModelUsesPersistence(input.happyAgentId),
+    );
     // A Happy Cloud server is reached through Happy Cloud's own welcome, so it
     // opens on the server rather than introducing Happy from scratch again.
     if (input.cloudServer && !welcome.get().welcomeAcknowledged) welcome.welcomeAcknowledge();
@@ -889,6 +899,7 @@ export function happyAgentConnectionOpen(input: {
                     models: client.models,
                     profile: () => profileStore,
                     providerUsage: client.providerUsage(),
+                    modelUses,
                     providers: client.providers(),
                     providerSignIn: () => client.providerSignIn(),
                     credentialImport: () => client.credentialImport(),
@@ -938,6 +949,7 @@ export function happyAgentConnectionOpen(input: {
                     securityPolicy: client.securityPolicy(),
                     secrets: () => client.secrets(),
                     clusterSecrets: () => client.clusterSecrets(),
+                    policies: () => client.policies(),
                     artifacts: client.artifacts(),
                     feed: client.feed(),
                     surfaces: client.surfaces(),

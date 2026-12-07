@@ -23,6 +23,21 @@
     background: var(--surface);
 }
 
+/* A lone tab's header is placed from the panel, in the band above it. */
+.happy-browser-panel[data-lone] {
+    position: relative;
+}
+
+/* In a lone tab's header the toolbar's controls lead the row, the address
+   taking all the width the pane's own controls leave. */
+.happy-browser-panel__navigation {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
 .happy-browser-panel__address {
     flex: 1 1 0%;
     min-width: 0;
@@ -137,6 +152,15 @@
     flex-direction: column;
     gap: 2px;
     padding: 8px;
+}
+
+/* A refused offer, under the list so nothing in it moves, on the list's inset. */
+.happy-browser-panel__start-refused {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    padding: 0 8px 8px;
 }
 
 .happy-browser-panel__start-row {

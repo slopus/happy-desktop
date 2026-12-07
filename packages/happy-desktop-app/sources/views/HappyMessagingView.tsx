@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
+import { imageCopy } from "../imageCopy";
 import {
     happyMessagingChannelTitle,
     happyMessagingUnread,
@@ -7,17 +8,21 @@ import {
     type HappyMessagingFileDigest,
     type HappyMessagingJoinedChannel,
     type HappyMessagingNotifyLevel,
+    type HappyMessagingSettingsView,
     type HappyMessagingSnapshot,
     type HappyMessagingStore,
 } from "happy-desktop-state";
 import {
     HappyMessagingBrowseDialog,
+    HappyMessagingChannelAbout,
     HappyMessagingChannelCreateDialog,
     HappyMessagingChannelPage,
     HappyMessagingChannelSettingsDialog,
     HappyMessagingDmCreateDialog,
+    TabbedPane,
     type MenuItem,
     type SidebarSection,
+    type TabItem,
 } from "happy-desktop-ui";
 
 export const messagingRowId = (id: string) => `messaging:${id}`;
@@ -86,8 +91,28 @@ const levels = [
     { id: "none", label: "Nothing" },
 ] as const satisfies readonly { id: HappyMessagingNotifyLevel; label: string }[];
 
+/** The parts of a channel's settings its menu opens, by the menu action that opens each. */
+const settingsViews = {
+    settings: "about",
+    members: "members",
+    "members-add": "add",
+} as const satisfies Record<string, HappyMessagingSettingsView>;
+
+/**
+ * What a channel's or direct message's sidebar row and tab offer. A channel's
+ * name, topic, visibility, archiving, and people are in its settings, which
+ * the page itself no longer shows a header for; a direct message has none.
+ */
 export function messagingMenuItems(entry: HappyMessagingJoinedChannel): MenuItem[] {
     return [
+        ...(entry.channel.kind === "channel"
+            ? ([
+                  { kind: "item", id: "settings", label: "Channel settings…", icon: "settings" },
+                  { kind: "item", id: "members", label: "Members…", icon: "users" },
+                  { kind: "item", id: "members-add", label: "Add people…", icon: "plus" },
+                  { kind: "separator" },
+              ] satisfies MenuItem[])
+            : []),
         happyMessagingUnread(entry.read)
             ? { kind: "item", id: "read", label: "Mark as read" }
             : { kind: "item", id: "unread", label: "Mark as unread" },
@@ -114,8 +139,15 @@ export function messagingMenuSelect(
     store: HappyMessagingStore,
     channelId: HappyMessagingChannelId,
     action: string,
+    /** Shows the channel with one part of its settings open. */
+    onSettingsOpen: (channelId: HappyMessagingChannelId, view: HappyMessagingSettingsView) => void,
 ): void {
     switch (action) {
+        case "settings":
+        case "members":
+        case "members-add":
+            onSettingsOpen(channelId, settingsViews[action]);
+            break;
         case "read":
             store.channelReadMark(channelId);
             break;
@@ -180,6 +212,74 @@ export function HappyMessagingDialogs(props: {
     }
 }
 
+/**
+ * What the strip over a channel says about it: its topic and the people in
+ * it, each opening that part of its settings. It follows the channel's own
+ * store, as the page under it does.
+ */
+function HappyMessagingAboutSlot(props: { store: HappyMessagingChannelStore }) {
+    const { store } = props;
+    const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
+    return (
+        <HappyMessagingChannelAbout
+            channel={snapshot}
+            onAboutOpen={() => store.settingsOpen("about")}
+            onMembersOpen={() => store.settingsOpen("members")}
+        />
+    );
+}
+
+/**
+ * The pane a channel or direct message is shown in: one tab that carries its
+ * name, as an agent's does, with its topic and people on the strip's trailing
+ * lane and its menu on the tab. The page inside draws no header.
+ */
+export function HappyMessagingPane(props: {
+    label: string;
+    entry: HappyMessagingJoinedChannel | undefined;
+    snapshot: HappyMessagingSnapshot;
+    store: HappyMessagingChannelStore | undefined;
+    onMenuSelect: (action: string) => void;
+    children: ReactNode;
+}) {
+    const channel = props.entry?.channel;
+    const others = channel?.dmUserIds?.filter((id) => id !== props.snapshot.viewerId) ?? [];
+    const face =
+        channel?.kind === "dm" && others.length === 1 && others[0]
+            ? props.snapshot.people.get(others[0])?.imageUrl
+            : undefined;
+    const tab: TabItem =
+        channel?.kind === "channel" && channel.visibility === "private"
+            ? { id: "channel", label: channel.name ?? "", icon: "lock", closable: false }
+            : {
+                  id: "channel",
+                  label: props.label,
+                  closable: false,
+                  ...(face === undefined ? {} : { imageUrl: face }),
+              };
+    const entry = props.entry;
+    return (
+        <TabbedPane
+            activeId="channel"
+            /* One document needs no strip, as in an agent's pane: the band
+               goes, the lane's controls stand over the transcript, and what
+               scrolls up dissolves under the same veil. */
+            barHidden
+            barOverlay
+            className="happy-messaging-pane"
+            onSelect={() => {}}
+            onTabMenuSelect={(_tab, action) => props.onMenuSelect(action)}
+            size="medium"
+            tabMenuItems={() => (entry ? messagingMenuItems(entry) : [])}
+            tabSizing="content"
+            tabs={[tab]}
+            trailing={props.store ? <HappyMessagingAboutSlot store={props.store} /> : undefined}
+        >
+            {props.children}
+        </TabbedPane>
+    );
+}
+
 export function HappyMessagingView(props: {
     store: HappyMessagingChannelStore;
     unavailable?: string;
@@ -205,6 +305,7 @@ export function HappyMessagingView(props: {
                 onAttachmentRemove={store.attachmentRemove}
                 onAttachmentRetry={store.attachmentRetry}
                 onAttachmentDownload={store.attachmentDownload}
+                onImageCopy={imageCopy}
                 {...(props.mediaSource ? { attachmentMediaSource: props.mediaSource } : {})}
                 onMentionSelect={store.mentionSelect}
                 onOlderLoad={store.olderLoad}
@@ -219,7 +320,6 @@ export function HappyMessagingView(props: {
                 onMessageUnreadMark={store.messageUnreadMark}
                 onFailureDismiss={store.failureDismiss}
                 onJoin={() => void store.channelJoin().catch(() => undefined)}
-                onSettingsOpen={store.settingsOpen}
             />
             {channel && settings ? (
                 <HappyMessagingChannelSettingsDialog

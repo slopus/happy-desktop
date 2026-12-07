@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { appearanceStoreCreate, happyAgentSettingsStoreCreate } from "happy-desktop-state";
+import type {
+    HappyAgentAgentTitlesSnapshot,
+    HappyAgentAgentTitlesStore,
+} from "happy-desktop-state";
 import type { AppHappyAgentDirectoryStore } from "../../sources/AppHappyAgentView";
 import { happyAgentHistoryCreate } from "../../sources/navigation/happyAgentHistory";
 import {
@@ -20,6 +24,13 @@ beforeEach(() => {
 });
 
 function windowWith() {
+    const agents: HappyAgentAgentTitlesSnapshot = new Map();
+    const agentTitles: HappyAgentAgentTitlesStore = {
+        get: () => agents,
+        subscribe: () => () => undefined,
+        request: () => undefined,
+        [Symbol.dispose]: () => undefined,
+    };
     const files: unknown[] = [];
     const artifacts: unknown[] = [];
     const conversation = (id: string, title: string) => ({ id, title, activity: "idle" });
@@ -45,6 +56,9 @@ function windowWith() {
         },
         bots: [],
         tasks: [],
+        taskDirectory: [],
+        tasksArchived: [],
+        archivedSessions: [],
     };
     // A page that is not live, already read: its link opens the panel's viewer.
     const titles = new Map([
@@ -54,6 +68,7 @@ function windowWith() {
         ],
     ]);
     const workspace = {
+        agentTitles: () => agentTitles,
         get: () => ({ list, groupResume: new Map([["prj_one", "ses_one"]]) }),
         fileLinkOpen: (link: unknown, kind: unknown) => files.push({ link, kind }),
         panel: {

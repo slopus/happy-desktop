@@ -1,6 +1,8 @@
 import { fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import type {
+    HappyAgentAgentTitlesSnapshot,
+    HappyAgentAgentTitlesStore,
     HappyAgentBot,
     HappyAgentBotId,
     HappyAgentClockStore,
@@ -151,6 +153,13 @@ const PROJECTS: readonly HappyAgentProjectGroup[] = [
 ];
 
 function workspace(actions: Record<string, unknown>): HappyAgentWorkspaceStore {
+    const titles: HappyAgentAgentTitlesSnapshot = new Map();
+    const agentTitles: HappyAgentAgentTitlesStore = {
+        get: () => titles,
+        subscribe: () => () => undefined,
+        request: () => undefined,
+        [Symbol.dispose]: () => undefined,
+    };
     const snapshot = {
         list: {
             bots: [BOT],
@@ -181,6 +190,7 @@ function workspace(actions: Record<string, unknown>): HappyAgentWorkspaceStore {
     };
     return {
         get: () => snapshot,
+        agentTitles: () => agentTitles,
         deviceBridgeSupport: () => undefined,
         conversationsRetained: HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
         panel: {

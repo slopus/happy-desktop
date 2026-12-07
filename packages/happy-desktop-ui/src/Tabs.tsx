@@ -10,6 +10,7 @@ import {
     type PointerEvent as ReactPointerEvent,
 } from "react";
 import { CountBadge } from "./Badge";
+import { escapeLayerRegister } from "./escapeLayers";
 import { fixedBlockMeasure } from "./fixedBlock";
 import { haptic } from "./haptics";
 import { FileKindIcon } from "./FileKindIcon";
@@ -22,7 +23,7 @@ import { type ImageMark } from "./imageMark";
 import {
     transferFocusClaim,
     transferFocusRequest,
-    transferZoneAt,
+    transferDropAt,
     transferZonesArm,
     transferZonesDisarm,
     type TabTransferTarget,
@@ -218,9 +219,13 @@ export type TabsProps = {
      * The other places in the window a tab from this strip may be moved to.
      * Supplying them is what makes a tab leave the strip at all: it can be
      * dragged into the matching `TransferZone`, sent there with alt and the
-     * arrow pointing at it, or moved from its own context menu.
+     * arrow pointing at it, or moved from its own context menu. Given as a
+     * function, each tab names its own: a place only some tabs may go, such
+     * as where a chat floats, is offered and armed for those alone.
      */
-    transferTargets?: readonly TabTransferTarget[];
+    transferTargets?:
+        | readonly TabTransferTarget[]
+        | ((tab: TabItem) => readonly TabTransferTarget[]);
     /**
      * Whether one tab may leave this strip. Some cannot — a permanent section,
      * a view the other side has no form for — and they simply stay put rather
@@ -228,13 +233,45 @@ export type TabsProps = {
      */
     transferable?: (tab: TabItem) => boolean;
     /** Reports a tab moved into one of the targets. The owner performs the move. */
-    onTransfer?: (tabId: string, zone: string) => void;
+    onTransfer?: (tabId: string, zone: string, index?: number) => void;
 };
 const iconSizes: Record<TabsSize, 14 | 16 | 18> = {
     small: 14,
     medium: 16,
     large: 18,
 };
+
+/**
+ * The tab under the pointer once it has left the strip it was in. It is drawn
+ * at the pointer rather than in a bar because that is where the tab now is,
+ * and it never takes the pointer: the drop zone is found by hit-testing what
+ * is underneath. Anything that can be carried to a strip wears it, so an
+ * artifact dragged out of a reply or a chat dragged out of the sidebar reads
+ * as the tab it is about to become.
+ */
+export function TabCarried(props: {
+    /** What is carried, as the tab it is or would become. */
+    readonly tab: Pick<TabItem, "label" | "icon" | "filePath" | "imageMark" | "imageUrl">;
+    /** The pointer is over somewhere a release would drop it. */
+    readonly over?: boolean;
+    readonly size?: TabsSize;
+    /** The pointer, from the positioned ancestor's leading and top edges. */
+    readonly x: number;
+    readonly y: number;
+}) {
+    return (
+        <span
+            aria-hidden="true"
+            className="happy-tabs__carried"
+            data-happy-desktop-ui="tab-carried"
+            data-over={props.over ? "" : undefined}
+            style={{ left: props.x, top: props.y }}
+        >
+            {tabLeadingMark({ id: "", ...props.tab }, iconSizes[props.size ?? "small"])}
+            <span className="happy-tabs__tab-label">{props.tab.label}</span>
+        </span>
+    );
+}
 
 /** How long the pointer rests on a tab before the tab is reported as likely to be selected. */
 const TAB_INTENT_DWELL_MS = 60;
@@ -271,6 +308,8 @@ interface TabDrag {
     readonly carriedOriginY?: number;
     /** The transfer zone under the pointer, if the drop would land in one. */
     readonly zone?: string;
+    /** The slot in that zone, when it is another strip. */
+    readonly zoneIndex?: number;
     /**
      * The element holding the pointer capture, so a gesture that ends without a
      * pointer-up — Escape, or this strip going away — can hand it back.
@@ -410,16 +449,15 @@ export function Tabs(props: TabsProps) {
         const close = (event: Event) => {
             if (!menuRoot.current?.contains(event.target as Node)) setTabMenu(undefined);
         };
-        const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") setTabMenu(undefined);
-        };
         const dismiss = () => setTabMenu(undefined);
+        const escape = menuRoot.current
+            ? escapeLayerRegister(menuRoot.current, "menu", dismiss)
+            : undefined;
         document.addEventListener("pointerdown", close);
-        document.addEventListener("keydown", closeOnEscape);
         window.addEventListener("resize", dismiss);
         return () => {
             document.removeEventListener("pointerdown", close);
-            document.removeEventListener("keydown", closeOnEscape);
+            escape?.();
             window.removeEventListener("resize", dismiss);
         };
     }, [tabMenu]);
@@ -428,7 +466,7 @@ export function Tabs(props: TabsProps) {
         // Moving the tab is this component's own act, so it offers it itself
         // rather than making every strip in the product word it again.
         const moves: MenuItem[] = movable(tab)
-            ? targets().map((target) => ({
+            ? handTargets(tab).map((target) => ({
                   icon:
                       target.side === "leading"
                           ? ("panel-collapse" as const)
@@ -494,10 +532,18 @@ export function Tabs(props: TabsProps) {
         setAnnounceSlot(slot);
         setAnnouncements(slot === 0 ? [text, ""] : ["", text]);
     };
-    const targets = (): readonly TabTransferTarget[] => local.transferTargets ?? [];
+    const targets = (tab: TabItem | undefined): readonly TabTransferTarget[] => {
+        const given = local.transferTargets;
+        if (given === undefined) return [];
+        if (typeof given !== "function") return given;
+        return tab === undefined ? [] : given(tab);
+    };
+    /** The destinations a keyboard or a menu can name, without a pointer's slots. */
+    const handTargets = (tab: TabItem): readonly TabTransferTarget[] =>
+        targets(tab).filter((target) => target.pointerOnly !== true);
     /** Whether this tab is one the owner lets leave the strip. */
     const movable = (tab: TabItem): boolean =>
-        targets().length > 0 &&
+        targets(tab).length > 0 &&
         local.onTransfer !== undefined &&
         (local.transferable?.(tab) ?? true);
     /**
@@ -506,9 +552,14 @@ export function Tabs(props: TabsProps) {
      * the moved tab should be waiting for them on the other side rather than
      * leaving focus on a strip that no longer holds it.
      */
-    const transferRun = (tab: TabItem, target: TabTransferTarget, handed = false): void => {
+    const transferRun = (
+        tab: TabItem,
+        target: TabTransferTarget,
+        handed = false,
+        index?: number,
+    ): void => {
         if (handed) transferFocusRequest(tab.id);
-        local.onTransfer?.(tab.id, target.zone);
+        local.onTransfer?.(tab.id, target.zone, index);
         haptic("impact");
         moveAnnounce(`${tab.label} moved to ${target.label}`);
     };
@@ -531,17 +582,15 @@ export function Tabs(props: TabsProps) {
             dragPaint(undefined);
             transferZonesDisarm();
         };
-        const cancel = (event: KeyboardEvent) => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
+        const cancel = () => {
             // Dropped nowhere: the strip keeps the order it had and the tab
             // stays where it was, which is what makes a drag reversible.
             dragClick.current = true;
             release();
         };
-        document.addEventListener("keydown", cancel);
+        const escape = list.current ? escapeLayerRegister(list.current, "bar", cancel) : undefined;
         return () => {
-            document.removeEventListener("keydown", cancel);
+            escape?.();
             // The zones are marked in the document rather than in this tree, so
             // a strip torn down mid-gesture — the project closed, the group
             // replaced — would otherwise leave them lit with nothing to drop.
@@ -579,7 +628,8 @@ export function Tabs(props: TabsProps) {
         captured.setPointerCapture(event.pointerId);
         // Every place this tab could go lights up as it is picked up, so where
         // a drag is allowed to end is visible before it has gone anywhere.
-        if (movable(local.tabs[index]!)) transferZonesArm(targets().map((target) => target.zone));
+        if (movable(local.tabs[index]!))
+            transferZonesArm(targets(local.tabs[index]).map((target) => target.zone));
         dragSet({
             captured,
             carried: false,
@@ -610,21 +660,23 @@ export function Tabs(props: TabsProps) {
         const tab = local.tabs[current.from];
         const carried = outside && tab !== undefined && movable(tab);
         if (!current.moved && !carried && Math.abs(deltaX) < DRAG_THRESHOLD) return;
-        const zone = carried
-            ? transferZoneAt(
+        const drop = carried
+            ? transferDropAt(
                   event.clientX,
                   event.clientY,
-                  targets().map((target) => target.zone),
+                  targets(tab).map((target) => target.zone),
               )
             : undefined;
-        if (!carried && current.carried) transferZonesArm(targets().map((target) => target.zone));
+        const zone = drop?.zone;
+        if (!carried && current.carried)
+            transferZonesArm(targets(tab).map((target) => target.zone));
         const carriedOrigin =
             carried && !current.carried && list.current
                 ? fixedBlockMeasure(list.current)
                 : undefined;
         // A tick when the tab crosses into a new slot, and one when it crosses
         // into a zone: both are the moment the drop's meaning changes.
-        if (zone !== current.zone) haptic("selection");
+        if (zone !== current.zone || drop?.index !== current.zoneIndex) haptic("selection");
         // While the tab is being carried the strip stops rearranging itself:
         // the drag has stopped being about the order it came from.
         const to = carried ? current.to : dragTargetIndex(current, deltaX);
@@ -641,6 +693,7 @@ export function Tabs(props: TabsProps) {
                 ? {}
                 : { carriedOriginX: carriedOrigin.left, carriedOriginY: carriedOrigin.top }),
             ...(zone === undefined ? { zone: undefined } : { zone }),
+            zoneIndex: drop?.index,
         });
     };
 
@@ -655,8 +708,8 @@ export function Tabs(props: TabsProps) {
         // outside the strip it goes nowhere: a drag that ends over the
         // transcript is a drag the reader thought better of, not a drop.
         if (current.zone !== undefined && tab) {
-            const target = targets().find((candidate) => candidate.zone === current.zone);
-            if (target) transferRun(tab, target);
+            const target = targets(tab).find((candidate) => candidate.zone === current.zone);
+            if (target) transferRun(tab, target, false, current.zoneIndex);
             return;
         }
         if (current.carried) return;
@@ -681,7 +734,7 @@ export function Tabs(props: TabsProps) {
         if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (!movable(tab)) return;
         const side = event.key === "ArrowLeft" ? "leading" : "trailing";
-        const target = targets().find((candidate) => candidate.side === side);
+        const target = handTargets(tab).find((candidate) => candidate.side === side);
         if (!target) return;
         event.preventDefault();
         // A hand already holds this tab: two moves of the same tab at once would
@@ -854,23 +907,13 @@ export function Tabs(props: TabsProps) {
                 );
             })}
             {drag?.carried && local.tabs[drag.from] ? (
-                /* The tab under the pointer once it has left the strip. It is
-                   drawn at the pointer rather than in the bar because that is
-                   where the tab now is, and it never takes the pointer: the
-                   drop zone is found by hit-testing what is underneath. */
-                <span
-                    aria-hidden="true"
-                    className="happy-tabs__carried"
-                    data-happy-desktop-ui="tab-carried"
-                    data-over={drag.zone === undefined ? undefined : ""}
-                    style={{
-                        left: drag.pointerX - (drag.carriedOriginX ?? 0),
-                        top: drag.pointerY - (drag.carriedOriginY ?? 0),
-                    }}
-                >
-                    {tabLeadingMark(local.tabs[drag.from]!, iconSizes[size()])}
-                    <span className="happy-tabs__tab-label">{local.tabs[drag.from]!.label}</span>
-                </span>
+                <TabCarried
+                    over={drag.zone !== undefined}
+                    size={size()}
+                    tab={local.tabs[drag.from]!}
+                    x={drag.pointerX - (drag.carriedOriginX ?? 0)}
+                    y={drag.pointerY - (drag.carriedOriginY ?? 0)}
+                />
             ) : null}
             {/* Said out loud, never drawn. Both regions stay mounted, because a
                 region that arrives with its own text is one a screen reader may
@@ -904,7 +947,7 @@ export function Tabs(props: TabsProps) {
                                 setTabMenu(undefined);
                                 if (actionId.startsWith(TRANSFER_MENU_PREFIX)) {
                                     const zone = actionId.slice(TRANSFER_MENU_PREFIX.length);
-                                    const target = targets().find(
+                                    const target = targets(tab).find(
                                         (candidate) => candidate.zone === zone,
                                     );
                                     if (target) transferRun(tab, target, true);

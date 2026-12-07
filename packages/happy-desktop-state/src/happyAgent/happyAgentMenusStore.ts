@@ -49,7 +49,10 @@ export function happyAgentMenusDerive(
             return { providerId: memberId, ...(name === undefined ? {} : { providerName: name }) };
         });
     const optionOf = (
-        provider: Pick<HappyAgentModelProvider, "id" | "name" | "type" | "poolMembers">,
+        provider: Pick<
+            HappyAgentModelProvider,
+            "id" | "name" | "type" | "poolMembers" | "cloudPoolLabel"
+        >,
         model: HappyAgentModel,
         disabled: boolean,
     ): HappyAgentModelOption => {
@@ -57,6 +60,9 @@ export function happyAgentMenusDerive(
         const poolMembers = poolMembersOf(provider);
         return {
             providerId: provider.id,
+            ...(provider.cloudPoolLabel === undefined
+                ? {}
+                : { cloudPoolLabel: provider.cloudPoolLabel }),
             ...(provider.name === undefined ? {} : { providerName: provider.name }),
             modelId: model.id,
             name: model.name,

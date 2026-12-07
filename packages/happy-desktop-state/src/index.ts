@@ -211,6 +211,12 @@ export type {
     HappyAgentArtifactTitlesSnapshot,
     HappyAgentArtifactTitlesStore,
 } from "./artifacts/artifactTitlesStore.js";
+export {
+    happyAgentAgentTitleOfWorkspace,
+    type HappyAgentAgentTitle,
+    type HappyAgentAgentTitlesSnapshot,
+    type HappyAgentAgentTitlesStore,
+} from "./happyAgent/happyAgentAgentTitlesStore.js";
 // The Happy link grammar is the daemon client's; the app reads it from here.
 export {
     HAPPY_REFERENCE_KINDS,
@@ -262,6 +268,10 @@ export * from "./happyAgent/happyAgentCloudUsage.js";
 export * from "./happyAgent/happyAgentCloudUsageStore.js";
 export * from "./happyAgent/happyAgentProviderAddLink.js";
 export * from "./happyAgent/happyAgentComputerMonitorLink.js";
+export * from "./happyAgent/happyAgentPolicies.js";
+export * from "./happyAgent/happyAgentPoliciesStore.js";
+export * from "./happyAgent/happyAgentPolicies.js";
+export * from "./happyAgent/happyAgentPoliciesStore.js";
 export * from "./happyAgent/happyAgentRepositoriesStore.js";
 export * from "./happyAgent/happyAgentOnboardingSettingsStore.js";
 export * from "./happyAgent/happyAgentPaymentsStore.js";
@@ -313,6 +323,7 @@ export * from "./happyAgent/happyAgentGlobalSkillsStore.js";
 export * from "./happyAgent/happyAgentSessionListStore.js";
 export * from "./happyAgent/happyAgentSettingsStore.js";
 export * from "./happyAgent/happyAgentModelPreferences.js";
+export * from "./happyAgent/happyAgentModelUsesStore.js";
 export type {
     HappyAgentUserSettingsDocument,
     HappyAgentUserSettingsPersistence,
@@ -348,8 +359,10 @@ export {
     happyAgentTasksBrowsable,
     happyAgentTasksJoined,
 } from "./happyAgent/happyAgentTasks.js";
+export * from "./happyAgent/happyAgentTaskLayout.js";
 export * from "./happyAgent/happyAgentTaskPins.js";
 export * from "./happyAgent/happyAgentWindowStore.js";
+export * from "./happyAgent/happyAgentWorkspacePlace.js";
 export * from "./happyAgent/happyAgentWorkspaceMemory.js";
 export * from "./happyAgent/happyAgentWorkspaceStore.js";
 export * from "./happyAgent/happyAgentViewPreferences.js";

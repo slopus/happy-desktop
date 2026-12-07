@@ -1,6 +1,8 @@
 import { fireEvent, render } from "@testing-library/react";
 import { expect, it, onTestFinished } from "vitest";
 import type {
+    HappyAgentAgentTitlesSnapshot,
+    HappyAgentAgentTitlesStore,
     ConversationEntry,
     HappyAgentClockStore,
     HappyAgentConnectionStore,
@@ -73,6 +75,13 @@ const PROJECTS = [
 ] as unknown as Projects;
 
 function workspace() {
+    const titles: HappyAgentAgentTitlesSnapshot = new Map();
+    const agentTitles: HappyAgentAgentTitlesStore = {
+        get: () => titles,
+        subscribe: () => () => undefined,
+        request: () => undefined,
+        [Symbol.dispose]: () => undefined,
+    };
     const calls: string[] = [];
     const taskComposer = composerStoreCreate("task-create");
     const conversationComposer = composerStoreCreate(SESSION);
@@ -81,6 +90,8 @@ function workspace() {
             bots: [],
             tasks: [],
             taskDirectory: [],
+            tasksArchived: [],
+            archivedSessions: [],
             projects: { type: "ready" as const, value: PROJECTS },
         },
         conversation: {
@@ -131,6 +142,7 @@ function workspace() {
     };
     const store = {
         get: () => snapshot,
+        agentTitles: () => agentTitles,
         deviceBridgeSupport: () => undefined,
         conversationsRetained: HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
         panel: happyAgentPanelStoreCreate({

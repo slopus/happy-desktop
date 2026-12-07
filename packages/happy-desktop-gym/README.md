@@ -396,6 +396,53 @@ pnpm --dir packages/happy-desktop-gym gym:electron clean --root <printed-run-roo
 without the Gym ownership marker. Keep a run for inspection, or clean it
 explicitly after collecting the artifacts.
 
+## Session gym: leaving a task in an active team
+
+`PERF_MODE=cluster-leave` in `perf/sessionGym.ts` drives the built **cloud web renderer** in
+headless Chromium. It clicks the active task's **Leave** control (not Archive or Switch),
+checks the fixture's membership, rejoins the task, and alternates between a reader-owned
+task and one owned by a teammate. The
+sidebar contains twelve joined tasks, nested agent work, a DM and a group conversation.
+
+```sh
+pnpm build:cloud-web
+PERF_MODE=cluster-leave HAPPY_TEST_DEPTH=cheap \
+  node --import tsx packages/happy-desktop-gym/perf/sessionGym.ts
+```
+
+The same three workloads run at both depths: quiet, DM and group updates with no running
+agent, then those updates plus agent deltas. Cheap measures six exits per workload with one
+streaming agent in the last workload; full measures 24 with two. Both discard two warm-ups
+per workload. Traffic and membership are synthetic and private to a fresh loopback HTTP/SSE
+fixture. The renderer uses its normal sync, workspace, messaging and sidebar code. This is
+not a measurement of a deployed server, Postgres, a provider, or WAN latency. It needs no
+copied user profile, provider credentials, or team data.
+
+`PERF_OUT` selects the JSON output (default `.context/cluster-leave.json`). It reports the
+trusted click to row removal and to the next paint opportunity, plus frame gaps during the
+glide, visible rows/spinners, traffic counts, renderer script/style/layout time, and API
+requests. Request counts and renderer CPU metrics cover the glide window, not just the
+click handler. The JSON includes separate summaries by owner and a fingerprint of the
+built renderer. The gym rejects refused API calls, verifies both messaging rows change,
+and checks a live delta-only marker in each streaming conversation outside the timed trials.
+The second animation frame is a paint opportunity, not a timestamp from the
+display. Compare the three workloads on the same build and machine; with only six samples
+the cheap p95 is the slowest sample. `PERF_RENDERER_DIR` selects an alternate cloud web build.
+`PERF_CLUSTER_LATENCY_MS=75` adds a controlled 75 ms minimum request latency in Chromium
+after startup and verifies it on the leave POST; the default is unthrottled loopback.
+This is synthetic, not a sampled WAN trace.
+
+For the sidebar spinner's **appearance**, run the UI pixel gym separately:
+
+```sh
+pnpm --dir packages/happy-desktop-ui test --depth=cheap src/Spinner.test.tsx
+```
+
+It compares the production 16px spinner to an independent reference pulse in light and
+dark themes at 2×, including all eight parked frames. `--depth=full` also samples every
+4ms through a turn and checks all 100 turns of the long loop. It needs no backend or
+historical checkout. Use the session gym above for leave latency.
+
 ## Session gym leak mode
 
 `perf/sessionGym.ts` drives the production renderer in Chromium against a perf

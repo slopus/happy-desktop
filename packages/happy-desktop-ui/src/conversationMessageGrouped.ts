@@ -82,6 +82,53 @@ export function conversationMessageGrouped(
 }
 
 /**
+ * How a transcript among people is drawn, as a messenger draws a group: in a
+ * `group` each run of someone else's bubbles opens on their name and closes
+ * beside their face; in a `direct` conversation with one other person their
+ * bubbles carry neither. Either way a run's bubbles sit close together and
+ * runs stand further apart. Absent, rows keep the agent conversation's look.
+ */
+export type ConversationPeople = "group" | "direct";
+
+/** Two messages from one person further apart than this are separate runs. */
+const PEOPLE_RUN_GAP_MS = 5 * 60_000;
+
+/**
+ * Where a person's message stands in its run of consecutive messages from
+ * them. Another author, five minutes without a message, or a divider or any
+ * other row between two messages ends the run.
+ */
+export type ConversationPeopleRun = {
+    /** No message of theirs directly precedes it. */
+    readonly opens: boolean;
+    /** No message of theirs directly follows it. */
+    readonly closes: boolean;
+};
+
+/** Whether the message at `index` continues the run of the message before it. */
+function peopleRunContinues(entries: readonly ConversationEntry[], index: number): boolean {
+    const entry = entries[index];
+    const previous = entries[index - 1];
+    if (entry?.kind !== "message" || previous?.kind !== "message") return false;
+    if (!conversationMessageGrouped(entries, index)) return false;
+    const gap = Date.parse(entry.message.createdAt) - Date.parse(previous.message.createdAt);
+    // Times that cannot be read break nothing: the authors already agree.
+    return !(gap > PEOPLE_RUN_GAP_MS);
+}
+
+export function conversationPeopleRun(
+    entries: readonly ConversationEntry[],
+    index: number,
+): ConversationPeopleRun | undefined {
+    const entry = entries[index];
+    if (entry?.kind !== "message" || entry.message.sender?.kind !== "human") return undefined;
+    return {
+        opens: !peopleRunContinues(entries, index),
+        closes: !peopleRunContinues(entries, index + 1),
+    };
+}
+
+/**
  * Whether this is the reader's own message opening a run of theirs that the
  * next row continues. An own bubble carries no header, so padding is the only
  * thing between two of them: a fresh group's trailing 16px against the next

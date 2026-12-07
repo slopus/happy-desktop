@@ -100,7 +100,7 @@
 .happy-tabbed-pane[data-bar-overlay][data-bar-hidden] {
     --happy-main-inset-top: 0px;
     --happy-main-cover-top: var(--happy-tabbed-pane-bar-height);
-    --happy-main-veil-top: calc(var(--happy-tabbed-pane-bar-height) + 32px);
+    --happy-main-veil-top: calc(var(--happy-tabbed-pane-bar-height) + 24px);
 }
 
 .happy-tabbed-pane[data-bar-overlay] > .happy-tabbed-pane__bar {
@@ -122,9 +122,12 @@
 /* An overlaid bar keeps its trailing controls when it hides: the strip and its
    band go, and they stay where they were, standing on the content the way the
    window's other header controls do. Nothing under them moves either way. A
-   trailing lane whose control draws nothing leaves the bar hidden. */
+   trailing lane whose control draws nothing leaves the bar hidden. A strip a
+   drag could end on is the whole strip again (below), taking the pointer. */
 .happy-tabbed-pane[data-bar-overlay][data-bar-hidden]
-    > .happy-tabbed-pane__bar:has(> .happy-tabbed-pane__trailing:not(:empty)) {
+    > .happy-tabbed-pane__bar:not([data-transfer-drag]):has(
+        > .happy-tabbed-pane__trailing:not(:empty)
+    ) {
     /* Over the body's veil, which would otherwise wash the controls out. */
     z-index: 4;
     display: flex;
@@ -146,16 +149,18 @@
 }
 
 /* Without its bar the body runs to the pane's top edge, under whatever window
-   controls ride there. A veil the height of the bar and more, in the body's own
-   surface, lets what scrolls up there dissolve rather than run into those
-   controls. It never moves anything and takes no pointer, and nothing under
+   controls ride there. A veil in the body's own surface, solid for the bar's
+   height and then fading over 24px, keeps what scrolls up there from running
+   into those controls. The fade is short and eased: a long linear one read as
+   stacked bands. It never moves anything and takes no pointer, and nothing under
    it starts a selection; in a desktop window it is also the band the window
    is held by, in the strip's place (app-shell.css). */
 .happy-tabbed-pane__veil {
     display: none;
 }
 
-.happy-tabbed-pane[data-bar-overlay][data-bar-hidden] > .happy-tabbed-pane__veil {
+.happy-tabbed-pane[data-bar-overlay]:is([data-bar-hidden], [data-bar-float])
+    > .happy-tabbed-pane__veil {
     position: absolute;
     z-index: 3;
     top: 0;
@@ -164,11 +169,13 @@
     left: 1px;
     display: block;
     height: var(--happy-main-veil-top);
+    /* Solid over the bar's height, then gone within 24px on the same eased
+       curve the floating chat card's history fades by. */
     background: linear-gradient(
         to bottom,
-        var(--surface),
-        color-mix(in srgb, var(--surface) 85%, transparent) 35%,
-        color-mix(in srgb, var(--surface) 45%, transparent) 70%,
+        var(--surface) calc(100% - 24px),
+        color-mix(in srgb, var(--surface) 65%, transparent) calc(100% - 16px),
+        color-mix(in srgb, var(--surface) 20%, transparent) calc(100% - 8px),
         transparent
     );
     pointer-events: none;
@@ -179,6 +186,103 @@
    by. The fade below it is paint only. */
 .happy-tabbed-pane__veil-band {
     height: var(--happy-tabbed-pane-bar-height);
+}
+
+/*
+ * A held band: the bar is hidden but its height stays clear at the top of the
+ * body, so the body's inset is the same with the strip and without it. The
+ * document under it starts below the band, there is nothing passing under the
+ * band to veil, and the strip arriving covers only room that was already
+ * empty. The pane's trailing controls stand in the band either way.
+ */
+.happy-tabbed-pane[data-bar-overlay][data-bar-hidden][data-bar-held] {
+    --happy-main-inset-top: var(--happy-tabbed-pane-bar-height);
+    --happy-main-cover-top: 0px;
+    --happy-main-veil-top: 0px;
+}
+
+.happy-tabbed-pane[data-bar-overlay][data-bar-hidden][data-bar-held] > .happy-tabbed-pane__veil {
+    display: none;
+}
+
+/*
+ * A floating bar: shown, it lies over the top of the body as a hidden one
+ * leaves it, with no inset, its height kept clear above the first row, and
+ * the veil fading what scrolls up under it. Its arriving and going changes
+ * none of the three, so a transcript under it holds still.
+ */
+.happy-tabbed-pane[data-bar-overlay][data-bar-float] {
+    --happy-main-inset-top: 0px;
+    --happy-main-cover-top: var(--happy-tabbed-pane-bar-height);
+    --happy-main-veil-top: calc(var(--happy-tabbed-pane-bar-height) + 32px);
+}
+
+/*
+ * The band of a pane with one tab and no strip, as that tab's handle. It lies
+ * over the held band, under the pane's trailing controls, and is nothing but
+ * somewhere to press: an overlay on room the pane was already holding. In a
+ * desktop window it is cut out of the band the window is held by, since a drag
+ * here carries the tab and not the window.
+ */
+.happy-tabbed-pane__grab {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    right: var(--happy-tabbed-pane-end-lane, 0px);
+    left: 0;
+    box-sizing: border-box;
+    height: var(--happy-tabbed-pane-bar-height);
+    touch-action: none;
+    user-select: none;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+/* Only a band that carries its tab says so; one that only has a menu does not. */
+.happy-tabbed-pane__grab[data-grab] {
+    cursor: grab;
+}
+
+/* The carried tab's place on the window's overlay lane: it lays out nothing. */
+.happy-tabbed-pane__carried {
+    display: contents;
+}
+
+.happy-tabbed-pane__grab[data-dragging] {
+    cursor: grabbing;
+}
+
+/*
+ * A strip a live drag could end on is shown for as long as the drag lasts,
+ * whatever the pane's tab count says, since a strip that is not there cannot
+ * be dropped on. It is laid over the top of the body, so showing it moves
+ * nothing.
+ */
+.happy-tabbed-pane[data-bar-overlay][data-bar-hidden]
+    > .happy-tabbed-pane__bar[data-transfer-drag] {
+    z-index: 4;
+    display: flex;
+    background: var(--surface);
+    box-shadow: inset 0 -1px var(--divider);
+    pointer-events: auto;
+}
+
+.happy-tabbed-pane[data-bar-overlay][data-bar-hidden]
+    > .happy-tabbed-pane__bar[data-transfer-drag]
+    > :not(.happy-tabbed-pane__trailing) {
+    visibility: visible;
+}
+
+/* The strip as somewhere to drop: outlined while a drag could end on it, and
+   in the drop colour while the pointer is over it, as a `TransferZone` is. */
+.happy-tabbed-pane__bar[data-transfer-drag="armed"] {
+    outline: 2px dashed color-mix(in srgb, var(--text-secondary) 40%, transparent);
+    outline-offset: -4px;
+}
+
+.happy-tabbed-pane__bar[data-transfer-drag="over"] {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -4px;
 }
 
 .happy-tabbed-pane__scroller {
@@ -318,6 +422,9 @@
 }
 
 .happy-tabbed-pane__body {
+    /* The end lane a pane's owner sets is its strip's; panes nested in the
+       body stand under no such control. */
+    --happy-tabbed-pane-end-lane: 0px;
     position: relative;
     display: flex;
     flex: 1;

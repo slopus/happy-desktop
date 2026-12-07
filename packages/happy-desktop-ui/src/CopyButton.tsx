@@ -14,6 +14,8 @@ export interface CopyButtonProps {
     readonly caption?: string;
     /** Said instead of the caption for the moment after a copy lands. */
     readonly copiedCaption?: string;
+    /** How long the copy confirmation stays; defaults to the shared brief feedback. */
+    readonly copiedDurationMs?: number;
     readonly style?: CSSProperties;
     /**
      * Exact text handed to the clipboard, read lazily when deriving it is
@@ -51,7 +53,7 @@ export function CopyButton(props: CopyButtonProps) {
             copiedTimer.current = setTimeout(() => {
                 copiedTimer.current = undefined;
                 setCopied(false);
-            }, COPIED_MS);
+            }, props.copiedDurationMs ?? COPIED_MS);
         } catch {
             // The browser owns clipboard permission; keep the action retryable.
         }

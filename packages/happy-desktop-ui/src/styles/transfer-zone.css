@@ -14,6 +14,20 @@
     min-height: 0;
 }
 
+/* An overlay zone has no content of its own: it fills the box its owner
+   positioned for it, over part of a region. At rest it is nothing and takes no
+   pointer; armed, it is what the drag's hit test finds there. */
+.happy-transfer-zone[data-placement="overlay"] {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.happy-transfer-zone[data-placement="overlay"][data-transfer-state],
+.happy-transfer-zone[data-placement="overlay"][data-transfer-drag] {
+    pointer-events: auto;
+}
+
 /* The invitation is an overlay over the whole region, which is exactly what
    absolute positioning is for: it must cover content it is not part of, and it
    must not take part in the column it is drawn over. */
@@ -81,4 +95,50 @@
 .happy-transfer-zone[data-transfer-state="armed"] .happy-transfer-zone__badge,
 .happy-transfer-zone[data-transfer-drag="armed"] .happy-transfer-zone__badge {
     opacity: 0.7;
+}
+
+/* Only the zone the pointer is over names itself: an armed zone's label would
+   otherwise show round the edges of that one's, where zones overlap. */
+:root:has([data-transfer-drag="over"])
+    .happy-transfer-zone[data-transfer-drag="armed"]
+    .happy-transfer-zone__badge {
+    opacity: 0;
+}
+
+/*
+ * An overlay zone is drawn over content that goes on around it, so its
+ * invitation is a box of its own: inset from the zone's edges, washed in the
+ * surface so what it says reads over the text underneath, and outlined in a
+ * tone that shows on that text. Over, it takes the same fill and drop colour a
+ * region does.
+ */
+.happy-transfer-zone[data-placement="overlay"] .happy-transfer-zone__invite {
+    inset: 8px;
+    padding-bottom: 16px;
+    border-radius: var(--happy-radius-md);
+    outline-offset: -2px;
+}
+
+.happy-transfer-zone[data-placement="overlay"][data-transfer-state="armed"]
+    .happy-transfer-zone__invite,
+.happy-transfer-zone[data-placement="overlay"][data-transfer-drag="armed"]
+    .happy-transfer-zone__invite {
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    outline-color: color-mix(in srgb, var(--text-secondary) 40%, transparent);
+}
+
+.happy-transfer-zone[data-placement="overlay"][data-transfer-state="over"]
+    .happy-transfer-zone__invite,
+.happy-transfer-zone[data-placement="overlay"][data-transfer-drag="over"]
+    .happy-transfer-zone__invite {
+    background:
+        linear-gradient(var(--surface-ripple), var(--surface-ripple)),
+        color-mix(in srgb, var(--surface) 80%, transparent);
+}
+
+.happy-transfer-zone[data-placement="overlay"][data-transfer-state="armed"]
+    .happy-transfer-zone__badge,
+.happy-transfer-zone[data-placement="overlay"][data-transfer-drag="armed"]
+    .happy-transfer-zone__badge {
+    opacity: 1;
 }

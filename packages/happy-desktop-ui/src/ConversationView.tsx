@@ -67,9 +67,11 @@ import {
     conversationTurnStatusAfterActivity,
     conversationTurnStatusStartsGroup,
     conversationWorkingStatusStartsGroup,
+    type ConversationPeople,
 } from "./conversationMessageGrouped";
 import {
     contentWidth,
+    conversationMessagePeople,
     conversationReferencesSignature,
     conversationRowHeight,
     conversationWorkingStatusHeight,
@@ -90,6 +92,7 @@ import {
 } from "./conversationInlinePages";
 import { EmptyState } from "./EmptyState";
 import {
+    DayDivider,
     Message,
     MessageList,
     type MessageListLegacyScrollPosition,
@@ -228,6 +231,13 @@ export type ConversationViewProps = {
     agentAuthor?: ConversationAuthor;
     /** Identity id of the reader, so their own messages take the own treatment. */
     viewerId?: string;
+    /**
+     * The conversation is among people, with no agent in it: a channel or a
+     * direct message. Their messages are then drawn as a messenger draws them;
+     * see `ConversationPeople`. Absent, every row keeps the agent
+     * conversation's look.
+     */
+    people?: ConversationPeople;
     /**
      * Which conversation these entries belong to. It is the transcript's
      * lifetime boundary: switching conversations mounts a new list, so one
@@ -477,6 +487,7 @@ function conversationRowClassName(
     index: number,
     liveStatus: boolean,
     viewerId: string | undefined,
+    people: boolean,
 ): string | undefined {
     const classNames: string[] = [];
     if (
@@ -490,7 +501,8 @@ function conversationRowClassName(
         classNames.push("happy-conversation__continues");
     if (conversationMessageClosedByStatus(entries, index, liveStatus))
         classNames.push("happy-conversation__closing");
-    if (conversationOwnMessageContinued(entries, index, viewerId))
+    /* Among people a row's padding already follows its run on both edges. */
+    if (!people && conversationOwnMessageContinued(entries, index, viewerId))
         classNames.push("happy-conversation__own-continued");
     if (conversationOwnRunContinues(entries, index, viewerId))
         classNames.push("happy-conversation__own-run-continues");
@@ -1049,6 +1061,7 @@ export function ConversationView(props: ConversationViewProps) {
                 ? { toolSection: true }
                 : {}),
             ...(questionLine(entry) ? { questionLine: true } : {}),
+            ...(props.people ? { people: props.people } : {}),
             viewerId: props.viewerId,
             width,
         };
@@ -1167,6 +1180,7 @@ export function ConversationView(props: ConversationViewProps) {
                             switchTargets?.map(conversationFailureTargetLabel).join("\n"),
                             switchPreferred && conversationFailureTargetKey(switchPreferred),
                             props.viewerId,
+                            props.people,
                             props.activityTreatment,
                             rowExpansion,
                             conversationReferencesSignature(steering.transcript, props.references),
@@ -1288,7 +1302,26 @@ export function ConversationView(props: ConversationViewProps) {
                             !scheduledWait &&
                             (delegating || props.workingWait === undefined)
                         }
-                        paddingEnd={24}
+                        /* A row among people keeps its whole gap above it and none
+                           below, so the list makes up the difference: the newest
+                           bubble stands the same 40px above the composer in a
+                           channel as anywhere else. */
+                        paddingEnd={props.people ? 40 : 24}
+                        {...(props.people
+                            ? {
+                                  sections: listEntries.flatMap((entry, index) =>
+                                      entry.kind === "notice" && entry.variant === "divider"
+                                          ? [
+                                                {
+                                                    index,
+                                                    key: entry.id,
+                                                    head: <DayDivider label={entry.text} pill />,
+                                                },
+                                            ]
+                                          : [],
+                                  ),
+                              }
+                            : {})}
                         virtualize
                     >
                         {listEntries.map((entry, index) => {
@@ -1327,9 +1360,17 @@ export function ConversationView(props: ConversationViewProps) {
                                             index,
                                             index < transcript.length && statusVisible,
                                             props.viewerId,
+                                            props.people !== undefined,
                                         ),
                                         index >= transcript.length,
                                     )}
+                                    {...((people) => (people ? { people } : {}))(
+                                        conversationMessagePeople(source, index, {
+                                            ...(props.people ? { people: props.people } : {}),
+                                            viewerId: props.viewerId,
+                                        }),
+                                    )}
+                                    {...(props.people ? { separators: "pill" as const } : {})}
                                     entry={entry}
                                     grouped={
                                         entry.kind === "message"

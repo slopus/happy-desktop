@@ -1,0 +1,190 @@
+/*
+ * MobileLinkCodes — linking a phone as two numbered steps side by side, flat
+ * on the surface that holds them (a Settings dialog, or setup's backdrop).
+ * Each column is a list item saying what to scan the code with, then the code
+ * in a fixed room. Every box has a fixed size derived from the code's edge,
+ * so nothing moves while the code is made, scanned, verified or finished.
+ *
+ * `--happy-mobile-link-code` is the code's edge: 224px, or less where setup
+ * has to fit a short window.
+ */
+
+.happy-mobile-link-codes {
+    --happy-mobile-link-code: 224px;
+    --happy-qr-code-size: var(--happy-mobile-link-code);
+    /* One quiet zone for both codes, so the download code's sparser symbol
+       fills the same outline as the denser pairing code beside it. */
+    --happy-qr-code-quiet-zone: calc((100cqw + 2px) * 0.08 - 1px);
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 40px;
+    /* Padding, title, gap, and the code's room (see the step body). */
+    height: calc(var(--happy-mobile-link-code) + 212px);
+    padding-top: 8px;
+}
+
+/* The shared 8% quiet zone includes the tile's 1px border on each side;
+   no second padding layer crowds the symbol into the middle. */
+.happy-mobile-link-codes .happy-qr-code {
+    padding: 0;
+}
+
+/* The finished view stands centred in the same room as the two codes. */
+.happy-mobile-link-codes:has(> .happy-mobile-pairing__result) {
+    align-items: center;
+}
+
+.happy-mobile-link-codes__step {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    width: 256px;
+}
+
+/* A list item across the column: the number, then the words, a wrapped line
+   hanging under the words rather than the number. Two lines tall either way,
+   so both codes start on one line. */
+.happy-mobile-link-codes__step-title {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    width: 100%;
+    height: 40px;
+    margin: 0;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    text-align: left;
+}
+
+.happy-mobile-link-codes__step-number {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+/*
+ * The code's fixed room, the same in both columns: the code, then its copy
+ * link, countdown and two-line how-to (12 + 28 + 4 + 16 + 8 + 36), or a
+ * warning in the how-to's place, with room to spare.
+ */
+.happy-mobile-link-codes__step-body {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    height: calc(var(--happy-mobile-link-code) + 148px);
+}
+
+/* As tall as the copy link beside it, so the two lines under the codes align. */
+.happy-mobile-link-codes__detail {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 28px;
+    text-align: center;
+}
+
+/* Selected whole with one click, to copy or to read out. */
+.happy-mobile-link-codes__raw-url {
+    color: var(--text);
+    font-weight: 500;
+    user-select: all;
+}
+
+/*
+ * The pairing side never moves its code. It hangs from the top of its room;
+ * a warning goes under it, in the how-to line's place, never above it.
+ */
+.happy-mobile-link-codes
+    .happy-mobile-pairing-options[data-layout="dialog"][data-method]
+    .happy-mobile-pairing-options__slots {
+    height: 100%;
+    overflow: visible;
+}
+
+.happy-mobile-link-codes .happy-mobile-pairing-options__slot-body {
+    justify-content: flex-start;
+}
+
+.happy-mobile-link-codes .happy-mobile-pairing-options__slots > .happy-banner {
+    order: 1;
+}
+
+.happy-mobile-link-codes
+    .happy-mobile-pairing-options__slots:has(> .happy-banner)
+    .happy-mobile-pairing-options__hint {
+    display: none;
+}
+
+/* Every note or result that stands in for the code takes the code's own
+   square, centred in it. */
+.happy-mobile-link-codes .happy-mobile-direct-pairing > .happy-mobile-pairing__result,
+.happy-mobile-link-codes .happy-mobile-direct-pairing > .happy-mobile-pairing__note {
+    box-sizing: border-box;
+    flex: none;
+    justify-content: center;
+    width: 100%;
+    max-width: none;
+    height: var(--happy-mobile-link-code);
+}
+
+.happy-mobile-link-codes .happy-mobile-direct-pairing > .happy-banner {
+    order: 1;
+}
+
+/*
+ * The emoji step stands where the code stood: the phone's claim, the
+ * question, the emoji and the answers in the code's square, and each
+ * screen's answer and the countdown under it, level with the download
+ * address under the other code.
+ */
+.happy-mobile-link-codes .happy-mobile-direct-pairing__verify {
+    display: grid;
+    grid-template-rows: var(--happy-mobile-link-code) auto;
+    align-items: stretch;
+    gap: 12px;
+    width: 100%;
+    max-width: none;
+}
+
+.happy-mobile-link-codes .happy-mobile-direct-pairing__verify-top {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.happy-mobile-link-codes .happy-mobile-direct-pairing__instruction {
+    height: 36px;
+}
+
+/* Don't match | Match, side by side in the code's width. */
+.happy-mobile-link-codes .happy-mobile-pairing__actions {
+    flex-wrap: nowrap;
+}
+
+.happy-mobile-link-codes .happy-mobile-direct-pairing__answer.happy-button {
+    min-width: 120px;
+}
+
+.happy-mobile-link-codes
+    .happy-mobile-direct-pairing__verify
+    > .happy-mobile-direct-pairing__progress {
+    justify-self: center;
+    /* The first line's middle level with the address line's beside it. */
+    margin-top: 6px;
+}
+
+/* On setup's backdrop every word takes the backdrop's own ink. */
+.happy-setup-page[data-backdrop="sky"] .happy-mobile-link-codes {
+    --text: var(--onboarding-foreground);
+    --text-secondary: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+}

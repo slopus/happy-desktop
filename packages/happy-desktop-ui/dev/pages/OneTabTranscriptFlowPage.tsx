@@ -120,7 +120,6 @@ function OneTabWindow(props: { readonly conversationId: string }) {
                     windowControls
                     navigationChrome="integrated"
                     sidebarDefaultWidth={250}
-                    panelToggleAction={{ open: false, onClick: noop }}
                     sidebar={
                         <div style={{ padding: "60px 16px" }}>
                             <button data-testid="one-tab-toggle" onClick={() => setSecond(!second)}>

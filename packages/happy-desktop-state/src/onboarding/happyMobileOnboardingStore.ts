@@ -9,9 +9,7 @@ import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.j
 import { happyDesktopMobileOnboardingStoreCreate } from "./happyDesktopMobileOnboardingStore.js";
 
 export type HappyDesktopMobileStep =
-    /** The download code; confirming it is the consent that starts setup. */
-    | { readonly kind: "intro" }
-    /** The direct pairing code; the direct connector says how far it got. */
+    /** The download code beside the direct pairing code; the direct connector says how far it got. */
     | { readonly kind: "link" }
     | { readonly kind: "connected"; readonly online: boolean; readonly message?: string };
 
@@ -43,8 +41,8 @@ export interface HappyMobileOnboardingStoreOptions {
     /** The direct connector whose code this flow offers. */
     readonly mobileConnector?: HappyAgentMobileConnectorStore;
     /**
-     * The guided flow: store code and platform pick, then the pairing code, on
-     * one setup surface. The local desktop uses it; remote Happy Agents keep
+     * The guided flow: the store code beside the pairing code, on one setup
+     * surface. The local desktop uses it; remote Happy Agents keep
      * their offer-then-pair flow.
      */
     readonly guided?: boolean;

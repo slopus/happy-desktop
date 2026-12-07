@@ -1,25 +1,23 @@
 import type { ReactNode } from "react";
-import { Button } from "./Button";
 import {
     OnboardingSteps,
     type MobileOnboardingStage,
     type OnboardingStage,
 } from "./OnboardingSteps";
-import { QRCode } from "./QRCode";
+import { MobileLinkCodes } from "./MobileLinkCodes";
+import { PairingResult } from "./MobilePairingParts";
 import { SetupDrift } from "./SetupDrift";
 import type { SetupPageProps } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
 
 export type DesktopMobileSetupStep =
-    /** The download code; confirming it is the consent that starts setup. */
-    | { readonly kind: "intro" }
-    /** The direct pairing code; its own panel shows how far it got. */
+    /** The download code beside the direct pairing code; its own panel shows how far it got. */
     | { readonly kind: "link" }
     | { readonly kind: "connected"; readonly online: boolean; readonly message?: string };
 
 /** The direct pairing code on a setup page, and whether its emoji step leads. */
 export interface DesktopMobilePairingOptions {
-    /** MobilePairingOptions in its `setup` layout. */
+    /** MobilePairingOptions: `dialog` beside the download code, `setup` alone. */
     readonly view: ReactNode;
     /** A phone has connected directly (`mobileDirectPairingEngaged`). */
     readonly verifying: boolean;
@@ -62,10 +60,6 @@ export interface DesktopMobileSetupProps {
     readonly pairingOptions: DesktopMobilePairingOptions;
 }
 
-/** One address for every phone: it sends each one on to its own store. */
-const DOWNLOAD_URL = "https://link.happy.engineering/download";
-/** The same address as someone types it, without the scheme. */
-const DOWNLOAD_LINK_TEXT = "link.happy.engineering/download";
 const ENCRYPTION_DOCS_URL = "https://happy.engineering/docs/security/";
 /** What drifts beside the download code: a phone, its privacy, and its company. */
 const DOWNLOAD_DRIFT = [
@@ -87,15 +81,10 @@ export function MobileAppCopy(props: { onExternalOpen?(url: string): void }) {
     );
 }
 
-/**
- * What to do with the download code, the same address written out for a phone
- * without a camera, and where encryption is explained.
- */
-export function GetMobileAppCopy(props: { onExternalOpen?(url: string): void }) {
+/** What the codes lead with on setup: how the app keeps your work private. */
+export function MobileEncryptionCopy(props: { onExternalOpen?(url: string): void }) {
     return (
         <>
-            Scan with your phone’s camera or open{" "}
-            <span className="happy-desktop-mobile-setup__raw-url">{DOWNLOAD_LINK_TEXT}</span>.
             End-to-end encrypted. <EncryptionLink onExternalOpen={props.onExternalOpen} />
         </>
     );
@@ -119,20 +108,6 @@ function EncryptionLink(props: { onExternalOpen?(url: string): void }) {
     );
 }
 
-/** The download code; the subtitle above it writes the same address out. */
-export function MobileStoreDownload() {
-    return (
-        <div className="happy-desktop-mobile-setup__download">
-            <QRCode
-                data={DOWNLOAD_URL}
-                data-testid="happy-mobile-store-qr"
-                label="QR code to download Happy mobile app"
-                size={224}
-            />
-        </div>
-    );
-}
-
 /**
  * Optional desktop-to-phone setup, as the props of the one retained `SetupPage`
  * a flow draws every step with, so its sky and step bar stay put between steps.
@@ -140,15 +115,13 @@ export function MobileStoreDownload() {
  */
 export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPageProps {
     const { step } = props;
-    const mobile: MobileOnboardingStage =
-        step.kind === "intro" ? "get-app" : step.kind === "link" ? "connect-phone" : "complete";
+    // One screen gets the app and links it; Settings' own bar still names both.
+    const mobile: MobileOnboardingStage = step.kind === "link" ? "get-app" : "complete";
     // A failed pairing shows in its own panel, not on the bar.
     const steps = props.onboarding ? (
         <OnboardingSteps
             scope="desktop"
-            stage={
-                mobile === "connect-phone" || mobile === "complete" ? "connect-phone" : "get-app"
-            }
+            stage="get-app"
             {...(props.sandboxStep ? { sandbox: true } : {})}
             {...(props.onStageSelect ? { onStageSelect: props.onStageSelect } : {})}
             {...(props.selectableStages ? { selectable: props.selectableStages } : {})}
@@ -168,36 +141,40 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
     } as const;
     const skip = { label: "Skip mobile setup", onSelect: props.onSkip };
 
-    // One screen gets the app onto the phone: what to do with the code, then
-    // the code. Like Subscriptions it is a choice, so no picture and centred
-    // words. Confirming it asks for the pairing code.
-    if (step.kind === "intro")
+    // One screen gets the app and links it: both codes side by side, straight
+    // on the backdrop, with the same scenes drifting round them. Pairing
+    // replaces only what stands in the pairing code's place.
+    if (step.kind === "link") {
+        const { completed } = props.pairingOptions;
         return {
             ...frame,
-            action: { label: "Downloaded and opened", onSelect: props.onContinue },
-            children: <MobileStoreDownload />,
-            copy: <GetMobileAppCopy onExternalOpen={props.onExternalOpen} />,
-            decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
-            placement: "centered",
-            secondary: skip,
-            title: "Get Mobile App",
-        };
-
-    // Laid out as getting the app was: one title, then the code alone on the
-    // axis, with the same scenes drifting round it.
-    if (step.kind === "link")
-        return {
-            ...frame,
-            ...(props.pairingOptions.completed
+            ...(completed
                 ? { action: { label: "Continue", onSelect: props.onContinue } }
                 : { secondary: skip }),
-            children: props.pairingOptions.view,
-            className: "happy-desktop-mobile-setup happy-desktop-mobile-setup--options",
-            copy: desktopMobilePairingOptionsCopy(props.pairingOptions),
+            children: (
+                <MobileLinkCodes
+                    pairing={props.pairingOptions.view}
+                    {...(completed
+                        ? {
+                              result: (
+                                  <PairingResult
+                                      detail="Your phone can now reach this computer directly."
+                                      icon="checkmark-circle"
+                                      title="Mobile App Linked"
+                                      tone="success"
+                                  />
+                              ),
+                          }
+                        : {})}
+                />
+            ),
+            className: "happy-desktop-mobile-setup happy-desktop-mobile-setup--codes",
+            copy: <MobileEncryptionCopy onExternalOpen={props.onExternalOpen} />,
             decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
             placement: "centered",
-            title: props.pairingOptions.completed ? "Mobile App Linked" : "Scan This Code",
+            title: completed ? "Mobile App Linked" : "Get Mobile App",
         };
+    }
 
     return {
         ...frame,

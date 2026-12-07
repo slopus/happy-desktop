@@ -7,6 +7,7 @@ import { Button } from "./Button";
 import { PanelHeader } from "./PanelHeader";
 import { Sidebar } from "./Sidebar";
 import { TabbedPane } from "./TabbedPane";
+import { TaskLayout } from "./TaskLayout";
 import { createRenderer } from "./testing";
 
 function slot(id: string, style: CSSProperties) {
@@ -58,12 +59,8 @@ it("keeps both integrated tab strips underlined across pane focus in light and d
     for (const theme of ["light", "dark"]) {
         const view = createRenderer().render(
             () => (
-                <AppShell
-                    className={`happy-theme-${theme}`}
-                    navigationChrome="integrated"
-                    panel={pane("panel")}
-                >
-                    {pane("main")}
+                <AppShell className={`happy-theme-${theme}`} navigationChrome="integrated">
+                    <TaskLayout main={pane("main")} side={pane("panel")} />
                 </AppShell>
             ),
             { height: 800, width: 1280 },
@@ -72,10 +69,8 @@ it("keeps both integrated tab strips underlined across pane focus in light and d
         for (const focus of ["panel", "main"]) {
             await userEvent.click(view.$(`[data-testid="${focus}-body"]`).element);
             await expect
-                .poll(() =>
-                    view.$(".happy-desktop-app-shell").element.getAttribute("data-focused-pane"),
-                )
-                .toBe(focus === "panel" ? "panel" : "workspace");
+                .poll(() => view.$(".happy-task-layout").element.getAttribute("data-focused-pane"))
+                .toBe(focus === "panel" ? "side" : "main");
             for (const id of ["main", "panel"]) {
                 const root = `[data-testid="${id}"]`;
                 const tab = view.$(`${root} [data-tab-id="active"]`);
@@ -123,12 +118,11 @@ it("keeps both integrated tab strips underlined across pane focus in light and d
     }
 });
 
-it("composes Happy's flat desktop shell with clamped navigation and inspector surfaces", async () => {
+it("composes Happy's flat desktop shell with clamped navigation", async () => {
     const view = createRenderer().render(
         () => (
             <AppShell
                 data-testid="shell"
-                panel={slot("panel-slot", { background: "var(--surface)" })}
                 sidebar={slot("sidebar-slot", {
                     background: "var(--groupped-background)",
                     width: "100%",
@@ -167,7 +161,7 @@ it("composes Happy's flat desktop shell with clamped navigation and inspector su
     });
     expect(view.$('[data-happy-desktop-ui="app-shell-main"]').bounds()).toEqual({
         height: 744,
-        width: 920,
+        width: 1280,
         x: 0,
         y: 56,
     });
@@ -176,15 +170,6 @@ it("composes Happy's flat desktop shell with clamped navigation and inspector su
         width: 360,
         x: 0,
         y: 56,
-    });
-    expect(
-        view
-            .$('[data-happy-desktop-ui="app-shell-panel"]')
-            .computedStyles(["border-left-width", "border-radius", "width"]),
-    ).toEqual({
-        "border-left-width": "1px",
-        "border-radius": "0px",
-        width: "360px",
     });
 });
 
@@ -392,39 +377,43 @@ it("holds the window by the veil where a one-tab workspace hides its strip", asy
                     />
                 }
                 // As the app composes it: one band of window chrome, with the
-                // pane toggle floating over the hidden strip's place.
+                // side pane's toggle floating over the hidden strip's place.
                 navigationChrome="integrated"
-                panelToggleAction={{ open: false, onClick: () => undefined }}
                 sidebarCollapsedLayout="overlay"
                 sidebarCollapsible
                 windowControls
             >
-                <TabbedPane
-                    activeId="task"
-                    barHidden
-                    barOverlay
-                    onSelect={() => undefined}
-                    size="medium"
-                    tabSizing="content"
-                    tabs={[{ id: "task", label: "Task" }]}
-                >
-                    {/* A transcript pinned to its latest row, so rows of text
+                <TaskLayout
+                    onSideCollapsedChange={() => undefined}
+                    main={
+                        <TabbedPane
+                            activeId="task"
+                            barHidden
+                            barOverlay
+                            onSelect={() => undefined}
+                            size="medium"
+                            tabSizing="content"
+                            tabs={[{ id: "task", label: "Task" }]}
+                        >
+                            {/* A transcript pinned to its latest row, so rows of text
                         and controls sit under the veil as well as below it. */}
-                    <div
-                        data-testid="transcript"
-                        ref={(node) => {
-                            if (node) node.scrollTop = node.scrollHeight;
-                        }}
-                        style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto" }}
-                    >
-                        {Array.from({ length: 60 }, (_, row) => (
-                            <p key={row} style={{ display: "flex", gap: 8, margin: 8 }}>
-                                Message {row}
-                                <button type="button">Tool call {row}</button>
-                            </p>
-                        ))}
-                    </div>
-                </TabbedPane>
+                            <div
+                                data-testid="transcript"
+                                ref={(node) => {
+                                    if (node) node.scrollTop = node.scrollHeight;
+                                }}
+                                style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto" }}
+                            >
+                                {Array.from({ length: 60 }, (_, row) => (
+                                    <p key={row} style={{ display: "flex", gap: 8, margin: 8 }}>
+                                        Message {row}
+                                        <button type="button">Tool call {row}</button>
+                                    </p>
+                                ))}
+                            </div>
+                        </TabbedPane>
+                    }
+                />
             </AppShell>
         ),
         { height: 600, width: 900 },
@@ -437,7 +426,7 @@ it("holds the window by the veil where a one-tab workspace hides its strip", asy
     const veil = box('[data-happy-desktop-ui="tabbed-pane-veil"]');
     const band = box('[data-happy-desktop-ui="tabbed-pane-veil-band"]');
     const body = box('[data-happy-desktop-ui="tabbed-pane-body"]');
-    const toggle = box('button[aria-label="Show secondary pane"]');
+    const toggle = box('button[aria-label="Show side pane"]');
     const onToggle = (x: number, y: number) =>
         x >= toggle.left && x < toggle.right && y >= toggle.top && y < toggle.bottom;
     expect(veil.top).toBe(body.top);

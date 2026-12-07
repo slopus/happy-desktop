@@ -66,6 +66,7 @@ import {
     happyAgentCloudUsageStoreNoop,
     type HappyAgentCloudUsageReading,
     type HappyAgentCloudUsageSnapshot,
+    happyAgentPoliciesStoreNoop,
     happyAgentRepositoriesStoreNoop,
     happyAgentPluginsStoreNone,
     happyAgentComputeStoreNoop,
@@ -121,9 +122,8 @@ import {
     consoleWatchStoreNoop,
     HappyAgentFileTierSettings,
     HappyAgentInstructionsSettings,
-    HappyAgentMobileLinkSettings,
+    HappyAgentMobileLinkDialog,
     HappyAgentMobileSettings,
-    happyAgentMobileLinkHeading,
     HappyAgentCustomProviderDialog,
     type HappyAgentCustomProviderDialogProps,
     HappyAgentProviderSettings,
@@ -168,6 +168,7 @@ import { AppOnboardingSettings } from "./AppOnboardingSettings";
 import { AppPaymentsSettings } from "./AppPaymentsSettings";
 import { AppComputeSettings } from "./AppComputeSettings";
 import { AppTeamsSettings, appTeamsHeading } from "./AppTeamsSettings";
+import { AppPoliciesSettings } from "./AppPoliciesSettings";
 import { AppRepositoriesSettings } from "./AppRepositoriesSettings";
 import { AppClusterSecretSettings } from "./AppClusterSecretSettings";
 import { AppHandbookSettings } from "./AppHandbookSettings";
@@ -206,6 +207,9 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // The team's shared pages, which also hold its agents' instructions there;
     // offered only where the server keeps a handbook.
     { group: "Server", icon: "book", id: "handbook", label: "Handbook", tone: "orange" },
+    // Who may do what with the server's computers, repositories, vaults,
+    // plugins and secrets; offered where the server keeps policies.
+    { group: "Server", icon: "shield", id: "policies", label: "Policies", tone: "purple" },
     // The machine the Happy Agent runs on, live; offered where it serves a monitor.
     { group: "Server", icon: "pulse", id: "system-monitor", label: "System monitor", tone: "teal" },
     // What agents on this machine are told, run on, and may use.
@@ -255,6 +259,9 @@ export const HAPPY_AGENT_SETTINGS_MOVED_CATEGORIES: Readonly<Record<string, stri
     // Team servers are added and removed by asking the Chief of Staff now.
     servers: "general",
     onboarding: "administration",
+    // Agents link to `happy://settings/policy`, which the published link
+    // grammar names; the page itself is Policies.
+    policy: "policies",
 };
 
 /**
@@ -505,6 +512,8 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     "system-monitor": "The machine this Happy Agent runs on, live",
     usage: "What each provider account has spent",
     repositories: "The code this server's agents work on",
+    policies:
+        "Who may do what with this server's computers, repositories, vaults, plugins and secrets",
     compute: "The computers agents run on",
     administration: "How this server is set up for everyone on it",
     danger: "Deleting this server for everyone",
@@ -770,6 +779,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         !(props.section === "administration" && onboardingAbsent) &&
         !(props.section === "payments" && paymentsAbsent) &&
         !(props.section === "plugins" && pluginsStore === undefined) &&
+        !(props.section === "policies" && host?.session?.policies?.() === undefined) &&
         !(props.section === "teams" && host?.session?.cloudTeams?.() === undefined) &&
         !(props.section === "handbook" && !handbookPresent) &&
         !(props.section === "system-monitor" && !systemMonitorShown)
@@ -786,6 +796,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             happyAgentSettingsCategoryAvailable(category.id, happyCloud) &&
             (category.id !== "members" || membersStore !== undefined) &&
             (category.id !== "repositories" || repositoriesStore !== undefined) &&
+            (category.id !== "policies" || host?.session?.policies?.() !== undefined) &&
             (category.id !== "compute" || computeStore !== undefined) &&
             (category.id !== "plugins" || pluginsStore !== undefined) &&
             (category.id !== "teams" || teamsStore !== undefined) &&
@@ -872,7 +883,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const directOff = appMobileDirectOff(mobileConnector.connector);
     // Connect a phone directly, beside a computer's Happy server link.
     const directOnly = relayLinked && !directOff;
-    // The pairing dialog; the local desktop's guided setup is a page instead.
+    // The pairing dialog; the local desktop's guided setup has its own dialog.
     const pairingDialogOpen = mobileConnector.pairingOpen && happyIntegration.setup === undefined;
     // Secrets are safe metadata only. The store starts its repeating read while
     // this category (or raw Dev Tools state) watches it and stops immediately
@@ -937,6 +948,22 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (repositoryPluginsStore ?? happyAgentPluginsStoreNone).subscribe,
         (repositoryPluginsStore ?? happyAgentPluginsStoreNone).get,
         (repositoryPluginsStore ?? happyAgentPluginsStoreNone).get,
+    );
+    // The policies are read while Policies is on screen, and while a page
+    // that marks what a policy decided about its objects is: each of those
+    // reads the policies covering one object from the same list.
+    const policiesStore = host?.session?.policies?.();
+    const policiesWatched =
+        section === "policies" ||
+        section === "repositories" ||
+        section === "compute" ||
+        section === "secrets" ||
+        section === "plugins";
+    const policiesShown = policiesWatched ? policiesStore : undefined;
+    const policies = useSyncExternalStore(
+        (policiesShown ?? happyAgentPoliciesStoreNoop).subscribe,
+        (policiesShown ?? happyAgentPoliciesStoreNoop).get,
+        (policiesShown ?? happyAgentPoliciesStoreNoop).get,
     );
     // Pools and machines are read, and re-read every few seconds, only while
     // Compute is on screen.
@@ -1106,15 +1133,15 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             : undefined;
     const sessionClock = host?.session?.clock;
     const mobileSetup = happyIntegrationStore.mobileSetup;
-    // Linking a phone is a page inside Mobile Access: the same Settings
-    // window, with its header leading back to the category.
+    // Linking a phone opens a dialog over Mobile Access: the download code
+    // beside the pairing code.
     const mobileLink =
         section === "mobile-access" && happyIntegration.setup && mobileSetup && sessionClock
             ? {
                   step: happyIntegration.setup,
                   setup: mobileSetup,
                   pairingOptions: appMobilePairingOptions({
-                      layout: "settings",
+                      layout: "dialog",
                       direct: mobileConnectorStore,
                       snapshot: mobileConnector,
                       clock: sessionClock,
@@ -1123,9 +1150,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                   }),
               }
             : undefined;
-    const mobileLinkHeading = mobileLink
-        ? happyAgentMobileLinkHeading(mobileLink.step, mobileLink.pairingOptions)
-        : undefined;
     // A team's page is a page inside Teams, its header leading back to the list.
     const teamHeading = teamsShown ? appTeamsHeading(teams, teamsShown) : undefined;
     // A plugin's page is a page inside Plugins, its header leading back to the list.
@@ -1142,8 +1166,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         computerMonitorStore === undefined || props.computerMonitorId === undefined
             ? undefined
             : computerMonitorHeadingOf(compute, props.computerMonitorId);
-    const subpageHeading =
-        mobileLinkHeading ?? teamHeading ?? pluginHeading ?? computerMonitorHeading;
+    const subpageHeading = teamHeading ?? pluginHeading ?? computerMonitorHeading;
     // The shell every category stands in. Handbook draws it itself, since its
     // header names the open page and carries that page's controls.
     const shell = {
@@ -1158,15 +1181,13 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         categories,
         onCategorySelect: props.onCategorySelect,
         onClose: props.onClose,
-        ...(mobileLink
-            ? { onBack: mobileLink.setup.close }
-            : teamHeading
-              ? { onBack: teamHeading.onBack }
-              : pluginHeading
-                ? { onBack: () => props.onCategorySelect("plugins") }
-                : computerMonitorHeading
-                  ? { onBack: () => props.onCategorySelect("compute") }
-                  : {}),
+        ...(teamHeading
+            ? { onBack: teamHeading.onBack }
+            : pluginHeading
+              ? { onBack: () => props.onCategorySelect("plugins") }
+              : computerMonitorHeading
+                ? { onBack: () => props.onCategorySelect("compute") }
+                : {}),
         windowControls: props.platform === "desktop",
         windowFullScreen: windowState.fullScreen,
         windowTrafficLights: windowState.trafficLights,
@@ -1335,83 +1356,92 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         }
                     </>
                 ) : null
-            ) : mobileLink ? (
-                <HappyAgentMobileLinkSettings
-                    step={mobileLink.step}
-                    pairingOptions={mobileLink.pairingOptions}
-                    onContinue={mobileLink.setup.continue}
-                />
             ) : section === "mobile-access" ? (
-                <HappyAgentMobileSettings
-                    configured={happyIntegration.configured}
-                    updatedAt={happyIntegration.updatedAt}
-                    management={happyIntegration.management}
-                    onManagementCancel={happyIntegrationStore.mobileManagementCancel}
-                    onManagementConfirm={happyIntegrationStore.mobileManagementConfirm}
-                    // What Disconnect does depends on the running Agent: from
-                    // this version it deletes the computer from the account.
-                    removesComputer={happyAgentVersionAtLeast(
-                        host?.version,
-                        HAPPY_AGENT_COMPUTER_REMOVAL_VERSION,
-                    )}
-                    removalIncomplete={happyAgentIntegrationRemovalIncomplete(happyIntegration)}
-                    onRemovalRetry={() => {
-                        if (happyAgentOnline()) happyIntegrationStore.happyIntegrationDisconnect();
-                    }}
-                    onReconnect={() => {
-                        if (happyAgentOnline()) happyIntegrationStore.happyIntegrationReconnect();
-                    }}
-                    disconnecting={happyIntegration.disconnecting}
-                    onDisconnect={() => {
-                        if (happyAgentOnline())
-                            happyIntegrationStore.happyIntegrationDisconnectRequest();
-                    }}
-                    pairingDirectOnly={directOnly}
-                    onPairingOptionsOpen={() => {
-                        if (!happyAgentOnline() || directOff) return;
-                        // The local desktop walks through getting the app first,
-                        // unless it is already linked through the Happy server.
-                        if (mobileSetup && !relayLinked) mobileSetup.start();
-                        else mobileConnectorOwned?.pairingOpen();
-                    }}
-                    // Pairing opens in a dialog over the rows.
-                    {...(pairingDialogOpen && sessionClock
-                        ? {
-                              pairingOptions: appMobilePairingOptions({
-                                  layout: "dialog",
-                                  direct: mobileConnectorStore,
-                                  snapshot: mobileConnector,
-                                  clock: sessionClock,
-                                  online: happyAgentOnline,
-                                  ...(unavailable === undefined ? {} : { unavailable }),
-                              }).view,
-                              onPairingOptionsClose: () => mobileConnectorOwned?.pairingClose(),
-                          }
-                        : {})}
-                    pairingOff={directOff}
-                    // Reported off by the Happy Agent, the direct section is left out.
-                    {...(!directOff
-                        ? {
-                              direct: sessionClock ? (
-                                  <AppMobileDirectSection
-                                      direct={mobileConnectorStore}
-                                      snapshot={mobileConnector}
-                                      clock={sessionClock}
-                                      online={happyAgentOnline}
-                                      {...(unavailable === undefined ? {} : { unavailable })}
-                                  />
-                              ) : null,
-                          }
-                        : {})}
-                    pairingStarting={happyIntegration.pairingStarting}
-                    status={happyIntegration.status}
-                    {...(happyIntegration.error ? { error: happyIntegration.error.message } : {})}
-                    {...(happyIntegration.disconnectError
-                        ? { disconnectError: happyIntegration.disconnectError.message }
-                        : {})}
-                    {...(happyIntegration.message ? { message: happyIntegration.message } : {})}
-                    {...(unavailable === undefined ? {} : { unavailable })}
-                />
+                <>
+                    <HappyAgentMobileSettings
+                        configured={happyIntegration.configured}
+                        updatedAt={happyIntegration.updatedAt}
+                        management={happyIntegration.management}
+                        onManagementCancel={happyIntegrationStore.mobileManagementCancel}
+                        onManagementConfirm={happyIntegrationStore.mobileManagementConfirm}
+                        // What Disconnect does depends on the running Agent: from
+                        // this version it deletes the computer from the account.
+                        removesComputer={happyAgentVersionAtLeast(
+                            host?.version,
+                            HAPPY_AGENT_COMPUTER_REMOVAL_VERSION,
+                        )}
+                        removalIncomplete={happyAgentIntegrationRemovalIncomplete(happyIntegration)}
+                        onRemovalRetry={() => {
+                            if (happyAgentOnline())
+                                happyIntegrationStore.happyIntegrationDisconnect();
+                        }}
+                        onReconnect={() => {
+                            if (happyAgentOnline())
+                                happyIntegrationStore.happyIntegrationReconnect();
+                        }}
+                        disconnecting={happyIntegration.disconnecting}
+                        onDisconnect={() => {
+                            if (happyAgentOnline())
+                                happyIntegrationStore.happyIntegrationDisconnectRequest();
+                        }}
+                        pairingDirectOnly={directOnly}
+                        onPairingOptionsOpen={() => {
+                            if (!happyAgentOnline() || directOff) return;
+                            // The local desktop shows the download code beside the
+                            // pairing code, unless it is already linked through the
+                            // Happy server.
+                            if (mobileSetup && !relayLinked) mobileSetup.start();
+                            else mobileConnectorOwned?.pairingOpen();
+                        }}
+                        // Pairing opens in a dialog over the rows.
+                        {...(pairingDialogOpen && sessionClock
+                            ? {
+                                  pairingOptions: appMobilePairingOptions({
+                                      layout: "dialog",
+                                      direct: mobileConnectorStore,
+                                      snapshot: mobileConnector,
+                                      clock: sessionClock,
+                                      online: happyAgentOnline,
+                                      ...(unavailable === undefined ? {} : { unavailable }),
+                                  }).view,
+                                  onPairingOptionsClose: () => mobileConnectorOwned?.pairingClose(),
+                              }
+                            : {})}
+                        pairingOff={directOff}
+                        // Reported off by the Happy Agent, the direct section is left out.
+                        {...(!directOff
+                            ? {
+                                  direct: sessionClock ? (
+                                      <AppMobileDirectSection
+                                          direct={mobileConnectorStore}
+                                          snapshot={mobileConnector}
+                                          clock={sessionClock}
+                                          online={happyAgentOnline}
+                                          {...(unavailable === undefined ? {} : { unavailable })}
+                                      />
+                                  ) : null,
+                              }
+                            : {})}
+                        pairingStarting={happyIntegration.pairingStarting}
+                        status={happyIntegration.status}
+                        {...(happyIntegration.error
+                            ? { error: happyIntegration.error.message }
+                            : {})}
+                        {...(happyIntegration.disconnectError
+                            ? { disconnectError: happyIntegration.disconnectError.message }
+                            : {})}
+                        {...(happyIntegration.message ? { message: happyIntegration.message } : {})}
+                        {...(unavailable === undefined ? {} : { unavailable })}
+                    />
+                    {mobileLink ? (
+                        <HappyAgentMobileLinkDialog
+                            step={mobileLink.step}
+                            pairingOptions={mobileLink.pairingOptions}
+                            onContinue={mobileLink.setup.continue}
+                            onClose={mobileLink.setup.close}
+                        />
+                    ) : null}
+                </>
             ) : section === "debug" ? (
                 <>
                     <HappyAgentStateSettings
@@ -1841,6 +1871,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 pluginsShown ? (
                     <HappyAgentPluginsSurface
                         embedded
+                        policies={policies}
                         onExternalLinkOpen={props.externalLinkOpen ?? openExternalLink}
                         onPluginOpen={(pluginId) => props.onPluginOpen?.(pluginId)}
                         onPluginsOpen={() => props.onCategorySelect("plugins")}
@@ -1852,6 +1883,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ) : section === "repositories" ? (
                 repositoriesShown ? (
                     <AppRepositoriesSettings
+                        policies={policies}
                         {...(repositoryPluginsStore && props.onPluginOpen
                             ? { onPluginOpen: props.onPluginOpen }
                             : {})}
@@ -1859,6 +1891,14 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         plugins={repositoryPlugins}
                         snapshot={repositories}
                         store={repositoriesShown}
+                    />
+                ) : null
+            ) : section === "policies" ? (
+                policiesShown ? (
+                    <AppPoliciesSettings
+                        memberNames={memberNames(members)}
+                        snapshot={policies}
+                        store={policiesShown}
                     />
                 ) : null
             ) : section === "administration" ? (
@@ -1884,6 +1924,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     <AppSystemMonitorSettings store={computerMonitorStore} subject="computer" />
                 ) : computeShown ? (
                     <AppComputeSettings
+                        policies={policies}
                         {...(props.onComputerMonitorOpen && host?.session?.computerMonitor
                             ? { onMachineMonitorOpen: props.onComputerMonitorOpen }
                             : {})}
@@ -1985,6 +2026,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ) : section === "secrets" && happyCloud ? (
                 <AppClusterSecretSettings
                     clock={sessionClock}
+                    policies={policies}
                     snapshot={clusterSecrets}
                     store={clusterSecretsStore}
                     {...(unavailable === undefined ? {} : { unavailable })}
@@ -3245,6 +3287,14 @@ function grantText(members: HappyAgentMembersSnapshot, grant: HappyAgentInviteGr
  * The server's own teams people are put in, each locked where the reader
  * doesn't hold everything it gives (docs/teams.md 3.5).
  */
+/** The names of the people on the team, by user ID, for who changed something. */
+function memberNames(members: HappyAgentMembersSnapshot): ReadonlyMap<string, string> {
+    const names = new Map<string, string>();
+    for (const member of members.members)
+        if (member.userId !== null && member.name !== null) names.set(member.userId, member.name);
+    return names;
+}
+
 function memberTeamChoices(members: HappyAgentMembersSnapshot): HappyAgentTeamChoiceRow[] {
     return members.teams
         .filter((team) => team.kind === "custom")

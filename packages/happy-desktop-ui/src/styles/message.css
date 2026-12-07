@@ -581,6 +581,270 @@
     color: var(--text);
 }
 
+/* ---- Among people ------------------------------------------------------ */
+/*
+ * A channel or direct message draws people's messages as a messenger draws a
+ * group. A row keeps its whole gap above it: 2px under a neighbour of its own
+ * run and 8px where it opens one, so a new message never changes the row
+ * before it. Someone else's run opens on their name, inside the first bubble,
+ * and closes beside their face; the bubbles between keep the same edge with
+ * neither. Every value here is mirrored by `PEOPLE_*` in
+ * `conversationRowHeight.ts`, and is the phones' own.
+ */
+.happy-message[data-peer]:not([data-agent]) {
+    padding-top: 2px;
+    padding-bottom: 0;
+}
+
+.happy-message[data-peer][data-peer-opens]:not([data-agent]) {
+    padding-top: 8px;
+}
+
+/* Someone else's bubble stands as far from the leading edge as the reader's
+   own does from the trailing one: 20px, or 48px each where a group keeps the
+   face lane. */
+.happy-message[data-peer]:not([data-agent]):not([data-own]) {
+    padding-left: 20px;
+}
+
+.happy-message[data-peer][data-peer-lane][data-own]:not([data-agent]) {
+    padding-right: 48px;
+}
+
+/* The reader's own bubbles are the filled, coloured ones, and everyone
+   else's stay neutral. Every ink inside an own bubble is derived from these
+   two, so re-pointing them here colours its links, code and mentions too. An
+   agent conversation's own bubble is untouched. */
+.happy-message[data-peer][data-own]:not([data-agent]) {
+    --user-message-background: var(--happy-messaging-own-background);
+    --user-message-text: var(--happy-messaging-own-text);
+}
+
+/* A bubble among people: 7px above and below its words and 11px beside
+   them, never wider than 480px, round by 16px, and lifted off the wallpaper
+   by a hairline of shadow rather than a border. Inside a run the corners that
+   face a neighbour of the same run, on the author's own side, tighten to 6px,
+   so the run reads as one column: someone else's on the left, the reader's on
+   the right. There are no tails. `PEOPLE_BUBBLE_*` in `conversationRowHeight.ts`
+   mirrors the padding and the cap. */
+.happy-message[data-peer]:not([data-agent]) {
+    --happy-peer-radius: 16px;
+    --happy-peer-radius-joined: 6px;
+    --happy-peer-radius-top: var(--happy-peer-radius-joined);
+    --happy-peer-radius-bottom: var(--happy-peer-radius-joined);
+}
+
+.happy-message[data-peer][data-peer-opens]:not([data-agent]) {
+    --happy-peer-radius-top: var(--happy-peer-radius);
+}
+
+.happy-message[data-peer][data-peer-closes]:not([data-agent]) {
+    --happy-peer-radius-bottom: var(--happy-peer-radius);
+}
+
+.happy-message[data-peer]:not([data-agent]) .happy-message__body {
+    max-width: min(76%, 480px);
+    padding: 5px 11px;
+    border-radius: var(--happy-peer-radius-top) var(--happy-peer-radius) var(--happy-peer-radius)
+        var(--happy-peer-radius-bottom);
+    box-shadow: var(--happy-messaging-bubble-shadow);
+}
+
+.happy-message[data-peer][data-own]:not([data-agent]) .happy-message__body {
+    border-radius: var(--happy-peer-radius) var(--happy-peer-radius-top)
+        var(--happy-peer-radius-bottom) var(--happy-peer-radius);
+}
+
+/* Pictures and a recording standing on their own take the bubble's round. */
+.happy-message[data-peer]:not([data-agent]) .happy-message__media,
+.happy-message[data-peer]:not([data-agent])
+    .happy-message__attachments
+    > .happy-conversation-video {
+    overflow: hidden;
+    border-radius: var(--happy-peer-radius);
+}
+
+.happy-message[data-peer]:not([data-agent]) .happy-message__peer-bar {
+    border-radius: var(--happy-peer-radius);
+    box-shadow: var(--happy-messaging-bubble-shadow);
+}
+
+.happy-message[data-peer]:not([data-agent]) .happy-message__peer-bar[data-joined] {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+    box-shadow: none;
+}
+
+.happy-message[data-peer]:not([data-agent])
+    .happy-message__peer-bar[data-joined]
+    + .happy-message__media,
+.happy-message[data-peer]:not([data-agent])
+    .happy-message__peer-bar[data-joined]
+    + .happy-message__attachments
+    > .happy-conversation-video:first-child {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+/* Every bubble among people shows its time, always: 11px in the UI font
+   against the bubble's lower trailing corner. The run after the last word is
+   the room kept for it, never seen, so the words wrap clear of it and the row
+   is as tall as `peopleTrailingTimeWidth` in `conversationRowHeight.ts` says. */
+.happy-message[data-peer]:not([data-agent]) .happy-message__hover-meta {
+    visibility: hidden;
+    opacity: 1;
+}
+
+.happy-message[data-peer]:not([data-agent]) .happy-message__hover-meta .happy-message__time {
+    font-family: var(--happy-font-ui);
+    font-weight: 400;
+}
+
+.happy-message__peer-time {
+    position: absolute;
+    right: 11px;
+    bottom: 7px;
+    height: 16px;
+    font-family: var(--happy-font-ui);
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 16px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+}
+
+.happy-message[data-peer][data-own]:not([data-agent]) .happy-message__peer-time {
+    color: color-mix(in srgb, var(--user-message-text) 75%, transparent);
+}
+
+/* A message of only a recording keeps its time on it as a picture does, so
+   the recording's own length moves to its upper leading corner. */
+.happy-message__attachments[data-peer-time] {
+    position: relative;
+    width: fit-content;
+}
+
+.happy-message__attachments[data-peer-time] .happy-conversation-video__duration {
+    top: 8px;
+    right: auto;
+    bottom: auto;
+    left: 8px;
+}
+
+/* The face lane: a 28px face on the composer's own leading edge, then 8px. */
+.happy-message[data-peer][data-peer-lane]:not([data-agent]):not([data-own]) {
+    padding-left: 48px;
+}
+
+/* The face stands in the lane with its bottom on the bottom of the bubble
+   that closes the run, which is the row's own lower edge. */
+.happy-message[data-peer]:not([data-agent]):not([data-own]) .happy-message__gutter {
+    top: auto;
+    bottom: 0;
+    left: 12px;
+    width: 28px;
+    height: 28px;
+}
+
+.happy-message__peer-face {
+    display: flex;
+    flex: none;
+    width: 28px;
+    height: 28px;
+}
+
+/* The name is the bubble's first line: an 18px label and 2px before the
+   words. A long one
+   ends in an ellipsis at the bubble's cap rather than wrapping. */
+.happy-message__peer-name {
+    display: block;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-message__body > .happy-message__peer-name + * {
+    margin-top: 2px;
+}
+
+/* A folded body spaces its children with an 8px gap; the name keeps its 2px. */
+.happy-message__body[data-body-fold] > .happy-message__peer-name {
+    margin-bottom: -6px;
+}
+
+.happy-message__peer-name[data-tone="0"] {
+    color: var(--happy-person-name-0);
+}
+
+.happy-message__peer-name[data-tone="1"] {
+    color: var(--happy-person-name-1);
+}
+
+.happy-message__peer-name[data-tone="2"] {
+    color: var(--happy-person-name-2);
+}
+
+.happy-message__peer-name[data-tone="3"] {
+    color: var(--happy-person-name-3);
+}
+
+.happy-message__peer-name[data-tone="4"] {
+    color: var(--happy-person-name-4);
+}
+
+.happy-message__peer-name[data-tone="5"] {
+    color: var(--happy-person-name-5);
+}
+
+.happy-message__peer-name[data-tone="6"] {
+    color: var(--happy-person-name-6);
+}
+
+/* A message with no text has no bubble to open on the name, so the name takes
+   a 28px bar in the bubble's fill over what the message shows. Over a picture
+   or a recording the bar is as wide as it and joins its top edge, which reads
+   as one bubble; over a file it is as wide as the name and keeps the 4px that
+   separates a message's blocks. */
+.happy-message__peer-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    height: 28px;
+    padding: 0 10px;
+    background: var(--surface-pressed);
+    border-radius: var(--happy-radius-md);
+}
+
+.happy-message__peer-bar[data-joined] {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+.happy-message:not([data-has-body]) .happy-message__peer-bar[data-joined] + .happy-message__media,
+.happy-message:not([data-has-body])
+    .happy-message__peer-bar[data-joined]
+    + .happy-message__attachments {
+    margin-top: 0;
+}
+
+.happy-message__peer-bar[data-joined]
+    + .happy-message__media
+    .happy-media-flow__row:first-child
+    .happy-message__media-item,
+.happy-message__peer-bar[data-joined]
+    + .happy-message__attachments
+    > .happy-conversation-video:first-child {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
 /* Every ink stays legible on the accent fill of an own bubble. Inline code
    carries no fill (matching the body), so it just inherits the on-accent text;
    the segment pills keep a tint so they stay visible. */
@@ -1236,6 +1500,28 @@
     appearance: none;
 }
 
+/* Among people a message of only pictures keeps its time on the last one: a
+   dark pill 6px in from its lower end, over the photo, so it takes no room. */
+.happy-message__media-time {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    display: flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--overlay-panel);
+    color: var(--happy-media-time-text);
+    font-family: var(--happy-font-ui);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
 /* The hairline is drawn over the photo so it never shrinks the photo's box,
    which would letterbox a wide photo inside a tile at its own shape. */
 .happy-message__media-item::after {
@@ -1470,6 +1756,23 @@
     width: 100%;
 }
 
+/* A section spans its rows, and its head rides at the top of the viewport,
+   under whatever covers the pane's top, until the section's end carries it
+   away. The head's own box is the heading row's, 8px taller above than the
+   clearance wanted there. */
+.happy-message-list__section {
+    position: absolute;
+    left: 0;
+    z-index: 2;
+    width: 100%;
+    pointer-events: none;
+}
+
+.happy-message-list__section-head {
+    position: sticky;
+    top: calc(var(--happy-main-cover-top, 0px) - 8px);
+}
+
 /* ---- DayDivider ------------------------------------------------------- */
 
 .happy-day-divider {
@@ -1497,6 +1800,44 @@
     text-transform: uppercase;
     color: var(--text-secondary);
     white-space: nowrap;
+}
+
+/* Among people a day is named by a pill on the wallpaper: a 24px pill, 16px
+   under whatever is above it and, with the 8px of the run it opens, 16px over
+   what follows (`PEOPLE_SEPARATOR_HEIGHT`). */
+.happy-day-divider[data-pill],
+.happy-unread-divider[data-pill] {
+    box-sizing: border-box;
+    justify-content: center;
+    gap: 0;
+    height: 48px;
+    padding: 16px 20px 8px;
+}
+
+.happy-day-divider[data-pill] .happy-day-divider__label,
+.happy-unread-divider[data-pill] .happy-unread-divider__label {
+    box-sizing: border-box;
+    height: 24px;
+    padding: 4px 10px;
+    background: var(--happy-messaging-separator-background);
+    border-radius: 999px;
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text-primary);
+}
+
+.happy-unread-divider[data-pill] .happy-unread-divider__label {
+    color: var(--happy-messaging-unread-text);
+}
+
+/* A virtual list draws each day's pill once, in the section that keeps it at
+   the top of the viewport; the row under it only holds its place. */
+.happy-message-list__virtual-row .happy-day-divider[data-pill] .happy-day-divider__label {
+    visibility: hidden;
 }
 
 /* ---- UnreadDivider ---------------------------------------------------- */

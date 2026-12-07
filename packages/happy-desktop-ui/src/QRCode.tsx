@@ -52,8 +52,10 @@ function roundedSquare(x: number, y: number, size: number, radius: number): stri
 }
 
 interface QRCodeGeometry {
-    /** Modules plus quiet zone on one side, the viewBox edge. */
+    /** Modules plus quiet zone on one side. */
     readonly cells: number;
+    /** Modules on one side, the viewBox edge: the quiet zone is a margin around it. */
+    readonly count: number;
     /** Every dark data module, as square horizontal runs. */
     readonly modules: string;
     /** The three finder patterns: rounded ring and rounded centre, even-odd. */
@@ -94,14 +96,14 @@ function qrCodeGeometry(data: string, mark: QRCodeMark | undefined): QRCodeGeome
             const start = column;
             while (column < count && dark(row, column)) column += 1;
             const run = column - start;
-            modules += `M${String(start + QUIET_ZONE)} ${String(row + QUIET_ZONE)}h${String(run)}v1h${String(-run)}z`;
+            modules += `M${String(start)} ${String(row)}h${String(run)}v1h${String(-run)}z`;
         }
     }
 
     const finders = [
-        [QUIET_ZONE, QUIET_ZONE],
-        [QUIET_ZONE + count - 7, QUIET_ZONE],
-        [QUIET_ZONE, QUIET_ZONE + count - 7],
+        [0, 0],
+        [count - 7, 0],
+        [0, count - 7],
     ]
         .map(
             ([x = 0, y = 0]) =>
@@ -110,12 +112,13 @@ function qrCodeGeometry(data: string, mark: QRCodeMark | undefined): QRCodeGeome
                 roundedSquare(x + 2, y + 2, 3, 0.75),
         )
         .join("");
-    return { cells, finders, modules };
+    return { cells, count, finders, modules };
 }
 
 /**
  * A crisp QR symbol: square data modules, rounded finder eyes, a four-module
- * quiet zone, and error correction H.
+ * quiet zone (`--happy-qr-code-quiet-zone` sets one in px), and error
+ * correction H.
  *
  * Data modules render with crisp edges so a dense payload stays sharp and
  * scannable at every display scale; only the finder curves are smoothed. A
@@ -127,7 +130,10 @@ function qrCodeGeometry(data: string, mark: QRCodeMark | undefined): QRCodeGeome
 export function QRCode(props: QRCodeProps) {
     const size = props.size ?? 160;
     const geometry = qrCodeGeometry(props.data, props.mark);
-    const viewBox = `0 0 ${String(geometry.cells)} ${String(geometry.cells)}`;
+    const viewBox = `0 0 ${String(geometry.count)} ${String(geometry.count)}`;
+    // Four modules of the symbol's own width, unless a layout that sets codes
+    // side by side gives every code one quiet zone, so their outlines match.
+    const quietZone = `var(--happy-qr-code-quiet-zone, calc(100cqw * ${String(QUIET_ZONE)} / ${String(geometry.cells)}))`;
     return (
         <div
             aria-label={props.label ?? "QR code"}
@@ -142,7 +148,16 @@ export function QRCode(props: QRCodeProps) {
                 width: `var(--happy-qr-code-size, ${String(size)}px)`,
             }}
         >
-            <svg aria-hidden className="happy-qr-code__symbol" viewBox={viewBox}>
+            <svg
+                aria-hidden
+                className="happy-qr-code__symbol"
+                style={{
+                    height: `calc(100% - 2 * ${quietZone})`,
+                    margin: quietZone,
+                    width: `calc(100% - 2 * ${quietZone})`,
+                }}
+                viewBox={viewBox}
+            >
                 <path d={geometry.modules} shapeRendering="crispEdges" />
                 <path d={geometry.finders} fillRule="evenodd" />
             </svg>

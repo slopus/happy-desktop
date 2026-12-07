@@ -133,9 +133,9 @@ export function BrowserPanelPage() {
                                     onSelect: () => undefined,
                                 },
                                 {
-                                    id: "artifact",
-                                    icon: "package",
-                                    label: "New artifact",
+                                    id: "document",
+                                    icon: "doc",
+                                    label: "Document",
                                     onSelect: () => undefined,
                                 },
                             ],

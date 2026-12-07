@@ -124,7 +124,12 @@ export const genUiIconNames = [
 export type GenUiIconName = (typeof genUiIconNames)[number];
 
 /** One variable a Happy Agent secret form asks a value for. */
-export type GenUiSecretVariable = { readonly name: string; readonly description?: string };
+export type GenUiSecretVariable = {
+    readonly name: string;
+    readonly description?: string;
+    /** The value is a file's contents, so the form invites dropping the file on it. */
+    readonly file?: boolean;
+};
 
 /** What a Happy Agent secret form starts with. It never holds a value. */
 export type GenUiSecretPrefill = {
@@ -197,6 +202,8 @@ export type GenUiClusterSecretPrefill = GenUiClusterSecretCommon &
               readonly type: "environment";
               readonly uses?: readonly ("environment" | "mcp")[];
               readonly public?: { readonly variables?: readonly string[] };
+              /** Names from `public.variables` whose value is a file's contents. */
+              readonly files?: readonly string[];
           }
     );
 
@@ -604,8 +611,13 @@ function secretPrefill(value: unknown): GenUiSecretPrefill | undefined {
             const variable = record(entry);
             const name = text(variable?.name);
             if (!name) return undefined;
-            const description = text(variable?.description);
-            return description === undefined ? { name } : { name, description };
+            return {
+                name,
+                ...defined({
+                    description: text(variable?.description),
+                    file: variable?.file === true ? true : undefined,
+                }),
+            };
         },
         1,
         64,
@@ -756,6 +768,7 @@ function clusterSecretPrefill(value: unknown): GenUiClusterSecretPrefill | undef
                     public: pub
                         ? defined({ variables: strings(pub.variables, 1, 256) })
                         : undefined,
+                    files: strings(source.files, 1, 256),
                 }),
             };
         default:

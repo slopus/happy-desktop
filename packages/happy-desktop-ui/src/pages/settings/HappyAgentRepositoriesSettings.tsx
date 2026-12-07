@@ -13,6 +13,11 @@ import { Select } from "../../Select";
 import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
 import { PluginMark } from "../plugins/pluginPresentation";
+import {
+    HappyAgentPolicyBadge,
+    HappyAgentPolicySection,
+    type HappyAgentPolicyNotice,
+} from "./HappyAgentPolicyNotices";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 /** One of the team's repositories, as the list shows it. */
@@ -26,6 +31,8 @@ export interface HappyAgentRepositoryRow {
     readonly access: "reachable" | "failed" | "unchecked";
     /** The plugin that manages it, marked on the row. */
     readonly plugin?: Pick<HappyAgentRepositoryPlugin, "name" | "image" | "status">;
+    /** What the policies covering it decided; absent where none covers it. */
+    readonly policy?: HappyAgentPolicyNotice;
 }
 
 const ACCESS_TEXT = {
@@ -159,6 +166,9 @@ export function HappyAgentRepositoriesSettings(props: HappyAgentRepositoriesSett
                                     : repository.location}
                             </span>
                         </span>
+                        {repository.policy ? (
+                            <HappyAgentPolicyBadge actions={repository.policy.actions} />
+                        ) : null}
                         {repository.plugin ? (
                             <span
                                 className="happy-agent-repositories__plugin-tag"
@@ -411,6 +421,8 @@ export interface HappyAgentRepositoryDialogProps {
     readonly saving: boolean;
     /** Why the last change was refused. */
     readonly error?: string;
+    /** The policies covering it, read in full under its own settings. */
+    readonly policy?: HappyAgentPolicyNotice;
     onNameSave: (name: string) => void;
     onDefaultBranchChange: (branch: string) => void;
     onCredentialChange: (credentialId: string) => void;
@@ -521,6 +533,12 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                         </Box>
                     )}
                     {props.plugin ? <HappyAgentRepositoryPluginView plugin={props.plugin} /> : null}
+                    {props.policy ? (
+                        <HappyAgentPolicySection
+                            names={props.policy.names}
+                            policies={props.policy.policies}
+                        />
+                    ) : null}
                     {props.checkAllowed ? (
                         <Box className="happy-agent-repositories__check-row">
                             <Button

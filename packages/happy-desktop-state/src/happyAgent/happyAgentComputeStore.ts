@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
+import { happyAgentPolicyStatusField, type HappyAgentPolicyStatus } from "./happyAgentPolicies.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
@@ -90,6 +91,8 @@ export interface HappyAgentComputeMachine {
     readonly description: string | null;
     /** Whether the reader may edit it and remove agents from it. */
     readonly manageable: boolean;
+    /** What a policy decided about it, where one applies to it. */
+    readonly policy?: HappyAgentPolicyStatus;
     /** When the status last changed, in milliseconds. */
     readonly since: number;
 }
@@ -426,6 +429,7 @@ function computerRead(value: unknown, reader: Reader): HappyAgentComputeMachine 
         manageable:
             reader.access === "manage" ||
             (access.kind === "private" && access.owner?.kind === "reader"),
+        ...happyAgentPolicyStatusField(computer.policy),
         since: numberOr(computer.since, 0),
     };
 }

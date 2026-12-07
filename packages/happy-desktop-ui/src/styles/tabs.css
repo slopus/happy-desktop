@@ -351,6 +351,27 @@
     transform: none !important;
 }
 
+/* Where something carried from elsewhere would be inserted: a rule over the
+   gap beside a tab. It is painted over the strip, an overlay on the tab's
+   edge, so marking a slot moves no tab. */
+.happy-tabs__tab[data-insert-drag]::before {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--radio-active);
+    content: "";
+}
+
+.happy-tabs__tab[data-insert-drag="before"]::before {
+    left: -1px;
+}
+
+.happy-tabs__tab[data-insert-drag="after"]::before {
+    right: -1px;
+}
+
 /* The carried tab follows the pointer across the whole window, so it is fixed
    to the viewport and centred on the pointer rather than laid out anywhere. */
 .happy-tabs__carried {

@@ -1,6 +1,7 @@
 import {
     happyAgentRepositoryUrlTransport,
     type HappyAgentPluginsSnapshot,
+    type HappyAgentPoliciesSnapshot,
     type HappyAgentRepositoriesSnapshot,
     type HappyAgentRepositoriesStore,
     type HappyAgentRepository,
@@ -16,6 +17,7 @@ import {
     type HappyAgentRepositoryCredentialOption,
     type HappyAgentRepositoryPlugin,
 } from "happy-desktop-ui";
+import { appPolicyNoticeField } from "./appPolicyNotice";
 
 /** Settings › Repositories on Happy Cloud, composed from its store. */
 export function AppRepositoriesSettings(props: {
@@ -23,6 +25,8 @@ export function AppRepositoriesSettings(props: {
     readonly store: HappyAgentRepositoriesStore;
     /** The team's plugins, which name the one managing a repository. */
     readonly plugins: HappyAgentPluginsSnapshot;
+    /** The server's policies, for the ones covering each repository. */
+    readonly policies: HappyAgentPoliciesSnapshot;
     onPluginOpen?: (pluginId: string) => void;
     /** Opens Settings › Secrets, where the team's git credentials are added. */
     onSecretsOpen?: () => void;
@@ -51,6 +55,12 @@ export function AppRepositoriesSettings(props: {
                         ...(repository.defaultBranch
                             ? { defaultBranch: repository.defaultBranch }
                             : {}),
+                        ...appPolicyNoticeField(
+                            props.policies,
+                            "repository",
+                            repository.id,
+                            repository.policy,
+                        ),
                         access:
                             repository.lastCheck === null
                                 ? "unchecked"
@@ -141,6 +151,12 @@ export function AppRepositoriesSettings(props: {
                     onDefaultBranchChange={(branch) => store.repositoryDefaultBranchUpdate(branch)}
                     onDelete={() => store.repositoryDelete()}
                     onNameSave={(name) => store.repositoryNameSave(name)}
+                    {...appPolicyNoticeField(
+                        props.policies,
+                        "repository",
+                        opened.id,
+                        opened.policy,
+                    )}
                     {...(managedBy ? { plugin: managedBy } : {})}
                     saving={open.saving}
                     ssh={opened.transport === "ssh"}

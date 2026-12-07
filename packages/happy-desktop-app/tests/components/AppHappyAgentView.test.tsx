@@ -1,6 +1,8 @@
 import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type {
+    HappyAgentAgentTitlesSnapshot,
+    HappyAgentAgentTitlesStore,
     HappyAgentClockStore,
     HappyAgentConnectionStore,
     HappyAgentHost,
@@ -85,11 +87,20 @@ function panel(): HappyAgentPanelStore {
 }
 
 function workspace(): HappyAgentWorkspaceStore {
+    const titles: HappyAgentAgentTitlesSnapshot = new Map();
+    const agentTitles: HappyAgentAgentTitlesStore = {
+        get: () => titles,
+        subscribe: () => () => undefined,
+        request: () => undefined,
+        [Symbol.dispose]: () => undefined,
+    };
     const snapshot = {
         list: {
             bots: [],
             tasks: [],
             taskDirectory: [],
+            tasksArchived: [],
+            archivedSessions: [],
             projects: {
                 type: "ready" as const,
                 value: [
@@ -138,6 +149,7 @@ function workspace(): HappyAgentWorkspaceStore {
     };
     return {
         get: () => snapshot,
+        agentTitles: () => agentTitles,
         deviceBridgeSupport: () => undefined,
         conversationsRetained: HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
         panel: panel(),
@@ -296,21 +308,21 @@ it("routes Command-W to the focused pane", () => {
         tabs: [{ id: terminal, kind: "terminal", label: "Terminal 1", placement: "panel" }],
     } as unknown as HappyAgentPanelSnapshot;
 
-    expect(workspaceCloseTargetFind("panel", pane, false)).toEqual({
+    expect(workspaceCloseTargetFind("side", pane, false)).toEqual({
         type: "view",
         viewId: terminal,
     });
-    expect(workspaceCloseTargetFind("workspace", pane, false)).toEqual({ type: "main" });
-    expect(workspaceCloseTargetFind("panel", { ...pane, activeViewId: "files" }, false)).toEqual({
+    expect(workspaceCloseTargetFind("main", pane, false)).toEqual({ type: "main" });
+    expect(workspaceCloseTargetFind("side", { ...pane, activeViewId: "files" }, false)).toEqual({
         type: "view",
         viewId: "files",
     });
-    expect(
-        workspaceCloseTargetFind("panel", { ...pane, activeViewId: "artifacts" }, false),
-    ).toEqual({ type: "pane" });
+    expect(workspaceCloseTargetFind("side", { ...pane, activeViewId: "artifacts" }, false)).toEqual(
+        { type: "pane" },
+    );
     // A closed pane, or one whose checkout is gone, leaves Command-W to the main content.
-    expect(workspaceCloseTargetFind("panel", { ...pane, open: false }, false)).toEqual({
+    expect(workspaceCloseTargetFind("side", { ...pane, open: false }, false)).toEqual({
         type: "main",
     });
-    expect(workspaceCloseTargetFind("panel", pane, true)).toEqual({ type: "main" });
+    expect(workspaceCloseTargetFind("side", pane, true)).toEqual({ type: "main" });
 });

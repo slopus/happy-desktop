@@ -9,7 +9,6 @@
 .happy-mobile-pairing__result,
 .happy-mobile-pairing__actions,
 .happy-mobile-direct-pairing,
-.happy-mobile-direct-pairing__connected,
 .happy-mobile-direct-pairing__verify,
 .happy-mobile-direct-pairing__device,
 .happy-mobile-direct-pairing__progress,
@@ -173,23 +172,6 @@
     color: var(--text-secondary);
 }
 
-.happy-mobile-direct-pairing__connected {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-}
-
-.happy-mobile-direct-pairing__waiting {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--text);
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 20px;
-}
-
 .happy-mobile-direct-pairing__verify {
     display: flex;
     flex-direction: column;
@@ -226,6 +208,11 @@
     color: var(--text);
     font-size: 14px;
     line-height: 20px;
+}
+
+/* A layout's handle on what stands above the answer lines; laid out as part of the step. */
+.happy-mobile-direct-pairing__verify-top {
+    display: contents;
 }
 
 /* Focused on arrival for assistive technology, not as a visible control. */
@@ -341,13 +328,30 @@
     justify-content: center;
     width: 64px;
     height: 64px;
-    border-radius: var(--happy-radius-shell);
-    background: var(--surface);
-    border: 1px solid var(--divider);
     box-sizing: border-box;
     font-family: var(--happy-font-emoji);
     font-size: 40px;
     line-height: 1;
+}
+
+/* Empty while the emoji are on their way, and breathing so it reads as waiting. */
+.happy-mobile-direct-emoji[data-pending] .happy-mobile-direct-emoji__slot {
+    animation: happy-mobile-direct-emoji-pending 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes happy-mobile-direct-emoji-pending {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0.4;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-mobile-direct-emoji[data-pending] .happy-mobile-direct-emoji__slot {
+        animation: none;
+    }
 }
 
 .happy-mobile-direct-emoji[data-size="48"] .happy-mobile-direct-emoji__slot {
@@ -671,7 +675,6 @@
 }
 
 /* Setup's body is wider for two codes than for one. */
-.happy-desktop-mobile-setup--options .happy-setup-page__body,
 .happy-local-onboarding__mobile-options .happy-setup-page__body {
     max-width: 720px;
 }

@@ -92,12 +92,63 @@ type ChannelTranscript = Pick<
     "channelId" | "messages" | "sending" | "viewerId" | "people" | "unreadFromSeq"
 >;
 
-/** Project authoritative or optimistic messages without making any of them agent turns. */
+const DAY_MS = 24 * 60 * 60_000;
+const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "long" });
+const dayFormat = new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" });
+const dayYearFormat = new Intl.DateTimeFormat(undefined, {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+});
+
+/** The reader's local midnight that opens the day `time` falls in. */
+function dayStart(time: number): number {
+    const date = new Date(time);
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+/** What a day is called between its messages and the day before's. */
+function dayLabel(day: number, now: number): string {
+    const today = dayStart(now);
+    if (day === today) return "Today";
+    if (day === dayStart(today - DAY_MS / 2)) return "Yesterday";
+    /* Within the last week a day's name is enough: noon, six days back, falls
+       in the earliest day that has one. */
+    if (day < today && day >= dayStart(today + DAY_MS / 2 - 6 * DAY_MS))
+        return weekdayFormat.format(day);
+    return new Date(day).getFullYear() === new Date(now).getFullYear()
+        ? dayFormat.format(day)
+        : dayYearFormat.format(day);
+}
+
+/**
+ * Project authoritative or optimistic messages without making any of them
+ * agent turns. A divider names each day before its first message, in the
+ * reader's own time zone as of `now`; `after` is the time of the message these
+ * follow, whose day is already named.
+ */
 export function messagingConversationEntries(
     snapshot: ChannelTranscript,
     source?: HappyMessagingMediaSource,
+    now: number = Date.now(),
+    /** When the message before these was sent, when they continue a transcript. */
+    after?: number,
 ): readonly ConversationEntry[] {
     const entries: ConversationEntry[] = [];
+    let day = after === undefined ? undefined : dayStart(after);
+    const dayDivide = (createdAt: number, sequence: string) => {
+        const start = dayStart(createdAt);
+        if (start === day) return;
+        day = start;
+        entries.push({
+            kind: "notice",
+            id: `day-${String(start)}`,
+            sequence,
+            text: dayLabel(start, now),
+            variant: "divider",
+            level: "info",
+        });
+    };
     const author = (id: string) => {
         const person = snapshot.people.get(id);
         return {
@@ -113,6 +164,7 @@ export function messagingConversationEntries(
     for (const message of snapshot.messages) {
         const deleted = message.status === "deleted";
         const own = message.authorUserId === snapshot.viewerId;
+        dayDivide(message.createdAt, String(message.seq));
         if (
             !divided &&
             snapshot.unreadFromSeq !== undefined &&
@@ -155,7 +207,8 @@ export function messagingConversationEntries(
         });
     }
     const viewer = snapshot.viewerId === undefined ? undefined : author(snapshot.viewerId);
-    for (const message of snapshot.sending)
+    for (const message of snapshot.sending) {
+        dayDivide(message.createdAt, message.id);
         entries.push({
             kind: "message",
             source: "local",
@@ -176,5 +229,6 @@ export function messagingConversationEntries(
                 ),
             },
         });
+    }
     return entries;
 }

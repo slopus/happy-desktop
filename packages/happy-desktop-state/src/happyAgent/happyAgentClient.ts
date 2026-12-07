@@ -18,6 +18,10 @@ import {
     happyAgentAgentIdentitySourceCreate,
     type HappyAgentAgentIdentitySource,
 } from "./happyAgentAgentIdentities.js";
+import {
+    happyAgentAgentTitlesStoreCreate,
+    type HappyAgentAgentTitlesStore,
+} from "./happyAgentAgentTitlesStore.js";
 import type { MutationRejectedDelta } from "../happyAgentConnection/index.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type {
@@ -146,6 +150,10 @@ import {
     happyAgentCloudUsageStoreCreate,
     type HappyAgentCloudUsageStore,
 } from "./happyAgentCloudUsageStore.js";
+import {
+    happyAgentPoliciesStoreCreate,
+    type HappyAgentPoliciesStore,
+} from "./happyAgentPoliciesStore.js";
 import {
     happyAgentRepositoriesStoreCreate,
     type HappyAgentRepositoriesStore,
@@ -495,6 +503,12 @@ export interface HappyAgentWorkspaceClient {
     /** Settings › Secrets on Happy Cloud: the typed secret catalog; undefined anywhere else. */
     clusterSecrets(): HappyAgentClusterSecretsStore | undefined;
     /**
+     * Settings › Policies on Happy Cloud: who may do what with the team's
+     * computers, repositories, vaults, plugin installations and secrets.
+     * Materialized on first access; undefined anywhere else.
+     */
+    policies(): HappyAgentPoliciesStore | undefined;
+    /**
      * Enabled, ready global skills, which a composer offers before any agent
      * exists to answer for its own catalog. Materialized on first access.
      */
@@ -539,6 +553,12 @@ export interface HappyAgentWorkspaceClient {
      * preview shows one document at a time.
      */
     toolMediaDocument(): HappyAgentToolMediaDocumentStore;
+    /**
+     * The titles of agents messages name that the session list does not hold,
+     * such as an archived subtask, read by id. Materialized on first access
+     * and shared.
+     */
+    agentTitles(): HappyAgentAgentTitlesStore;
     /**
      * One workspace's local bridges: USB devices, Bluetooth adapters, and ports
      * of this computer, reaching that workspace's machine. Materialized per
@@ -1058,6 +1078,7 @@ export function happyAgentWorkspaceClientCreate(
     let securityPolicyStore: HappyAgentSecurityPolicyStore | undefined;
     let secretsStore: HappyAgentSecretsStore | undefined;
     let clusterSecretsStore: HappyAgentClusterSecretsStore | undefined;
+    let policiesStore: HappyAgentPoliciesStore | undefined;
     let globalSkillsStore: HappyAgentGlobalSkillsStore | undefined;
     let artifacts: HappyAgentArtifacts | undefined;
     let feed: HappyAgentFeed | undefined;
@@ -1075,6 +1096,7 @@ export function happyAgentWorkspaceClientCreate(
     let search: HappyAgentSearchStore | undefined;
     let viewers: HappyAgentViewers | undefined;
     let toolMediaDocument: HappyAgentToolMediaDocumentStore | undefined;
+    let agentTitles: HappyAgentAgentTitlesStore | undefined;
     const deviceBridgeStores = new Map<HappyAgentGroupId, HappyAgentDeviceBridgesStore>();
     let deviceBridgeSupport: HappyAgentDeviceBridgeSupportStore | undefined;
     const chats = new Map<HappyAgentSessionId, ChatBinding>();
@@ -1335,6 +1357,7 @@ export function happyAgentWorkspaceClientCreate(
                     connectMutationSubscribe: deps.connectMutationSubscribe,
                     output: deps.sessionListOutput,
                     surfaceChatGroups: surfaceChatGroups.groups,
+                    agentsRead: () => agentTitles?.get(),
                 });
             }
             return sessionListStore;
@@ -1418,6 +1441,11 @@ export function happyAgentWorkspaceClientCreate(
                     : {}),
             });
             return toolMediaDocument;
+        },
+        agentTitles() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            agentTitles ??= happyAgentAgentTitlesStoreCreate({ client: deps.client });
+            return agentTitles;
         },
         deviceBridges(groupId) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -1925,6 +1953,16 @@ export function happyAgentWorkspaceClientCreate(
             });
             return clusterSecretsStore;
         },
+        policies() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            policiesStore ??= happyAgentPoliciesStoreCreate({
+                request,
+                sync: deps.connection.sync,
+            });
+            return policiesStore;
+        },
         globalSkills() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             globalSkillsStore ??= happyAgentGlobalSkillsStoreCreate({
@@ -2142,10 +2180,14 @@ export function happyAgentWorkspaceClientCreate(
             secretsStore = undefined;
             clusterSecretsStore?.[Symbol.dispose]();
             clusterSecretsStore = undefined;
+            policiesStore?.[Symbol.dispose]();
+            policiesStore = undefined;
             globalSkillsStore?.[Symbol.dispose]();
             globalSkillsStore = undefined;
             artifacts?.[Symbol.dispose]();
             toolMediaDocument?.[Symbol.dispose]();
+            agentTitles?.[Symbol.dispose]();
+            agentTitles = undefined;
             for (const store of deviceBridgeStores.values()) store[Symbol.dispose]();
             deviceBridgeStores.clear();
             deviceBridgeSupport?.[Symbol.dispose]();

@@ -28,6 +28,12 @@
     font-synthesis: none;
 }
 
+/* Under a pane's header the editor draws none of its own: the pane's header
+   is placed from the editor, in the band above it or floating over its top. */
+.happy-file-editor[data-pane] {
+    position: relative;
+}
+
 /* ---- Header ----------------------------------------------------------- */
 
 .happy-file-editor__header {

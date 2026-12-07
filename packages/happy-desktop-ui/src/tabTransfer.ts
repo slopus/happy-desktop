@@ -22,6 +22,12 @@ export interface TabTransferTarget {
      * the one that sends a tab there.
      */
     readonly side: "leading" | "trailing";
+    /**
+     * A place only a pointer can name, such as a slot in another strip: it is
+     * armed and dropped on by a drag, and offered to neither the keyboard nor
+     * the tab's menu, which move a tab to a destination and not to a spot in it.
+     */
+    readonly pointerOnly?: boolean;
 }
 
 /** Marks an element as a region tabs may be dropped into, by zone id. */
@@ -41,6 +47,25 @@ export const TRANSFER_DRAG_ATTRIBUTE = "data-transfer-drag";
 
 export type TransferZoneState = "armed" | "over";
 
+/**
+ * Marks a zone as a tab strip. A drop on it lands at a slot among the tabs it
+ * holds, and the slot under the pointer is marked while the drag is over it.
+ */
+export const TRANSFER_STRIP_ATTRIBUTE = "data-happy-transfer-strip";
+
+/**
+ * Marks the tab a live drag would insert beside, `before` or `after` it. Like
+ * `TRANSFER_DRAG_ATTRIBUTE` it is the drag's own attribute, apart from the
+ * `data-insert` React renders for a forced appearance.
+ */
+export const TRANSFER_INSERT_ATTRIBUTE = "data-insert-drag";
+
+/** Where a release would drop: the zone, and the slot in it when it is a strip. */
+export interface TransferDrop {
+    readonly zone: string;
+    readonly index?: number;
+}
+
 function zoneElements(): HTMLElement[] {
     if (typeof document === "undefined") return [];
     return [...document.querySelectorAll<HTMLElement>(`[${TRANSFER_ZONE_ATTRIBUTE}]`)];
@@ -59,29 +84,74 @@ export function transferZonesArm(zones: readonly string[]): void {
     }
 }
 
+function insertMarksClear(): void {
+    if (typeof document === "undefined") return;
+    for (const element of document.querySelectorAll(`[${TRANSFER_INSERT_ATTRIBUTE}]`))
+        element.removeAttribute(TRANSFER_INSERT_ATTRIBUTE);
+}
+
+/** The slot `x` falls in among a strip's tabs, marking the tab it is beside. */
+function stripSlotMark(strip: Element, x: number): number {
+    const tabs = [...strip.querySelectorAll<HTMLElement>('[data-happy-desktop-ui="tab"]')];
+    let index = 0;
+    for (const tab of tabs) {
+        const bounds = tab.getBoundingClientRect();
+        if (x < bounds.left + bounds.width / 2) break;
+        index += 1;
+    }
+    const beside = tabs[index] ?? tabs.at(-1);
+    beside?.setAttribute(TRANSFER_INSERT_ATTRIBUTE, index < tabs.length ? "before" : "after");
+    return index;
+}
+
 /**
- * The zone under the pointer, marked as the one a release would drop into.
+ * Where a release at this point would drop, marked as such: the innermost of
+ * the named zones under the pointer, and the slot in it when it is a strip.
  * Answers undefined over anything else, which is what makes dropping outside a
  * cancellation rather than a mistake.
  */
-export function transferZoneAt(x: number, y: number, zones: readonly string[]): string | undefined {
+export function transferDropAt(
+    x: number,
+    y: number,
+    zones: readonly string[],
+): TransferDrop | undefined {
     if (typeof document === "undefined") return undefined;
     const wanted = new Set(zones);
-    const under = document.elementFromPoint(x, y);
-    const zone = under?.closest(`[${TRANSFER_ZONE_ATTRIBUTE}]`);
-    const id = zone?.getAttribute(TRANSFER_ZONE_ATTRIBUTE) ?? undefined;
-    const hit = id !== undefined && wanted.has(id) ? id : undefined;
+    // A zone may lie inside another, as a strip does inside its pane: the
+    // innermost one this drag may land in is the one it is over.
+    let under: Element | null = document.elementFromPoint(x, y);
+    let hit: Element | undefined;
+    while (under) {
+        const zone: Element | null = under.closest(`[${TRANSFER_ZONE_ATTRIBUTE}]`);
+        if (!zone) break;
+        if (wanted.has(zone.getAttribute(TRANSFER_ZONE_ATTRIBUTE) ?? "")) {
+            hit = zone;
+            break;
+        }
+        under = zone.parentElement;
+    }
     for (const element of zoneElements()) {
         const candidate = element.getAttribute(TRANSFER_ZONE_ATTRIBUTE);
         if (candidate === null || !wanted.has(candidate)) continue;
-        element.setAttribute(TRANSFER_DRAG_ATTRIBUTE, candidate === hit ? "over" : "armed");
+        element.setAttribute(TRANSFER_DRAG_ATTRIBUTE, element === hit ? "over" : "armed");
     }
-    return hit;
+    insertMarksClear();
+    if (!hit) return undefined;
+    const zone = hit.getAttribute(TRANSFER_ZONE_ATTRIBUTE) ?? "";
+    return hit.hasAttribute(TRANSFER_STRIP_ATTRIBUTE)
+        ? { zone, index: stripSlotMark(hit, x) }
+        : { zone };
+}
+
+/** The zone under the pointer; see `transferDropAt`. */
+export function transferZoneAt(x: number, y: number, zones: readonly string[]): string | undefined {
+    return transferDropAt(x, y, zones)?.zone;
 }
 
 /** Puts every zone back to rest, however the drag ended. */
 export function transferZonesDisarm(): void {
     for (const element of zoneElements()) element.removeAttribute(TRANSFER_DRAG_ATTRIBUTE);
+    insertMarksClear();
 }
 
 /**

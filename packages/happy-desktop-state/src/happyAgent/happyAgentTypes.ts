@@ -7,6 +7,7 @@
 
 import type { ConversationSummary } from "../conversation/conversationSummary.js";
 import type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
+import type { HappyAgentTaskLayout } from "./happyAgentTaskLayout.js";
 import type { HappyAgentTaskPins } from "./happyAgentTaskPins.js";
 
 export type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
@@ -189,6 +190,12 @@ export interface HappyAgentTask {
     readonly draft?: true;
     /** The reader's place in it; absent until they join. */
     readonly membership?: { readonly orderKey: string };
+    /**
+     * What the task shows beyond its plain chat, shared by everyone on it;
+     * `null` is the plain chat. Absent where tasks keep no layout, which is
+     * every Happy Agent but Happy Cloud.
+     */
+    readonly layout?: HappyAgentTaskLayout | null;
 }
 
 /**
@@ -213,7 +220,23 @@ export interface HappyAgentBotSubtask {
     readonly scope?: HappyAgentAgentScope;
     readonly conversation: ConversationSummary;
     readonly subtasks: readonly HappyAgentBotSubtask[];
+    /**
+     * What its own chat shows beyond itself, shared by everyone on it, as a
+     * task's `layout` is; `null` is the plain chat. Absent where subtasks keep
+     * no layout, which is every Happy Agent but Happy Cloud.
+     */
+    readonly layout?: HappyAgentTaskLayout | null;
 }
+
+/**
+ * The conversation whose own shared layout the open chat draws: a task's own
+ * chat draws the task's, and a subtask's chat, opened on its own, the
+ * subtask's. Its agent is the one whose chat always stays in that layout, and
+ * its `layout` is never absent here.
+ */
+export type HappyAgentLayoutOwner =
+    | { readonly kind: "task"; readonly task: HappyAgentTask }
+    | { readonly kind: "subtask"; readonly subtask: HappyAgentBotSubtask };
 
 /** The one application collection containing a visible primary chat. */
 export type HappyAgentSessionScope =
@@ -323,6 +346,8 @@ export interface HappyAgentModel {
 
 export interface HappyAgentModelProvider {
     readonly id: string;
+    /** Cloud picker name: Team or Personal for a default pool, otherwise its configured name. */
+    readonly cloudPoolLabel?: string;
     /** The configured friendly account name; separate from service type and routing ID. */
     readonly name?: string;
     /**
@@ -964,6 +989,8 @@ export interface HappyAgentSlashCommand {
 
 export interface HappyAgentModelOption {
     readonly providerId: string;
+    /** The cloud pool's picker name; absent for a local provider. */
+    readonly cloudPoolLabel?: string;
     /** The configured friendly account name, when supplied by the catalog. */
     readonly providerName?: string;
     readonly modelId: string;

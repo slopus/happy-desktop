@@ -1,8 +1,20 @@
+import {
+    HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE,
+    happyAgentTaskLayoutFilePathValid,
+    happyAgentLayoutOwnerEntry,
+    happyAgentTaskLayoutSideKey,
+    happyAgentTaskLayoutSizeClamp,
+    happyAgentTaskLayoutTabOpen,
+    type HappyAgentTaskLayout,
+    type HappyAgentTaskLayoutSize,
+} from "./happyAgentTaskLayout.js";
+import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type { SidebarReadAheadRows } from "../happyAgentConnection/types.js";
 import { happyAgentPanelChatOpen, type HappyAgentPanelChatHandle } from "./happyAgentPanelChat.js";
 import type { HappyAgentDeviceBridgesStore } from "./happyAgentDeviceBridgesStore.js";
 import type { HappyAgentDeviceBridgeSupportStore } from "./happyAgentDeviceBridgeSupportStore.js";
 import type { HappyAgentToolMediaDocumentStore } from "./happyAgentToolMediaDocumentStore.js";
+import type { HappyAgentAgentTitlesStore } from "./happyAgentAgentTitlesStore.js";
 import type { HappyAgentPreviewsStore } from "./happyAgentPreviewsStore.js";
 import type { HappyAgentGlobalSkill } from "./happyAgentGlobalSkillsStore.js";
 import { createStore } from "zustand/vanilla";
@@ -159,6 +171,7 @@ import type {
     HappyAgentGoal,
     HappyAgentGroupId,
     HappyAgentFailureSwitchTarget,
+    HappyAgentLayoutOwner,
     HappyAgentMenusSnapshot,
     HappyAgentModelSelection,
     HappyAgentPermissionMode,
@@ -296,6 +309,14 @@ function fileLinkTabIdOf(workspaceId: HappyAgentGroupId, path: string): string {
 }
 
 /**
+ * A file of a task's shared layout. It is neither of the workspace's strips'
+ * tabs: the layout holds it, and the tab drawing it reads it.
+ */
+function taskFileTabIdOf(workspaceId: HappyAgentGroupId, path: string): string {
+    return `task\u0000${workspaceId}\u0000${path}`;
+}
+
+/**
  * The open conversation: its shared entries plus run lifecycle, queued
  * steering, tasks and subagents, background processes, usage, and the
  * model/effort/permission pickers. Loading uses the shared `Loadable` vocabulary.
@@ -392,6 +413,12 @@ export interface HappyAgentConversationSnapshot {
  */
 export type HappyAgentFileTabKind = "file" | "diff" | "media" | "document";
 
+/** A task's shared file tab's hold on the file it reads; see `taskFileWatch`. */
+export interface HappyAgentTaskFileLease extends Disposable {
+    /** The snapshot's file tab holding the file. */
+    readonly tabId: string;
+}
+
 /**
  * A run of lines in one file, counted from 1 and including both ends — the way
  * every editor, every review, and every agent writing `Store.ts:120-148` counts
@@ -439,9 +466,10 @@ export interface HappyAgentFileTabSnapshot {
      * content, or the panel beside the conversation. It is the only difference
      * between a file opened from the Files listing and the same file opened out
      * of a transcript: one file, one read, one editor, drawn in one of two
-     * places.
+     * places. `"task"` is a file a task's shared layout shows, read for the
+     * shared tab drawing it (`taskFileWatch`) and in neither strip.
      */
-    readonly placement: HappyAgentViewPlacement;
+    readonly placement: HappyAgentViewPlacement | "task";
     /**
      * A single-click preview may be replaced by the next file previewed in this
      * group. Opening it permanently or editing it clears this flag.
@@ -762,6 +790,14 @@ export interface HappyAgentWorkspaceSnapshot {
      * reader out of the session they have just made.
      */
     readonly conversationDelegated: boolean;
+    /**
+     * Whose shared layout the open chat draws: the task's while it is the
+     * task's own chat, the subtask's while it is a subtask's, and absent for
+     * every other chat, which keeps the strip and the panel. Stated here so
+     * every rule that names the agent whose chat always stays, and whose
+     * folder a tab defaults to, names the right one.
+     */
+    readonly layoutOwner?: HappyAgentLayoutOwner;
     /** Materialization state for the open conversation; unloaded means none is open. */
     readonly conversation: Loadable<HappyAgentConversationSnapshot>;
     readonly fileTabs: readonly HappyAgentFileTabSnapshot[];
@@ -878,13 +914,13 @@ export interface HappyAgentWorkspaceSnapshot {
      */
     readonly reviews: ReadonlyMap<HappyAgentGroupId, HappyAgentReview>;
     /**
-     * How wide the right panel is in the addressed checkout, in CSS pixels, or
-     * nothing where this reader has never sized it and the product's own default
-     * applies. Absent rather than pre-filled, because a remembered width and a
-     * width nobody chose are different things and only the first should survive
+     * How the reader sized the split beside the right panel in the addressed
+     * checkout, or nothing where they never have and the product's own default
+     * applies. Absent rather than pre-filled, because a remembered size and a
+     * size nobody chose are different things and only the first should survive
      * a change to the default.
      */
-    readonly panelWidth?: number;
+    readonly panelSize?: HappyAgentTaskLayoutSize;
     /**
      * Directories the reader opened in the tree, by full path.
      *
@@ -1419,11 +1455,6 @@ export type HappyAgentGroupArchiveSnapshot =
  */
 export type HappyAgentConversationArchiveConfirmSnapshot =
     | { readonly kind: "session"; readonly conversationId: HappyAgentSessionId }
-    | {
-          readonly kind: "task";
-          readonly taskId: HappyAgentTaskId;
-          readonly conversationId: HappyAgentSessionId;
-      }
     | { readonly kind: "subtask"; readonly conversationId: HappyAgentSessionId };
 
 /** Which of the three things a project can say about where its sessions run. */
@@ -1623,6 +1654,11 @@ export interface HappyAgentWorkspaceStore {
      * Materialized on first access; the preview leases which document it holds.
      */
     toolMediaDocument(): HappyAgentToolMediaDocumentStore;
+    /**
+     * The titles of agents messages name that the session list does not hold,
+     * such as an archived subtask. Materialized on first access.
+     */
+    agentTitles(): HappyAgentAgentTitlesStore;
     /**
      * One workspace's local bridges, for the panel's Devices tab and the control
      * that opens it. Absent where this Happy Agent runs on this computer.
@@ -1946,6 +1982,18 @@ export interface HappyAgentWorkspaceStore {
     /** Closes the panel's file viewer and stops its pending read. */
     filePanelClose(): void;
     /**
+     * Reads one file of a task's shared layout for the shared tab drawing it,
+     * as `kind` (the tab's view), until the lease is let go. The file is the
+     * snapshot's file tab `tabId`, placed `"task"`: read, re-read on change,
+     * and edited like any file tab, and drawn in neither strip. Tabs leasing
+     * the same file share it; it is let go with the last of them.
+     */
+    taskFileWatch(
+        groupId: HappyAgentGroupId,
+        path: string,
+        kind: HappyAgentFileTabKind,
+    ): HappyAgentTaskFileLease;
+    /**
      * Follows a reference — a `Store.ts:120` in a message, a link in a
      * document — into the panel's file viewer, after asking the checkout
      * whether the file is there. A reference is written by hand or by a model,
@@ -2011,6 +2059,12 @@ export interface HappyAgentWorkspaceStore {
         placement: HappyAgentViewPlacement,
         version: number | undefined,
     ): void;
+    /**
+     * Opens an artifact as a main-content tab of its own and puts it on
+     * screen, at `version` or following the latest, without opening the
+     * panel or changing what it shows: a peeked artifact kept as main.
+     */
+    artifactMainOpen(artifactId: HappyAgentArtifactId, version: number | undefined): void;
     /**
      * Puts one main-content view on screen — an open file tab or a tool tab
      * moved into the main content — or clears it so the addressed conversation
@@ -2080,8 +2134,8 @@ export interface HappyAgentWorkspaceStore {
     /** Keeps the written note. An empty one is a cancel, not an empty comment. */
     commentDraftSubmit(): void;
     commentRemove(commentId: HappyAgentCommentId): void;
-    /** Records how wide the reader left the right panel in this checkout. */
-    panelWidthUpdate(groupId: HappyAgentGroupId, width: number): void;
+    /** Records how the reader sized the split beside the right panel in this checkout. */
+    panelSizeUpdate(groupId: HappyAgentGroupId, size: HappyAgentTaskLayoutSize): void;
     /**
      * Records that the reader wants one directory open or closed.
      *
@@ -2295,6 +2349,31 @@ export interface HappyAgentWorkspaceStore {
      * whether the host took it.
      */
     taskRename(taskId: HappyAgentTaskId, name: string): Promise<boolean>;
+    /** Sets a task's shared layout; see `HappyAgentSessionListStore.taskLayoutUpdate`. */
+    taskLayoutUpdate(taskId: HappyAgentTaskId, layout: HappyAgentTaskLayout | null): void;
+    /** Sets a subtask's own shared layout; see `HappyAgentSessionListStore.subtaskLayoutUpdate`. */
+    subtaskLayoutUpdate(sessionId: HappyAgentSessionId, layout: HappyAgentTaskLayout | null): void;
+    /**
+     * Opens a file as a shared tab of the layout whose owner's own chat is
+     * `chatId`, a task's or a subtask's, in its side pane, for everyone on it,
+     * and in front of this viewer's own side views. `groupId` is the folder of
+     * the owner's agent or of one of its subtasks, and the tab's view is
+     * `kind` as `fileOpen` would show it, its changes where it was modified.
+     * Reported by whether it could: false where `chatId` owns no layout,
+     * `groupId` is not a folder of its tree, or `path` is not one a tab can
+     * name. `"diff"` is kept even
+     * where Git has no change for it: the tab shows the conversation's edits.
+     * `selection` is the region a reference named: this viewer's own view of
+     * the tab scrolls to it and marks it, and nothing of it is written to the
+     * layout.
+     */
+    taskFileOpen(
+        chatId: HappyAgentSessionId,
+        groupId: HappyAgentGroupId,
+        path: string,
+        kind: HappyAgentFileTabKind,
+        selection?: HappyAgentFileLineRange,
+    ): boolean;
     botRename(botId: string, name: string): Promise<boolean>;
     projectRename(projectId: HappyAgentProjectId, name: string): Promise<void>;
     worktreeRename(
@@ -2629,11 +2708,29 @@ export function happyAgentWorkspaceStoreCreate(
         chatOpen: (agentId) => happyAgentPanelChatOpen(() => client.chat(agentId)),
         memoryRead: (groupId) => client.memory.groupRead(groupId)?.panel,
         memoryWrite: (groupId, memory) => client.memory.groupPanelWrite(groupId, memory),
+        // A file or its changes opened beside the conversation of a checkout
+        // nobody has sized takes half the room, kept from then on; a size
+        // already set is the reader's and stays, and a file moved across by
+        // drag sizes nothing.
+        detailOpened: () => {
+            const groupId = addressedGroupId;
+            if (
+                groupId === undefined ||
+                disposed ||
+                viewPlacing ||
+                groupView(groupId).panelSize !== undefined
+            )
+                return;
+            viewPreferencesWrite(groupId, { panelSize: HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE });
+            recompute();
+        },
     });
 
     const listeners = new Set<() => void>();
     let active = false;
     let disposed = false;
+    /** True while a view is being moved between the strips, which sizes nothing. */
+    let viewPlacing = false;
     let unsubscribeList: (() => void) | undefined;
     let unsubscribeWorkspaceFiles: (() => void) | undefined;
     let unsubscribeComputeRunners: (() => void) | undefined;
@@ -3518,7 +3615,7 @@ export function happyAgentWorkspaceStoreCreate(
             nextFileScope === "all"
                 ? "tree"
                 : (nextView.fileLayout ?? HAPPY_AGENT_FILE_LAYOUT_DEFAULT);
-        const nextPanelWidth = nextView.panelWidth;
+        const nextPanelSize = nextView.panelSize;
         // Recomputed here rather than remembered: it is derived from the same
         // list snapshot this projection is built from, so it cannot lag behind
         // the rows it describes. The panel is told too, since a shell is started
@@ -3532,6 +3629,26 @@ export function happyAgentWorkspaceStoreCreate(
             : groupAccess.writeRefusal;
         if (terminalRefusal !== panel.get().terminalRefusal)
             panel.scopeApply(addressedGroupId, openId, terminalRefusal);
+        // The panel open over a shared side pane is this viewer's own view in
+        // front of it, until that pane changes; the panel is told of the pane
+        // as this projection finds it. The panel is the addressed group's, so
+        // a subtask's chat in a folder of its own keeps its views apart from
+        // its parent's.
+        const layoutOwner = layoutOwnerPreserve(
+            snapshotStore.getState().layoutOwner,
+            openId === undefined || addressedGroupId === undefined
+                ? undefined
+                : layoutOwnerFind(openId, addressedGroupId),
+        );
+        if (layoutOwner !== undefined) {
+            const owned = happyAgentLayoutOwnerEntry(layoutOwner);
+            panel.sharedSideApply(
+                happyAgentTaskLayoutSideKey(
+                    owned.layout ?? null,
+                    owned.conversation.id as HappyAgentSessionId,
+                ),
+            );
+        }
         // The panel's file is not a second thing to keep in step: it is the one
         // member of the strip placed there, found rather than mirrored.
         const panelFile = fileTabs.find((tab) => tab.placement === "panel");
@@ -3548,6 +3665,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.groupAccess.conversationRefusal === groupAccess.conversationRefusal &&
                 snapshot.list === listSnapshot &&
                 snapshot.conversationDelegated === conversationDelegated &&
+                snapshot.layoutOwner === layoutOwner &&
                 snapshot.conversation === conversation &&
                 snapshot.groupComposer === groupComposerDraft &&
                 snapshot.groupSessionDraft === groupSessionDraft &&
@@ -3574,7 +3692,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.fileComments === fileComments &&
                 snapshot.fileOpenFailure === fileOpenFailure &&
                 snapshot.reviews === reviews &&
-                snapshot.panelWidth === nextPanelWidth &&
+                snapshot.panelSize === nextPanelSize &&
                 snapshot.fileTreeExpanded === fileTreeExpanded &&
                 snapshot.fileTreeCollapsed === fileTreeCollapsed &&
                 snapshot.workspaceFiles === workspaceFiles &&
@@ -3592,6 +3710,7 @@ export function happyAgentWorkspaceStoreCreate(
                           list: listSnapshot,
                           conversation,
                           conversationDelegated,
+                          ...(layoutOwner === undefined ? {} : { layoutOwner }),
                           groupAccess,
                           fileTabs,
                           recentTabs,
@@ -3606,7 +3725,7 @@ export function happyAgentWorkspaceStoreCreate(
                           fileComments,
                           ...(fileOpenFailure === undefined ? {} : { fileOpenFailure }),
                           reviews,
-                          ...(nextPanelWidth === undefined ? {} : { panelWidth: nextPanelWidth }),
+                          ...(nextPanelSize === undefined ? {} : { panelSize: nextPanelSize }),
                           fileTreeExpanded,
                           fileTreeCollapsed,
                           ...(workspaceFiles ? { workspaceFiles } : {}),
@@ -4944,6 +5063,100 @@ export function happyAgentWorkspaceStoreCreate(
         fileLoad(id, "", presentationId);
     };
 
+    /** How many drawn shared tabs hold each task file, by its tab id. */
+    const taskFileHolds = new Map<string, number>();
+    /**
+     * The region a reference asked a task's file to show, by its tab id, kept
+     * until the shared tab drawing the file takes hold of it.
+     */
+    const taskFileReveals = new Map<string, HappyAgentFileTabSnapshot["reveal"]>();
+
+    /** Shows `selection` in this viewer's view of a task's file, now or once it is drawn. */
+    const taskFileRevealSet = (
+        groupId: HappyAgentGroupId,
+        path: string,
+        selection: HappyAgentFileLineRange,
+    ): void => {
+        const id = taskFileTabIdOf(groupId, path);
+        const reveal = { ...selection, requestId: (fileRevealRequests += 1) };
+        if (!fileTabs.some((tab) => tab.id === id)) {
+            taskFileReveals.set(id, reveal);
+            return;
+        }
+        fileTabs = fileTabs.map((tab) => (tab.id === id ? { ...tab, reveal } : tab));
+        recompute();
+    };
+
+    /** Reads a task's file for a shared tab drawing it; see `taskFileWatch`. */
+    const taskFileTabHold = (
+        groupId: HappyAgentGroupId,
+        path: string,
+        kind: HappyAgentFileTabKind,
+    ): string => {
+        const id = taskFileTabIdOf(groupId, path);
+        taskFileHolds.set(id, (taskFileHolds.get(id) ?? 0) + 1);
+        const revision = fileChangeFind(groupId, path)?.revision ?? "";
+        const existing = fileTabs.find((tab) => tab.id === id);
+        const reveal = taskFileReveals.get(id);
+        taskFileReveals.delete(id);
+        if (existing) {
+            if (existing.kind === kind && reveal === undefined) return id;
+            fileTabs = fileTabs.map((tab) =>
+                tab.id !== id
+                    ? tab
+                    : tab.kind === kind
+                      ? { ...tab, reveal }
+                      : { ...tab, kind, revision, ...(reveal === undefined ? {} : { reveal }) },
+            );
+            if (existing.kind === kind) recompute();
+            else fileLoad(id, revision);
+            return id;
+        }
+        const presentationId = filePresentationIdNext();
+        const cacheBaseKey = happyAgentReadyDocumentCacheBaseKey(groupId, path, kind, revision);
+        const cached = readyDocumentCacheRead(cacheBaseKey)?.document;
+        fileTabs = [
+            ...fileTabs,
+            {
+                id,
+                groupId,
+                path,
+                kind,
+                placement: "task",
+                preview: false,
+                ...(reveal === undefined ? {} : { reveal }),
+                revision,
+                presentationId,
+                saving: false,
+                document: cached ? { type: "ready", value: cached } : { type: "loading" },
+                loading: cached === undefined,
+                revalidating: false,
+            },
+        ];
+        recompute();
+        fileLoad(id, revision, presentationId);
+        return id;
+    };
+
+    /** Lets go of one shared tab's hold on a task's file; the last one closes it. */
+    const taskFileTabLetGo = (id: string): void => {
+        const holds = (taskFileHolds.get(id) ?? 0) - 1;
+        if (holds > 0) {
+            taskFileHolds.set(id, holds);
+            return;
+        }
+        taskFileHolds.delete(id);
+        const held = fileTabs.find((tab) => tab.id === id);
+        // A view let go only because it went out of sight takes it back when
+        // shown again, so an unsaved edit, which the cache never keeps, stays
+        // on the tab for it.
+        if (!held || disposed || held.draft !== undefined) return;
+        fileTabCacheStore(held);
+        fileTabRelease(id);
+        fileTabs = fileTabs.filter((tab) => tab.id !== id);
+        recompute();
+    };
+
     /**
      * Closes one file tab: its pending read is dropped, the strip forgets it,
      * and the group is left reading whatever the tab was covering — the next
@@ -5010,7 +5223,8 @@ export function happyAgentWorkspaceStoreCreate(
 
     const fileTabClose = (tabId: string): void => {
         const closing = fileTabs.find((tab) => tab.id === tabId);
-        if (!closing) return;
+        // A task's file is held by the shared tab drawing it, not closed here.
+        if (!closing || closing.placement === "task") return;
         fileTabCacheStore(closing);
         fileTabRelease(tabId);
         // The neighbours a closed tab can uncover are the ones beside it in its
@@ -5755,6 +5969,33 @@ export function happyAgentWorkspaceStoreCreate(
         // conversation but its own agent's when asked whether it may be sent to.
         return addressedGroupId;
     };
+
+    /**
+     * The layout the chat `chatId` draws as its own, a task's or a subtask's,
+     * where the server keeps one for it; `groupId`, when given, is the folder
+     * the chat is open in.
+     */
+    const layoutOwnerFind = (
+        chatId: HappyAgentSessionId,
+        groupId?: HappyAgentGroupId,
+    ): HappyAgentLayoutOwner | undefined => {
+        const { bots, tasks, taskDirectory } = list.get();
+        const owns = (entry: HappyAgentTask | HappyAgentBotSubtask): boolean =>
+            entry.layout !== undefined &&
+            entry.conversation.id === chatId &&
+            (groupId === undefined || entry.workspaceId === groupId);
+        const task = [...tasks, ...taskDirectory].find(owns);
+        if (task !== undefined) return { kind: "task", task };
+        const subtask = happyAgentBotSubtasks([...bots, ...tasks, ...taskDirectory]).find(owns);
+        return subtask === undefined ? undefined : { kind: "subtask", subtask };
+    };
+
+    /** The owner already published while it says the same, so the snapshot keeps its identity. */
+    const layoutOwnerPreserve = (
+        previous: HappyAgentLayoutOwner | undefined,
+        next: HappyAgentLayoutOwner | undefined,
+    ): HappyAgentLayoutOwner | undefined =>
+        previous !== undefined && next !== undefined && deepEqual(previous, next) ? previous : next;
 
     const conversationSummaryFind = (
         conversationId: HappyAgentSessionId,
@@ -8351,6 +8592,7 @@ export function happyAgentWorkspaceStoreCreate(
         panel,
         changeTiers,
         toolMediaDocument: () => client.toolMediaDocument(),
+        agentTitles: () => client.agentTitles(),
         deviceBridges: (groupId) => client.deviceBridges(groupId),
         deviceBridgeSupport: () => client.deviceBridgeSupport(),
         subscribe(listener) {
@@ -9333,6 +9575,18 @@ export function happyAgentWorkspaceStoreCreate(
             fileOpenFailure = undefined;
             recompute();
         },
+        taskFileWatch(groupId, path, kind) {
+            const tabId = taskFileTabHold(groupId, path, kind);
+            let held = true;
+            return {
+                tabId,
+                [Symbol.dispose]() {
+                    if (!held) return;
+                    held = false;
+                    taskFileTabLetGo(tabId);
+                },
+            };
+        },
         filePanelClose() {
             if (disposed) return;
             panelFileTabClose();
@@ -9410,7 +9664,8 @@ export function happyAgentWorkspaceStoreCreate(
                     : fileTabs.find((tab) => tab.id === viewId);
             // A linked preview is read beside this conversation and has no
             // place among this checkout's tabs.
-            if (!file || file.placement === placement || file.linked) return;
+            if (!file || file.placement === placement || file.placement === "task" || file.linked)
+                return;
             compose(() => {
                 if (placement === "panel") {
                     // The viewer is one slot, so whatever was in it steps aside.
@@ -9419,7 +9674,12 @@ export function happyAgentWorkspaceStoreCreate(
                         activeMainViewId = undefined;
                         displayedMainViewId = undefined;
                     }
-                    panel.fileViewOpen();
+                    viewPlacing = true;
+                    try {
+                        panel.fileViewOpen();
+                    } finally {
+                        viewPlacing = false;
+                    }
                 } else {
                     panel.fileViewClose();
                     // A glance the reader settled on is a document they keep,
@@ -9443,6 +9703,16 @@ export function happyAgentWorkspaceStoreCreate(
                 }
                 recompute();
             });
+        },
+        artifactMainOpen(artifactId, version) {
+            if (disposed) return;
+            const id = panel.artifactTabMainAdd(artifactId, version);
+            if (id === undefined) return;
+            activeMainViewId = id;
+            displayedMainViewId = id;
+            activeMainViewGroupId = addressedGroupId;
+            if (addressedGroupId !== undefined) groupTabRemember(addressedGroupId, id);
+            recompute();
         },
         artifactPlacementUpdate(viewId, placement, version) {
             if (disposed) return;
@@ -9627,10 +9897,17 @@ export function happyAgentWorkspaceStoreCreate(
             fileCommentsProject();
             recompute();
         },
-        panelWidthUpdate(groupId, width) {
-            const next = Math.round(width);
-            if (!Number.isFinite(next) || groupView(groupId).panelWidth === next) return;
-            viewPreferencesWrite(groupId, { panelWidth: next });
+        panelSizeUpdate(groupId, size) {
+            const next = happyAgentTaskLayoutSizeClamp(size);
+            const current = groupView(groupId).panelSize;
+            if (
+                current !== undefined &&
+                current.kind === next.kind &&
+                current.side === next.side &&
+                (current.kind === "fixed" || (next.kind === "ratio" && current.main === next.main))
+            )
+                return;
+            viewPreferencesWrite(groupId, { panelSize: next });
             recompute();
         },
         fileTreeExpandedUpdate(path, expanded) {
@@ -9951,6 +10228,42 @@ export function happyAgentWorkspaceStoreCreate(
             recompute();
         },
         taskRename: (taskId, name) => list.taskRename(taskId, name),
+        taskLayoutUpdate: (taskId, layout) => list.taskLayoutUpdate(taskId, layout),
+        subtaskLayoutUpdate: (sessionId, layout) => list.subtaskLayoutUpdate(sessionId, layout),
+        taskFileOpen(chatId, groupId, path, kind, selection) {
+            if (disposed || !happyAgentTaskLayoutFilePathValid(path)) return false;
+            const owner = layoutOwnerFind(chatId);
+            if (owner === undefined) return false;
+            const owned = happyAgentLayoutOwnerEntry(owner);
+            const own = owned.conversation.id as HappyAgentSessionId;
+            const agentId =
+                owned.workspaceId === groupId
+                    ? own
+                    : (happyAgentBotSubtasks([owned]).find(
+                          (subtask) => subtask.workspaceId === groupId,
+                      )?.conversation.id as HappyAgentSessionId | undefined);
+            if (agentId === undefined) return false;
+            const layout = happyAgentTaskLayoutTabOpen(
+                owned.layout ?? null,
+                own,
+                {
+                    kind: "file",
+                    agentId,
+                    path,
+                    // Changes asked for are shown, as the conversation's
+                    // edits where Git keeps none; otherwise the file shows
+                    // its changes where it has some.
+                    view: kind === "diff" ? kind : fileKindResolve(groupId, path, kind),
+                },
+                "side",
+            );
+            if (owner.kind === "task") list.taskLayoutUpdate(owner.task.id, layout);
+            else list.subtaskLayoutUpdate(own, layout);
+            if (selection !== undefined) taskFileRevealSet(groupId, path, selection);
+            // The shared side pane is what this viewer asked to see there.
+            if (panel.get().open) panel.panelToggle();
+            return true;
+        },
         botRename: (botId, name) => list.botRename(botId, name),
         projectRename: (projectId, name) => list.projectRename(projectId, name),
         worktreeRename: (projectId, worktreeId, name) =>

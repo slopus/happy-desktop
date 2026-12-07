@@ -49,8 +49,6 @@ it("keeps offering the guided phone step when the Happy Agent turned its relay o
     const store = guided(disabled);
     const leave = store.subscribe(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(store.get()).toEqual({ status: "desktop", step: { kind: "intro" } });
-    store.happyMobileConnect();
     expect(store.get()).toEqual({ status: "desktop", step: { kind: "link" } });
     leave();
     store[Symbol.dispose]();
@@ -60,7 +58,7 @@ it("keeps offering the guided phone step while the relay is on", async () => {
     const store = guided(unlinked);
     const leave = store.subscribe(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(store.get()).toEqual({ status: "desktop", step: { kind: "intro" } });
+    expect(store.get()).toEqual({ status: "desktop", step: { kind: "link" } });
     leave();
     store[Symbol.dispose]();
 });

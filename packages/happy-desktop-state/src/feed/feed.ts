@@ -260,6 +260,20 @@ const mutationIdCreate = (): string => globalThis.crypto.randomUUID();
 const byCursor = (left: { cursor: string }, right: { cursor: string }): number =>
     left.cursor < right.cursor ? 1 : left.cursor > right.cursor ? -1 : 0;
 
+/**
+ * Only the newest entry of each artifact: older ones folded before the
+ * reader saw them would list the same artifact again. `entries` are newest first.
+ */
+const artifactLatest = (entries: readonly HappyAgentFeedItem[]): readonly HappyAgentFeedItem[] => {
+    const shown = new Set<string>();
+    return entries.filter((entry) => {
+        if (entry.subject.type !== "artifact") return true;
+        if (shown.has(entry.subject.id)) return false;
+        shown.add(entry.subject.id);
+        return true;
+    });
+};
+
 /** The same entries in the same order, so the list published before still stands. */
 const sameEntries = <Entry>(left: readonly Entry[], right: readonly Entry[]): boolean =>
     left.length === right.length && left.every((entry, index) => entry === right[index]);
@@ -508,7 +522,9 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         const publish = (next: Partial<HappyAgentFeedPageSnapshot>): void => {
             const merged = { ...snapshot, ...next };
             // Highlights never show anything but a rich preview, whatever was taken in.
-            const shown = heldQuery === "all" ? held : held.filter((item) => item.highlight);
+            const shown = artifactLatest(
+                heldQuery === "all" ? held : held.filter((item) => item.highlight),
+            );
             const settled = shown.filter(entrySettled);
             // The first page shows at once, with every name it needs.
             if (firstSettling && firstAnswered && settled.length === shown.length)
@@ -526,7 +542,9 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         };
         /** Something an entry names was read: the entries it held back may show now. */
         const referencesChanged = (): void => {
-            const shown = heldQuery === "all" ? held : held.filter((item) => item.highlight);
+            const shown = artifactLatest(
+                heldQuery === "all" ? held : held.filter((item) => item.highlight),
+            );
             const settled = shown.filter(entrySettled);
             if (sameEntries(settled, snapshot.items) && !firstSettling) return;
             publish({});

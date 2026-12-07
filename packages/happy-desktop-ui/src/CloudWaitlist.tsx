@@ -1,6 +1,7 @@
 import kirillFounder from "./assets/people/kirill-founder.jpg?inline";
 import { Button } from "./Button";
 import { CloudHandleField, type CloudHandleTone } from "./CloudHandleField";
+import { CopyButton } from "./CopyButton";
 import { LottieScene } from "./LottieScene";
 import { SetupPage, type SetupPageCornerAction } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
@@ -43,19 +44,20 @@ export interface CloudWaitlistProps {
     readonly "data-testid"?: string;
     onHandleChange?(handle: string): void;
     onReserve?(): void;
-    /** Opens Kirill's X and the Discord in the browser. */
+    /** Opens Kirill's X and the Discord. */
     onExternalOpen?(url: string): void;
 }
 
 const FOUNDER_X = "https://x.com/bra1n_dump";
 const DISCORD = "https://discord.gg/fX9WBAhyfD";
+const FOUNDER_EMAIL = "kirill@happy.engineering";
 
 function availabilityLine(
     props: Pick<CloudWaitlistProps, "availability" | "handle" | "state" | "error">,
 ): { readonly text?: string; readonly tone?: CloudHandleTone } {
     const handle = `@${props.handle}`;
-    // Reserved, the check in the field says it; the line only names it, quietly.
-    if (props.state === "joined") return { text: `${handle} is secured` };
+    // Reserved, "Secured" in the field says it all; the line stays empty.
+    if (props.state === "joined") return {};
     if (props.error !== undefined) return { text: props.error, tone: "problem" };
     switch (props.availability) {
         case "idle":
@@ -84,9 +86,9 @@ function availabilityLine(
  * waitlist. It is a Cloud step like Create your server, in the same
  * `SetupPage` frame with the same picture slot, words, handle field, line
  * under it, pinned action and corners. Joining changes the words where they
- * stand: the field locks with a check in it, its line quietly says the
- * handle is secured, and the action turns to Happy on this computer, so
- * nothing moves.
+ * stand: the field locks, faded, with "Secured" and a check in it; under
+ * it, "Just message me" with Email me, X and Discord in one centred group;
+ * and the action turns to Happy on this computer, so nothing moves.
  */
 export function CloudWaitlist(props: CloudWaitlistProps) {
     const joined = props.state === "joined";
@@ -111,26 +113,16 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                             onSelect: () => props.onReserve?.(),
                         },
                     })}
-            // Its line is held from the first frame, so it arrives over the
-            // action without moving it.
-            actionLead={
-                local
-                    ? "Cloud is great, but why wait? Start using Happy on your computer or self-host today!"
-                    : null
-            }
             art={<LottieScene name="tickets" replayLabel="Reserve server handle" size={96} />}
             backdrop={{ appearance: props.appearance, kind: "sky" }}
             className={["happy-cloud-waitlist", props.className].filter(Boolean).join(" ")}
             copy={
                 <>
-                    Happy Cloud is in beta, and I’m onboarding teams one at a time.
-                    <br />
+                    Happy Cloud is in beta, and I’m onboarding teams one at a time.{" "}
                     {props.email ? (
                         <>
                             Reserve your handle and I’ll email you at{" "}
-                            <strong className="happy-cloud-connect__email">
-                                {props.email}
-                            </strong>{" "}
+                            <strong className="happy-cloud-connect__email">{props.email}</strong>{" "}
                             when it’s your turn.
                         </>
                     ) : (
@@ -163,26 +155,6 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                     <span className="happy-cloud-waitlist__founder-name">
                         Kirill, Happy co-founder
                     </span>
-                    <Button
-                        aria-label="Kirill on X"
-                        className="happy-cloud-waitlist__founder-link"
-                        iconOnly
-                        onClick={() => props.onExternalOpen?.(FOUNDER_X)}
-                        size="small"
-                        variant="ghost"
-                    >
-                        <Ionicon name="logo-x" size={14} />
-                    </Button>
-                    <Button
-                        aria-label="Happy on Discord"
-                        className="happy-cloud-waitlist__founder-link"
-                        iconOnly
-                        onClick={() => props.onExternalOpen?.(DISCORD)}
-                        size="small"
-                        variant="ghost"
-                    >
-                        <Ionicon name="logo-discord" size={15} />
-                    </Button>
                 </div>
                 {/* Reserving, the handle is out of reach; reserved, it is
                     settled: read-only, with the check that says so. */}
@@ -197,6 +169,51 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                     secured={joined}
                     value={props.handle}
                 />
+                {/* Joined, a way past the wait: write to Kirill. Its room is
+                    the field's empty line and below, so nothing moves. */}
+                {joined ? (
+                    <div className="happy-cloud-waitlist__message">
+                        <p className="happy-cloud-waitlist__message-line">
+                            Don’t want to wait your turn? Just message me :D
+                        </p>
+                        <div className="happy-cloud-waitlist__message-actions">
+                            <CopyButton
+                                caption="Email me"
+                                className="happy-cloud-waitlist__email"
+                                copiedCaption="Email copied"
+                                copiedDurationMs={3_000}
+                                glyph={(copied) => (
+                                    <Ionicon
+                                        name={copied ? "checkmark" : "mail-outline"}
+                                        size={18}
+                                    />
+                                )}
+                                label="Copy Kirill’s email address"
+                                text={FOUNDER_EMAIL}
+                            />
+                            <Button
+                                aria-label="Kirill on X"
+                                className="happy-cloud-waitlist__social"
+                                iconOnly
+                                onClick={() => props.onExternalOpen?.(FOUNDER_X)}
+                                size="large"
+                                variant="secondary"
+                            >
+                                <Ionicon name="logo-x" size={16} />
+                            </Button>
+                            <Button
+                                aria-label="Happy on Discord"
+                                className="happy-cloud-waitlist__social"
+                                iconOnly
+                                onClick={() => props.onExternalOpen?.(DISCORD)}
+                                size="large"
+                                variant="secondary"
+                            >
+                                <Ionicon name="logo-discord" size={18} />
+                            </Button>
+                        </div>
+                    </div>
+                ) : null}
             </div>
         </SetupPage>
     );

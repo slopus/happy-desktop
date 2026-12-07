@@ -57,6 +57,9 @@
 @import "./styles/night-sky-shader.css";
 @import "./styles/tabs.css";
 @import "./styles/tabbed-pane.css";
+@import "./styles/task-layout.css";
+@import "./styles/peek-sheet.css";
+@import "./styles/pane-controls.css";
 @import "./styles/deferred-pane.css";
 @import "./styles/retained-views.css";
 @import "./styles/transfer-zone.css";
@@ -143,6 +146,7 @@
 @import "./styles/tool-call-preview.css";
 @import "./styles/context-meter.css";
 @import "./styles/conversation.css";
+@import "./styles/conversation-chat-card.css";
 @import "./styles/chat-conversation.css";
 @import "./styles/happy-agent-usage.css";
 @import "./styles/happy-agent-devices.css";
@@ -152,12 +156,13 @@
 @import "./styles/happy-agent-cloud-accounts.css";
 @import "./styles/mobile-access-confirmation.css";
 @import "./styles/mobile-pairing.css";
-@import "./styles/happy-agent-mobile-link.css";
+@import "./styles/mobile-link-codes.css";
 @import "./styles/happy-agent-secret-settings.css";
 @import "./styles/happy-agent-cluster-secret-settings.css";
 @import "./styles/happy-agent-teams-settings.css";
 @import "./styles/task-pin-group-dialog.css";
 @import "./styles/secret-value-field.css";
+@import "./styles/dot-env-drop.css";
 @import "./styles/happy-agent-file-tier-settings.css";
 @import "./styles/happy-agent-usage-settings.css";
 @import "./styles/usage-activity-grid.css";

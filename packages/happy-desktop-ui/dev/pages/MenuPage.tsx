@@ -147,7 +147,11 @@ function LinkMenuSpecimen() {
     const [clicks, setClicks] = useState(0);
     return (
         <div style={{ width: "360px", height: "192px" }}>
-            <AppShell embedded onClick={() => setClicks((count) => count + 1)}>
+            {/* A shell kept to the specimen's box rather than a window's minimum. */}
+            <AppShell
+                onClick={() => setClicks((count) => count + 1)}
+                style={{ minHeight: 0, minWidth: 0 }}
+            >
                 <div
                     style={{
                         display: "flex",

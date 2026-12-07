@@ -169,6 +169,12 @@ async function imageData(base64: string) {
     return context.getImageData(0, 0, canvas.width, canvas.height);
 }
 
+/** Native painted pixels, without writing a snapshot or repainting the background. */
+export async function screenshotPixels(element: HTMLElement) {
+    assertRetina();
+    return imageData(await page.screenshot({ element, save: false }));
+}
+
 function emptyVisiblePixelMetrics(): VisiblePixelMetrics {
     return {
         alphaMass: 0,

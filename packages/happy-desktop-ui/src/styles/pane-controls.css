@@ -1,0 +1,107 @@
+/*
+ * C-378 PaneControls — a pane's own controls, as a bare row of ghost buttons.
+ * The row paints nothing itself: each control is a `Button`, quiet at rest and
+ * taking the shared hover fill under the pointer.
+ */
+
+.happy-pane-controls {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+}
+
+/*
+ * PaneHeader — the one row of chrome over a view in a pane. It takes no room:
+ * lone, it stands in the band the pane holds clear above the view; under a
+ * strip it floats one row lower, over the view's top edge.
+ */
+.happy-pane-header {
+    /* Where the name starts: the pane's leading inset, kept in one place so
+       it can be moved to the content column's leading edge. */
+    --happy-pane-header-lead-inset: 12px;
+    /* The column the view reads down, whose trailing edge the controls end on. */
+    --happy-pane-header-measure: var(--happy-content-measure);
+    /* Half a small button: the least the controls keep from whatever stands
+       at the pane's trailing end, or from the edge itself. */
+    --happy-pane-header-gap: 14px;
+    position: absolute;
+    z-index: 4;
+    top: calc(-1 * var(--happy-main-inset-top, 0px));
+    right: 0;
+    left: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--happy-tabbed-pane-bar-height, 40px);
+    padding-right: max(
+        (100% - var(--happy-pane-header-measure)) / 2,
+        var(--happy-pane-header-end-lane, 0px) + var(--happy-pane-header-gap)
+    );
+    padding-left: var(--happy-pane-header-lead-inset);
+    /* Only the controls take the pointer; the rest is the pane's band. */
+    pointer-events: none;
+}
+
+.happy-pane-header[data-layout="strip"] {
+    top: 0;
+}
+
+.happy-pane-header__lead {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* A switch of the view's own that leads the row takes the pointer; its mark,
+   name, and notes are the band's, which carries the tab. */
+.happy-pane-header__lead
+    > :not(.happy-pane-header__mark, .happy-pane-header__name, .happy-pane-header__note) {
+    pointer-events: auto;
+}
+
+.happy-pane-header__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+}
+
+.happy-pane-header__tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+    pointer-events: auto;
+}
+
+/* Who else is here takes no room in the row while there is nobody to show,
+   so `[⋯][link][×]` keeps its 2px steps; anyone arriving brings the stack
+   back at its own width. */
+.happy-pane-header__tools .happy-viewer-stack[data-empty] {
+    display: none;
+}
+
+/* A name in the lead: all the free width, truncated only when out of room. */
+.happy-pane-header__name {
+    overflow: hidden;
+    min-width: 0;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The view a header is laid over, when the header brings the frame. */
+.happy-pane-header-frame {
+    position: relative;
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}

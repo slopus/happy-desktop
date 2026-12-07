@@ -1,8 +1,5 @@
 import { partitionComponentProps } from "./componentProps";
 import {
-    Activity,
-    useCallback,
-    useContext,
     useLayoutEffect,
     useRef,
     useState,
@@ -33,22 +30,6 @@ import { Tooltip } from "./Tooltip";
 import { WindowOverlayHostContext } from "./WindowOverlay";
 export type AppShellProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     children: ReactNode;
-    /**
-     * Fills a region owned by another AppShell instead of imposing the desktop
-     * window's minimum size. This lets a product surface own its workspace and
-     * inspector while the outer window keeps navigation chrome mounted.
-     */
-    embedded?: boolean;
-    panel?: ReactNode;
-    /**
-     * Keeps `panel` mounted but out of sight: it takes no width, cannot be
-     * focused or read, and keeps its DOM — scroll positions, kept views — for
-     * when it is shown again. Absent shows the panel whenever it is given.
-     */
-    panelHidden?: boolean;
-    panelWidth?: number;
-    /** One persistent header control at the window's right edge. */
-    panelToggleAction?: { open: boolean; onClick: () => void; shortcut?: KeyboardShortcut };
     sidebar?: ReactNode;
     style?: CSSProperties;
     titleBar?: ReactNode;
@@ -122,14 +103,6 @@ export type AppShellProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
      */
     sidebarCollapsed?: boolean;
     onSidebarCollapsedChange?: (collapsed: boolean) => void;
-    /**
-     * The narrowest the workspace may be beside the panel, in CSS pixels, so
-     * after zoom. Where the window cannot hold both at their minimums the
-     * panel takes the workspace's width, laid over it rather than squeezing
-     * it: the workspace keeps its layout, draft, and scroll underneath, and
-     * closing the panel brings it back as it was.
-     */
-    workspaceReadableWidth?: number;
     sidebarCollapseLabel?: string;
     sidebarExpandLabel?: string;
     sidebarResizeLabel?: string;
@@ -137,89 +110,15 @@ export type AppShellProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     sidebarShortcut?: boolean;
     /**
      * Bind Command-F to a find bar over the workspace alone — never the
-     * sidebar or the panel — matching only text already drawn in it.
+     * sidebar, nor a side pane laid out in the workspace — matching only text
+     * already drawn in it.
      */
     findShortcut?: boolean;
-    /**
-     * Enables pointer/keyboard resize of the right inspector panel. When omitted the
-     * panel keeps its existing `panelWidth`/clamp contract and renders no handle.
-     */
-    panelResizable?: boolean;
-    /** Initial panel width (clamped) once `panelResizable` is set; falls back to `panelWidth`. */
-    panelDefaultWidth?: number;
-    /**
-     * The share of the room beside the sidebar a resizable panel takes while
-     * `panelWidth` is not given: `0.5` splits it evenly with the workspace. It
-     * follows the window until the reader sizes the panel, which reports a
-     * width through `onPanelWidthChange` for the host to pass back.
-     */
-    panelDefaultShare?: number;
-    /**
-     * Reports the settled width after a pointer drag or keyboard resize step.
-     *
-     * Supplying `panelWidth` alongside `panelResizable` hands the width to the
-     * caller: the shell stops tracking it and only reports intent here. That is
-     * what lets a
-     * host keep a width per checkout, because a width the shell owned could only
-     * ever be seeded once and would then follow the reader from project to
-     * project. Without `panelWidth` the shell keeps owning it and this is simply
-     * a notification.
-     */
-    onPanelWidthChange?: (width: number) => void;
-    panelMinWidth?: number;
-    panelMaxWidth?: number;
-    /**
-     * Optional content pinned to the bottom of the panel column, below the panel
-     * body. Used to keep a composer/input usable while the panel body (e.g. a live
-     * trace) fills the column. Rendering it does not affect the panel body's
-     * identity, so the body stays mounted as the footer mounts/unmounts.
-     */
-    panelFooter?: ReactNode;
-    /**
-     * Lifts `panelFooter` out of the panel column's flow and floats it over the
-     * bottom of the panel body. The body then keeps its full height as the footer
-     * appears and disappears, so a scrolled position, a terminal's last lines, and
-     * any measurement underneath survive it. The footer content owns its own
-     * gradient and pointer-transparent regions.
-     */
-    panelFooterFloating?: boolean;
-    panelResizeLabel?: string;
-    /** Reports pointer or DOM-focus ownership for this exact shell instance. */
-    onFocusedPaneChange?: (pane: AppShellFocusedPane) => void;
 };
-export type AppShellFocusedPane = "workspace" | "panel";
 const SIDEBAR_DEFAULT_WIDTH = 288;
 export const APP_SHELL_SIDEBAR_DEFAULT_WIDTH = SIDEBAR_DEFAULT_WIDTH;
 const SIDEBAR_MIN_WIDTH = 220;
 const SIDEBAR_MAX_WIDTH = 480;
-const PANEL_DEFAULT_WIDTH = 340;
-/**
- * The panel's width where nobody has chosen one. Exported so a host that
- * remembers the width per checkout can offer this for a checkout that has never
- * been sized, instead of restating the number and drifting from it.
- */
-export const APP_SHELL_PANEL_DEFAULT_WIDTH = PANEL_DEFAULT_WIDTH;
-const PANEL_MIN_WIDTH = 280;
-/**
- * How much of the window the panel may take, and the cap where the window's
- * width cannot be read.
- *
- * The panel holds a terminal, a file, and a composer, so on a wide display it
- * is often the side being worked in — a fixed few hundred pixels made that
- * impossible. A fraction rather than a number keeps the workspace column a real
- * column at every size: the remaining 30% is what stops a panel dragged to the
- * end from swallowing the transcript beside it.
- *
- * It is read at render, and a drag re-renders on every step, so the bound
- * follows a window being resized without this component watching for it.
- */
-const PANEL_MAX_FRACTION = 0.7;
-const PANEL_MAX_WIDTH = 560;
-function panelShareOf(): number {
-    const viewport = typeof window === "undefined" ? 0 : window.innerWidth;
-    if (!(viewport > 0)) return PANEL_MAX_WIDTH;
-    return Math.max(PANEL_MIN_WIDTH, Math.round(viewport * PANEL_MAX_FRACTION));
-}
 const FIXED_SIDEBAR_MIN_WIDTH = 250;
 const REVEAL_WIDTH = 48;
 /**
@@ -228,26 +127,13 @@ const REVEAL_WIDTH = 48;
  */
 const WORKSPACE_MIN_WIDTH = 140;
 /**
- * How wide one side lane may grow: never past the room left once the
- * lane opposite and the workspace's own floor have taken theirs.
- *
- * Without this bound a lane's cap answered only to the window — the panel's was
- * a share of the viewport — and two lanes could each be within their own cap
- * while together asking for more than the window had. Flex then took the
- * difference out of whichever region would yield, and since the content region
- * clips, the far lane was simply cut off by the window edge instead of the
- * middle refusing to shrink. A lane cannot be sized against the window alone;
- * it has to be sized against what is left of it.
+ * How wide the sidebar may grow: never past the room left once the
+ * workspace has its own floor, so the window clips neither.
  */
-function laneMaxWidthOf(
-    cap: number,
-    min: number,
-    occupied: number,
-    workspaceMin = WORKSPACE_MIN_WIDTH,
-): number {
+function sidebarMaxWidthOf(cap: number, min: number): number {
     const viewport = typeof window === "undefined" ? 0 : window.innerWidth;
     if (!(viewport > 0)) return cap;
-    return Math.max(min, Math.min(cap, viewport - occupied - workspaceMin));
+    return Math.max(min, Math.min(cap, viewport - WORKSPACE_MIN_WIDTH));
 }
 const SIDEBAR_SHORTCUT = commandShortcut("s");
 const FIND_SHORTCUT = commandShortcut("f");
@@ -257,7 +143,6 @@ const FIND_SHORTCUT = commandShortcut("f");
  * actually answers to rather than a copy of it.
  */
 export const APP_SHELL_SIDEBAR_SHORTCUT = SIDEBAR_SHORTCUT;
-export const APP_SHELL_RESIZE_LAYOUT_EVENT = "happy-app-shell-resize-layout";
 function clamp(value: number, min: number, max: number): number {
     return Math.min(max, Math.max(min, value));
 }
@@ -265,9 +150,8 @@ function clamp(value: number, min: number, max: number): number {
  * A vertical drag divider. It is the ARIA `separator` that owns the adjacent
  * region's width: pointer drags use pointer capture (no window listeners), and
  * Arrow/Home/End keys nudge the boundary. `edge` names which side of the region
- * the handle sits on, so the same math grows the sidebar (handle on its right)
- * and the panel (handle on its left). All resize state is local UI state; the
- * caller receives only clamped width values through `onResize`.
+ * the handle sits on. All resize state is local UI state; the caller receives
+ * only clamped width values through `onResize`.
  */
 function ResizeHandle(props: {
     edge: "left" | "right";
@@ -374,37 +258,26 @@ function ResizeHandle(props: {
     );
 }
 /*
- * Window composition for the Happy desktop app. An optional title bar row,
- * then navigation | workspace and an optional right inspector. Every
- * region meets on a hairline so the desktop feels like one native surface.
+ * Window composition for the Happy desktop app: the window's frame. An
+ * optional title bar row, then navigation | workspace, meeting on a hairline
+ * so the desktop feels like one native surface. What the workspace holds,
+ * one pane or a main and a side pane across a divider, is the workspace's
+ * own: a `TaskLayout` laid in it, never a lane of this shell.
  *
- * The sidebar collapse/resize and the panel resize are narrowly scoped local UI
- * interactions owned here so application code stays props-only. Every region
- * stays mounted across them so focus, scroll, and any in-flight content survive.
+ * The sidebar collapse/resize is a narrowly scoped local UI interaction owned
+ * here so application code stays props-only. Every region stays mounted
+ * across it so focus, scroll, and any in-flight content survive.
  */
 export function AppShell(props: AppShellProps) {
     const shell = useRef<HTMLDivElement>(null);
     const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; href: string }>();
-    const lastFocus = useRef<HTMLElement | null>(null);
-    const takeoverFocus = useRef<{ element: HTMLElement | null } | undefined>(undefined);
-    const [panelNode, setPanelNode] = useState<HTMLElement | null>(null);
-    const [focusedPaneOwner, setFocusedPaneOwner] = useState<HTMLElement | null>(null);
     // The overlay lane below, held as state rather than in a ref because the
     // surfaces that portal into it render from this shell's own subtree and
     // must be told once the node they hang from exists.
     const [overlayHost, setOverlayHost] = useState<HTMLDivElement | null>(null);
-    // A surface that covers the window belongs to the window. An embedded shell
-    // owns only a workspace inside another one, so it hands the lane it was
-    // given straight on rather than opening one of its own.
-    const outerOverlayHost = useContext(WindowOverlayHostContext);
     const [local, rest] = partitionComponentProps(props, [
         "children",
         "className",
-        "embedded",
-        "panel",
-        "panelHidden",
-        "panelWidth",
-        "panelToggleAction",
         "sidebar",
         "style",
         "titleBar",
@@ -426,55 +299,13 @@ export function AppShell(props: AppShellProps) {
         "sidebarCollapsed",
         "onSidebarCollapsedChange",
         "sidebarCollapseLabel",
-        "workspaceReadableWidth",
         "sidebarExpandLabel",
         "sidebarResizeLabel",
         "sidebarShortcut",
         "findShortcut",
-        "panelResizable",
-        "onPanelWidthChange",
-        "panelDefaultShare",
-        "panelDefaultWidth",
-        "panelMinWidth",
-        "panelMaxWidth",
-        "panelFooter",
-        "panelFooterFloating",
-        "panelResizeLabel",
-        "onFocusedPaneChange",
     ]);
-    const onFocusedPaneChange = local.onFocusedPaneChange;
-    const workspaceReadableWidth = local.workspaceReadableWidth;
-    // Ref identity is a measured lifetime contract: a changed callback ref is
-    // cleared on every render, while this reset must mean the panel itself left.
-    const panelRef = useCallback(
-        (node: HTMLElement | null): void => {
-            setPanelNode(node);
-            if (node === null) onFocusedPaneChange?.("workspace");
-        },
-        [onFocusedPaneChange],
-    );
-    const [contentWidth, setContentWidth] = useState(0);
-    // The region the workspace and panel share, measured so the panel can tell
-    // when the two no longer fit side by side. React Compiler keeps this
-    // callback's identity, so the observer lives as long as the node.
-    const contentRef = (node: HTMLDivElement | null) => {
-        if (node === null) return;
-        // Read once on attach too, so a panel sized by its share of this room
-        // opens at that size rather than one frame later.
-        setContentWidth(Math.round(node.getBoundingClientRect().width));
-        const observer = new ResizeObserver(([entry]) => {
-            if (entry) setContentWidth(Math.round(entry.contentRect.width));
-        });
-        observer.observe(node);
-        return () => observer.disconnect();
-    };
     const sidebarMin = local.sidebarMinWidth ?? SIDEBAR_MIN_WIDTH;
-    const workspaceMin = workspaceReadableWidth ?? WORKSPACE_MIN_WIDTH;
-    const panelMin = local.panelMinWidth ?? PANEL_MIN_WIDTH;
-    // The caps a lane answers to on its own. What is actually left for it is
-    // worked out below, once the lane opposite has a width to be measured by.
     const sidebarCap = local.sidebarMaxWidth ?? SIDEBAR_MAX_WIDTH;
-    const panelCap = local.panelMaxWidth ?? panelShareOf();
     const [sidebarCollapsedLocal, setSidebarCollapsedLocal] = useState(
         local.sidebarDefaultCollapsed ?? false,
     );
@@ -488,39 +319,7 @@ export function AppShell(props: AppShellProps) {
     const [sidebarWidth, setSidebarWidth] = useState(() =>
         clamp(local.sidebarDefaultWidth ?? SIDEBAR_DEFAULT_WIDTH, sidebarMin, sidebarCap),
     );
-    const [panelWidthState, setPanelWidthState] = useState(() =>
-        clamp(
-            local.panelDefaultWidth ?? local.panelWidth ?? PANEL_DEFAULT_WIDTH,
-            panelMin,
-            panelCap,
-        ),
-    );
-    const [panelDragWidth, setPanelDragWidth] = useState<number>();
-    /*
-     * What each lane may grow to, given the other. A lane's own cap is only half
-     * the answer: the two share one window with the workspace, so
-     * each is measured against the room the rest of them leave.
-     *
-     * A caller who named a maximum meant it and keeps it. A collapsed sidebar
-     * occupies its reveal lane rather than its width, and an absent lane
-     * occupies nothing, so folding one away really does hand its room to the
-     * other instead of merely appearing to.
-     */
-    const sidebarOccupied = !local.sidebar
-        ? 0
-        : local.sidebarCollapsible === true && sidebarCollapsed
-          ? local.sidebarCollapsedLayout === "overlay"
-              ? 0
-              : REVEAL_WIDTH
-          : sidebarWidth;
-    const panelOccupied =
-        local.panel === undefined || local.panel === null || local.panelHidden === true
-            ? 0
-            : panelWidthState;
-    const sidebarMax =
-        local.sidebarMaxWidth ?? laneMaxWidthOf(sidebarCap, sidebarMin, panelOccupied);
-    const panelMax =
-        local.panelMaxWidth ?? laneMaxWidthOf(panelCap, panelMin, sidebarOccupied, workspaceMin);
+    const sidebarMax = local.sidebarMaxWidth ?? sidebarMaxWidthOf(sidebarCap, sidebarMin);
     const sidebarInteractive = local.sidebarCollapsible === true;
     const sidebarSized = sidebarInteractive || local.sidebarDefaultWidth !== undefined;
     const sidebarShortcut = local.sidebarShortcut === true && sidebarInteractive;
@@ -553,11 +352,15 @@ export function AppShell(props: AppShellProps) {
     // in the background: content that loaded since simply shows up next time.
     const findRun = (query: string, step: 0 | 1 | -1) => {
         const current = shell.current;
-        // The innermost workspace: a surface may nest its own shell, with its
-        // own sidebar and panel, inside this one's workspace.
+        // The innermost workspace: a `TaskLayout` in this one's workspace
+        // marks its main pane's content as the workspace, so a side pane
+        // beside it is not searched. One out of reach under a peek is not
+        // searched either: the peek's sheet is the workspace then.
         const roots = current
             ? [...current.querySelectorAll('[data-app-shell-pane="workspace"]')].filter(
-                  (pane) => pane.querySelector('[data-app-shell-pane="workspace"]') === null,
+                  (pane) =>
+                      pane.querySelector('[data-app-shell-pane="workspace"]') === null &&
+                      pane.closest("[inert]") === null,
               )
             : [];
         const matches = findInPageMatches(roots, query);
@@ -588,76 +391,6 @@ export function AppShell(props: AppShellProps) {
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
     });
-    const panelResizable = local.panelResizable === true;
-    // A panel nobody has sized takes its share of the room beside the sidebar.
-    const panelWidthGiven =
-        local.panelWidth ??
-        (local.panelDefaultShare !== undefined && contentWidth > 0
-            ? Math.round((contentWidth - sidebarOccupied) * local.panelDefaultShare)
-            : undefined);
-    // Controlled when a resizable panel is given a width; otherwise AppShell owns it.
-    const panelWidthControlled = panelResizable && panelWidthGiven !== undefined;
-    const panelWidthBase = panelWidthControlled
-        ? clamp(panelWidthGiven!, panelMin, panelMax)
-        : panelWidthState;
-    const panelWidth = panelWidthControlled ? (panelDragWidth ?? panelWidthBase) : panelWidthState;
-    const panelPresent =
-        local.panel !== undefined && local.panel !== null && local.panelHidden !== true;
-    // Nothing in the shell animates: a panel is there or it is not.
-    const panelTakeover =
-        panelPresent &&
-        workspaceReadableWidth !== undefined &&
-        contentWidth > 0 &&
-        contentWidth < sidebarOccupied + panelMin + workspaceReadableWidth;
-    // eslint-disable-next-line happy-react/no-layout-effect -- takeover changes real browser focus after inert commits; the prior focused node is recorded by focus events before that commit so the mounted draft and selection can be restored
-    useLayoutEffect(() => {
-        if (panelTakeover) {
-            takeoverFocus.current ??= { element: lastFocus.current };
-            if (panelNode && !panelNode.contains(document.activeElement)) {
-                const control = Array.from(
-                    panelNode.querySelectorAll<HTMLElement>(
-                        'button:not([disabled]), input:not([disabled], [type="hidden"]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
-                    ),
-                ).find((element) => element.checkVisibility() && !element.closest("[inert]"));
-                (control ?? panelNode).focus({ preventScroll: true });
-            }
-            return;
-        }
-        const restore = takeoverFocus.current?.element;
-        takeoverFocus.current = undefined;
-        if (restore?.isConnected && !restore.closest("[inert]"))
-            restore.focus({ preventScroll: true });
-    }, [panelTakeover, panelNode]);
-    const focusedPane: AppShellFocusedPane =
-        panelPresent && panelNode !== null && focusedPaneOwner === panelNode
-            ? "panel"
-            : "workspace";
-    const paneFocusRead = (current: HTMLElement, target: EventTarget | null): void => {
-        if (!(target instanceof Element)) return;
-        // Resizing the boundary changes geometry, not keyboard ownership.
-        if (target.closest('[data-happy-desktop-ui="app-shell-resize-handle"]')) return;
-        const pane = target.closest<HTMLElement>("[data-app-shell-pane]");
-        if (pane?.closest('[data-happy-desktop-ui="app-shell"]') !== current) return;
-        if (pane.dataset.appShellPane === "panel") {
-            setFocusedPaneOwner(pane);
-            onFocusedPaneChange?.("panel");
-        } else if (pane.dataset.appShellPane === "workspace") {
-            setFocusedPaneOwner(null);
-            onFocusedPaneChange?.("workspace");
-        }
-    };
-    // eslint-disable-next-line happy-react/no-layout-effect -- live splitter geometry commits before paint; descendants use this scoped event to keep their own visual anchors in the same frame
-    useLayoutEffect(() => {
-        shell.current?.dispatchEvent(new Event(APP_SHELL_RESIZE_LAYOUT_EVENT, { bubbles: true }));
-    }, [panelPresent, panelWidth, sidebarCollapsed, sidebarWidth]);
-    function previewPanelWidth(next: number) {
-        if (panelWidthControlled) setPanelDragWidth(next);
-        else setPanelWidthState(next);
-    }
-    function settlePanelWidth(next: number) {
-        local.onPanelWidthChange?.(next);
-        setPanelDragWidth(undefined);
-    }
     const showSidebarHandle = sidebarInteractive && !sidebarCollapsed;
     // A travelling fold closes the sidebar to nothing rather than taking it
     // out of layout, so its width can carry the toggle along.
@@ -675,35 +408,6 @@ export function AppShell(props: AppShellProps) {
                 maxWidth: `${sidebarMax}px`,
             }
           : undefined;
-    const panelMinCss = `calc(${String(panelMin)}px + var(--happy-desktop-app-shell-caption-inset, 0px))`;
-    const panelStyle: CSSProperties | undefined = panelResizable
-        ? {
-              width: `${panelWidth}px`,
-              // Native caption buttons drawn over the panel's top-right corner
-              // (a Windows title-bar overlay; zero elsewhere) widen its floor
-              // rather than eat its tab strip, so its tabs keep their room.
-              minWidth: panelMinCss,
-              // Where the bound is this component's own it is also stated in
-              // viewport units, which the browser keeps current: a window
-              // shrunk between renders narrows the panel with it rather than
-              // waiting for the next one. Both halves of the bound are here —
-              // the panel's share of the window, and the room left once the
-              // sidebar and the workspace's floor have theirs — so
-              // a live resize cannot cross the second one either. A caller
-              // that named a width means that width.
-              maxWidth:
-                  local.panelMaxWidth === undefined
-                      ? `min(${panelMax}px, ${String(PANEL_MAX_FRACTION * 100)}vw, calc(100vw - ${String(sidebarOccupied + workspaceMin)}px))`
-                      : `${panelMax}px`,
-          }
-        : local.panelWidth === undefined
-          ? undefined
-          : { width: `${local.panelWidth}px` };
-    // The width the panel's box resolves to, which its contents hold while
-    // the box opens or closes around them.
-    const panelEdge = panelResizable
-        ? `clamp(${panelMinCss}, ${String(panelWidth)}px, ${String(panelStyle?.maxWidth ?? `${String(panelMax)}px`)})`
-        : `${String(local.panelWidth ?? PANEL_DEFAULT_WIDTH)}px`;
     const sidebarHidden = sidebarInteractive && sidebarCollapsed;
     // The integrated header owns its controls across both sidebar states.
     const sidebarTravel =
@@ -792,6 +496,12 @@ export function AppShell(props: AppShellProps) {
     const sidebarToggleLabel = sidebarHidden
         ? (local.sidebarExpandLabel ?? "Show sidebar")
         : (local.sidebarCollapseLabel ?? "Hide sidebar");
+    // How many controls the band's cluster draws: the toggle, the folded
+    // sidebar's new-work action, back and forward. What follows the cluster
+    // in the band starts from where the last of them ends.
+    const sidebarCompose =
+        local.sidebarCollapsedAction !== undefined && (sidebarHidden || !local.sidebarOwnsCreate);
+    const sidebarControlCount = 1 + (sidebarCompose ? 1 : 0) + (local.navigationHistory ? 2 : 0);
     const sidebarControls = sidebarTravel ? (
         <div
             className="happy-desktop-app-shell__sidebar-controls"
@@ -820,7 +530,7 @@ export function AppShell(props: AppShellProps) {
                     <Icon name={sidebarHidden ? "sidebar-expand" : "sidebar-collapse"} size={16} />
                 </button>
             </Tooltip>
-            {local.sidebarCollapsedAction && (sidebarHidden || !local.sidebarOwnsCreate) ? (
+            {local.sidebarCollapsedAction && sidebarCompose ? (
                 <Tooltip
                     align="start"
                     label={local.sidebarCollapsedAction.label}
@@ -872,16 +582,15 @@ export function AppShell(props: AppShellProps) {
             ? ({
                   "--happy-app-shell-sidebar-edge": `${String(sidebarEdge)}px`,
                   "--happy-app-shell-sidebar-width": `${String(clamp(sidebarWidth, sidebarMin, sidebarMax))}px`,
+                  "--happy-app-shell-sidebar-controls": sidebarControlCount,
               } as CSSProperties)
             : {}),
     };
     return (
-        <WindowOverlayHostContext.Provider value={local.embedded ? outerOverlayHost : overlayHost}>
+        <WindowOverlayHostContext.Provider value={overlayHost}>
             <div
                 {...rest}
                 className={["happy-desktop-app-shell", local.className].filter(Boolean).join(" ")}
-                data-embedded={local.embedded ? "" : undefined}
-                data-focused-pane={focusedPane}
                 data-happy-desktop-ui="app-shell"
                 data-sidebar-collapsed={sidebarHidden ? "" : undefined}
                 data-sidebar-collapsed-layout={local.sidebarCollapsedLayout}
@@ -909,18 +618,6 @@ export function AppShell(props: AppShellProps) {
                     setLinkMenu({ x: event.clientX, y: event.clientY, href });
                 }}
                 data-navigation-chrome={local.navigationChrome}
-                data-panel-toggle={local.panelToggleAction ? "" : undefined}
-                data-panel-open={panelPresent ? "" : undefined}
-                onFocusCapture={(event) => {
-                    if (!panelTakeover && event.target instanceof HTMLElement)
-                        lastFocus.current = event.target;
-                    rest.onFocusCapture?.(event);
-                    paneFocusRead(event.currentTarget, event.target);
-                }}
-                onPointerDownCapture={(event) => {
-                    rest.onPointerDownCapture?.(event);
-                    paneFocusRead(event.currentTarget, event.target);
-                }}
                 ref={shell}
                 style={local.style}
             >
@@ -958,8 +655,6 @@ export function AppShell(props: AppShellProps) {
                     <div
                         className="happy-desktop-app-shell__content"
                         data-happy-desktop-ui="app-shell-content"
-                        data-panel-takeover={panelTakeover ? "" : undefined}
-                        ref={contentRef}
                     >
                         <main
                             className="happy-desktop-app-shell__main"
@@ -1024,7 +719,6 @@ export function AppShell(props: AppShellProps) {
                                 className="happy-desktop-app-shell__workspace"
                                 data-app-shell-pane="workspace"
                                 data-happy-desktop-ui="app-shell-workspace"
-                                inert={panelTakeover}
                             >
                                 {local.children}
                             </div>
@@ -1032,55 +726,6 @@ export function AppShell(props: AppShellProps) {
                                 and a later rectangle wins. */}
                             {sidebarControls}
                         </main>
-                        {local.panel ? (
-                            <Activity mode={local.panelHidden === true ? "hidden" : "visible"}>
-                                <aside
-                                    className="happy-desktop-app-shell__panel"
-                                    data-app-shell-pane="panel"
-                                    data-happy-desktop-ui="app-shell-panel"
-                                    data-resizable={panelResizable ? "" : undefined}
-                                    ref={panelRef}
-                                    tabIndex={-1}
-                                    style={
-                                        panelTakeover
-                                            ? { left: `${String(sidebarOccupied)}px` }
-                                            : ({
-                                                  ...panelStyle,
-                                                  "--happy-app-shell-panel-width": panelEdge,
-                                              } as CSSProperties)
-                                    }
-                                >
-                                    {panelResizable ? (
-                                        <ResizeHandle
-                                            edge="left"
-                                            label={local.panelResizeLabel ?? "Resize panel"}
-                                            max={panelMax}
-                                            min={panelMin}
-                                            onResize={previewPanelWidth}
-                                            onResizeEnd={settlePanelWidth}
-                                            value={panelWidth}
-                                        />
-                                    ) : null}
-                                    <div
-                                        className="happy-desktop-app-shell__panel-content"
-                                        data-happy-desktop-ui="app-shell-panel-content"
-                                    >
-                                        {local.panel}
-                                    </div>
-                                    {local.panelFooter ? (
-                                        <div
-                                            className="happy-desktop-app-shell__panel-footer"
-                                            data-floating={
-                                                local.panelFooterFloating ? "" : undefined
-                                            }
-                                            data-happy-desktop-ui="app-shell-panel-footer"
-                                        >
-                                            {local.panelFooter}
-                                        </div>
-                                    ) : null}
-                                </aside>
-                            </Activity>
-                        ) : null}
                     </div>
                 </div>
                 {find.open && find.host
@@ -1099,45 +744,6 @@ export function AppShell(props: AppShellProps) {
                           find.host,
                       )
                     : null}
-                {local.panelToggleAction ? (
-                    <div
-                        className="happy-desktop-app-shell__panel-controls"
-                        data-happy-desktop-ui="app-shell-panel-controls"
-                    >
-                        <Tooltip
-                            align="end"
-                            label={
-                                local.panelToggleAction.open
-                                    ? "Hide secondary pane"
-                                    : "Show secondary pane"
-                            }
-                            placement="bottom"
-                            shortcut={local.panelToggleAction.shortcut}
-                        >
-                            <button
-                                aria-label={
-                                    local.panelToggleAction.open
-                                        ? "Hide secondary pane"
-                                        : "Show secondary pane"
-                                }
-                                aria-pressed={local.panelToggleAction.open}
-                                aria-keyshortcuts={local.panelToggleAction.shortcut?.aria}
-                                className="happy-desktop-app-shell__panel-toggle"
-                                onClick={local.panelToggleAction.onClick}
-                                type="button"
-                            >
-                                <Icon
-                                    name={
-                                        local.panelToggleAction.open
-                                            ? "panel-collapse"
-                                            : "panel-expand"
-                                    }
-                                    size={16}
-                                />
-                            </button>
-                        </Tooltip>
-                    </div>
-                ) : null}
                 {/* Last, after every drag surface in the body. Native draggable
                 regions are collected in tree order and later rectangles win, so
                 a control that punches a hole in one has to come after it — the
@@ -1148,13 +754,11 @@ export function AppShell(props: AppShellProps) {
                 resolved against the window rather than against whatever
                 positioned layer it happened to be opened from — see
                 `WindowOverlay`. The node draws nothing and takes no room. */}
-                {local.embedded ? null : (
-                    <div
-                        className="happy-desktop-app-shell__overlays"
-                        data-happy-desktop-ui="app-shell-overlays"
-                        ref={setOverlayHost}
-                    />
-                )}
+                <div
+                    className="happy-desktop-app-shell__overlays"
+                    data-happy-desktop-ui="app-shell-overlays"
+                    ref={setOverlayHost}
+                />
                 {linkMenu ? (
                     <LinkContextMenu
                         href={linkMenu.href}

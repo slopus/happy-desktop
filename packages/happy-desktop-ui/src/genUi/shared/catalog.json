@@ -231,6 +231,10 @@
                                                     "description": {
                                                         "type": "string",
                                                         "description": "What the value is or where to find it, at most 2,000 characters."
+                                                    },
+                                                    "file": {
+                                                        "type": "boolean",
+                                                        "description": "True when the value is the contents of a file, such as a service account JSON key, a PEM certificate or a kubeconfig: the form invites the person to drop the file onto the field, and its text becomes the value."
                                                     }
                                                 }
                                             },
@@ -647,6 +651,14 @@
                                                     }
                                                 },
                                                 "description": "Suggested public metadata of an environment secret."
+                                            },
+                                            "files": {
+                                                "type": {
+                                                    "array": "string",
+                                                    "min": 1,
+                                                    "max": 256
+                                                },
+                                                "description": "Names from `public.variables` whose value is the contents of a file, such as a service account JSON key, a PEM certificate or a kubeconfig: the form invites the person to drop the file onto that field, and its text becomes the value."
                                             }
                                         }
                                     }
@@ -694,7 +706,7 @@
                                     "alwaysInContext": { "type": "boolean", "required": true }
                                 }
                             },
-                            "description": "Server-minted handbook approval, bound to the reviewed draft and metadata.",
+                            "description": "Server-minted handbook approval, bound to the reviewed draft and its metadata.",
                             "required": true
                         }
                     }

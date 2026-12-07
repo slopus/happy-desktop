@@ -4,6 +4,7 @@ import {
     type HappyAgentComputeMachineAdd,
     type HappyAgentComputeSnapshot,
     type HappyAgentComputeStore,
+    type HappyAgentPoliciesSnapshot,
 } from "happy-desktop-state";
 import {
     HappyAgentComputeMachineAddDialog,
@@ -14,11 +15,14 @@ import {
     type HappyAgentComputeMachineAddStage,
     type HappyAgentComputeMachineRow,
 } from "happy-desktop-ui";
+import { appPolicyNoticeField } from "./appPolicyNotice";
 
 /** Settings › Compute on Happy Cloud, composed from its store. */
 export function AppComputeSettings(props: {
     readonly snapshot: HappyAgentComputeSnapshot;
     readonly store: HappyAgentComputeStore;
+    /** The server's policies, for the ones covering each computer. */
+    readonly policies: HappyAgentPoliciesSnapshot;
     /** Opens a computer's system monitor inside Compute. */
     readonly onMachineMonitorOpen?: (machineId: string) => void;
 }) {
@@ -43,7 +47,7 @@ export function AppComputeSettings(props: {
                           : "none"
                 }
                 loading={snapshot.loading}
-                machines={snapshot.machines.map(machineRow)}
+                machines={snapshot.machines.map((machine) => machineRow(machine, props.policies))}
                 onMachineAdd={() => store.machineAddOpen()}
                 {...(props.onMachineMonitorOpen
                     ? { onMachineMonitorOpen: props.onMachineMonitorOpen }
@@ -84,7 +88,7 @@ export function AppComputeSettings(props: {
                         removing: snapshot.agentRemovals.has(`${opened.id}/${agent.agentId}`),
                     }))}
                     draft={detail.draft}
-                    machine={machineRow(opened)}
+                    machine={machineRow(opened, props.policies)}
                     maxConcurrency={opened.maxConcurrency}
                     onAgentRemove={(agentId) => store.machineAgentRemove(opened.id, agentId)}
                     onClose={() => store.machineDetailClose()}
@@ -128,7 +132,10 @@ const OS_NAMES: Readonly<Record<string, string>> = {
     windows: "Windows",
 };
 
-function machineRow(machine: HappyAgentComputeMachine): HappyAgentComputeMachineRow {
+function machineRow(
+    machine: HappyAgentComputeMachine,
+    policies: HappyAgentPoliciesSnapshot,
+): HappyAgentComputeMachineRow {
     const platform = [machine.os ? (OS_NAMES[machine.os] ?? machine.os) : undefined, machine.arch]
         .filter(Boolean)
         .join(" ");
@@ -171,6 +178,7 @@ function machineRow(machine: HappyAgentComputeMachine): HappyAgentComputeMachine
         concurrency: machine.concurrency,
         ...(machine.boundary.available ? {} : { boundary: { reason: machine.boundary.reason } }),
         manageable: machine.manageable,
+        ...appPolicyNoticeField(policies, "compute", machine.id, machine.policy),
     };
 }
 

@@ -10,6 +10,7 @@ import { ChangeStats } from "./ChangeStats";
 import { CodeEditor, type CodeEditorReveal } from "./CodeEditor";
 import { FileTreeFamilyIcon, fileTreeFamily } from "./FileTree";
 import { FilePathLabel } from "./FilePathLabel";
+import { PaneHeader, type PaneHeaderChrome } from "./PaneControls";
 import { useFileRevealMenu } from "./FileRevealMenu";
 import { SegmentedControl } from "./SegmentedControl";
 import { Ionicon } from "./vectorIcons/VectorIcon";
@@ -79,6 +80,13 @@ export type FileEditorProps = {
      * and silently inert.
      */
     onWrapChange?: (wrap: boolean) => void;
+    /**
+     * The pane header the file stands under. Given, the editor's header is
+     * that one row: a lone tab's `[glyph][name] … [⋯][the editor's own
+     * buttons][×]`, or under a strip the editor's own buttons floating one
+     * row below it, as a document's do. `onClose` is then the pane's.
+     */
+    pane?: PaneHeaderChrome;
 };
 /**
  * C-054 FileEditor — a props-only text editor surface for one workspace file.
@@ -119,6 +127,7 @@ export function FileEditor(props: FileEditorProps) {
         "wrap",
         "onWrapChange",
         "reveal",
+        "pane",
     ]);
     // A Markdown file opens as the document it is, and typing in it is the
     // deliberate second step. Which face is showing belongs to this reading of
@@ -144,124 +153,147 @@ export function FileEditor(props: FileEditorProps) {
         }
     };
     const revealMenu = useFileRevealMenu(local.path);
+    // The editor's own buttons, in its header or in the pane's.
+    const tools = (
+        <>
+            {local.created ? (
+                <span className="happy-file-editor__tag" data-happy-desktop-ui="file-editor-tag">
+                    New
+                </span>
+            ) : null}
+            {local.stats && (local.stats.added || local.stats.removed) ? (
+                <ChangeStats
+                    added={local.stats.added}
+                    className="happy-file-editor__stats"
+                    data-happy-desktop-ui="file-editor-stats"
+                    deleted={local.stats.removed}
+                />
+            ) : null}
+            {local.status ? (
+                <span
+                    className="happy-file-editor__status"
+                    data-happy-desktop-ui="file-editor-status"
+                >
+                    {local.status}
+                </span>
+            ) : null}
+            {/* Wrap is a fact about lines of source, so the toggle shows
+            with the source face and leaves when the document is being
+            read. It sits to the left of the face control, so its
+            coming and going never moves that control. */}
+            {local.onWrapChange !== undefined && !reading ? (
+                <SegmentedControl
+                    aria-label="Whether long lines wrap"
+                    data-testid="file-editor-wrap"
+                    onChange={(value) => local.onWrapChange?.(value === "wrap")}
+                    segments={[
+                        { value: "wrap", label: "Wrap" },
+                        { value: "scroll", label: "No wrap" },
+                    ]}
+                    size="compact"
+                    value={local.wrap === true ? "wrap" : "scroll"}
+                />
+            ) : null}
+            {local.rendered === undefined ? null : (
+                <SegmentedControl
+                    onChange={(value) => setFace(value as "rendered" | "source")}
+                    segments={[
+                        { value: "rendered", label: "Rendered" },
+                        { value: "source", label: "Source" },
+                    ]}
+                    size="compact"
+                    value={face}
+                />
+            )}
+            {local.dirty && !local.readOnly ? (
+                <Button
+                    disabled={local.saving}
+                    onClick={() => local.onRevert?.()}
+                    size="small"
+                    variant="ghost"
+                >
+                    {local.revertLabel ?? "Revert"}
+                </Button>
+            ) : null}
+            {local.onDownload ? (
+                <Button
+                    aria-label="Download"
+                    data-testid="file-editor-download"
+                    iconOnly
+                    onClick={() => local.onDownload?.()}
+                    size="small"
+                    title="Download"
+                    variant="ghost"
+                >
+                    <Ionicon name="download-outline" size={14} />
+                </Button>
+            ) : null}
+        </>
+    );
+    const glyph = (
+        <span
+            className="happy-file-editor__glyph happy-file-family-glyph"
+            data-family={family}
+            data-happy-desktop-ui="file-editor-glyph"
+        >
+            <FileTreeFamilyIcon family={family} size={16} />
+        </span>
+    );
     return (
         <section
             className={["happy-file-editor", local.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="file-editor"
             data-dirty={local.dirty ? "" : undefined}
+            data-pane={local.pane?.layout}
             data-testid={local["data-testid"]}
             onKeyDown={handleKeyDown}
             style={local.style}
         >
-            <header
-                className="happy-file-editor__header"
-                data-happy-desktop-ui="file-editor-header"
-                onContextMenu={revealMenu.onContextMenu}
-            >
-                {revealMenu.menu}
-                {local.pathShown === false ? null : (
-                    <>
-                        <span
-                            className="happy-file-editor__glyph happy-file-family-glyph"
-                            data-family={family}
-                            data-happy-desktop-ui="file-editor-glyph"
-                        >
-                            <FileTreeFamilyIcon family={family} size={16} />
-                        </span>
-                        <FilePathLabel className="happy-file-editor__heading" path={local.path} />
-                    </>
-                )}
-                <span
-                    className="happy-file-editor__actions"
-                    data-happy-desktop-ui="file-editor-actions"
+            {local.pane ? (
+                <>
+                    {revealMenu.menu}
+                    <PaneHeader
+                        chrome={local.pane}
+                        label={name}
+                        mark={glyph}
+                        title={name}
+                        tools={tools}
+                    />
+                </>
+            ) : (
+                <header
+                    className="happy-file-editor__header"
+                    data-happy-desktop-ui="file-editor-header"
+                    onContextMenu={revealMenu.onContextMenu}
                 >
-                    {local.created ? (
-                        <span
-                            className="happy-file-editor__tag"
-                            data-happy-desktop-ui="file-editor-tag"
-                        >
-                            New
-                        </span>
-                    ) : null}
-                    {local.stats && (local.stats.added || local.stats.removed) ? (
-                        <ChangeStats
-                            added={local.stats.added}
-                            className="happy-file-editor__stats"
-                            data-happy-desktop-ui="file-editor-stats"
-                            deleted={local.stats.removed}
-                        />
-                    ) : null}
-                    {local.status ? (
-                        <span
-                            className="happy-file-editor__status"
-                            data-happy-desktop-ui="file-editor-status"
-                        >
-                            {local.status}
-                        </span>
-                    ) : null}
-                    {/* Wrap is a fact about lines of source, so the toggle shows
-                        with the source face and leaves when the document is being
-                        read. It sits to the left of the face control, so its
-                        coming and going never moves that control. */}
-                    {local.onWrapChange !== undefined && !reading ? (
-                        <SegmentedControl
-                            aria-label="Whether long lines wrap"
-                            data-testid="file-editor-wrap"
-                            onChange={(value) => local.onWrapChange?.(value === "wrap")}
-                            segments={[
-                                { value: "wrap", label: "Wrap" },
-                                { value: "scroll", label: "No wrap" },
-                            ]}
-                            size="compact"
-                            value={local.wrap === true ? "wrap" : "scroll"}
-                        />
-                    ) : null}
-                    {local.rendered === undefined ? null : (
-                        <SegmentedControl
-                            onChange={(value) => setFace(value as "rendered" | "source")}
-                            segments={[
-                                { value: "rendered", label: "Rendered" },
-                                { value: "source", label: "Source" },
-                            ]}
-                            size="compact"
-                            value={face}
-                        />
+                    {revealMenu.menu}
+                    {local.pathShown === false ? null : (
+                        <>
+                            {glyph}
+                            <FilePathLabel
+                                className="happy-file-editor__heading"
+                                path={local.path}
+                            />
+                        </>
                     )}
-                    {local.dirty && !local.readOnly ? (
-                        <Button
-                            disabled={local.saving}
-                            onClick={() => local.onRevert?.()}
-                            size="small"
-                            variant="ghost"
-                        >
-                            {local.revertLabel ?? "Revert"}
-                        </Button>
-                    ) : null}
-                    {local.onDownload ? (
-                        <Button
-                            aria-label="Download"
-                            data-testid="file-editor-download"
-                            iconOnly
-                            onClick={() => local.onDownload?.()}
-                            size="small"
-                            title="Download"
-                            variant="ghost"
-                        >
-                            <Ionicon name="download-outline" size={14} />
-                        </Button>
-                    ) : null}
-                    {local.onClose ? (
-                        <Button
-                            aria-label={local.closeLabel ?? "Close file"}
-                            icon="close"
-                            iconOnly
-                            onClick={() => local.onClose?.()}
-                            size="small"
-                            variant="ghost"
-                        />
-                    ) : null}
-                </span>
-            </header>
+                    <span
+                        className="happy-file-editor__actions"
+                        data-happy-desktop-ui="file-editor-actions"
+                    >
+                        {tools}
+                        {local.onClose ? (
+                            <Button
+                                aria-label={local.closeLabel ?? "Close file"}
+                                icon="close"
+                                iconOnly
+                                onClick={() => local.onClose?.()}
+                                size="small"
+                                variant="ghost"
+                            />
+                        ) : null}
+                    </span>
+                </header>
+            )}
             {local.banner ? (
                 <div
                     className="happy-file-editor__banner"

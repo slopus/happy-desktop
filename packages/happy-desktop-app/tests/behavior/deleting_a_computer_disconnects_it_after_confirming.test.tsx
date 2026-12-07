@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { expect, it, vi } from "vitest";
 import {
     happyAgentComputeStoreCreate,
+    happyAgentPoliciesStoreNoop,
     HappyCloudRequestRefusal,
     UserError,
     type HappyAgentComputeStore,
@@ -72,7 +73,13 @@ function serverCreate() {
 
 function Screen(props: { readonly store: HappyAgentComputeStore }) {
     const snapshot = useSyncExternalStore(props.store.subscribe, props.store.get);
-    return <AppComputeSettings snapshot={snapshot} store={props.store} />;
+    return (
+        <AppComputeSettings
+            policies={happyAgentPoliciesStoreNoop.get()}
+            snapshot={snapshot}
+            store={props.store}
+        />
+    );
 }
 
 /** Opens build-01's dialog, then its deletion's confirmation. */

@@ -62,11 +62,6 @@ function interactiveShell() {
     return (
         <AppShell
             data-testid="shell"
-            panel={slot("panel-slot", { background: "var(--surface)" })}
-            panelDefaultWidth={340}
-            panelMinWidth={280}
-            panelMaxWidth={560}
-            panelResizable
             sidebar={slot("sidebar-slot", {
                 background: "var(--groupped-background)",
                 width: "100%",
@@ -86,7 +81,6 @@ it("does not render resize or collapse chrome unless the interaction props are s
         () => (
             <AppShell
                 data-testid="plain"
-                panel={slot("panel", { background: "var(--surface)" })}
                 sidebar={slot("sidebar", {
                     background: "var(--groupped-background)",
                     width: "100%",
@@ -292,112 +286,4 @@ it("hides and shows the sidebar while keeping the workspace DOM node mounted", a
         "none",
     );
     expect(view.$('[data-happy-desktop-ui="app-shell-workspace"]').element).toBe(workspaceBefore);
-});
-
-it("resizes the panel by pointer drag within its min/max bounds", async () => {
-    const view = createRenderer().render(interactiveShell, shellSize);
-    await view.ready();
-
-    const panel = () => view.$('[data-happy-desktop-ui="app-shell-panel"]');
-    const panelHandle = () =>
-        view.$('[data-happy-desktop-ui="app-shell-resize-handle"][data-edge="left"]');
-    expect(panel().bounds().width).toBe(340);
-
-    // The panel handle sits on the panel's left edge: dragging left grows it.
-    await drag(panelHandle(), -80);
-    await view.ready();
-    expect(panel().bounds().width).toBe(420);
-
-    await drag(panelHandle(), 1000);
-    await view.ready();
-    expect(panel().bounds().width).toBe(280);
-
-    await drag(panelHandle(), -1000);
-    await view.ready();
-    expect(panel().bounds().width).toBe(560);
-});
-
-it("keeps both resized sidebars fully reachable at the minimum desktop width", async () => {
-    const view = createRenderer().render(
-        () => (
-            <AppShell
-                data-testid="tight-shell"
-                panel={slot("tight-panel", { background: "var(--surface)" })}
-                panelDefaultWidth={340}
-                panelMinWidth={280}
-                panelMaxWidth={560}
-                panelResizable
-                sidebar={slot("tight-sidebar", {
-                    background: "var(--groupped-background)",
-                    width: "100%",
-                })}
-                sidebarCollapsible
-                sidebarDefaultWidth={288}
-                sidebarMinWidth={220}
-                sidebarMaxWidth={480}
-            >
-                {slot("tight-workspace", { background: "var(--surface)" })}
-            </AppShell>
-        ),
-        { height: 600, width: 720 },
-    );
-    await view.ready();
-
-    const sidebarHandle = view.$(
-        '[data-happy-desktop-ui="app-shell-resize-handle"][data-edge="right"]',
-    );
-    const panelHandle = view.$(
-        '[data-happy-desktop-ui="app-shell-resize-handle"][data-edge="left"]',
-    );
-    await drag(sidebarHandle, 1000);
-    await view.ready();
-    await drag(panelHandle, -1000);
-    await view.ready();
-
-    const main = view.$('[data-happy-desktop-ui="app-shell-main"]').bounds();
-    const content = view.$('[data-happy-desktop-ui="app-shell-content"]').bounds();
-    const sidebar = view.$('[data-happy-desktop-ui="app-shell-sidebar"]').bounds();
-    const workspace = view.$('[data-happy-desktop-ui="app-shell-workspace"]').bounds();
-    const panel = view.$('[data-happy-desktop-ui="app-shell-panel"]').bounds();
-
-    /* 220px sidebar + 140px workspace leaves 360px for the panel,
-       accounting for every pixel of the 720px desktop minimum. */
-    expect(sidebar.width).toBe(220);
-    expect(workspace.width).toBe(140);
-    expect(panel.width).toBe(360);
-    expect(sidebar.x).toBe(main.x);
-    expect(panel.x + panel.width).toBe(content.x + content.width);
-});
-
-it("pins a panel footer below the panel body", async () => {
-    const view = createRenderer().render(
-        () => (
-            <AppShell
-                data-testid="shell"
-                panel={slot("panel", { background: "var(--surface)" })}
-                panelFooter={slot("footer", { background: "var(--surface-pressed)" })}
-                sidebar={slot("sidebar", {
-                    background: "var(--groupped-background)",
-                    width: "100%",
-                })}
-                sidebarCollapsible
-            >
-                {slot("workspace", { background: "var(--surface)" })}
-            </AppShell>
-        ),
-        shellSize,
-    );
-    await view.ready();
-
-    // The footer sits directly below the panel body and spans the same column.
-    // That column is the panel's content box: a docked panel draws a 1px left
-    // border, which is outside it.
-    const panel = view.$('[data-happy-desktop-ui="app-shell-panel"]').bounds();
-    const body = view.$('[data-happy-desktop-ui="app-shell-panel-content"]').bounds();
-    const footer = view.$('[data-happy-desktop-ui="app-shell-panel-footer"]').bounds();
-    expect(footer.width).toBe(body.width);
-    expect(footer.x).toBe(body.x);
-    expect(footer.x + footer.width).toBe(panel.x + panel.width);
-    expect(footer.y).toBe(body.y + body.height);
-    expect(view.container.querySelector('[data-testid="footer"]')).not.toBeNull();
 });

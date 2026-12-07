@@ -1,6 +1,7 @@
 import { render, waitFor } from "@testing-library/react";
 import {
     happyAgentPluginsStoreCreate,
+    happyAgentPoliciesStoreNoop,
     happyAgentRepositoriesStoreCreate,
 } from "happy-desktop-state";
 import { expect, it } from "vitest";
@@ -65,6 +66,7 @@ it("names the managing plugin with its catalog picture on the row and in the dia
         <AppRepositoriesSettings
             onPluginOpen={() => undefined}
             plugins={plugins.get()}
+            policies={happyAgentPoliciesStoreNoop.get()}
             snapshot={repositories.get()}
             store={repositories}
         />,

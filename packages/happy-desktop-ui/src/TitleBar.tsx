@@ -1,9 +1,11 @@
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties, type HTMLAttributes } from "react";
 import { KeyCap } from "./Badge";
+import { Button } from "./Button";
 import type { Dimension } from "./dimensions";
 import { toCssDimension } from "./dimensions";
 import { Icon } from "./Icon";
+import { escapeLayerRef } from "./escapeLayers";
 import { commandShortcut } from "./keyboardShortcut";
 type SearchFieldSharedProps = {
     placeholder?: string;
@@ -22,6 +24,13 @@ export type SearchFieldEditableProps = SearchFieldSharedProps & {
     onChange: (value: string) => void;
     onSubmit?: (value: string) => void;
     onOpen?: never;
+    /**
+     * Gives the field a close button at its trailing end, which Escape in the
+     * field presses too: for a field that is shown only while it is asked for.
+     */
+    onClose?: () => void;
+    /** Takes the focus as the field is drawn. */
+    autoFocus?: boolean;
 };
 /**
  * Opener well: read-only chrome that opens a palette. A click or Enter/Space
@@ -31,6 +40,8 @@ export type SearchFieldOpenerProps = SearchFieldSharedProps & {
     onOpen: () => void;
     onChange?: never;
     onSubmit?: never;
+    onClose?: never;
+    autoFocus?: never;
 };
 /**
  * The well is either editable (`onChange`, no `onOpen`) or an opener (`onOpen`,
@@ -63,6 +74,7 @@ export function SearchField(props: SearchFieldProps) {
         <div
             className="happy-search-field"
             data-happy-desktop-ui="search-field"
+            ref={props.onClose ? escapeLayerRef("bar", props.onClose, "focus") : undefined}
             style={props.width === undefined ? undefined : { width: toCssDimension(props.width) }}
         >
             <span
@@ -74,6 +86,7 @@ export function SearchField(props: SearchFieldProps) {
             </span>
             <input
                 aria-label={props.placeholder ?? "Search"}
+                autoFocus={props.autoFocus}
                 className="happy-search-field__input"
                 data-happy-desktop-ui="search-field-input"
                 onClick={() => props.onOpen?.()}
@@ -95,6 +108,18 @@ export function SearchField(props: SearchFieldProps) {
                 type="text"
                 value={props.value}
             />
+            {props.onClose ? (
+                <Button
+                    aria-label="Close search"
+                    className="happy-search-field__close"
+                    data-happy-desktop-ui="search-field-close"
+                    icon="close"
+                    iconOnly
+                    onClick={props.onClose}
+                    size="small"
+                    variant="ghost"
+                />
+            ) : null}
             {props.shortcutHint === false ? null : (
                 <KeyCap
                     className="happy-search-field__hint"

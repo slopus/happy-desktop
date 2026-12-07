@@ -104,6 +104,133 @@
     padding: 12px 16px 0;
 }
 
+/*
+ * Attached (ComposerAttachmentContext): the composer is the lower part of a
+ * card that owns the frame. Its fill runs to that card's left, right and
+ * bottom edges and takes the card's bottom corners, whose radius the card
+ * names in --happy-composer-attached-radius; it has no corners of its own, and
+ * no focus hairline, because the card's rule above it is the only line there.
+ *
+ * Every control in the 32px action lane sits 8px from the card's outer edge on
+ * the side, and the lane 8px from its bottom: 6px here, this card's own 1px
+ * transparent border, and the owning card's 1px hairline. The draft's text
+ * starts 19px from that edge, on the ink of the attachment plus under it, and
+ * its capitals stand the same 19px under the card's rule.
+ */
+.happy-composer[data-attached] .happy-composer__surface {
+    border-radius: 0 0 var(--happy-composer-attached-radius, 0px)
+        var(--happy-composer-attached-radius, 0px);
+    padding-bottom: 6px;
+}
+
+.happy-composer[data-attached]:focus-within:not([data-agents], [data-dropping])
+    .happy-composer__surface {
+    border-color: transparent;
+}
+
+.happy-composer[data-attached] .happy-composer__input {
+    --happy-composer-input-top: 13px;
+    --happy-composer-input-side: 17px;
+    --happy-composer-input-bottom: 9px;
+}
+
+/* The attachment control keeps its 32px; only the model's name gives way. */
+.happy-composer[data-attached] .happy-composer__leading {
+    flex: none;
+}
+
+.happy-composer[data-attached] .happy-composer__toolbar {
+    height: 32px;
+    padding: 0 6px;
+}
+
+/* What the footer holds, in the lane: it takes the room between the
+ * attachment control and the model picker and is never squeezed, so its
+ * controls stay on one line; in a narrow card the model's name is cut instead. */
+.happy-composer__lane-footer {
+    display: flex;
+    flex: 1 0 auto;
+    align-items: center;
+    gap: 8px;
+}
+
+.happy-composer[data-attached] .happy-composer__trailing {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+/* In the lane there is no room beside the context bar for its numbers to
+ * slide out into, so they rise over the bar instead and move nothing. */
+.happy-composer__lane-footer .happy-context-meter {
+    position: relative;
+    height: 20px;
+}
+
+.happy-composer__lane-footer .happy-context-meter .happy-context-meter__readout {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    max-width: none;
+    margin-inline-end: 0;
+}
+
+/* A card too narrow for the lane's whole row gives up the context bar before
+ * it cuts the model's name: under 420px the bar's 72px go to the name. */
+@container (max-width: 419px) {
+    .happy-composer__lane-footer .happy-context-meter {
+        display: none;
+    }
+}
+
+/*
+ * Compact: one 48px row from the owning card's rule to its bottom edge. The
+ * attachment control, the draft and Send share it, each 32px control 8px from
+ * the rule above, the card's bottom and its side, and the draft's one 22px
+ * line centred on them. A longer draft grows the row upward as it does at
+ * full size, the controls staying on its last line. Attachments and context
+ * chips keep rows of their own above it.
+ */
+.happy-composer[data-compact] .happy-composer__surface {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+}
+
+.happy-composer[data-compact] .happy-composer__attachments,
+.happy-composer[data-compact] .happy-composer__context {
+    flex: 1 0 100%;
+}
+
+.happy-composer[data-compact] .happy-composer__toolbar {
+    display: contents;
+}
+
+.happy-composer[data-compact] .happy-composer__leading {
+    flex: none;
+    order: 0;
+    height: 39px;
+    padding-top: 7px;
+    padding-left: 6px;
+}
+
+.happy-composer[data-compact] .happy-composer__input {
+    --happy-composer-input-top: 12px;
+    --happy-composer-input-bottom: 5px;
+    --happy-composer-input-side: 8px;
+    flex: 1 1 0;
+    order: 1;
+    min-width: 0;
+}
+
+.happy-composer[data-compact] .happy-composer__trailing {
+    flex: none;
+    order: 2;
+    height: 39px;
+    margin-left: 0;
+    padding-top: 7px;
+    padding-right: 6px;
+}
+
 .happy-composer[data-disabled] .happy-composer__surface {
     cursor: not-allowed;
 }

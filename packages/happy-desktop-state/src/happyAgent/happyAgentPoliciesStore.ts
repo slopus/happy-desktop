@@ -1,0 +1,491 @@
+import { createStore } from "zustand/vanilla";
+import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import { UserError } from "../types.js";
+import {
+    happyAgentPolicyRead,
+    happyAgentPolicyRuleJson,
+    HAPPY_AGENT_POLICY_KINDS,
+    type HappyAgentPolicy,
+    type HappyAgentPolicyBody,
+    type HappyAgentPolicyKind,
+    type HappyAgentPolicyMode,
+    type HappyAgentPolicySchema,
+    type HappyAgentPolicyTargets,
+} from "./happyAgentPolicies.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "./happyAgentProviderCredentials.js";
+import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+
+/** One object a policy may target, as the editor offers it. */
+export interface HappyAgentPolicyObject {
+    readonly id: string;
+    /** Its name, or its ID where the cluster names none. */
+    readonly name: string;
+}
+
+/** A new policy: its targets and mode, its description, and its decision. */
+export interface HappyAgentPolicyCreateInput {
+    readonly targets: HappyAgentPolicyTargets;
+    readonly mode: HappyAgentPolicyMode;
+    readonly description: string;
+    readonly body: HappyAgentPolicyBody;
+    readonly enabled?: boolean;
+}
+
+/** What an edit replaces; the kind and the format cannot change. */
+export interface HappyAgentPolicyUpdateInput {
+    readonly targets: HappyAgentPolicyTargets;
+    readonly mode: HappyAgentPolicyMode;
+    readonly description: string;
+    readonly body: HappyAgentPolicyBody;
+}
+
+export interface HappyAgentPoliciesSnapshot {
+    /** True until the cluster first answers, so "no policies" is never claimed early. */
+    readonly loading: boolean;
+    /** Why the first read failed. A later successful read clears it. */
+    readonly error?: UserError;
+    /** Every policy the reader may see, newest change first. */
+    readonly policies: readonly HappyAgentPolicy[];
+    /** Whether the reader may create, change and delete policies. */
+    readonly canChange: boolean;
+    /** What each kind lets a policy say, for the kinds asked for with `schemaLoad`. */
+    readonly schemas: ReadonlyMap<HappyAgentPolicyKind, HappyAgentPolicySchema>;
+    /**
+     * The objects of each kind asked for with `objectsLoad`, and of each kind
+     * the listed policies target, so a policy's targets are named and the
+     * editor can offer them. A kind not read yet is absent.
+     */
+    readonly objects: ReadonlyMap<HappyAgentPolicyKind, readonly HappyAgentPolicyObject[]>;
+    /**
+     * The name of a targeted object, by its ID, across every kind read. An
+     * object whose name is not known is shown by its ID.
+     */
+    readonly targetNames: ReadonlyMap<string, string>;
+}
+
+/**
+ * Settings › Policies on Happy Cloud: who may do what with the team's
+ * computers, repositories, vaults, plugin installations and secrets.
+ *
+ * The list is read while the page is watched, again on every
+ * `policies.changed`, and after each change this store makes.
+ */
+export interface HappyAgentPoliciesStore {
+    get(): HappyAgentPoliciesSnapshot;
+    subscribe(listener: () => void): () => void;
+    /**
+     * Reads one kind's actions, conditions, teams and code stub into
+     * `schemas`, for the editor. Read once per kind; a failed read is tried
+     * again on the next ask.
+     */
+    schemaLoad(kind: HappyAgentPolicyKind): void;
+    /**
+     * Reads one kind's objects into `objects`, for naming targets and picking
+     * them in the editor. Read once per kind while the page is watched.
+     */
+    objectsLoad(kind: HappyAgentPolicyKind): void;
+    /** Creates one policy; rejects with the cluster's own words, which may be several lines. */
+    policyCreate(input: HappyAgentPolicyCreateInput): Promise<void>;
+    /**
+     * Replaces one policy at `version`, the one the form was opened at. A
+     * stale version rejects asking for a reload, and the list is read again.
+     */
+    policyUpdate(
+        policyId: string,
+        version: number,
+        input: HappyAgentPolicyUpdateInput,
+    ): Promise<void>;
+    /** Turns one policy on or off at `version`. */
+    policyEnabledUpdate(policyId: string, version: number, enabled: boolean): Promise<void>;
+    /** Deletes one policy at `version`; one already gone counts as deleted. */
+    policyDelete(policyId: string, version: number): Promise<void>;
+    [Symbol.dispose](): void;
+}
+
+/**
+ * Policy writes stream `policies.changed`; the reader's own permission, which
+ * says whether they may change one, has no event of its own.
+ */
+const POLL_INTERVAL_MS = 10_000;
+
+const STALE_MESSAGE =
+    "Someone changed this policy while you were editing it. Reload it, then make your change again.";
+
+const EMPTY: HappyAgentPoliciesSnapshot = {
+    loading: true,
+    policies: [],
+    canChange: false,
+    schemas: new Map(),
+    objects: new Map(),
+    targetNames: new Map(),
+};
+
+/** Where the names of a kind's objects are read, and what each entry is named by. */
+const NAME_ROUTES: Readonly<
+    Record<HappyAgentPolicyKind, { readonly path: string; readonly list: string } | undefined>
+> = {
+    compute: { path: "v0/computers", list: "computers" },
+    repository: { path: "v0/repositories", list: "repositories" },
+    plugin: { path: "v0/plugins/installations", list: "installations" },
+    secret: { path: "v0/cluster/secrets", list: "secrets" },
+    // A vault is a Surface, which this page does not read; its ID stands.
+    vault: undefined,
+};
+
+function recordOf(value: unknown): Record<string, unknown> | undefined {
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : undefined;
+}
+
+function textOrNull(value: unknown): string | null {
+    return typeof value === "string" && value !== "" ? value : null;
+}
+
+function schemaRead(kind: HappyAgentPolicyKind, value: unknown): HappyAgentPolicySchema {
+    const schema = recordOf(value);
+    const texts = (field: unknown): readonly string[] =>
+        Array.isArray(field)
+            ? field.filter((item): item is string => typeof item === "string")
+            : [];
+    return {
+        kind,
+        actions: texts(schema?.actions),
+        conditions: texts(schema?.conditions),
+        teams: texts(schema?.teams),
+        stub: typeof schema?.stub === "string" ? schema.stub : "",
+    };
+}
+
+/** The body a create or an edit sends: its format's own field, as the cluster takes it. */
+function bodySend(body: HappyAgentPolicyBody): Record<string, unknown> {
+    return body.format === "code"
+        ? { code: body.code }
+        : {
+              rules: { rules: body.rules.map(happyAgentPolicyRuleJson) },
+          };
+}
+
+function targetsSend(targets: HappyAgentPolicyTargets): Record<string, unknown> {
+    return "all" in targets
+        ? { kind: targets.kind, all: true }
+        : { kind: targets.kind, ids: [...targets.ids] };
+}
+
+export interface HappyAgentPoliciesStoreDeps {
+    readonly request: HappyCloudRequest;
+    /** Where `policies.changed` arrives, as a hint to read the list again sooner. */
+    readonly sync?: HappyAgentSync;
+}
+
+export function happyAgentPoliciesStoreCreate(
+    deps: HappyAgentPoliciesStoreDeps,
+): HappyAgentPoliciesStore {
+    const store = createStore<HappyAgentPoliciesSnapshot>()(() => EMPTY);
+    const listeners = new Set<() => void>();
+    let disposed = false;
+    let reading = false;
+    let readAgain = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let follower: AbortController | undefined;
+    /** The kinds whose schema is being read, so one ask does not start two reads. */
+    const schemasReading = new Set<HappyAgentPolicyKind>();
+    /** The kinds whose objects have been read; each is read once per watch. */
+    const objectsRead = new Set<HappyAgentPolicyKind>();
+    const path = (policyId: string): string => `v0/policies/${encodeURIComponent(policyId)}`;
+
+    const schedule = (): void => {
+        if (disposed || listeners.size === 0 || timer !== undefined) return;
+        timer = setTimeout(() => {
+            timer = undefined;
+            load();
+        }, POLL_INTERVAL_MS);
+    };
+
+    const timerCancel = (): void => {
+        if (timer !== undefined) clearTimeout(timer);
+        timer = undefined;
+    };
+
+    /**
+     * Reads one kind's objects, for naming a policy's targets and offering
+     * them in the editor. A kind with no listing here keeps its IDs.
+     */
+    const objectsLoad = (kind: HappyAgentPolicyKind): void => {
+        const route = NAME_ROUTES[kind];
+        if (disposed || !route || objectsRead.has(kind)) return;
+        objectsRead.add(kind);
+        void deps.request("GET", route.path).then(
+            (answer) => {
+                if (disposed) return;
+                const entries = recordOf(answer)?.[route.list];
+                if (!Array.isArray(entries)) return;
+                const read: HappyAgentPolicyObject[] = [];
+                for (const entry of entries) {
+                    const object = recordOf(entry);
+                    const id = textOrNull(object?.id);
+                    if (id === null || !object) continue;
+                    read.push({
+                        id,
+                        name:
+                            textOrNull(object.name) ??
+                            textOrNull(object.label) ??
+                            textOrNull(object.pluginName) ??
+                            textOrNull(object.hostname) ??
+                            id,
+                    });
+                }
+                read.sort((left, right) => left.name.localeCompare(right.name));
+                const current = store.getState();
+                const objects = new Map(current.objects);
+                objects.set(kind, read);
+                const targetNames = new Map(current.targetNames);
+                for (const object of read) targetNames.set(object.id, object.name);
+                store.setState({ objects, targetNames }, false);
+            },
+            () => {
+                // A kind that could not be read is asked for again on the next
+                // list read or ask; its IDs stand meanwhile.
+                objectsRead.delete(kind);
+            },
+        );
+    };
+
+    /** Names the targets of every listed policy, by reading each kind once. */
+    const targetsName = (policies: readonly HappyAgentPolicy[]): void => {
+        for (const kind of HAPPY_AGENT_POLICY_KINDS)
+            if (policies.some((policy) => policy.targets.kind === kind)) objectsLoad(kind);
+    };
+
+    function load(): void {
+        if (disposed || listeners.size === 0) return;
+        if (reading) {
+            readAgain = true;
+            return;
+        }
+        timerCancel();
+        reading = true;
+        void deps.request("GET", "v0/policies").then(
+            (answer) => {
+                reading = false;
+                if (disposed) return;
+                const listed = recordOf(answer)?.policies;
+                const policies = (Array.isArray(listed) ? listed : []).flatMap((entry: unknown) => {
+                    const read = happyAgentPolicyRead(entry);
+                    return read ? [read] : [];
+                });
+                const current = store.getState();
+                const { error: _cleared, ...rest } = current;
+                store.setState(
+                    {
+                        ...rest,
+                        loading: false,
+                        canChange: recordOf(answer)?.canChange === true,
+                        policies: referencesPreserve(
+                            current.policies,
+                            policies.map((policy) => {
+                                const before = current.policies.find(
+                                    (candidate) => candidate.id === policy.id,
+                                );
+                                return before && JSON.stringify(before) === JSON.stringify(policy)
+                                    ? before
+                                    : policy;
+                            }),
+                        ),
+                    },
+                    true,
+                );
+                targetsName(policies);
+                settled();
+            },
+            (error: unknown) => {
+                reading = false;
+                if (disposed) return;
+                if (store.getState().loading)
+                    store.setState({ loading: false, error: happyAgentUserError(error) }, false);
+                settled();
+            },
+        );
+    }
+
+    function settled(): void {
+        if (!readAgain) {
+            schedule();
+            return;
+        }
+        readAgain = false;
+        load();
+    }
+
+    const followStart = (): void => {
+        const sync = deps.sync;
+        if (!sync || follower || disposed) return;
+        const active = new AbortController();
+        follower = active;
+        void (async () => {
+            for await (const input of sync.follow({
+                signal: active.signal,
+                events: ["policies.changed"],
+            })) {
+                if (input.kind === "update" || input.kind === "bootstrap") load();
+            }
+        })()
+            .catch(() => undefined)
+            .finally(() => {
+                if (follower === active) follower = undefined;
+            });
+    };
+
+    const stop = (): void => {
+        follower?.abort();
+        follower = undefined;
+        timerCancel();
+        objectsRead.clear();
+    };
+
+    /** Runs one change, then reads the list again whatever its outcome. */
+    const mutate = async (run: () => Promise<void>): Promise<void> => {
+        if (disposed) throw new UserError("The policies are no longer available.");
+        try {
+            await run();
+        } finally {
+            load();
+        }
+    };
+
+    /** The cluster's refusal as it worded it; a stale version asks for a reload. */
+    const refusal = (error: unknown): UserError => {
+        if (error instanceof HappyCloudRequestRefusal && error.status === 409)
+            return new UserError(STALE_MESSAGE, "stale", error);
+        return happyAgentUserError(error);
+    };
+
+    const policyForget = (policyId: string): void => {
+        const current = store.getState();
+        store.setState(
+            { policies: current.policies.filter((policy) => policy.id !== policyId) },
+            false,
+        );
+    };
+
+    return {
+        get: () => store.getState(),
+        subscribe(listener) {
+            if (disposed) return () => undefined;
+            listeners.add(listener);
+            const unsubscribe = store.subscribe(listener);
+            if (listeners.size === 1) {
+                followStart();
+                load();
+            }
+            let released = false;
+            return () => {
+                if (released) return;
+                released = true;
+                unsubscribe();
+                listeners.delete(listener);
+                if (listeners.size === 0) stop();
+            };
+        },
+        objectsLoad,
+        schemaLoad(kind) {
+            if (disposed || schemasReading.has(kind) || store.getState().schemas.has(kind)) return;
+            schemasReading.add(kind);
+            void deps
+                .request("GET", `v0/policies/schema?kind=${encodeURIComponent(kind)}`)
+                .then(
+                    (answer) => {
+                        if (disposed) return;
+                        const schemas = new Map(store.getState().schemas);
+                        schemas.set(kind, schemaRead(kind, answer));
+                        store.setState({ schemas }, false);
+                    },
+                    () => undefined,
+                )
+                .finally(() => schemasReading.delete(kind));
+        },
+        policyCreate: (input) =>
+            mutate(async () => {
+                try {
+                    await deps.request("POST", "v0/policies", {
+                        targets: targetsSend(input.targets),
+                        mode: input.mode,
+                        description: input.description,
+                        ...bodySend(input.body),
+                        ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+                    });
+                } catch (error) {
+                    throw refusal(error);
+                }
+            }),
+        policyUpdate: (policyId, version, input) =>
+            mutate(async () => {
+                try {
+                    await deps.request("PUT", path(policyId), {
+                        targets: targetsSend(input.targets),
+                        mode: input.mode,
+                        description: input.description,
+                        ...bodySend(input.body),
+                        version,
+                    });
+                } catch (error) {
+                    throw refusal(error);
+                }
+            }),
+        policyEnabledUpdate: (policyId, version, enabled) =>
+            mutate(async () => {
+                try {
+                    await deps.request("PUT", `${path(policyId)}/enabled`, { enabled, version });
+                } catch (error) {
+                    throw refusal(error);
+                }
+            }),
+        policyDelete: (policyId, version) =>
+            mutate(async () => {
+                try {
+                    await deps.request("DELETE", path(policyId), undefined, {
+                        "if-match": String(version),
+                    });
+                    policyForget(policyId);
+                } catch (error) {
+                    // One already gone counts as deleted.
+                    if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
+                        policyForget(policyId);
+                        return;
+                    }
+                    throw refusal(error);
+                }
+            }),
+        [Symbol.dispose]() {
+            if (disposed) return;
+            disposed = true;
+            stop();
+            listeners.clear();
+        },
+    };
+}
+
+const UNAVAILABLE: HappyAgentPoliciesSnapshot = {
+    loading: false,
+    policies: [],
+    canChange: false,
+    schemas: new Map(),
+    objects: new Map(),
+    targetNames: new Map(),
+};
+
+/** A settled stand-in where no Happy Cloud policies are shown. */
+export const happyAgentPoliciesStoreNoop: HappyAgentPoliciesStore = {
+    get: () => UNAVAILABLE,
+    subscribe: () => () => undefined,
+    schemaLoad: () => undefined,
+    objectsLoad: () => undefined,
+    policyCreate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
+    policyUpdate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
+    policyEnabledUpdate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
+    policyDelete: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
+    [Symbol.dispose]: () => undefined,
+};

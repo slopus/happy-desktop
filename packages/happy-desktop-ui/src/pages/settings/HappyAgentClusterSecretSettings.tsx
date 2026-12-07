@@ -27,6 +27,7 @@ import {
     type HappyAgentClusterSecretUpdateInput,
     type HappyAgentClusterSecretUse,
 } from "./happyAgentClusterSecretDraft";
+import { HappyAgentPolicyBadge, type HappyAgentPolicyNotice } from "./HappyAgentPolicyNotices";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 /** An agent a secret names, by its title where the reader may see it. */
@@ -67,6 +68,8 @@ export type HappyAgentClusterSecretRow = HappyAgentClusterSecretDetails & {
         readonly delete: boolean;
     };
     readonly uses: readonly HappyAgentClusterSecretUse[];
+    /** What the policies covering it decided; absent where none covers it. */
+    readonly policy?: HappyAgentPolicyNotice;
     /** Every change is made against this version, the one its form was opened at. */
     readonly version: string;
     /** Already localized by the application boundary. */
@@ -333,6 +336,7 @@ function SecretRow(props: {
                     {happyAgentClusterSecretReachText(secret)}
                 </span>
             </span>
+            {secret.policy ? <HappyAgentPolicyBadge actions={secret.policy.actions} /> : null}
             <span className="happy-agent-cluster-secrets__access">
                 <span className="happy-agent-cluster-secrets__owner">
                     {happyAgentClusterSecretOwnerText(secret)}

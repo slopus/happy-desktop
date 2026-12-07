@@ -500,6 +500,21 @@ const chatFileRoute = createRoute({
                 replace: true,
                 to: "/chats/$happyAgentId/$groupId/$chatId",
             });
+        // A cloud task shows a file one way: as a shared tab beside its chat.
+        // The address then goes back to the chat rather than naming the file.
+        if (
+            workspace?.taskFileOpen(
+                params.chatId as HappyAgentSessionId,
+                groupId,
+                params.filePath,
+                fileKind,
+            )
+        )
+            throw redirect({
+                params: { chatId: params.chatId, groupId, happyAgentId: params.happyAgentId },
+                replace: true,
+                to: "/chats/$happyAgentId/$groupId/$chatId",
+            });
         workspace?.conversationOpen(params.chatId as HappyAgentSessionId, groupId);
         workspace?.filePreview(groupId, params.filePath, fileKind);
     },
@@ -932,12 +947,14 @@ function HappyAgentWorkspaceLayout() {
     if (!context.happyAgents) return null;
     const view = (
         <AppHappyAgentView
+            onHappyLinkOpen={(url) => happyAgentRouterHappyLinkOpen(router, url)}
             navigationHistory={{
                 canGoBack: steps.startsWith("1"),
                 canGoForward: steps.endsWith("1"),
                 onBack: () => router.history.back(),
                 onForward: () => router.history.forward(),
             }}
+            workspacePlace={router.history.workspacePlace}
             appearance={context.appearance}
             browserContent={context.browserContent}
             buildIdentity={context.buildIdentity}
@@ -1539,7 +1556,19 @@ export function happyAgentRouterHappyLinkOpen(
                       ? entities.workspaces
                       : entities.projects
             ).get(reference.id);
-            if (entity === undefined) return;
+            if (entity === undefined) {
+                // An agent no listing holds, read by id, opens its conversation to read.
+                const read =
+                    reference.kind === "agent"
+                        ? session.workspace.agentTitles().get().get(reference.id)
+                        : undefined;
+                if (read?.type === "ready")
+                    happyAgentRouterConversationOpen(router, happyAgentId, {
+                        groupId: read.workspaceId as HappyAgentGroupId,
+                        sessionId: reference.id as HappyAgentSessionId,
+                    });
+                return;
+            }
             // A bot the reader hid is put back in the sidebar when it is opened.
             const bot = workspace.list.bots.find(
                 (entry) => entry.conversation.id === entity.agentId,

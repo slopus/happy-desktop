@@ -1,0 +1,115 @@
+import { agentArchived } from "../happyAgentConnection/agentArchived.js";
+import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
+
+/** What one agent a message names reads as, once the host has been asked about it. */
+export type HappyAgentAgentTitle =
+    | {
+          readonly type: "ready";
+          /** Its title, or empty while it has none. */
+          readonly title: string;
+          readonly archived: boolean;
+          /** The workspace it is opened through. */
+          readonly workspaceId: string;
+          /** Epoch milliseconds of its last change. */
+          readonly updatedAt: number;
+      }
+    /** No agent has this id on this Happy Agent, or this reader cannot see it. */
+    | { readonly type: "missing" };
+
+/** Every agent asked for and read so far, by id; an absent one is still being read. */
+export type HappyAgentAgentTitlesSnapshot = ReadonlyMap<string, HappyAgentAgentTitle>;
+
+/**
+ * The agents a message names that the session list does not hold: an archived
+ * subtask, or any other agent the reader's list leaves out. The list names
+ * everything it holds itself; this reads the rest by id, once each, so a link
+ * to one is named by its title and opens its conversation to read.
+ *
+ * `request` only records what is wanted and starts reads; it never publishes
+ * in its own call, so a surface may ask while it renders. A read that fails
+ * for any reason but the agent not being there is forgotten, so a later
+ * request asks again.
+ */
+export interface HappyAgentAgentTitlesStore {
+    get(): HappyAgentAgentTitlesSnapshot;
+    subscribe(listener: () => void): () => void;
+    /** Owner input: the agents the visible messages name. */
+    request(agentIds: readonly string[]): void;
+    [Symbol.dispose](): void;
+}
+
+/** The agent read by id that is opened through this workspace, if any. */
+export function happyAgentAgentTitleOfWorkspace(
+    titles: HappyAgentAgentTitlesSnapshot,
+    workspaceId: string,
+): (HappyAgentAgentTitle & { readonly type: "ready"; readonly id: string }) | undefined {
+    for (const [id, agent] of titles)
+        if (agent.type === "ready" && agent.workspaceId === workspaceId) return { ...agent, id };
+    return undefined;
+}
+
+function notFound(error: unknown): boolean {
+    return (
+        error instanceof HappyAgentApiError &&
+        (error.status === 404 || error.status === 403 || error.status === 400)
+    );
+}
+
+const EMPTY: HappyAgentAgentTitlesSnapshot = new Map();
+
+export function happyAgentAgentTitlesStoreCreate(deps: {
+    readonly client: Pick<HappyAgentClient, "getAgent">;
+}): HappyAgentAgentTitlesStore {
+    const listeners = new Set<() => void>();
+    let snapshot = EMPTY;
+    /** Everything asked for and read or being read. */
+    const wanted = new Set<string>();
+    const reads = new AbortController();
+
+    const agentSet = (agentId: string, title: HappyAgentAgentTitle): void => {
+        if (reads.signal.aborted) return;
+        const next = new Map(snapshot);
+        next.set(agentId, title);
+        snapshot = next;
+        for (const listener of listeners) listener();
+    };
+    const agentRead = (agentId: string): void => {
+        void deps.client.getAgent(agentId, { signal: reads.signal }).then(
+            ({ agent }) =>
+                agentSet(agentId, {
+                    type: "ready",
+                    title: agent.title?.trim() ?? "",
+                    archived: agentArchived(agent),
+                    workspaceId: agent.workspaceId,
+                    updatedAt: agent.updatedAt,
+                }),
+            (error: unknown) => {
+                if (notFound(error)) agentSet(agentId, { type: "missing" });
+                else wanted.delete(agentId);
+            },
+        );
+    };
+
+    return {
+        get: () => snapshot,
+        subscribe(listener) {
+            if (reads.signal.aborted) return () => undefined;
+            listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+            };
+        },
+        request(agentIds) {
+            if (reads.signal.aborted) return;
+            for (const agentId of agentIds) {
+                if (wanted.has(agentId)) continue;
+                wanted.add(agentId);
+                agentRead(agentId);
+            }
+        },
+        [Symbol.dispose]() {
+            reads.abort();
+            listeners.clear();
+        },
+    };
+}

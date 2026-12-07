@@ -717,7 +717,8 @@ function DesktopOnboardingGate(props: {
         (view?.kind === "happy-mobile-desktop" && view.step.kind === "link") ||
         view?.kind === "happy-mobile-pairing";
     const pairingOptions = useAppMobilePairingOptions({
-        layout: "setup",
+        // Beside the download code on this computer's own setup; alone for a remote Agent.
+        layout: view?.kind === "happy-mobile-desktop" ? "dialog" : "setup",
         direct: linking
             ? props.store.happyMobileDirect()
             : happyAgentMobileConnectorStoreUnfollowed,
@@ -730,13 +731,7 @@ function DesktopOnboardingGate(props: {
     if (!snapshot.onboarding) return null;
     const reached = localOnboardingReachedStage(snapshot);
     const current = view ? localOnboardingStage(view) : undefined;
-    const order: readonly OnboardingStage[] = [
-        "setup",
-        "subscriptions",
-        "sandbox",
-        "get-app",
-        "connect-phone",
-    ];
+    const order: readonly OnboardingStage[] = ["setup", "subscriptions", "sandbox", "get-app"];
     const behind = (stage: OnboardingStage) =>
         current !== undefined && order.indexOf(stage) < order.indexOf(current);
     // Back to Setup or Subscriptions from any later step, and, while Setup is

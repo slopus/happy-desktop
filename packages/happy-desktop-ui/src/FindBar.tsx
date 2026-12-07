@@ -1,5 +1,6 @@
 import type { ReactElement, Ref } from "react";
 import { Button } from "./Button";
+import { escapeLayerRef } from "./escapeLayers";
 import { Icon } from "./Icon";
 
 export interface FindBarProps {
@@ -24,17 +25,19 @@ export interface FindBarProps {
 export function FindBar({ inputRef, ...props }: FindBarProps): ReactElement {
     const empty = props.matchCount === 0;
     return (
-        <div className="happy-find-bar" data-happy-desktop-ui="find-bar" role="search">
+        <div
+            className="happy-find-bar"
+            data-happy-desktop-ui="find-bar"
+            ref={escapeLayerRef("bar", props.onClose, "focus")}
+            role="search"
+        >
             <input
                 aria-label="Find in page"
                 autoFocus
                 className="happy-find-bar__input"
                 onChange={(event) => props.onQueryUpdate(event.currentTarget.value)}
                 onKeyDown={(event) => {
-                    if (event.key === "Escape") {
-                        event.preventDefault();
-                        props.onClose();
-                    } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                         event.preventDefault();
                         if (event.shiftKey) props.onPrevious();
                         else props.onNext();

@@ -75,6 +75,13 @@ export interface HappyAgentArtifacts {
      * filters never narrow what a search can find.
      */
     search(): HappyAgentArtifactCatalogStore;
+    /**
+     * The documents one task made, newest first: the catalog narrowed to the
+     * task's own artifacts of type `rich_document`. A task that made one is
+     * shown as its document, with the conversation under it. The most
+     * recently asked for are kept, like `tabViewer`.
+     */
+    taskDocuments(taskId: string): HappyAgentArtifactCatalogStore;
     /** The open artifact, its history, and the version on screen. */
     viewer(): HappyAgentArtifactViewerStore;
     /**
@@ -102,16 +109,12 @@ export interface HappyAgentArtifacts {
     /** One calendar artifact's events, kept for the life of the connection like a todo list. */
     calendar(artifactId: HappyAgentArtifactId): HappyAgentCalendarStore;
     /**
-     * Making a document, todo list, or calendar from the Artifacts page. One
-     * is made by the reader outside any conversation; its id is known at once,
-     * and its content store waits for the Happy Agent to have it.
+     * Making a document, todo list, or calendar: from the Artifacts page,
+     * outside any conversation, or a document in a conversation, from a new
+     * tab. Its id is known at once, and its content store waits for the Happy
+     * Agent to have it.
      */
     creation(): HappyAgentArtifactCreationStore;
-    /**
-     * Creates an empty Markdown artifact made in `agentId`'s conversation and
-     * resolves with its id. Rejects with a displayable `UserError`.
-     */
-    artifactCreate(agentId: HappyAgentSessionId): Promise<HappyAgentArtifactId>;
     /**
      * Reads whether an artifact is a live page, and the address it shows: the
      * numbered version's when `version` names one, else the latest's. Resolves
@@ -176,6 +179,7 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
     let viewer: HappyAgentArtifactViewerStore | undefined;
     /** The main content's artifact tabs' viewers, the least recently asked for first. */
     const tabViewers = new Map<string, HappyAgentArtifactViewerStore>();
+    const taskDocuments = new Map<string, HappyAgentArtifactCatalogStore>();
     let titles: HappyAgentArtifactTitlesStore | undefined;
     let inline: HappyAgentInlineArtifactsStore | undefined;
     let people: HappyAgentArtifactPeople | undefined;
@@ -210,15 +214,34 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
         );
     const peopleOf = (): HappyAgentArtifactPeople =>
         (people ??= inert(happyAgentArtifactPeopleCreate(deps.client, deps.team)));
+    /** One document's live store, made once and kept for the connection. */
+    const documentOf = (artifactId: HappyAgentArtifactId): HappyAgentSurfaceDocumentStore => {
+        let store = documents.get(artifactId);
+        if (store === undefined) {
+            const created = creating.get(artifactId);
+            store = inert(
+                happyAgentSurfaceDocumentStoreCreate({
+                    client: happyAgentArtifactDocumentClient(deps.client),
+                    sync: deps.sync,
+                    surfaceId: artifactId as string as HappyAgentSurfaceId,
+                    ...(created === undefined ? {} : { surfaceCreated: created }),
+                }),
+            );
+            if (!disposed) documents.set(artifactId, store);
+        }
+        return store;
+    };
     /**
      * Makes a document, todo list, or calendar the reader named, under an id
-     * minted here. Its picture goes with it where the Happy Agent keeps
-     * artifact pictures; one that cannot be read leaves it without.
+     * minted here, in the conversation `agentId` when one is named. Its picture
+     * goes with it where the Happy Agent keeps artifact pictures; one that
+     * cannot be read leaves it without.
      */
     function collaborativeCreate(
         type: HappyAgentCollaborativeArtifactType,
         title: string,
         picture: Blob | undefined,
+        agentId: HappyAgentSessionId | undefined,
     ): { readonly artifactId: HappyAgentArtifactId; readonly created: Promise<void> } {
         const artifactId = artifactIdCreate() as HappyAgentArtifactId;
         const mutationId = globalThis.crypto.randomUUID();
@@ -241,6 +264,9 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                           id: artifactId,
                           // One key for every attempt, so a retried create makes one artifact.
                           mutationId,
+                          ...(agentId === undefined
+                              ? {}
+                              : { source: { kind: "agent" as const, agentId } }),
                           ...(image === undefined ? {} : { image }),
                       }),
                   )
@@ -251,10 +277,20 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                       },
                   );
         creating.set(artifactId, created);
+        // A document is given its store while it is being made, so the store
+        // knows it was made here however late its tab opens: it is open for
+        // writing at once, with the caret in its first line. A refusal lets
+        // it go, since nothing will open it.
+        const made = type === "rich_document" ? documentOf(artifactId) : undefined;
         const done = (): void => {
             creating.delete(artifactId);
         };
-        created.then(done, done);
+        created.then(done, () => {
+            done();
+            if (made === undefined || documents.get(artifactId) !== made) return;
+            documents.delete(artifactId);
+            made[Symbol.dispose]();
+        });
         return { artifactId, created };
     }
     return {
@@ -290,6 +326,33 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                     { pagesAll: true },
                 ),
             ));
+        },
+        taskDocuments(taskId) {
+            const kept = taskDocuments.get(taskId);
+            taskDocuments.delete(taskId);
+            const documents =
+                kept ??
+                inert(
+                    happyAgentArtifactCatalogStoreCreate({
+                        client: deps.client,
+                        sync: deps.sync,
+                        authorsSeen: (authors) => peopleOf().request(authors),
+                    }),
+                );
+            if (kept === undefined) {
+                // Narrowed before anything subscribes, so its first read is the task's.
+                documents.filterTypeUpdate("rich_document");
+                documents.filterSourceUpdate({ kind: "task", id: taskId });
+            }
+            if (disposed) return documents;
+            taskDocuments.set(taskId, documents);
+            // The task on screen asks with every render, so it is never the one let go.
+            for (const [staleId, stale] of taskDocuments) {
+                if (taskDocuments.size <= TAB_VIEWERS_KEPT) break;
+                taskDocuments.delete(staleId);
+                stale[Symbol.dispose]();
+            }
+            return documents;
         },
         viewer() {
             return (viewer ??= viewerCreate());
@@ -341,22 +404,7 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
             }
             return store;
         },
-        document(artifactId) {
-            let store = documents.get(artifactId);
-            if (store === undefined) {
-                const created = creating.get(artifactId);
-                store = inert(
-                    happyAgentSurfaceDocumentStoreCreate({
-                        client: happyAgentArtifactDocumentClient(deps.client),
-                        sync: deps.sync,
-                        surfaceId: artifactId as string as HappyAgentSurfaceId,
-                        ...(created === undefined ? {} : { surfaceCreated: created }),
-                    }),
-                );
-                if (!disposed) documents.set(artifactId, store);
-            }
-            return store;
-        },
+        document: documentOf,
         calendar(artifactId) {
             let store = calendars.get(artifactId);
             if (store === undefined) {
@@ -396,21 +444,6 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                 return undefined;
             }
         },
-        async artifactCreate(agentId) {
-            if (disposed) throw new UserError("This Happy Agent is no longer connected.");
-            try {
-                const response = await deps.client.createArtifact({
-                    files: [{ path: "index.md", text: "" }],
-                    mutationId: globalThis.crypto.randomUUID(),
-                    source: { kind: "agent", agentId },
-                    title: "Untitled",
-                    type: "markdown",
-                });
-                return response.artifact.id as HappyAgentArtifactId;
-            } catch (error) {
-                throw happyAgentUserError(error);
-            }
-        },
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
@@ -420,6 +453,8 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
             viewer?.[Symbol.dispose]();
             for (const viewer of tabViewers.values()) viewer[Symbol.dispose]();
             tabViewers.clear();
+            for (const documents of taskDocuments.values()) documents[Symbol.dispose]();
+            taskDocuments.clear();
             titles?.[Symbol.dispose]();
             inline?.[Symbol.dispose]();
             people?.[Symbol.dispose]();

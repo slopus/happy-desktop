@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./Button";
 import { Ionicon } from "./vectorIcons/VectorIcon";
+import { escapeLayerRegister } from "./escapeLayers";
 
 export interface SidebarConnectionActionProps {
     readonly location: string;
@@ -26,21 +27,20 @@ export function SidebarConnectionAction(props: SidebarConnectionActionProps) {
               : status === "reconnecting"
                 ? "Reconnecting…"
                 : "Restarting…";
-    // eslint-disable-next-line happy-react/no-layout-effect -- the open popover owns document-level outside-pointer and Escape listeners, with complete cleanup
+    // eslint-disable-next-line happy-react/no-layout-effect -- the open popover owns a document-level outside-pointer listener and an Escape layer, with complete cleanup
     useLayoutEffect(() => {
         if (!open) return;
         const outside = (event: PointerEvent) => {
             if (event.target instanceof Node && !root.current?.contains(event.target))
                 setOpen(false);
         };
-        const escape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") setOpen(false);
-        };
         document.addEventListener("pointerdown", outside, true);
-        document.addEventListener("keydown", escape, true);
+        const escapeEnd = root.current
+            ? escapeLayerRegister(root.current, "menu", () => setOpen(false))
+            : undefined;
         return () => {
             document.removeEventListener("pointerdown", outside, true);
-            document.removeEventListener("keydown", escape, true);
+            escapeEnd?.();
         };
     }, [open]);
 

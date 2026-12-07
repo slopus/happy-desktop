@@ -3,6 +3,8 @@ import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { Checkbox } from "../../Checkbox";
+import { DotEnvDrop } from "../../DotEnvDrop";
+import type { DotEnvVariable } from "../../dotEnv";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { SecretValueField } from "../../SecretValueField";
@@ -37,12 +39,14 @@ import {
     type HappyAgentClusterSecretType,
     type HappyAgentClusterSecretUpdateInput,
     type HappyAgentClusterSecretValueDraft,
+    type HappyAgentClusterSecretVariableDraft,
 } from "./happyAgentClusterSecretDraft";
 import {
     agentName,
     happyAgentClusterSecretOwnerText,
     type HappyAgentClusterSecretRow,
 } from "./HappyAgentClusterSecretSettings";
+import { HappyAgentPolicySection } from "./HappyAgentPolicyNotices";
 
 const OWNER_TEXT: Record<HappyAgentClusterSecretOwner, string> = { team: "Server", me: "Only me" };
 const OWNER_HINT: Record<HappyAgentClusterSecretOwner, string> = {
@@ -162,7 +166,7 @@ export function HappyAgentClusterSecretCreateDialog(
                 }
                 icon={draft ? HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT[draft.shape.type].icon : "lock"}
                 onClose={submitting ? undefined : props.onClose}
-                size="medium"
+                size="large"
                 title={draft ? NEW_TITLE[draft.shape.type] : "New secret"}
             >
                 <Box
@@ -888,7 +892,31 @@ function ValueFields(props: ValueFieldsProps) {
             );
         case "variables":
             return (
-                <>
+                <DotEnvDrop
+                    actions={
+                        <AddButton
+                            disabled={disabled || value.variables.length >= VARIABLES_MAX}
+                            label="Add variable"
+                            onAdd={() =>
+                                props.onChange(
+                                    {
+                                        ...value,
+                                        variables: [
+                                            ...value.variables,
+                                            { id: props.nextId, name: "", value: "" },
+                                        ],
+                                    },
+                                    props.nextId + 1,
+                                )
+                            }
+                        />
+                    }
+                    disabled={disabled}
+                    onImport={(imported) => {
+                        const next = variablesImport(value.variables, imported, props.nextId);
+                        props.onChange({ ...value, variables: next.variables }, next.nextId);
+                    }}
+                >
                     {value.variables.map((variable) => {
                         const update = (change: Partial<typeof variable>) =>
                             props.onChange({
@@ -916,11 +944,12 @@ function ValueFields(props: ValueFieldsProps) {
                                     disabled={disabled}
                                     error={error(`variable.${String(variable.id)}.value`)}
                                     fullWidth
+                                    file={variable.file === true}
                                     label="Value"
                                     multiline
                                     onValueChange={(next) => update({ value: next })}
-                                    placeholder="Enter value"
-                                    rows={2}
+                                    placeholder={variable.file ? "Drop a file" : "Enter value"}
+                                    rows={1}
                                     value={variable.value}
                                 />
                                 <RemoveButton
@@ -938,25 +967,35 @@ function ValueFields(props: ValueFieldsProps) {
                             </Box>
                         );
                     })}
-                    <AddButton
-                        disabled={disabled || value.variables.length >= 256}
-                        label="Add variable"
-                        onAdd={() =>
-                            props.onChange(
-                                {
-                                    ...value,
-                                    variables: [
-                                        ...value.variables,
-                                        { id: props.nextId, name: "", value: "" },
-                                    ],
-                                },
-                                props.nextId + 1,
-                            )
-                        }
-                    />
-                </>
+                </DotEnvDrop>
             );
     }
+}
+
+const VARIABLES_MAX = 256;
+
+/**
+ * The rows after a `.env` file fills them in: a variable already listed takes
+ * the file's value, a new one is added, and a row left blank gives way.
+ */
+function variablesImport(
+    variables: readonly HappyAgentClusterSecretVariableDraft[],
+    imported: readonly DotEnvVariable[],
+    nextId: number,
+): { variables: HappyAgentClusterSecretVariableDraft[]; nextId: number } {
+    const values = new Map(imported.map((variable) => [variable.name, variable.value]));
+    const kept = variables
+        .filter((variable) => variable.name !== "" || variable.value !== "")
+        .map((variable) => {
+            const value = values.get(variable.name);
+            return value === undefined ? variable : { ...variable, value };
+        });
+    const listed = new Set(kept.map((variable) => variable.name));
+    let id = nextId;
+    const added = imported
+        .filter((variable) => !listed.has(variable.name))
+        .map((variable) => ({ id: id++, name: variable.name, value: variable.value }));
+    return { variables: [...kept, ...added].slice(0, VARIABLES_MAX), nextId: id };
 }
 
 export interface HappyAgentClusterSecretEditDialogProps {
@@ -1104,6 +1143,12 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                             </Box>
                         ))}
                     </Box>
+                    {secret.policy ? (
+                        <HappyAgentPolicySection
+                            names={secret.policy.names}
+                            policies={secret.policy.policies}
+                        />
+                    ) : null}
                     {manage ? (
                         <>
                             <TextField

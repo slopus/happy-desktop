@@ -374,6 +374,14 @@ export function happyMessagingChannelStoreCreate(
     let visitChannelRead = false;
     let visitPageRead = false;
     let unreadDecided = false;
+    /**
+     * Settles when this visit's first read of the channel has ended, however
+     * it went. The visit's first messages wait for it, so the channel, the
+     * reader's place in it, and "New messages" arrive in the one change that
+     * shows those messages rather than moving them a moment later.
+     */
+    let visitChannelSettled: Promise<void> = Promise.resolve();
+    let visitChannelSettle: () => void = () => undefined;
     let failed = false;
     let disposed = false;
     const life = new AbortController();
@@ -718,6 +726,7 @@ export function happyMessagingChannelStoreCreate(
         channelReading = true;
         channelReadAgain = false;
         const signal = reads.signal;
+        const settle = visitChannelSettle;
         void happyAgentSyncRead(
             signal,
             async () => {
@@ -764,6 +773,7 @@ export function happyMessagingChannelStoreCreate(
             .catch(() => undefined)
             .finally(() => {
                 channelReading = false;
+                settle();
                 if (channelReadAgain && !signal.aborted) channelRead();
             });
     };
@@ -784,6 +794,7 @@ export function happyMessagingChannelStoreCreate(
             let after: number | undefined;
             if (ordered.length === 0) {
                 const page = await pageRead(signal, { limit: PAGE_LIMIT });
+                if (!visitPageRead) await visitChannelSettled;
                 if (signal.aborted) return;
                 readSucceeded();
                 if (page === undefined) return missing();
@@ -795,6 +806,7 @@ export function happyMessagingChannelStoreCreate(
             } else after = again ? ordered[0]!.seq - 1 : runEnd()?.seq;
             while (after !== undefined) {
                 const page = await pageRead(signal, { afterSeq: after, limit: PAGE_LIMIT_MAX });
+                if (!visitPageRead) await visitChannelSettled;
                 if (signal.aborted) return;
                 readSucceeded();
                 if (page === undefined) return missing();
@@ -834,6 +846,9 @@ export function happyMessagingChannelStoreCreate(
         const active = new AbortController();
         following = active;
         peopleRefresh();
+        visitChannelSettled = new Promise((resolve) => {
+            visitChannelSettle = resolve;
+        });
         channelRead();
         forwardRead(ordered.length > 0);
         void (async () => {
@@ -1392,8 +1407,9 @@ export function happyMessagingChannelStoreCreate(
             channelRead();
         },
         settingsOpen(view) {
-            if (disposed || snapshot.channel === undefined) return;
-            if (snapshot.channel.kind === "dm") return;
+            // A channel asked for from its row's menu may not have been read
+            // yet: the settings wait for it, and show once it is here.
+            if (disposed || snapshot.channel?.kind === "dm") return;
             settingsUpdate({ view, saving: false });
         },
         settingsClose() {
