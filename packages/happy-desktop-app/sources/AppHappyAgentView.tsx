@@ -10917,7 +10917,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     };
     /**
      * Keeps the thing as main: a chat is gone to; on a task the thing takes
-     * main, the task's chat floating over it where main held only that chat;
+     * main, the task's chat floating over it where main held only that chat
+     * and there is no side pane;
      * elsewhere it opens as opening it for real does there.
      */
     const peekMain = (target: HappyAgentPeekTarget) => {
@@ -10944,8 +10945,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 peekSplit(target);
                 return;
             }
+            // An overlay has no side pane, so the chat floats only where
+            // there is none to fold into main.
             const ownChatOnly =
                 taskOwnAgentId !== undefined &&
+                taskPanes.side === undefined &&
                 taskPanes.main.tabs.every(
                     (tab) => tab.kind === "chat" && tab.agentId === taskOwnAgentId,
                 );
