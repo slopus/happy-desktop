@@ -257,6 +257,12 @@ export {
     type KeyboardShortcut,
 } from "./keyboardShortcut";
 export { WindowShortcuts, type WindowShortcutAction } from "./WindowShortcuts";
+export {
+    escapeLayerRef,
+    escapeLayerRegister,
+    type EscapeLayerLevel,
+    type EscapeLayerScope,
+} from "./escapeLayers";
 export type { HtmlPreviewFailure, HtmlPreviewProps, HtmlPreviewRenderer } from "./htmlPreview";
 export {
     INLINE_PAGE_CONTENT_GAP,

@@ -1425,6 +1425,11 @@ export function Composer(props: ComposerProps) {
             data-compact={compact ? "" : undefined}
             data-pending={props.pending ? "" : undefined}
             data-submit-disabled={props.submitDisabled ? "" : undefined}
+            // While one of its own popovers is up, Escape is the composer's to
+            // put it away, ahead of anything open around it.
+            data-escape-own={
+                commandOpen() || mentionOpen() || (emojiOpen && !busy) ? "" : undefined
+            }
             data-happy-desktop-ui="composer"
             data-testid={props["data-testid"]}
             onDragEnter={dragOverSurface}

@@ -1,4 +1,5 @@
 import { partitionComponentProps } from "./componentProps";
+import { escapeLayerRegister } from "./escapeLayers";
 import { CLOSE_SHORTCUT, commandShortcutMatches } from "./keyboardShortcut";
 import { WindowCover } from "./WindowOverlay";
 import {
@@ -244,7 +245,7 @@ function ModalOverlaySurface(props: ModalOverlayProps) {
         // Tab now walks on from the overlay into the card.
         overlay.focus();
         const close = local.onEscape ?? local.onDismiss;
-        if (event.key !== "Escape" && !commandShortcutMatches(event, CLOSE_SHORTCUT)) return;
+        if (!commandShortcutMatches(event, CLOSE_SHORTCUT)) return;
         event.preventDefault();
         close?.();
     });
@@ -275,10 +276,6 @@ function ModalOverlaySurface(props: ModalOverlayProps) {
                     local.onDismiss();
             }}
             onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                    (local.onEscape ?? local.onDismiss)?.();
-                    return;
-                }
                 if (event.key === "Tab" && !clear) {
                     // The dim puts the rest of the window out of the pointer's
                     // reach; Tab must not walk out to it either. Only a Tab
@@ -307,7 +304,15 @@ function ModalOverlaySurface(props: ModalOverlayProps) {
                 event.preventDefault();
                 close();
             }}
-            ref={overlayEl}
+            ref={(node) => {
+                overlayEl.current = node;
+                if (node === null) return undefined;
+                const close = local.onEscape ?? local.onDismiss;
+                if (close === undefined) return undefined;
+                // A dim overlay has the window to itself, so it hears Escape
+                // wherever focus was left; a clear one only while focus is in it.
+                return escapeLayerRegister(node, "menu", close, clear ? "focus" : "window");
+            }}
             style={local.style}
             tabIndex={-1}
         >

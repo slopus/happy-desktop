@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { Ionicon } from "./vectorIcons/VectorIcon";
+import { escapeLayerRegister } from "./escapeLayers";
 
 /** One kind of bullet across every release in range, newest release first. */
 export interface SidebarUpdateNotesList {
@@ -140,7 +141,7 @@ export function SidebarUpdateAction(props: SidebarUpdateActionProps) {
     // used to say out loud.
     const triggerLabel = ready ? `${actionLabel} ${subject}` : `${subject} — ${state}`;
 
-    // eslint-disable-next-line happy-react/no-layout-effect -- an open popover owns document-level outside-pointer and Escape listeners that are attached after commit and completely removed when it closes
+    // eslint-disable-next-line happy-react/no-layout-effect -- an open popover owns a document-level outside-pointer listener and an Escape layer that are attached after commit and completely removed when it closes
     useLayoutEffect(() => {
         if (!open || props.status !== "downloaded") return;
         const closeOnOutsidePointer = (event: PointerEvent) => {
@@ -148,14 +149,13 @@ export function SidebarUpdateAction(props: SidebarUpdateActionProps) {
                 setOpen(false);
             }
         };
-        const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") setOpen(false);
-        };
         document.addEventListener("pointerdown", closeOnOutsidePointer, true);
-        document.addEventListener("keydown", closeOnEscape, true);
+        const escape = root.current
+            ? escapeLayerRegister(root.current, "menu", () => setOpen(false))
+            : undefined;
         return () => {
             document.removeEventListener("pointerdown", closeOnOutsidePointer, true);
-            document.removeEventListener("keydown", closeOnEscape, true);
+            escape?.();
         };
     }, [open, props.status]);
 

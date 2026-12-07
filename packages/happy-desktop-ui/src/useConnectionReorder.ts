@@ -7,6 +7,7 @@ import {
     type PointerEvent,
 } from "react";
 import { haptic } from "./haptics";
+import { escapeLayerRegister } from "./escapeLayers";
 
 interface ConnectionDrag {
     readonly pointerId: number;
@@ -68,19 +69,15 @@ export function useConnectionReorder(
         const lost = (event: globalThis.PointerEvent) => {
             if (event.pointerId === live.current?.pointerId) cancelEvent();
         };
-        const escape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") {
-                event.preventDefault();
-                cancelEvent();
-            }
-        };
         document.addEventListener("lostpointercapture", lost);
-        document.addEventListener("keydown", escape);
+        const escape = rail.current
+            ? escapeLayerRegister(rail.current, "bar", () => cancelEvent())
+            : undefined;
         const blur = () => cancelEvent();
         window.addEventListener("blur", blur);
         return () => {
             document.removeEventListener("lostpointercapture", lost);
-            document.removeEventListener("keydown", escape);
+            escape?.();
             window.removeEventListener("blur", blur);
         };
     }, [dragging]);

@@ -17,6 +17,7 @@ import {
 } from "react";
 import { Avatar, type AvatarTint, type ToneName } from "./Avatar";
 import { ChangeStats } from "./ChangeStats";
+import { escapeLayerRegister } from "./escapeLayers";
 import { fixedBlockMeasure } from "./fixedBlock";
 import { haptic } from "./haptics";
 import { CountBadge, KeyCap } from "./Badge";
@@ -2194,6 +2195,8 @@ function SidebarRow({
                     aria-multiline={false}
                     className="happy-sidebar__section-item-label happy-sidebar__item-rename"
                     contentEditable="plaintext-only"
+                    // Escape cancels the rename here, before anything behind it.
+                    data-escape-own=""
                     data-happy-desktop-ui="sidebar-section-item-label"
                     onBlur={(event) => renameFinish(event.currentTarget.textContent ?? "")}
                     onKeyDown={(event) => {
@@ -2544,6 +2547,7 @@ function SidebarRow({
                                     : "happy-sidebar__item-label"
                             }
                             contentEditable={props.rename ? "plaintext-only" : undefined}
+                            data-escape-own={props.rename ? "" : undefined}
                             data-happy-desktop-ui="sidebar-item-label"
                             onBlur={
                                 props.rename
@@ -3108,19 +3112,19 @@ export function Sidebar(props: SidebarProps) {
             if (createMenu && createRowNode.current?.contains(target)) return;
             setItemMenu(undefined);
         };
-        const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key !== "Escape") return;
-            setItemMenu(undefined);
-            if (createMenu) createRowNode.current?.focus();
-        };
         const dismiss = () => setItemMenu(undefined);
+        const escape = menuRoot.current
+            ? escapeLayerRegister(menuRoot.current, "menu", () => {
+                  setItemMenu(undefined);
+                  if (createMenu) createRowNode.current?.focus();
+              })
+            : undefined;
         document.addEventListener("pointerdown", close);
-        document.addEventListener("keydown", closeOnEscape);
         window.addEventListener("resize", dismiss);
         window.addEventListener("blur", dismiss);
         return () => {
             document.removeEventListener("pointerdown", close);
-            document.removeEventListener("keydown", closeOnEscape);
+            escape?.();
             window.removeEventListener("resize", dismiss);
             window.removeEventListener("blur", dismiss);
         };

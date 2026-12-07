@@ -14,6 +14,7 @@ import {
     useExtensionState,
 } from "@blocknote/react";
 import { createContext, useContext, useState, type ReactNode } from "react";
+import { escapeLayerRef } from "./escapeLayers";
 import { commandShortcut, type KeyboardShortcut } from "./keyboardShortcut";
 import { Tooltip } from "./Tooltip";
 import { Octicon, type OcticonName } from "./vectorIcons/VectorIcon";
@@ -189,6 +190,7 @@ function LinkField(props: {
     return (
         <form
             className="happy-document-editor__link-form"
+            ref={escapeLayerRef("bar", props.onCancel, "focus")}
             onSubmit={(event) => {
                 event.preventDefault();
                 const trimmed = url.trim();
@@ -201,12 +203,6 @@ function LinkField(props: {
                 className="happy-document-editor__link-field"
                 data-testid="document-editor-link-field"
                 onChange={(event) => setUrl(event.currentTarget.value)}
-                onKeyDown={(event) => {
-                    if (event.key !== "Escape") return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    props.onCancel();
-                }}
                 placeholder="Paste or type a link"
                 spellCheck={false}
                 type="url"

@@ -10,6 +10,7 @@ import {
     type PointerEvent as ReactPointerEvent,
 } from "react";
 import { CountBadge } from "./Badge";
+import { escapeLayerRegister } from "./escapeLayers";
 import { fixedBlockMeasure } from "./fixedBlock";
 import { haptic } from "./haptics";
 import { FileKindIcon } from "./FileKindIcon";
@@ -456,16 +457,15 @@ export function Tabs(props: TabsProps) {
         const close = (event: Event) => {
             if (!menuRoot.current?.contains(event.target as Node)) setTabMenu(undefined);
         };
-        const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") setTabMenu(undefined);
-        };
         const dismiss = () => setTabMenu(undefined);
+        const escape = menuRoot.current
+            ? escapeLayerRegister(menuRoot.current, "menu", dismiss)
+            : undefined;
         document.addEventListener("pointerdown", close);
-        document.addEventListener("keydown", closeOnEscape);
         window.addEventListener("resize", dismiss);
         return () => {
             document.removeEventListener("pointerdown", close);
-            document.removeEventListener("keydown", closeOnEscape);
+            escape?.();
             window.removeEventListener("resize", dismiss);
         };
     }, [tabMenu]);
@@ -590,17 +590,15 @@ export function Tabs(props: TabsProps) {
             dragPaint(undefined);
             transferZonesDisarm();
         };
-        const cancel = (event: KeyboardEvent) => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
+        const cancel = () => {
             // Dropped nowhere: the strip keeps the order it had and the tab
             // stays where it was, which is what makes a drag reversible.
             dragClick.current = true;
             release();
         };
-        document.addEventListener("keydown", cancel);
+        const escape = list.current ? escapeLayerRegister(list.current, "bar", cancel) : undefined;
         return () => {
-            document.removeEventListener("keydown", cancel);
+            escape?.();
             // The zones are marked in the document rather than in this tree, so
             // a strip torn down mid-gesture — the project closed, the group
             // replaced — would otherwise leave them lit with nothing to drop.
