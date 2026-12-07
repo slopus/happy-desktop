@@ -195,7 +195,7 @@ export function FileBrowser(props: FileBrowserProps) {
                                 />
                                 {local.scope === "changed" ? (
                                     <span
-                                        className="happy-file-browser__summary"
+                                        className="happy-file-browser__summary happy-pane-header__note"
                                         data-happy-desktop-ui="file-browser-summary"
                                     >
                                         <span className="happy-file-browser__count">

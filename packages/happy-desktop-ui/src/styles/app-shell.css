@@ -597,12 +597,13 @@
    lane so native hit testing cannot reclaim the button's padded surround while
    tabs scroll or reflow. A pane header's controls are the same: its tools,
    and whatever of its own leads it, such as an address or a scope switch,
-   take the pointer whole; its mark and name are the band's. */
+   take the pointer whole; its mark, name, and any note, such as a file
+   count, are the band's. */
 .happy-desktop-app-shell[data-window-controls] .happy-tabbed-pane__actions,
 .happy-desktop-app-shell[data-window-controls] .happy-pane-header__tools,
 .happy-desktop-app-shell[data-window-controls]
     .happy-pane-header__lead
-    > :not(.happy-pane-header__mark, .happy-pane-header__name) {
+    > :not(.happy-pane-header__mark, .happy-pane-header__name, .happy-pane-header__note) {
     -webkit-app-region: no-drag;
     app-region: no-drag;
 }
