@@ -1,6 +1,7 @@
 import { useCallback, useId, useRef, useState } from "react";
 import { Button, type ButtonSize, type ButtonVariant } from "./Button";
 import { Icon, type IconName, type IconProps } from "./Icon";
+import { escapeLayerRef } from "./escapeLayers";
 import { CLOSE_SHORTCUT, commandShortcutMatches } from "./keyboardShortcut";
 import { Menu, type MenuItem } from "./Menu";
 import { fixedBlockMeasure } from "./fixedBlock";
@@ -192,6 +193,9 @@ export function MenuButton(props: MenuButtonProps) {
                 className="happy-menu-button__backdrop"
                 data-happy-desktop-ui="menu-button-backdrop"
                 onClick={() => close(true)}
+                // The backdrop is up for exactly as long as the menu, so it
+                // carries the menu's Escape.
+                ref={escapeLayerRef("menu", () => close(true))}
                 tabIndex={-1}
                 type="button"
             />
@@ -242,11 +246,9 @@ export function MenuButton(props: MenuButtonProps) {
                 if (!expanded) return;
                 // The close chord closes what is in front, and an open menu is
                 // in front of everything behind it: it answers here, as Escape
-                // does, and the press goes no further.
-                if (
-                    event.key === "Escape" ||
-                    commandShortcutMatches(event.nativeEvent, CLOSE_SHORTCUT)
-                ) {
+                // does (through the backdrop's layer), and the press goes no
+                // further.
+                if (commandShortcutMatches(event.nativeEvent, CLOSE_SHORTCUT)) {
                     event.preventDefault();
                     event.stopPropagation();
                     close(true);

@@ -5,6 +5,7 @@ import { Button } from "./Button";
 import type { Dimension } from "./dimensions";
 import { toCssDimension } from "./dimensions";
 import { Icon } from "./Icon";
+import { escapeLayerRef } from "./escapeLayers";
 import { commandShortcut } from "./keyboardShortcut";
 type SearchFieldSharedProps = {
     placeholder?: string;
@@ -73,6 +74,7 @@ export function SearchField(props: SearchFieldProps) {
         <div
             className="happy-search-field"
             data-happy-desktop-ui="search-field"
+            ref={props.onClose ? escapeLayerRef("bar", props.onClose, "focus") : undefined}
             style={props.width === undefined ? undefined : { width: toCssDimension(props.width) }}
         >
             <span
@@ -100,11 +102,6 @@ export function SearchField(props: SearchFieldProps) {
                         return;
                     }
                     if (event.key === "Enter") props.onSubmit?.(event.currentTarget.value);
-                    else if (event.key === "Escape" && props.onClose) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        props.onClose();
-                    }
                 }}
                 placeholder={props.placeholder ?? "Search"}
                 readOnly={props.onOpen !== undefined}

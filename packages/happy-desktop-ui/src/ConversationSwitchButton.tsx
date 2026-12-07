@@ -8,6 +8,7 @@ import { Icon } from "./Icon";
 import { ScrollArea } from "./Scrollbar";
 import { Octicon } from "./vectorIcons/VectorIcon";
 import { WindowOverlay } from "./WindowOverlay";
+import { escapeLayerRef } from "./escapeLayers";
 import {
     conversationFailureSwitchLabel,
     conversationFailureSwitchShortLabel,
@@ -128,12 +129,6 @@ export function ConversationSwitchButton(props: ConversationSwitchButtonProps) {
     };
     const keyDown = (event: KeyboardEvent) => {
         if (!open) return;
-        if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            close(true);
-            return;
-        }
         if (event.key === "Tab") {
             close(false);
             return;
@@ -195,6 +190,7 @@ export function ConversationSwitchButton(props: ConversationSwitchButtonProps) {
                         aria-label="Close menu"
                         className="happy-conversation-switch__backdrop"
                         onClick={() => close(true)}
+                        ref={escapeLayerRef("menu", () => close(true))}
                         tabIndex={-1}
                         type="button"
                     />

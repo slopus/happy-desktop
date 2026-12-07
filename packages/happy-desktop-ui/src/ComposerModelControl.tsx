@@ -1020,6 +1020,7 @@ function AccountNotice(props: {
     return (
         <div
             className="happy-composer-model-control__notice-anchor"
+            data-escape-own={open ? "" : undefined}
             data-open={open ? "" : undefined}
             onKeyDown={(event) => {
                 if (event.key !== "Escape" || !open) return;
@@ -1600,6 +1601,9 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     return (
         <div
             className={["happy-composer-model-control", props.className].filter(Boolean).join(" ")}
+            // Its Escape steps back one panel at a time, so it keeps the key
+            // while it is open.
+            data-escape-own={open ? "" : undefined}
             data-happy-desktop-ui="composer-model-control"
             data-open={open ? "" : undefined}
             data-testid={props["data-testid"]}
