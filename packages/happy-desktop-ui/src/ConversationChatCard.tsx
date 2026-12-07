@@ -4,7 +4,7 @@ import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
 
 /** Where the card stands in the surface it floats over, and how large it is. */
-export type ConversationChatCardPlacement = {
+type ConversationChatCardPlacement = {
     /** Its left edge from the surface's left edge; absent, it is centred. */
     readonly x?: number;
     /** Its bottom edge from the surface's bottom edge; absent, 16. */
@@ -14,50 +14,28 @@ export type ConversationChatCardPlacement = {
     readonly height?: number;
 };
 
-/** How much of the chat is on screen: the input, or the history open over it. */
-export type ConversationChatCardState = "input" | "open";
-
 export type ConversationChatCardProps = {
     /** What the chat is called, for assistive technology; the sidebar already shows it. */
     label: string;
     /** The transcript, drawn between the header and the input while the card is open. */
     history: ReactNode;
-    /**
-     * What the card floats over, when the card brings it. Absent, the card
-     * floats over whatever its positioned host holds. Either way, pressing into
-     * what is under the card folds the history away, so the reader gets the
-     * page back without the chat leaving it.
-     */
-    beneath?: ReactNode;
     /** The write end: the conversation's own dock, unchanged. */
     dock: ReactNode;
     /** The agent is working; said in the header while the history is folded away. */
     working?: boolean;
     /**
-     * What the agent is doing right now, as one line: said in the header in
-     * place of "Working…" while the history is folded away.
-     */
-    activity?: ReactNode;
-    /**
      * The agent's last answer, once its turn is over: said in the header in
-     * place of the activity while the history is folded away, so a reply that
+     * place of "Working…" while the history is folded away, so a reply that
      * arrives while the reader is in the page is seen without opening anything.
      */
     reply?: ReactNode;
-    /** How the card is first drawn, when the card keeps it itself. */
-    initialState?: ConversationChatCardState;
     /**
-     * Whether the history is open, when the owner keeps it (per viewer, in its
-     * store). Given, the card reports every change through `onOpenChange` and
-     * draws what it is given.
+     * Whether the history is open, as the owner keeps it (per viewer, in its
+     * store). The card reports every change through `onOpenChange` and draws
+     * what it is given.
      */
-    open?: boolean;
-    onOpenChange?: (open: boolean) => void;
-    /** Where the card is first drawn; from then on the reader decides. */
-    initialPlacement?: ConversationChatCardPlacement;
-    className?: string;
-    "data-testid"?: string;
-    style?: CSSProperties;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
 };
 
 const DEFAULT_WIDTH = 440;
@@ -113,13 +91,9 @@ const clamp = (value: number, min: number, max: number): number =>
  */
 export function ConversationChatCard(props: ConversationChatCardProps) {
     const card = useRef<HTMLDivElement>(null);
-    const [ownOpen, setOwnOpen] = useState(props.initialState === "open");
-    const open = props.open ?? ownOpen;
-    const setOpen = (next: boolean | ((current: boolean) => boolean)): void => {
-        const value = typeof next === "function" ? next(open) : next;
-        if (value === open) return;
-        if (props.open === undefined) setOwnOpen(value);
-        props.onOpenChange?.(value);
+    const open = props.open;
+    const setOpen = (value: boolean): void => {
+        if (value !== open) props.onOpenChange(value);
     };
     // Pressing into the host, outside the card, folds the history. The host is
     // the card's positioned ancestor (offsetParent), which holds what the card
@@ -136,9 +110,7 @@ export function ConversationChatCard(props: ConversationChatCardProps) {
         host.addEventListener("pointerdown", press);
         return () => host.removeEventListener("pointerdown", press);
     };
-    const [placement, setPlacement] = useState<ConversationChatCardPlacement>(
-        props.initialPlacement ?? {},
-    );
+    const [placement, setPlacement] = useState<ConversationChatCardPlacement>({});
     const [moving, setMoving] = useState(false);
     const gesture = useRef<Gesture | undefined>(undefined);
 
@@ -226,129 +198,113 @@ export function ConversationChatCard(props: ConversationChatCardProps) {
     };
 
     return (
-        <>
-            {props.beneath === undefined ? null : (
-                <div
-                    className="happy-conversation-chat-card__beneath"
-                    data-happy-desktop-ui="conversation-chat-card-beneath"
-                >
-                    {props.beneath}
-                </div>
-            )}
-            <div
-                aria-label={props.label}
-                className={["happy-conversation-chat-card", props.className]
-                    .filter(Boolean)
-                    .join(" ")}
-                data-happy-desktop-ui="conversation-chat-card"
-                data-moving={moving ? "" : undefined}
-                data-open={open ? "" : undefined}
-                data-placed={placement.x === undefined ? undefined : ""}
-                data-testid={props["data-testid"]}
-                ref={cardRef}
-                // A region, not a dialog: the card floats beside the work and
-                // never takes the window over, so window shortcuts and
-                // focus-on-type, which stand down for a dialog, keep working.
-                role="region"
-                style={
-                    {
-                        ...props.style,
-                        "--happy-chat-card-width": `${placement.width ?? DEFAULT_WIDTH}px`,
-                        "--happy-chat-card-height": `${placement.height ?? DEFAULT_HEIGHT}px`,
-                        ...(placement.x === undefined
-                            ? {}
-                            : { "--happy-chat-card-x": `${placement.x}px` }),
-                        ...(placement.bottom === undefined
-                            ? {}
-                            : { "--happy-chat-card-bottom": `${placement.bottom}px` }),
-                    } as CSSProperties
-                }
-            >
-                {/* The header is where the card is held: dragged, it moves the
+        <div
+            aria-label={props.label}
+            className="happy-conversation-chat-card"
+            data-happy-desktop-ui="conversation-chat-card"
+            data-moving={moving ? "" : undefined}
+            data-open={open ? "" : undefined}
+            data-placed={placement.x === undefined ? undefined : ""}
+            ref={cardRef}
+            // A region, not a dialog: the card floats beside the work and
+            // never takes the window over, so window shortcuts and
+            // focus-on-type, which stand down for a dialog, keep working.
+            role="region"
+            style={
+                {
+                    "--happy-chat-card-width": `${placement.width ?? DEFAULT_WIDTH}px`,
+                    "--happy-chat-card-height": `${placement.height ?? DEFAULT_HEIGHT}px`,
+                    ...(placement.x === undefined
+                        ? {}
+                        : { "--happy-chat-card-x": `${placement.x}px` }),
+                    ...(placement.bottom === undefined
+                        ? {}
+                        : { "--happy-chat-card-bottom": `${placement.bottom}px` }),
+                } as CSSProperties
+            }
+        >
+            {/* The header is where the card is held: dragged, it moves the
                     card; double-clicked, it opens or folds the history. */}
-                <header
-                    className="happy-conversation-chat-card__header"
-                    data-happy-desktop-ui="conversation-chat-card-header"
-                    onDoubleClick={() => setOpen((current) => !current)}
-                    onLostPointerCapture={gestureEnd}
-                    onPointerCancel={gestureEnd}
-                    onPointerDown={(event) => gestureStart(event, "move")}
-                    onPointerMove={gestureMove}
-                    onPointerUp={gestureEnd}
-                >
-                    {open ? (
-                        <span className="happy-conversation-chat-card__spacer" />
-                    ) : props.working ? (
-                        <span
-                            className="happy-conversation-chat-card__activity"
-                            data-happy-desktop-ui="conversation-chat-card-activity"
-                        >
-                            {props.activity ?? "Working…"}
-                        </span>
-                    ) : props.reply ? (
-                        <span
-                            className="happy-conversation-chat-card__reply"
-                            data-happy-desktop-ui="conversation-chat-card-reply"
-                        >
-                            {props.reply}
-                        </span>
-                    ) : (
-                        <span className="happy-conversation-chat-card__spacer" />
-                    )}
-                    <Tooltip
-                        className="happy-conversation-chat-card__tip"
-                        label={open ? "Hide history" : "Show history"}
-                        placement="top"
-                    >
-                        <button
-                            aria-expanded={open}
-                            aria-label={open ? "Hide chat history" : "Show chat history"}
-                            className="happy-conversation-chat-card__control"
-                            data-happy-desktop-ui="conversation-chat-card-fold"
-                            onClick={() => setOpen((current) => !current)}
-                            type="button"
-                        >
-                            <Icon name={open ? "chevron-down" : "chevron-up"} size={16} />
-                        </button>
-                    </Tooltip>
-                </header>
+            <header
+                className="happy-conversation-chat-card__header"
+                data-happy-desktop-ui="conversation-chat-card-header"
+                onDoubleClick={() => setOpen(!open)}
+                onLostPointerCapture={gestureEnd}
+                onPointerCancel={gestureEnd}
+                onPointerDown={(event) => gestureStart(event, "move")}
+                onPointerMove={gestureMove}
+                onPointerUp={gestureEnd}
+            >
                 {open ? (
-                    <div
-                        className="happy-conversation-chat-card__history"
-                        data-happy-desktop-ui="conversation-chat-card-history"
-                        data-scrollbar-always=""
+                    <span className="happy-conversation-chat-card__spacer" />
+                ) : props.working ? (
+                    <span
+                        className="happy-conversation-chat-card__activity"
+                        data-happy-desktop-ui="conversation-chat-card-activity"
                     >
-                        {props.history}
-                    </div>
-                ) : null}
-                <div
-                    className="happy-conversation-chat-card__dock"
-                    data-happy-desktop-ui="conversation-chat-card-dock"
+                        Working…
+                    </span>
+                ) : props.reply ? (
+                    <span
+                        className="happy-conversation-chat-card__reply"
+                        data-happy-desktop-ui="conversation-chat-card-reply"
+                    >
+                        {props.reply}
+                    </span>
+                ) : (
+                    <span className="happy-conversation-chat-card__spacer" />
+                )}
+                <Tooltip
+                    className="happy-conversation-chat-card__tip"
+                    label={open ? "Hide history" : "Show history"}
+                    placement="top"
                 >
-                    {/* The input is the card's own lower part; folded, it is all
+                    <button
+                        aria-expanded={open}
+                        aria-label={open ? "Hide chat history" : "Show chat history"}
+                        className="happy-conversation-chat-card__control"
+                        data-happy-desktop-ui="conversation-chat-card-fold"
+                        onClick={() => setOpen(!open)}
+                        type="button"
+                    >
+                        <Icon name={open ? "chevron-down" : "chevron-up"} size={16} />
+                    </button>
+                </Tooltip>
+            </header>
+            {open ? (
+                <div
+                    className="happy-conversation-chat-card__history"
+                    data-happy-desktop-ui="conversation-chat-card-history"
+                    data-scrollbar-always=""
+                >
+                    {props.history}
+                </div>
+            ) : null}
+            <div
+                className="happy-conversation-chat-card__dock"
+                data-happy-desktop-ui="conversation-chat-card-dock"
+            >
+                {/* The input is the card's own lower part; folded, it is all
                     there is under the header, so it is drawn as one row. A
                     send opens the history, so the message and its answer show. */}
-                    <ComposerAttachmentContext
-                        value={{ compact: !open, onSent: () => setOpen(true) }}
-                    >
-                        {props.dock}
-                    </ComposerAttachmentContext>
-                </div>
-                {(open ? RESIZE_EDGES_OPEN : RESIZE_EDGES_FOLDED).map((edge) => (
-                    <span
-                        aria-hidden="true"
-                        className="happy-conversation-chat-card__resize"
-                        data-edge={edge}
-                        data-happy-desktop-ui="conversation-chat-card-resize"
-                        key={edge}
-                        onLostPointerCapture={gestureEnd}
-                        onPointerCancel={gestureEnd}
-                        onPointerDown={(event) => gestureStart(event, edge)}
-                        onPointerMove={gestureMove}
-                        onPointerUp={gestureEnd}
-                    />
-                ))}
+                <ComposerAttachmentContext value={{ compact: !open, onSent: () => setOpen(true) }}>
+                    {props.dock}
+                </ComposerAttachmentContext>
             </div>
-        </>
+            {(open ? RESIZE_EDGES_OPEN : RESIZE_EDGES_FOLDED).map((edge) => (
+                <span
+                    aria-hidden="true"
+                    className="happy-conversation-chat-card__resize"
+                    data-edge={edge}
+                    data-happy-desktop-ui="conversation-chat-card-resize"
+                    key={edge}
+                    onLostPointerCapture={gestureEnd}
+                    onPointerCancel={gestureEnd}
+                    onPointerDown={(event) => gestureStart(event, edge)}
+                    onPointerMove={gestureMove}
+                    onPointerUp={gestureEnd}
+                />
+            ))}
+        </div>
     );
 }

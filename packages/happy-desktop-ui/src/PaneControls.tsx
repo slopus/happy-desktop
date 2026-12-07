@@ -32,8 +32,6 @@ export type PaneControlsProps = {
     onControl: (id: string) => void;
     /** Reports the row chosen from a control that is a menu. */
     onMenuSelect?: (controlId: string, itemId: string) => void;
-    /** Which way a control's tooltip opens. Below, for controls at a pane's top edge. */
-    tooltipPlacement?: "top" | "bottom";
 };
 
 /**
@@ -56,7 +54,6 @@ export function PaneControls(props: PaneControlsProps) {
         "onControl",
         "onMenuSelect",
         "style",
-        "tooltipPlacement",
     ]);
     return (
         <div
@@ -78,7 +75,7 @@ export function PaneControls(props: PaneControlsProps) {
                         label={control.label}
                         onSelect={(itemId) => local.onMenuSelect?.(control.id, itemId)}
                         overlay
-                        placement={local.tooltipPlacement === "top" ? "above" : "below"}
+                        placement="below"
                         size="small"
                         variant="ghost"
                     />
@@ -86,7 +83,7 @@ export function PaneControls(props: PaneControlsProps) {
                     <Tooltip
                         key={control.id}
                         label={control.label}
-                        placement={local.tooltipPlacement ?? "bottom"}
+                        placement="bottom"
                         shortcut={control.shortcut}
                     >
                         <Button
