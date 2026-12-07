@@ -21,7 +21,7 @@ import {
 import { ConversationView } from "../../src/ConversationView";
 import { ConversationDock } from "../../src/ConversationDock";
 import { ConversationChatCard } from "../../src/ConversationChatCard";
-import { LinkContextMenu } from "../../src/LinkContextMenu";
+import { Menu } from "../../src/Menu";
 import type { PaneHeaderChrome } from "../../src/PaneControls";
 import { PeekSheet } from "../../src/PeekSheet";
 import {
@@ -128,7 +128,13 @@ function worldCreate(kind: Kind): World {
         index: 0,
         left: new Map(),
         peeks: 0,
-        panes: { main: [CHAT], mainActive: CHAT.id, side: [], floating: false },
+        panes: {
+            // A project's chat is the same chat tab, under its own name.
+            main: [kind === "task" ? CHAT : { ...CHAT, label: PROJECT_PAGE }],
+            mainActive: CHAT.id,
+            side: [],
+            floating: false,
+        },
     };
 }
 
@@ -413,7 +419,15 @@ function PeekWindow(props: {
         );
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}>
-            <div style={{ display: "flex", flex: `0 0 ${String(WINDOW.height)}px` }}>
+            <div
+                style={{
+                    display: "flex",
+                    flex: `0 0 ${String(WINDOW.height)}px`,
+                    minHeight: 0,
+                    overflow: "hidden",
+                    position: "relative",
+                }}
+            >
                 <Window
                     {...(project ? { activeItemId: "ses-token", sections: PROJECT_SECTIONS } : {})}
                     history={{
@@ -458,17 +472,26 @@ function PeekWindow(props: {
                                 : {})}
                         />
                     </PeekLinksContext>
-                    {props.menuAt ? (
-                        <LinkContextMenu
-                            href={`happy://artifacts/${PLAN_ID}`}
-                            items={peekMenuItems(true)}
-                            onClose={noop}
-                            onSelect={noop}
-                            x={props.menuAt.x}
-                            y={props.menuAt.y}
-                        />
-                    ) : null}
                 </Window>
+                {props.menuAt ? (
+                    // The menu a right-click opens, as its static card where the
+                    // pointer asked for it: the rows usePeekLink offers, then the
+                    // Copy link LinkContextMenu adds to every link's menu.
+                    <Menu
+                        items={[
+                            ...peekMenuItems(true),
+                            { kind: "separator" },
+                            { kind: "item", id: "copy-link", label: "Copy link", icon: "copy" },
+                        ]}
+                        style={{
+                            left: `${String(props.menuAt.x)}px`,
+                            position: "absolute",
+                            top: `${String(props.menuAt.y)}px`,
+                            zIndex: 10,
+                        }}
+                        width={240}
+                    />
+                ) : null}
             </div>
             <StackBand world={world} />
         </div>
@@ -590,7 +613,7 @@ const SCREENS: readonly Screen[] = [
         id: "t09-menu",
         label: "T9 · Right-click",
         detail: "A right-click on anything the transcript opens: Peek, Open in split (⌘-click), Open as main (⌘O), and Copy link.",
-        content: still("task", [], { x: 760, y: 330 }),
+        content: still("task", [], { x: 620, y: 572 }),
     },
     {
         id: "t10-split",

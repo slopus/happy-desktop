@@ -439,12 +439,20 @@
     padding-right: var(--happy-tabbed-pane-end-lane);
 }
 
-/* The peek over main: a layer over the whole pane, above the floated chat,
-   that takes no part in the pane's layout. */
+/* The peek over main: a layer over the whole pane, above the floated chat
+   and the side pane's controls in main's corner, that takes no part in the
+   pane's layout. */
 .happy-task-layout__peek {
     position: absolute;
-    z-index: 4;
+    z-index: 8;
     inset: 0;
+}
+
+/* The side pane's controls stand in main's corner, where the peek's own
+   buttons stand while it is up: they give way, without moving, until it
+   closes. */
+.happy-task-layout[data-peek] > .happy-task-layout__toggle {
+    visibility: hidden;
 }
 
 .happy-task-layout__peek:focus {

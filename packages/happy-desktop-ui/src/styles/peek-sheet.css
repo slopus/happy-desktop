@@ -69,3 +69,20 @@
     border-radius: 50%;
     box-shadow: 0 4px 12px var(--shadow-subtle);
 }
+
+/* The peek owns its whole box as a hit surface (app-shell.css, drag regions,
+   rule 2), and nothing in it holds the window. It lies on main's band, which
+   comes earlier in the tree and would take its buttons and the top of the
+   dim as a window drag; and a header inside the peeked view would declare a
+   band of its own. The side pane's controls in main's corner come later in
+   the tree and lie under the dim while the peek is up, so their box gives
+   up the band too. A sheet is a passing layer: a press that misses a button
+   lands on it, and on the dim it closes the peek, never moves the window. */
+.happy-desktop-app-shell[data-window-controls] .happy-peek-sheet,
+.happy-desktop-app-shell[data-window-controls] .happy-peek-sheet *,
+.happy-desktop-app-shell[data-window-controls]
+    .happy-task-layout[data-peek]
+    > .happy-task-layout__toggle[data-shut] {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
