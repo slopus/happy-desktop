@@ -1,0 +1,47 @@
+/* Variable rows a .env file can be dropped on, with the import controls after them. */
+
+.happy-dot-env-drop {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-dot-env-drop__actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.happy-dot-env-drop__input {
+    display: none;
+}
+
+.happy-dot-env-drop__hint {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-dot-env-drop__error {
+    color: var(--status-error);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+/* Over the rows while a file is dragged in; it takes no pointer, so the drop lands on the zone. */
+.happy-dot-env-drop__veil {
+    position: absolute;
+    inset: -8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed var(--text-link);
+    border-radius: var(--happy-radius-sm);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    pointer-events: none;
+}

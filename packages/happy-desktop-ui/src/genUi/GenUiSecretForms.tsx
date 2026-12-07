@@ -16,6 +16,7 @@ import {
 import type { HappyAgentClusterSecretRow } from "../pages/settings/HappyAgentClusterSecretSettings";
 import {
     HappyAgentSecretCreateDialog,
+    happyAgentSecretDraftImport,
     happyAgentSecretCreateDraftValid,
     happyAgentSecretNameError,
     type HappyAgentSecretCreateDraft,
@@ -291,7 +292,8 @@ function SecretForm(props: {
                     ],
                 })
             }
-            onVariableNameChange={(id, value) => variableChange(id, { name: value })}
+            onVariablesImport={(variables) => change(happyAgentSecretDraftImport(draft, variables))}
+onVariableNameChange={(id, value) => variableChange(id, { name: value })}
             onVariableRemove={(id) => {
                 const gone = draft.variables.find((variable) => variable.id === id);
                 if (gone?.stored) setRemoved(new Set([...removed, gone.name]));
