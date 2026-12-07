@@ -7,6 +7,10 @@ export type HappyAgentAgentTitle =
           /** Its title, or empty while it has none. */
           readonly title: string;
           readonly archived: boolean;
+          /** The workspace it is opened through. */
+          readonly workspaceId: string;
+          /** Epoch milliseconds of its last change. */
+          readonly updatedAt: number;
       }
     /** No agent has this id on this Happy Agent, or this reader cannot see it. */
     | { readonly type: "missing" };
@@ -15,9 +19,10 @@ export type HappyAgentAgentTitle =
 export type HappyAgentAgentTitlesSnapshot = ReadonlyMap<string, HappyAgentAgentTitle>;
 
 /**
- * The titles of agents a message names that the session list does not hold:
- * an archived subtask, or any other agent the reader's list leaves out. The
- * list names everything it holds itself; this reads the rest by id, once each.
+ * The agents a message names that the session list does not hold: an archived
+ * subtask, or any other agent the reader's list leaves out. The list names
+ * everything it holds itself; this reads the rest by id, once each, so a link
+ * to one is named by its title and opens its conversation to read.
  *
  * `request` only records what is wanted and starts reads; it never publishes
  * in its own call, so a surface may ask while it renders. A read that fails
@@ -30,6 +35,16 @@ export interface HappyAgentAgentTitlesStore {
     /** Owner input: the agents the visible messages name. */
     request(agentIds: readonly string[]): void;
     [Symbol.dispose](): void;
+}
+
+/** The agent read by id that is opened through this workspace, if any. */
+export function happyAgentAgentTitleOfWorkspace(
+    titles: HappyAgentAgentTitlesSnapshot,
+    workspaceId: string,
+): (HappyAgentAgentTitle & { readonly type: "ready"; readonly id: string }) | undefined {
+    for (const [id, agent] of titles)
+        if (agent.type === "ready" && agent.workspaceId === workspaceId) return { ...agent, id };
+    return undefined;
 }
 
 function notFound(error: unknown): boolean {
@@ -64,6 +79,8 @@ export function happyAgentAgentTitlesStoreCreate(deps: {
                     type: "ready",
                     title: agent.title?.trim() ?? "",
                     archived: agent.archivedAt !== null,
+                    workspaceId: agent.workspaceId,
+                    updatedAt: agent.updatedAt,
                 }),
             (error: unknown) => {
                 if (notFound(error)) agentSet(agentId, { type: "missing" });

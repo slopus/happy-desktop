@@ -1530,7 +1530,19 @@ export function happyAgentRouterHappyLinkOpen(
                       ? entities.workspaces
                       : entities.projects
             ).get(reference.id);
-            if (entity === undefined) return;
+            if (entity === undefined) {
+                // An agent no listing holds, read by id, opens its conversation to read.
+                const read =
+                    reference.kind === "agent"
+                        ? session.workspace.agentTitles().get().get(reference.id)
+                        : undefined;
+                if (read?.type === "ready")
+                    happyAgentRouterConversationOpen(router, happyAgentId, {
+                        groupId: read.workspaceId as HappyAgentGroupId,
+                        sessionId: reference.id as HappyAgentSessionId,
+                    });
+                return;
+            }
             // A bot the reader hid is put back in the sidebar when it is opened.
             const bot = workspace.list.bots.find(
                 (entry) => entry.conversation.id === entity.agentId,

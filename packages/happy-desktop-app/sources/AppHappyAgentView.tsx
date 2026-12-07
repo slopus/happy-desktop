@@ -40,6 +40,7 @@ import {
     conversationFileChanges,
     conversationFileDiff,
     gptLiveStoreNoop,
+    happyAgentAgentTitleOfWorkspace,
     happyAgentBotSubtasks,
     happyAgentSubtaskTree,
     happyExternalLinkFormat,
@@ -100,6 +101,7 @@ import type {
     HappyAgentCheckoutsSnapshot,
     HappyAgentCheckoutsStore,
     HappyAgentArtifactTitlesSnapshot,
+    HappyAgentAgentTitlesSnapshot,
     HappyAgentArtifactTitlesStore,
     HappyAgentArtifactViewerStore,
     ConversationEntry,
@@ -2498,6 +2500,7 @@ function openGroupFind(
     archivedTasks: readonly HappyAgentTask[],
     groupId: string | undefined,
     conversationId?: string,
+    agentsRead?: HappyAgentAgentTitlesSnapshot,
 ): OpenGroup | undefined {
     if (groupId === undefined) return undefined;
     const tasks = happyAgentBotSubtasks([...bots, ...rootTasks]).filter(
@@ -2599,6 +2602,27 @@ function openGroupFind(
             conversations: [archived.conversation],
             changes: [],
             path: archived.displayPath,
+        };
+    // An agent no listing holds, such as an archived subtask a message linked
+    // to, read by id: its one conversation opens to read.
+    const read = agentsRead && happyAgentAgentTitleOfWorkspace(agentsRead, groupId);
+    if (read && (conversationId === undefined || conversationId === read.id))
+        return {
+            id: groupId as HappyAgentGroupId,
+            singleConversationId: read.id,
+            name: read.title || "Untitled agent",
+            home: false,
+            conversations: [
+                {
+                    id: read.id,
+                    title: read.title,
+                    activity: "idle",
+                    updatedAt: read.updatedAt,
+                    participants: [],
+                },
+            ],
+            changes: [],
+            path: "",
         };
     return undefined;
 }
@@ -8107,6 +8131,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // reasons are kept apart all the way down to the controls: a composer reads
     // this one, while file and terminal actions read the write refusal above it.
     const openGroupChatRefusal = access.conversationRefusal;
+    // The agents the list does not hold that were read by id, such as an
+    // archived subtask a message links to: a reference names one, and opening
+    // it shows its conversation.
+    const agentTitlesStore = props.workspace.agentTitles();
+    const agentTitles = useSyncExternalStore(
+        agentTitlesStore.subscribe,
+        agentTitlesStore.get,
+        agentTitlesStore.get,
+    );
     const openGroup = openGroupFind(
         rows,
         workspace.list.bots,
@@ -8114,6 +8147,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         workspace.list.tasksArchived,
         props.groupId,
         props.chatId,
+        agentTitles,
     );
     // The open chat and every subtask under it: the checkouts any of them
     // works in are this task's, and Changes lists each of them.
@@ -8269,9 +8303,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         peopleStore?.get ?? peopleNoop,
         peopleStore?.get ?? peopleNoop,
     );
-    // The agents a document names that the list does not hold, read the same way.
-    const agentTitlesStore = props.workspace.agentTitles();
-    useSyncExternalStore(agentTitlesStore.subscribe, agentTitlesStore.get, agentTitlesStore.get);
     const activeMainTool = mainTools.find((tab) => tab.id === workspace.activeMainViewId);
     const displayedMainTool = mainTools.find((tab) => tab.id === workspace.displayedMainViewId);
     // Whether the main pane draws the conversation, which is also when the

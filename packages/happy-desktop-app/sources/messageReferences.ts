@@ -250,11 +250,16 @@ function artifactView(
 }
 
 /** What an agent reads as until the host has said what it is called. */
-const AGENT_READING = "an agent";
+const AGENT_READING: MessageReferenceView = {
+    type: "link",
+    label: "agent",
+    busy: false,
+    reading: true,
+};
 
 /**
- * An agent the list does not hold, read from the host by id: named by its
- * title, but not offered, since the window has nowhere to open it.
+ * An agent the list does not hold, such as an archived subtask, read from the
+ * host by id: a link under its title that opens its conversation to read.
  */
 function agentFetchedView(
     reference: HappyReference,
@@ -266,10 +271,10 @@ function agentFetchedView(
         // Recording what is wanted publishes nothing in this call; the read
         // answers later through the subscription.
         store.request([reference.id]);
-        return { type: "text", label: AGENT_READING };
+        return AGENT_READING;
     }
     if (agent.type === "missing") return inert(reference);
-    return { type: "text", label: agent.title || "Untitled agent" };
+    return { type: "link", label: agent.title || "Untitled agent", busy: false };
 }
 
 function entityOf(
@@ -360,7 +365,7 @@ export function messageReferencesCreate(input: {
                 const subagent = input.subagents?.find((one) => one.id === reference.id);
                 const name = subagent?.description.trim();
                 if (name) return { type: "text", label: name };
-                if (input.agentTitles !== undefined)
+                if (input.agentTitles !== undefined && input.onGroupOpen !== undefined)
                     return agentFetchedView(reference, agentTitles, input.agentTitles);
             }
             if (entity === undefined || input.onGroupOpen === undefined) return inert(reference);
@@ -381,7 +386,13 @@ export function messageReferencesCreate(input: {
                 return;
             }
             const entity = entityOf(reference, input.entities);
-            if (entity !== undefined) input.onGroupOpen?.(entity.groupId, entity.agentId);
+            if (entity !== undefined) {
+                input.onGroupOpen?.(entity.groupId, entity.agentId);
+                return;
+            }
+            const read = reference.kind === "agent" ? agentTitles?.get(reference.id) : undefined;
+            if (read?.type === "ready")
+                input.onGroupOpen?.(read.workspaceId as HappyAgentGroupId, reference.id);
         },
     };
 }

@@ -1357,6 +1357,7 @@ export function happyAgentWorkspaceClientCreate(
                     connectMutationSubscribe: deps.connectMutationSubscribe,
                     output: deps.sessionListOutput,
                     surfaceChatGroups: surfaceChatGroups.groups,
+                    agentsRead: () => agentTitles?.get(),
                 });
             }
             return sessionListStore;

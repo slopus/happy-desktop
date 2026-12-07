@@ -29,6 +29,11 @@ import {
     type HappyAgentProjectGroup,
 } from "./happyAgentProjectGroupProject.js";
 import {
+    happyAgentAgentTitleOfWorkspace,
+    type HappyAgentAgentTitlesSnapshot,
+} from "./happyAgentAgentTitlesStore.js";
+import {
+    HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL,
     HAPPY_AGENT_GROUP_UNLISTED_REFUSAL,
     HAPPY_AGENT_TASK_ARCHIVED_REFUSAL,
     HAPPY_AGENT_SURFACE_CHAT_OTHER_REFUSAL,
@@ -742,6 +747,12 @@ export interface HappyAgentSessionListDeps {
      * and for that agent alone.
      */
     readonly surfaceChatGroups?: HappyAgentSurfaceChatGroups;
+    /**
+     * The agents read by id that no listing holds, such as an archived subtask
+     * a message links to. Each one's workspace is readable, and takes nothing
+     * new once the agent is archived.
+     */
+    readonly agentsRead?: () => HappyAgentAgentTitlesSnapshot | undefined;
 }
 
 export interface HappyAgentSessionCatalogSnapshot {
@@ -2828,6 +2839,12 @@ export function happyAgentSessionListStoreCreate(
             // and is there for that chat alone.
             const surfaceChat = surfaceChatRefusal(groupId, sessionId);
             if (surfaceChat !== null) return surfaceChat;
+            const agentsRead = deps.agentsRead?.();
+            if (
+                agentsRead !== undefined &&
+                happyAgentAgentTitleOfWorkspace(agentsRead, groupId)?.archived === true
+            )
+                return HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL;
             return catalogListed
                 ? HAPPY_AGENT_GROUP_UNLISTED_REFUSAL
                 : HAPPY_AGENT_GROUP_UNREAD_REFUSAL;

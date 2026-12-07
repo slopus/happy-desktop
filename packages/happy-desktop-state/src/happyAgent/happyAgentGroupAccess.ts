@@ -61,6 +61,9 @@ export const HAPPY_AGENT_GROUP_UNLISTED_REFUSAL = "That project or workspace is 
 /** Why an archived task takes nothing new; its conversation stays readable. */
 export const HAPPY_AGENT_TASK_ARCHIVED_REFUSAL =
     "This task is archived. Its conversation stays here to read.";
+/** Why an archived agent read by id takes nothing new; its conversation stays readable. */
+export const HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL =
+    "This agent is archived. Its conversation stays here to read.";
 /** Why a Surface chat's workspace refuses anything but that chat's own conversation. */
 export const HAPPY_AGENT_SURFACE_CHAT_OTHER_REFUSAL =
     "A shared chat’s folder holds only that chat’s conversation.";
