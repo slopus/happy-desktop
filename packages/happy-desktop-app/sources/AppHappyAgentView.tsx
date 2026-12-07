@@ -8829,18 +8829,26 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     };
     // While this workspace is on screen it answers whether a place the
     // window's Back or Forward would land on is still here: a side pane that
-    // was folded, or a peek of something deleted since, is stepped over.
-    useDisposableLease(openGroup?.id, () =>
-        placeStore.placeProbe((inner) => {
+    // was folded, or a peek of something deleted since, is stepped over, and
+    // a peek of an artifact deleted while it is behind or ahead goes then.
+    useDisposableLease(openGroup?.id, () => {
+        const probe = placeStore.placeProbe((inner) => {
             if (inner.kind === "side") return sideShownNow();
             if (inner.target.kind !== "artifact") return true;
-            const held = props.artifacts?.titles().get().get(inner.target.artifactId);
+            const held = artifactTitlesStore.get().get(inner.target.artifactId);
             return !(
                 held?.type === "missing" ||
                 (held?.type === "ready" && held.status === "deleted")
             );
-        }),
-    );
+        });
+        const titlesUnsubscribe = artifactTitlesStore.subscribe(() => placeStore.placesCheck());
+        return {
+            [Symbol.dispose]() {
+                titlesUnsubscribe();
+                probe[Symbol.dispose]();
+            },
+        };
+    });
     /** Moves a shared tab to `to`, at `index` among that pane's shared tabs; a move is a choice. */
     const taskTabMove = (
         tabId: HappyAgentTaskLayoutTabId,
@@ -10873,8 +10881,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     ?.conversation.title ??
                 "Chat"
             );
-        const held = artifactTitles.get(target.artifactId);
-        return held?.type === "ready" ? held.title.trim() || "Untitled artifact" : "Artifact";
+        // Asked for by name, so a peeked artifact deleted later is known to be.
+        return artifactTabLabelOf(artifactTitles, artifactTitlesStore, target.artifactId);
     };
     /** Puts the thing in a side pane tab, with the side pane's own rules. */
     const peekSplit = (target: HappyAgentPeekTarget) => {

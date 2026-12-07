@@ -82,7 +82,8 @@ export type HappyAgentWorkspacePlaceOutput =
       }
     | { readonly type: "peekClosed" }
     | { readonly type: "peekKept"; readonly where: HappyAgentPeekKeep }
-    | { readonly type: "sideGone" };
+    | { readonly type: "sideGone" }
+    | { readonly type: "placesChecked" };
 
 /**
  * One window's place inside the workspace it shows: which pane has focus, and
@@ -106,6 +107,12 @@ export interface HappyAgentWorkspacePlaceStore {
     peekKeep(where: HappyAgentPeekKeep): void;
     /** The side pane was folded or emptied: focus there goes back to main. */
     sideGone(): void;
+    /**
+     * Something a place shows may have gone since, such as a deleted
+     * artifact: the window's stack takes out the places that did, so Back and
+     * Forward are offered only where they land somewhere.
+     */
+    placesCheck(): void;
     /**
      * Tells the store how to ask whether an inner place still exists, for as
      * long as the workspace that answers is on screen.
@@ -184,6 +191,9 @@ export function happyAgentWorkspacePlaceStoreOwnedCreate(
         sideGone() {
             if (snapshot.focus === "side") set({ ...snapshot, focus: "main" });
             listener({ type: "sideGone" });
+        },
+        placesCheck() {
+            listener({ type: "placesChecked" });
         },
         placeProbe(next) {
             probe = next;

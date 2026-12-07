@@ -471,6 +471,23 @@ export function happyAgentHistoryCreate(
     /** What the place store reads off the entry the cursor stands on. */
     const placeOf = () => happyAgentPlaceSnapshotOf(placeStack());
 
+    /**
+     * Takes out the places of the page on screen that went, other than the
+     * one the cursor stands on, so an arrow is offered only where a press
+     * lands somewhere. Answers whether any went.
+     */
+    const goneDrop = (): boolean => {
+        const page = pageRange();
+        const steps: HappyAgentPlaceStep[] = [];
+        for (let at = page.to - 1; at > page.from; at--) {
+            const inner = inners[at];
+            if (at !== index && inner !== undefined && !place.placeExists(inner))
+                steps.push({ kind: "drop", from: at, to: at + 1 });
+        }
+        stepsApply(steps);
+        return steps.length > 0;
+    };
+
     const placeOutput = (output: HappyAgentWorkspacePlaceOutput): void => {
         const stack = placeStack();
         let steps: readonly HappyAgentPlaceStep[];
@@ -495,10 +512,13 @@ export function happyAgentHistoryCreate(
             case "sideGone":
                 steps = happyAgentPlaceSideGoneSteps(stack);
                 break;
+            case "placesChecked":
+                steps = [];
+                break;
         }
-        if (steps.length === 0) return;
         const before = index;
         const pushed = stepsApply(steps);
+        if (!goneDrop() && steps.length === 0) return;
         settle();
         history.notify(pushed ? { type: "PUSH" } : { index: index - before, type: "GO" });
     };
@@ -511,6 +531,7 @@ export function happyAgentHistoryCreate(
                 peeksLeftAt.get(peekId),
             ),
         );
+        goneDrop();
         settle();
     };
 
