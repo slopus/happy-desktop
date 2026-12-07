@@ -1564,6 +1564,15 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 className="happy-composer-model-control__popup happy-composer-model-control__accounts"
                 data-happy-desktop-ui="composer-model-control-accounts"
                 data-popup=""
+                data-route-speeds={
+                    service.accounts.some(
+                        (account) =>
+                            (composerModelAccountModel(account, selection?.model)?.speeds?.length ??
+                                0) > 0,
+                    )
+                        ? ""
+                        : undefined
+                }
                 key={service.id}
                 ref={placeAccounts}
                 role="menu"

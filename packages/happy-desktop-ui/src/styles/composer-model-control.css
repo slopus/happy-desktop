@@ -211,6 +211,12 @@
     padding: 4px 10px;
 }
 
+/* An account panel that names each route's speeds takes room for them, so a
+ * harness's name stays whole beside "Standard · Fast" instead of giving way. */
+.happy-composer-model-control__accounts[data-route-speeds] {
+    max-width: 320px;
+}
+
 /* The speeds an account's route offers, after its name and before its gauge. */
 .happy-composer-model-control__account-speeds {
     flex: 0 0 auto;
