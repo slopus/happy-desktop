@@ -163,8 +163,6 @@ describe("reading the policies", () => {
                 {
                     teams: ["infra"],
                     users: [],
-                    exceptTeams: [],
-                    exceptUsers: [],
                     actors: "any",
                     actions: ["view", "use"],
                     branches: [],
@@ -173,6 +171,7 @@ describe("reading the policies", () => {
                     tools: [],
                     toolClasses: [],
                     paths: [],
+                    not: [],
                     message: null,
                 },
             ],
@@ -272,8 +271,6 @@ describe("writing a policy", () => {
                     {
                         teams: [],
                         users: [],
-                        exceptTeams: [],
-                        exceptUsers: [],
                         actors: "agents",
                         actions: ["force_push"],
                         branches: ["main"],
@@ -282,6 +279,7 @@ describe("writing a policy", () => {
                         tools: [],
                         toolClasses: [],
                         paths: [],
+                        not: [],
                         message: "Ask a person.",
                     },
                 ],

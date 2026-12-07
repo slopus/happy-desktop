@@ -46,19 +46,15 @@ export type HappyAgentPolicyTargets =
 export type HappyAgentPolicyActors = "any" | "people" | "agents" | "chief_of_staff";
 
 /**
- * One rule of a `rules` policy. Every list is a set of patterns where `*`
- * matches any run of characters; an absent list is "no condition on this".
+ * One clause of a rule's `not`: whom and what the rule is not for. It matches a
+ * request when every list it fills does, so `{ teams: ["owners"] }` is "not for
+ * owners" and `{ toolClasses: ["destructive"] }` "not for destructive tools".
+ * A condition matches only a request that has that detail.
  */
-export interface HappyAgentPolicyRule {
+export interface HappyAgentPolicyClause {
     readonly teams: readonly string[];
     readonly users: readonly string[];
-    /** Teams the rule is not for, even when `teams` names them. */
-    readonly exceptTeams: readonly string[];
-    /** People the rule is not for, by user ID. */
-    readonly exceptUsers: readonly string[];
     readonly actors: HappyAgentPolicyActors;
-    /** Actions of the policy's kind, as its schema names them; `*` is all of them. */
-    readonly actions: readonly string[];
     readonly branches: readonly string[];
     readonly repos: readonly string[];
     readonly plugins: readonly string[];
@@ -66,6 +62,17 @@ export interface HappyAgentPolicyRule {
     /** Tool classes a plugin declares: `read`, `safe`, `destructive`. */
     readonly toolClasses: readonly string[];
     readonly paths: readonly string[];
+}
+
+/**
+ * One rule of a `rules` policy. Every list is a set of patterns where `*`
+ * matches any run of characters; an absent list is "no condition on this".
+ */
+export interface HappyAgentPolicyRule extends HappyAgentPolicyClause {
+    /** Actions of the policy's kind, as its schema names them; `*` is all of them. */
+    readonly actions: readonly string[];
+    /** What the rule is not for: it covers nothing one of these matches. */
+    readonly not: readonly HappyAgentPolicyClause[];
     /** Shown to whoever the rule refuses; only a `deny` policy carries one. */
     readonly message: string | null;
 }
@@ -167,23 +174,60 @@ function actorsOf(value: unknown): HappyAgentPolicyActors {
     return value === "people" || value === "agents" || value === "chief_of_staff" ? value : "any";
 }
 
+function clauseRead(clause: Record<string, unknown>): HappyAgentPolicyClause {
+    return {
+        teams: textsOf(clause.teams),
+        users: textsOf(clause.users),
+        actors: actorsOf(clause.actors),
+        branches: textsOf(clause.branches),
+        repos: textsOf(clause.repos),
+        plugins: textsOf(clause.plugins),
+        tools: textsOf(clause.tools),
+        toolClasses: textsOf(clause.toolClasses),
+        paths: textsOf(clause.paths),
+    };
+}
+
 function ruleRead(value: unknown): HappyAgentPolicyRule | undefined {
     const rule = recordOf(value);
     if (!rule) return undefined;
+    const not = Array.isArray(rule.not) ? rule.not : [];
     return {
-        teams: textsOf(rule.teams),
-        users: textsOf(rule.users),
-        exceptTeams: textsOf(rule.exceptTeams),
-        exceptUsers: textsOf(rule.exceptUsers),
-        actors: actorsOf(rule.actors),
+        ...clauseRead(rule),
         actions: textsOf(rule.actions),
-        branches: textsOf(rule.branches),
-        repos: textsOf(rule.repos),
-        plugins: textsOf(rule.plugins),
-        tools: textsOf(rule.tools),
-        toolClasses: textsOf(rule.toolClasses),
-        paths: textsOf(rule.paths),
+        not: not.flatMap((entry: unknown) => {
+            const clause = recordOf(entry);
+            return clause ? [clauseRead(clause)] : [];
+        }),
         message: textOrNull(rule.message),
+    };
+}
+
+function clauseJson(clause: HappyAgentPolicyClause): Record<string, unknown> {
+    return {
+        ...(clause.teams.length > 0 ? { teams: clause.teams } : {}),
+        ...(clause.users.length > 0 ? { users: clause.users } : {}),
+        ...(clause.actors === "any" ? {} : { actors: clause.actors }),
+        ...(clause.branches.length > 0 ? { branches: clause.branches } : {}),
+        ...(clause.repos.length > 0 ? { repos: clause.repos } : {}),
+        ...(clause.plugins.length > 0 ? { plugins: clause.plugins } : {}),
+        ...(clause.tools.length > 0 ? { tools: clause.tools } : {}),
+        ...(clause.toolClasses.length > 0 ? { toolClasses: clause.toolClasses } : {}),
+        ...(clause.paths.length > 0 ? { paths: clause.paths } : {}),
+    };
+}
+
+/** One rule as the cluster takes it: empty lists and defaults left out. */
+export function happyAgentPolicyRuleJson(rule: HappyAgentPolicyRule): Record<string, unknown> {
+    const { teams, users, actors, ...conditions } = clauseJson(rule);
+    return {
+        ...(teams === undefined ? {} : { teams }),
+        ...(users === undefined ? {} : { users }),
+        ...(actors === undefined ? {} : { actors }),
+        ...(rule.actions.length > 0 ? { actions: rule.actions } : {}),
+        ...conditions,
+        ...(rule.not.length > 0 ? { not: rule.not.map(clauseJson) } : {}),
+        ...(rule.message === null ? {} : { message: rule.message }),
     };
 }
 

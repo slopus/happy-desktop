@@ -3,6 +3,7 @@ import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import {
     happyAgentPolicyRead,
+    happyAgentPolicyRuleJson,
     HAPPY_AGENT_POLICY_KINDS,
     type HappyAgentPolicy,
     type HappyAgentPolicyBody,
@@ -164,20 +165,7 @@ function bodySend(body: HappyAgentPolicyBody): Record<string, unknown> {
     return body.format === "code"
         ? { code: body.code }
         : {
-              rules: {
-                  rules: body.rules.map((rule) => ({
-                      ...(rule.teams.length > 0 ? { teams: rule.teams } : {}),
-                      ...(rule.users.length > 0 ? { users: rule.users } : {}),
-                      ...(rule.actors === "any" ? {} : { actors: rule.actors }),
-                      ...(rule.actions.length > 0 ? { actions: rule.actions } : {}),
-                      ...(rule.branches.length > 0 ? { branches: rule.branches } : {}),
-                      ...(rule.repos.length > 0 ? { repos: rule.repos } : {}),
-                      ...(rule.plugins.length > 0 ? { plugins: rule.plugins } : {}),
-                      ...(rule.tools.length > 0 ? { tools: rule.tools } : {}),
-                      ...(rule.paths.length > 0 ? { paths: rule.paths } : {}),
-                      ...(rule.message === null ? {} : { message: rule.message }),
-                  })),
-              },
+              rules: { rules: body.rules.map(happyAgentPolicyRuleJson) },
           };
 }
 
