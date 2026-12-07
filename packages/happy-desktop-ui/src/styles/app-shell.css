@@ -473,7 +473,14 @@
    controls stay standing over it, and the veil used to take them back. Only
    the veil's band, the strip's height, holds the window: its fade reaches
    32px further down, over the top of whatever lies there, and a side pane
-   taking over the workspace put its header's Copy link and Delete under it. */
+   taking over the workspace put its header's Copy link and Delete under it.
+
+   The side pane's band is found by what it is, not by its depth: the app
+   wraps the pane's own tabbed pane in a drop zone that the blueprint does
+   not, and a rule counting wrappers matched one and left the other with no
+   band at all. Its own tabbed pane is the one not inside another's body;
+   its band is that pane's strip, the grab or veil standing in for a hidden
+   strip, or the one header row of a lone tab, which is in its body. */
 .happy-desktop-app-shell[data-window-controls]
     [data-app-shell-pane="workspace"]
     > .happy-tabbed-pane:not(.happy-panel-header ~ *)
@@ -485,9 +492,19 @@
     > .happy-tabbed-pane__veil-band,
 .happy-desktop-app-shell[data-window-controls]
     .happy-task-layout__pane[data-pane="side"]
-    > .happy-task-layout__pane-content
-    > .happy-tabbed-pane
-    > :is(.happy-tabbed-pane__bar, .happy-tabbed-pane__grab),
+    :is(
+        .happy-tabbed-pane > .happy-tabbed-pane__bar,
+        .happy-tabbed-pane > .happy-tabbed-pane__grab,
+        .happy-tabbed-pane > .happy-tabbed-pane__veil > .happy-tabbed-pane__veil-band
+    ):not(.happy-task-layout__pane[data-pane="side"] .happy-tabbed-pane__body *),
+.happy-desktop-app-shell[data-window-controls]
+    .happy-task-layout__pane[data-pane="side"]
+    .happy-pane-header[data-layout="lone"]:not(
+        .happy-task-layout__pane[data-pane="side"]
+            .happy-tabbed-pane__body
+            .happy-tabbed-pane__body
+            *
+    ),
 .happy-desktop-app-shell[data-window-controls] .happy-task-layout__toggle[data-shut] {
     -webkit-app-region: drag;
     app-region: drag;
@@ -559,8 +576,14 @@
 /* A tab bar heading its column is draggable between its controls, but its
    trailing action lane is one stable interactive target. Carve out the whole
    lane so native hit testing cannot reclaim the button's padded surround while
-   tabs scroll or reflow. */
-.happy-desktop-app-shell[data-window-controls] .happy-tabbed-pane__actions {
+   tabs scroll or reflow. A pane header's controls are the same: its tools,
+   and whatever of its own leads it, such as an address or a scope switch,
+   take the pointer whole; its mark and name are the band's. */
+.happy-desktop-app-shell[data-window-controls] .happy-tabbed-pane__actions,
+.happy-desktop-app-shell[data-window-controls] .happy-pane-header__tools,
+.happy-desktop-app-shell[data-window-controls]
+    .happy-pane-header__lead
+    > :not(.happy-pane-header__mark, .happy-pane-header__name) {
     -webkit-app-region: no-drag;
     app-region: no-drag;
 }
