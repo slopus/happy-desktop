@@ -3,6 +3,7 @@ import type { DelegatedAgentSummary } from "happy-desktop-state";
 import { elapsedTimeFormat } from "./elapsedTimeFormat";
 import { Icon } from "./Icon";
 import { Spinner } from "./Spinner";
+import { usePeekLink } from "./peekLinks";
 
 export type DelegatedAgentActivityProps = {
     child: DelegatedAgentSummary;
@@ -71,6 +72,13 @@ export function DelegatedAgentActivity(props: DelegatedAgentActivityProps) {
             ? (props.completedLabel ?? STATUS_LABELS.completed).toLocaleLowerCase("en-US")
             : statusLabel(child.status);
     const label = taskLabel(child);
+    // In a transcript the child's chat peeks, where the transcript's host
+    // peeks; the Activity tab's rows open it as they always did.
+    const peek = usePeekLink(
+        props.onSelect && (props.placement ?? "transcript") === "transcript"
+            ? { kind: "reference", reference: { kind: "agent", id: child.sessionId } }
+            : undefined,
+    );
     const className = ["happy-delegated-agent", props.className].filter(Boolean).join(" ");
     const accessibleFacts = [
         `model ${child.modelId}`,
@@ -142,11 +150,18 @@ export function DelegatedAgentActivity(props: DelegatedAgentActivityProps) {
                     aria-label={accessibleLabel}
                     className="happy-delegated-agent__row"
                     data-interactive=""
-                    onClick={() => props.onSelect?.(child.sessionId)}
+                    onClick={(event) => {
+                        if (peek) peek.onClick(event);
+                        else props.onSelect?.(child.sessionId);
+                    }}
+                    onContextMenu={peek?.onContextMenu}
                     type="button"
                 >
                     {rowContent}
                 </button>
+            ) : null}
+            {props.onSelect ? (
+                peek?.menu
             ) : (
                 <div
                     aria-label={accessibleLabel}

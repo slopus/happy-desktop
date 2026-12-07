@@ -8,6 +8,7 @@ import {
     type InlinePageRender,
 } from "./inlinePageFit";
 import { useMessageListDisclosureAnchor } from "./messageListDisclosureAnchor";
+import { usePeekLink, type PeekLink } from "./peekLinks";
 
 /** The height a page that failed to load reserves for the line saying so. */
 const INLINE_PAGE_FAILURE_HEIGHT = 24;
@@ -32,6 +33,12 @@ export interface InlinePageProps {
     onCollapsedChange?(collapsed: boolean): void;
     /** Opens the page beside the conversation; the title opens it too. */
     onOpenSide?(): void;
+    /**
+     * What the page is, where the transcript's host peeks at it: then a click
+     * on its title or its open control peeks, and a right click offers where
+     * else it can open. `onOpenSide` stays what opening it without one does.
+     */
+    readonly peekLink?: PeekLink;
     /**
      * Words for the open control, beside its glyph, where opening is the only
      * thing to do with the row: an app, which is never laid into the reply.
@@ -98,6 +105,7 @@ export function InlinePage(props: InlinePageProps) {
             ? () => onCollapsedChange(!geometry.collapsed)
             : undefined;
     const opener = props.onOpenSide ?? toggle;
+    const peek = usePeekLink(props.onOpenSide ? props.peekLink : undefined);
     const label = (
         <>
             <span aria-hidden="true" className="happy-inline-page__glyph">
@@ -131,8 +139,10 @@ export function InlinePage(props: InlinePageProps) {
                             data-happy-desktop-ui="inline-page-opener"
                             onClick={(event) => {
                                 disclosureAnchor?.(event.currentTarget);
-                                opener();
+                                if (peek) peek.onClick(event);
+                                else opener();
                             }}
+                            onContextMenu={peek?.onContextMenu}
                             type="button"
                         >
                             {label}
@@ -170,14 +180,17 @@ export function InlinePage(props: InlinePageProps) {
                             {...(props.openLabel === undefined ? { iconOnly: true } : {})}
                             onClick={(event) => {
                                 disclosureAnchor?.(event.currentTarget);
-                                props.onOpenSide?.();
+                                if (peek) peek.onClick(event);
+                                else props.onOpenSide?.();
                             }}
+                            onContextMenu={peek?.onContextMenu}
                             size="small"
                             variant="ghost"
                         >
                             {props.openLabel}
                         </Button>
                     ) : null}
+                    {peek?.menu}
                     {/* After the controls, so a status that changes with the
                     content under it never moves them. */}
                     {props.status && !geometry.statusLine ? (

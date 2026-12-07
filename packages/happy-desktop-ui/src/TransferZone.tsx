@@ -9,6 +9,8 @@ export type TransferZoneProps = {
     style?: CSSProperties;
     /** The region's own content, which the zone never interferes with. */
     children?: ReactNode;
+    /** The region is on screen but out of reach, as main is under a peek. */
+    inert?: boolean;
     /**
      * `region`, the default, wraps the content it is dropped into. `overlay`
      * wraps nothing: it fills the positioned box its owner gives it, for a
