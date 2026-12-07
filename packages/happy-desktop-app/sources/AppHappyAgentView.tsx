@@ -8242,6 +8242,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         peopleStore?.get ?? peopleNoop,
         peopleStore?.get ?? peopleNoop,
     );
+    // The agents a document names that the list does not hold, read the same way.
+    const agentTitlesStore = props.workspace.agentTitles();
+    useSyncExternalStore(agentTitlesStore.subscribe, agentTitlesStore.get, agentTitlesStore.get);
     const activeMainTool = mainTools.find((tab) => tab.id === workspace.activeMainViewId);
     const displayedMainTool = mainTools.find((tab) => tab.id === workspace.displayedMainViewId);
     // Whether the main pane draws the conversation, which is also when the
@@ -8773,6 +8776,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         titles: artifactTitles,
         titlesStore: artifactTitlesStore,
         ...(peopleStore ? { people: peopleStore } : {}),
+        agentTitles: agentTitlesStore,
         entities: messageReferenceEntities(workspace.list),
         onGroupOpen: (groupId, agentId) => {
             if (happyAgentOnline()) referenceGroupOpen(groupId, agentId);
@@ -11504,6 +11508,10 @@ function HappyAgentConversationSurface(props: {
         peopleStore?.get ?? peopleNoop,
         peopleStore?.get ?? peopleNoop,
     );
+    /* The agents a transcript names that the list does not hold, such as an
+       archived subtask, read by id; a title read is a new snapshot. */
+    const agentTitlesStore = workspace.agentTitles();
+    useSyncExternalStore(agentTitlesStore.subscribe, agentTitlesStore.get, agentTitlesStore.get);
     // The artifacts the transcript shows inline, read through one subscription
     // the way its titles are.
     const inlineStore = props.artifacts?.inline() ?? inlineArtifactsStoreNoop;
@@ -11585,6 +11593,7 @@ function HappyAgentConversationSurface(props: {
         titles,
         titlesStore,
         ...(peopleStore ? { people: peopleStore } : {}),
+        agentTitles: agentTitlesStore,
         entities: props.referenceEntities,
         subagents: conversation.subagents,
         onGroupOpen: (groupId, agentId) => {

@@ -211,6 +211,11 @@ export type {
     HappyAgentArtifactTitlesSnapshot,
     HappyAgentArtifactTitlesStore,
 } from "./artifacts/artifactTitlesStore.js";
+export type {
+    HappyAgentAgentTitle,
+    HappyAgentAgentTitlesSnapshot,
+    HappyAgentAgentTitlesStore,
+} from "./happyAgent/happyAgentAgentTitlesStore.js";
 // The Happy link grammar is the daemon client's; the app reads it from here.
 export {
     HAPPY_REFERENCE_KINDS,

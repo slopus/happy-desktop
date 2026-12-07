@@ -3,6 +3,7 @@ import { happyAgentPanelChatOpen, type HappyAgentPanelChatHandle } from "./happy
 import type { HappyAgentDeviceBridgesStore } from "./happyAgentDeviceBridgesStore.js";
 import type { HappyAgentDeviceBridgeSupportStore } from "./happyAgentDeviceBridgeSupportStore.js";
 import type { HappyAgentToolMediaDocumentStore } from "./happyAgentToolMediaDocumentStore.js";
+import type { HappyAgentAgentTitlesStore } from "./happyAgentAgentTitlesStore.js";
 import type { HappyAgentPreviewsStore } from "./happyAgentPreviewsStore.js";
 import type { HappyAgentGlobalSkill } from "./happyAgentGlobalSkillsStore.js";
 import { createStore } from "zustand/vanilla";
@@ -1623,6 +1624,11 @@ export interface HappyAgentWorkspaceStore {
      * Materialized on first access; the preview leases which document it holds.
      */
     toolMediaDocument(): HappyAgentToolMediaDocumentStore;
+    /**
+     * The titles of agents messages name that the session list does not hold,
+     * such as an archived subtask. Materialized on first access.
+     */
+    agentTitles(): HappyAgentAgentTitlesStore;
     /**
      * One workspace's local bridges, for the panel's Devices tab and the control
      * that opens it. Absent where this Happy Agent runs on this computer.
@@ -8351,6 +8357,7 @@ export function happyAgentWorkspaceStoreCreate(
         panel,
         changeTiers,
         toolMediaDocument: () => client.toolMediaDocument(),
+        agentTitles: () => client.agentTitles(),
         deviceBridges: (groupId) => client.deviceBridges(groupId),
         deviceBridgeSupport: () => client.deviceBridgeSupport(),
         subscribe(listener) {
