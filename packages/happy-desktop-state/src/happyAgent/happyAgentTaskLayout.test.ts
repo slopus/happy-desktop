@@ -6,6 +6,7 @@ import {
     happyAgentTaskLayoutTabClose,
     happyAgentTaskLayoutTabMove,
     happyAgentTaskLayoutTabOpen,
+    happyAgentTaskLayoutTabsOver,
     type HappyAgentTaskLayout,
     type HappyAgentTaskLayoutTabId,
 } from "./happyAgentTaskLayout.js";
@@ -114,6 +115,26 @@ it("keeps no tab of the floated chat in main, and refuses to float the only thin
     expect(floated.main.tabs.map((tab) => tab.id)).toEqual(["chat", "doc"]);
     expect(floated.main.active).toBe("doc");
     expect(happyAgentTaskLayoutChatFloat(null, own, own)).toBeNull();
+});
+
+it("refuses a 65th tab rather than dropping anybody's", () => {
+    const full: HappyAgentTaskLayout = {
+        kind: "single",
+        main: {
+            tabs: Array.from({ length: 64 }, (_, index) => ({
+                id: id(`f${String(index)}`),
+                kind: "file" as const,
+                agentId: own,
+                path: `f${String(index)}.ts`,
+                view: "file" as const,
+            })),
+            active: id("f0"),
+        },
+    };
+    expect(happyAgentTaskLayoutTabsOver(full)).toBe(false);
+    const next = happyAgentTaskLayoutTabOpen(full, own, { kind: "files", agentId: own }, "main");
+    expect(happyAgentTaskLayoutTabsOver(next)).toBe(true);
+    expect(next?.main.tabs.filter((tab) => tab.kind === "file")).toEqual(full.main.tabs);
 });
 
 it("reads the server's layout, and refuses a malformed one without throwing", () => {
