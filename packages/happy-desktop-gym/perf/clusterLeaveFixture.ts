@@ -60,6 +60,9 @@ export interface ClusterLeaveFixture {
     readonly dmChannelId: string;
     readonly groupChannelId: string;
     readonly streamingAgentIds: readonly string[];
+    readonly streamTargets: readonly { readonly agentId: string; readonly label: string }[];
+    /** The current run's first-delta marker; unavailable outside a mixed trial for this agent. */
+    activeDeltaMarker(agentId: string): string;
     startTraffic(mode: "quiet" | "mixed"): Promise<void>;
     stopTraffic(): Promise<ClusterLeaveTrafficEvidence>;
     verifyLeft(taskId: string): Promise<void>;
@@ -571,7 +574,14 @@ export async function createClusterLeaveFixture(options: {
         readerDeltaAgents: Set<string>;
         readerAgentDeltas: number;
         eventKinds: Set<string>;
-        active: { agent: Agent; run: Run; message: ChatMessage; seq: number }[];
+        active: {
+            agent: Agent;
+            run: Run;
+            message: ChatMessage;
+            marker: string;
+            text: string;
+            seq: number;
+        }[];
         running: boolean;
         timer?: ReturnType<typeof setTimeout>;
         pending?: Promise<void>;
@@ -1121,11 +1131,14 @@ export async function createClusterLeaveFixture(options: {
     async function tick(traffic: Traffic, index: number): Promise<void> {
         for (const active of traffic.active) {
             const { agent, run, message } = active;
-            const block = message.content[0]!;
-            const offset = block.text.length;
-            const append = ` ${["Checking the release checklist.", "Reviewing the handoff notes.", "Validating the next step."][index % 3]}`;
+            // JS string length counts UTF-16 code units, as Cluster's delta offset does.
+            const offset = active.text.length;
             const seq = ++active.seq;
-            block.text += append;
+            const append =
+                seq === 1
+                    ? ` ${active.marker}.`
+                    : ` ${["Checking the release checklist.", "Reviewing the handoff notes.", "Validating the next step."][index % 3]}`;
+            active.text += append;
             const deliveredToReader = publish("message.delta", {
                 agentId: agent.id,
                 runId: run.id,
@@ -1146,7 +1159,7 @@ export async function createClusterLeaveFixture(options: {
                 publish("message.partial", {
                     agentId: agent.id,
                     runId: run.id,
-                    message: structuredClone(message),
+                    message: { ...message, content: [{ type: "text", text: active.text }] },
                     seq,
                 });
         }
@@ -1200,7 +1213,10 @@ export async function createClusterLeaveFixture(options: {
         traffic.running = false;
         clearTimeout(traffic.timer);
         await traffic.pending;
-        for (const { agent, run, message, seq } of traffic.active) {
+        for (const { agent, run, message, seq, text } of traffic.active) {
+            // The running history stores only the structural message until completion.
+            // A live text marker must not be recoverable from a history read during the proof.
+            message.content[0]!.text = text;
             runComplete(run);
             publish("message.updated", {
                 agentId: agent.id,
@@ -1273,6 +1289,12 @@ export async function createClusterLeaveFixture(options: {
         dmChannelId: dm.id,
         groupChannelId: group.id,
         streamingAgentIds: streamAgents.map(({ id }) => id),
+        streamTargets: streamAgents.map(({ id, title }) => ({ agentId: id, label: title })),
+        activeDeltaMarker(agentId) {
+            const active = trial?.active.find(({ agent }) => agent.id === agentId);
+            if (!active) throw new Error(`No active fixture delta marker for ${agentId}.`);
+            return active.marker;
+        },
         async startTraffic(mode) {
             if (closed || trial)
                 throw new Error("Cluster leave fixture is closed or already running a trial.");
@@ -1305,7 +1327,14 @@ export async function createClusterLeaveFixture(options: {
                     runId: run.id,
                     message: structuredClone(message),
                 });
-                traffic.active.push({ agent, run, message, seq: 0 });
+                traffic.active.push({
+                    agent,
+                    run,
+                    message,
+                    marker: `Live stream proof ${message.id}`,
+                    text: "",
+                    seq: 0,
+                });
             }
             const step = async (index: number): Promise<void> => {
                 try {
