@@ -290,10 +290,6 @@ function desktopExternalLinkOpen(bridge: HappyDesktopBridge): (url: string) => v
         } catch {
             return;
         }
-        if (parsed.protocol === "mailto:") {
-            window.open(parsed.href, "_blank", "noopener,noreferrer");
-            return;
-        }
         if (parsed.protocol !== "https:") return;
         void bridge.cloudAuthOpen(parsed.href).catch((error: unknown) => {
             console.error("Could not open the link in the browser.", error);
