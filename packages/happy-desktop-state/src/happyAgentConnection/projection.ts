@@ -1,3 +1,4 @@
+import { agentArchived, agentArchivedAt } from "./agentArchived.js";
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
 import { happyAgentPreviewResultRead } from "../happyAgent/happyAgentPreviewsStore.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
@@ -312,7 +313,7 @@ export function projectSession(input: SessionProjectionInput): SessionState {
                   activeTurn: { runId: activeRun.id, startedAt: activeRun.startedAt },
               }),
         status: activeRun === undefined ? "idle" : "running",
-        archived: agent.archivedAt !== null,
+        archived: agentArchived(agent),
         sessionId: agent.id,
         ownerInstanceId: input.endpoint,
         scope,
@@ -842,7 +843,7 @@ function projectGroup(
         projectGroupCache.set(project, { ...cached, revision });
         return cached.value;
     }
-    const activeAgents = agents.filter((agent) => agent.archivedAt === null);
+    const activeAgents = agents.filter((agent) => !agentArchived(agent));
     const value: ProjectGroup = {
         id: project.id,
         kind: project.avatar?.kind === "home" ? "home" : "regular",
@@ -1021,8 +1022,7 @@ export function ownerResourceMerge<T extends { id: string; agents: Agent[] }>(
 ): T {
     const kept = current.agents.filter(
         (agent) =>
-            agent.archivedAt !== null &&
-            !resource.agents.some((candidate) => candidate.id === agent.id),
+            agentArchived(agent) && !resource.agents.some((candidate) => candidate.id === agent.id),
     );
     return kept.length === 0 ? resource : { ...resource, agents: [...resource.agents, ...kept] };
 }
@@ -1139,7 +1139,7 @@ function agentSubtasksProject(
     modes: ReadonlyMap<string, MessageMode | null>,
 ): readonly BotSubtaskGroup[] {
     return (agent.subtasks ?? [])
-        .filter((child) => child.archivedAt === null)
+        .filter((child) => !agentArchived(child))
         .map((child) => {
             const workspace = workspaceOf(child.workspaceId);
             const scope = scopeProject(child, endpoint);
@@ -1223,7 +1223,11 @@ export function projectTasks(
                 ...(task.shortName === undefined ? {} : { shortName: task.shortName }),
                 path: computePath(task.compute),
                 createdAt: task.createdAt,
-                archived: task.status === "archived" || task.archivedAt !== null,
+                // An archiving task's agent cleans up in the background; it is archived already.
+                archived:
+                    task.status === "archived" ||
+                    task.status === "archiving" ||
+                    task.archivedAt !== null,
                 canArchive: task.canArchive === true,
                 ...(task.draft === true ? { draft: true as const } : {}),
                 ...(membership === undefined
@@ -1363,7 +1367,7 @@ function projectWorkspace(
         workspaceGroupCache.set(workspace, { ...cached, revision });
         return cached.value;
     }
-    const activeAgents = agents.filter((agent) => agent.archivedAt === null);
+    const activeAgents = agents.filter((agent) => !agentArchived(agent));
     const value: WorkspaceGroup = {
         id: workspace.id,
         name: workspace.name,
@@ -1494,7 +1498,7 @@ const groupSessionCache = new WeakMap<
 const subtaskActivityCache = new WeakMap<Agent, HappyAgentSubtaskActivity>();
 
 function subtaskActivityOf(agent: Agent): HappyAgentSubtaskActivity | undefined {
-    const children = (agent.subtasks ?? []).filter((child) => child.archivedAt === null);
+    const children = (agent.subtasks ?? []).filter((child) => !agentArchived(child));
     if (children.length === 0) return undefined;
     const cached = subtaskActivityCache.get(agent);
     if (cached) return cached;
@@ -1544,7 +1548,7 @@ function subagentsRunningOf(agent: Agent, activity: AgentActivityResponse | unde
     if (agent.subagents.running > 0) return true;
     if ((subtaskActivityOf(agent)?.activity ?? "idle") !== "idle") return true;
     return (activity?.subagents ?? []).some(
-        (child) => child.archivedAt === null && agentWorkRunning(child),
+        (child) => !agentArchived(child) && agentWorkRunning(child),
     );
 }
 
@@ -1590,8 +1594,8 @@ function projectAgent(
     const value: GroupSession = {
         activeSubagents: agent.subagents.running,
         ...(subtaskActivity === undefined ? {} : { subtaskActivity }),
-        archived: agent.archivedAt !== null,
-        ...(agent.archivedAt === null ? {} : { archivedAt: agent.archivedAt }),
+        archived: agentArchived(agent),
+        ...(agentArchivedAt(agent) === null ? {} : { archivedAt: agentArchivedAt(agent)! }),
         createdAt: agent.createdAt,
         cwd,
         effort: mode.effort,

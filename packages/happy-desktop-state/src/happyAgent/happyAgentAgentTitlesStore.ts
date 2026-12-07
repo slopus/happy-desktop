@@ -1,3 +1,4 @@
+import { agentArchived } from "../happyAgentConnection/agentArchived.js";
 import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
 
 /** What one agent a message names reads as, once the host has been asked about it. */
@@ -78,7 +79,7 @@ export function happyAgentAgentTitlesStoreCreate(deps: {
                 agentSet(agentId, {
                     type: "ready",
                     title: agent.title?.trim() ?? "",
-                    archived: agent.archivedAt !== null,
+                    archived: agentArchived(agent),
                     workspaceId: agent.workspaceId,
                     updatedAt: agent.updatedAt,
                 }),

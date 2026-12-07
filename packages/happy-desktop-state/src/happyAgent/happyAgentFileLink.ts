@@ -1,3 +1,4 @@
+import { agentArchived } from "../happyAgentConnection/agentArchived.js";
 import {
     HappyAgentApiError,
     parseHappyUrl,
@@ -109,7 +110,7 @@ export async function happyAgentFileLinkWorkspaceResolve(
         } catch (error) {
             throw fileLinkFailure(error, "That agent does not exist on this Happy Agent.");
         }
-        if (agent.archivedAt !== null) throw new UserError("That agent has been archived.");
+        if (agentArchived(agent)) throw new UserError("That agent has been archived.");
         if (cloudConversationOf !== undefined)
             return cloudConversationOf(agent) as HappyAgentGroupId;
         workspaceId = agent.workspaceId;

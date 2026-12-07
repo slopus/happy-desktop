@@ -1,3 +1,4 @@
+import { agentArchived } from "./agentArchived.js";
 import type { Agent } from "@slopus/happy-agent-client";
 
 /** The protocol carries this tree explicitly; hidden subagents never enter it. */
@@ -20,7 +21,7 @@ export function agentTreeUpdate(root: Agent, agent: Agent): Agent {
     for (const child of previous) {
         if (child.id === agent.id) {
             present = true;
-            if (agent.archivedAt !== null || !agent.subtask || agent.parentAgentId !== root.id) {
+            if (agentArchived(agent) || !agent.subtask || agent.parentAgentId !== root.id) {
                 changed = true;
                 continue;
             }
@@ -29,7 +30,7 @@ export function agentTreeUpdate(root: Agent, agent: Agent): Agent {
         changed ||= next !== child;
         children.push(next);
     }
-    if (!present && agent.subtask && agent.archivedAt === null && agent.parentAgentId === root.id) {
+    if (!present && agent.subtask && !agentArchived(agent) && agent.parentAgentId === root.id) {
         children.push(agent);
         changed = true;
     }
@@ -73,7 +74,7 @@ export function agentSubtasksNewest(agent: Agent, held: (id: string) => Agent | 
                 child.subtasks === undefined || known.subtasks === child.subtasks
                     ? known
                     : { ...known, subtasks: child.subtasks };
-            if (base.archivedAt !== null || !base.subtask || base.parentAgentId !== agent.id) {
+            if (agentArchived(base) || !base.subtask || base.parentAgentId !== agent.id) {
                 changed = true;
                 continue;
             }

@@ -1,3 +1,4 @@
+import { agentArchived } from "./agentArchived.js";
 import {
     agentCatalogIndexed,
     agentCatalogOwnerUpdate,
@@ -2457,7 +2458,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         // A workspace's agents are listed under its project too.
         const found = new Map<string, Agent>();
         const visit = (agent: Agent): void => {
-            if (agent.archivedAt === null) found.set(agent.id, agent);
+            if (!agentArchived(agent)) found.set(agent.id, agent);
             for (const child of agent.subtasks ?? []) visit(child);
         };
         for (const bot of bots) visit(bot.agent);
@@ -6505,7 +6506,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         publishSession(entry);
                     }
                     const working = activity.subagents.filter(
-                        (child) => child.archivedAt === null && agentWorkRunning(child),
+                        (child) => !agentArchived(child) && agentWorkRunning(child),
                     );
                     const outcomes = await Promise.allSettled(
                         working.map((child) =>
@@ -7766,7 +7767,7 @@ function gitWatchSelect(
 function workspaceActivity(workspace: Workspace): number {
     let newest = workspace.updatedAt;
     for (const agent of workspace.agents)
-        if (agent.archivedAt === null && agent.updatedAt > newest) newest = agent.updatedAt;
+        if (!agentArchived(agent) && agent.updatedAt > newest) newest = agent.updatedAt;
     return newest;
 }
 
