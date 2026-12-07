@@ -504,6 +504,9 @@ export function TaskLayout(props: TaskLayoutProps) {
                 className="happy-task-layout__toggle"
                 data-happy-desktop-ui="task-layout-side-toggle"
                 data-shut={shut ? "" : undefined}
+                // It stands in main's corner, which a peek covers: under the
+                // peek's dim, out of reach until it closes.
+                inert={local.peek ? true : undefined}
                 style={sideRoom === undefined ? undefined : { right: sideRoom }}
             >
                 {local.onAdd ? (
@@ -550,6 +553,7 @@ export function TaskLayout(props: TaskLayoutProps) {
             data-glide={glide.on && !dragging ? "" : undefined}
             data-happy-desktop-ui="task-layout"
             data-kind={split ? "split" : local.floating ? "overlay" : "single"}
+            data-peek={local.peek ? "" : undefined}
             data-side-collapsed={collapsed || !split ? "" : undefined}
             data-side-toggle={local.onSideCollapsedChange ? "" : undefined}
             data-add={local.onAdd ? "" : undefined}
