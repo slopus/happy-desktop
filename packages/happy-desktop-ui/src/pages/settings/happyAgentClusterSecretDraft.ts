@@ -145,6 +145,8 @@ export interface HappyAgentClusterSecretVariableDraft {
     readonly id: number;
     readonly name: string;
     readonly value: string;
+    /** The agent asking for it said the value is a file's contents. */
+    readonly file?: boolean;
 }
 
 /** A write-only value being typed, by the shape the secret's type takes. */
@@ -738,6 +740,7 @@ export function happyAgentClusterSecretDraftFromPrefill(
                                   id: index + 1,
                                   name,
                                   value: "",
+                                  ...(prefill.files?.includes(name) ? { file: true } : {}),
                               })),
                           },
                 nextId: names.length + 1,

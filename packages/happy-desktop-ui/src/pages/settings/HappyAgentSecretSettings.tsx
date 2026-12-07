@@ -227,8 +227,10 @@ export function HappyAgentSecretSettings(props: HappyAgentSecretSettingsProps) {
                             ],
                         }))
                     }
-                    onVariablesImport={(variables) => change((current) => happyAgentSecretDraftImport(current, variables))}
-onVariableNameChange={(id, name) =>
+                    onVariablesImport={(variables) =>
+                        change((current) => happyAgentSecretDraftImport(current, variables))
+                    }
+                    onVariableNameChange={(id, name) =>
                         change((current) => ({
                             ...current,
                             variables: current.variables.map((variable) =>

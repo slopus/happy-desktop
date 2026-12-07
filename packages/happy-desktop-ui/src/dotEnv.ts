@@ -45,7 +45,10 @@ export function dotEnvParse(text: string): DotEnvVariable[] {
             variables.set(
                 name,
                 quote === '"'
-                    ? rest.replace(/\\(.)/gu, (match, char: string) => DOUBLE_ESCAPES[char] ?? match)
+                    ? rest.replace(
+                          /\\(.)/gu,
+                          (match, char: string) => DOUBLE_ESCAPES[char] ?? match,
+                      )
                     : rest,
             );
             continue;

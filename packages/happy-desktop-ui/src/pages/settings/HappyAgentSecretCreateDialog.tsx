@@ -18,6 +18,8 @@ export interface HappyAgentSecretVariableDraft {
     readonly stored?: boolean;
     /** What the value is, as the agent asking for it described it. */
     readonly hint?: string;
+    /** The agent asking for it said the value is a file's contents. */
+    readonly file?: boolean;
 }
 
 export interface HappyAgentSecretCreateDraft {
@@ -260,18 +262,22 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                                                   )
                                                 : undefined
                                         }
+                                        file={variable.file === true}
                                         fullWidth
                                         label="Secret value"
                                         {...(variable.hint ? { hint: variable.hint } : {})}
-                                        onSubmit={props.onSubmit}
+                                        multiline
                                         onValueChange={(value) =>
                                             props.onVariableValueChange(variable.id, value)
                                         }
                                         placeholder={
                                             variable.stored
                                                 ? "Keep the stored value"
-                                                : "Enter value"
+                                                : variable.file
+                                                  ? "Drop a file"
+                                                  : "Enter value"
                                         }
+                                        rows={1}
                                         value={variable.value}
                                     />
                                     <Box className="happy-agent-secret-create__remove">
