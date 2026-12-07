@@ -584,23 +584,29 @@
 /* ---- Among people ------------------------------------------------------ */
 /*
  * A channel or direct message draws people's messages as a messenger draws a
- * group. A row pads 2px toward a neighbour of its own run and 8px at the
- * run's edge, so a run's bubbles sit 4px apart and two runs 16px. Someone
- * else's run opens on their name, inside the first bubble, and closes beside
- * their face; the bubbles between keep the same edge with neither. Every
- * value here is mirrored by `PEOPLE_*` in `conversationRowHeight.ts`.
+ * group. A row keeps its whole gap above it: 3px under a neighbour of its own
+ * run and 12px where it opens one, so a new message never changes the row
+ * before it. Someone else's run opens on their name, inside the first bubble,
+ * and closes beside their face; the bubbles between keep the same edge with
+ * neither. Every value here is mirrored by `PEOPLE_*` in
+ * `conversationRowHeight.ts`, and is the phones' own.
  */
 .happy-message[data-peer]:not([data-agent]) {
-    padding-top: 2px;
-    padding-bottom: 2px;
+    padding-top: 3px;
+    padding-bottom: 0;
 }
 
 .happy-message[data-peer][data-peer-opens]:not([data-agent]) {
-    padding-top: 8px;
+    padding-top: 12px;
 }
 
-.happy-message[data-peer][data-peer-closes]:not([data-agent]) {
-    padding-bottom: 8px;
+/* The reader's own bubbles are the filled, coloured ones, and everyone
+   else's stay neutral. Every ink inside an own bubble is derived from these
+   two, so re-pointing them here colours its links, code and mentions too. An
+   agent conversation's own bubble is untouched. */
+.happy-message[data-peer][data-own]:not([data-agent]) {
+    --user-message-background: var(--happy-messaging-own-background);
+    --user-message-text: var(--happy-messaging-own-text);
 }
 
 /* The face lane: a 28px face on the composer's own leading edge, then 8px. */
@@ -609,10 +615,10 @@
 }
 
 /* The face stands in the lane with its bottom on the bottom of the bubble
-   that closes the run, which is the row's content edge. */
+   that closes the run, which is the row's own lower edge. */
 .happy-message[data-peer]:not([data-agent]):not([data-own]) .happy-message__gutter {
     top: auto;
-    bottom: 8px;
+    bottom: 0;
     left: 12px;
     width: 28px;
     height: 28px;
@@ -625,8 +631,9 @@
     height: 28px;
 }
 
-/* The name is the bubble's first line: an 18px label and 2px before the text.
-   A long one ends in an ellipsis at the bubble's cap rather than wrapping. */
+/* The name is the bubble's first line: an 18px label 8px under the bubble's
+   top, which is 2px into its padding, and 2px before the words. A long one
+   ends in an ellipsis at the bubble's cap rather than wrapping. */
 .happy-message__peer-name {
     display: block;
     overflow: hidden;
@@ -635,6 +642,10 @@
     line-height: 18px;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.happy-message__body > .happy-message__peer-name {
+    margin-top: -2px;
 }
 
 .happy-message__body > .happy-message__peer-name + * {
@@ -646,32 +657,32 @@
     margin-bottom: -6px;
 }
 
-.happy-message__peer-name[data-tone="blue"] {
-    color: var(--happy-tile-blue);
+.happy-message__peer-name[data-tone="0"] {
+    color: var(--happy-person-name-0);
 }
 
-.happy-message__peer-name[data-tone="green"] {
-    color: var(--happy-tile-green);
+.happy-message__peer-name[data-tone="1"] {
+    color: var(--happy-person-name-1);
 }
 
-.happy-message__peer-name[data-tone="orange"] {
-    color: var(--happy-tile-orange);
+.happy-message__peer-name[data-tone="2"] {
+    color: var(--happy-person-name-2);
 }
 
-.happy-message__peer-name[data-tone="indigo"] {
-    color: var(--happy-tile-indigo);
+.happy-message__peer-name[data-tone="3"] {
+    color: var(--happy-person-name-3);
 }
 
-.happy-message__peer-name[data-tone="purple"] {
-    color: var(--happy-tile-purple);
+.happy-message__peer-name[data-tone="4"] {
+    color: var(--happy-person-name-4);
 }
 
-.happy-message__peer-name[data-tone="red"] {
-    color: var(--happy-tile-red);
+.happy-message__peer-name[data-tone="5"] {
+    color: var(--happy-person-name-5);
 }
 
-.happy-message__peer-name[data-tone="teal"] {
-    color: var(--happy-tile-teal);
+.happy-message__peer-name[data-tone="6"] {
+    color: var(--happy-person-name-6);
 }
 
 /* A message with no text has no bubble to open on the name, so the name takes
@@ -1367,6 +1378,28 @@
     border: 0;
     border-radius: 8px;
     appearance: none;
+}
+
+/* Among people a message of only pictures keeps its time on the last one: a
+   dark pill 6px in from its lower end, over the photo, so it takes no room. */
+.happy-message__media-time {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    display: flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--overlay-panel);
+    color: var(--happy-media-time-text);
+    font-family: var(--happy-font-ui);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
 }
 
 /* The hairline is drawn over the photo so it never shrinks the photo's box,

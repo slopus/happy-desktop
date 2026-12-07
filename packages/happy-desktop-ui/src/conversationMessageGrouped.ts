@@ -90,9 +90,13 @@ export function conversationMessageGrouped(
  */
 export type ConversationPeople = "group" | "direct";
 
+/** Two messages from one person further apart than this are separate runs. */
+const PEOPLE_RUN_GAP_MS = 5 * 60_000;
+
 /**
  * Where a person's message stands in its run of consecutive messages from
- * them. A divider or any other row between two messages ends the run.
+ * them. Another author, five minutes without a message, or a divider or any
+ * other row between two messages ends the run.
  */
 export type ConversationPeopleRun = {
     /** No message of theirs directly precedes it. */
@@ -101,6 +105,17 @@ export type ConversationPeopleRun = {
     readonly closes: boolean;
 };
 
+/** Whether the message at `index` continues the run of the message before it. */
+function peopleRunContinues(entries: readonly ConversationEntry[], index: number): boolean {
+    const entry = entries[index];
+    const previous = entries[index - 1];
+    if (entry?.kind !== "message" || previous?.kind !== "message") return false;
+    if (!conversationMessageGrouped(entries, index)) return false;
+    const gap = Date.parse(entry.message.createdAt) - Date.parse(previous.message.createdAt);
+    // Times that cannot be read break nothing: the authors already agree.
+    return !(gap > PEOPLE_RUN_GAP_MS);
+}
+
 export function conversationPeopleRun(
     entries: readonly ConversationEntry[],
     index: number,
@@ -108,10 +123,8 @@ export function conversationPeopleRun(
     const entry = entries[index];
     if (entry?.kind !== "message" || entry.message.sender?.kind !== "human") return undefined;
     return {
-        opens: !conversationMessageGrouped(entries, index),
-        closes: !(
-            entries[index + 1]?.kind === "message" && conversationMessageGrouped(entries, index + 1)
-        ),
+        opens: !peopleRunContinues(entries, index),
+        closes: !peopleRunContinues(entries, index + 1),
     };
 }
 

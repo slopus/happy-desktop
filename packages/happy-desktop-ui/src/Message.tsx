@@ -32,7 +32,7 @@ import {
     mediaJustifiedPlan,
 } from "./mediaLayout";
 import { MediaFlow } from "./MediaFlow";
-import type { PersonHue } from "./personHue";
+import type { PersonNameTone } from "./personHue";
 import {
     MESSAGE_PLAIN_FOLD_LABELS,
     messagePlainTextNormalize,
@@ -104,7 +104,14 @@ export function MessageMediaItem(props: {
     image: MessageImage;
     style: CSSProperties;
     onOpen?: (id: string) => void;
+    /** The message's time, as a pill over this picture's lower end. */
+    time?: string;
 }) {
+    const time = props.time ? (
+        <span className="happy-message__media-time" data-happy-desktop-ui="message-media-time">
+            {props.time}
+        </span>
+    ) : null;
     const content = props.image.url ? (
         <img
             alt={props.image.alt ?? ""}
@@ -145,9 +152,13 @@ export function MessageMediaItem(props: {
             type="button"
         >
             {content}
+            {time}
         </button>
     ) : (
-        <div {...shared}>{content}</div>
+        <div {...shared}>
+            {content}
+            {time}
+        </div>
     );
 }
 export type MessageDeliveryState = "failed" | "pending_steering" | "sending" | "sent";
@@ -166,7 +177,7 @@ export type MessagePeer = {
      * line above it. A message with no text carries it in a bar of its own
      * over its pictures.
      */
-    readonly name?: PersonHue;
+    readonly name?: PersonNameTone;
     /** Stands the author's face beside the bubble, level with its bottom. */
     readonly face?: boolean;
     /** Keeps the lane the face stands in clear, so a run's bubbles share one edge. */
@@ -890,6 +901,16 @@ export function Message(props: MessageProps) {
                                 key={shownImages[position]!.id}
                                 onOpen={local.onImageOpen}
                                 style={style}
+                                /* Among people a message of only pictures has
+                                   no bubble to keep its time in, so the last
+                                   picture carries it. */
+                                {...(local.peer !== undefined &&
+                                !local.agent &&
+                                bodyNode === null &&
+                                local.time &&
+                                position === shownImages.length - 1
+                                    ? { time: local.time }
+                                    : {})}
                             />
                         )}
                     />

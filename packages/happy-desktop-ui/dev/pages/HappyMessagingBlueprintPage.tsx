@@ -31,10 +31,10 @@ export const componentNumber = "P-066";
 const noop = () => undefined;
 const windowSize = { width: 1080, height: 700 };
 const people: readonly HappyMessagingPerson[] = [
-    { id: "ada", name: "Ada Park" },
-    { id: "jamie", name: "Jamie Flores" },
-    { id: "remy", name: "Remy Chen" },
-    { id: "noor", name: "Noor Haddad" },
+    { id: "u-ada", name: "Ada Park" },
+    { id: "u-jamie", name: "Jamie Flores" },
+    { id: "u-remy", name: "Remy Chen" },
+    { id: "u-noor", name: "Noor Haddad" },
 ];
 const directory = new Map(people.map((person) => [person.id, person]));
 const time = Date.UTC(2026, 10, 20, 15);
@@ -45,7 +45,7 @@ const channel = {
     topic: "Desktop design reviews and decisions",
     visibility: "public",
     dmUserIds: null,
-    createdBy: "ada",
+    createdBy: "u-ada",
     createdAt: time,
     updatedAt: time,
     archivedAt: null,
@@ -94,22 +94,22 @@ const snapshot = {
     members: people.map(({ id }) => ({
         userId: id,
         joinedAt: time,
-        role: id === "ada" ? "admin" : "member",
+        role: id === "u-ada" ? "admin" : "member",
     })),
     people: directory,
-    viewerId: "ada",
+    viewerId: "u-ada",
     messages: messagesOf([
         {
-            authorUserId: "jamie",
+            authorUserId: "u-jamie",
             text: "I’ve moved the topic and the members up into the tab strip.",
         },
-        { authorUserId: "ada", text: "Nice. Can we give the member faces a little more room?" },
+        { authorUserId: "u-ada", text: "Nice. Can we give the member faces a little more room?" },
         {
-            authorUserId: "remy",
-            text: "[Ada Park](happy://users/ada) there’s a new draft ready to review.",
-            mentions: ["ada"],
+            authorUserId: "u-remy",
+            text: "[Ada Park](happy://users/u-ada) there’s a new draft ready to review.",
+            mentions: ["u-ada"],
         },
-        { authorUserId: "remy", text: "I’ve also left notes on the empty state." },
+        { authorUserId: "u-remy", text: "I’ve also left notes on the empty state." },
     ]),
     sending: [],
     older: "none",
@@ -146,7 +146,17 @@ const handlers = {
 /** A long afternoon in the channel: runs of every length from all four people. */
 const manyMessages = messagesOf(
     Array.from({ length: 36 }, (_, index): FixtureMessage => {
-        const authors = ["jamie", "jamie", "remy", "ada", "ada", "noor", "remy", "remy", "remy"];
+        const authors = [
+            "u-jamie",
+            "u-jamie",
+            "u-remy",
+            "u-ada",
+            "u-ada",
+            "u-noor",
+            "u-remy",
+            "u-remy",
+            "u-remy",
+        ];
         const lines = [
             "Morning. The build from last night is on the preview channel.",
             "It has the new sidebar rows and the unread badges.",
@@ -222,16 +232,16 @@ const fixturePictures = new Map([
 ]);
 const attachmentMessages = messagesOf([
     {
-        authorUserId: "jamie",
+        authorUserId: "u-jamie",
         text: "Two photos from the scout.",
         attachments: [fixturePhoto, fixturePhotoTwo],
     },
-    { authorUserId: "ada", text: "", attachments: [fixtureVideo, fixturePdf] },
-    { authorUserId: "remy", text: "", attachments: [fixturePhoto] },
-    { authorUserId: "remy", text: "", attachments: [fixturePhotoTwo, fixturePhoto] },
-    { authorUserId: "noor", text: "", attachments: [fixtureVideo] },
-    { authorUserId: "jamie", text: "", attachments: [fixturePdf] },
-    { authorUserId: "jamie", text: "That’s the checklist for Friday." },
+    { authorUserId: "u-ada", text: "", attachments: [fixtureVideo, fixturePdf] },
+    { authorUserId: "u-remy", text: "", attachments: [fixturePhoto] },
+    { authorUserId: "u-remy", text: "", attachments: [fixturePhotoTwo, fixturePhoto] },
+    { authorUserId: "u-noor", text: "", attachments: [fixtureVideo] },
+    { authorUserId: "u-jamie", text: "", attachments: [fixturePdf] },
+    { authorUserId: "u-jamie", text: "That’s the checklist for Friday." },
 ]);
 
 /**
@@ -316,7 +326,7 @@ function ChannelOpening() {
         read: null,
         members: [],
         people: directory,
-        viewerId: "ada",
+        viewerId: "u-ada",
         messages: [],
         sending: [],
         older: "none",
@@ -360,7 +370,7 @@ const agentEntries: readonly ConversationEntry[] = [
         sequence: String(index + 1),
         createdAt: new Date(time + index * 60_000).toISOString(),
         sender: message.human
-            ? { id: "ada", username: "ada", displayName: "Ada Park", kind: "human" }
+            ? { id: "u-ada", username: "u-ada", displayName: "Ada Park", kind: "human" }
             : {
                   id: "release-bot",
                   username: "release-bot",
@@ -385,7 +395,7 @@ function AgentChat(props: { entries: readonly ConversationEntry[] }) {
         >
             <ConversationView
                 conversationId={`release-agent-${String(props.entries.length)}`}
-                viewerId="ada"
+                viewerId="u-ada"
                 entries={props.entries}
                 dock={
                     <ConversationDock
@@ -437,11 +447,11 @@ const dmChannel = {
     visibility: "private",
 } satisfies HappyMessagingChannel;
 const directMessages = messagesOf([
-    { authorUserId: "jamie", text: "Are you around for the design review at three?" },
-    { authorUserId: "jamie", text: "I can move it if not." },
-    { authorUserId: "ada", text: "Three works." },
-    { authorUserId: "ada", text: "I’ll bring the sidebar notes." },
-    { authorUserId: "jamie", text: "Perfect, see you then." },
+    { authorUserId: "u-jamie", text: "Are you around for the design review at three?" },
+    { authorUserId: "u-jamie", text: "I can move it if not." },
+    { authorUserId: "u-ada", text: "Three works." },
+    { authorUserId: "u-ada", text: "I’ll bring the sidebar notes." },
+    { authorUserId: "u-jamie", text: "Perfect, see you then." },
 ]);
 
 const sidebarSections = [
@@ -481,14 +491,14 @@ const sidebarSections = [
         label: "Direct messages",
         items: [
             {
-                id: "jamie",
+                id: "u-jamie",
                 kind: "project" as const,
                 label: "Jamie Flores",
                 initials: "JF",
                 unread: true,
             },
             {
-                id: "remy",
+                id: "u-remy",
                 kind: "project" as const,
                 label: "Remy Chen",
                 initials: "RC",
@@ -573,7 +583,7 @@ export function HappyMessagingBlueprintPage() {
                         <Channel
                             channel={{
                                 ...read,
-                                messages: messagesOf([{ authorUserId: "ada", text: "yo!" }]),
+                                messages: messagesOf([{ authorUserId: "u-ada", text: "yo!" }]),
                             }}
                         />
                     }
@@ -626,7 +636,7 @@ export function HappyMessagingBlueprintPage() {
                 <Channel
                     channel={{
                         ...read,
-                        channel: { ...dmChannel, dmUserIds: ["ada", "jamie"] },
+                        channel: { ...dmChannel, dmUserIds: ["u-ada", "u-jamie"] },
                         members: read.members.slice(0, 2),
                         messages: directMessages,
                     }}
@@ -642,7 +652,7 @@ export function HappyMessagingBlueprintPage() {
                 <Channel
                     channel={{
                         ...snapshot,
-                        channel: { ...dmChannel, dmUserIds: ["ada", "jamie", "remy"] },
+                        channel: { ...dmChannel, dmUserIds: ["u-ada", "u-jamie", "u-remy"] },
                         members: snapshot.members.slice(0, 3),
                     }}
                 />
@@ -669,16 +679,16 @@ export function HappyMessagingBlueprintPage() {
                     channel={{
                         ...read,
                         messages: messagesOf([
-                            { authorUserId: "jamie", text: "The **release notes** are ready." },
+                            { authorUserId: "u-jamie", text: "The **release notes** are ready." },
                             {
-                                authorUserId: "remy",
-                                text: "[Ada Park](happy://users/ada) can you check the **last section**?",
-                                mentions: ["ada"],
+                                authorUserId: "u-remy",
+                                text: "[Ada Park](happy://users/u-ada) can you check the **last section**?",
+                                mentions: ["u-ada"],
                                 edited: true,
                             },
-                            { authorUserId: "remy", text: "", deleted: true },
-                            { authorUserId: "ada", text: "On it." },
-                            { authorUserId: "ada", text: "Give me ten minutes.", edited: true },
+                            { authorUserId: "u-remy", text: "", deleted: true },
+                            { authorUserId: "u-ada", text: "On it." },
+                            { authorUserId: "u-ada", text: "Give me ten minutes.", edited: true },
                         ]),
                     }}
                 />
@@ -805,7 +815,7 @@ export function HappyMessagingBlueprintPage() {
                             members={
                                 view === "add" ? snapshot.members.slice(0, 2) : snapshot.members
                             }
-                            viewerId="ada"
+                            viewerId="u-ada"
                             admin
                             view={view}
                             saving={false}

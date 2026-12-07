@@ -58,7 +58,7 @@ import {
     type MessageImage,
     type MessagePeer,
 } from "./Message";
-import { personHue } from "./personHue";
+import { personNameTone } from "./personHue";
 import { ContextMenu } from "./ContextMenu";
 import type { MenuItem } from "./Menu";
 import {
@@ -707,7 +707,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             : {
                   opens: people.opens,
                   closes: people.closes,
-                  ...(people.named ? { name: personHue(author?.userId ?? author?.id ?? "") } : {}),
+                  ...(people.named
+                      ? { name: personNameTone(author?.userId ?? author?.id ?? "") }
+                      : {}),
                   ...(people.lane ? { lane: true, face: people.closes } : {}),
                   ...(barWidth === undefined ? {} : { barWidth }),
               };

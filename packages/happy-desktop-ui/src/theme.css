@@ -236,6 +236,21 @@
     --happy-tile-red-fill: rgb(255 59 48 / 0.11);
     --happy-tile-teal: #1c9fb8;
     --happy-tile-teal-fill: rgb(48 176 199 / 0.14);
+    /* A person's name inside their bubbles among people, by `personNameTone`:
+       the same palette the phones use. */
+    --happy-person-name-0: #b93a32;
+    --happy-person-name-1: #9c530f;
+    --happy-person-name-2: #7a4fc0;
+    --happy-person-name-3: #26763a;
+    --happy-person-name-4: #17748a;
+    --happy-person-name-5: #2768b3;
+    --happy-person-name-6: #b03c78;
+    /* The reader's own bubble among people: the accent a shade deeper, so white
+       text on it passes 4.5:1, the same in every appearance and on the phones. */
+    --happy-messaging-own-background: #006ee6;
+    --happy-messaging-own-text: #ffffff;
+    /* The time over a message's last picture, on its dark pill. */
+    --happy-media-time-text: #ffffff;
     /* A team's two further palette hues, solid only, under its white glyph. */
     --happy-tile-amber: #d99a00;
     --happy-tile-pink: #ff2d55;
@@ -705,6 +720,21 @@
         --happy-tile-red-fill: rgb(255 69 58 / 0.2);
         --happy-tile-teal: #40c8e0;
         --happy-tile-teal-fill: rgb(64 200 224 / 0.2);
+        /* A person's name inside their bubbles among people, by `personNameTone`:
+           the same palette the phones use. */
+        --happy-person-name-0: #ff8a80;
+        --happy-person-name-1: #ffb067;
+        --happy-person-name-2: #b79cff;
+        --happy-person-name-3: #7bd88f;
+        --happy-person-name-4: #5fd4e3;
+        --happy-person-name-5: #7dbbff;
+        --happy-person-name-6: #ff8fcb;
+        /* The reader's own bubble among people: the accent a shade deeper, so white
+           text on it passes 4.5:1, the same in every appearance and on the phones. */
+        --happy-messaging-own-background: #006ee6;
+        --happy-messaging-own-text: #ffffff;
+        /* The time over a message's last picture, on its dark pill. */
+        --happy-media-time-text: #ffffff;
         --happy-tile-amber: #e6a800;
         --happy-tile-pink: #ff375f;
         --happy-tile-gray: #8e8e93;
@@ -936,6 +966,21 @@
     --happy-tile-red-fill: rgb(255 69 58 / 0.2);
     --happy-tile-teal: #40c8e0;
     --happy-tile-teal-fill: rgb(64 200 224 / 0.2);
+    /* A person's name inside their bubbles among people, by `personNameTone`:
+       the same palette the phones use. */
+    --happy-person-name-0: #ff8a80;
+    --happy-person-name-1: #ffb067;
+    --happy-person-name-2: #b79cff;
+    --happy-person-name-3: #7bd88f;
+    --happy-person-name-4: #5fd4e3;
+    --happy-person-name-5: #7dbbff;
+    --happy-person-name-6: #ff8fcb;
+    /* The reader's own bubble among people: the accent a shade deeper, so white
+       text on it passes 4.5:1, the same in every appearance and on the phones. */
+    --happy-messaging-own-background: #006ee6;
+    --happy-messaging-own-text: #ffffff;
+    /* The time over a message's last picture, on its dark pill. */
+    --happy-media-time-text: #ffffff;
     --happy-tile-amber: #e6a800;
     --happy-tile-pink: #ff375f;
     --happy-tile-gray: #8e8e93;

@@ -11,7 +11,7 @@ export function conversationMessageTime(
     const date = new Date(message.createdAt);
     if (!Number.isFinite(date.getTime())) return undefined;
     const time = timeFormat.format(date);
-    return message.edited && !message.deleted ? `${time} · edited` : time;
+    return message.edited && !message.deleted ? `(edited) ${time}` : time;
 }
 
 /** A rich-text link is not necessarily a mention. Both layout and paint resolve the same tags. */

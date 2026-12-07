@@ -1301,12 +1301,11 @@ export function ConversationView(props: ConversationViewProps) {
                             !scheduledWait &&
                             (delegating || props.workingWait === undefined)
                         }
-                        /* A person's last bubble ends its row 8px sooner than an
-                           agent's or the reader's own does in an agent's
-                           conversation, so the list makes up the difference: the
-                           newest bubble stands the same 40px above the composer
-                           in a channel as anywhere else. */
-                        paddingEnd={props.people ? 32 : 24}
+                        /* A row among people keeps its whole gap above it and none
+                           below, so the list makes up the difference: the newest
+                           bubble stands the same 40px above the composer in a
+                           channel as anywhere else. */
+                        paddingEnd={props.people ? 40 : 24}
                         virtualize
                     >
                         {listEntries.map((entry, index) => {

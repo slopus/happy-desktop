@@ -393,19 +393,22 @@ const BUBBLE_PADDING = 24;
 /** A bubble's own top and bottom padding, which a row without a body has none of. */
 const BUBBLE_PADDING_BLOCK = 20;
 /**
- * `.happy-message[data-peer]`: a row among people pads 2px toward a
- * neighbour of its own run and 8px at the run's edge, so a run's bubbles sit
- * 4px apart and two runs 16px.
+ * `.happy-message[data-peer]`: a row among people keeps its whole gap above
+ * it, 3px under a neighbour of its own run and 12px where it opens one, so a
+ * new message never changes the row before it.
  */
-const PEOPLE_PADDING = { edge: 8, within: 2 } as const;
+const PEOPLE_PADDING = { opens: 12, within: 3 } as const;
 /**
  * `.happy-message[data-peer-lane]`: the lane every bubble of someone else's
  * keeps clear on its left in a group, where the face closing each run stands:
  * the row's 48px leading padding in place of an incoming row's 18px.
  */
 export const PEOPLE_FACE_LANE = 30;
-/** `.happy-message__peer-name`: the 18px name line and the 2px under it, inside the bubble. */
-const PEOPLE_NAME_HEIGHT = 20;
+/**
+ * `.happy-message__peer-name`: the 18px name line 8px under the bubble's top,
+ * 2px less than its padding, and the 2px between it and the words.
+ */
+const PEOPLE_NAME_HEIGHT = 18;
 /** `.happy-message__peer-bar`: the name's own bar over a message with no text. */
 const PEOPLE_NAME_BAR_HEIGHT = 28;
 /** The transparent-until-hover time that shares an own message's bubble line. */
@@ -842,8 +845,9 @@ export function messageRowHeight(input: MessageRowHeightInput): number {
     const peopleChrome =
         people === undefined
             ? undefined
-            : (people.opens ? PEOPLE_PADDING.edge : PEOPLE_PADDING.within) +
-              (people.closes ? PEOPLE_PADDING.edge : PEOPLE_PADDING.within);
+            : people.opens
+              ? PEOPLE_PADDING.opens
+              : PEOPLE_PADDING.within;
     /* The chrome of a human row includes its bubble's padding, and a message
        with no text has no bubble: its pictures and files stand on their own. */
     if (!input.bodyVisible)
