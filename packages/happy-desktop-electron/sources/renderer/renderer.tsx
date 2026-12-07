@@ -290,6 +290,10 @@ function desktopExternalLinkOpen(bridge: HappyDesktopBridge): (url: string) => v
         } catch {
             return;
         }
+        if (parsed.protocol === "mailto:") {
+            window.open(parsed.href, "_blank", "noopener,noreferrer");
+            return;
+        }
         if (parsed.protocol !== "https:") return;
         void bridge.cloudAuthOpen(parsed.href).catch((error: unknown) => {
             console.error("Could not open the link in the browser.", error);
@@ -725,12 +729,7 @@ function DesktopOnboardingGate(props: {
     if (!snapshot.onboarding) return null;
     const reached = localOnboardingReachedStage(snapshot);
     const current = view ? localOnboardingStage(view) : undefined;
-    const order: readonly OnboardingStage[] = [
-        "setup",
-        "subscriptions",
-        "sandbox",
-        "get-app",
-    ];
+    const order: readonly OnboardingStage[] = ["setup", "subscriptions", "sandbox", "get-app"];
     const behind = (stage: OnboardingStage) =>
         current !== undefined && order.indexOf(stage) < order.indexOf(current);
     // Back to Setup or Subscriptions from any later step, and, while Setup is

@@ -107,7 +107,7 @@ it("composes the controlled model picker into the composer and navigates its men
     const menu = view.$(
         '[data-testid="control"] [data-happy-desktop-ui="composer-model-control-menu"]',
     );
-    expect(menu.bounds().width).toBe(192);
+    expect(menu.bounds().width).toBe(176);
     expect(menu.bounds().x + menu.bounds().width).toBeCloseTo(
         control.bounds().x + control.bounds().width,
         1,
