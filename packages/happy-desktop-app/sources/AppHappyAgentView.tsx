@@ -9696,6 +9696,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         file: HappyAgentFileTabSnapshot,
         onClose?: () => void,
         pane?: PaneHeaderChrome,
+        /** Why it is only read here, as in a peek, whatever the file allows. */
+        readOnly?: string,
     ): ReactNode => (
         <FileRevealContext.Provider key={`${file.id}:${file.kind}`} value={fileTabReveal(file)}>
             <HappyAgentFileBody
@@ -9741,11 +9743,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                           onTaskFileLinkOpen: taskFileLinkOpen,
                       })}
                 wrap={workspace.fileViewWrap}
-                {...(file.linked
-                    ? { writeRefusal: HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL }
-                    : access.writeRefusal === undefined
-                      ? {}
-                      : { writeRefusal: access.writeRefusal })}
+                {...(readOnly !== undefined
+                    ? { writeRefusal: readOnly }
+                    : file.linked
+                      ? { writeRefusal: HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL }
+                      : access.writeRefusal === undefined
+                        ? {}
+                        : { writeRefusal: access.writeRefusal })}
                 {...(connectionRefusal === undefined ? {} : { saveRefusal: connectionRefusal })}
                 workspace={props.workspace}
             />
@@ -10853,7 +10857,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     ): boolean => {
         if (tab === undefined) return false;
         if (target.kind === "artifact")
-            return tab.kind === "artifact" && tab.artifactId === target.artifactId;
+            return (
+                tab.kind === "artifact" &&
+                tab.artifactId === target.artifactId &&
+                tab.version === (target.version ?? null)
+            );
         if (target.kind === "chat") return tab.kind === "chat" && tab.agentId === target.agentId;
         return (
             tab.kind === "file" &&
@@ -11011,7 +11019,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (target.kind === "file")
             return (
                 <HappyAgentTaskFileView
-                    body={(file) => mainFileBody(file, undefined, peekChrome)}
+                    // A peek is for reading: nothing typed here could be lost
+                    // to closing it, and a file another checkout lends stays
+                    // as unwritable as its linked preview.
+                    body={(file) => mainFileBody(file, undefined, peekChrome, PEEK_READ_ONLY)}
                     files={workspace.fileTabs}
                     groupId={target.groupId}
                     path={target.path}
@@ -11983,6 +11994,9 @@ function happyAgentFileNotices(file: HappyAgentFileTabSnapshot): ReactNode {
         </>
     );
 }
+
+/** Why a file in a peek is only read. */
+const PEEK_READ_ONLY = "A peek is for reading. Make it main to edit it.";
 
 function HappyAgentFileBody(props: {
     appearance: "dark" | "light";
