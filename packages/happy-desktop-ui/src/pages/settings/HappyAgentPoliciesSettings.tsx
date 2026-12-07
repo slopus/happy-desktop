@@ -290,8 +290,8 @@ const KIND_TILE: Readonly<
     Record<
         HappyAgentPolicyKind,
         {
-            readonly icon: "terminal" | "repository" | "vault" | "plugin" | "lock";
-            readonly tone: "blue" | "gray" | "purple" | "orange" | "green";
+            readonly icon: "terminal" | "repository" | "vault" | "plugin" | "lock" | "link";
+            readonly tone: "blue" | "gray" | "purple" | "orange" | "green" | "red";
         }
     >
 > = {
@@ -300,6 +300,7 @@ const KIND_TILE: Readonly<
     vault: { icon: "vault", tone: "purple" },
     plugin: { icon: "plugin", tone: "orange" },
     secret: { icon: "lock", tone: "green" },
+    tunnel: { icon: "link", tone: "red" },
 };
 
 function PolicyRow(props: {

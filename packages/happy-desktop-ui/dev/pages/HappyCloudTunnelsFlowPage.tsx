@@ -47,6 +47,8 @@ const tunnels: readonly HappyAgentTunnelRow[] = [
                 credential: true,
             },
         ],
+        manage: true,
+        use: true,
     },
     {
         id: "t2",
@@ -56,8 +58,17 @@ const tunnels: readonly HappyAgentTunnelRow[] = [
         lastSeen: "Last seen 3 h ago",
         allow: [],
         routes: [],
+        manage: true,
+        use: true,
     },
 ];
+
+/** The same tunnels for a reader the policies let see but not change, or use. */
+const viewed: readonly HappyAgentTunnelRow[] = tunnels.map((tunnel) => ({
+    ...tunnel,
+    manage: false,
+    use: tunnel.id === "t1",
+}));
 
 /** The window Happy opens at, and its minimum. */
 const WINDOWS = [
@@ -96,8 +107,8 @@ function Screen(props: { number: string; screen: string; detail: string; childre
 function List(props: Partial<HappyAgentTunnelsSettingsProps>) {
     return (
         <HappyAgentTunnelsSettings
+            add
             loading={false}
-            manage
             onRouteAdd={noop}
             onRouteOpen={noop}
             onRouteRemove={noop}
@@ -160,13 +171,13 @@ export function HappyCloudTunnelsFlowPage() {
                 <List tunnels={[]} />
             </Screen>
             <Screen detail="no tunnels, for a viewer" number="02" screen="02-empty-viewer">
-                <List manage={false} tunnels={[]} />
+                <List add={false} tunnels={[]} />
             </Screen>
             <Screen detail="tunnels and their routes" number="03" screen="03-list">
                 <List />
             </Screen>
             <Screen detail="tunnels, for a viewer" number="04" screen="04-viewer">
-                <List manage={false} routes={false} />
+                <List add={false} routes={false} tunnels={viewed} />
             </Screen>
             <Screen detail="naming a new tunnel" number="05" screen="05-add">
                 <List />

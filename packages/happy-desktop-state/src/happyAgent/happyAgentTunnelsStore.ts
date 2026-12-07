@@ -11,8 +11,16 @@ import {
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 
-/** What the reader may do with tunnels: add, rename and revoke them, or only see them. */
+/** Whether the reader may add a tunnel, or only see the tunnels shown to them. */
 export type HappyAgentTunnelsAccess = "manage" | "view";
+
+/** What the tunnel policies let the reader do with one tunnel. */
+export interface HappyAgentTunnelAccess {
+    /** Rename and revoke it, and add and remove its routes. */
+    readonly manage: boolean;
+    /** Reach its routes. */
+    readonly use: boolean;
+}
 
 /** Whether a tunnel's `happy-tunnel` is connected to the server now. */
 export type HappyAgentTunnelStatus = "online" | "offline";
@@ -66,6 +74,7 @@ export interface HappyAgentTunnel {
     readonly lastSeenAt: number | null;
     readonly createdAt: number;
     readonly createdBy: { readonly userId: string; readonly name: string | null };
+    readonly access: HappyAgentTunnelAccess;
     readonly routes: readonly HappyAgentTunnelRoute[];
 }
 
@@ -168,8 +177,9 @@ export type HappyAgentTunnelRouteRemoval =
 export interface HappyAgentTunnelsSnapshot {
     /** True until the first answer, so "no tunnels" is never claimed early. */
     readonly loading: boolean;
+    /** Whether the reader may add a tunnel; each tunnel carries its own access. */
     readonly access: HappyAgentTunnelsAccess;
-    /** Online first, then by name. */
+    /** Online first, then by name; a tunnel the policies hide is left out. */
     readonly tunnels: readonly HappyAgentTunnel[];
     /** Who the reader may create a route's secret for; empty when they may create none. */
     readonly routeOwners: readonly HappyAgentClusterSecretOwner[];
@@ -306,6 +316,12 @@ function infoRead(value: unknown): HappyAgentTunnelInfo | null {
     };
 }
 
+/** What the reader may do with one tunnel; anything the server didn't grant is refused. */
+function tunnelAccessRead(value: unknown): HappyAgentTunnelAccess {
+    const access = recordOf(value);
+    return { manage: access?.manage === true, use: access?.use === true };
+}
+
 /** A tunnel from `GET /v0/tunnels`; one the page can't read is left out. */
 function tunnelRead(value: unknown): HappyAgentTunnel | undefined {
     const tunnel = recordOf(value);
@@ -313,6 +329,7 @@ function tunnelRead(value: unknown): HappyAgentTunnel | undefined {
     const status = tunnel?.status;
     if (!tunnel || !id || (status !== "online" && status !== "offline")) return undefined;
     const createdBy = recordOf(tunnel.createdBy);
+    const access = tunnelAccessRead(tunnel.access);
     return {
         id,
         name: textOf(tunnel.name) || id.slice(0, 8),
@@ -324,6 +341,7 @@ function tunnelRead(value: unknown): HappyAgentTunnel | undefined {
             userId: textOf(createdBy?.userId) ?? "",
             name: textOf(createdBy?.name) || null,
         },
+        access,
         routes: listRead(tunnel.routes, routeRead).sort((left, right) =>
             left.host.localeCompare(right.host),
         ),
@@ -354,6 +372,11 @@ function tunnelsPreserve(
                     : undefined;
             return {
                 ...tunnel,
+                access:
+                    earlier.access.manage === tunnel.access.manage &&
+                    earlier.access.use === tunnel.access.use
+                        ? earlier.access
+                        : tunnel.access,
                 routes,
                 info: tunnel.info && allow ? { ...tunnel.info, allow } : tunnel.info,
             };
@@ -599,7 +622,12 @@ export function happyAgentTunnelsStoreCreate(deps: {
     const tunnelOf = (tunnelId: string): HappyAgentTunnel | undefined =>
         store.getState().tunnels.find((tunnel) => tunnel.id === tunnelId);
 
-    const manages = (): boolean => store.getState().access === "manage";
+    /** Whether the reader may add a tunnel. */
+    const adds = (): boolean => store.getState().access === "manage";
+
+    /** Whether the reader may rename or revoke this tunnel, and change its routes. */
+    const manages = (tunnel: HappyAgentTunnel | undefined): tunnel is HappyAgentTunnel =>
+        tunnel?.access.manage === true;
 
     /** Changes the route draft, which takes back a refusal and names a new create. */
     const routeDraftUpdate = (change: Partial<HappyAgentTunnelRouteDraft>): void => {
@@ -635,7 +663,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
             };
         },
         tunnelAddOpen() {
-            if (disposed || !manages() || store.getState().tunnelAdd) return;
+            if (disposed || !adds() || store.getState().tunnelAdd) return;
             set({ tunnelAdd: { step: "naming", name: "" }, actionNotice: undefined });
         },
         tunnelAddClose() {
@@ -686,10 +714,8 @@ export function happyAgentTunnelsStoreCreate(deps: {
                         tunnelAdd: {
                             step: "failed",
                             name: add.name,
-                            error:
-                                refusalStatus(error) === 403
-                                    ? new UserError("You can't add tunnels.", "forbidden")
-                                    : happyAgentUserError(error),
+                            // A refusal carries the policies' own reasons.
+                            error: happyAgentUserError(error),
                         },
                     });
                 },
@@ -697,7 +723,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
         },
         tunnelRenameOpen(tunnelId) {
             const tunnel = tunnelOf(tunnelId);
-            if (disposed || !tunnel || !manages()) return;
+            if (disposed || !manages(tunnel)) return;
             if (store.getState().tunnelRename?.step === "saving") return;
             set({ tunnelRename: { step: "editing", tunnelId, name: tunnel.name } });
         },
@@ -742,7 +768,10 @@ export function happyAgentTunnelsStoreCreate(deps: {
                     if (disposed || store.getState().tunnelRename !== saving) return;
                     const status = refusalStatus(error);
                     if (status === 404) {
-                        forget("tunnelRename", { actionNotice: `${tunnel.name} was revoked.` });
+                        // Revoked, or hidden from the reader by a policy since the list was read.
+                        forget("tunnelRename", {
+                            actionNotice: `${tunnel.name} was revoked, or is no longer shown to you.`,
+                        });
                         load();
                         return;
                     }
@@ -750,10 +779,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
                         tunnelRename: {
                             ...saving,
                             step: "failed",
-                            error:
-                                status === 403
-                                    ? new UserError("You can't rename tunnels.", "forbidden")
-                                    : happyAgentUserError(error),
+                            error: happyAgentUserError(error),
                         },
                     });
                 },
@@ -761,7 +787,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
         },
         tunnelRemoveOpen(tunnelId) {
             const tunnel = tunnelOf(tunnelId);
-            if (disposed || !tunnel || !manages()) return;
+            if (disposed || !manages(tunnel)) return;
             if (store.getState().tunnelRemoval?.step === "removing") return;
             set({ tunnelRemoval: { step: "confirming", tunnelId, name: tunnel.name } });
         },
@@ -799,17 +825,14 @@ export function happyAgentTunnelsStoreCreate(deps: {
                     if (disposed || store.getState().tunnelRemoval !== removing) return;
                     const status = refusalStatus(error);
                     if (status === 404) {
-                        gone(`${removal.name} was already revoked.`);
+                        gone(`${removal.name} was already revoked, or is no longer shown to you.`);
                         return;
                     }
                     set({
                         tunnelRemoval: {
                             ...removing,
                             step: "failed",
-                            error:
-                                status === 403
-                                    ? new UserError("You can't revoke tunnels.", "forbidden")
-                                    : happyAgentUserError(error),
+                            error: happyAgentUserError(error),
                         },
                     });
                 },
@@ -818,7 +841,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
         routeAddOpen(tunnelId) {
             const snapshot = store.getState();
             const owner = snapshot.routeOwners[0];
-            if (disposed || !tunnelOf(tunnelId) || owner === undefined) return;
+            if (disposed || !manages(tunnelOf(tunnelId)) || owner === undefined) return;
             if (snapshot.routeAdd?.step === "creating") return;
             set({
                 routeAdd: {
@@ -905,21 +928,16 @@ export function happyAgentTunnelsStoreCreate(deps: {
                         routeAdd: {
                             ...creating,
                             step: "failed",
-                            error:
-                                refusalStatus(error) === 403
-                                    ? new UserError(
-                                          "You can't add routes to this tunnel.",
-                                          "forbidden",
-                                      )
-                                    : happyAgentUserError(error),
+                            error: happyAgentUserError(error),
                         },
                     });
                 },
             );
         },
         routeRemoveOpen(tunnelId, secretId) {
-            const route = tunnelOf(tunnelId)?.routes.find((entry) => entry.secretId === secretId);
-            if (disposed || !route) return;
+            const tunnel = tunnelOf(tunnelId);
+            const route = tunnel?.routes.find((entry) => entry.secretId === secretId);
+            if (disposed || !manages(tunnel) || !route) return;
             if (store.getState().routeRemoval?.step === "removing") return;
             set({
                 routeRemoval: {
@@ -983,10 +1001,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
                             routeRemoval: {
                                 ...removing,
                                 step: "failed",
-                                error:
-                                    status === 403
-                                        ? new UserError("You can't remove this route.", "forbidden")
-                                        : happyAgentUserError(error),
+                                error: happyAgentUserError(error),
                             },
                         });
                     },
