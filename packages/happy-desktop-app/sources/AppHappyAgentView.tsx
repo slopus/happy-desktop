@@ -11039,7 +11039,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 artifacts={props.artifacts}
                 {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
                 {...(taskArtifactLive ? { artifactLive: taskArtifactLive } : {})}
-                entities={documentEntities}
+                entities={peekDocumentEntities}
                 onFileLinkOpen={peekFileLinkOpen}
                 pane={peekChrome}
                 onVersionChange={(version) =>
@@ -11050,6 +11050,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 viewerId={`peek:${openGroup?.id ?? ""}`}
             />
         ) : null;
+    };
+    /** An artifact or agent a document in the peek names shows in the peek's place. */
+    const peekDocumentEntities: MessageReferences = {
+        ...documentEntities,
+        open: (reference) => {
+            const target = peekTargetOf({ kind: "reference", reference });
+            if (target === undefined) documentEntities.open(reference);
+            else placeStore.peekOpen(target);
+        },
     };
     /** A file link inside the peek shows its file in the peek's place. */
     const peekFileLinkOpen = (link: HappyAgentFileLink) => {
