@@ -995,7 +995,7 @@ export interface AppHappyAgentSession {
     readonly onboardingSettings?: () =>
         | import("happy-desktop-state").HappyAgentOnboardingSettingsStore
         | undefined;
-    /** Settings › Payments, on a Happy Cloud server that takes payments; absent or undefined elsewhere. */
+    /** Settings › Billing, on a Happy Cloud server that takes payments; absent or undefined elsewhere. */
     readonly payments?: () => import("happy-desktop-state").HappyAgentPaymentsStore | undefined;
     /** Settings › Compute, on a Happy Cloud server; absent or undefined elsewhere. */
     readonly compute?: () => import("happy-desktop-state").HappyAgentComputeStore | undefined;

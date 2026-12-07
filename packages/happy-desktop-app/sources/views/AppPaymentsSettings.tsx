@@ -101,7 +101,7 @@ function ledgerRow(
     };
 }
 
-/** Settings › Payments on Happy Cloud, composed from its store. */
+/** Settings › Billing on Happy Cloud, composed from its store. */
 export function AppPaymentsSettings(props: {
     readonly snapshot: HappyAgentPaymentsSnapshot;
     readonly store: HappyAgentPaymentsStore;
