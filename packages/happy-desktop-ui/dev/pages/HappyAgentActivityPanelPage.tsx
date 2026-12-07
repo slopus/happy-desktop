@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type {
     HappyAgentBackgroundProcess,
     HappyAgentGoal,
@@ -9,10 +9,11 @@ import { Button } from "../../src/Button";
 import {
     HappyAgentActivityPanel,
     type HappyAgentActivityCompute,
+    type HappyAgentActivityItem,
     type HappyAgentActivityRepository,
 } from "../../src/HappyAgentActivityPanel";
+import type { PaneHeaderChrome } from "../../src/PaneControls";
 import { TabbedPane } from "../../src/TabbedPane";
-import { WorkFloaty } from "../../src/WorkFloaty";
 import { ComponentPage, Specimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -153,36 +154,52 @@ const exitedProcesses: readonly HappyAgentBackgroundProcess[] = [
     },
 ];
 
-/** What the chat changed and published, as the side panel's Activity tab leads with it. */
-const workList = (
-    <WorkFloaty
-        agents={[]}
-        artifacts={[
-            {
-                id: "artifact:usage",
-                label: "Usage API sketch",
-                mark: { type: "icon", icon: "package" },
-            },
-        ]}
-        changes={[
-            {
-                id: "folder",
-                label: "happy-desktop",
-                mark: { type: "folder" },
-                trailing: { type: "changes", added: 128, deleted: 41 },
-            },
-        ]}
-        history={[
-            {
-                id: "artifact:migration",
-                label: "Migration notes",
-                mark: { type: "icon", icon: "package" },
-            },
-        ]}
-        onRowOpen={() => undefined}
-        placement="panel"
-    />
-);
+const artifacts: readonly HappyAgentActivityItem[] = [
+    { id: "usage", label: "Usage API sketch", detail: "Document" },
+    { id: "launch", label: "Launch checklist", detail: "Todo list" },
+];
+
+/** A second agent at work beside the first, as a busy chat has. */
+const runningAgents: readonly SubagentSummary[] = [
+    subagents[0]!,
+    {
+        ...subagents[0]!,
+        id: "sub-3" as SubagentSummary["id"],
+        description: "Review the side pane wiring",
+        taskName: "pane-review",
+        modelId: "opus-5.5",
+        activeSince: NOW - 40_000,
+        totalTokens: 6_100,
+    },
+    subagents[1]!,
+];
+
+/** The side pane as a cloud task draws it, Activity alone or beside Files. */
+function SidePane(props: { files: boolean; children: (pane: PaneHeaderChrome) => ReactNode }) {
+    return (
+        // The pane takes its box from its parent, as the side does in the app.
+        <div style={{ display: "flex", height: "640px", width: "360px" }}>
+            <TabbedPane
+                activeId="activity"
+                barHeld
+                barHidden={!props.files}
+                barOverlay
+                closePresentation="overlay"
+                onClose={() => undefined}
+                onSelect={() => undefined}
+                overflowFade
+                size="medium"
+                tabSizing="content"
+                tabs={[
+                    { closable: false, id: "activity", label: "Activity" },
+                    ...(props.files ? [{ closable: true, id: "files", label: "Files" }] : []),
+                ]}
+            >
+                {props.children({ layout: props.files ? "strip" : "lone" })}
+            </TabbedPane>
+        </div>
+    );
+}
 
 function DynamicActivityPanelFixture() {
     const [completed, setCompleted] = useState(false);
@@ -229,7 +246,7 @@ export function HappyAgentActivityPanelPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Happy Agent session activity monitor (`/goal`, `/tasks`, `/agents`, `/ps`): a cloud chat's computer and checkouts head it, live agents and terminals lead, settled agents stay in a collapsed disclosure, and agent rows can open their session. SSE-reactive."
+            summary="Happy Agent session activity and the side pane's empty state: artifacts, then compute with its Files and lines changed, then running agents and terminals; finished ones fold behind one band with their count. SSE-reactive."
             title="HappyAgentActivityPanel"
         >
             <Specimen
@@ -242,7 +259,7 @@ export function HappyAgentActivityPanelPage() {
             </Specimen>
 
             <Specimen
-                detail="finished agents and exited terminals listed as records, newest first, with each terminal's outcome; nothing is folded away"
+                detail="finished agents and exited terminals behind the folded Finished band; opened, they list newest first with each terminal's outcome"
                 label="Finished records"
                 number="01b"
                 stage="surface"
@@ -349,89 +366,109 @@ export function HappyAgentActivityPanelPage() {
             </Specimen>
 
             <Specimen
-                detail="the side panel's Activity tab: what the chat changed and published leads, then its running agents and terminals, goal, tasks, and every finished agent and terminal as a record"
-                label="Activity tab with work"
+                detail="the side pane's empty state in a cloud task: Activity alone is one row with no strip. Artifacts, then the computer with its Files and the lines changed, then what runs; Finished is one folded band with its count"
+                label="Side pane, Activity alone"
                 number="07"
                 stage="surface"
             >
-                <div style={{ display: "flex", height: "560px", width: "360px" }}>
-                    <HappyAgentActivityPanel
-                        backgroundProcesses={[...backgroundProcesses, ...exitedProcesses]}
-                        goal={goal}
-                        leading={workList}
-                        now={NOW}
-                        onBackgroundProcessStop={() => undefined}
-                        onSubagentSelect={() => undefined}
-                        placement="panel"
-                        subagents={subagents}
-                        tasks={tasks}
-                    />
-                </div>
+                <SidePane files={false}>
+                    {(pane) => (
+                        <HappyAgentActivityPanel
+                            artifacts={artifacts}
+                            backgroundProcesses={[backgroundProcesses[0]!, ...exitedProcesses]}
+                            compute={{ kind: "computer", label: "build-01", online: true }}
+                            files={{ label: "happy-cluster", changed: 6, added: 128, deleted: 41 }}
+                            now={NOW}
+                            onArtifactOpen={() => undefined}
+                            onBackgroundProcessStop={() => undefined}
+                            onFilesOpen={() => undefined}
+                            onSubagentSelect={() => undefined}
+                            pane={pane}
+                            placement="panel"
+                            repositories={repositories.slice(0, 1)}
+                            subagents={runningAgents}
+                            tasks={[]}
+                        />
+                    )}
+                </SidePane>
             </Specimen>
 
             <Specimen
-                detail="the side panel as the app draws it: Activity is its first tab, always present and never closable, ahead of Files and any opened tool; a cloud chat's computer and checkouts head it"
-                label="Side panel, Activity first"
+                detail="Files opened from Activity: the strip arrives in the band the pane already held, so Activity under it does not move"
+                label="Side pane, Activity beside Files"
                 number="08"
                 stage="surface"
             >
-                <TabbedPane
-                    activeId="activity"
-                    closePresentation="overlay"
-                    onClose={() => undefined}
-                    onSelect={() => undefined}
-                    overflowFade
-                    size="medium"
-                    style={{ height: "560px", width: "360px" }}
-                    tabSizing="content"
-                    tabs={[
-                        { closable: false, icon: "agents", id: "activity", label: "Activity" },
-                        { closable: true, icon: "files", id: "files", label: "Files" },
-                        { closable: true, icon: "terminal", id: "terminal", label: "Terminal" },
-                    ]}
-                >
-                    <HappyAgentActivityPanel
-                        backgroundProcesses={[...backgroundProcesses, ...exitedProcesses]}
-                        compute={{ kind: "computer", label: "build-01", online: true }}
-                        goal={goal}
-                        leading={workList}
-                        now={NOW}
-                        onBackgroundProcessStop={() => undefined}
-                        onSubagentSelect={() => undefined}
-                        placement="panel"
-                        repositories={repositories}
-                        subagents={subagents}
-                        tasks={tasks}
-                    />
-                </TabbedPane>
+                <SidePane files>
+                    {(pane) => (
+                        <HappyAgentActivityPanel
+                            artifacts={artifacts}
+                            backgroundProcesses={[backgroundProcesses[0]!, ...exitedProcesses]}
+                            compute={{ kind: "computer", label: "build-01", online: true }}
+                            files={{ label: "happy-cluster", changed: 6, added: 128, deleted: 41 }}
+                            now={NOW}
+                            onArtifactOpen={() => undefined}
+                            onBackgroundProcessStop={() => undefined}
+                            onFilesOpen={() => undefined}
+                            pane={pane}
+                            placement="panel"
+                            repositories={repositories.slice(0, 1)}
+                            subagents={runningAgents}
+                            tasks={[]}
+                        />
+                    )}
+                </SidePane>
             </Specimen>
 
             <Specimen
-                detail="the permanent tab before the chat has done anything: one quiet line"
-                label="Side panel, empty"
+                detail="a Happy Agent project: no computer record and no artifacts, so Compute is its Files and the workspaces the chat made"
+                label="Side pane, Happy Agent project"
                 number="09"
                 stage="surface"
             >
-                <TabbedPane
-                    activeId="activity"
-                    closePresentation="overlay"
-                    onSelect={() => undefined}
-                    size="medium"
-                    style={{ height: "240px", width: "360px" }}
-                    tabSizing="content"
-                    tabs={[
-                        { closable: false, icon: "agents", id: "activity", label: "Activity" },
-                        { closable: true, icon: "files", id: "files", label: "Files" },
-                    ]}
-                >
-                    <HappyAgentActivityPanel
-                        backgroundProcesses={[]}
-                        now={NOW}
-                        placement="panel"
-                        subagents={[]}
-                        tasks={[]}
-                    />
-                </TabbedPane>
+                <SidePane files={false}>
+                    {(pane) => (
+                        <HappyAgentActivityPanel
+                            backgroundProcesses={backgroundProcesses.slice(1)}
+                            files={{ label: "happy-desktop", changed: 3, added: 52, deleted: 9 }}
+                            now={NOW}
+                            onFilesOpen={() => undefined}
+                            onWorkspaceOpen={() => undefined}
+                            pane={pane}
+                            placement="panel"
+                            subagents={subagents.slice(0, 1)}
+                            tasks={[]}
+                            workspaces={[
+                                {
+                                    id: "fix-login",
+                                    label: "fix-login",
+                                    detail: "made by this chat",
+                                    changes: { added: 14, deleted: 3 },
+                                },
+                            ]}
+                        />
+                    )}
+                </SidePane>
+            </Specimen>
+
+            <Specimen
+                detail="nothing to show yet: one quiet line"
+                label="Side pane, empty"
+                number="09b"
+                stage="surface"
+            >
+                <SidePane files={false}>
+                    {(pane) => (
+                        <HappyAgentActivityPanel
+                            backgroundProcesses={[]}
+                            now={NOW}
+                            pane={pane}
+                            placement="panel"
+                            subagents={[]}
+                            tasks={[]}
+                        />
+                    )}
+                </SidePane>
             </Specimen>
 
             <Specimen
