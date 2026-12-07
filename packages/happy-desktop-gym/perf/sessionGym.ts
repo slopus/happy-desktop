@@ -17,6 +17,14 @@ import { request } from "node:http";
 import { join } from "node:path";
 import { chromium, type CDPSession, type Locator, type Page } from "playwright";
 
+// This fixture owns a fresh loopback cluster protocol and browser profile;
+// it needs none of the copied single-user daemon's paths or credentials.
+if (process.env.PERF_MODE === "cluster-leave") {
+    const { clusterLeaveRun } = await import("./clusterLeaveRun.js");
+    await clusterLeaveRun();
+    process.exit(0);
+}
+
 const env = (name: string, fallback?: string): string => {
     const value = process.env[name] ?? fallback;
     if (value === undefined) throw new Error(`${name} is required.`);
