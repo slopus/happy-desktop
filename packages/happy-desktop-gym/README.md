@@ -400,7 +400,8 @@ explicitly after collecting the artifacts.
 
 `PERF_MODE=cluster-leave` in `perf/sessionGym.ts` drives the built **cloud web renderer** in
 headless Chromium. It clicks the active task's **Leave** control (not Archive or Switch),
-checks the fixture's membership, rejoins the task, and alternates between two owners. The
+checks the fixture's membership, rejoins the task, and alternates between a reader-owned
+task and one owned by a teammate. The
 sidebar contains twelve joined tasks, nested agent work, a DM and a group conversation.
 
 ```sh
@@ -420,11 +421,16 @@ copied user profile, provider credentials, or team data.
 `PERF_OUT` selects the JSON output (default `.context/cluster-leave.json`). It reports the
 trusted click to row removal and to the next paint opportunity, plus frame gaps during the
 glide, visible rows/spinners, traffic counts, renderer script/style/layout time, and API
-requests. The second animation frame is a paint opportunity, not a timestamp from the
+requests. Request counts and renderer CPU metrics cover the glide window, not just the
+click handler. The JSON includes separate summaries by owner and a fingerprint of the
+built renderer. The gym rejects refused API calls, verifies both messaging rows change,
+and checks a live delta-only marker in each streaming conversation outside the timed trials.
+The second animation frame is a paint opportunity, not a timestamp from the
 display. Compare the three workloads on the same build and machine; with only six samples
 the cheap p95 is the slowest sample. `PERF_RENDERER_DIR` selects an alternate cloud web build.
 `PERF_CLUSTER_LATENCY_MS=75` adds a controlled 75 ms minimum request latency in Chromium
-after startup; the default is unthrottled loopback. This is synthetic, not a sampled WAN trace.
+after startup and verifies it on the leave POST; the default is unthrottled loopback.
+This is synthetic, not a sampled WAN trace.
 
 ## Session gym leak mode
 

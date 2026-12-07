@@ -1,4 +1,5 @@
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type CDPSession, type Page } from "playwright";
@@ -266,7 +267,20 @@ async function runArm(
                     };
                     page.on("request", countRequest);
                     const metrics = await metricSnapshot(cdp);
-                    const timing = await measureLeave(page, rowId, label);
+                    const [timing, leaveResponse] = await Promise.all([
+                        measureLeave(page, rowId, label),
+                        page.waitForResponse(
+                            (res) =>
+                                res.request().method() === "POST" &&
+                                new URL(res.url()).pathname === `/v0/tasks/${target.id}/leave`,
+                        ),
+                    ]);
+                    const network = leaveResponse.request().timing();
+                    const leaveRequestMs = network.responseStart - network.requestStart;
+                    if (!leaveResponse.ok() || leaveRequestMs < Math.max(0, latencyMs - 3))
+                        throw new Error(
+                            `Leave response ${leaveResponse.status()} took ${leaveRequestMs}ms; expected requested latency ${latencyMs}ms`,
+                        );
                     const after = await metricSnapshot(cdp);
                     page.off("request", countRequest);
                     await fixture.verifyLeft(target.id);
@@ -290,6 +304,7 @@ async function runArm(
                     if (i >= 0)
                         samples.push({
                             target: target.label,
+                            leaveRequestMs,
                             owner: target.ownerId === fixture.memberId ? "reader" : "teammate",
                             visibleSpinners,
                             visibleRows,
@@ -304,16 +319,62 @@ async function runArm(
                     await fixture.rejoin(target.id);
                     await targetRow.waitFor();
                 }
+                // Separate from the timing window. A stream written to a socket
+                // isn't proof its deltas were valid. The marker isn't in the
+                // creation or HTTP history, and there is no partial before delta 64.
+                const liveTextConfirmed: string[] = [];
+                for (const stream of fixture.streamTargets) {
+                    await page
+                        .locator(row)
+                        .filter({ has: page.locator(`[aria-label="Leave ${stream.label}"]`) })
+                        .click();
+                    const chat = page.locator(
+                        '[data-happy-desktop-ui="conversation-view"]:visible',
+                    );
+                    await page
+                        .locator(`${row}[aria-current="page"]`)
+                        .filter({ has: page.locator(`[aria-label="Leave ${stream.label}"]`) })
+                        .waitFor();
+                    await chat.first().waitFor();
+                    await fixture.startTraffic("mixed");
+                    try {
+                        await chat
+                            .getByText(fixture.activeDeltaMarker(stream.agentId), { exact: false })
+                            .first()
+                            .waitFor({ timeout: 2500 });
+                        liveTextConfirmed.push(stream.agentId);
+                    } finally {
+                        await fixture.stopTraffic();
+                    }
+                }
                 if (errors.length) throw new Error(errors.join("; "));
+                if (badRoutes.size)
+                    throw new Error(`Unexpected API refusals: ${[...badRoutes].join(", ")}`);
+                const measured = [...samples];
                 return {
                     arm,
                     fixture: fixture.kind,
                     requestedAgents: agents,
+                    liveTextConfirmed,
                     requestsRefused: [...badRoutes],
                     samples,
                     commitMs: stats(samples.map((s) => s.removed)),
                     paintOpportunityMs: stats(samples.map((s) => s.paint)),
                     worstFrameGapMs: stats(samples.map((s) => s.maxFrameGap)),
+                    byOwner: Object.fromEntries(
+                        ["reader", "teammate"].map((owner) => {
+                            const same = measured.filter((s) => s.owner === owner);
+                            return [
+                                owner,
+                                {
+                                    count: same.length,
+                                    commitMs: stats(same.map((s) => s.removed)),
+                                    paintOpportunityMs: stats(same.map((s) => s.paint)),
+                                    worstFrameGapMs: stats(same.map((s) => s.maxFrameGap)),
+                                },
+                            ];
+                        }),
+                    ),
                 };
             } catch (error) {
                 throw new Error(
@@ -357,7 +418,11 @@ export async function clusterLeaveRun() {
     const assets = resolve(
         process.env.PERF_RENDERER_DIR ?? resolve(root, "packages/happy-desktop-web/dist/cloud-web"),
     );
-    await access(resolve(assets, "index.html"));
+    // Vite's HTML names its content-hashed JS and CSS, so this identifies
+    // the actual build even when PERF_RENDERER_DIR points outside this checkout.
+    const rendererIndexSha256 = createHash("sha256")
+        .update(await readFile(resolve(assets, "index.html")))
+        .digest("hex");
     const output = resolve(process.env.PERF_OUT ?? resolve(root, ".context/cluster-leave.json"));
     const browser = await chromium.launch();
     try {
@@ -384,7 +449,11 @@ export async function clusterLeaveRun() {
         await mkdir(dirname(output), { recursive: true });
         await writeFile(
             output,
-            JSON.stringify({ depth, runs, latencyMs, browser: browser.version(), arms }, null, 2),
+            JSON.stringify(
+                { depth, runs, latencyMs, rendererIndexSha256, browser: browser.version(), arms },
+                null,
+                2,
+            ),
         );
         console.log("Wrote", output);
     } finally {
