@@ -599,12 +599,7 @@ export {
 } from "./WorkspaceLifecycleNotice";
 export { Switch, type SwitchProps, type SwitchSize } from "./Switch";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
-export {
-    ConversationChatCard,
-    type ConversationChatCardPlacement,
-    type ConversationChatCardProps,
-    type ConversationChatCardState,
-} from "./ConversationChatCard";
+export { ConversationChatCard, type ConversationChatCardProps } from "./ConversationChatCard";
 export {
     SegmentedControl,
     type SegmentedControlProps,
@@ -640,12 +635,11 @@ export {
     type LottieScenePlay,
     type LottieSceneProps,
 } from "./LottieScene";
-export { TabCarried, type TabItem, Tabs, type TabsProps, type TabsSize } from "./Tabs";
+export { type TabItem, Tabs, type TabsProps, type TabsSize } from "./Tabs";
 export { TabbedPane, type TabbedPaneProps } from "./TabbedPane";
 export {
     TASK_LAYOUT_DEFAULT_SIZE,
     TaskLayout,
-    taskLayoutSizeAt,
     type TaskLayoutDropTarget,
     type TaskLayoutPaneName,
     type TaskLayoutProps,

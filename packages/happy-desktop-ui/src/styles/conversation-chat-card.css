@@ -153,9 +153,8 @@
     outline-offset: 2px;
 }
 
-/* Folded, the header says what the agent is doing: its latest tool call as
-   the transcript's own one-line section, or "Working…". It takes the room
-   before the controls and is cut, never wraps. */
+/* Folded, the header says "Working…" while the agent works. It takes the
+   room before the controls and is cut, never wraps. */
 .happy-conversation-chat-card__activity {
     display: flex;
     flex: 1 1 0;
@@ -167,10 +166,6 @@
     font-size: 13px;
     line-height: 18px;
     white-space: nowrap;
-}
-
-.happy-conversation-chat-card__activity .happy-tool-section {
-    padding: 0;
 }
 
 /*
@@ -214,15 +209,6 @@
     min-width: 8px;
 }
 
-/* What the card floats over fills the surface under it. */
-.happy-conversation-chat-card__beneath {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-height: 0;
-    width: 100%;
-}
-
 .happy-conversation-chat-card__history {
     display: flex;
     flex: 1 1 0;
@@ -233,6 +219,7 @@
     border-radius: 23px 23px 0 0;
     /* Whatever the transcript stacks stays under the header standing over it. */
     isolation: isolate;
+    --happy-main-cover-top: 32px;
 }
 
 /*
@@ -240,10 +227,6 @@
  * dissolves over the card's top 24px only: an eased stencil, so it reads as one
  * soft edge, and a line passing under the fold is still legible beside it.
  */
-.happy-conversation-chat-card__history {
-    --happy-main-cover-top: 32px;
-}
-
 .happy-conversation-chat-card__history .happy-message-list__viewport {
     -webkit-mask-image: linear-gradient(
         to bottom,
