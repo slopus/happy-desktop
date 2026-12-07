@@ -350,8 +350,9 @@ export function happyAgentPlacePeekCloseSteps(stack: HappyAgentPlaceStack): {
 
 /**
  * The peek's thing was kept: as main, or as a side tab. Its places and
- * everything ahead go, so Back does not undo it; kept in the side pane, focus
- * goes there.
+ * everything ahead go, so Back does not undo it. Focus goes where the thing
+ * now is: kept in the side pane, there; kept as main, to main, even from a
+ * peek opened while the side pane had it.
  */
 export function happyAgentPlacePeekKeepSteps(
     stack: HappyAgentPlaceStack,
@@ -359,11 +360,12 @@ export function happyAgentPlacePeekKeepSteps(
 ): readonly HappyAgentPlaceStep[] {
     const range = happyAgentPlacePeekRange(stack);
     const below = range === undefined ? stack.index : range.from - 1;
+    const base = happyAgentPlaceBase(stack, below);
+    const to = where === "main" ? base : below;
     const steps: HappyAgentPlaceStep[] = [];
-    if (range !== undefined) {
-        steps.push({ kind: "go", index: below });
-        steps.push({ kind: "drop", from: range.from, to: stack.inners.length });
-    }
+    if (to !== stack.index) steps.push({ kind: "go", index: to });
+    if (range !== undefined || to !== below)
+        steps.push({ kind: "drop", from: to + 1, to: stack.inners.length });
     if (where === "side" && stack.inners[below]?.kind !== "side")
         steps.push({ kind: "push", inner: { kind: "side" } });
     return steps;
