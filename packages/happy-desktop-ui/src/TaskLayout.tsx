@@ -280,7 +280,13 @@ export function TaskLayout(props: TaskLayoutProps) {
     const root = useRef<HTMLDivElement>(null);
     // One drag in flight: what the divider would settle on, and the room it is
     // being dragged in, read at pointer-down so the snap points hold still.
-    const drag = useRef<{ total: number; left: number; size: TaskLayoutSplitSize } | null>(null);
+    const drag = useRef<{
+        total: number;
+        left: number;
+        size: TaskLayoutSplitSize;
+        /** Stops listening for the window losing focus, which ends the drag too. */
+        unlisten: () => void;
+    } | null>(null);
     const [dragSize, setDragSize] = useState<TaskLayoutSplitSize>();
     const [dragTotal, setDragTotal] = useState<number>();
     const min = PANE_MIN_WIDTH;
@@ -434,6 +440,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         const current = drag.current;
         if (!current) return;
         drag.current = null;
+        current.unlisten();
         setDragSize(undefined);
         setDragTotal(undefined);
         // The panes already stand at the size let go of: nothing glides back
@@ -669,7 +676,17 @@ export function TaskLayout(props: TaskLayoutProps) {
                             min,
                             mainMin,
                         );
-                        drag.current = { total: bounds.width, left: bounds.left, size: at };
+                        // A window that loses focus mid-drag never sees the
+                        // release, so losing it lets go where the divider is.
+                        const view = event.currentTarget.ownerDocument.defaultView;
+                        const blur = () => dragEnd();
+                        view?.addEventListener("blur", blur);
+                        drag.current = {
+                            total: bounds.width,
+                            left: bounds.left,
+                            size: at,
+                            unlisten: () => view?.removeEventListener("blur", blur),
+                        };
                         setDragTotal(bounds.width);
                         setDragSize(at);
                     }}

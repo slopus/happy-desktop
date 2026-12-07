@@ -360,6 +360,15 @@
 }
 
 /*
+ * A web page's guest is laid over its pane from outside the layout, and a
+ * release over it goes to the page, not to the divider holding the pointer:
+ * the drag would stay held. It is out of reach for as long as the drag lasts.
+ */
+:root:has(.happy-task-layout[data-dragging]) .happy-browser-guest-frame {
+    pointer-events: none;
+}
+
+/*
  * A size an open split comes to by itself, such as a file's changes coming to
  * the front of the side pane, is one glide to the new widths. A drag follows
  * the pointer and does not glide, and the side pane opening, unfolding, or
