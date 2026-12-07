@@ -79,6 +79,8 @@ const FILES: TabItem = { id: "files", label: "Files", icon: "files" };
 const RELEASE: TabItem = { id: "release", label: "release.yml", icon: "doc" };
 /** What main's + opens in the side pane: this viewer's own new tab, offering what can be added. */
 const NEW_TAB: TabItem = { id: "new", label: "New tab", icon: "globe" };
+/** The same new tab after the Happy Agent refused the document it asked for. */
+const NEW_TAB_REFUSED: TabItem = { id: "new-refused", label: "New tab", icon: "globe" };
 
 type PaneName = "main" | "side";
 
@@ -211,6 +213,7 @@ function contentOf(tab: TabItem, scope: string, chrome: PaneHeaderChrome): React
         case PLAN.id:
             return <Plan />;
         case NEW_TAB.id:
+        case NEW_TAB_REFUSED.id:
             return (
                 <BrowserPanel
                     active
@@ -229,6 +232,16 @@ function contentOf(tab: TabItem, scope: string, chrome: PaneHeaderChrome): React
                             },
                         ],
                         recent: [],
+                        ...(tab.id === NEW_TAB_REFUSED.id
+                            ? {
+                                  refused: {
+                                      title: "Could not make a document",
+                                      message:
+                                          "This Happy Agent could not save the document. Try again.",
+                                      onDismiss: noop,
+                                  },
+                              }
+                            : {}),
                     }}
                 />
             );
@@ -289,7 +302,9 @@ function Pane(props: {
     const chrome: PaneHeaderChrome = {
         layout: lone ? "lone" : "strip",
         // This viewer's own new tab is not the task's to move: it only closes.
-        ...(active.id === NEW_TAB.id ? {} : { menu: menuOf(props.pane, props.split) }),
+        ...(active.id === NEW_TAB.id || active.id === NEW_TAB_REFUSED.id
+            ? {}
+            : { menu: menuOf(props.pane, props.split) }),
         onMenuSelect: (item) => {
             if (item === "move") props.moves?.onMove(active.id);
         },
@@ -325,6 +340,7 @@ function Pane(props: {
         >
             {active.id === CHAT.id ||
             active.id === NEW_TAB.id ||
+            active.id === NEW_TAB_REFUSED.id ||
             active.id === PRICING.id ||
             active.id === RELEASE.id ? (
                 content
@@ -753,6 +769,19 @@ const SCREENS: readonly Screen[] = [
                 main={[CHAT]}
                 scope={scope}
                 side={[NEW_TAB]}
+                size={{ kind: "ratio", main: 2, side: 1 }}
+            />
+        ),
+    },
+    {
+        id: "e2b-add-refused",
+        label: "E2b · Adding to the side, refused",
+        detail: "Document makes an untitled document in the task's conversation and opens it once the Happy Agent has it. Refused, the new tab stays as it was and says why under its offers, so none of them moves; it can be asked for again.",
+        content: (scope) => (
+            <Split
+                main={[CHAT]}
+                scope={scope}
+                side={[NEW_TAB_REFUSED]}
                 size={{ kind: "ratio", main: 2, side: 1 }}
             />
         ),

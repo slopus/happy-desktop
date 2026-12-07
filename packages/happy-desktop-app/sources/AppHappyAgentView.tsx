@@ -90,6 +90,7 @@ import type {
     HappyAgentArtifactAuthor,
     HappyAgentArtifactCatalogStore,
     HappyAgentArtifactChatContext,
+    HappyAgentArtifactCreationSnapshot,
     HappyAgentArtifactPeopleStore,
     HappyAgentArtifactId,
     HappyAgentArtifactLive,
@@ -284,6 +285,7 @@ import {
     type ArtifactLiveRenderer,
     type BrowserContentRenderer,
     type BrowserPanelProps,
+    type BrowserStartRefusal,
     type BrowserStartTool,
     HtmlPreviewFrame,
     type HtmlPreviewRenderer,
@@ -3903,6 +3905,11 @@ const FEED_UNREAD_NONE: HappyAgentFeedUnreadSnapshot = {
 const CHECKOUTS_NONE: HappyAgentCheckoutsSnapshot = { status: "loading", checkouts: [] };
 const checkoutsNoop = () => CHECKOUTS_NONE;
 const checkoutsSubscribeNoop = () => () => undefined;
+const CREATION_NONE: HappyAgentArtifactCreationSnapshot = {
+    dialog: { phase: "closed" },
+    refused: null,
+};
+const creationNoop = () => CREATION_NONE;
 
 /**
  * The checkouts the Activity tab lists. A failed one is not listed: the tool
@@ -6909,7 +6916,8 @@ function HappyAgentArtifactCatalogSurface(props: {
                 title="No artifacts here"
             />
         );
-    const refused = creation.refused;
+    // A document refused in a conversation is said on the new tab it was asked from.
+    const refused = creation.refused?.agentId === undefined ? creation.refused : null;
     return (
         <>
             <HappyAgentArtifactsPage
@@ -8077,6 +8085,12 @@ function useComposerModelUsageWatch(
 
 function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
+    const creationStore = props.artifacts?.creation();
+    const creation = useSyncExternalStore(
+        creationStore?.subscribe ?? checkoutsSubscribeNoop,
+        creationStore?.get ?? creationNoop,
+        creationStore?.get ?? creationNoop,
+    );
     const checkoutsStore =
         props.chatId === undefined ? undefined : props.checkoutsOf?.(props.chatId);
     const checkouts = useSyncExternalStore(
@@ -8459,6 +8473,19 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         ((taskPanes.side !== undefined && !taskPanes.sideCollapsed) || taskSideLocal);
     const taskOwnChatPane =
         taskPanes && taskOwnAgentId ? taskPanesChatPane(taskPanes, taskOwnAgentId) : undefined;
+    // A document a new tab asked for in this conversation, which the Happy
+    // Agent refused: said on the new tab, which still offers it again.
+    const refusedDocument = creation.refused;
+    const startRefused: BrowserStartRefusal | undefined =
+        refusedDocument !== null &&
+        refusedDocument.agentId !== undefined &&
+        refusedDocument.agentId === (taskPanes !== undefined ? taskOwnAgentId : props.chatId)
+            ? {
+                  title: "Could not make a document",
+                  message: refusedDocument.error.message,
+                  onDismiss: () => creationStore?.refusedDismiss(),
+              }
+            : undefined;
     const taskSideLocalClear = () => {
         if (props.workspace.panel.get().open) props.workspace.panel.panelToggle();
     };
@@ -10378,12 +10405,16 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         id: "document",
                                         icon: "doc",
                                         label: "Document",
+                                        // Opened once the Happy Agent has it, so the
+                                        // viewer never reads a document that is not
+                                        // there yet; a refusal is said on this tab.
                                         onSelect: () => {
-                                            void artifacts.artifactCreate(owner).then(
-                                                (artifactId) =>
+                                            const made = artifacts.creation().documentCreate(owner);
+                                            made?.created.then(
+                                                () =>
                                                     add({
                                                         kind: "artifact",
-                                                        artifactId,
+                                                        artifactId: made.artifactId,
                                                         version: null,
                                                     }),
                                                 () => undefined,
@@ -10516,6 +10547,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         <HappyAgentPanelBody
                             workspace={props.workspace}
                             {...(taskSideShared ? { shared: taskSideShared } : {})}
+                            {...(startRefused ? { startRefused } : {})}
                             {...filesView}
                             {...(openGroup ? { groupId: openGroup.id } : {})}
                             previewContext={{
@@ -10545,19 +10577,20 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                 : {})}
                             {...(props.artifacts && props.chatId
                                 ? {
+                                      // The same untitled document a task's new tab
+                                      // makes, opened once the Happy Agent has it.
                                       onArtifactNew: (replacing: HappyAgentPanelTabId) => {
                                           const panelStore = props.workspace.panel;
-                                          void props
-                                              .artifacts!.artifactCreate(
-                                                  props.chatId as HappyAgentSessionId,
-                                              )
-                                              .then(
-                                                  (artifactId) => {
-                                                      panelStore.artifactViewOpen(artifactId);
-                                                      panelStore.tabClose(replacing);
-                                                  },
-                                                  () => undefined,
-                                              );
+                                          const made = props
+                                              .artifacts!.creation()
+                                              .documentCreate(props.chatId as HappyAgentSessionId);
+                                          made?.created.then(
+                                              () => {
+                                                  panelStore.artifactViewOpen(made.artifactId);
+                                                  panelStore.tabClose(replacing);
+                                              },
+                                              () => undefined,
+                                          );
                                       },
                                   }
                                 : {})}
@@ -14589,6 +14622,8 @@ function HappyAgentPanelBody(
         workspace: HappyAgentWorkspaceStore;
         /** A task's shared side pane, ahead of this viewer's own views. */
         shared?: HappyAgentPanelShared;
+        /** The document a new tab here asked for and the Happy Agent refused. */
+        startRefused?: BrowserStartRefusal;
         /** The group whose panel this is, whose artifact tab reads its own viewer. */
         groupId?: HappyAgentGroupId;
         activity?: HappyAgentConversationSnapshot;
@@ -15054,6 +15089,7 @@ function HappyAgentPanelBody(
                                               : []),
                                       ],
                                 recent: props.panel.browserRecent,
+                                ...(props.startRefused ? { refused: props.startRefused } : {}),
                             }),
                             ...(props.happyAgentAvailability === undefined
                                 ? {}

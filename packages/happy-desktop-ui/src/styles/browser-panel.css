@@ -154,6 +154,15 @@
     padding: 8px;
 }
 
+/* A refused offer, under the list so nothing in it moves, on the list's inset. */
+.happy-browser-panel__start-refused {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    padding: 0 8px 8px;
+}
+
 .happy-browser-panel__start-row {
     display: flex;
     flex: none;
