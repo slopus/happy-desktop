@@ -9,6 +9,10 @@
 .happy-task-layout {
     /* The band a pane's strip stands in: a medium `TabbedPane` bar. */
     --happy-task-layout-band: 40px;
+    /* The controls' inset from main's edge, and how wide they stand: the
+       inset and one 28px button, and 30px more for each further one. */
+    --happy-task-layout-toggle-inset: 6px;
+    --happy-task-layout-controls: 34px;
     /* Positioning context for the snap guides laid over both panes. */
     position: relative;
     display: flex;
@@ -290,12 +294,6 @@
     transition: right 180ms ease-out;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .happy-task-layout[data-glide] > .happy-task-layout__toggle {
-        transition: none;
-    }
-}
-
 /*
  * A pane's tab is as wide as its title, up to one width whatever the pane's
  * width: a longer title fades out within it. Tabs never shrink; a strip too
@@ -303,13 +301,6 @@
  */
 .happy-task-layout__pane-content .happy-tabbed-pane[data-tab-sizing="content"] .happy-tabs__tab {
     max-width: 240px;
-}
-
-.happy-task-layout {
-    /* The controls' inset from main's edge, and how wide they stand: the
-       inset and one 28px button, and 30px more for each further one. */
-    --happy-task-layout-toggle-inset: 6px;
-    --happy-task-layout-controls: 34px;
 }
 
 .happy-task-layout[data-side-toggle][data-add] {
@@ -326,8 +317,13 @@
     --happy-pane-header-end-lane: var(--happy-task-layout-controls);
 }
 
+/* A side pane taking main over stands under main's controls, so its strip and
+   headers end before them, as main's do. */
 .happy-task-layout:is([data-side-toggle], [data-add])[data-side-collapsed]
     > .happy-task-layout__pane[data-pane="main"]
+    > .happy-task-layout__pane-content,
+.happy-task-layout[data-takeover]
+    > .happy-task-layout__pane[data-pane="side"]
     > .happy-task-layout__pane-content {
     --happy-tabbed-pane-end-lane: calc(
         var(--happy-task-layout-controls) + 2px + var(--happy-desktop-app-shell-caption-inset, 0px)
@@ -337,9 +333,12 @@
     );
 }
 
-/* An open side pane meets the window's trailing edge, under its caption buttons. */
+/* An open side pane meets the window's trailing edge, under its caption
+   buttons, and its bottom-right corner, where macOS rounds the frame: its
+   scrollports hold their bar 16px off that end (see scrollbar.css). */
 .happy-task-layout__pane[data-pane="side"] > .happy-task-layout__pane-content {
     --happy-pane-header-end-lane: var(--happy-desktop-app-shell-caption-inset, 0px);
+    --happy-scrollbar-end-inset: 16px;
 }
 
 .happy-task-layout:is([data-side-toggle], [data-add])
@@ -371,7 +370,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .happy-task-layout[data-glide] > .happy-task-layout__pane {
+    .happy-task-layout[data-glide] > :is(.happy-task-layout__pane, .happy-task-layout__toggle) {
         transition: none;
     }
 }
@@ -409,27 +408,6 @@
     > .happy-task-layout__pane[data-pane="main"]
     .happy-tabs__tab-underline {
     opacity: 0.5;
-}
-
-/*
- * The side pane meets the window's bottom-right corner, where macOS rounds the
- * frame: its scrollports hold their bar 16px off that end (see scrollbar.css).
- */
-.happy-task-layout__pane[data-pane="side"] > .happy-task-layout__pane-content {
-    --happy-scrollbar-end-inset: 16px;
-}
-
-/* A side pane taking main over stands under main's controls, so its strip and
-   headers end before them, as main's do. */
-.happy-task-layout[data-takeover]
-    > .happy-task-layout__pane[data-pane="side"]
-    > .happy-task-layout__pane-content {
-    --happy-tabbed-pane-end-lane: calc(
-        var(--happy-task-layout-controls) + 2px + var(--happy-desktop-app-shell-caption-inset, 0px)
-    );
-    --happy-pane-header-end-lane: calc(
-        var(--happy-task-layout-controls) + var(--happy-desktop-app-shell-caption-inset, 0px)
-    );
 }
 
 .happy-task-layout[data-takeover]
