@@ -87,6 +87,13 @@ export type TaskLayoutProps = {
      * `ConversationChatCard`. It is laid over the pane, which keeps its whole box.
      */
     floating?: ReactNode;
+    /**
+     * A peek laid over the main pane, usually a `PeekSheet`. Main keeps its
+     * whole box and everything in it, out of reach until the peek goes; the
+     * side pane stays as it is and usable. Focus inside it is the `peek`
+     * focus.
+     */
+    peek?: ReactNode;
     /** The narrowest either pane may be dragged to. */
     paneMinWidth?: number;
     /**
@@ -240,6 +247,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         "dividerPreview",
         "dropTargets",
         "floating",
+        "peek",
         "main",
         "mainReadableWidth",
         "onAdd",
@@ -434,11 +442,14 @@ export function TaskLayout(props: TaskLayoutProps) {
         children: ReactNode,
     ): ReactNode => {
         const workspace = part === "task-layout-main-content" ? "workspace" : undefined;
+        // Under a peek, main is there to be seen and not reached.
+        const covered = workspace !== undefined && local.peek ? true : undefined;
         return target ? (
             <TransferZone
                 className="happy-task-layout__pane-content"
                 data-app-shell-pane={workspace}
                 data-happy-desktop-ui={part}
+                inert={covered}
                 icon={target.icon ?? "panel-expand"}
                 id={target.id}
                 label={target.label}
@@ -451,6 +462,7 @@ export function TaskLayout(props: TaskLayoutProps) {
                 className="happy-task-layout__pane-content"
                 data-app-shell-pane={workspace}
                 data-happy-desktop-ui={part}
+                inert={covered}
             >
                 {children}
             </div>
@@ -581,8 +593,19 @@ export function TaskLayout(props: TaskLayoutProps) {
                     <div
                         className="happy-task-layout__floating"
                         data-happy-desktop-ui="task-layout-floating"
+                        inert={local.peek ? true : undefined}
                     >
                         {local.floating}
+                    </div>
+                ) : null}
+                {local.peek ? (
+                    <div
+                        className="happy-task-layout__peek"
+                        data-happy-desktop-ui="task-layout-peek"
+                        data-task-layout-pane="peek"
+                        tabIndex={-1}
+                    >
+                        {local.peek}
                     </div>
                 ) : null}
             </div>

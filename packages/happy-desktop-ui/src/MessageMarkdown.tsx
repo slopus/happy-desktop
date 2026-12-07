@@ -13,6 +13,7 @@ import { happyShareLinkParse, isHappyUrl, type HappyReference } from "happy-desk
 import Markdown, { type Components, type ExtraProps, type UrlTransform } from "react-markdown";
 import type { Processor } from "unified";
 import { FileRevealContext, LinkContextMenu } from "./LinkContextMenu";
+import { usePeekLink } from "./peekLinks";
 import { Icon } from "./Icon";
 import { CopyButton } from "./CopyButton";
 import { filePreviewKind } from "./FilePreview";
@@ -174,6 +175,13 @@ export const MessageReferenceLink = ({
     reference: HappyReference;
 }) => {
     const view = references.view(reference);
+    // An artifact or an agent's chat this reader can open peeks, where the
+    // surface peeks; anything else opens as it always did.
+    const peek = usePeekLink(
+        view.type === "link" && (reference.kind === "artifact" || reference.kind === "agent")
+            ? { kind: "reference", reference }
+            : undefined,
+    );
     if (view.type === "person")
         return (
             <MessageMention href={href} person={view}>
@@ -182,35 +190,40 @@ export const MessageReferenceLink = ({
         );
     const busy = view.type === "link" && view.busy;
     return (
-        <a
-            className="happy-message__md-link happy-message__md-reference"
-            data-busy={busy ? "" : undefined}
-            data-happy-desktop-ui="message-md-reference"
-            data-reference-kind={reference.kind}
-            href={href}
-            // The href exists so this is a real, focusable link whose address,
-            // as written, can be copied. What it names is open here, and
-            // `happy://` belongs to Happy, which the mobile app may own on this
-            // machine, so no click — plain, modified, or middle — may hand it
-            // to the browser or the OS: every one opens it here.
-            onClick={(event) => {
-                event.preventDefault();
-                references.open(reference);
-            }}
-            onAuxClick={(event) => {
-                event.preventDefault();
-                if (event.button === 1) references.open(reference);
-            }}
-            onDragStart={(event) => event.preventDefault()}
-        >
-            {busy ? (
-                <ShimmerText inline sweep="sheen" tone="inherit">
-                    {children}
-                </ShimmerText>
-            ) : (
-                children
-            )}
-        </a>
+        <>
+            <a
+                className="happy-message__md-link happy-message__md-reference"
+                data-busy={busy ? "" : undefined}
+                data-happy-desktop-ui="message-md-reference"
+                data-reference-kind={reference.kind}
+                href={href}
+                // The href exists so this is a real, focusable link whose address,
+                // as written, can be copied. What it names is open here, and
+                // `happy://` belongs to Happy, which the mobile app may own on this
+                // machine, so no click — plain, modified, or middle — may hand it
+                // to the browser or the OS: every one opens it here.
+                onClick={(event) => {
+                    event.preventDefault();
+                    if (peek) peek.onClick(event);
+                    else references.open(reference);
+                }}
+                onAuxClick={(event) => {
+                    event.preventDefault();
+                    if (event.button === 1) references.open(reference);
+                }}
+                onContextMenu={peek?.onContextMenu}
+                onDragStart={(event) => event.preventDefault()}
+            >
+                {busy ? (
+                    <ShimmerText inline sweep="sheen" tone="inherit">
+                        {children}
+                    </ShimmerText>
+                ) : (
+                    children
+                )}
+            </a>
+            {peek?.menu}
+        </>
     );
 };
 const MarkdownTrailingContext = createContext<{
@@ -329,6 +342,25 @@ const MarkdownLink = ({
     // The link's own context menu, while it is up: where the pointer asked
     // for it. Local to the link because nothing else in the message reads it.
     const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
+    // A file this surface opens peeks, where the surface peeks: one in another
+    // folder by its link, one in the chat's own folder by its path.
+    const fileLink = messageFileLinkFromHref(href, references);
+    const target = safe === undefined ? markdownDocumentLinkTarget(href) : undefined;
+    const peek = usePeekLink(
+        fileLink !== undefined &&
+            onFileLinkOpen !== undefined &&
+            filePreviewKind(fileLink.path) !== "binary"
+            ? { kind: "fileLink", link: fileLink }
+            : target !== undefined &&
+                onFileOpen !== undefined &&
+                filePreviewKind(target.path) !== "binary"
+              ? {
+                    kind: "file",
+                    path: target.path,
+                    ...(target.selection === undefined ? {} : { selection: target.selection }),
+                }
+              : undefined,
+    );
     // Only something this reader can open is offered as a click, and a
     // teammate as their tag; anything else is its words, below.
     if (
@@ -434,7 +466,6 @@ const MarkdownLink = ({
     // A link into another workspace's folder carries that folder, so it opens
     // the same file wherever the message is read. Its scheme means nothing to
     // the browser or the OS, so no click may hand it to either.
-    const fileLink = messageFileLinkFromHref(href, references);
     if (
         fileLink !== undefined &&
         onFileLinkOpen !== undefined &&
@@ -450,20 +481,21 @@ const MarkdownLink = ({
                     href={href}
                     onClick={(event) => {
                         event.preventDefault();
-                        onFileLinkOpen(fileLink);
+                        if (peek) peek.onClick(event);
+                        else onFileLinkOpen(fileLink);
                     }}
                     onAuxClick={(event) => {
                         event.preventDefault();
                         if (event.button === 1) onFileLinkOpen(fileLink);
                     }}
-                    onContextMenu={menu.onContextMenu}
+                    onContextMenu={peek?.onContextMenu ?? menu.onContextMenu}
                     onDragStart={(event) => event.preventDefault()}
                 >
                     <MarkdownLinkContext.Provider value={true}>
                         {children}
                     </MarkdownLinkContext.Provider>
                 </a>
-                {menu.menu}
+                {peek?.menu ?? menu.menu}
             </>
         );
     }
@@ -472,7 +504,6 @@ const MarkdownLink = ({
     // could be handed.
     if (typeof href === "string" && isHappyUrl(href))
         return <MarkdownLinkContext.Provider value={true}>{children}</MarkdownLinkContext.Provider>;
-    const target = safe === undefined ? markdownDocumentLinkTarget(href) : undefined;
     // Only a file this product can actually show is offered as a click. An
     // archive or an executable stays plain text rather than promising a preview
     // that would open on "no preview".
@@ -491,15 +522,16 @@ const MarkdownLink = ({
                     href={href}
                     onClick={(event) => {
                         event.preventDefault();
-                        onFileOpen(target.path, target.selection);
+                        if (peek) peek.onClick(event);
+                        else onFileOpen(target.path, target.selection);
                     }}
-                    onContextMenu={menu.onContextMenu}
+                    onContextMenu={peek?.onContextMenu ?? menu.onContextMenu}
                 >
                     <MarkdownLinkContext.Provider value={true}>
                         {children}
                     </MarkdownLinkContext.Provider>
                 </a>
-                {menu.menu}
+                {peek?.menu ?? menu.menu}
             </>
         );
     }
