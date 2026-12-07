@@ -158,6 +158,7 @@ const NAME_ROUTES: Readonly<
     repository: { path: "v0/repositories", list: "repositories" },
     plugin: { path: "v0/plugins/installations", list: "installations" },
     secret: { path: "v0/cluster/secrets", list: "secrets" },
+    tunnel: { path: "v0/tunnels", list: "tunnels" },
     // A vault is a Surface, which this page does not read; its ID stands.
     vault: undefined,
     // Memory is one object, all of it, named by the kind alone.

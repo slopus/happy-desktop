@@ -974,7 +974,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         section === "repositories" ||
         section === "compute" ||
         section === "secrets" ||
-        section === "plugins";
+        section === "plugins" ||
+        section === "tunnels";
     const policiesShown = policiesWatched ? policiesStore : undefined;
     const policies = useSyncExternalStore(
         (policiesShown ?? happyAgentPoliciesStoreNoop).subscribe,
@@ -1968,6 +1969,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 ? props.onClusterSecretOpen(secretId)
                                 : props.onCategorySelect("secrets")
                         }
+                        policies={policies}
                         snapshot={tunnels}
                         store={tunnelsShown}
                     />

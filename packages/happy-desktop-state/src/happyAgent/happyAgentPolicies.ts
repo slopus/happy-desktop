@@ -3,10 +3,10 @@
  * listings carry beside the objects a policy covers.
  *
  * A policy grants or refuses what people and agents may do with the team's
- * computers, repositories, vaults, plugin installations, secrets and memory. The
- * cluster owns the whole contract: the kinds, the actions and conditions of
- * each kind, and the status of one object, so nothing here is inferred from
- * the shape of an answer.
+ * computers, repositories, vaults, plugin installations, secrets, tunnels and
+ * memory. The cluster owns the whole contract: the kinds, the actions and
+ * conditions of each kind, and the status of one object, so nothing here is
+ * inferred from the shape of an answer.
  */
 
 /**
@@ -20,6 +20,7 @@ export type HappyAgentPolicyKind =
     | "vault"
     | "plugin"
     | "secret"
+    | "tunnel"
     | "memory";
 
 export const HAPPY_AGENT_POLICY_KINDS: readonly HappyAgentPolicyKind[] = [
@@ -28,6 +29,7 @@ export const HAPPY_AGENT_POLICY_KINDS: readonly HappyAgentPolicyKind[] = [
     "vault",
     "plugin",
     "secret",
+    "tunnel",
     "memory",
 ];
 

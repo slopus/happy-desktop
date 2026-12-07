@@ -21,6 +21,7 @@ export const HAPPY_AGENT_POLICY_KIND_TEXT: Readonly<
     vault: { one: "Vault", many: "Vaults" },
     plugin: { one: "Plugin installation", many: "Plugin installations" },
     secret: { one: "Secret", many: "Secrets" },
+    tunnel: { one: "Tunnel", many: "Tunnels" },
     memory: { one: "Memory", many: "Memory" },
 };
 

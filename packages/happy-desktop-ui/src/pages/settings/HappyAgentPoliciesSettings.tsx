@@ -295,8 +295,15 @@ const KIND_TILE: Readonly<
     Record<
         HappyAgentPolicyKind,
         {
-            readonly icon: "terminal" | "repository" | "vault" | "plugin" | "lock" | "spark";
-            readonly tone: "blue" | "gray" | "purple" | "orange" | "green" | "teal";
+            readonly icon:
+                | "terminal"
+                | "repository"
+                | "vault"
+                | "plugin"
+                | "lock"
+                | "link"
+                | "spark";
+            readonly tone: "blue" | "gray" | "purple" | "orange" | "green" | "red" | "teal";
         }
     >
 > = {
@@ -305,6 +312,7 @@ const KIND_TILE: Readonly<
     vault: { icon: "vault", tone: "purple" },
     plugin: { icon: "plugin", tone: "orange" },
     secret: { icon: "lock", tone: "green" },
+    tunnel: { icon: "link", tone: "red" },
     memory: { icon: "spark", tone: "teal" },
 };
 

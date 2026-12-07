@@ -1,8 +1,10 @@
-import type {
-    HappyAgentTunnel,
-    HappyAgentTunnelAdd,
-    HappyAgentTunnelsSnapshot,
-    HappyAgentTunnelsStore,
+import {
+    happyAgentPoliciesFor,
+    type HappyAgentPoliciesSnapshot,
+    type HappyAgentTunnel,
+    type HappyAgentTunnelAdd,
+    type HappyAgentTunnelsSnapshot,
+    type HappyAgentTunnelsStore,
 } from "happy-desktop-state";
 import {
     HappyAgentTunnelAddDialog,
@@ -11,6 +13,7 @@ import {
     HappyAgentTunnelRouteAddDialog,
     HappyAgentTunnelRouteRemoveDialog,
     HappyAgentTunnelsSettings,
+    type HappyAgentPolicyNotice,
     type HappyAgentTunnelAddStage,
     type HappyAgentTunnelRow,
 } from "happy-desktop-ui";
@@ -19,6 +22,8 @@ import {
 export function AppTunnelsSettings(props: {
     readonly snapshot: HappyAgentTunnelsSnapshot;
     readonly store: HappyAgentTunnelsStore;
+    /** The server's policies, for the ones covering the tunnels. */
+    readonly policies: HappyAgentPoliciesSnapshot;
     /** Opens a route's endpoint secret in Settings › Secrets. */
     readonly onSecretOpen: (secretId: string) => void;
 }) {
@@ -28,6 +33,7 @@ export function AppTunnelsSettings(props: {
     const removal = snapshot.tunnelRemoval;
     const routeAdd = snapshot.routeAdd;
     const routeRemoval = snapshot.routeRemoval;
+    const kindPolicy = policyNotice(props.policies, undefined);
     const routeTunnel = routeAdd
         ? snapshot.tunnels.find((tunnel) => tunnel.id === routeAdd.tunnelId)
         : undefined;
@@ -36,8 +42,9 @@ export function AppTunnelsSettings(props: {
             <HappyAgentTunnelsSettings
                 {...(snapshot.error ? { error: snapshot.error.message } : {})}
                 {...(snapshot.actionNotice ? { actionNotice: snapshot.actionNotice } : {})}
+                {...(kindPolicy ? { policy: kindPolicy } : {})}
+                add={snapshot.access === "manage"}
                 loading={snapshot.loading}
-                manage={snapshot.access === "manage"}
                 onRouteAdd={(tunnelId) => store.routeAddOpen(tunnelId)}
                 onRouteOpen={props.onSecretOpen}
                 onRouteRemove={(tunnelId, secretId) => store.routeRemoveOpen(tunnelId, secretId)}
@@ -45,7 +52,7 @@ export function AppTunnelsSettings(props: {
                 onTunnelRemove={(tunnelId) => store.tunnelRemoveOpen(tunnelId)}
                 onTunnelRename={(tunnelId) => store.tunnelRenameOpen(tunnelId)}
                 routes={snapshot.routeOwners.length > 0}
-                tunnels={snapshot.tunnels.map(tunnelRow)}
+                tunnels={snapshot.tunnels.map((tunnel) => tunnelRow(tunnel, props.policies))}
             />
             {add ? (
                 <HappyAgentTunnelAddDialog
@@ -132,7 +139,28 @@ const OS_NAMES: Readonly<Record<string, string>> = {
     windows: "Windows",
 };
 
-function tunnelRow(tunnel: HappyAgentTunnel): HappyAgentTunnelRow {
+/**
+ * The tunnel policies a page or one tunnel shows: those covering every tunnel
+ * once at the top of the page, and those naming a tunnel on its card, so a
+ * policy for all of them is not repeated on each.
+ */
+function policyNotice(
+    policies: HappyAgentPoliciesSnapshot,
+    tunnelId: string | undefined,
+): HappyAgentPolicyNotice | undefined {
+    const applying = happyAgentPoliciesFor(policies.policies, "tunnel", tunnelId ?? "").filter(
+        (policy) => "all" in policy.targets === (tunnelId === undefined),
+    );
+    return applying.length === 0
+        ? undefined
+        : { actions: [], policies: applying, names: policies.targetNames };
+}
+
+function tunnelRow(
+    tunnel: HappyAgentTunnel,
+    policies: HappyAgentPoliciesSnapshot,
+): HappyAgentTunnelRow {
+    const policy = policyNotice(policies, tunnel.id);
     const info = tunnel.info;
     const platform = info
         ? [info.os ? (OS_NAMES[info.os] ?? info.os) : undefined, info.arch || undefined]
@@ -156,6 +184,9 @@ function tunnelRow(tunnel: HappyAgentTunnel): HappyAgentTunnelRow {
         ...(detail ? { detail } : {}),
         ...(seen ? { lastSeen: seen } : {}),
         allow: info?.allow ?? [],
+        manage: tunnel.access.manage,
+        use: tunnel.access.use,
+        ...(policy ? { policy } : {}),
         routes: tunnel.routes.map((route) => ({
             secretId: route.secretId,
             name: route.name,

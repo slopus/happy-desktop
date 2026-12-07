@@ -260,6 +260,16 @@ const objects = new Map<HappyAgentPolicyKind, readonly HappyAgentPolicyObject[]>
 
 const schemas = new Map<HappyAgentPolicyKind, HappyAgentPolicySchema>([
     [
+        "tunnel",
+        {
+            kind: "tunnel",
+            actions: ["*", "view", "manage", "create", "rename", "remove", "route", "use"],
+            conditions: [],
+            teams: ["infra", "support", "everyone"],
+            stub: "",
+        },
+    ],
+    [
         "secret",
         {
             kind: "secret",
