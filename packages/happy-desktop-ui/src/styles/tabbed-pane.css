@@ -39,15 +39,9 @@
 }
 
 /* The bar's height is a property of the pane, so an overlaid bar's body can
-   hold exactly that much clear at its top. A control the pane's owner stands
-   over the band's leading end, such as a task layout's side toggle, is given
-   a lane there: the strip starts after it and the grab band does too. The
-   lanes are inherited, so they are set wherever the owner knows of them, and
-   go back to nothing inside the body, whose own panes stand under no such
-   control. */
+   hold exactly that much clear at its top. */
 .happy-tabbed-pane__bar {
     height: var(--happy-tabbed-pane-bar-height);
-    padding-left: var(--happy-tabbed-pane-lead-lane, 0px);
 }
 
 .happy-tabbed-pane[data-size="small"] {
@@ -235,7 +229,7 @@
     z-index: 3;
     top: 0;
     right: var(--happy-tabbed-pane-end-lane, 0px);
-    left: var(--happy-tabbed-pane-lead-lane, 0px);
+    left: 0;
     box-sizing: border-box;
     height: var(--happy-tabbed-pane-bar-height);
     touch-action: none;
@@ -430,7 +424,8 @@
 }
 
 .happy-tabbed-pane__body {
-    --happy-tabbed-pane-lead-lane: 0px;
+    /* The end lane a pane's owner sets is its strip's; panes nested in the
+       body stand under no such control. */
     --happy-tabbed-pane-end-lane: 0px;
     position: relative;
     display: flex;
