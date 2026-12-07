@@ -11014,8 +11014,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             return;
         }
         if (target.kind === "artifact") {
-            props.workspace.panel.artifactViewOpen(target.artifactId, target.version);
-            props.workspace.artifactPlacementUpdate("artifact", "main", target.version);
+            // This device's panel keeps what it was showing, open or folded.
+            props.workspace.artifactMainOpen(target.artifactId, target.version);
             return;
         }
         if (target.groupId !== openGroup?.id) {

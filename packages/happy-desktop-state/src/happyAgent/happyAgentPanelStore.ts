@@ -303,6 +303,17 @@ export interface HappyAgentPanelStore {
      */
     artifactViewDetach(version: number | undefined): HappyAgentPanelTabId | undefined;
     /**
+     * Adds an artifact to the main content as a tab of its own, at `version`
+     * or following the latest, and returns that tab's id: what detaching it
+     * would make, for an artifact the panel is not showing. The panel itself,
+     * open or folded and whatever it shows, is left as it is. Nothing is added
+     * when no group is addressed.
+     */
+    artifactTabMainAdd(
+        artifactId: HappyAgentArtifactId,
+        version: number | undefined,
+    ): HappyAgentPanelTabId | undefined;
+    /**
      * Moves an artifact tab out of the main content back into the panel's
      * artifact tab, at `version`, and shows it there. The artifact tab is one
      * slot, so whatever it held steps aside.
@@ -1297,6 +1308,24 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (activeViewId === "artifact") landing();
             remember();
             recompute();
+        },
+        artifactTabMainAdd(artifactId, version) {
+            if (disposed || !groupId) return undefined;
+            const id = `tab_${nextTabNumber}` as HappyAgentPanelTabId;
+            nextTabNumber += 1;
+            tabs.push({
+                id,
+                kind: "artifact",
+                // The owner names it by the artifact's live title.
+                label: "Artifact",
+                groupId,
+                placement: "main",
+                artifactId,
+                ...(version === undefined ? {} : { version }),
+            });
+            remember();
+            recompute();
+            return id;
         },
         artifactViewDetach(version) {
             if (disposed || !groupId || artifactView === undefined) return undefined;
