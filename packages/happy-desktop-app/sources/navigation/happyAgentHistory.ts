@@ -7,7 +7,6 @@ import {
     happyAgentPlacePeekKeepSteps,
     happyAgentPlacePeekOpenSteps,
     happyAgentPlaceSideGoneSteps,
-    happyAgentPlaceSideOpenSteps,
     happyAgentPlaceSnapshotOf,
     happyAgentPlaceTraverseSteps,
     happyAgentWorkspacePlaceStoreOwnedCreate,
@@ -492,9 +491,6 @@ export function happyAgentHistoryCreate(
             }
             case "peekKept":
                 steps = happyAgentPlacePeekKeepSteps(stack, output.where);
-                break;
-            case "sideOpened":
-                steps = happyAgentPlaceSideOpenSteps(stack);
                 break;
             case "sideGone":
                 steps = happyAgentPlaceSideGoneSteps(stack);
