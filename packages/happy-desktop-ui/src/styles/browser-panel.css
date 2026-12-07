@@ -23,6 +23,21 @@
     background: var(--surface);
 }
 
+/* A lone tab's header is placed from the panel, in the band above it. */
+.happy-browser-panel[data-lone] {
+    position: relative;
+}
+
+/* In a lone tab's header the toolbar's controls lead the row, the address
+   taking all the width the pane's own controls leave. */
+.happy-browser-panel__navigation {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
 .happy-browser-panel__address {
     flex: 1 1 0%;
     min-width: 0;
