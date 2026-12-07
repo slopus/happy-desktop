@@ -185,6 +185,11 @@
     text-overflow: ellipsis;
 }
 
+/* The first fact is the row's status; what follows, such as a path, gives way. */
+.happy-delegated-agent__meta > span:first-child {
+    flex: none;
+}
+
 .happy-delegated-agent__meta > span[aria-hidden] {
     flex: none;
     color: var(--input-placeholder);

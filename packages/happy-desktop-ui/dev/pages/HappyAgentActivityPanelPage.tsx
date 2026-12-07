@@ -12,7 +12,6 @@ import {
     type HappyAgentActivityRepository,
 } from "../../src/HappyAgentActivityPanel";
 import { TabbedPane } from "../../src/TabbedPane";
-import { WorkFloaty } from "../../src/WorkFloaty";
 import { ComponentPage, Specimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -153,37 +152,6 @@ const exitedProcesses: readonly HappyAgentBackgroundProcess[] = [
     },
 ];
 
-/** What the chat changed and published, as the side panel's Activity tab leads with it. */
-const workList = (
-    <WorkFloaty
-        agents={[]}
-        artifacts={[
-            {
-                id: "artifact:usage",
-                label: "Usage API sketch",
-                mark: { type: "icon", icon: "package" },
-            },
-        ]}
-        changes={[
-            {
-                id: "folder",
-                label: "happy-desktop",
-                mark: { type: "folder" },
-                trailing: { type: "changes", added: 128, deleted: 41 },
-            },
-        ]}
-        history={[
-            {
-                id: "artifact:migration",
-                label: "Migration notes",
-                mark: { type: "icon", icon: "package" },
-            },
-        ]}
-        onRowOpen={() => undefined}
-        placement="panel"
-    />
-);
-
 function DynamicActivityPanelFixture() {
     const [completed, setCompleted] = useState(false);
     const currentSubagents: readonly SubagentSummary[] = subagents.map((subagent, index) =>
@@ -242,7 +210,7 @@ export function HappyAgentActivityPanelPage() {
             </Specimen>
 
             <Specimen
-                detail="finished agents and exited terminals listed as records, newest first, with each terminal's outcome; nothing is folded away"
+                detail="finished agents and exited terminals behind the folded Finished band, newest first once opened"
                 label="Finished records"
                 number="01b"
                 stage="surface"
@@ -346,64 +314,6 @@ export function HappyAgentActivityPanelPage() {
                         tasks={tasks}
                     />
                 </div>
-            </Specimen>
-
-            <Specimen
-                detail="the side panel's Activity tab: what the chat changed and published leads, then its running agents and terminals, goal, tasks, and every finished agent and terminal as a record"
-                label="Activity tab with work"
-                number="07"
-                stage="surface"
-            >
-                <div style={{ display: "flex", height: "560px", width: "360px" }}>
-                    <HappyAgentActivityPanel
-                        backgroundProcesses={[...backgroundProcesses, ...exitedProcesses]}
-                        goal={goal}
-                        leading={workList}
-                        now={NOW}
-                        onBackgroundProcessStop={() => undefined}
-                        onSubagentSelect={() => undefined}
-                        placement="panel"
-                        subagents={subagents}
-                        tasks={tasks}
-                    />
-                </div>
-            </Specimen>
-
-            <Specimen
-                detail="the side panel as the app draws it: Activity is its first tab, always present and never closable, ahead of Files and any opened tool; a cloud chat's computer and checkouts head it"
-                label="Side panel, Activity first"
-                number="08"
-                stage="surface"
-            >
-                <TabbedPane
-                    activeId="activity"
-                    closePresentation="overlay"
-                    onClose={() => undefined}
-                    onSelect={() => undefined}
-                    overflowFade
-                    size="medium"
-                    style={{ height: "560px", width: "360px" }}
-                    tabSizing="content"
-                    tabs={[
-                        { closable: false, icon: "agents", id: "activity", label: "Activity" },
-                        { closable: true, icon: "files", id: "files", label: "Files" },
-                        { closable: true, icon: "terminal", id: "terminal", label: "Terminal" },
-                    ]}
-                >
-                    <HappyAgentActivityPanel
-                        backgroundProcesses={[...backgroundProcesses, ...exitedProcesses]}
-                        compute={{ kind: "computer", label: "build-01", online: true }}
-                        goal={goal}
-                        leading={workList}
-                        now={NOW}
-                        onBackgroundProcessStop={() => undefined}
-                        onSubagentSelect={() => undefined}
-                        placement="panel"
-                        repositories={repositories}
-                        subagents={subagents}
-                        tasks={tasks}
-                    />
-                </TabbedPane>
             </Specimen>
 
             <Specimen

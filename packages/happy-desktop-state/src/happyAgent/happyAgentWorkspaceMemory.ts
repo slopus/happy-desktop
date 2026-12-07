@@ -67,6 +67,8 @@ export interface HappyAgentPanelArtifactMemory {
  */
 export type HappyAgentPanelViewMemory =
     | { readonly type: "files" }
+    /** Activity, the pane's empty state. */
+    | { readonly type: "activity" }
     /** The browser tab at this index in `browsers`. */
     | { readonly type: "browser"; readonly index: number }
     /** The panel's artifact tab, which `artifactView` names. */
@@ -86,6 +88,8 @@ export interface HappyAgentPanelMemory {
     readonly sharedSide?: string;
     readonly browsers: readonly HappyAgentPanelBrowserMemory[];
     readonly active: HappyAgentPanelViewMemory;
+    /** The Files tab was closed; absent, as in memory from before it could be, it is open. */
+    readonly filesClosed?: true;
     /** Pages the group's browser visited, most recent first. */
     readonly recent?: readonly HappyAgentBrowserRecent[];
     /** What the panel's artifact tab was showing, when it was open. */
@@ -356,7 +360,9 @@ function panelParse(value: unknown): HappyAgentPanelMemory | undefined {
                 stored !== null &&
                 (stored as Record<string, unknown>).type === "artifact"
               ? { type: "artifact" }
-              : { type: "files" };
+              : (stored as Record<string, unknown> | null)?.type === "activity"
+                ? { type: "activity" }
+                : { type: "files" };
     const recent = (Array.isArray(record.recent) ? record.recent : []).flatMap(
         (entry): HappyAgentBrowserRecent[] => {
             if (typeof entry !== "object" || entry === null) return [];
@@ -372,6 +378,7 @@ function panelParse(value: unknown): HappyAgentPanelMemory | undefined {
         ...(typeof record.sharedSide === "string" ? { sharedSide: record.sharedSide } : {}),
         browsers,
         active,
+        ...(record.filesClosed === true ? { filesClosed: true } : {}),
         ...(recent.length === 0 ? {} : { recent }),
         ...(artifactView === undefined ? {} : { artifactView }),
         ...(artifactTabs.length === 0 ? {} : { artifactTabs }),
@@ -400,6 +407,7 @@ function panelArtifactParse(value: unknown): HappyAgentPanelArtifactMemory | und
 function panelMemoryEmpty(panel: HappyAgentPanelMemory): boolean {
     return (
         !panel.open &&
+        panel.filesClosed === true &&
         panel.browsers.length === 0 &&
         !panel.recent?.length &&
         panel.artifactView === undefined &&
