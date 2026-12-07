@@ -626,6 +626,13 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     /** The closure a page newly opened for an agent starts with. */
     const agentClosure = (agent: HappyAgentSessionId): HappyAgentBrowserClosure | undefined =>
         computeClosures.get(agent) ?? tunnelRefusals.get(agent)?.closure;
+    /**
+     * Whether a page has been nowhere yet: a new tab offering its start page.
+     * It loads nothing, so no compute closes it, and a task with no computer
+     * can still be offered what to add; it closes with its agent's other
+     * pages once it goes somewhere.
+     */
+    const browserFresh = (tab: Tab): boolean => (tab.url ?? "about:blank") === "about:blank";
     let disposed = false;
     let snapshot: HappyAgentPanelSnapshot = {
         activeViewId: "files",
@@ -925,7 +932,9 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             agentId: agent,
             ...(network === undefined ? {} : { networkId: network }),
             ...(artifactId === undefined ? {} : { artifactId }),
-            ...((closed) => (closed === undefined ? {} : { closed }))(agentClosure(agent)),
+            ...((closed) => (closed === undefined || url === "about:blank" ? {} : { closed }))(
+                agentClosure(agent),
+            ),
             placement: "panel",
             url,
         });
@@ -1423,8 +1432,14 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (!tab) return;
             const nextUrl = update.url === undefined ? undefined : browserUrl(update.url);
             if (nextUrl && nextUrl !== tab.url) {
+                // A new tab going somewhere is a page its agent's compute serves.
+                const closure =
+                    browserFresh(tab) && tab.agentId !== undefined
+                        ? agentClosure(tab.agentId)
+                        : undefined;
                 tab.url = nextUrl;
                 tab.title = undefined;
+                if (closure !== undefined && tab.closed === undefined) tab.closed = closure;
             }
             if (update.title !== undefined) tab.title = update.title.trim() || undefined;
             tab.label = tab.title ? tab.title.slice(0, 80) : browserLabel(tab.url ?? "about:blank");
@@ -1630,7 +1645,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             for (const tab of tabs) {
                 if (tab.kind !== "browser" || tab.agentId !== agentId) continue;
                 if (closure !== undefined) {
-                    if (tab.closed === closure) continue;
+                    if (tab.closed === closure || browserFresh(tab)) continue;
                     tab.closed = closure;
                     changed = true;
                 } else if (tab.closed !== undefined) {
@@ -1676,7 +1691,12 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             const refusal: BrowserTunnelRefusal = { closure, refusals };
             tunnelRefusals.set(agent, refusal);
             for (const tab of tabs)
-                if (tab.kind === "browser" && tab.agentId === agent && tab.closed === undefined)
+                if (
+                    tab.kind === "browser" &&
+                    tab.agentId === agent &&
+                    tab.closed === undefined &&
+                    !browserFresh(tab)
+                )
                     tab.closed = closure;
             refusal.timer = setTimeout(
                 () => tunnelRefusalProbe(agent),
