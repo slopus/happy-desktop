@@ -561,8 +561,7 @@ const posterViewer = viewerOf(
 );
 
 /**
- * A dashboard that needs the frame's whole width, and says so in its head
- * instead of being centred on the page measure.
+ * A dashboard laid across the frame's whole width, as every page is.
  */
 const wideFiles = [file("index.html", "text/html", 640)];
 const wideViewer = viewerOf(
@@ -575,7 +574,7 @@ const wideViewer = viewerOf(
         page: {
             kind: "static",
             reason: { type: "no-guest" },
-            text: `<!doctype html><html><head><meta name="happy-page-width" content="full"><style>:root{color-scheme:light dark}body{font-family:sans-serif}.tiles{display:flex;gap:16px}.tile{flex:1 1 0;min-width:0;height:160px;border-radius:8px;background:color-mix(in srgb,currentColor 8%,transparent)}</style></head><body><h1>Release dashboard</h1><div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div></body></html>`,
+            text: `<!doctype html><html><head><style>:root{color-scheme:light dark}body{font-family:sans-serif}.tiles{display:flex;gap:16px}.tile{flex:1 1 0;min-width:0;height:160px;border-radius:8px;background:color-mix(in srgb,currentColor 8%,transparent)}</style></head><body><h1>Release dashboard</h1><div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div></body></html>`,
             assets: new Map(),
             omitted: [],
         },
@@ -1105,7 +1104,7 @@ export function HappyAgentArtifactsBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail={`A page is centred on the content column unless it declares <meta name="happy-page-width" content="full">, as this dashboard does to take the frame's whole width.`}
+                detail="A web page takes the frame's whole width, never the content column."
                 label="Viewer · web page, full width"
                 screen="23-html-full-width-1100x760"
                 window={{ width: 1100, height: 760 }}

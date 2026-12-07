@@ -173,13 +173,12 @@ column to the lane's leading edge, and never invent a page measure of its own.
 Something deliberately narrower — a form, a card, an empty state — sits inside
 the centred column, not against the lane's edge. A document read on its own
 (`--happy-document-measure`) is the column widened by its larger text inset, so
-its text stands where every other page's content does; an artifact's web page
-is centred on that same measure unless it declares
-`<meta name="happy-page-width" content="full">` (see `artifactPageHost.ts`).
+its text stands where every other page's content does.
 The exceptions take the whole lane because they are two-dimensional rather than
 read down a column: a calendar's grid of days, a dashboard such as the system
 monitor (which keeps a wider column of its own), pictures, video, PDFs, code
-and diffs, terminals, and web pages that are not artifacts.
+and diffs, terminals, and web pages, artifacts' included (see
+`artifactPageHost.ts`).
 
 These are defaults and existing contracts, not permission to make every layout
 fixed-size. The navigation and inspector use the same `30vw` clamp as the
