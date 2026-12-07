@@ -1,4 +1,4 @@
-import { HAPPY_AGENT_TASK_TEMPLATE_PROMPTS, type ComposerSnapshot } from "happy-desktop-state";
+import type { ComposerSnapshot } from "happy-desktop-state";
 import type { ReactNode } from "react";
 import { ComposerModelControl } from "../../src/ComposerModelControl";
 import { ComposerFooterBar, ConversationDock } from "../../src/ConversationDock";
@@ -74,7 +74,6 @@ export function taskCreationSpecimen(
     text: string,
     submitDisabled = false,
     disabled = false,
-    quote?: string,
 ) {
     return (
         <ConversationView
@@ -107,12 +106,7 @@ export function taskCreationSpecimen(
                             note="Sending creates the task"
                         />
                     }
-                    composerPlaceholder={
-                        quote === undefined
-                            ? "What should it work on?"
-                            : "What is the document for?"
-                    }
-                    {...(quote === undefined ? {} : { composerQuote: quote })}
+                    composerPlaceholder="What should it work on?"
                     submitDisabled={submitDisabled}
                     onComposerAttachmentRemove={noop}
                     onComposerAttachmentsSelect={noop}
@@ -140,29 +134,8 @@ export function HappyAgentCreateTaskBlueprintPage() {
                 number="01"
                 stage="app"
             >
-                {region(
-                    taskCreationSpecimen(
-                        <HappyAgentCreateTaskPage onTemplateChange={noop} template="task" />,
-                        "",
-                    ),
-                )}
-                <DimensionRule label="column centred on both axes · magic wand scene 80px, 16px over the title · title 32px · template tiles 112×92, 16px under the title and over the lede · lede measure 440px, two lines held · reason or error 24px under the lede, 360px" />
-            </Specimen>
-            <Specimen
-                detail="the Document tile chosen · its sentence under the tiles · the template's prompt quoted at the top of the composer, sent as a quote ahead of what is written"
-                label="Document template"
-                number="01b"
-                stage="app"
-            >
-                {region(
-                    taskCreationSpecimen(
-                        <HappyAgentCreateTaskPage onTemplateChange={noop} template="document" />,
-                        "Q1 roadmap for the desktop app",
-                        false,
-                        false,
-                        HAPPY_AGENT_TASK_TEMPLATE_PROMPTS.document,
-                    ),
-                )}
+                {region(taskCreationSpecimen(<HappyAgentCreateTaskPage />, ""))}
+                <DimensionRule label="column centred on both axes · magic wand scene 80px, 16px over the title · title 32px · lede measure 440px · reason or error 24px under the lede, 360px" />
             </Specimen>
             <Specimen
                 detail="the work written in the composer · Enter sends and makes the task"

@@ -104,21 +104,6 @@
     padding: 12px 16px 0;
 }
 
-/* A template's prompt, quoted at the top of the card: the transcript's quote
- * rule — a 2px bar in the selected fill, secondary text — set in the
- * attachment lane's inset, its left edge on the textarea's text. */
-.happy-composer__quote {
-    margin: 12px 20px 0;
-    padding: 0 0 0 10px;
-    border-left: 2px solid var(--surface-selected);
-    color: var(--text-secondary);
-    font-family: var(--happy-font-ui);
-    font-size: 13px;
-    line-height: 18px;
-    cursor: default;
-    user-select: text;
-}
-
 /*
  * Attached (ComposerAttachmentContext): the composer is the lower part of a
  * card that owns the frame. Its fill runs to that card's left, right and
@@ -202,8 +187,8 @@
  * attachment control, the draft and Send share it, each 32px control 8px from
  * the rule above, the card's bottom and its side, and the draft's one 22px
  * line centred on them. A longer draft grows the row upward as it does at
- * full size, the controls staying on its last line. A quote, attachments and
- * context chips keep rows of their own above it.
+ * full size, the controls staying on its last line. Attachments and context
+ * chips keep rows of their own above it.
  */
 .happy-composer[data-compact] .happy-composer__surface {
     flex-direction: row;
@@ -211,14 +196,9 @@
     align-items: flex-end;
 }
 
-.happy-composer[data-compact] .happy-composer__quote,
 .happy-composer[data-compact] .happy-composer__attachments,
 .happy-composer[data-compact] .happy-composer__context {
     flex: 1 0 100%;
-}
-
-.happy-composer[data-compact] .happy-composer__quote {
-    flex-basis: calc(100% - 40px);
 }
 
 .happy-composer[data-compact] .happy-composer__toolbar {
