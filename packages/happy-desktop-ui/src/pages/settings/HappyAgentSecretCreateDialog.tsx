@@ -1,9 +1,12 @@
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
+import { DotEnvDrop } from "../../DotEnvDrop";
+import type { DotEnvVariable } from "../../dotEnv";
 import { FormRow } from "../../FormRow";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
+import { SecretValueField } from "../../SecretValueField";
 import { Switch } from "../../Switch";
 import { TextField } from "../../TextField";
 
@@ -50,6 +53,8 @@ export interface HappyAgentSecretCreateDialogProps {
     onDescriptionChange(value: string): void;
     onSubmit(): void;
     onVariableAdd(): void;
+    /** The variables a dropped or picked `.env` file sets; see `happyAgentSecretDraftImport`. */
+    onVariablesImport(variables: readonly DotEnvVariable[]): void;
     onVariableNameChange(id: number, value: string): void;
     onVariableRemove(id: number): void;
     onVariableValueChange(id: number, value: string): void;
@@ -87,6 +92,33 @@ export function happyAgentSecretCreateDraftValid(
     );
 }
 
+/**
+ * The draft after a `.env` file fills it in: a variable already listed takes
+ * the file's value, a new one is added, and a row left blank gives way.
+ */
+export function happyAgentSecretDraftImport(
+    draft: HappyAgentSecretCreateDraft,
+    imported: readonly DotEnvVariable[],
+): HappyAgentSecretCreateDraft {
+    const values = new Map(imported.map((variable) => [variable.name, variable.value]));
+    const kept = draft.variables
+        .filter((variable) => variable.stored || variable.name !== "" || variable.value !== "")
+        .map((variable) => {
+            const value = values.get(variable.name);
+            return value === undefined ? variable : { ...variable, value };
+        });
+    const listed = new Set(kept.map((variable) => variable.name));
+    let nextVariableId = draft.nextVariableId;
+    const added = imported
+        .filter((variable) => !listed.has(variable.name))
+        .map((variable) => ({ id: nextVariableId++, name: variable.name, value: variable.value }));
+    return {
+        ...draft,
+        nextVariableId,
+        variables: [...kept, ...added].slice(0, HAPPY_AGENT_SECRET_ENVIRONMENT_MAX_VARIABLES),
+    };
+}
+
 /** The write-only create form hosted on the standard Settings modal layer. */
 export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialogProps) {
     const disabled = props.submitting || props.unavailable !== undefined;
@@ -113,7 +145,7 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                 }
                 icon="lock"
                 onClose={props.submitting ? undefined : props.onClose}
-                size="medium"
+                size="large"
                 title={props.title ?? "Create secret"}
             >
                 <Box
@@ -172,7 +204,25 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                             Add the variable names agents receive and the write-only values to store
                             under them.
                         </p>
-                        <Box className="happy-agent-secret-create__variables">
+                        <DotEnvDrop
+                            actions={
+                                <Button
+                                    disabled={
+                                        disabled ||
+                                        props.draft.variables.length >=
+                                            HAPPY_AGENT_SECRET_ENVIRONMENT_MAX_VARIABLES
+                                    }
+                                    icon="plus"
+                                    onClick={props.onVariableAdd}
+                                    size="small"
+                                    variant="ghost"
+                                >
+                                    Add variable
+                                </Button>
+                            }
+                            disabled={disabled}
+                            onImport={props.onVariablesImport}
+                        >
                             {props.draft.variables.map((variable) => (
                                 <Box
                                     className="happy-agent-secret-create__variable"
@@ -199,7 +249,7 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                                         placeholder="API_TOKEN"
                                         value={variable.name}
                                     />
-                                    <TextField
+                                    <SecretValueField
                                         autoComplete="new-password"
                                         disabled={disabled}
                                         error={
@@ -222,7 +272,6 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                                                 ? "Keep the stored value"
                                                 : "Enter value"
                                         }
-                                        type="password"
                                         value={variable.value}
                                     />
                                     <Box className="happy-agent-secret-create__remove">
@@ -240,20 +289,7 @@ export function HappyAgentSecretCreateDialog(props: HappyAgentSecretCreateDialog
                                     </Box>
                                 </Box>
                             ))}
-                        </Box>
-                        <Button
-                            disabled={
-                                disabled ||
-                                props.draft.variables.length >=
-                                    HAPPY_AGENT_SECRET_ENVIRONMENT_MAX_VARIABLES
-                            }
-                            icon="plus"
-                            onClick={props.onVariableAdd}
-                            size="small"
-                            variant="ghost"
-                        >
-                            Add variable
-                        </Button>
+                        </DotEnvDrop>
                     </fieldset>
                     {props.onAvailableToAgentsChange ? (
                         <FormRow

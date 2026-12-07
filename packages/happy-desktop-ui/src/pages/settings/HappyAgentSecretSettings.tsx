@@ -8,6 +8,7 @@ import { IconTile } from "../../IconTile";
 import { Spinner } from "../../Spinner";
 import {
     HappyAgentSecretCreateDialog,
+    happyAgentSecretDraftImport,
     happyAgentSecretCreateDraftValid,
     type HappyAgentSecretCreateDraft,
 } from "./HappyAgentSecretCreateDialog";
@@ -226,7 +227,8 @@ export function HappyAgentSecretSettings(props: HappyAgentSecretSettingsProps) {
                             ],
                         }))
                     }
-                    onVariableNameChange={(id, name) =>
+                    onVariablesImport={(variables) => change((current) => happyAgentSecretDraftImport(current, variables))}
+onVariableNameChange={(id, name) =>
                         change((current) => ({
                             ...current,
                             variables: current.variables.map((variable) =>
