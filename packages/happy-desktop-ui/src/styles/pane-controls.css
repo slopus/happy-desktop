@@ -77,6 +77,13 @@
     pointer-events: auto;
 }
 
+/* Who else is here takes no room in the row while there is nobody to show,
+   so `[⋯][link][×]` keeps its 2px steps; anyone arriving brings the stack
+   back at its own width. */
+.happy-pane-header__tools .happy-viewer-stack[data-empty] {
+    display: none;
+}
+
 /* A name in the lead: all the free width, truncated only when out of room. */
 .happy-pane-header__name {
     overflow: hidden;

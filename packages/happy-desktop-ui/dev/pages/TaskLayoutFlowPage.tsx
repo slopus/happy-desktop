@@ -24,6 +24,7 @@ import { PaneHeader } from "../../src/PaneControls";
 import { Sidebar } from "../../src/Sidebar";
 import { TabbedPane } from "../../src/TabbedPane";
 import { TabCarried, type TabItem } from "../../src/Tabs";
+import { ViewerStack } from "../../src/ViewerStack";
 import {
     TaskLayout,
     type TaskLayoutDropTarget,
@@ -338,13 +339,17 @@ function Pane(props: {
                     {...(active.id === PLAN.id || active.id === FUNNEL.id
                         ? {
                               tools: (
-                                  <Button
-                                      aria-label="Copy link"
-                                      icon="link"
-                                      iconOnly
-                                      size="small"
-                                      variant="ghost"
-                                  />
+                                  <>
+                                      {/* Nobody else is here, so who is takes no room. */}
+                                      <ViewerStack now={0} viewers={[]} />
+                                      <Button
+                                          aria-label="Copy link"
+                                          icon="link"
+                                          iconOnly
+                                          size="small"
+                                          variant="ghost"
+                                      />
+                                  </>
                               ),
                           }
                         : {})}
