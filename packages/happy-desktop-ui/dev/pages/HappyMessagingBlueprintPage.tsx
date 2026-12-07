@@ -31,12 +31,19 @@ import { ComponentPage, FullScreenSpecimen } from "../kit";
 export const componentNumber = "P-066";
 
 const noop = () => undefined;
+/* One line whose time still fits beside it at the 480px cap; a full stop more
+   and the time takes the line below. */
+const FIT_JUST = "We can ship the phone sign in first and add the code too!";
 const windowSize = { width: 1080, height: 700 };
 const people: readonly HappyMessagingPerson[] = [
     { id: "u-ada", name: "Ada Park" },
     { id: "u-jamie", name: "Jamie Flores" },
     { id: "u-remy", name: "Remy Chen" },
     { id: "u-noor", name: "Noor Haddad" },
+    { id: "u-sam", name: "Sam Okafor" },
+    { id: "u-omar", name: "Omar Reyes" },
+    { id: "u-finn", name: "Finn Larsen" },
+    { id: "u-nina", name: "Nina Volkova" },
 ];
 const directory = new Map(people.map((person) => [person.id, person]));
 const time = Date.UTC(2026, 10, 20, 15);
@@ -93,7 +100,7 @@ const snapshot = {
     channel,
     membership: { role: "admin", joinedAt: time, notify: "mentions" },
     read: { readSeq: 2, lastSeq: 4, unread: 2, mentions: 1, markedUnread: false, updatedAt: time },
-    members: people.map(({ id }) => ({
+    members: people.slice(0, 4).map(({ id }) => ({
         userId: id,
         joinedAt: time,
         role: id === "u-ada" ? "admin" : "member",
@@ -174,6 +181,58 @@ const rhythmMessages = messagesOf(
         (index % 10) * 60_000;
     return { ...message, createdAt };
 });
+
+/* Bubbles that hug their words: each text from someone else and from the
+   reader, so both sides show the same wrap and the same fit. */
+const fitTexts = [
+    "you just do auth on phone but i guess we can add qr code",
+    "you just do auth on phone but i guess we can add a qr code afterwards-if-we-need-it",
+    FIT_JUST,
+    `${FIT_JUST}.`,
+    "Pneumonoultramicroscopicsilicovolcanoconiosissupercalifragilisticexpialidociousantidisestablishment",
+    "The notes for the release are up, with the list of what changed since last week, at https://example.com/releases/2026-12/notes",
+    "認証は電話で行いますが、あとでQRコードを追加することもできると思います。デスクトップでも同じ流れにしましょう。",
+    "🎉🎉🎉",
+];
+const fitMessages = messagesOf(
+    fitTexts.flatMap((text): FixtureMessage[] => [
+        { authorUserId: "u-jamie", text },
+        { authorUserId: "u-ada", text },
+    ]),
+);
+
+/* One bubble of each kind, to measure where its ink stands inside it: from
+   someone else with the name, from them without, and from the reader. */
+const inkTexts: readonly { text: string; edited?: boolean }[] = [
+    { text: "Ok" },
+    { text: "hello" },
+    { text: "gypsy jumped" },
+    { text: "HELLO" },
+    { text: "The build from last night is on the preview channel, with the new sidebar rows." },
+    {
+        text: "Here is the plan for Friday. We ship the phone sign in first, then the code, and the desktop follows the same flow a week later. I have left notes on every screen that changes, and the two that do not are marked so. Tell me if any of it reads wrong and I will fix it before the review.",
+    },
+    { text: "🎉🎉🎉" },
+    { text: "Moved to Friday", edited: true },
+    { text: `${FIT_JUST}.` },
+];
+const inkMessages = messagesOf(
+    inkTexts.flatMap((message): FixtureMessage[] => [
+        { authorUserId: "u-jamie", ...message },
+        { authorUserId: "u-jamie", ...message },
+        { authorUserId: "u-ada", ...message },
+    ]),
+);
+
+/* Seven people whose IDs hash to the seven name colours, in the palette's order. */
+const paletteMessages = messagesOf(
+    ["u-remy", "u-jamie", "u-sam", "u-omar", "u-noor", "u-finn", "u-nina"].map(
+        (authorUserId, tone): FixtureMessage => ({
+            authorUserId,
+            text: `My name takes colour ${String(tone)}, from my user ID.`,
+        }),
+    ),
+);
 
 const manyMessages = messagesOf(
     Array.from({ length: 36 }, (_, index): FixtureMessage => {
@@ -753,6 +812,33 @@ export function HappyMessagingBlueprintPage() {
                 window={windowSize}
             >
                 <Channel channel={{ ...read, messages: rhythmMessages, unreadFromSeq: 27 }} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A wrapped bubble is as wide as its widest line, and the time never moves a word: it stands after the last line where it fits and under it where it does not."
+                label="Bubbles that hug their words"
+                number="05e"
+                screen="bubble-fit"
+                window={{ width: 1080, height: 1520 }}
+            >
+                <Channel channel={{ ...read, messages: fitMessages }} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The ink of a bubble's words stands as far from its top as its last baseline does from its bottom, and as far from one side as from the other."
+                label="Ink inside a bubble"
+                number="05f"
+                screen="bubble-ink"
+                window={{ width: 1080, height: 2100 }}
+            >
+                <Channel channel={{ ...read, messages: inkMessages }} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A name's colour is the hash of its author's user ID, one of seven, the same for that person everywhere."
+                label="Name colours"
+                number="05g"
+                screen="name-palette"
+                window={windowSize}
+            >
+                <Channel channel={{ ...read, messages: paletteMessages }} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A picture in a channel and one in an agent's conversation open in the same viewer."

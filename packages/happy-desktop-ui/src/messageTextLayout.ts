@@ -900,6 +900,7 @@ function markdownInlineHeight(
     task = false,
     suffixText = "",
     tableCell = false,
+    trailingFree = false,
 ): number {
     if (
         !markdownInlineHasLineBox(children) &&
@@ -914,7 +915,7 @@ function markdownInlineHeight(
         measure,
         cache,
         footnotes,
-        trailingExtraWidth,
+        trailingFree ? 0 : trailingExtraWidth,
         task,
         suffixText,
         tableCell,
@@ -923,7 +924,86 @@ function markdownInlineHeight(
         (total, items) => total + richItemsHeight(items, lineHeight, measure, cache),
         0,
     );
+    /* A free run never moves a word: the text wraps as it would alone, and the
+       run stands after the last line where it fits and under it where not. */
+    if (trailingFree && trailingExtraWidth > 0 && children.length > 0)
+        return (
+            height +
+            (trailingRunFits(
+                richItemsExtent(runs.at(-1)!, measure, cache).last,
+                trailingExtraWidth,
+                measure,
+            )
+                ? 0
+                : lineHeight)
+        );
     return height;
+}
+/** Whether a free trailing run stands on a last line this wide. */
+function trailingRunFits(last: number, extraWidth: number, measure: number): boolean {
+    return last + extraWidth <= measure + INLINE_MEASURE_EPSILON;
+}
+/** The widest line of one run of items wrapped at `measure`, and its last line. */
+function richItemsExtent(
+    items: readonly MarkdownInlineItem[],
+    measure: number,
+    cache: MessageTextLayoutCache,
+): { widest: number; last: number } {
+    let widest = 0;
+    let last = 0;
+    if (measure > 0 && items.length > 0)
+        richItemsLinesWalk(preparedRichItems(items, cache), measure, (line) => {
+            last = line.width;
+            widest = Math.max(widest, last);
+        });
+    return { widest, last };
+}
+/**
+ * The width a message body of plain paragraphs paints at `measure`: its widest
+ * line, counting a free trailing run on the last line where it fits there.
+ * `undefined` for a body holding anything else (a list, a quote, code, a
+ * table, a heading), which keeps the measure.
+ */
+export function markdownBodyWidth(
+    text: string,
+    measure: number,
+    cache: MessageTextLayoutCache = sharedCache,
+    trailingExtraWidth = 0,
+): number | undefined {
+    const ready = cacheReady(cache);
+    const tree = messageMarkdownTree(text, ready);
+    if (tree.children.length === 0) return undefined;
+    if (tree.children.some((node) => node.type !== "paragraph")) return undefined;
+    const footnotes = messageMarkdownFootnotes(text, tree, ready);
+    if (footnotes.order.length > 0) return undefined;
+    let widest = 0;
+    for (const [index, node] of tree.children.entries()) {
+        if (node.type !== "paragraph") return undefined;
+        const runs = markdownInlineRuns(
+            node.children,
+            { italic: false, size: PARAGRAPH_SIZE, weight: 400, line: PARAGRAPH_LINE },
+            measure,
+            ready,
+            footnotes,
+            0,
+            false,
+            "",
+        );
+        let last = 0;
+        for (const items of runs) {
+            const extent = richItemsExtent(items, measure, ready);
+            widest = Math.max(widest, extent.widest);
+            last = extent.last;
+        }
+        if (index === tree.children.length - 1 && trailingExtraWidth > 0)
+            widest = Math.max(
+                widest,
+                trailingRunFits(last, trailingExtraWidth, measure)
+                    ? last + trailingExtraWidth
+                    : trailingExtraWidth,
+            );
+    }
+    return Math.min(measure, widest);
 }
 
 /** Tight-list paragraphs unwrap into the `<li>`. A following nested list is
@@ -1239,6 +1319,8 @@ type MarkdownList = Extract<MarkdownRootContent, { type: "list" }>;
 type MarkdownTrailingInline = {
     readonly endOffset: number;
     readonly extraWidth: number;
+    /** The run may break from the last word and take a line of its own. */
+    readonly free: boolean;
 };
 
 function messageMarkdownTree(text: string, cache: MessageTextLayoutCache): MessageMarkdownAst {
@@ -1532,6 +1614,8 @@ function markdownBlockHeight(
                 extraWidth,
                 task,
                 suffixText,
+                false,
+                trailing?.free === true,
             ),
         );
     }
@@ -2001,13 +2085,18 @@ export function* markdownBodyPrepare(
     cache: MessageTextLayoutCache = sharedCache,
     trailingExtraWidth = 0,
     mermaidEnabled = true,
+    trailingFree = false,
 ): Generator<void> {
     const ready = cacheReady(cache);
     const tree = messageMarkdownTree(text, ready);
     yield;
     const trailing =
         trailingExtraWidth > 0
-            ? { endOffset: text.trimEnd().length, extraWidth: trailingExtraWidth }
+            ? {
+                  endOffset: text.trimEnd().length,
+                  extraWidth: trailingExtraWidth,
+                  free: trailingFree,
+              }
             : undefined;
     const footnotes = messageMarkdownFootnotes(text, tree, ready);
     for (const node of tree.children) {
@@ -2046,6 +2135,8 @@ export function markdownBodyHeight(
     mermaidEnabled = true,
     streaming = false,
     htmlBlockHeight?: MarkdownHtmlBlockHeight,
+    /** The trailing run may leave the last word for a line of its own. */
+    trailingFree = false,
 ): number {
     /* A virtual row's size is authoritative even while it streams. Bound the
        lifetime of prefix layout, not its accuracy: use the same Markdown/font
@@ -2057,13 +2148,17 @@ export function markdownBodyHeight(
         byMeasure = dictionaryCreate();
         ready.markdownHeights[text] = byMeasure;
     }
-    const measureKey = `${String(measure)}:${String(trailingExtraWidth)}:${mermaidEnabled ? "diagram" : "source"}`;
+    const measureKey = `${String(measure)}:${String(trailingExtraWidth)}${trailingFree ? "f" : ""}:${mermaidEnabled ? "diagram" : "source"}`;
     const cached = byMeasure[measureKey];
     if (cached !== undefined) return cached;
     const tree = messageMarkdownTree(text, ready);
     const trailing =
         trailingExtraWidth > 0
-            ? { endOffset: text.trimEnd().length, extraWidth: trailingExtraWidth }
+            ? {
+                  endOffset: text.trimEnd().length,
+                  extraWidth: trailingExtraWidth,
+                  free: trailingFree,
+              }
             : undefined;
     const footnotes = messageMarkdownFootnotes(text, tree, ready);
     const content = tree.children.filter((node) => node.type !== "footnoteDefinition");

@@ -613,14 +613,15 @@
 
 /* The reader's own bubbles are the filled, coloured ones, and everyone
    else's stay neutral. Every ink inside an own bubble is derived from these
-   two, so re-pointing them here colours its links, code and mentions too. An
-   agent conversation's own bubble is untouched. */
-.happy-message[data-peer][data-own]:not([data-agent]) {
+   two, so re-pointing them here colours its links, code and mentions too. The
+   reader's bubble in an agent's conversation takes the same fill and keeps its
+   own shape. */
+.happy-message[data-own]:not([data-agent]) {
     --user-message-background: var(--happy-messaging-own-background);
     --user-message-text: var(--happy-messaging-own-text);
 }
 
-/* A bubble among people: 7px above and below its words and 11px beside
+/* A bubble among people: 6px above its words, 5px below and 11px beside
    them, never wider than 480px, round by 16px, and lifted off the wallpaper
    by a hairline of shadow rather than a border. Inside a run the corners that
    face a neighbour of the same run, on the author's own side, tighten to 6px,
@@ -644,7 +645,11 @@
 
 .happy-message[data-peer]:not([data-agent]) .happy-message__body {
     max-width: min(76%, 480px);
-    padding: 5px 11px;
+    /* 6px above the 24px line and 5px below: the engine sets the 16px words'
+       baseline on a whole pixel, 23px down a 35px bubble, which leaves their
+       capitals as far from its top (11.8px) as that baseline is from its
+       bottom (12px). An even height cannot centre them. */
+    padding: 6px 11px 5px;
     border-radius: var(--happy-peer-radius-top) var(--happy-peer-radius) var(--happy-peer-radius)
         var(--happy-peer-radius-bottom);
     box-shadow: var(--happy-messaging-bubble-shadow);
@@ -691,6 +696,7 @@
    the room kept for it, never seen, so the words wrap clear of it and the row
    is as tall as `peopleTrailingTimeWidth` in `conversationRowHeight.ts` says. */
 .happy-message[data-peer]:not([data-agent]) .happy-message__hover-meta {
+    padding-left: 12px;
     visibility: hidden;
     opacity: 1;
 }
@@ -703,6 +709,8 @@
 .happy-message__peer-time {
     position: absolute;
     right: 11px;
+    /* The time's baseline on the last line's own, 12px above the bubble's
+       lower edge. */
     bottom: 7px;
     height: 16px;
     font-family: var(--happy-font-ui);
@@ -761,6 +769,12 @@
 .happy-message__peer-name {
     display: block;
     overflow: hidden;
+    box-sizing: border-box;
+    height: 20px;
+    /* 2px over the 18px line, so the name's capitals stand as far from the
+       bubble's top as the words' do in a bubble without one, and the words
+       follow on the next 20px (`PEOPLE_NAME_HEIGHT`). */
+    padding-top: 2px;
     font-size: 13px;
     font-weight: 600;
     line-height: 18px;
@@ -769,10 +783,10 @@
 }
 
 .happy-message__body > .happy-message__peer-name + * {
-    margin-top: 2px;
+    margin-top: 0;
 }
 
-/* A folded body spaces its children with an 8px gap; the name keeps its 2px. */
+/* A folded body spaces its children with an 8px gap, which the name has none of. */
 .happy-message__body[data-body-fold] > .happy-message__peer-name {
     margin-bottom: -6px;
 }
