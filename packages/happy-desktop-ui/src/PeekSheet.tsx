@@ -65,6 +65,8 @@ export function PeekSheet(props: PeekSheetProps) {
                 // pane out of reach behind it.
                 data-app-shell-pane="workspace"
                 data-happy-desktop-ui="peek-sheet-sheet"
+                // Where the layout puts focus when the peek opens.
+                data-task-layout-focus=""
                 tabIndex={-1}
             >
                 {props.children}
