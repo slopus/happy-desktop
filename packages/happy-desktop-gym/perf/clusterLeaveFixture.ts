@@ -8,7 +8,13 @@
  * or model latency. There are no upstreams, disk writes, provider calls or real credentials.
  */
 import { randomUUID } from "node:crypto";
-import { createServer, request, type IncomingMessage, type ServerResponse } from "node:http";
+import {
+    Agent as HttpAgent,
+    createServer,
+    request,
+    type IncomingMessage,
+    type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 
 export interface ClusterLeaveTrafficEvidence {
@@ -173,11 +179,11 @@ export async function createClusterLeaveFixture(options: {
     const startedAt = Date.now();
     const serverId = randomUUID();
     const people = [
-        { id: "fixture-reader", name: "Casey Reader", role: "member" },
-        { id: "fixture-alex", name: "Alex Rivera", role: "owner" },
-        { id: "fixture-mia", name: "Mia Chen", role: "owner" },
-        { id: "fixture-sam", name: "Sam Patel", role: "member" },
-        { id: "fixture-lee", name: "Lee Brooks", role: "member" },
+        { id: "fixturereader", name: "Casey Reader", role: "member" },
+        { id: "fixturealex", name: "Alex Rivera", role: "owner" },
+        { id: "fixturemia", name: "Mia Chen", role: "owner" },
+        { id: "fixturesam", name: "Sam Patel", role: "member" },
+        { id: "fixturelee", name: "Lee Brooks", role: "member" },
     ].map((person) => ({
         ...person,
         kind: "member",
@@ -210,7 +216,7 @@ export async function createClusterLeaveFixture(options: {
         `${String(startedAt).padStart(13, "0")}-${String(cursorSeq).padStart(10, "0")}`;
     const version = () =>
         `00000000-0000-7000-8000-${(++versionSeq).toString(16).padStart(12, "0")}`;
-    const id = (prefix: string) => `${prefix}-${++identitySeq}`;
+    const id = (prefix: string) => `${prefix}${++identitySeq}`;
 
     const profileView = (userId: string) => {
         const person = people.find((each) => each.id === userId)!;
@@ -315,8 +321,8 @@ export async function createClusterLeaveFixture(options: {
     const chiefStep = {
         done: true,
         name: "Chief of Staff",
-        botId: "fixture-chief",
-        agentId: "fixture-chief-agent",
+        botId: "fixturechief",
+        agentId: "fixturechiefagent",
         canTalk: true,
     };
     const providersStep = { done: true, signedIn: [], readyNow: [] };
@@ -442,8 +448,8 @@ export async function createClusterLeaveFixture(options: {
     for (let index = 0; index < taskCount; index++) {
         const owner = index % 2 === 0 ? alex : mia;
         const task: Target = {
-            id: `task-${index + 1}`,
-            agentId: `agent-${index + 1}`,
+            id: `task${index + 1}`,
+            agentId: `agent${index + 1}`,
             ownerId: owner.id,
             label:
                 index === 0
@@ -465,18 +471,18 @@ export async function createClusterLeaveFixture(options: {
             });
         }
     }
-    const targets: [Target, Target] = [tasks.get("task-1")!, tasks.get("task-2")!];
+    const targets: [Target, Target] = [tasks.get("task1")!, tasks.get("task2")!];
     const subtasks: Subtask[] = [];
     const nestedAgents = targets.map((target, index) => {
         const parent = agents.get(target.agentId)!;
         const child = agentCreate(
-            `child-${index + 1}`,
+            `child${index + 1}`,
             index === 0 ? "Verify release notes" : "Review sprint scope",
             target.ownerId,
             parent,
         );
         const grandchild = agentCreate(
-            `nested-${index + 1}`,
+            `nested${index + 1}`,
             index === 0 ? "Check changelog links" : "Collect open questions",
             target.ownerId,
             child,
@@ -683,6 +689,12 @@ export async function createClusterLeaveFixture(options: {
                     return json(res, { config });
                 case "/v0/cloud":
                     return json(res, { cloud });
+                case "/v0/integrations/happy":
+                    return json(res, { integration: happyIntegration });
+                case "/v0/provider-clis":
+                    return json(res, { providerClis: [] });
+                case "/v0/artifacts":
+                    return json(res, { artifacts: [], nextPageCursor: null, cursor: cursor() });
                 case "/v0/cloud/providers":
                     return json(res, {
                         providers: [],
@@ -718,7 +730,7 @@ export async function createClusterLeaveFixture(options: {
                 }
                 case "/v0/bots":
                     return json(res, { bots: [chiefBot()] });
-                case "/v0/bots/fixture-chief":
+                case `/v0/bots/${chiefStep.botId}`:
                     return json(res, { bot: chiefBot() });
                 case "/v0/surfaces":
                     return json(res, { surfaces: [] });
@@ -893,16 +905,19 @@ export async function createClusterLeaveFixture(options: {
                         draft,
                         mode: null,
                         context: null,
-                        usage: null,
+                        usage: {},
                         pending: [],
                         ...activity,
                         ...commands,
                         cursor: cursor(),
                     });
                 if (action === "activity") return json(res, activity);
-                if (action === "mode") return json(res, { mode: null, pending: [] });
+                if (action === "mode") return json(res, { mode: null });
                 if (action === "draft") return json(res, { draft });
-                if (action === "usage") return json(res, { context: null, usage: null });
+                if (action === "usage") return json(res, { context: null, usage: {} });
+                if (action === "question") return json(res, { question: null });
+                if (action === "checkouts") return json(res, { checkouts: [] });
+                if (action === "repositories") return json(res, { repositories: [] });
                 if (action === "messages") {
                     const limit = Math.min(100, Number(url.searchParams.get("limit") ?? 100));
                     const before = url.searchParams.get("before");
@@ -1016,6 +1031,8 @@ export async function createClusterLeaveFixture(options: {
         });
     });
     const { port } = server.address() as AddressInfo;
+    // Use a dedicated direct agent even if the invoking Node process enables env proxies.
+    const httpAgent = new HttpAgent({ keepAlive: true });
     const call = <T>(
         userId: string,
         method: string,
@@ -1030,6 +1047,7 @@ export async function createClusterLeaveFixture(options: {
                     port,
                     path,
                     method,
+                    agent: httpAgent,
                     headers: {
                         authorization: `Bearer ${tokenFor(userId)}`,
                         ...(body === undefined ? {} : { "content-type": "application/json" }),
@@ -1272,11 +1290,22 @@ export async function createClusterLeaveFixture(options: {
         async verifyLeft(taskId) {
             const target = targets.find(({ id }) => id === taskId);
             if (!target) throw new Error("Only the two fixture leave targets may be verified.");
-            await Promise.all([
+            const [joinedTasks] = await Promise.all([
+                call<{ tasks: { id: string }[]; memberships: Membership[] }>(
+                    reader.id,
+                    "GET",
+                    "/v0/tasks?scope=joined",
+                ),
                 verifyMembership(taskId, reader.id, false),
                 verifyMembership(taskId, target.ownerId, true),
                 verifyMembership(taskId, sam.id, true),
             ]);
+            if (
+                joinedTasks.tasks.some(({ id }) => id === taskId) ||
+                joinedTasks.memberships.some((m) => m.taskId === taskId)
+            ) {
+                throw new Error(`Left task ${taskId} remains in reader's joined-task listing.`);
+            }
         },
         async rejoin(taskId) {
             if (!targets.some(({ id }) => id === taskId))
@@ -1291,6 +1320,7 @@ export async function createClusterLeaveFixture(options: {
                 if (trial?.running) await stopTraffic();
             } finally {
                 clearInterval(heartbeat);
+                httpAgent.destroy();
                 await new Promise<void>((resolve, reject) => {
                     server.close((error) => (error ? reject(error) : resolve()));
                     server.closeAllConnections();
