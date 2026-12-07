@@ -1,4 +1,5 @@
-import { useLayoutEffect, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
+import { escapeLayerRef } from "./escapeLayers";
 import { Icon } from "./Icon";
 import { LivePerformanceIndicator, type LivePerformanceStore } from "./LivePerformanceIndicator";
 import { Octicon } from "./vectorIcons/VectorIcon";
@@ -35,18 +36,6 @@ export function DevBuildMenu(props: DevBuildMenuProps) {
     const [open, setOpen] = useState(false);
     const name = branchLabel(props.branch, props.label);
 
-    // eslint-disable-next-line happy-react/no-layout-effect -- Escape is the keyboard equivalent of clicking the trigger again; the listener exists only while the sticky popover is open
-    useLayoutEffect(() => {
-        if (!open) return;
-        const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") setOpen(false);
-        };
-        document.addEventListener("keydown", closeOnEscape, true);
-        return () => {
-            document.removeEventListener("keydown", closeOnEscape, true);
-        };
-    }, [open]);
-
     return (
         <div
             className={["happy-dev-build-menu", props.className].filter(Boolean).join(" ")}
@@ -78,6 +67,8 @@ export function DevBuildMenu(props: DevBuildMenuProps) {
                     aria-modal="false"
                     className="happy-dev-build-menu__menu"
                     data-happy-desktop-ui="dev-build-menu-popover"
+                    // Escape is the keyboard's way of clicking the trigger again.
+                    ref={escapeLayerRef("menu", () => setOpen(false))}
                     role="dialog"
                 >
                     <div

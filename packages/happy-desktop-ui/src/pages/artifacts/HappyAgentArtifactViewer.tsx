@@ -63,6 +63,7 @@ import { genUiArtifactHost, type GenUiInlineHost } from "./ArtifactInlineContent
 import { HappyAgentArtifactHtmlFrame } from "./HappyAgentArtifactHtmlFrame";
 import type { MessageReferences } from "../../messageReferences";
 import type { FileLinkOpenHandler } from "../../fileReference";
+import { escapeLayerRegister } from "../../escapeLayers";
 
 export interface HappyAgentArtifactViewerProps {
     /** The open artifact, its history, and the version on screen, as the viewer store holds them. */
@@ -203,19 +204,26 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
     const stageAttach = (node: HTMLDivElement | null) => {
         stage.current = node;
         if (!node) return;
-        const changed = () => setFullScreen(document.fullscreenElement === node);
-        // Escape typed into the page reaches the page's engine (`escapePressed`);
-        // typed anywhere else in the window, it lands here. An engine that
+        // While the slot is full screen it is the innermost thing up, so it
+        // takes Escape from wherever focus is in the window. Escape typed into
+        // the page reaches the page's engine (`escapePressed`); an engine that
         // already leaves full screen on Escape has left it by now.
-        const keyDown = (event: KeyboardEvent) => {
-            if (event.key !== "Escape" || document.fullscreenElement !== node) return;
-            document.exitFullscreen().catch(() => undefined);
+        let escape: (() => void) | undefined;
+        const changed = () => {
+            const full = document.fullscreenElement === node;
+            setFullScreen(full);
+            escape?.();
+            escape = full
+                ? escapeLayerRegister(node, "menu", () => {
+                      if (document.fullscreenElement === node)
+                          document.exitFullscreen().catch(() => undefined);
+                  })
+                : undefined;
         };
         node.addEventListener("fullscreenchange", changed);
-        document.addEventListener("keydown", keyDown);
         return () => {
             node.removeEventListener("fullscreenchange", changed);
-            document.removeEventListener("keydown", keyDown);
+            escape?.();
             stage.current = null;
         };
     };
