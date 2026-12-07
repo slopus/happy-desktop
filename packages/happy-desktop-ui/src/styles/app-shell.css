@@ -475,6 +475,12 @@
    32px further down, over the top of whatever lies there, and a side pane
    taking over the workspace put its header's Copy link and Delete under it.
 
+   Main's band is the same with one tab that is not a chat: its held band's
+   grab, and the lone tab's one header row in it, so a task whose main is a
+   document is held by the row its name stands in, not only by the sidebar.
+   A lone header gives the band back while a drag shows its pane's strip,
+   whose tabs it would otherwise cover.
+
    The side pane's band is found by what it is, not by its depth: the app
    wraps the pane's own tabbed pane in a drop zone that the blueprint does
    not, and a rule counting wrappers matched one and left the other with no
@@ -491,6 +497,21 @@
     > .happy-tabbed-pane__veil
     > .happy-tabbed-pane__veil-band,
 .happy-desktop-app-shell[data-window-controls]
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane:not(.happy-panel-header ~ *)
+    > .happy-tabbed-pane__grab,
+.happy-desktop-app-shell[data-window-controls]
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane:not(.happy-panel-header ~ *)
+    > .happy-tabbed-pane__body
+    .happy-pane-header[data-layout="lone"]:not(
+        [data-app-shell-pane="workspace"] .happy-tabbed-pane__body .happy-tabbed-pane__body *,
+        .happy-tabbed-pane:has(
+                > .happy-tabbed-pane__bar:is([data-transfer-drag], [data-drop-state])
+            )
+            *
+    ),
+.happy-desktop-app-shell[data-window-controls]
     .happy-task-layout__pane[data-pane="side"]
     :is(
         .happy-tabbed-pane > .happy-tabbed-pane__bar,
@@ -503,6 +524,10 @@
         .happy-task-layout__pane[data-pane="side"]
             .happy-tabbed-pane__body
             .happy-tabbed-pane__body
+            *,
+        .happy-tabbed-pane:has(
+                > .happy-tabbed-pane__bar:is([data-transfer-drag], [data-drop-state])
+            )
             *
     ),
 .happy-desktop-app-shell[data-window-controls] .happy-task-layout__toggle[data-shut] {
