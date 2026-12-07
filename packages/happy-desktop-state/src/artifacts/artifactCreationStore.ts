@@ -42,7 +42,9 @@ export interface HappyAgentArtifactCreationStore {
      * Makes an untitled document in `agentId`'s conversation. The id is the
      * artifact's at once; `created` settles once the Happy Agent has it, and
      * rejects with a displayable `UserError` if it refused, which is then
-     * also kept as `refused`.
+     * also kept as `refused`. While one is being made in that conversation,
+     * asking again makes nothing and returns `undefined`, so a double click
+     * makes one document.
      */
     documentCreate(
         agentId: HappyAgentSessionId,
@@ -68,6 +70,8 @@ export function happyAgentArtifactCreationStoreCreate(
     const listeners = new Set<() => void>();
     let snapshot: HappyAgentArtifactCreationSnapshot = { dialog: CLOSED, refused: null };
     let disposed = false;
+    /** Conversations a document is being made in, until the Happy Agent answers. */
+    const documentsMaking = new Set<HappyAgentSessionId>();
     const publish = (next: Partial<HappyAgentArtifactCreationSnapshot>): void => {
         if (disposed) return;
         snapshot = { ...snapshot, ...next };
@@ -95,13 +99,18 @@ export function happyAgentArtifactCreationStoreCreate(
             return made;
         },
         documentCreate(agentId) {
-            if (disposed) return undefined;
+            if (disposed || documentsMaking.has(agentId)) return undefined;
             const type = "rich_document";
             const title = "Untitled";
             const made = deps.create(type, title, undefined, agentId);
+            documentsMaking.add(agentId);
             publish({ refused: null });
-            made.created.catch((error: UserError) =>
-                publish({ refused: { type, title, error, agentId } }),
+            made.created.then(
+                () => documentsMaking.delete(agentId),
+                (error: UserError) => {
+                    documentsMaking.delete(agentId);
+                    publish({ refused: { type, title, error, agentId } });
+                },
             );
             return made;
         },
