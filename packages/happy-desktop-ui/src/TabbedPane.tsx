@@ -22,7 +22,6 @@ import {
     transferZonesDisarm,
     type TabTransferTarget,
     type TransferDrop,
-    type TransferZoneState,
 } from "./tabTransfer";
 
 export type TabbedPaneProps = {
@@ -135,15 +134,6 @@ export type TabbedPaneProps = {
      * edge then moves nothing when a strip arrives over it or goes.
      */
     barFloat?: boolean;
-    /**
-     * Shows the strip as somewhere a carried tab, artifact, or chat can be
-     * dropped: `armed` outlines it, `over` also marks the slot at `dropIndex`.
-     * A pane with a hidden bar shows it for as long as this is set, in its own
-     * band, since a strip that is not there cannot be dropped on.
-     */
-    dropState?: TransferZoneState;
-    /** The index a drop on the strip would insert at; see `Tabs.insertIndex`. */
-    dropIndex?: number;
 };
 
 /**
@@ -446,8 +436,6 @@ export function TabbedPane(props: TabbedPaneProps) {
         "closeShortcut",
         "closePresentation",
         "closeRevealedId",
-        "dropIndex",
-        "dropState",
         "onClose",
         "onDoubleClick",
         "onIntent",
@@ -498,8 +486,7 @@ export function TabbedPane(props: TabbedPaneProps) {
         }
         viewport.scrollTo({ behavior: "auto", left });
     }, [local.activeId, local.tabSizing]);
-    // A strip being dropped on is shown, whatever the pane's tab count says.
-    const barHidden = local.barHidden === true && local.dropState === undefined;
+    const barHidden = local.barHidden === true;
     const active = local.tabs.find((tab) => tab.id === local.activeId);
     const given = local.transferTargets;
     const targets =
@@ -568,7 +555,6 @@ export function TabbedPane(props: TabbedPaneProps) {
                           [TRANSFER_STRIP_ATTRIBUTE]: "",
                       })}
                 className="happy-tabbed-pane__bar"
-                data-drop-state={local.dropState}
                 data-happy-desktop-ui="tabbed-pane-bar"
             >
                 <div
@@ -615,7 +601,6 @@ export function TabbedPane(props: TabbedPaneProps) {
                             closeShortcut={local.closeShortcut}
                             closePresentation={local.closePresentation}
                             closeRevealedId={local.closeRevealedId}
-                            insertIndex={local.dropState === "over" ? local.dropIndex : undefined}
                             onClose={local.onClose}
                             onDoubleClick={local.onDoubleClick}
                             onIntent={local.onIntent}

@@ -275,13 +275,11 @@
 
 /* The strip as somewhere to drop: outlined while a drag could end on it, and
    in the drop colour while the pointer is over it, as a `TransferZone` is. */
-.happy-tabbed-pane__bar[data-drop-state="armed"],
 .happy-tabbed-pane__bar[data-transfer-drag="armed"] {
     outline: 2px dashed color-mix(in srgb, var(--text-secondary) 40%, transparent);
     outline-offset: -4px;
 }
 
-.happy-tabbed-pane__bar[data-drop-state="over"],
 .happy-tabbed-pane__bar[data-transfer-drag="over"] {
     outline: 2px solid var(--radio-active);
     outline-offset: -4px;

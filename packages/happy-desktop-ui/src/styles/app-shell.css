@@ -506,10 +506,7 @@
     > .happy-tabbed-pane__body
     .happy-pane-header[data-layout="lone"]:not(
         [data-app-shell-pane="workspace"] .happy-tabbed-pane__body .happy-tabbed-pane__body *,
-        .happy-tabbed-pane:has(
-                > .happy-tabbed-pane__bar:is([data-transfer-drag], [data-drop-state])
-            )
-            *
+        .happy-tabbed-pane:has(> .happy-tabbed-pane__bar[data-transfer-drag]) *
     ),
 .happy-desktop-app-shell[data-window-controls]
     .happy-task-layout__pane[data-pane="side"]
@@ -525,10 +522,7 @@
             .happy-tabbed-pane__body
             .happy-tabbed-pane__body
             *,
-        .happy-tabbed-pane:has(
-                > .happy-tabbed-pane__bar:is([data-transfer-drag], [data-drop-state])
-            )
-            *
+        .happy-tabbed-pane:has(> .happy-tabbed-pane__bar[data-transfer-drag]) *
     ),
 .happy-desktop-app-shell[data-window-controls] .happy-task-layout__toggle[data-shut] {
     -webkit-app-region: drag;

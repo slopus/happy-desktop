@@ -233,13 +233,6 @@ export type TabsProps = {
     transferable?: (tab: TabItem) => boolean;
     /** Reports a tab moved into one of the targets. The owner performs the move. */
     onTransfer?: (tabId: string, zone: string, index?: number) => void;
-    /**
-     * Marks the slot something carried from elsewhere would be inserted at:
-     * a rule before the tab at this index, or after the last tab when it is
-     * the tab count. The rule is painted over the gap between two tabs, so no
-     * tab moves to show it; they make room once, when the drop lands.
-     */
-    insertIndex?: number;
 };
 const iconSizes: Record<TabsSize, 14 | 16 | 18> = {
     small: 14,
@@ -386,7 +379,6 @@ export function Tabs(props: TabsProps) {
         "closeShortcut",
         "closePresentation",
         "closeRevealedId",
-        "insertIndex",
         "style",
         "activeId",
         "onClose",
@@ -777,15 +769,6 @@ export function Tabs(props: TabsProps) {
                         data-active={active() ? "" : undefined}
                         data-close-revealed={tab.id === local.closeRevealedId ? "" : undefined}
                         data-carried={dragged() && drag?.carried ? "" : undefined}
-                        data-insert={
-                            local.insertIndex === index
-                                ? "before"
-                                : local.insertIndex !== undefined &&
-                                    local.insertIndex >= local.tabs.length &&
-                                    index === local.tabs.length - 1
-                                  ? "after"
-                                  : undefined
-                        }
                         data-dragged={dragged() ? "" : undefined}
                         data-voice-focus={tab.voiceFocus ? "" : undefined}
                         data-happy-desktop-ui="tab"

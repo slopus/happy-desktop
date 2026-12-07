@@ -8,7 +8,7 @@ import type {
 } from "happy-desktop-state";
 
 /** One local message projection, with the collaborative fields left empty. */
-export function message(
+function message(
     id: string,
     author: "you" | "agent",
     text: string,

@@ -637,22 +637,8 @@ export {
 } from "./LottieScene";
 export { type TabItem, Tabs, type TabsProps, type TabsSize } from "./Tabs";
 export { TabbedPane, type TabbedPaneProps } from "./TabbedPane";
-export {
-    TASK_LAYOUT_DEFAULT_SIZE,
-    TaskLayout,
-    type TaskLayoutDropTarget,
-    type TaskLayoutPaneName,
-    type TaskLayoutProps,
-    type TaskLayoutSplitSize,
-} from "./TaskLayout";
-export {
-    PaneControls,
-    PaneHeader,
-    type PaneControl,
-    type PaneControlsProps,
-    type PaneHeaderChrome,
-    type PaneHeaderProps,
-} from "./PaneControls";
+export { TaskLayout, type TaskLayoutPaneName, type TaskLayoutProps } from "./TaskLayout";
+export { PaneHeader, type PaneHeaderChrome, type PaneHeaderProps } from "./PaneControls";
 export {
     DeferredPane,
     type DeferredPaneCurrent,
