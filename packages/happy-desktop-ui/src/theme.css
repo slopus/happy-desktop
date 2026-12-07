@@ -249,6 +249,12 @@
        text on it passes 4.5:1, the same in every appearance and on the phones. */
     --happy-messaging-own-background: #006ee6;
     --happy-messaging-own-text: #ffffff;
+    /* The wallpaper a transcript among people lies on, where every message is a
+       bubble: its ground, the ink of the doodles tiled over it, and the fill of
+   someone else's bubble on it. The same on the phones. */
+    --happy-messaging-background: #eef0f3;
+    --happy-messaging-wallpaper-ink: #dce0e8;
+    --happy-messaging-incoming-background: #ffffff;
     /* The time over a message's last picture, on its dark pill. */
     --happy-media-time-text: #ffffff;
     /* A team's two further palette hues, solid only, under its white glyph. */
@@ -733,6 +739,12 @@
            text on it passes 4.5:1, the same in every appearance and on the phones. */
         --happy-messaging-own-background: #006ee6;
         --happy-messaging-own-text: #ffffff;
+        /* The wallpaper a transcript among people lies on, where every message is a
+           bubble: its ground, the ink of the doodles tiled over it, and the fill of
+   someone else's bubble on it. The same on the phones. */
+        --happy-messaging-background: #181818;
+        --happy-messaging-wallpaper-ink: #272727;
+        --happy-messaging-incoming-background: #2c2c2e;
         /* The time over a message's last picture, on its dark pill. */
         --happy-media-time-text: #ffffff;
         --happy-tile-amber: #e6a800;
@@ -979,6 +991,12 @@
        text on it passes 4.5:1, the same in every appearance and on the phones. */
     --happy-messaging-own-background: #006ee6;
     --happy-messaging-own-text: #ffffff;
+    /* The wallpaper a transcript among people lies on, where every message is a
+       bubble: its ground, the ink of the doodles tiled over it, and the fill of
+   someone else's bubble on it. The same on the phones. */
+    --happy-messaging-background: #181818;
+    --happy-messaging-wallpaper-ink: #272727;
+    --happy-messaging-incoming-background: #2c2c2e;
     /* The time over a message's last picture, on its dark pill. */
     --happy-media-time-text: #ffffff;
     --happy-tile-amber: #e6a800;
@@ -1027,6 +1045,9 @@
     --composer-send-background: #ececec;
     --composer-send-icon: #0b0b0b;
     --input-background: #1a1a1a;
+    --happy-messaging-background: #0a0a0a;
+    --happy-messaging-wallpaper-ink: #161616;
+    --happy-messaging-incoming-background: #1c1c1c;
     --input-text: #ececec;
     --input-placeholder: #6e6e6e;
     --permission-button-inactive-background: #1c1c1c;

@@ -89,10 +89,46 @@
     min-width: 0;
     min-height: 0;
     width: 100%;
-    background: var(--surface);
+    background: var(--happy-messaging-background);
     color: var(--text);
     font-family: var(--happy-font-ui);
     font-synthesis: none;
+}
+
+/* Every message here is a bubble, so the transcript lies on a wallpaper of
+   its own, from the strip down to the window's edge under the composer: one
+   320px tile of line doodles, masked out of the theme's ink over its ground.
+   It belongs to the page, not to the scrollport, so messages scroll over it
+   and it never repaints. Someone else's bubble, and the bar a name takes over
+   a message with no text, take the fill that stands clear of it. An agent's
+   conversation keeps the plain page. */
+.happy-messaging-channel {
+    position: relative;
+    isolation: isolate;
+}
+
+.happy-messaging-channel::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--happy-messaging-wallpaper-ink);
+    content: "";
+    pointer-events: none;
+    -webkit-mask: url("../assets/messaging/wallpaper-tile.svg") 0 0 / 320px 320px repeat;
+    mask: url("../assets/messaging/wallpaper-tile.svg") 0 0 / 320px 320px repeat;
+}
+
+.happy-messaging-channel .happy-conversation,
+.happy-messaging-channel .happy-conversation__dock,
+.happy-messaging-channel .happy-composer-dock {
+    background: transparent;
+}
+
+.happy-messaging-channel
+    .happy-message[data-peer]:not([data-agent]):not([data-own])
+    .happy-message__body,
+.happy-messaging-channel .happy-message__peer-bar {
+    background: var(--happy-messaging-incoming-background);
 }
 
 /* ---- The strip's trailing lane -------------------------------------------
