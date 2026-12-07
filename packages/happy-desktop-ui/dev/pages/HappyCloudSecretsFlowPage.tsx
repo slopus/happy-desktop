@@ -327,9 +327,10 @@ const environmentDraft = filled(happyAgentClusterSecretDraftCreate("environment"
         variables: [
             { id: 1, name: "SENTRY_DSN", value: "https://key@o1.ingest.sentry.io/1" },
             { id: 2, name: "SENTRY_AUTH_TOKEN", value: "sntrys_0123456789" },
+            { id: 3, name: "GOOGLE_APPLICATION_CREDENTIALS", value: "", file: true },
         ],
     },
-    nextId: 3,
+    nextId: 4,
 });
 
 const localSecrets: readonly HappyAgentSecretRow[] = [

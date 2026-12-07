@@ -37,7 +37,8 @@ export function DotEnvDrop(props: DotEnvDropProps) {
                 setError(undefined);
                 props.onImport(variables);
             },
-            (reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)),
+            (reason: unknown) =>
+                setError(reason instanceof Error ? reason.message : String(reason)),
         );
     };
     const answer = (event: DragEvent<HTMLDivElement>): boolean => {

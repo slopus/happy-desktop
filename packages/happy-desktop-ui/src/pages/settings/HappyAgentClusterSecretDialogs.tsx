@@ -944,10 +944,11 @@ function ValueFields(props: ValueFieldsProps) {
                                     disabled={disabled}
                                     error={error(`variable.${String(variable.id)}.value`)}
                                     fullWidth
+                                    file={variable.file === true}
                                     label="Value"
                                     multiline
                                     onValueChange={(next) => update({ value: next })}
-                                    placeholder="Enter value"
+                                    placeholder={variable.file ? "Drop a file" : "Enter value"}
                                     rows={1}
                                     value={variable.value}
                                 />
