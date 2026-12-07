@@ -60,7 +60,7 @@ function peekLinkHref(link: PeekLink): string {
 }
 
 /** The right-click menu's rows: Peek, Open in split, Open as main. */
-function peekMenuItems(split: boolean): MenuItem[] {
+export function peekMenuItems(split: boolean): MenuItem[] {
     return [
         { kind: "item", id: PEEK_MENU_PEEK, label: "Peek", icon: "eye", detail: "Click" },
         ...(split

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { agentAuthor, happyAgentOwnerAuthor, type ConversationEntry } from "happy-desktop-state";
-import { AppShell } from "../../src/AppShell";
+import { AppShell, type AppShellProps } from "../../src/AppShell";
 import { BrowserPanel } from "../../src/BrowserPanel";
 import { ComposerModelControl } from "../../src/ComposerModelControl";
 import { ContextMeter } from "../../src/ContextMeter";
@@ -21,7 +21,7 @@ import { filePathMatches } from "../../src/fileTreeSearch";
 import type { MenuItem } from "../../src/Menu";
 import type { PaneHeaderChrome } from "../../src/PaneControls";
 import { PaneHeader } from "../../src/PaneControls";
-import { Sidebar } from "../../src/Sidebar";
+import { Sidebar, type SidebarSection } from "../../src/Sidebar";
 import { TabbedPane } from "../../src/TabbedPane";
 import { TabCarried, type TabItem } from "../../src/Tabs";
 import { ViewerStack } from "../../src/ViewerStack";
@@ -70,9 +70,9 @@ const CHAT_REPLY = renderMessageMarkdown(
 );
 
 /* The things this task's tabs point at. */
-const CHAT: TabItem = { id: "chat", label: "Plan the 2.0 launch", icon: "chat" };
-const PRICING_CHAT: TabItem = { id: "chat-pricing", label: "Pricing FAQ", icon: "chat" };
-const PLAN: TabItem = { id: "plan", label: "Launch plan", icon: "doc" };
+export const CHAT: TabItem = { id: "chat", label: "Plan the 2.0 launch", icon: "chat" };
+export const PRICING_CHAT: TabItem = { id: "chat-pricing", label: "Pricing FAQ", icon: "chat" };
+export const PLAN: TabItem = { id: "plan", label: "Launch plan", icon: "doc" };
 const PRICING: TabItem = { id: "pricing", label: "happy.engineering/pricing", icon: "globe" };
 const FUNNEL: TabItem = { id: "funnel", label: "Signup funnel", icon: "code" };
 const FILES: TabItem = { id: "files", label: "Files", icon: "files" };
@@ -82,7 +82,7 @@ const NEW_TAB: TabItem = { id: "new", label: "New tab", icon: "globe" };
 /** The same new tab after the Happy Agent refused the document it asked for. */
 const NEW_TAB_REFUSED: TabItem = { id: "new-refused", label: "New tab", icon: "globe" };
 
-type PaneName = "main" | "side";
+export type PaneName = "main" | "side";
 
 /** The pane's rows of a tab's `⋯`: sending it to the other pane. */
 function menuOf(pane: PaneName, split: boolean): readonly MenuItem[] {
@@ -285,8 +285,10 @@ function contentOf(tab: TabItem, scope: string, chrome: PaneHeaderChrome): React
  * the band the strip would take, and two or more tabs the strip, with the
  * front view's own controls floating one row below it.
  */
-function Pane(props: {
+export function Pane(props: {
     readonly scope: string;
+    /** What a page draws for a tab itself, with no header around it; undefined leaves the tab's usual content. */
+    readonly own?: (tab: TabItem, chrome: PaneHeaderChrome) => ReactNode;
     readonly pane: PaneName;
     readonly split: boolean;
     readonly tabs: readonly TabItem[];
@@ -310,7 +312,8 @@ function Pane(props: {
         },
         onClose: () => props.moves?.onClose(active.id),
     };
-    const content = contentOf(active, `${props.scope}-${props.pane}`, chrome);
+    const own = props.own?.(active, chrome);
+    const content = own ?? contentOf(active, `${props.scope}-${props.pane}`, chrome);
     return (
         <TabbedPane
             activeId={active.id}
@@ -338,7 +341,8 @@ function Pane(props: {
             }))}
             transferTargets={props.moves?.targets}
         >
-            {active.id === CHAT.id ||
+            {own !== undefined ||
+            active.id === CHAT.id ||
             active.id === NEW_TAB.id ||
             active.id === NEW_TAB_REFUSED.id ||
             active.id === PRICING.id ||
@@ -382,10 +386,15 @@ function Pane(props: {
  * lane. In a browser tab there are no window controls, and the folded
  * sidebar's band also offers a new task.
  */
-function Window(props: {
+export function Window(props: {
     readonly children: ReactNode;
     readonly sidebarCollapsed?: boolean;
     readonly browserTab?: boolean;
+    /** The window's Back and Forward, where a page walks them. */
+    readonly history?: AppShellProps["navigationHistory"];
+    /** The sidebar's rows and the one in front, where it is not the task. */
+    readonly sections?: SidebarSection[];
+    readonly activeItemId?: string;
 }) {
     return (
         <div style={{ display: "flex", transform: "translateZ(0)", width: "100%", height: "100%" }}>
@@ -395,22 +404,24 @@ function Window(props: {
                     ? { sidebarCollapsedAction: { label: "New task", onClick: noop } }
                     : {})}
                 sidebarOwnsCreate
-                navigationHistory={{
-                    canGoBack: true,
-                    canGoForward: false,
-                    onBack: noop,
-                    onForward: noop,
-                }}
+                navigationHistory={
+                    props.history ?? {
+                        canGoBack: true,
+                        canGoForward: false,
+                        onBack: noop,
+                        onForward: noop,
+                    }
+                }
                 sidebar={
                     <Sidebar
-                        activeItemId={TASK_ID}
+                        activeItemId={props.activeItemId ?? TASK_ID}
                         brand={false}
                         composeLabel="New task"
                         onCompose={noop}
                         onItemReorder={noop}
                         onItemSelect={noop}
                         searchRow={{ label: "Search", onOpen: noop }}
-                        sections={SIDEBAR_SECTIONS}
+                        sections={props.sections ?? SIDEBAR_SECTIONS}
                     />
                 }
                 sidebarCollapsed={props.sidebarCollapsed}

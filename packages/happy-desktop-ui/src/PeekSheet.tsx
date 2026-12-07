@@ -80,7 +80,6 @@ export function PeekSheet(props: PeekSheetProps) {
                     <Button
                         aria-label="Close"
                         className="happy-peek-sheet__action"
-                        data-happy-desktop-ui="peek-sheet-close"
                         icon="close"
                         iconOnly
                         onClick={props.onClose}
@@ -96,7 +95,6 @@ export function PeekSheet(props: PeekSheetProps) {
                     <Button
                         aria-label="Make it main"
                         className="happy-peek-sheet__action"
-                        data-happy-desktop-ui="peek-sheet-main"
                         icon="full-screen"
                         iconOnly
                         aria-keyshortcuts={PEEK_MAIN_SHORTCUT.aria}
@@ -109,7 +107,6 @@ export function PeekSheet(props: PeekSheetProps) {
                         <Button
                             aria-label="Open in split"
                             className="happy-peek-sheet__action"
-                            data-happy-desktop-ui="peek-sheet-split"
                             icon="panel-expand"
                             iconOnly
                             onClick={props.onSplit}

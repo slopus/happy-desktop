@@ -106,7 +106,7 @@ export const DOCUMENT_USER: DocumentEditorUser = { name: "You", tone: "ocean" };
 
 export const PLAN_ID = "launch-plan" as HappyAgentArtifactId;
 
-function message(id: string, fromOwner: boolean, text: string): ConversationEntry {
+export function message(id: string, fromOwner: boolean, text: string): ConversationEntry {
     return {
         kind: "message",
         source: "server",
