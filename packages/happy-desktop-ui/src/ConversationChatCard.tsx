@@ -246,7 +246,10 @@ export function ConversationChatCard(props: ConversationChatCardProps) {
                 data-placed={placement.x === undefined ? undefined : ""}
                 data-testid={props["data-testid"]}
                 ref={cardRef}
-                role="dialog"
+                // A region, not a dialog: the card floats beside the work and
+                // never takes the window over, so window shortcuts and
+                // focus-on-type, which stand down for a dialog, keep working.
+                role="region"
                 style={
                     {
                         ...props.style,
