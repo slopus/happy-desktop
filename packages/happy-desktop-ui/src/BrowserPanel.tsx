@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
 import { Icon, type IconName } from "./Icon";
+import { PaneHeader, type PaneHeaderChrome } from "./PaneControls";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 import type { InlinePageFit } from "./inlinePageFit";
 import { TextField } from "./TextField";
@@ -171,6 +172,14 @@ export interface BrowserPanelProps {
         readonly tools: readonly BrowserStartTool[];
         readonly recent: readonly BrowserStartPage[];
     };
+    /**
+     * The pane header the browser stands under. A lone tab's header is its one
+     * row, so the toolbar becomes that row: back, forward, reload and the
+     * address taking the free width, then the pane's `⋯` and close. Under a
+     * strip, and without a pane, the toolbar is its own row under the strip:
+     * nothing floats over a page.
+     */
+    pane?: PaneHeaderChrome;
 }
 
 /** Why a browser tab has no page right now, in the reader's words. */
@@ -308,93 +317,121 @@ export function BrowserPanel(props: BrowserPanelProps) {
         if (url) load(url);
     };
 
+    const lone = props.pane?.layout === "lone";
+    // A new tab alone in its pane has gone nowhere yet: its one row is the
+    // address, with the start page's choices under it.
+    const starting = lone && props.start !== undefined && view.fresh;
+    const navigation = (
+        <>
+            {starting ? null : (
+                <>
+                    <Button
+                        aria-label="Back"
+                        disabled={paused || !canGoBack}
+                        iconOnly
+                        onClick={() => (framed ? frameStep(-1) : controller?.browserBack())}
+                        size="small"
+                        variant="ghost"
+                    >
+                        <Ionicon name="arrow-back-outline" size={14} />
+                    </Button>
+                    <Button
+                        aria-label="Forward"
+                        disabled={paused || !canGoForward}
+                        iconOnly
+                        onClick={() => (framed ? frameStep(1) : controller?.browserForward())}
+                        size="small"
+                        variant="ghost"
+                    >
+                        <Ionicon name="arrow-forward-outline" size={14} />
+                    </Button>
+                    <Button
+                        aria-label={loading ? "Stop loading" : "Reload"}
+                        disabled={paused}
+                        iconOnly
+                        onClick={() => {
+                            if (framed) {
+                                if (view.loading)
+                                    viewSet((current) => ({ ...current, loading: false }));
+                                else if (frame.index >= 0) {
+                                    frameSet((current) => ({
+                                        ...current,
+                                        reloads: current.reloads + 1,
+                                    }));
+                                    viewSet((current) => ({ ...current, loading: true }));
+                                }
+                            } else if (view.loading) controller?.browserStop();
+                            // A failed navigation may never have committed, so its
+                            // history entry cannot be reloaded — load the address again.
+                            else if (view.failure) retry();
+                            else controller?.browserReload();
+                        }}
+                        size="small"
+                        variant="ghost"
+                    >
+                        <Ionicon name={loading ? "close-outline" : "reload-outline"} size={14} />
+                    </Button>
+                </>
+            )}
+            <TextField
+                aria-label="Address and search"
+                // Asked for from the start page, the field is drawn anew
+                // to take the focus, holding what was typed.
+                autoFocus={blank || addressAsked > 0}
+                key={addressAsked}
+                className="happy-browser-panel__address"
+                fullWidth
+                leadingIcon={view.address.startsWith("https://") ? "lock" : "globe"}
+                onBlur={() => viewSet((current) => ({ ...current, editing: false }))}
+                onSubmit={navigate}
+                onValueChange={(address) =>
+                    viewSet((current) => ({ ...current, address, editing: true }))
+                }
+                placeholder="Search or enter a URL"
+                size="small"
+                value={view.address}
+            />
+        </>
+    );
+    const devTools = props.inspectable ? (
+        <Button
+            aria-label="Open developer tools"
+            disabled={paused || !controller?.browserDevToolsOpen}
+            iconOnly
+            onClick={() => controller?.browserDevToolsOpen?.()}
+            size="small"
+            title="Developer tools"
+            variant="ghost"
+        >
+            <Ionicon name="code-slash-outline" size={14} />
+        </Button>
+    ) : null;
     return (
         <section
             className="happy-browser-panel"
             data-unavailable={props.unavailable === undefined ? undefined : ""}
             data-closed={props.closed === undefined ? undefined : ""}
             data-happy-desktop-ui="browser-panel"
+            data-lone={lone ? "" : undefined}
             hidden={!props.active}
         >
-            <div className="happy-browser-panel__toolbar" data-happy-desktop-ui="browser-toolbar">
-                <Button
-                    aria-label="Back"
-                    disabled={paused || !canGoBack}
-                    iconOnly
-                    onClick={() => (framed ? frameStep(-1) : controller?.browserBack())}
-                    size="small"
-                    variant="ghost"
-                >
-                    <Ionicon name="arrow-back-outline" size={14} />
-                </Button>
-                <Button
-                    aria-label="Forward"
-                    disabled={paused || !canGoForward}
-                    iconOnly
-                    onClick={() => (framed ? frameStep(1) : controller?.browserForward())}
-                    size="small"
-                    variant="ghost"
-                >
-                    <Ionicon name="arrow-forward-outline" size={14} />
-                </Button>
-                <Button
-                    aria-label={loading ? "Stop loading" : "Reload"}
-                    disabled={paused}
-                    iconOnly
-                    onClick={() => {
-                        if (framed) {
-                            if (view.loading)
-                                viewSet((current) => ({ ...current, loading: false }));
-                            else if (frame.index >= 0) {
-                                frameSet((current) => ({
-                                    ...current,
-                                    reloads: current.reloads + 1,
-                                }));
-                                viewSet((current) => ({ ...current, loading: true }));
-                            }
-                        } else if (view.loading) controller?.browserStop();
-                        // A failed navigation may never have committed, so its
-                        // history entry cannot be reloaded — load the address again.
-                        else if (view.failure) retry();
-                        else controller?.browserReload();
-                    }}
-                    size="small"
-                    variant="ghost"
-                >
-                    <Ionicon name={loading ? "close-outline" : "reload-outline"} size={14} />
-                </Button>
-                <TextField
-                    aria-label="Address and search"
-                    // Asked for from the start page, the field is drawn anew
-                    // to take the focus, holding what was typed.
-                    autoFocus={blank || addressAsked > 0}
-                    key={addressAsked}
-                    className="happy-browser-panel__address"
-                    fullWidth
-                    leadingIcon={view.address.startsWith("https://") ? "lock" : "globe"}
-                    onBlur={() => viewSet((current) => ({ ...current, editing: false }))}
-                    onSubmit={navigate}
-                    onValueChange={(address) =>
-                        viewSet((current) => ({ ...current, address, editing: true }))
-                    }
-                    placeholder="Search or enter a URL"
-                    size="small"
-                    value={view.address}
+            {lone && props.pane ? (
+                <PaneHeader
+                    chrome={props.pane}
+                    label="Browser"
+                    lead={<div className="happy-browser-panel__navigation">{navigation}</div>}
+                    tools={devTools ?? undefined}
                 />
-                {props.inspectable ? (
-                    <Button
-                        aria-label="Open developer tools"
-                        disabled={paused || !controller?.browserDevToolsOpen}
-                        iconOnly
-                        onClick={() => controller?.browserDevToolsOpen?.()}
-                        size="small"
-                        title="Developer tools"
-                        variant="ghost"
-                    >
-                        <Ionicon name="code-slash-outline" size={14} />
-                    </Button>
-                ) : null}
-            </div>
+            ) : null}
+            {lone ? null : (
+                <div
+                    className="happy-browser-panel__toolbar"
+                    data-happy-desktop-ui="browser-toolbar"
+                >
+                    {navigation}
+                    {devTools}
+                </div>
+            )}
             {props.unavailable ? (
                 <div
                     className="happy-browser-panel__unavailable"

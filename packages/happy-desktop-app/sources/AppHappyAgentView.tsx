@@ -308,7 +308,6 @@ import {
     ComposerModelControl,
     type ComposerModelUsageWatch,
     ConversationDock,
-    PaneControls,
     PaneHeader,
     type PaneHeaderChrome,
     type ConversationDockProps,
@@ -9316,12 +9315,17 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
               }
             : {}),
     });
-    const mainFileBody = (file: HappyAgentFileTabSnapshot, onClose?: () => void): ReactNode => (
+    const mainFileBody = (
+        file: HappyAgentFileTabSnapshot,
+        onClose?: () => void,
+        pane?: PaneHeaderChrome,
+    ): ReactNode => (
         <FileRevealContext.Provider key={`${file.id}:${file.kind}`} value={fileTabReveal(file)}>
             <HappyAgentFileBody
                 appearance={appearance.appearance}
                 entities={documentEntities}
                 file={file}
+                {...(pane === undefined ? {} : { pane })}
                 tabNamed
                 {...(props.htmlPreview ? { htmlPreview: props.htmlPreview } : {})}
                 {...(props.mediaWindow ? { mediaWindow: props.mediaWindow } : {})}
@@ -9945,9 +9949,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     />
                 );
             case "browser":
-                return framed(
+                return (
                     <HappyAgentTaskBrowserView
                         agentId={tab.agentId}
+                        pane={chrome}
                         browserConnectionId={props.browserConnectionId}
                         {...(props.browserContent ? { browserContent: props.browserContent } : {})}
                         {...(availability.online
@@ -9965,7 +9970,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                             layoutTask?.workspaceId ??
                             (props.groupId as HappyAgentGroupId)
                         }
-                    />,
+                    />
                 );
             case "files": {
                 if (tab.agentId === taskOwnAgentId)
@@ -10018,15 +10023,16 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                           )
                         : undefined;
                 if (edits) return framed(<FileChangeDiff file={edits} />);
-                return framed(
+                return (
                     <HappyAgentTaskFileView
-                        body={(file) => mainFileBody(file, () => taskTabClose(tab.id))}
+                        body={(file) => mainFileBody(file, () => taskTabClose(tab.id), chrome)}
                         files={workspace.fileTabs}
                         groupId={groupId}
                         path={tab.path}
+                        pane={chrome}
                         view={tab.view}
                         workspace={props.workspace}
-                    />,
+                    />
                 );
             }
         }
@@ -11298,6 +11304,11 @@ function HappyAgentFileBody(props: {
     entities: MessageReferences;
     /** The file's tab names it, so its content does not name it again. */
     tabNamed?: boolean;
+    /**
+     * The header of the task pane the file is a tab of. The editor makes it
+     * its own one row; anything else the file shows is laid under it.
+     */
+    pane?: PaneHeaderChrome;
     htmlPreview?: HtmlPreviewRenderer;
     mediaWindow?: MediaWindowOpener;
     mode: HappyAgentFileViewMode;
@@ -11334,6 +11345,16 @@ function HappyAgentFileBody(props: {
     workspace: HappyAgentWorkspaceStore;
 }) {
     const { file, workspace } = props;
+    const name = file.path.split("/").at(-1) ?? file.path;
+    // What the file shows besides its editor, under the pane's header.
+    const framed = (content: ReactNode): ReactNode =>
+        props.pane === undefined ? (
+            content
+        ) : (
+            <PaneHeader chrome={props.pane} label={name} title={name}>
+                {content}
+            </PaneHeader>
+        );
     /**
      * Opens a file a document links to, on the side the document is being read
      * on. A file followed in the main content lands beside it in the tab strip;
@@ -11369,7 +11390,7 @@ function HappyAgentFileBody(props: {
     const writable = props.writeRefusal === undefined;
     const saveDisabled = !writable || props.saveRefusal !== undefined;
     if (file.kind === "media")
-        return (
+        return framed(
             <>
                 {happyAgentFileRevalidationBanner(file.revalidationError)}
                 <HappyAgentFilePreview
@@ -11379,7 +11400,7 @@ function HappyAgentFileBody(props: {
                     path={file.path}
                     revalidating={file.revalidating}
                 />
-            </>
+            </>,
         );
     if (
         // A diff whose old side the server cannot give is read as the file it is now.
@@ -11399,6 +11420,7 @@ function HappyAgentFileBody(props: {
                 : undefined;
         return (
             <FileEditor
+                {...(props.pane === undefined ? {} : { pane: props.pane })}
                 banner={
                     diffUnavailable === undefined ? (
                         happyAgentFileNotices(file)
@@ -11511,7 +11533,7 @@ function HappyAgentFileBody(props: {
             file.draft === undefined && change.hash !== undefined
                 ? `d:new:${file.groupId}:${change.hash}:${fileHighlightLanguageKey(file.path)}`
                 : undefined;
-        return (
+        return framed(
             <>
                 {happyAgentFileNotices(file)}
                 <ChangedFileDiff
@@ -11656,11 +11678,11 @@ function HappyAgentFileBody(props: {
                     pathShown={props.tabNamed !== true}
                     saving={file.saving}
                 />
-            </>
+            </>,
         );
     }
     if (file.document.type === "error")
-        return (
+        return framed(
             <EmptyState
                 {...(props.saveRefusal === undefined
                     ? {
@@ -11685,18 +11707,19 @@ function HappyAgentFileBody(props: {
                     : {})}
                 size="panel"
                 title="File unavailable"
-            />
+            />,
         );
     if (props.saveRefusal)
-        return (
+        return framed(
             <EmptyState
                 description={props.saveRefusal}
                 icon="link"
                 size="panel"
                 title="File unavailable while Happy Agent is offline"
-            />
+            />,
         );
-    return (
+
+    return framed(
         <EmptyState
             animation="snail"
             description={
@@ -11707,7 +11730,7 @@ function HappyAgentFileBody(props: {
             icon="doc"
             size="panel"
             title="Loading file…"
-        />
+        />,
     );
 }
 
@@ -14754,6 +14777,13 @@ function HappyAgentPanelBody(
         shared === undefined || shared.tabs.length === 0
             ? undefined
             : taskPaneChrome(shared.tabs.length + tabs.length, shared.frontOwnChat);
+    // A task's side pane holding only this viewer's new tab is that tab's one
+    // row: its address and close, with no strip over it.
+    const newTabAlone =
+        shared !== undefined &&
+        shared.tabs.length === 0 &&
+        tabs.length === 1 &&
+        panelTools.some((tool) => tool.id === tabs[0]!.id && tool.kind === "browser");
     return (
         <>
             {/* The whole panel accepts a tab dragged out of the main strip,
@@ -14780,7 +14810,9 @@ function HappyAgentPanelBody(
                     }
                     activeId={props.shared?.front ?? activeViewId}
                     {...(sharedChrome === undefined
-                        ? {}
+                        ? newTabAlone
+                            ? { barOverlay: true, barHidden: true, barHeld: true, barGrab: true }
+                            : {}
                         : {
                               barOverlay: true,
                               barHidden: sharedChrome !== "strip",
@@ -14962,6 +14994,18 @@ function HappyAgentPanelBody(
                                 ? { browserContent: props.browserContent }
                                 : {}),
                             ...(props.shared ? { browserFirstPage: props.shared.addPage } : {}),
+                            ...(newTabAlone
+                                ? {
+                                      browserPane: (tabId: HappyAgentPanelTabId) => ({
+                                          layout: "lone" as const,
+                                          onClose: () => props.onViewClose(tabId),
+                                          closeLabel: "Close tab",
+                                          ...(props.closeShortcut
+                                              ? { closeShortcut: props.closeShortcut }
+                                              : {}),
+                                      }),
+                                  }
+                                : {}),
                             browserStart: (tabId) => ({
                                 tools: props.shared
                                     ? props.shared.addTools(tabId)
@@ -15383,15 +15427,21 @@ function HappyAgentTaskFileView(props: {
     /** The workspace's file tabs as the surface last read them. */
     readonly files: readonly HappyAgentFileTabSnapshot[];
     readonly body: (file: HappyAgentFileTabSnapshot) => ReactNode;
+    /** The header the tab's pane gives it, which the file's body draws once it is there. */
+    readonly pane: PaneHeaderChrome;
 }) {
     const lease = useDisposableLease(`${props.groupId}\u0000${props.view}\u0000${props.path}`, () =>
         props.workspace.taskFileWatch(props.groupId, props.path, props.view),
     );
     const file =
         lease === undefined ? undefined : props.files.find((tab) => tab.id === lease.tabId);
-    // The one commit before the lease is taken draws nothing rather than a
-    // loading state the file body is about to draw itself.
-    return file === undefined ? null : props.body(file);
+    // The one commit before the lease is taken draws only the header, rather
+    // than a loading state the file body is about to draw itself.
+    if (file === undefined) {
+        const name = props.path.split("/").at(-1) ?? props.path;
+        return <PaneHeader chrome={props.pane} label={name} title={name} />;
+    }
+    return props.body(file);
 }
 
 /**
@@ -15406,12 +15456,15 @@ function HappyAgentTaskBrowserView(props: {
     readonly browserContent?: BrowserContentRenderer;
     readonly browserConnectionId: string | null;
     readonly unavailable?: string;
+    /** The header the tab's pane gives it, which a lone tab's toolbar becomes. */
+    readonly pane: PaneHeaderChrome;
 }) {
     const browserContent = props.browserContent;
     return (
         <BrowserPanel
             active
             initialUrl={props.url}
+            pane={props.pane}
             {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
             renderContent={
                 browserContent
@@ -15443,6 +15496,8 @@ type HappyAgentToolBodyContext = {
     readonly browserConnectionId: string | null;
     /** What a page that has not been anywhere offers instead of itself. */
     readonly browserStart?: (tabId: HappyAgentPanelTabId) => BrowserPanelProps["start"];
+    /** The header a page's tab stands under when it is its pane's one row. */
+    readonly browserPane?: (tabId: HappyAgentPanelTabId) => PaneHeaderChrome;
     /**
      * Takes the first page a new tab is sent to as something else, such as a
      * task's shared tab, instead of the tab's own page.
@@ -15478,6 +15533,7 @@ function happyAgentToolTabBody(
                 onTitleChange={(title) => context.store.browserUpdate(tab.id, { title })}
                 {...(tab.artifactId === undefined ? {} : { inspectable: true })}
                 {...(context.browserStart ? { start: context.browserStart(tab.id) } : {})}
+                {...(context.browserPane ? { pane: context.browserPane(tab.id) } : {})}
                 {...(context.happyAgentAvailability === undefined
                     ? {}
                     : {
