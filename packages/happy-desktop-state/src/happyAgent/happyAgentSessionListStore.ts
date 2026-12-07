@@ -92,7 +92,11 @@ interface LayoutIntent {
     layout: HappyAgentTaskLayout | null;
     timer: ReturnType<typeof setTimeout> | undefined;
     sending: boolean;
-    confirmedOver?: { readonly layout: HappyAgentTaskLayout | null | undefined };
+    confirmedOver?: {
+        readonly layout: HappyAgentTaskLayout | null | undefined;
+        /** The last catalog read issued before the answer; any later one carries it. */
+        readonly read: number;
+    };
 }
 /** Whose layout a held write is: a task's, or a subtask's by its conversation. */
 type LayoutTarget =
@@ -2031,7 +2035,9 @@ export function happyAgentSessionListStoreCreate(
      * A confirmed write is held on until the catalog has moved on from what
      * it said when the confirmation came (`confirmedOver`): the host's answer
      * reaches the catalog just after it reaches here, and letting go first
-     * would draw the old layout for that moment.
+     * would draw the old layout for that moment. A read issued after the
+     * answer lets go too: it holds whatever the host kept, which is someone
+     * else's newer layout where the answer was older than what was here.
      */
     const taskLayoutIntents = new Map<HappyAgentTaskId, LayoutIntent>();
     const subtaskLayoutIntents = new Map<HappyAgentSessionId, LayoutIntent>();
@@ -2060,6 +2066,7 @@ export function happyAgentSessionListStoreCreate(
             const layout = layoutHeldOf(target);
             if (
                 layout === undefined ||
+                appliedSequence > intent.confirmedOver.read ||
                 intent.confirmedOver.layout === undefined ||
                 !happyAgentTaskLayoutSame(layout, intent.confirmedOver.layout)
             )
@@ -2154,7 +2161,8 @@ export function happyAgentSessionListStoreCreate(
                 if (intent.timer !== undefined) return;
                 const held = layoutHeldOf(target);
                 if (held !== undefined && !happyAgentTaskLayoutSame(held, sent)) {
-                    intent.confirmedOver = { layout: held };
+                    intent.confirmedOver = { layout: held, read: readSequence };
+                    void reconcile();
                     return;
                 }
                 layoutIntentDrop(target);
