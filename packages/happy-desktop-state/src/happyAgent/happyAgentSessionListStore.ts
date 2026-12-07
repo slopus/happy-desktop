@@ -21,6 +21,7 @@ import { cuid2Create } from "../utils/cuid2Create.js";
 import {
     happyAgentTaskLayoutNormalise,
     happyAgentTaskLayoutSame,
+    happyAgentTaskLayoutTabsOver,
     type HappyAgentTaskLayout,
 } from "./happyAgentTaskLayout.js";
 import type { ConversationSummary } from "../conversation/conversationSummary.js";
@@ -2175,27 +2176,31 @@ export function happyAgentSessionListStoreCreate(
                 // host's layout comes back, and the reason is put beside it.
                 if (intent.timer !== undefined) clearTimeout(intent.timer);
                 layoutIntentDrop(target);
-                const failure = { action: "layout", error: happyAgentUserError(error) } as const;
-                store.setState(
-                    target.kind === "task"
-                        ? {
-                              ...store.getState(),
-                              taskFailures: new Map(store.getState().taskFailures).set(
-                                  target.taskId,
-                                  failure,
-                              ),
-                          }
-                        : {
-                              ...store.getState(),
-                              subtaskFailures: new Map(store.getState().subtaskFailures).set(
-                                  target.sessionId,
-                                  failure,
-                              ),
-                          },
-                );
-                publish();
+                layoutFailureSet(target, happyAgentUserError(error));
             },
         );
+    };
+    /** Puts why a layout change was refused beside the target's layout. */
+    const layoutFailureSet = (target: LayoutTarget, error: UserError): void => {
+        const failure = { action: "layout", error } as const;
+        store.setState(
+            target.kind === "task"
+                ? {
+                      ...store.getState(),
+                      taskFailures: new Map(store.getState().taskFailures).set(
+                          target.taskId,
+                          failure,
+                      ),
+                  }
+                : {
+                      ...store.getState(),
+                      subtaskFailures: new Map(store.getState().subtaskFailures).set(
+                          target.sessionId,
+                          failure,
+                      ),
+                  },
+        );
+        publish();
     };
     /**
      * Holds `layout` as the target's, normalised around `ownAgentId`, the
@@ -2208,6 +2213,15 @@ export function happyAgentSessionListStoreCreate(
         stored: HappyAgentTaskLayout | null,
         layout: HappyAgentTaskLayout | null,
     ): void => {
+        // The server keeps 64 tabs; one more is refused here, as it would be
+        // there, rather than dropping a tab someone else has open.
+        if (happyAgentTaskLayoutTabsOver(layout)) {
+            layoutFailureSet(
+                target,
+                new UserError("A layout has at most 64 tabs. Close one to open another."),
+            );
+            return;
+        }
         const next = happyAgentTaskLayoutNormalise(layout, ownAgentId);
         const intent = layoutIntentOf(target);
         if (happyAgentTaskLayoutSame(intent === undefined ? stored : intent.layout, next)) return;
