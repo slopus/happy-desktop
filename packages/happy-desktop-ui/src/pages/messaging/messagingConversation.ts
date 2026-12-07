@@ -40,9 +40,12 @@ export function messagingConversationReferences(
 
 /**
  * The box of a photo or recording posted before the server required their
- * dimensions: 4:3, whatever the bytes turn out to be, so it never resizes.
+ * dimensions: 4:3 for a photo and 16:9 for a recording, as the server's API
+ * says and the other clients draw, whatever the bytes turn out to be, so it
+ * never resizes.
  */
-const MESSAGING_MEDIA_UNSIZED = { width: 1280, height: 960 } as const;
+const MESSAGING_PHOTO_UNSIZED = { width: 1280, height: 960 } as const;
+const MESSAGING_VIDEO_UNSIZED = { width: 1280, height: 720 } as const;
 
 function attachmentOf(
     file: HappyMessagingFile,
@@ -72,7 +75,11 @@ function attachmentOf(
               : undefined;
     const stated = file.kind === "photo" ? file.photo : file.video;
     const { width, height } =
-        stated.width > 0 && stated.height > 0 ? stated : MESSAGING_MEDIA_UNSIZED;
+        stated.width > 0 && stated.height > 0
+            ? stated
+            : file.kind === "photo"
+              ? MESSAGING_PHOTO_UNSIZED
+              : MESSAGING_VIDEO_UNSIZED;
     const thumbhash =
         file.kind === "photo"
             ? (file.photo.preview?.thumbhash ?? file.photo.thumbhash)
