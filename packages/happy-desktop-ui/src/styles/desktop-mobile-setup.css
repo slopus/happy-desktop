@@ -14,57 +14,27 @@
     color: var(--onboarding-foreground);
 }
 
-/* The download code alone on the axis, on its own white card with no shadow:
-   it sits flat on the page rather than floating over it. */
-.happy-desktop-mobile-setup__download {
-    display: flex;
-    justify-content: center;
-}
-
-.happy-desktop-mobile-setup__download .happy-qr-code {
-    box-shadow: none;
-}
-
-/* Selected whole with one click, to copy or to read out. */
-.happy-desktop-mobile-setup__raw-url {
-    color: var(--text);
-    font-weight: 500;
-    user-select: all;
-}
-
-.happy-setup-page[data-backdrop="sky"] .happy-desktop-mobile-setup__raw-url {
-    color: var(--onboarding-foreground);
-}
-
 /*
- * On a setup page the code centres with the title above the footer, at 224px
- * while the window is tall enough. Both codes stay one size from step to
- * step: 180px at the smallest window, never under 136px.
+ * Both codes side by side on the backdrop (MobileLinkCodes) at 224px while
+ * the window is tall enough, shrinking with a short window but never under
+ * 136px: the page's title, step bar and footer, and the codes' own words,
+ * take 520px of the window.
  */
-.happy-desktop-mobile-setup .happy-desktop-mobile-setup__download {
-    --happy-qr-code-size: clamp(136px, 100cqh - 460px, 224px);
+.happy-desktop-mobile-setup--codes .happy-mobile-link-codes {
+    --happy-mobile-link-code: clamp(136px, 100cqh - 520px, 224px);
 }
 
 /*
  * Get Mobile App and Scan This Code put their code in exactly one place, so
- * going from one to the other moves nothing but what the code says. Both
- * subtitles hold two lines, however many they use, and the download code
- * keeps the room under it that the pairing code's copy link and countdown
- * take (12px, a 28px link, 4px, a 16px line).
+ * going from one to the other moves nothing but what the code says: both
+ * subtitles hold two lines, however many they use.
  */
-.happy-desktop-mobile-setup .happy-setup-page__copy,
 .happy-local-onboarding__mobile .happy-setup-page__copy {
     min-height: 48px;
 }
 
-.happy-desktop-mobile-setup .happy-desktop-mobile-setup__download {
-    padding-bottom: 60px;
-}
-
 /* The pairing code, and its place while it is on its way, take the download
    code's place at exactly its size. */
-.happy-desktop-mobile-setup--options
-    .happy-mobile-pairing-options[data-layout="setup"][data-method],
 .happy-local-onboarding__mobile-options
     .happy-mobile-pairing-options[data-layout="setup"][data-method] {
     --happy-qr-code-size: clamp(136px, 100cqh - 460px, 224px);

@@ -499,8 +499,6 @@ const RELAY_CLOSED: RelayPage = { shown: false, phase: "idle" };
 
 function relayPageOfStep(step: HappyDesktopMobileStep): RelayPage {
     switch (step.kind) {
-        case "intro":
-            return RELAY_CLOSED;
         // The link step shows the direct code; the desktop starts no relay code.
         case "link":
             return { shown: true, phase: "idle" };

@@ -263,20 +263,9 @@ function DirectPairingBody(props: MobileDirectPairingPanelProps & { readonly blo
     }
     switch (pairing.status) {
         case "waiting":
-            if (pairing.device !== null)
-                return (
-                    <Box
-                        className="happy-mobile-direct-pairing__connected"
-                        data-happy-desktop-ui="mobile-direct-pairing-connected"
-                    >
-                        <DeviceClaim device={pairing.device} />
-                        <Box className="happy-mobile-direct-pairing__waiting">
-                            <Spinner label="Verifying" size={16} />
-                            <span>Phone connected, verifying…</span>
-                        </Box>
-                        <PairingCancel {...props} />
-                    </Box>
-                );
+            // A phone has connected and the emoji are on their way: the emoji
+            // step already stands, its slots empty, so nothing moves when they land.
+            if (pairing.device !== null) return <EmojiVerification {...props} pairing={pairing} />;
             if (pairing.qr === null)
                 return (
                     <PairingCodePlaceholder
@@ -401,7 +390,9 @@ function EmojiVerification(
     const paired = props.paired === true;
     const titleId = useId();
     const phoneAlone = props.phoneConfirmsAlone === true;
+    // Until the emoji arrive there is nothing to compare: only Don't match answers.
     const busy = props.confirming === true || props.cancelling === true;
+    const pending = pairing.emoji === null;
     // In a chat, this computer's answer stays where it was given.
     const answered = !phoneAlone && compact && (pairing.desktopConfirmed || paired);
     const waitingForPhone = pairing.desktopConfirmed && !pairing.mobileConfirmed;
@@ -415,26 +406,32 @@ function EmojiVerification(
             role="group"
             tabIndex={-1}
         >
-            {pairing.device ? <DeviceClaim device={pairing.device} /> : null}
-            {/* The question comes first, so the emoji read as its answer. */}
-            <p className="happy-mobile-direct-pairing__instruction" id={titleId}>
-                Does your phone show the same four emoji, in this order?
-            </p>
-            {pairing.emoji ? (
-                <MobileDirectEmoji emoji={pairing.emoji} size={compact ? 48 : 64} />
-            ) : null}
-            <PairingActions>
-                {phoneAlone ? (
-                    <PhoneAloneAnswer {...props} paired={paired} />
+            {/* Everything above the answer lines; a layout may give it the code's room. */}
+            <div className="happy-mobile-direct-pairing__verify-top">
+                {pairing.device ? <DeviceClaim device={pairing.device} /> : null}
+                {/* The question comes first, so the emoji read as its answer. */}
+                <p className="happy-mobile-direct-pairing__instruction" id={titleId}>
+                    Does your phone show the same four emoji, in this order?
+                </p>
+                {pairing.emoji ? (
+                    <MobileDirectEmoji emoji={pairing.emoji} size={compact ? 48 : 64} />
                 ) : (
-                    <BothScreensAnswers
-                        {...props}
-                        answered={answered}
-                        busy={busy}
-                        waitingForPhone={waitingForPhone}
-                    />
+                    <MobileDirectEmojiPending size={compact ? 48 : 64} />
                 )}
-            </PairingActions>
+                <PairingActions>
+                    {phoneAlone ? (
+                        <PhoneAloneAnswer {...props} paired={paired} />
+                    ) : (
+                        <BothScreensAnswers
+                            {...props}
+                            answered={answered}
+                            busy={busy}
+                            pending={pending}
+                            waitingForPhone={waitingForPhone}
+                        />
+                    )}
+                </PairingActions>
+            </div>
             {/* Under the answers; the success line replaces it. */}
             {paired ? (
                 <Box
@@ -516,6 +513,8 @@ function BothScreensAnswers(
         readonly blocked: boolean;
         readonly answered: boolean;
         readonly busy: boolean;
+        /** The emoji are still on their way, so there is nothing to confirm yet. */
+        readonly pending: boolean;
         readonly waitingForPhone: boolean;
     },
 ) {
@@ -543,7 +542,7 @@ function BothScreensAnswers(
                     size="medium"
                     variant="secondary"
                 >
-                    Emoji match
+                    Match
                 </Button>
             </>
         );
@@ -581,13 +580,13 @@ function BothScreensAnswers(
             <Button
                 className="happy-mobile-direct-pairing__answer"
                 data-testid="happy-mobile-direct-confirm"
-                disabled={props.blocked || props.busy}
+                disabled={props.blocked || props.busy || props.pending}
                 loading={props.confirming}
                 onClick={props.onConfirm}
                 size="medium"
                 variant="secondary"
             >
-                Emoji match
+                Match
             </Button>
         </>
     );
@@ -638,6 +637,23 @@ export function MobileDirectEmoji(props: MobileDirectEmojiProps) {
                 <li className="happy-mobile-direct-emoji__slot" key={index}>
                     {glyph}
                 </li>
+            ))}
+        </ol>
+    );
+}
+
+/** The emoji's four slots while they are on their way, at the emoji's own size. */
+function MobileDirectEmojiPending(props: { readonly size: 48 | 64 }) {
+    return (
+        <ol
+            aria-label="Waiting for the verification emoji"
+            className="happy-mobile-direct-emoji"
+            data-happy-desktop-ui="mobile-direct-emoji"
+            data-pending=""
+            data-size={props.size}
+        >
+            {[0, 1, 2, 3].map((slot) => (
+                <li className="happy-mobile-direct-emoji__slot" key={slot} />
             ))}
         </ol>
     );
@@ -704,20 +720,6 @@ function StartAgain(props: MobileDirectPairingPanelProps & { readonly blocked: b
             variant="secondary"
         >
             Show a new code
-        </Button>
-    );
-}
-
-function PairingCancel(props: MobileDirectPairingPanelProps & { readonly blocked: boolean }) {
-    return (
-        <Button
-            disabled={props.blocked}
-            loading={props.cancelling}
-            onClick={props.onReject}
-            size="small"
-            variant="ghost"
-        >
-            Cancel pairing
         </Button>
     );
 }

@@ -711,7 +711,8 @@ function DesktopOnboardingGate(props: {
         (view?.kind === "happy-mobile-desktop" && view.step.kind === "link") ||
         view?.kind === "happy-mobile-pairing";
     const pairingOptions = useAppMobilePairingOptions({
-        layout: "setup",
+        // Beside the download code on this computer's own setup; alone for a remote Agent.
+        layout: view?.kind === "happy-mobile-desktop" ? "dialog" : "setup",
         direct: linking
             ? props.store.happyMobileDirect()
             : happyAgentMobileConnectorStoreUnfollowed,

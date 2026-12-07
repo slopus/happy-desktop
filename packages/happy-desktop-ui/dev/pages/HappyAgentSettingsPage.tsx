@@ -1003,11 +1003,15 @@ export function HappyAgentSettingsBlueprintPage() {
                 </FullScreenSpecimen>
             ))}
             <FullScreenSpecimen
-                detail="Settings walks the same store as first-run on its own surface. Back returns to Mobile Access status."
+                detail="Settings shows the download code beside the pairing code, in a dialog over Mobile Access."
                 label="Happy Mobile — link a phone"
                 number="01f-setup"
             >
-                {mobileLinkSpecimen({ categories, step: { kind: "intro" } })}
+                {mobileLinkSpecimen({
+                    categories,
+                    step: { kind: "link" },
+                    pairing: { direct: direct.waiting },
+                })}
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A direct connection that could not be read says so in the code's place."

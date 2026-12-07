@@ -13,10 +13,7 @@ import {
     type MobilePairingOptionsLayout,
     type MobilePairingOptionsProps,
 } from "../../src/MobilePairingOptions";
-import {
-    HappyAgentMobileLinkSettings,
-    happyAgentMobileLinkHeading,
-} from "../../src/pages/settings/HappyAgentMobileLinkSettings";
+import { HappyAgentMobileLinkDialog } from "../../src/pages/settings/HappyAgentMobileLinkDialog";
 import {
     HappyAgentSettingsShell,
     type HappyAgentSettingsCategory,
@@ -54,12 +51,12 @@ export function setupPairingOptions(
     return desktopPairingOptions("setup", variant);
 }
 
-/** What Settings › Mobile Access › Link mobile app receives for `variant`. */
-export function settingsLinkPairingOptions(
+/** What MobileLinkCodes receives for `variant`, in Settings and in desktop setup. */
+export function linkPairingOptions(
     variant: PairingVariant = { direct: direct.waiting },
 ): DesktopMobilePairingOptions {
-    // The guided link step has no close of its own: the Settings header leads back.
-    return desktopPairingOptions("settings", variant, false);
+    // MobileLinkCodes draws the step's words; the code takes no close of its own.
+    return desktopPairingOptions("dialog", variant, false);
 }
 
 function desktopPairingOptions(
@@ -76,27 +73,24 @@ function desktopPairingOptions(
     };
 }
 
-/** Settings › Mobile Access while a phone is being linked, at `step`. */
+/** Settings › Mobile Access with the link dialog open, at `step`. */
 export function mobileLinkSpecimen(props: {
     readonly categories: readonly HappyAgentSettingsCategory[];
     readonly step: DesktopMobileSetupStep;
     readonly pairing?: PairingVariant;
 }) {
-    const pairingOptions = settingsLinkPairingOptions(props.pairing);
-    const heading = happyAgentMobileLinkHeading(props.step, pairingOptions);
     return (
         <HappyAgentSettingsShell
             activeCategoryId="mobile-access"
             categories={props.categories}
-            {...(heading.description ? { description: heading.description } : {})}
-            onBack={noop}
             onCategorySelect={noop}
             onClose={noop}
-            title={heading.title}
+            title="Mobile Access"
         >
-            <HappyAgentMobileLinkSettings
+            <HappyAgentMobileLinkDialog
+                onClose={noop}
                 onContinue={noop}
-                pairingOptions={pairingOptions}
+                pairingOptions={linkPairingOptions(props.pairing)}
                 step={props.step}
             />
         </HappyAgentSettingsShell>

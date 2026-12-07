@@ -16,7 +16,7 @@ import {
     customProvidersChecking,
 } from "./customProviderFixtures";
 import { direct } from "./mobilePairingFixtures";
-import { setupPairingOptions } from "./mobilePairingSpecimens";
+import { linkPairingOptions, setupPairingOptions } from "./mobilePairingSpecimens";
 
 /** One setup step drawn alone, the way the flow's retained `SetupPage` draws it. */
 function DesktopMobileSetup(props: DesktopMobileSetupProps) {
@@ -64,7 +64,6 @@ const mobileSteps: readonly {
     step: DesktopMobileSetupStep;
     direct?: MobileDirectConnectorState;
 }[] = [
-    { label: "Mobile · get the app", step: { kind: "intro" } },
     { label: "Mobile · code on its way", step: { kind: "link" }, direct: direct.loading },
     { label: "Mobile · device QR", step: { kind: "link" }, direct: direct.waiting },
     { label: "Mobile · code expired", step: { kind: "link" }, direct: direct.expiredBeforeScan },
@@ -822,7 +821,7 @@ export function SetupPagePage() {
                                 step={step}
                                 onContinue={noop}
                                 onSkip={noop}
-                                pairingOptions={setupPairingOptions({
+                                pairingOptions={linkPairingOptions({
                                     direct: pairing ?? direct.waiting,
                                 })}
                             />

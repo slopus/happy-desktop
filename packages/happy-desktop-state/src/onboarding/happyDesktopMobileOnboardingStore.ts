@@ -10,7 +10,7 @@ import {
 } from "./happyMobileOnboardingStore.js";
 
 /**
- * The guided phone setup: the store code first, then the direct pairing code.
+ * The guided phone setup: the store code beside the direct pairing code.
  * The phone reaches this computer through Happy Agent alone, so nothing is
  * installed on the computer for it. The Happy Agent's integration is read only
  * to learn whether this computer is already linked through the Happy server;
@@ -24,8 +24,7 @@ export function happyDesktopMobileOnboardingStoreCreate(
     let directOpen = false;
     let snapshot: HappyMobileOnboardingSnapshot = options.initialSkipped
         ? { status: "skipped" }
-        : { status: "desktop", step: { kind: "intro" } };
-    let consented = false;
+        : { status: "desktop", step: { kind: "link" } };
     let skipped = options.initialSkipped === true;
     let continued = false;
     let disposed = false;
@@ -53,7 +52,7 @@ export function happyDesktopMobileOnboardingStoreCreate(
                     : {}),
             };
         }
-        return consented ? { kind: "link" } : { kind: "intro" };
+        return { kind: "link" };
     };
     /** The direct code is offered exactly while the link step is on screen. */
     const directSync = () => {
@@ -174,16 +173,11 @@ export function happyDesktopMobileOnboardingStoreCreate(
             // A phone paired directly: phone setup is done.
             const directPaired =
                 snapshot.step.kind === "link" && directOpen && happyMobileDirectPaired(direct);
-            if (snapshot.step.kind === "connected" || directPaired) {
-                continued = true;
-                publish();
-                stop();
-                return;
-            }
-            // The first screen shows the store code, so confirming it is both
-            // the consent and the person saying the app is installed.
-            consented = true;
+            // Until a phone is linked there is nothing to go on to.
+            if (snapshot.step.kind !== "connected" && !directPaired) return;
+            continued = true;
             publish();
+            stop();
         },
         happyMobileSkip() {
             if (!active()) return;

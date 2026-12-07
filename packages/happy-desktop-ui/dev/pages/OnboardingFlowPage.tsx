@@ -20,7 +20,7 @@ import {
     customProvidersChecking,
 } from "./customProviderFixtures";
 import { direct } from "./mobilePairingFixtures";
-import { setupPairingOptions } from "./mobilePairingSpecimens";
+import { linkPairingOptions, setupPairingOptions } from "./mobilePairingSpecimens";
 
 /** The sandbox step drawn alone, the way the flow's retained `SetupPage` draws it. */
 function WindowsSandboxSetup(props: WindowsSandboxSetupProps) {
@@ -34,7 +34,7 @@ const noop = () => undefined;
 
 /** What setup shows a phone: the direct code, `starting` while it is on its way. */
 function appPairingOptions(starting = false): DesktopMobilePairingOptions {
-    return setupPairingOptions({ direct: starting ? direct.loading : direct.waiting });
+    return linkPairingOptions({ direct: starting ? direct.loading : direct.waiting });
 }
 
 /** The window Happy opens at, and the smallest one it allows. */
@@ -573,13 +573,8 @@ const screens: readonly {
         render: () => <WindowsSandboxSetup appearance="light" state="before" onContinue={noop} />,
     },
     {
-        id: "mobile",
-        label: "Get Mobile App",
-        render: () => onboarding({ kind: "happy-mobile-desktop", step: { kind: "intro" } }),
-    },
-    {
         id: "connect-code-loading",
-        label: "Link Mobile App · code on its way",
+        label: "Get Mobile App · code on its way",
         render: () =>
             onboarding(
                 { kind: "happy-mobile-desktop", step: { kind: "link" } },
@@ -591,13 +586,13 @@ const screens: readonly {
     },
     {
         id: "connect-phone",
-        label: "Link Mobile App · QR",
+        label: "Get Mobile App · both codes",
         render: () => onboarding({ kind: "happy-mobile-desktop", step: { kind: "link" } }),
     },
     {
         appearance: "light",
         id: "connect-phone-light",
-        label: "Link Mobile App · QR · light appearance",
+        label: "Get Mobile App · both codes · light appearance",
         render: () =>
             onboarding(
                 { kind: "happy-mobile-desktop", step: { kind: "link" } },

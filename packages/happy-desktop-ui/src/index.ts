@@ -1232,10 +1232,9 @@ export {
     type HappyAgentMobileStatus,
 } from "./pages/settings/HappyAgentMobileSettings";
 export {
-    HappyAgentMobileLinkSettings,
-    happyAgentMobileLinkHeading,
-    type HappyAgentMobileLinkSettingsProps,
-} from "./pages/settings/HappyAgentMobileLinkSettings";
+    HappyAgentMobileLinkDialog,
+    type HappyAgentMobileLinkDialogProps,
+} from "./pages/settings/HappyAgentMobileLinkDialog";
 export {
     MobileDirectConnectionSection,
     MobileDirectEmoji,
@@ -1261,6 +1260,7 @@ export {
     type MobilePairingOptionsLayout,
     type MobilePairingOptionsProps,
 } from "./MobilePairingOptions";
+export { MobileLinkCodes, type MobileLinkCodesProps } from "./MobileLinkCodes";
 export {
     MobileAccessConfirmation,
     type MobileAccessConfirmationProps,

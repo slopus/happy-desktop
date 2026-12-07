@@ -54,7 +54,7 @@ function shown(phoneConfirmsAlone: boolean | undefined) {
 it("offers Emoji match on this computer for a Happy Agent that waits for both", () => {
     const view = shown(false);
     const confirm = view.button("happy-mobile-direct-confirm");
-    expect(confirm?.textContent).toBe("Emoji match");
+    expect(confirm?.textContent).toBe("Match");
     expect(confirm?.disabled).toBe(false);
     confirm?.click();
     expect(view.onDirectConfirm).toHaveBeenCalledTimes(1);
@@ -73,7 +73,7 @@ it("offers Emoji match on this computer for a Happy Agent that waits for both", 
 it("offers Emoji match on this computer while the Happy Agent's version is unknown", () => {
     const view = shown(undefined);
     const confirm = view.button("happy-mobile-direct-confirm");
-    expect(confirm?.textContent).toBe("Emoji match");
+    expect(confirm?.textContent).toBe("Match");
     confirm?.click();
     expect(view.onDirectConfirm).toHaveBeenCalledTimes(1);
     expect(desktopMobilePairingOptionsCopy({ view: null, verifying: true, completed: false })).toBe(
