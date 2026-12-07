@@ -522,8 +522,10 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         const publish = (next: Partial<HappyAgentFeedPageSnapshot>): void => {
             const merged = { ...snapshot, ...next };
             // Highlights never show anything but a rich preview, whatever was taken in.
-            const shown = heldQuery === "all" ? held : held.filter((item) => item.highlight);
-            const settled = artifactLatest(shown).filter(entrySettled);
+            const shown = artifactLatest(
+                heldQuery === "all" ? held : held.filter((item) => item.highlight),
+            );
+            const settled = shown.filter(entrySettled);
             // The first page shows at once, with every name it needs.
             if (firstSettling && firstAnswered && settled.length === shown.length)
                 firstSettling = false;
@@ -540,8 +542,10 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         };
         /** Something an entry names was read: the entries it held back may show now. */
         const referencesChanged = (): void => {
-            const shown = heldQuery === "all" ? held : held.filter((item) => item.highlight);
-            const settled = artifactLatest(shown).filter(entrySettled);
+            const shown = artifactLatest(
+                heldQuery === "all" ? held : held.filter((item) => item.highlight),
+            );
+            const settled = shown.filter(entrySettled);
             if (sameEntries(settled, snapshot.items) && !firstSettling) return;
             publish({});
         };
