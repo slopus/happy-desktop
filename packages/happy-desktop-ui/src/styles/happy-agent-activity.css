@@ -75,6 +75,44 @@
     line-height: 24px;
 }
 
+/* Finished's fold: the quiet band Files folds a tier under, in the grouped
+   tone, with its chevron on the rows' glyph lane and its count beside its
+   name. Opening it adds rows below and moves nothing above. */
+.happy-agent-activity__band {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    margin: 0;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--happy-radius-sm);
+    background: var(--groupped-background);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.happy-agent-activity__band:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-agent-activity__fold {
+    display: flex;
+    flex: 0 0 14px;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+}
+
+.happy-agent-activity__band-label {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
 .happy-agent-activity__heading {
     display: flex;
     align-items: center;

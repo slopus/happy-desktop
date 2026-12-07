@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import type {
     HappyAgentBackgroundProcess,
     HappyAgentGoal,
@@ -333,7 +334,7 @@ it("shows an empty state when there is no goal, task, subagent, or process", asy
     ).not.toBeNull();
 }, 120_000);
 
-it("keeps finished agents and exited terminals as records after the running ones, newest first, with nothing folded", async () => {
+it("folds finished agents and exited terminals after the running ones, newest first", async () => {
     const view = createRenderer();
     view.render(
         () => (
@@ -384,7 +385,10 @@ it("keeps finished agents and exited terminals as records after the running ones
     );
     await view.ready();
 
-    expect(view.container.querySelector("details")).toBeNull();
+    // Finished is folded behind its band, which counts what it holds.
+    const band = view.$('[data-happy-desktop-ui="happy-agent-activity-finished-band"]').element;
+    expect(band.textContent).toContain("Finished5");
+    await userEvent.click(band);
     const running = view.$('[data-happy-desktop-ui="happy-agent-activity-running"]').element;
     const finished = view.$('[data-happy-desktop-ui="happy-agent-activity-finished"]').element;
     expect(

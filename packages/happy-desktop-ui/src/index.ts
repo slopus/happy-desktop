@@ -553,6 +553,8 @@ export {
 export {
     HappyAgentActivityPanel,
     type HappyAgentActivityCompute,
+    type HappyAgentActivityFiles,
+    type HappyAgentActivityItem,
     type HappyAgentActivityPanelProps,
     type HappyAgentActivityRepository,
 } from "./HappyAgentActivityPanel";
