@@ -432,6 +432,17 @@ the cheap p95 is the slowest sample. `PERF_RENDERER_DIR` selects an alternate cl
 after startup and verifies it on the leave POST; the default is unthrottled loopback.
 This is synthetic, not a sampled WAN trace.
 
+For the sidebar spinner's **appearance**, run the UI pixel gym separately:
+
+```sh
+pnpm --dir packages/happy-desktop-ui test --depth=cheap src/Spinner.test.tsx
+```
+
+It compares the production 16px spinner to an independent reference pulse in light and
+dark themes at 2×, including all eight parked frames. `--depth=full` also samples every
+4ms through a turn and checks all 100 turns of the long loop. It needs no backend or
+historical checkout. Use the session gym above for leave latency.
+
 ## Session gym leak mode
 
 `perf/sessionGym.ts` drives the production renderer in Chromium against a perf
