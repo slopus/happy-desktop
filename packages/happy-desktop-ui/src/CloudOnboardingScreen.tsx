@@ -488,7 +488,7 @@ function page(
                 title: view.ask === "method" ? "Add a payment method" : "Add credit",
                 copy:
                     view.ask === "method"
-                        ? "Add a card or Link so your team can add credit. Stripe keeps the details."
+                        ? "Optional: with a card or Link on file, adding credit takes one step. Stripe keeps the details."
                         : `Agents on ${server} spend from the team's credit.`,
                 body: (
                     <div

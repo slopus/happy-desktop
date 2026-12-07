@@ -377,7 +377,7 @@ export interface HappyAgentWorkspaceClient {
     /** Settings › Administration on Happy Cloud; undefined anywhere else. */
     onboardingSettings(): HappyAgentOnboardingSettingsStore | undefined;
     /**
-     * Settings › Payments on Happy Cloud; undefined anywhere else, and while
+     * Settings › Billing on Happy Cloud; undefined anywhere else, and while
      * the server's health does not say it takes payments.
      */
     payments(): HappyAgentPaymentsStore | undefined;

@@ -236,11 +236,13 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // A Happy Cloud server's own setup. Administration and Danger are listed
     // only to its owners; Administration is what each person is asked for when
     // they first join and how long a task everyone left waits before it is
-    // archived, listed only where the server reports either. Payments, the server's credit and card, keeps its own
-    // gate: listed where the server takes payments and the reader may manage
-    // them, owner or not.
+    // archived, listed only where the server reports either. Billing, the
+    // server's credit and optional card, keeps its own gate: listed only where
+    // the server takes payments and the reader holds `payments.manage`, owner
+    // or not. Its ID stays `payments`, which
+    // happy-cluster links as `happy://settings/payments`.
     { group: "Admin", icon: "shield", id: "administration", label: "Administration", tone: "blue" },
-    { group: "Admin", icon: "zap", id: "payments", label: "Payments", tone: "green" },
+    { group: "Admin", icon: "zap", id: "payments", label: "Billing", tone: "green" },
     { group: "Admin", icon: "alert", id: "danger", label: "Danger", tone: "red" },
     // How each project's changes are split into tiers in the Changes listing.
     { group: "Advanced", icon: "file-diff", id: "file-tiers", label: "File tiers", tone: "orange" },
@@ -518,7 +520,7 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     compute: "The computers agents run on",
     administration: "How this server is set up for everyone on it",
     danger: "Deleting this server for everyone",
-    payments: "Credit, the card on file and what agents spend",
+    payments: "Credit, an optional card on file and what agents spend",
 };
 
 /** What a plugin's page inside Plugins is headed with: its name, and its version once known. */
@@ -716,8 +718,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (onboardingSettingsStore ?? happyAgentOnboardingSettingsStoreNoop).get,
         (onboardingSettingsStore ?? happyAgentOnboardingSettingsStoreNoop).get,
     );
-    // Followed while Settings is open: Payments is listed only once the server
-    // has said it takes payments and the reader may manage them.
+    // Followed while Settings is open: Billing is listed only once the server
+    // has said it takes payments and the reader may manage them; a refusal
+    // hides it without an error.
     const paymentsStore = host?.session?.payments?.();
     const payments = useSyncExternalStore(
         (paymentsStore ?? happyAgentPaymentsStoreNoop).subscribe,

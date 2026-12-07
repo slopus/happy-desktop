@@ -140,8 +140,8 @@ export function HappyAgentPaymentsSettingsPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Settings › Payments on Happy Cloud: the team's credit and adding to it, the card on file, a monthly spending cap, the ledger, and Stripe's billing portal."
-            title="Payments settings"
+            summary="Settings › Billing on Happy Cloud: the team's credit and adding to it, the optional card on file, a monthly spending cap, the ledger, and Stripe's billing portal."
+            title="Billing settings"
         >
             {modes.flatMap((mode) =>
                 cases.map((entry, index) => (
@@ -174,14 +174,14 @@ export function HappyAgentPaymentsSettingsPage() {
                                         group: "Admin",
                                         icon: "zap",
                                         id: "payments",
-                                        label: "Payments",
+                                        label: "Billing",
                                         tone: "green",
                                     },
                                 ]}
-                                description="Credit, the card on file and what agents spend"
+                                description="Credit, an optional card on file and what agents spend"
                                 onCategorySelect={noop}
                                 onClose={noop}
-                                title="Payments"
+                                title="Billing"
                             >
                                 <HappyAgentPaymentsSettings {...entry.props} />
                             </HappyAgentSettingsShell>
