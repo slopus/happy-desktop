@@ -1,5 +1,23 @@
 import { createHistory, type HistoryLocation, type RouterHistory } from "@tanstack/react-router";
 import {
+    happyAgentPlaceBase,
+    happyAgentPlaceFocusSteps,
+    happyAgentPlaceLeaveSteps,
+    happyAgentPlacePeekCloseSteps,
+    happyAgentPlacePeekKeepSteps,
+    happyAgentPlacePeekOpenSteps,
+    happyAgentPlaceSideGoneSteps,
+    happyAgentPlaceSideOpenSteps,
+    happyAgentPlaceSnapshotOf,
+    happyAgentPlaceTraverseSteps,
+    happyAgentWorkspacePlaceStoreOwnedCreate,
+    type HappyAgentPeekId,
+    type HappyAgentPlaceStep,
+    type HappyAgentWorkspaceInner,
+    type HappyAgentWorkspacePlaceOutput,
+    type HappyAgentWorkspacePlaceStore,
+} from "happy-desktop-state";
+import {
     happyAgentRouteInConnection,
     happyAgentRouteInGroup,
     happyAgentRouteParse,
@@ -43,6 +61,13 @@ export interface HappyAgentHistoryPersistence {
  * the URL is rewritten in place and only this stack moves the window.
  */
 export interface HappyAgentRouterHistory extends RouterHistory {
+    /**
+     * Where the reader is inside the workspace on screen: the pane with focus
+     * and the peek over main. Moving focus between panes and every peek is an
+     * entry of this stack too, above the page it belongs to; only the page is
+     * written down, so a reload lands on it with focus in main.
+     */
+    readonly workspacePlace: HappyAgentWorkspacePlaceStore;
     /**
      * Removes every remembered visit to one file tab. A selected file falls
      * back through the surviving stack, or to the session/workspace behind it
@@ -186,7 +211,13 @@ export function happyAgentHistoryCreate(
 
     let entries: HappyAgentRoute[] = [...initial.entries];
     let states: LocationState[] = entries.map(() => stateOf());
+    // The place inside a workspace each entry is, absent for the page itself:
+    // focus in the side pane, or one place of a peek. Kept in step with
+    // `entries`; an inner entry repeats its page's route.
+    let inners: (HappyAgentWorkspaceInner | undefined)[] = entries.map(() => undefined);
     let index = initial.index;
+    // Where each closed peek was left, so Forward reopens it there.
+    const peeksLeftAt = new Map<HappyAgentPeekId, number>();
 
     // The browser-side mirror. Each entry's browser twin is named by the key
     // the browser issued for it; an entry restored from persistence has none.
@@ -207,12 +238,19 @@ export function happyAgentHistoryCreate(
 
     const persist = (): void => {
         if (!persistence) return;
+        // Only pages are written down: a place inside a workspace is this
+        // run's, and the cursor stands on the page it belongs to.
+        const pages = entries.filter((_, at) => inners[at] === undefined);
+        const standing = entries
+            .slice(0, happyAgentPlaceBase({ inners, index }) + 1)
+            .filter((_, at) => inners[at] === undefined).length;
+        const cursor = Math.max(0, standing - 1);
         // The window kept has to contain the cursor: trimming past it would
         // write a position that is not in the record.
-        const from = Math.min(Math.max(0, entries.length - ENTRY_LIMIT), index);
+        const from = Math.min(Math.max(0, pages.length - ENTRY_LIMIT), cursor);
         persistence.write({
-            entries: entries.slice(from, from + ENTRY_LIMIT),
-            index: index - from,
+            entries: pages.slice(from, from + ENTRY_LIMIT),
+            index: cursor - from,
         });
     };
 
@@ -392,33 +430,131 @@ export function happyAgentHistoryCreate(
         persist();
     };
 
+    const placeStack = () => ({ inners, index });
+
+    /**
+     * Applies the place rules' steps to the entries. Answers whether one
+     * pushed, which a browser mirror has already been told about.
+     */
+    const stepsApply = (steps: readonly HappyAgentPlaceStep[]): boolean => {
+        let pushed = false;
+        for (const step of steps) {
+            if (step.kind === "go") {
+                index = step.index;
+                continue;
+            }
+            if (step.kind === "drop") {
+                const count = step.to - step.from;
+                entries.splice(step.from, count);
+                states.splice(step.from, count);
+                inners.splice(step.from, count);
+                slotsForget(slots.splice(step.from, count));
+                if (index >= step.to) index -= count;
+                else if (index >= step.from) index = step.from - 1;
+                continue;
+            }
+            const base = happyAgentPlaceBase({ inners, index });
+            entries.splice(index + 1);
+            states.splice(index + 1);
+            inners.splice(index + 1);
+            const forwardSlots = slots.splice(index + 1);
+            entries.push(entries[base]);
+            states.push(stateOf());
+            inners.push(step.inner);
+            slots.push(undefined);
+            index = entries.length - 1;
+            if (mirrorPush(happyAgentRoutePath(entries[index])) !== true) slotsForget(forwardSlots);
+            pushed = true;
+        }
+        return pushed;
+    };
+
+    /** What the place store reads off the entry the cursor stands on. */
+    const placeOf = () => happyAgentPlaceSnapshotOf(placeStack());
+
+    const placeOutput = (output: HappyAgentWorkspacePlaceOutput): void => {
+        const stack = placeStack();
+        let steps: readonly HappyAgentPlaceStep[];
+        switch (output.type) {
+            case "focusUpdated":
+                steps = happyAgentPlaceFocusSteps(stack, output.pane);
+                break;
+            case "peekOpened":
+                steps = happyAgentPlacePeekOpenSteps(output.peekId, output.target);
+                break;
+            case "peekClosed": {
+                const closed = happyAgentPlacePeekCloseSteps(stack);
+                const inner = inners[index];
+                if (inner?.kind === "peek" && closed.leftAt !== undefined)
+                    peeksLeftAt.set(inner.peekId, closed.leftAt);
+                steps = closed.steps;
+                break;
+            }
+            case "peekKept":
+                steps = happyAgentPlacePeekKeepSteps(stack, output.where);
+                break;
+            case "sideOpened":
+                steps = happyAgentPlaceSideOpenSteps(stack);
+                break;
+            case "sideGone":
+                steps = happyAgentPlaceSideGoneSteps(stack);
+                break;
+        }
+        if (steps.length === 0) return;
+        const before = index;
+        const pushed = stepsApply(steps);
+        settle();
+        history.notify(pushed ? { type: "PUSH" } : { index: index - before, type: "GO" });
+    };
+    const place = happyAgentWorkspacePlaceStoreOwnedCreate(placeOutput);
+
+    /** Back or Forward by `step`, stepping over inner places that went. */
+    const traverse = (step: number): void => {
+        stepsApply(
+            happyAgentPlaceTraverseSteps(placeStack(), step, place.placeExists, (peekId) =>
+                peeksLeftAt.get(peekId),
+            ),
+        );
+        settle();
+    };
+
+    /** Leaving the page on screen for another: its inner places go. */
+    const pageLeave = (): void => {
+        stepsApply(happyAgentPlaceLeaveSteps(placeStack()));
+    };
+
+    /** The first and one-past-last entries of the page the cursor is on, with its inner places. */
+    const pageRange = (): { from: number; to: number } => {
+        const from = happyAgentPlaceBase({ inners, index });
+        let to = from + 1;
+        while (to < entries.length && inners[to] !== undefined) to += 1;
+        return { from, to };
+    };
+
     let blockers: Parameters<NonNullable<Parameters<typeof createHistory>[0]["setBlockers"]>>[0] =
         [];
 
     const history = createHistory({
-        back: () => {
-            index = Math.max(index - 1, 0);
-            settle();
-        },
+        back: () => traverse(-1),
         createHref: (path) => `#${path}`,
         destroy: () => browserDispose(),
-        forward: () => {
-            index = Math.min(index + 1, entries.length - 1);
-            settle();
-        },
+        forward: () => traverse(1),
         getBlockers: () => blockers,
         getLength: () => entries.length,
-        getLocation: () =>
-            locationOf(entries[index], {
+        // Every move of the cursor, whoever made it, is read through here
+        // before anyone is told of it, so the place is published here too —
+        // not from a subscriber, since the router reads an unsubscribed
+        // history as a window still starting up.
+        getLocation: () => {
+            place.placeApplied(placeOf());
+            return locationOf(entries[index], {
                 ...states[index],
                 // `canGoBack` reads this, so it is answered from the array at
                 // every read instead of stored and kept in step.
                 __TSR_index: index,
-            }),
-        go: (step) => {
-            index = Math.min(Math.max(index + step, 0), entries.length - 1);
-            settle();
+            });
         },
+        go: (step) => traverse(step),
         pushState: (path, state) => {
             const route = routeOf(path);
             // Choosing what is already on screen is not another visit. Keep
@@ -427,8 +563,10 @@ export function happyAgentHistoryCreate(
                 const previousState = states[index];
                 // File identity deliberately ignores its presentation and the
                 // chat behind it. A revisit updates those fields in place so a
-                // later Back reopens the newest form of that one destination.
-                entries[index] = route;
+                // later Back reopens the newest form of that one destination,
+                // and the places inside it carry the same route.
+                const page = pageRange();
+                for (let at = page.from; at < page.to; at++) entries[at] = route;
                 states[index] = state as LocationState;
                 for (const write of mirrorWrites)
                     if (write.state === previousState) write.state = states[index];
@@ -437,11 +575,15 @@ export function happyAgentHistoryCreate(
                 return;
             }
 
+            // Another page leaves the places inside this one behind: Back
+            // returns to it with focus in main.
+            pageLeave();
             // Somewhere new from part-way back abandons what was ahead.
             let forwardSlots: (string | undefined)[] = [];
             if (index < entries.length - 1) {
                 entries.splice(index + 1);
                 states.splice(index + 1);
+                inners.splice(index + 1);
                 forwardSlots = slots.splice(index + 1);
             }
 
@@ -453,12 +595,14 @@ export function happyAgentHistoryCreate(
                 if (!happyAgentRouteSame(entries[at], route)) continue;
                 entries.splice(at, 1);
                 states.splice(at, 1);
+                inners.splice(at, 1);
                 revisitedSlots.push(...slots.splice(at, 1));
                 if (at <= index) index -= 1;
             }
 
             entries.push(route);
             states.push(state as LocationState);
+            inners.push(undefined);
             slots.push(undefined);
             index = entries.length - 1;
             const result = mirrorPush(path);
@@ -469,8 +613,17 @@ export function happyAgentHistoryCreate(
             persist();
         },
         replaceState: (path, state) => {
+            const replaced = routeOf(path);
+            // A place inside the page keeps its route in step with the page;
+            // another page in its stead leaves those places behind.
+            if (inners[index] !== undefined) {
+                const page = pageRange();
+                if (happyAgentRouteSame(entries[page.from], replaced))
+                    for (let at = page.from; at < page.to; at++) entries[at] = replaced;
+                else pageLeave();
+            }
             const previousState = states[index];
-            entries[index] = routeOf(path);
+            entries[index] = replaced;
             states[index] = state as LocationState;
             for (const write of mirrorWrites)
                 if (write.state === previousState) write.state = states[index];
@@ -586,6 +739,7 @@ export function happyAgentHistoryCreate(
             if (index < entries.length - 1) {
                 entries.splice(index + 1);
                 states.splice(index + 1);
+                inners.splice(index + 1);
                 const removed = slots.splice(index + 1);
                 // A push already disposed its forward branch; a traversal did
                 // not, so those live browser entries become ghosts.
@@ -604,6 +758,7 @@ export function happyAgentHistoryCreate(
 
             entries.push(route);
             states.push(stateOf());
+            inners.push(undefined);
             slots.push(undefined);
             index = entries.length - 1;
             slotClaim(index, current.key);
@@ -646,6 +801,7 @@ export function happyAgentHistoryCreate(
         const standingRemoved = matches(entries[index]);
         const keptEntries: HappyAgentRoute[] = [];
         const keptStates: LocationState[] = [];
+        const keptInners: (HappyAgentWorkspaceInner | undefined)[] = [];
         const keptSlots: (string | undefined)[] = [];
         let keptIndex = -1;
         for (let at = 0; at < entries.length; at++) {
@@ -656,11 +812,17 @@ export function happyAgentHistoryCreate(
                 continue;
             }
             // Removing what sat between two visits to one place would leave
-            // it twice in a row, and a Back that appears to do nothing.
+            // it twice in a row, and a Back that appears to do nothing. A
+            // place inside a page is not a second visit to it.
             const previous = keptEntries[keptEntries.length - 1];
-            if (previous === undefined || !happyAgentRouteSame(previous, route)) {
+            if (
+                previous === undefined ||
+                inners[at] !== undefined ||
+                !happyAgentRouteSame(previous, route)
+            ) {
                 keptEntries.push(route);
                 keptStates.push(states[at]);
+                keptInners.push(inners[at]);
                 keptSlots.push(slot);
             } else if (slot !== undefined) forgotten.add(slot);
             if (at <= index) keptIndex = keptEntries.length - 1;
@@ -668,6 +830,7 @@ export function happyAgentHistoryCreate(
         if (keptEntries.length === entries.length) return false;
         entries = keptEntries;
         states = keptStates;
+        inners = keptInners;
         slots = keptSlots;
         index = keptIndex === -1 ? 0 : keptIndex;
 
@@ -693,10 +856,12 @@ export function happyAgentHistoryCreate(
                 if (slot !== undefined) forgotten.add(slot);
                 entries.splice(at, 1);
                 states.splice(at, 1);
+                inners.splice(at, 1);
                 slots.splice(at, 1);
             }
             entries.push(fallback);
             states.push(stateOf());
+            inners.push(undefined);
             slots.push(undefined);
             index = entries.length - 1;
         }
@@ -706,7 +871,10 @@ export function happyAgentHistoryCreate(
         return true;
     };
 
+    place.placeApplied(placeOf());
+
     return Object.assign(history, {
+        workspacePlace: place.store,
         fileForget: (happyAgentId: string, groupId: string, path: string): boolean => {
             const standing = entries[index];
             const fallback: HappyAgentRoute =
@@ -802,6 +970,7 @@ export function happyAgentHistoryCreate(
             if (start === entries.length - 1) return false;
             entries.splice(start + 1);
             states.splice(start + 1);
+            inners.splice(start + 1);
             for (const slot of slots.splice(start + 1)) if (slot !== undefined) forgotten.add(slot);
             const moved = index !== start;
             index = start;

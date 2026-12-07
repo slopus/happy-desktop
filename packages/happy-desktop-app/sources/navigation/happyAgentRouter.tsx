@@ -946,6 +946,7 @@ function HappyAgentWorkspaceLayout() {
                 onBack: () => router.history.back(),
                 onForward: () => router.history.forward(),
             }}
+            workspacePlace={router.history.workspacePlace}
             appearance={context.appearance}
             browserContent={context.browserContent}
             buildIdentity={context.buildIdentity}
