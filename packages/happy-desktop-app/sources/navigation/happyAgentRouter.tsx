@@ -1059,9 +1059,14 @@ function HappyAgentWorkspaceLayout() {
             onBotCreateOpen={(happyAgentId) =>
                 void navigate({ params: { happyAgentId }, to: "/bots/new/$happyAgentId" })
             }
-            onTaskCreateOpen={(happyAgentId) =>
-                void navigate({ params: { happyAgentId }, to: "/tasks/new/$happyAgentId" })
-            }
+            // A server that makes draft tasks gets a new thread at once, as a
+            // draft the workspace turns the window to; an older one is given
+            // the surface a task is made on with its first message.
+            onTaskCreateOpen={(happyAgentId) => {
+                const workspace = happyAgentWorkspace(context, happyAgentId);
+                if (workspace?.get().taskDraftsSupported === true) workspace.taskDraftOpen();
+                else void navigate({ params: { happyAgentId }, to: "/tasks/new/$happyAgentId" });
+            }}
             onBugReportCreateOpen={(happyAgentId) =>
                 void navigate({ params: { happyAgentId }, to: "/bug-reports/new/$happyAgentId" })
             }

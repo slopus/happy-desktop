@@ -202,6 +202,12 @@ export interface FakeHappyAgentDaemon {
      * The events themselves are whatever the test emits.
      */
     messagePartialsSupportedSet(supported: boolean): void;
+    /**
+     * Whether this daemon makes draft tasks: health reports `capabilities.taskDrafts`,
+     * `createTask` honours `draft`, and the first message to a draft's agent publishes it.
+     * Off by default, as an older daemon's, which ignores `draft`.
+     */
+    taskDraftsSupportedSet(supported: boolean): void;
 
     /** Toggle daemon health readiness, protocol number, and product version. */
     healthSet(options: {
@@ -455,6 +461,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
     let feedHighlights = false;
     let userEnvironment = false;
     let messagePartials = false;
+    let taskDrafts = false;
     let usageRefreshSupported = true;
 
     const calls: FakeDaemonCall[] = [];
@@ -616,9 +623,17 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
         readonly workspaceId?: string;
         readonly agentId?: string;
         readonly name?: string;
+        readonly draft?: boolean;
     }) => {
         // Retried with the same id, the task already made is answered again.
         if (request.id !== undefined && tasks.has(request.id)) return taskResponse(request.id);
+        const draft = taskDrafts && request.draft === true;
+        // A draft asked for without an id is answered with the caller's empty
+        // one, if they have one, and nothing is written or announced.
+        if (draft && request.id === undefined) {
+            const empty = [...tasks.values()].find((task) => taskDraftEmpty(task));
+            if (empty !== undefined) return taskResponse(empty.id);
+        }
         const id = request.id ?? `task-${String((idCounter += 1))}`;
         const workspaceId = request.workspaceId ?? `taskws-${id}`;
         const name = request.name ?? "New Task";
@@ -632,6 +647,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
             compute: { path: `/tmp/tasks/${id}`, type: "host" },
             createdAt: 1,
             creatorAgentId: null,
+            draft,
             folderName: id,
             name,
             ownerUserId: profile.userId ?? null,
@@ -657,6 +673,30 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
         emit("agent.created", { agent });
         emit("task.joined", { membership });
         return taskResponse(id);
+    };
+    /** A draft nothing has been done in: unnamed, unsaid, unwritten, and not archived. */
+    const taskDraftEmpty = (task: Task): boolean => {
+        if (task.draft !== true || task.status !== "active" || task.name !== "New Task")
+            return false;
+        const history = historyOf(task.agent.id);
+        if (history.pending.length > 0 || history.runs.length > 0) return false;
+        return (drafts.get(task.agent.id)?.value?.text ?? "").trim().length === 0;
+    };
+    /** The first message to a draft's agent publishes the draft. */
+    const taskDraftPublish = (agentId: string): void => {
+        const current = [...tasks.values()].find(
+            (task) => task.agent.id === agentId && task.draft === true,
+        );
+        if (current === undefined) return;
+        const changes = { draft: false, updatedAt: 2 };
+        const next: Task = { ...current, ...changes, version: versionOf((versionCounter += 1)) };
+        tasks.set(current.id, next);
+        emit("task.updated", {
+            taskId: current.id,
+            previousVersion: current.version,
+            version: next.version,
+            changes,
+        });
     };
     const taskArchivalSet = (taskId: string, ifMatch: string, archived: boolean) => {
         const current = taskRequired(taskId);
@@ -737,6 +777,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
             ...(feedHighlights ? { feedHighlights: true } : {}),
             ...(userEnvironment ? { userEnvironment: true } : {}),
             ...(messagePartials ? { messagePartials: true } : {}),
+            ...(taskDrafts ? { taskDrafts: true } : {}),
         };
         return {
             healthy: true,
@@ -1032,6 +1073,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
                 readonly workspaceId?: string;
                 readonly agentId?: string;
                 readonly name?: string;
+                readonly draft?: boolean;
             } = {},
             ...rest: unknown[]
         ) {
@@ -1301,6 +1343,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
                 status: "pending",
             };
             history.pending.push(message);
+            taskDraftPublish(agentId);
             const event = emit("message.created", {
                 agentId,
                 message,
@@ -1711,6 +1754,9 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
         },
         messagePartialsSupportedSet(supported) {
             messagePartials = supported;
+        },
+        taskDraftsSupportedSet(supported) {
+            taskDrafts = supported;
         },
         healthSet(options) {
             if (options.ready !== undefined) healthReady = options.ready;
