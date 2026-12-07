@@ -392,7 +392,7 @@
     inset: 0;
 }
 
-.happy-task-layout__pane[data-pane="side"]:focus {
+.happy-task-layout__pane:focus {
     outline: none;
 }
 
