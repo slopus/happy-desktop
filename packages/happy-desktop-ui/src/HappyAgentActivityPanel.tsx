@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties } from "react";
 import type {
     HappyAgentBackgroundProcess,
     HappyAgentGoal,
@@ -12,6 +12,8 @@ import { ChangeStats } from "./ChangeStats";
 import { CompactActivityRow } from "./CompactActivityRow";
 import { changeCountLabel } from "./countText";
 import { DelegatedAgentActivity } from "./DelegatedAgentActivity";
+import { Icon } from "./Icon";
+import { PaneHeader, type PaneHeaderChrome } from "./PaneControls";
 import { ScrollArea } from "./Scrollbar";
 
 /** Where a cloud conversation's shell, file and git tools run. */
@@ -44,19 +46,44 @@ export interface HappyAgentActivityRepository {
     };
 }
 
+/** One row the panel opens something from: an artifact, or another workspace the chat changed. */
+export interface HappyAgentActivityItem {
+    readonly id: string;
+    readonly label: string;
+    /** What it is, under its name: an artifact's kind. */
+    readonly detail?: string;
+    /** The lines a workspace's changes add and remove. */
+    readonly changes?: { readonly added: number; readonly deleted: number };
+}
+
+export interface HappyAgentActivityFiles {
+    readonly label: string;
+    readonly changed: number;
+    readonly added: number;
+    readonly deleted: number;
+}
+
 export type HappyAgentActivityPanelProps = {
+    /** What the chat published, newest first; it heads the panel. */
+    artifacts?: readonly HappyAgentActivityItem[];
+    onArtifactOpen?: (id: string) => void;
     /**
      * The computer the conversation's tools run on. Absent where the agent
      * does not join computers; `none` before it has joined one.
      */
     compute?: HappyAgentActivityCompute;
+    /**
+     * The workspace's Files, under its computer: the folder it lists, how many
+     * files the work changed, and the lines they add and remove. Absent where
+     * the conversation has no files to list.
+     */
+    files?: HappyAgentActivityFiles;
+    onFilesOpen?: () => void;
     /** The repositories the agent checked out, one row each. */
     repositories?: readonly HappyAgentActivityRepository[];
-    /**
-     * What the chat changed, published and delegated, listed ahead of the
-     * session's own activity. Present, the panel is never empty.
-     */
-    leading?: ReactNode;
+    /** Other workspaces the chat made and changed, each opened in place of this one. */
+    workspaces?: readonly HappyAgentActivityItem[];
+    onWorkspaceOpen?: (id: string) => void;
     /** The session's persistent goal, when one is set (`/goal`). */
     goal?: HappyAgentGoal;
     /** The session task list in display order (`/tasks`). */
@@ -73,6 +100,8 @@ export type HappyAgentActivityPanelProps = {
     now: number;
     /** `panel` fills and scrolls a side-panel tab; the default is inline content. */
     placement?: "content" | "panel";
+    /** The pane's header over a `panel` placement: its one row when alone, nothing under a strip. */
+    pane?: PaneHeaderChrome;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -276,39 +305,6 @@ function computeLabel(compute: HappyAgentActivityCompute): string {
     return `Runs on ${compute.label}${compute.online === false ? ", offline" : ""}`;
 }
 
-function ComputeSection(props: { compute: HappyAgentActivityCompute }) {
-    const { compute } = props;
-    return (
-        <section
-            className="happy-agent-activity__section"
-            data-happy-desktop-ui="happy-agent-activity-compute"
-        >
-            <SectionHeading label="Compute" />
-            <div
-                className="happy-agent-activity__list"
-                data-happy-desktop-ui="happy-agent-activity-list"
-            >
-                <CompactActivityRow
-                    arguments={[compute.kind === "none" ? "None" : compute.label]}
-                    accessibleLabel={computeLabel(compute)}
-                    icon="terminal"
-                    meta={[
-                        compute.kind === "none"
-                            ? "joined when the work needs it"
-                            : compute.online === undefined
-                              ? "runs the agent's tools"
-                              : compute.online
-                                ? "online"
-                                : "offline",
-                    ]}
-                    placement="panel"
-                    verb="Computer"
-                />
-            </div>
-        </section>
-    );
-}
-
 function repositoryLabel(repository: HappyAgentActivityRepository): string {
     const where = `Works in ${repository.name}, branch ${repository.branch}`;
     const access = repository.readOnly ? ", read-only" : "";
@@ -351,20 +347,108 @@ function RepositoryRow(props: { repository: HappyAgentActivityRepository }) {
     );
 }
 
-function RepositorySection(props: { repositories: readonly HappyAgentActivityRepository[] }) {
-    if (props.repositories.length === 0) return null;
+function ItemRow(props: {
+    item: HappyAgentActivityItem;
+    icon: "package" | "folder";
+    verb: string;
+    onOpen?: (id: string) => void;
+}) {
+    const { item, onOpen } = props;
+    const changes = item.changes;
+    return (
+        <li data-happy-desktop-ui="happy-agent-activity-item">
+            <CompactActivityRow
+                arguments={[item.label]}
+                accessibleLabel={`${props.verb} ${item.label}${changes ? `, ${changeCountLabel(changes.added, changes.deleted)}` : ""}`}
+                icon={props.icon}
+                meta={item.detail === undefined ? [] : [item.detail]}
+                {...(onOpen ? { onClick: () => onOpen(item.id) } : {})}
+                placement="panel"
+                trailing={
+                    changes ? (
+                        <ChangeStats added={changes.added} deleted={changes.deleted} />
+                    ) : undefined
+                }
+                verb={props.verb}
+            />
+        </li>
+    );
+}
+
+function ComputeSection(props: {
+    compute?: HappyAgentActivityCompute;
+    files?: HappyAgentActivityFiles;
+    onFilesOpen?: () => void;
+    repositories: readonly HappyAgentActivityRepository[];
+    workspaces: readonly HappyAgentActivityItem[];
+    onWorkspaceOpen?: (id: string) => void;
+}) {
+    const { compute, files } = props;
+    const changed = files === undefined || files.changed === 0 ? undefined : files.changed;
+    const changedLabel =
+        changed === undefined
+            ? "no changes"
+            : `${String(changed)} ${changed === 1 ? "file" : "files"} changed`;
     return (
         <section
             className="happy-agent-activity__section"
-            data-happy-desktop-ui="happy-agent-activity-repositories"
+            data-happy-desktop-ui="happy-agent-activity-compute"
         >
-            <SectionHeading count={props.repositories.length} label="Repositories" />
+            <SectionHeading label="Compute" />
             <ul
                 className="happy-agent-activity__list"
                 data-happy-desktop-ui="happy-agent-activity-list"
             >
+                {compute ? (
+                    <li>
+                        <CompactActivityRow
+                            arguments={[compute.kind === "none" ? "None" : compute.label]}
+                            accessibleLabel={computeLabel(compute)}
+                            icon="terminal"
+                            meta={[
+                                compute.kind === "none"
+                                    ? "joined when the work needs it"
+                                    : compute.online === undefined
+                                      ? "runs the agent's tools"
+                                      : compute.online
+                                        ? "online"
+                                        : "offline",
+                            ]}
+                            placement="panel"
+                            verb="Computer"
+                        />
+                    </li>
+                ) : null}
+                {files ? (
+                    // The Files tab, opened beside Activity, with what the work changed.
+                    <li data-happy-desktop-ui="happy-agent-activity-files">
+                        <CompactActivityRow
+                            arguments={[changedLabel]}
+                            accessibleLabel={`Files in ${files.label}, ${changedLabel}${changed === undefined ? "" : `, ${changeCountLabel(files.added, files.deleted)}`}`}
+                            icon="files"
+                            meta={[files.label]}
+                            {...(props.onFilesOpen ? { onClick: props.onFilesOpen } : {})}
+                            placement="panel"
+                            trailing={
+                                changed === undefined ? undefined : (
+                                    <ChangeStats added={files.added} deleted={files.deleted} />
+                                )
+                            }
+                            verb="Files"
+                        />
+                    </li>
+                ) : null}
                 {props.repositories.map((repository) => (
                     <RepositoryRow key={repository.id} repository={repository} />
+                ))}
+                {props.workspaces.map((item) => (
+                    <ItemRow
+                        icon="folder"
+                        item={item}
+                        key={item.id}
+                        onOpen={props.onWorkspaceOpen}
+                        verb="Workspace"
+                    />
                 ))}
             </ul>
         </section>
@@ -429,18 +513,22 @@ function TerminalSection(props: {
 
 /**
  * HappyAgentActivityPanel — the read-only session activity monitor combining the TUI's
- * `/goal`, `/tasks`, `/agents`, and `/ps` views. Where the work happens — the
- * computer its tools run on and the repositories it checked out — heads the
- * panel, because it changes least; then live agents and terminals lead;
- * everything that finished stays listed after them as a record, newest first,
- * and nothing is folded away. An optional
- * selection callback turns agent readouts into session-navigation buttons. Every
+ * `/goal`, `/tasks`, `/agents`, and `/ps` views, and the side pane's empty
+ * state. What the chat published heads it; then where the work happens — the
+ * computer its tools run on, its Files with the lines changed, and the
+ * repositories it checked out; then live agents and terminals. Everything
+ * that finished sits last behind one folded band with its count, so opening
+ * it moves nothing above. Rows that open something take callbacks. Every
  * value flows from the reactive session snapshot (reconciled from
  * `tasks_changed`/`goal_changed`/`subagent_changed`/`background_processes_changed`
  * SSE events), so this component holds no product state and starts no work.
  */
 export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
     const { goal, tasks, subagents, backgroundProcesses } = props;
+    const [finishedOpen, setFinishedOpen] = useState(false);
+    const artifacts = props.artifacts ?? [];
+    const repositories = props.repositories ?? [];
+    const workspaces = props.workspaces ?? [];
     const orderedTasks = priorityOrdered(tasks, taskPriority);
     const orderedSubagents = priorityOrdered(subagents, subagentPriority);
     const runningSubagents = orderedSubagents.filter(
@@ -466,9 +554,15 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
         (process) => process.endedAt ?? process.startedAt ?? 0,
     );
     const hasRunning = runningSubagents.length > 0 || runningProcesses.length > 0;
-    const hasFinished = finishedSubagents.length > 0 || exitedProcesses.length > 0;
+    const finishedCount = finishedSubagents.length + exitedProcesses.length;
+    const hasCompute =
+        props.compute !== undefined ||
+        props.files !== undefined ||
+        repositories.length > 0 ||
+        workspaces.length > 0;
     const empty =
-        props.leading === undefined &&
+        artifacts.length === 0 &&
+        !hasCompute &&
         goal === undefined &&
         tasks.length === 0 &&
         subagents.length === 0 &&
@@ -481,9 +575,38 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            {props.compute ? <ComputeSection compute={props.compute} /> : null}
-            {props.repositories ? <RepositorySection repositories={props.repositories} /> : null}
-            {props.leading}
+            {artifacts.length > 0 ? (
+                <section
+                    className="happy-agent-activity__section"
+                    data-happy-desktop-ui="happy-agent-activity-artifacts"
+                >
+                    <SectionHeading count={artifacts.length} label="Artifacts" />
+                    <ul
+                        className="happy-agent-activity__list"
+                        data-happy-desktop-ui="happy-agent-activity-list"
+                    >
+                        {artifacts.map((item) => (
+                            <ItemRow
+                                icon="package"
+                                item={item}
+                                key={item.id}
+                                onOpen={props.onArtifactOpen}
+                                verb="Artifact"
+                            />
+                        ))}
+                    </ul>
+                </section>
+            ) : null}
+            {hasCompute ? (
+                <ComputeSection
+                    {...(props.compute ? { compute: props.compute } : {})}
+                    {...(props.files ? { files: props.files } : {})}
+                    onFilesOpen={props.onFilesOpen}
+                    onWorkspaceOpen={props.onWorkspaceOpen}
+                    repositories={repositories}
+                    workspaces={workspaces}
+                />
+            ) : null}
             {empty ? (
                 <p
                     className="happy-agent-activity__empty"
@@ -532,27 +655,47 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                         </section>
                     ) : null}
 
-                    {hasFinished ? (
+                    {finishedCount > 0 ? (
                         <section
                             className="happy-agent-activity__group"
                             data-happy-desktop-ui="happy-agent-activity-finished"
                         >
-                            <h2 className="happy-agent-activity__group-heading">Finished</h2>
-                            <div className="happy-agent-activity__group-content">
-                                <AgentSection
-                                    agents={finishedSubagents}
-                                    now={props.now}
-                                    onSelect={props.onSubagentSelect}
-                                />
-                                <TerminalSection processes={exitedProcesses} />
-                            </div>
+                            {/* The band a folded run of rows wears in Files: a quiet
+                                strip in the grouped tone, its count beside its name. */}
+                            <button
+                                aria-expanded={finishedOpen}
+                                className="happy-agent-activity__band"
+                                data-happy-desktop-ui="happy-agent-activity-finished-band"
+                                onClick={() => setFinishedOpen(!finishedOpen)}
+                                type="button"
+                            >
+                                <span aria-hidden="true" className="happy-agent-activity__fold">
+                                    <Icon
+                                        name={finishedOpen ? "chevron-down" : "chevron-right"}
+                                        size={12}
+                                    />
+                                </span>
+                                <span className="happy-agent-activity__band-label">Finished</span>
+                                <span className="happy-agent-activity__count">{finishedCount}</span>
+                            </button>
+                            {finishedOpen ? (
+                                <div className="happy-agent-activity__group-content">
+                                    <AgentSection
+                                        agents={finishedSubagents}
+                                        now={props.now}
+                                        onSelect={props.onSubagentSelect}
+                                    />
+                                    <TerminalSection processes={exitedProcesses} />
+                                </div>
+                            ) : null}
                         </section>
                     ) : null}
                 </>
             )}
         </section>
     );
-    return props.placement === "panel" ? (
+    if (props.placement !== "panel") return content;
+    const scroll = (
         <ScrollArea
             axes="both"
             className="happy-agent-activity-panel-scroll"
@@ -561,7 +704,12 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
         >
             <div className="happy-agent-activity-panel-scroll__content">{content}</div>
         </ScrollArea>
+    );
+    return props.pane ? (
+        <PaneHeader chrome={props.pane} label="Activity" title="Activity">
+            {scroll}
+        </PaneHeader>
     ) : (
-        content
+        scroll
     );
 }

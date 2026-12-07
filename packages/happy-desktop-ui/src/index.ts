@@ -555,6 +555,8 @@ export {
 export {
     HappyAgentActivityPanel,
     type HappyAgentActivityCompute,
+    type HappyAgentActivityFiles,
+    type HappyAgentActivityItem,
     type HappyAgentActivityPanelProps,
     type HappyAgentActivityRepository,
 } from "./HappyAgentActivityPanel";
@@ -1609,13 +1611,6 @@ export {
 export { providerAccountName } from "./pages/settings/providerAccountName";
 export { ConnectionShell, type ConnectionShellItem } from "./ConnectionShell";
 export { ConnectionSurface } from "./ConnectionSurface";
-export {
-    WorkFloaty,
-    type WorkFloatyMark,
-    type WorkFloatyProps,
-    type WorkFloatyRow,
-    type WorkFloatyTrailing,
-} from "./WorkFloaty";
 export { ChangeStats, type ChangeStatsProps } from "./ChangeStats";
 export { FileChangeDiff, type FileChangeDiffProps } from "./FileChangeDiff";
 export { ConversationSummaryRow, type ConversationSummaryRowProps } from "./ConversationSummaryRow";
