@@ -400,6 +400,21 @@ function paneReplace(
     return layoutMake(ownAgentId, { ...layout, main: pane });
 }
 
+/** `pane` without `tabId`; the neighbour sliding into its place comes to the front. */
+function tabRemoved(
+    pane: HappyAgentTaskLayoutPane,
+    tabId: HappyAgentTaskLayoutTabId,
+): HappyAgentTaskLayoutPane {
+    const at = pane.tabs.findIndex((tab) => tab.id === tabId);
+    if (at < 0) return pane;
+    const tabs = pane.tabs.filter((tab) => tab.id !== tabId);
+    const active =
+        pane.active === tabId
+            ? (tabs[Math.min(at, tabs.length - 1)]?.id ?? pane.active)
+            : pane.active;
+    return { tabs, active };
+}
+
 /** Brings a tab to the front of its pane. */
 export function happyAgentTaskLayoutTabSelect(
     stored: HappyAgentTaskLayout | null,
@@ -424,17 +439,7 @@ export function happyAgentTaskLayoutTabClose(
     tabId: HappyAgentTaskLayoutTabId,
 ): HappyAgentTaskLayout | null {
     if (stored === null) return null;
-    const without = (pane: HappyAgentTaskLayoutPane): HappyAgentTaskLayoutPane => {
-        const at = pane.tabs.findIndex((tab) => tab.id === tabId);
-        if (at < 0) return pane;
-        const tabs = pane.tabs.filter((tab) => tab.id !== tabId);
-        // The neighbour that slides into the closed tab's place comes to the front.
-        const active =
-            pane.active === tabId
-                ? (tabs[Math.min(at, tabs.length - 1)]?.id ?? pane.active)
-                : pane.active;
-        return { tabs, active };
-    };
+    const without = (pane: HappyAgentTaskLayoutPane) => tabRemoved(pane, tabId);
     return layoutMake(
         ownAgentId,
         stored.kind === "split"
@@ -473,15 +478,7 @@ export function happyAgentTaskLayoutTabMove(
         tabs.splice(Math.min(index ?? tabs.length, tabs.length), 0, tab);
         return { tabs, active: tabId };
     };
-    const remove = (pane: HappyAgentTaskLayoutPane): HappyAgentTaskLayoutPane => {
-        const at = pane.tabs.findIndex((candidate) => candidate.id === tabId);
-        const tabs = pane.tabs.filter((candidate) => candidate.id !== tabId);
-        const active =
-            pane.active === tabId
-                ? (tabs[Math.min(at, tabs.length - 1)]?.id ?? pane.active)
-                : pane.active;
-        return { tabs, active };
-    };
+    const remove = (pane: HappyAgentTaskLayoutPane) => tabRemoved(pane, tabId);
     if (layout.kind !== "split") {
         if (to === "main") return paneReplace(layout, "main", insert(layout.main), ownAgentId);
         return sideOpened(layout, remove(layout.main), tab, ownAgentId);
