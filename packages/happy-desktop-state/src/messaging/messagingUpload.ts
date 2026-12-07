@@ -288,6 +288,13 @@ export async function messagingUploadRun(options: {
                 throw new UserError("The server returned an invalid video poster.");
             uploaded = updated;
             job.uploaded = updated;
+        } else {
+            /* A recording is posted with its poster, which is what gives its
+               tile a picture and a shape before any of it plays. */
+            throw new UserError(
+                "A preview of this video could not be made, so it can’t be sent.",
+                "upload_poster_missing",
+            );
         }
     }
     return uploaded;

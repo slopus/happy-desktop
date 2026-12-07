@@ -38,6 +38,12 @@ export function messagingConversationReferences(
     };
 }
 
+/**
+ * The box of a photo or recording posted before the server required their
+ * dimensions: 4:3, whatever the bytes turn out to be, so it never resizes.
+ */
+const MESSAGING_MEDIA_UNSIZED = { width: 1280, height: 960 } as const;
+
 function attachmentOf(
     file: HappyMessagingFile,
     index: number,
@@ -64,7 +70,9 @@ function attachmentOf(
             : file.kind === "video" && file.video.poster
               ? source?.(file.digest, "poster")
               : undefined;
-    const { width, height } = file.kind === "photo" ? file.photo : file.video;
+    const stated = file.kind === "photo" ? file.photo : file.video;
+    const { width, height } =
+        stated.width > 0 && stated.height > 0 ? stated : MESSAGING_MEDIA_UNSIZED;
     const thumbhash =
         file.kind === "photo"
             ? (file.photo.preview?.thumbhash ?? file.photo.thumbhash)
