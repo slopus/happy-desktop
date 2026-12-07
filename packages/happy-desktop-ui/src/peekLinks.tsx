@@ -9,7 +9,6 @@ import {
 import { commandModifier } from "./keyboardShortcut";
 import { LinkContextMenu } from "./LinkContextMenu";
 import type { MenuItem } from "./Menu";
-import { PEEK_MAIN_SHORTCUT } from "./PeekSheet";
 
 /**
  * Something a transcript shows that opens an artifact or document, a file, or
@@ -79,7 +78,7 @@ function peekMenuItems(split: boolean): MenuItem[] {
             id: PEEK_MENU_MAIN,
             label: "Open as main",
             icon: "full-screen",
-            detail: PEEK_MAIN_SHORTCUT.caps,
+            // No key: Cmd+O acts on an open peek, not on the link the menu is for.
         },
     ];
 }
