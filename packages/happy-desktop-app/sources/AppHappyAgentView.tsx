@@ -10075,7 +10075,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         },
         scope: workspace.fileScope,
         search: workspace.fileSearch,
-        onSearchQueryChange: (query: string) => props.workspace.fileSearchUpdate(query),
+        // The field is controlled by the query the workspace holds, whose
+        // snapshot otherwise reaches React a frame later: React would put the
+        // field back to the last frame's query after each key, losing what was
+        // typed in between.
+        onSearchQueryChange: (query: string) =>
+            reactFrameInputUpdate(props.workspace, () => props.workspace.fileSearchUpdate(query)),
         // The file in front: a cloud task's beside main, or this viewer's own.
         // In a task, the file it was last asked to reveal while none is.
         ...(taskSideFront?.kind === "file" && taskSideFront.agentId === taskOwnAgentId
