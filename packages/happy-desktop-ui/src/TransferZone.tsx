@@ -8,7 +8,16 @@ export type TransferZoneProps = {
     "data-testid"?: string;
     style?: CSSProperties;
     /** The region's own content, which the zone never interferes with. */
-    children: ReactNode;
+    children?: ReactNode;
+    /** The region is on screen but out of reach, as main is under a peek. */
+    inert?: boolean;
+    /**
+     * `region`, the default, wraps the content it is dropped into. `overlay`
+     * wraps nothing: it fills the positioned box its owner gives it, for a
+     * drop onto part of a region, such as the edge a new pane would open
+     * along. It is out of the pointer's way until a drag arms it.
+     */
+    placement?: "region" | "overlay";
     /** The id a tab strip names to send a tab here. */
     id: string;
     /** What dropping here does: "Open in the main content". */
@@ -39,6 +48,7 @@ export function TransferZone(props: TransferZoneProps) {
         "icon",
         "id",
         "label",
+        "placement",
         "state",
         "style",
     ]);
@@ -48,6 +58,7 @@ export function TransferZone(props: TransferZoneProps) {
             {...{ [TRANSFER_ZONE_ATTRIBUTE]: local.id }}
             className={["happy-transfer-zone", local.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="transfer-zone"
+            data-placement={local.placement === "overlay" ? "overlay" : undefined}
             data-transfer-state={local.state}
             style={local.style}
         >

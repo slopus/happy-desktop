@@ -9,6 +9,10 @@ import {
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { ConversationDock } from "../../ConversationDock";
+import {
+    ConversationMediaLightbox,
+    type ConversationMediaLightboxItem,
+} from "../../ConversationMediaLightbox";
 import { ConversationView } from "../../ConversationView";
 import { EmptyState } from "../../EmptyState";
 import type { MessageListScrollPosition } from "../../Message";
@@ -16,9 +20,7 @@ import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import {
     HappyMessagingDraftAttachments,
-    HappyMessagingPhotoGallery,
     type HappyMessagingMediaSource,
-    type HappyMessagingPhotoSelection,
 } from "./HappyMessagingAttachments";
 import {
     messagingConversationEntries,
@@ -34,6 +36,8 @@ export interface HappyMessagingChannelPageProps {
     onAttachmentRemove: (id: string) => void;
     onAttachmentRetry: (id: string) => void;
     onAttachmentDownload: (file: HappyMessagingFile) => Promise<void>;
+    /** Puts an open picture on the clipboard, as an agent conversation's viewer does. */
+    onImageCopy?: (url: string) => Promise<void>;
     attachmentMediaSource?: HappyMessagingMediaSource;
     onMentionSelect: (userId: string) => void;
     /** The oldest message held is on screen, and there is history before it. */
@@ -93,7 +97,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const channel = snapshot.channel;
     const editing = snapshot.editing;
     const [deleting, setDeleting] = useState<HappyMessagingMessageId>();
-    const [gallery, selectGallery] = useState<HappyMessagingPhotoSelection>();
+    /* The picture open full size, by its attachment: one of every picture the
+       transcript holds, which the viewer steps through as an agent's does. */
+    const [opened, openPhoto] = useState<string>();
     const viewerId = snapshot.viewerId;
     const { channelId, messages, sending, people, unreadFromSeq } = snapshot;
     const mediaSource = props.attachmentMediaSource;
@@ -115,10 +121,49 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                       ...messagingConversationEntries(
                           { channelId, messages: [], sending, people, viewerId },
                           mediaSource,
+                          undefined,
+                          messages.at(-1)?.createdAt,
                       ),
                   ],
-        [history, channelId, sending, people, viewerId, mediaSource],
+        [history, channelId, messages, sending, people, viewerId, mediaSource],
     );
+    const photos = [...messages, ...sending].flatMap((message) =>
+        message.attachments.flatMap((file, index) => {
+            const url = file.kind === "photo" ? mediaSource?.(file.digest) : undefined;
+            if (file.kind !== "photo" || url === undefined) return [];
+            const preview = file.photo.preview ? mediaSource?.(file.digest, "preview") : undefined;
+            const thumbhash = file.photo.preview?.thumbhash ?? file.photo.thumbhash;
+            return [
+                {
+                    id: `${file.digest}:${String(index)}`,
+                    file,
+                    url,
+                    thumbnail: {
+                        ...(preview ? { url: preview } : {}),
+                        ...(thumbhash ? { thumbhash } : {}),
+                        width: file.photo.width,
+                        height: file.photo.height,
+                    },
+                },
+            ];
+        }),
+    );
+    const openIndex = opened === undefined ? -1 : photos.findIndex((photo) => photo.id === opened);
+    const openFile = photos[openIndex]?.file;
+    const openMedia: ConversationMediaLightboxItem | undefined =
+        openIndex < 0
+            ? undefined
+            : {
+                  kind: "image",
+                  alt: photos[openIndex]!.file.name,
+                  name: photos[openIndex]!.file.name,
+                  url: photos[openIndex]!.url,
+                  thumbnail: photos[openIndex]!.thumbnail,
+                  previousUrl: photos[openIndex - 1]?.url,
+                  nextUrl: photos[openIndex + 1]?.url,
+                  index: openIndex,
+                  total: photos.length,
+              };
     const references = useMemo(
         () => messagingConversationReferences(people, viewerId),
         [people, viewerId],
@@ -236,23 +281,21 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                     else if (action === "edit") props.onMessageEditStart(message.id);
                     else setDeleting(message.id);
                 }}
-                onImageOpen={(messageId, attachmentId) => {
-                    const files = (
-                        messages.find((entry) => entry.id === messageId) ??
-                        sending.find((entry) => entry.id === messageId)
-                    )?.attachments;
-                    if (!files) return;
-                    const target = files.findIndex(
-                        (file, index) => `${file.digest}:${index}` === attachmentId,
-                    );
-                    if (target < 0 || files[target]?.kind !== "photo") return;
-                    const photos = files.filter((file) => file.kind === "photo");
-                    selectGallery({
-                        photos,
-                        index: files.slice(0, target).filter((file) => file.kind === "photo")
-                            .length,
-                    });
+                onImageOpen={(_messageId, attachmentId) => {
+                    if (photos.some((photo) => photo.id === attachmentId)) openPhoto(attachmentId);
                 }}
+                overlay={
+                    openMedia && openFile ? (
+                        <ConversationMediaLightbox
+                            media={openMedia}
+                            onClose={() => openPhoto(undefined)}
+                            onCopy={props.onImageCopy}
+                            onDownload={() => props.onAttachmentDownload(openFile)}
+                            onNext={() => openPhoto(photos[openIndex + 1]?.id ?? opened)}
+                            onPrevious={() => openPhoto(photos[openIndex - 1]?.id ?? opened)}
+                        />
+                    ) : undefined
+                }
                 onAttachmentOpen={(attachment) => {
                     const file = [...messages, ...sending]
                         .flatMap((entry) => entry.attachments)
@@ -312,15 +355,6 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                     )
                 }
             />
-            {gallery && props.attachmentMediaSource ? (
-                <HappyMessagingPhotoGallery
-                    selection={gallery}
-                    source={props.attachmentMediaSource}
-                    onSelect={selectGallery}
-                    onClose={() => selectGallery(undefined)}
-                    onDownload={props.onAttachmentDownload}
-                />
-            ) : null}
             {deleting === undefined ? null : (
                 <ModalOverlay onDismiss={() => setDeleting(undefined)}>
                     <Modal

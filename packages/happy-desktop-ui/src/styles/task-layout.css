@@ -1,0 +1,438 @@
+/*
+ * C-377 TaskLayout — a task's main pane, an optional side pane across a
+ * divider, and an optional chat floated over the bottom of main. The layout is
+ * a flex row of panes; everything that comes and goes over them (the floated
+ * chat, the drop targets, the divider's snap guides) is painted over the row
+ * and takes no part in it, so none of them can move a pane or what it shows.
+ */
+
+.happy-task-layout {
+    /* The band a pane's strip stands in: a medium `TabbedPane` bar. */
+    --happy-task-layout-band: 40px;
+    /* The controls' inset from main's edge, and how wide they stand: the
+       inset and one 28px button, and 30px more for each further one. */
+    --happy-task-layout-toggle-inset: 6px;
+    --happy-task-layout-controls: 34px;
+    /* Positioning context for the snap guides laid over both panes. */
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+}
+
+.happy-task-layout__pane {
+    /* What a pane shows answers to the pane's width, not the window's: a
+       document in a narrow side pane gives up its wide reading gutters. */
+    container: happy-task-pane / inline-size;
+    /* Positioning context for what floats over this pane. */
+    position: relative;
+    display: flex;
+    flex: 1 1 0px;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--surface);
+}
+
+/*
+ * The divider is the one owner of the hairline between the panes. It is 1px
+ * of the row, and its 9px hit lane is laid over both panes' edges, so the lane
+ * costs neither pane any width. Like the app shell's own resize handles, the
+ * lane is an element of its own, above everything the panes stand over their
+ * edges, and shows the resize pointer under the pointer; while it is held the
+ * divider captures the pointer, so the resize pointer stays wherever it goes.
+ */
+.happy-task-layout__divider {
+    position: relative;
+    z-index: 6;
+    box-sizing: border-box;
+    flex: none;
+    width: 1px;
+    background: var(--divider);
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.happy-task-layout__divider-lane {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -4px;
+    width: 9px;
+    cursor: col-resize;
+}
+
+.happy-task-layout__divider:focus-visible {
+    outline: none;
+}
+
+/* As AppShell's own resize lines: 2px in the selected tone under the pointer. */
+.happy-task-layout__divider:hover,
+.happy-task-layout__divider:focus-visible {
+    background: var(--surface-selected);
+    box-shadow: 1px 0 var(--surface-selected);
+}
+
+.happy-task-layout[data-dragging] > .happy-task-layout__divider {
+    background: var(--radio-active);
+    box-shadow: 1px 0 var(--radio-active);
+}
+
+/*
+ * What the divider would settle on, said on the divider itself at mid-height.
+ * It is an overlay centred on a 1px line, which no flex placement reaches.
+ */
+.happy-task-layout__readout {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 8px;
+    transform: translate(-50%, -50%);
+    border-radius: var(--happy-radius-sm);
+    background: var(--surface);
+    box-shadow:
+        0 0 0 1px var(--divider),
+        0 4px 16px var(--shadow-subtle);
+    color: var(--text);
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    font-synthesis: none;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.happy-task-layout__divider[data-snapped] > .happy-task-layout__readout {
+    box-shadow:
+        0 0 0 2px var(--radio-active),
+        0 4px 16px var(--shadow-subtle);
+}
+
+/*
+ * The snap points, marked along the layout's top edge for as long as the
+ * divider is held: each ratio over a short tick at main's share of the width.
+ * An overlay placed by percentage across panes it is no part of.
+ */
+.happy-task-layout__guides {
+    position: absolute;
+    z-index: 5;
+    inset: 0;
+    pointer-events: none;
+}
+
+.happy-task-layout__guide {
+    /* Placed at a share of the layout's width, which a flex row of two panes
+       and a divider has no track for. Zero wide, so its label and tick are
+       centred on the snap point itself. */
+    position: absolute;
+    top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+    width: 0;
+}
+
+.happy-task-layout__guide-label {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface);
+    box-shadow:
+        0 0 0 1px var(--divider),
+        0 2px 8px var(--shadow-activity-card);
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    font-synthesis: none;
+    line-height: 1;
+}
+
+.happy-task-layout__guide-tick {
+    flex: none;
+    width: 1px;
+    height: 8px;
+    background: var(--text-secondary);
+}
+
+.happy-task-layout__guide[data-active] > .happy-task-layout__guide-label {
+    box-shadow: 0 0 0 2px var(--radio-active);
+    color: var(--text);
+}
+
+/* The divider itself runs on from the snap point it was taken to. */
+.happy-task-layout__guide[data-active] > .happy-task-layout__guide-tick {
+    visibility: hidden;
+}
+
+/*
+ * A floated chat stands over the bottom of main, centred, clear of the pane's
+ * edges by the dock's own 16px. The lane takes no pointer; only the chat in
+ * it does, so the pane underneath stays scrollable and selectable around it.
+ */
+.happy-task-layout__floating {
+    /* An overlay over the whole pane, which keeps its whole box. It is the
+       positioned box a floated card is placed and clamped in, so it covers
+       the pane edge to edge; only its children take the pointer. */
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 16px;
+    pointer-events: none;
+}
+
+/* With a chat floated over it, main says how much room the end of what it
+   shows needs below its last line to scroll clear of the folded card: the
+   card's 132px at its tallest, with a three-line answer over its one-row
+   input, the lane's 16px under it, and 16px between the last line and the
+   card's top. */
+.happy-task-layout__pane[data-floating] {
+    --happy-task-layout-floating-clearance: 164px;
+}
+
+.happy-task-layout__floating > * {
+    pointer-events: auto;
+}
+
+/*
+ * Drop targets drawn over main, each over the box its drop would fill: the
+ * trailing third a side pane opens in at the default 2:1, and the bottom lane
+ * a floated chat stands in beside it. Overlays over the pane, which keeps its
+ * box.
+ */
+.happy-task-layout__drop {
+    position: absolute;
+    z-index: 4;
+    display: flex;
+    pointer-events: none;
+}
+
+/* Below the band, which is the strip's own target. */
+.happy-task-layout__drop[data-target="split"] {
+    top: var(--happy-task-layout-band);
+    right: 0;
+    bottom: 0;
+    width: calc(100% / 3);
+}
+
+.happy-task-layout__drop[data-target="floating"] {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 128px;
+}
+
+.happy-task-layout__drop[data-target="floating"][data-split-target] {
+    right: calc(100% / 3);
+}
+
+/*
+ * The side pane folded away. It leaves the row and takes no width, and what
+ * it shows stays mounted out of sight. Its own show control is all of it that
+ * is still drawn.
+ */
+.happy-task-layout__pane-content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.happy-task-layout__pane[data-collapsed] {
+    flex: 0 0 0px;
+    width: 0;
+    min-width: 0;
+    background: transparent;
+}
+
+.happy-task-layout__pane[data-collapsed] > .happy-task-layout__pane-content {
+    display: none;
+}
+
+/*
+ * Main's add control and the side pane's show and hide control, at main's
+ * trailing top corner, outside the side pane, whether that pane is open,
+ * folded, or absent. Laid over the layout, above a side pane taking main
+ * over: beside an open side pane `TaskLayout` sets how far in from the
+ * layout's trailing edge main ends; otherwise main's corner is the layout's,
+ * inside whatever the native caption buttons reserve.
+ */
+.happy-task-layout__toggle {
+    position: absolute;
+    z-index: 7;
+    top: 0;
+    right: var(--happy-desktop-app-shell-caption-inset, 0px);
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: var(--happy-task-layout-band);
+    padding: 0 var(--happy-task-layout-toggle-inset);
+    pointer-events: none;
+}
+
+.happy-task-layout__toggle > * {
+    pointer-events: auto;
+}
+
+.happy-task-layout[data-glide] > .happy-task-layout__toggle {
+    transition: right 180ms ease-out;
+}
+
+/*
+ * A pane's tab is as wide as its title, up to one width whatever the pane's
+ * width: a longer title fades out within it. Tabs never shrink; a strip too
+ * long for its pane scrolls, and the tab in front is brought into view.
+ */
+.happy-task-layout__pane-content .happy-tabbed-pane[data-tab-sizing="content"] .happy-tabs__tab {
+    max-width: 240px;
+}
+
+.happy-task-layout[data-side-toggle][data-add] {
+    --happy-task-layout-controls: 64px;
+}
+
+/* Main's strip ends before the controls, and its views' headers keep half a
+   button clear of them; a folded or absent side pane puts the window's
+   caption buttons after them too. */
+.happy-task-layout:is([data-side-toggle], [data-add])
+    > .happy-task-layout__pane[data-pane="main"]
+    > .happy-task-layout__pane-content {
+    --happy-tabbed-pane-end-lane: calc(var(--happy-task-layout-controls) + 2px);
+    --happy-pane-header-end-lane: var(--happy-task-layout-controls);
+}
+
+/* A side pane taking main over stands under main's controls, so its strip and
+   headers end before them, as main's do. */
+.happy-task-layout:is([data-side-toggle], [data-add])[data-side-collapsed]
+    > .happy-task-layout__pane[data-pane="main"]
+    > .happy-task-layout__pane-content,
+.happy-task-layout[data-takeover]
+    > .happy-task-layout__pane[data-pane="side"]
+    > .happy-task-layout__pane-content {
+    --happy-tabbed-pane-end-lane: calc(
+        var(--happy-task-layout-controls) + 2px + var(--happy-desktop-app-shell-caption-inset, 0px)
+    );
+    --happy-pane-header-end-lane: calc(
+        var(--happy-task-layout-controls) + var(--happy-desktop-app-shell-caption-inset, 0px)
+    );
+}
+
+/* An open side pane meets the window's trailing edge, under its caption
+   buttons, and its bottom-right corner, where macOS rounds the frame: its
+   scrollports hold their bar 16px off that end (see scrollbar.css). */
+.happy-task-layout__pane[data-pane="side"] > .happy-task-layout__pane-content {
+    --happy-pane-header-end-lane: var(--happy-desktop-app-shell-caption-inset, 0px);
+    --happy-scrollbar-end-inset: 16px;
+}
+
+.happy-task-layout:is([data-side-toggle], [data-add])
+    > .happy-task-layout__pane[data-pane="main"]
+    > .happy-task-layout__pane-content
+    > .happy-tabbed-pane
+    > .happy-tabbed-pane__bar {
+    padding-right: var(--happy-tabbed-pane-end-lane);
+}
+
+/* While the divider is held nothing under the pointer is selected or hovered. */
+.happy-task-layout[data-dragging] {
+    cursor: col-resize;
+    user-select: none;
+}
+
+.happy-task-layout[data-dragging] > .happy-task-layout__pane {
+    pointer-events: none;
+}
+
+/*
+ * A size an open split comes to by itself, such as a file's changes coming to
+ * the front of the side pane, is one glide to the new widths. A drag follows
+ * the pointer and does not glide, and the side pane opening, unfolding, or
+ * arriving is one frame, as folding it is (`TaskLayout` sets the attribute).
+ */
+.happy-task-layout[data-glide] > .happy-task-layout__pane {
+    transition: flex-basis 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-task-layout[data-glide] > :is(.happy-task-layout__pane, .happy-task-layout__toggle) {
+        transition: none;
+    }
+}
+
+/*
+ * Too narrow for two readable panes: the side pane lies over main, which
+ * keeps its own layout underneath until the side pane is folded away.
+ */
+.happy-task-layout[data-takeover] > .happy-task-layout__pane[data-pane="main"] {
+    /* What floats over main stays below the pane taking over. */
+    isolation: isolate;
+}
+
+.happy-task-layout[data-takeover] > .happy-task-layout__pane[data-pane="side"] {
+    /* An overlay over the whole layout, which flex cannot lay over a sibling. */
+    position: absolute;
+    z-index: 6;
+    inset: 0;
+}
+
+.happy-task-layout__pane:focus {
+    outline: none;
+}
+
+/*
+ * A selected tab is always legible, while the layout's one focus owner says
+ * which pane the keyboard acts on. Pointer-down joins DOM focus because a
+ * file canvas or transcript is often not itself focusable; clicking it still
+ * owns Cmd-W.
+ */
+.happy-task-layout[data-focused-pane="main"]
+    > .happy-task-layout__pane[data-pane="side"]
+    .happy-tabs__tab-underline,
+.happy-task-layout[data-focused-pane="side"]
+    > .happy-task-layout__pane[data-pane="main"]
+    .happy-tabs__tab-underline {
+    opacity: 0.5;
+}
+
+.happy-task-layout[data-takeover]
+    > .happy-task-layout__pane[data-pane="side"]
+    > .happy-task-layout__pane-content
+    .happy-tabbed-pane__bar {
+    padding-right: var(--happy-tabbed-pane-end-lane);
+}
+
+/* The peek over main: a layer over the whole pane, above the floated chat
+   and the side pane's controls in main's corner, that takes no part in the
+   pane's layout. */
+.happy-task-layout__peek {
+    position: absolute;
+    z-index: 8;
+    inset: 0;
+}
+
+/* The side pane's controls stand in main's corner, where the peek's own
+   buttons stand while it is up: they give way, without moving, until it
+   closes. */
+.happy-task-layout[data-peek] > .happy-task-layout__toggle {
+    visibility: hidden;
+}
+
+.happy-task-layout__peek:focus {
+    outline: none;
+}

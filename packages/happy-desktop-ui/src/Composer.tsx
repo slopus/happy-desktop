@@ -1,4 +1,6 @@
 import {
+    createContext,
+    use,
     useCallback,
     useEffectEvent,
     useLayoutEffect,
@@ -530,7 +532,34 @@ export function composerTypingFocusAtEnd(tail: string): void {
     settle();
 }
 
+/**
+ * How a composer is drawn when it is the lower part of a card that owns the
+ * frame, rather than a card of its own. Its fill runs to the card's left,
+ * right and bottom edges and takes the card's bottom corners; it has no
+ * corners or hairline of its own. What would be the footer under it (the
+ * session's controls) sits in the action lane instead, between the attachment
+ * control and the model picker.
+ *
+ * It is said from above rather than through props because the owner that
+ * decides it (a chat card) holds the composer as an opaque dock. The draft, its
+ * commands, mentions typed by hand, and attachments work as they do anywhere.
+ */
+export type ComposerAttachment = {
+    /**
+     * One row: the attachment control, the draft and Send, without the model
+     * picker, the mention and emoji controls, or the session's controls.
+     */
+    readonly compact: boolean;
+    /** Told after the composer hands a message to `onSend`, so the card can show it. */
+    readonly onSent?: () => void;
+};
+
+export const ComposerAttachmentContext = createContext<ComposerAttachment | undefined>(undefined);
+
 export function Composer(props: ComposerProps) {
+    const attachment = use(ComposerAttachmentContext);
+    const attached = attachment !== undefined;
+    const compact = attachment?.compact === true;
     const composerEl = useRef<HTMLDivElement>(null);
     const fileInputEl = useRef<HTMLInputElement>(null);
     const inputEl = useRef<HTMLDivElement>(null);
@@ -1059,6 +1088,7 @@ export function Composer(props: ComposerProps) {
         // What was sent is not the draft's to take back.
         historyOf().reset();
         void props.onSend();
+        attachment?.onSent?.();
         queueMicrotask(() => {
             const textarea = textareaEl.current;
             if (!textarea || textarea.disabled || textarea.readOnly) return;
@@ -1385,8 +1415,15 @@ export function Composer(props: ComposerProps) {
             data-agents={audienceEnabled() && props.audience === "agents" ? "" : undefined}
             data-disabled={props.disabled ? "" : undefined}
             data-dropping={dropActive && dropAccepted() ? "" : undefined}
+            data-attached={attached ? "" : undefined}
+            data-compact={compact ? "" : undefined}
             data-pending={props.pending ? "" : undefined}
             data-submit-disabled={props.submitDisabled ? "" : undefined}
+            // While one of its own popovers is up, Escape is the composer's to
+            // put it away, ahead of anything open around it.
+            data-escape-own={
+                commandOpen() || mentionOpen() || (emojiOpen && !busy) ? "" : undefined
+            }
             data-happy-desktop-ui="composer"
             data-testid={props["data-testid"]}
             onDragEnter={dragOverSurface}
@@ -1475,7 +1512,7 @@ export function Composer(props: ComposerProps) {
                                 variant="ghost"
                             />
                         ) : null}
-                        {mentionsSupported() ? (
+                        {mentionsSupported() && !compact ? (
                             <Button
                                 aria-label="Mention someone"
                                 disabled={busy}
@@ -1486,7 +1523,7 @@ export function Composer(props: ComposerProps) {
                                 variant="ghost"
                             />
                         ) : null}
-                        {emoji().length > 0 ? (
+                        {emoji().length > 0 && !compact ? (
                             <Button
                                 aria-expanded={emojiOpen ? "true" : "false"}
                                 aria-haspopup="dialog"
@@ -1500,11 +1537,30 @@ export function Composer(props: ComposerProps) {
                             />
                         ) : null}
                     </div>
+                    {/* Attached, there is no row under the card: what the
+                        footer holds sits in the action lane. */}
+                    {attached && !compact && (audienceEnabled() || props.footerControl) ? (
+                        <div
+                            className="happy-composer__lane-footer"
+                            data-happy-desktop-ui={
+                                audienceEnabled() ? "composer-audience" : "composer-footer"
+                            }
+                        >
+                            {audienceEnabled() ? (
+                                <AudienceToggle
+                                    disabled={busy}
+                                    onChange={(value) => props.onAudienceChange?.(value)}
+                                    value={props.audience!}
+                                />
+                            ) : null}
+                            {props.footerControl}
+                        </div>
+                    ) : null}
                     <div
                         className="happy-composer__trailing"
                         data-happy-desktop-ui="composer-trailing"
                     >
-                        {props.modelControl ? (
+                        {props.modelControl && !compact ? (
                             <div
                                 className="happy-composer__model"
                                 data-happy-desktop-ui="composer-model"
@@ -1643,7 +1699,7 @@ export function Composer(props: ComposerProps) {
                     />
                 ) : null}
             </div>
-            {audienceEnabled() || props.footerControl ? (
+            {(audienceEnabled() || props.footerControl) && !attached ? (
                 <div
                     className="happy-composer__footer"
                     data-happy-desktop-ui={

@@ -328,9 +328,6 @@
     justify-content: center;
     width: 64px;
     height: 64px;
-    border-radius: var(--happy-radius-shell);
-    background: var(--surface);
-    border: 1px solid var(--divider);
     box-sizing: border-box;
     font-family: var(--happy-font-emoji);
     font-size: 40px;

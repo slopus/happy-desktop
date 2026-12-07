@@ -1,4 +1,5 @@
 import { useCallback, useId } from "react";
+import { escapeLayerRef } from "./escapeLayers";
 import { Menu, type MenuItem } from "./Menu";
 import { WindowOverlay } from "./WindowOverlay";
 
@@ -80,6 +81,9 @@ export function ContextMenu(props: ContextMenuProps) {
                     event.stopPropagation();
                     props.onClose();
                 }}
+                // The backdrop covers the window for exactly as long as the
+                // menu is up, so it carries the menu's Escape.
+                ref={escapeLayerRef("menu", props.onClose)}
                 tabIndex={-1}
                 type="button"
             />
@@ -89,12 +93,6 @@ export function ContextMenu(props: ContextMenuProps) {
                 data-testid={props["data-testid"]}
                 onClick={(event) => event.stopPropagation()}
                 onKeyDown={(event) => {
-                    if (event.key === "Escape") {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        props.onClose();
-                        return;
-                    }
                     if (event.key === "Tab") {
                         props.onClose();
                         return;

@@ -8,5 +8,10 @@
         "types": ["node", "vite/client", "vitest/globals"],
         "noEmit": true
     },
-    "include": ["sources", "tests/playwright", "vitest.playwright.config.ts"]
+    "include": [
+        "sources",
+        "tests/playwright",
+        "perf/clusterLeave*.ts",
+        "vitest.playwright.config.ts"
+    ]
 }

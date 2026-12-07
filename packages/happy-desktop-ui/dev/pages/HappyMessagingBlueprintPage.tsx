@@ -12,10 +12,12 @@ import {
 } from "happy-desktop-state";
 import { AppShell } from "../../src/AppShell";
 import { Button } from "../../src/Button";
+import { ConversationMediaLightbox } from "../../src/ConversationMediaLightbox";
 import { ConversationView } from "../../src/ConversationView";
 import { ConversationDock } from "../../src/ConversationDock";
 import { Sidebar } from "../../src/Sidebar";
 import { TabbedPane } from "../../src/TabbedPane";
+import { WindowOverlayHostContext } from "../../src/WindowOverlay";
 import { HappyMessagingChannelAbout } from "../../src/pages/messaging/HappyMessagingChannelAbout";
 import { HappyMessagingChannelPage } from "../../src/pages/messaging/HappyMessagingChannelPage";
 import { HappyMessagingChannelSettingsDialog } from "../../src/pages/messaging/HappyMessagingChannelSettingsDialog";
@@ -144,6 +146,35 @@ const handlers = {
 };
 
 /** A long afternoon in the channel: runs of every length from all four people. */
+/* Short runs that alternate between the reader and two others across three
+   days, so every gap of the rhythm is on screen: within a run, between runs,
+   and around a day's pill and the unread one. */
+const rhythmMessages = messagesOf(
+    Array.from({ length: 30 }, (_, index): FixtureMessage => {
+        const authors = ["u-ada", "u-ada", "u-jamie", "u-ada", "u-remy", "u-remy", "u-ada"];
+        const texts = [
+            "Morning.",
+            "Is the build from last night up?",
+            "It is, on the preview channel.",
+            "Great, taking a look now.",
+            "The sidebar rows look right to me.",
+            "Badges too.",
+            "Agreed. One thing: the unread pill reads a little heavy next to the date, so I'd keep it as quiet as the day's.",
+        ];
+        return {
+            authorUserId: authors[index % authors.length]!,
+            text: texts[index % texts.length]!,
+        };
+    }),
+).map((message, index) => {
+    /* The last three days as of now, so their pills read as a reader's do. */
+    const createdAt =
+        new Date().setHours(9, 0, 0, 0) +
+        (Math.floor(index / 10) - 2) * 86_400_000 +
+        (index % 10) * 60_000;
+    return { ...message, createdAt };
+});
+
 const manyMessages = messagesOf(
     Array.from({ length: 36 }, (_, index): FixtureMessage => {
         const authors = [
@@ -255,6 +286,9 @@ function ChannelPane(props: { channel: HappyMessagingChannelSnapshot; children: 
     return (
         <TabbedPane
             activeId="channel"
+            barHidden
+            barOverlay
+            className="happy-messaging-pane"
             onSelect={noop}
             size="medium"
             tabSizing="content"
@@ -293,6 +327,7 @@ function Channel(props: { channel: HappyMessagingChannelSnapshot }) {
                 attachmentMediaSource={(digest) => fixturePictures.get(digest)}
                 channel={shown}
                 onDraftChange={setDraft}
+                onImageCopy={async () => undefined}
                 onDraftSubmit={() => {
                     if (!draft.trim()) return;
                     setSent([
@@ -383,11 +418,57 @@ const agentEntries: readonly ConversationEntry[] = [
     },
 }));
 
+/** A long agent conversation, to scroll under the pane's top edge. */
+const manyAgentEntries: readonly ConversationEntry[] = Array.from({ length: 10 }, (_, round) =>
+    agentEntries.map(
+        (entry, index): ConversationEntry =>
+            entry.kind === "message"
+                ? {
+                      ...entry,
+                      message: {
+                          ...entry.message,
+                          id: `comparison-${String(round)}-${String(index)}`,
+                          sequence: String(round * agentEntries.length + index + 1),
+                      },
+                  }
+                : entry,
+    ),
+).flat();
+
+/** The agent's conversation with a picture in it, to open in the viewer. */
+const pictureAgentEntries: readonly ConversationEntry[] = agentEntries.map((entry, index) =>
+    entry.kind === "message" && index === 0
+        ? {
+              ...entry,
+              message: {
+                  ...entry.message,
+                  attachments: [
+                      {
+                          kind: "linked",
+                          id: "agent-picture",
+                          name: "Ridge.png",
+                          source: "agent-picture",
+                          mediaType: "image/png",
+                          bytes: 248_000,
+                          attachmentKind: "image",
+                          width: 1280,
+                          height: 800,
+                          openUrl: fixturePicture("#d8dfd6", "#829c98", "#446f74"),
+                      },
+                  ],
+              },
+          }
+        : entry,
+);
+
 /** An agent's conversation in its pane, for comparison: no header either. */
 function AgentChat(props: { entries: readonly ConversationEntry[] }) {
+    const [open, setOpen] = useState(false);
     return (
         <TabbedPane
             activeId="chat"
+            barHidden
+            barOverlay
             onSelect={noop}
             size="medium"
             tabSizing="content"
@@ -397,6 +478,27 @@ function AgentChat(props: { entries: readonly ConversationEntry[] }) {
                 conversationId={`release-agent-${String(props.entries.length)}`}
                 viewerId="u-ada"
                 entries={props.entries}
+                onImageOpen={() => setOpen(true)}
+                overlay={
+                    open ? (
+                        <ConversationMediaLightbox
+                            media={{
+                                kind: "image",
+                                alt: "Ridge.png",
+                                name: "Ridge.png",
+                                url: fixturePicture("#d8dfd6", "#829c98", "#446f74"),
+                                thumbnail: { width: 1280, height: 800 },
+                                index: 0,
+                                total: 1,
+                            }}
+                            onClose={() => setOpen(false)}
+                            onCopy={() => Promise.resolve()}
+                            onDownload={() => Promise.resolve()}
+                            onNext={noop}
+                            onPrevious={noop}
+                        />
+                    ) : undefined
+                }
                 dock={
                     <ConversationDock
                         composer={{
@@ -524,6 +626,29 @@ const sidebarSections = [
     },
 ];
 
+/**
+ * One pane standing in for a window: it has the overlay lane a shell would
+ * give it, so a viewer covers this pane and its tab strip, as it covers the
+ * window in the app.
+ */
+function PaneWindow(props: { children: ReactNode }) {
+    const [lane, setLane] = useState<HTMLElement | null>(null);
+    return (
+        <div
+            style={{
+                display: "flex",
+                flex: 1,
+                minWidth: 0,
+                minHeight: 0,
+                transform: "translateZ(0)",
+            }}
+        >
+            <WindowOverlayHostContext value={lane}>{props.children}</WindowOverlayHostContext>
+            <div ref={setLane} />
+        </div>
+    );
+}
+
 function DialogWindow(props: { children: ReactNode }) {
     // Fixed overlays belong to this specimen's window, not the workbench.
     return (
@@ -607,6 +732,47 @@ export function HappyMessagingBlueprintPage() {
                 window={windowSize}
             >
                 <Channel channel={{ ...read, messages: manyMessages }} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Scrolled up, a channel and an agent's conversation dissolve under the same veil at the pane's top edge."
+                label="Scrolled under the top edge"
+                number="05b"
+                screen="scrolled-top"
+                window={{ width: 1320, height: 760 }}
+            >
+                <SideBySide
+                    left={<Channel channel={{ ...read, messages: manyMessages }} />}
+                    right={<AgentChat entries={manyAgentEntries} />}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="You, someone, you: 2px inside a run, 8px between runs, 16px around a day's pill and the unread one. The day on screen keeps its pill under the tab strip."
+                label="Rhythm and separators"
+                number="05d"
+                screen="rhythm"
+                window={windowSize}
+            >
+                <Channel channel={{ ...read, messages: rhythmMessages, unreadFromSeq: 27 }} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A picture in a channel and one in an agent's conversation open in the same viewer."
+                label="The picture viewer, channel and agent"
+                number="05c"
+                screen="agent-picture"
+                window={{ width: 1320, height: 760 }}
+            >
+                <SideBySide
+                    left={
+                        <PaneWindow>
+                            <Channel channel={{ ...read, messages: attachmentMessages }} />
+                        </PaneWindow>
+                    }
+                    right={
+                        <PaneWindow>
+                            <AgentChat entries={pictureAgentEntries} />
+                        </PaneWindow>
+                    }
+                />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="Nothing has been said yet."

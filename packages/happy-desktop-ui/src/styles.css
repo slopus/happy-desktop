@@ -57,6 +57,9 @@
 @import "./styles/night-sky-shader.css";
 @import "./styles/tabs.css";
 @import "./styles/tabbed-pane.css";
+@import "./styles/task-layout.css";
+@import "./styles/peek-sheet.css";
+@import "./styles/pane-controls.css";
 @import "./styles/deferred-pane.css";
 @import "./styles/retained-views.css";
 @import "./styles/transfer-zone.css";
@@ -143,6 +146,7 @@
 @import "./styles/tool-call-preview.css";
 @import "./styles/context-meter.css";
 @import "./styles/conversation.css";
+@import "./styles/conversation-chat-card.css";
 @import "./styles/chat-conversation.css";
 @import "./styles/happy-agent-usage.css";
 @import "./styles/happy-agent-devices.css";

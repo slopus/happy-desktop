@@ -1,5 +1,6 @@
 import { useCallback, useId, type CSSProperties, type KeyboardEvent } from "react";
 import { Button } from "./Button";
+import { escapeLayerRef } from "./escapeLayers";
 
 export type ConfirmPopoverTone = "default" | "danger" | "warning";
 
@@ -53,12 +54,6 @@ export function ConfirmPopover(props: ConfirmPopoverProps) {
         [initialFocus],
     );
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-        if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            props.onCancel();
-            return;
-        }
         if (event.key !== "Tab") return;
         const actions = [...event.currentTarget.querySelectorAll<HTMLElement>("button")];
         const first = actions[0];
@@ -105,6 +100,8 @@ export function ConfirmPopover(props: ConfirmPopoverProps) {
             <div
                 className="happy-confirm-popover__actions"
                 data-happy-desktop-ui="confirm-popover-actions"
+                // Focus stays on the two actions, so they carry the card's Escape.
+                ref={escapeLayerRef("menu", props.onCancel, "focus")}
             >
                 <Button
                     data-action="cancel"

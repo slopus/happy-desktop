@@ -143,6 +143,9 @@ export function CommandPalette(props: CommandPaletteProps) {
             aria-label={label()}
             aria-modal="true"
             className={["happy-command-palette", local.className].filter(Boolean).join(" ")}
+            // It keeps its own Escape, which also waits out an IME
+            // composition the engine has not flagged yet.
+            data-escape-own=""
             data-happy-desktop-ui="command-palette"
             ref={cardRef}
             onKeyDown={(event) => {

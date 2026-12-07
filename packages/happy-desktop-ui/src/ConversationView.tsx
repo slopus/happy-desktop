@@ -92,6 +92,7 @@ import {
 } from "./conversationInlinePages";
 import { EmptyState } from "./EmptyState";
 import {
+    DayDivider,
     Message,
     MessageList,
     type MessageListLegacyScrollPosition,
@@ -1306,6 +1307,21 @@ export function ConversationView(props: ConversationViewProps) {
                            bubble stands the same 40px above the composer in a
                            channel as anywhere else. */
                         paddingEnd={props.people ? 40 : 24}
+                        {...(props.people
+                            ? {
+                                  sections: listEntries.flatMap((entry, index) =>
+                                      entry.kind === "notice" && entry.variant === "divider"
+                                          ? [
+                                                {
+                                                    index,
+                                                    key: entry.id,
+                                                    head: <DayDivider label={entry.text} pill />,
+                                                },
+                                            ]
+                                          : [],
+                                  ),
+                              }
+                            : {})}
                         virtualize
                     >
                         {listEntries.map((entry, index) => {
@@ -1354,6 +1370,7 @@ export function ConversationView(props: ConversationViewProps) {
                                             viewerId: props.viewerId,
                                         }),
                                     )}
+                                    {...(props.people ? { separators: "pill" as const } : {})}
                                     entry={entry}
                                     grouped={
                                         entry.kind === "message"

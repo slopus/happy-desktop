@@ -28,6 +28,7 @@ import {
     type HappyAgentSessionSummary,
     type HappyAgentTask,
     type HappyAgentTaskId,
+    happyAgentTaskLayoutProject,
     type HappyAgentTaskPinGroupId,
     type HappyAgentTaskPins,
     happyAgentTaskPinGlyphRead,
@@ -372,6 +373,7 @@ function subtasksProject(tasks: BotGroup["subtasks"]): readonly HappyAgentBotSub
         ...(task.scope === undefined ? {} : { scope: task.scope }),
         conversation: happyAgentConversationSummaryProject(conversationProject(task.session)),
         subtasks: subtasksProject(task.subtasks),
+        ...(task.layout === undefined ? {} : { layout: happyAgentTaskLayoutProject(task.layout) }),
     }));
 }
 
@@ -432,6 +434,7 @@ function taskProject(task: TaskGroup): HappyAgentTask {
         ...(task.membership === undefined
             ? {}
             : { membership: { orderKey: task.membership.orderKey } }),
+        ...(task.layout === undefined ? {} : { layout: happyAgentTaskLayoutProject(task.layout) }),
     };
     taskProjections.set(task, value);
     return value;

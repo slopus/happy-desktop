@@ -480,7 +480,9 @@ function Setting(props: {
         >
             <span>{props.label}</span>
             <span className="happy-composer-model-control__setting-value">{props.value}</span>
-            <Icon name="chevron-right" size={20} />
+            <span className="happy-composer-model-control__setting-chevron">
+                <Icon name="chevron-right" size={16} />
+            </span>
         </button>
     );
 }
@@ -1055,6 +1057,7 @@ function AccountNotice(props: {
     return (
         <div
             className="happy-composer-model-control__notice-anchor"
+            data-escape-own={open ? "" : undefined}
             data-open={open ? "" : undefined}
             onKeyDown={(event) => {
                 if (event.key !== "Escape" || !open) return;
@@ -1754,6 +1757,9 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     return (
         <div
             className={["happy-composer-model-control", props.className].filter(Boolean).join(" ")}
+            // Its Escape steps back one panel at a time, so it keeps the key
+            // while it is open.
+            data-escape-own={open ? "" : undefined}
             data-happy-desktop-ui="composer-model-control"
             data-open={open ? "" : undefined}
             data-testid={props["data-testid"]}
@@ -1820,7 +1826,11 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                         <span className="happy-composer-model-control__effort">· {speedShown}</span>
                     ) : null}
                 </span>
-                {hasModels ? <Icon name="chevron-down" size={20} /> : null}
+                {hasModels ? (
+                    <span className="happy-composer-model-control__trigger-chevron">
+                        <Icon name="chevron-down" size={16} />
+                    </span>
+                ) : null}
             </button>
             {hasModels && open ? (
                 <div
@@ -1850,7 +1860,8 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                             {pick.effort.shortLabel ?? pick.effort.label}
                                         </span>
                                     ) : null}
-                                    {pick.selected ? <Check /> : null}
+                                    {/* Always laid out, so every effort ends on the same edge. */}
+                                    <Check />
                                 </button>
                             ))}
                             <div

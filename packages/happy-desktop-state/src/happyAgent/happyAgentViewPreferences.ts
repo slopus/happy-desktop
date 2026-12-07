@@ -3,6 +3,10 @@ import {
     type HappyAgentChangeTier,
     type HappyAgentChangeTierId,
 } from "./happyAgentChangeTiers.js";
+import {
+    happyAgentTaskLayoutSizeClamp,
+    type HappyAgentTaskLayoutSize,
+} from "./happyAgentTaskLayout.js";
 import type { HappyAgentGroupId } from "./happyAgentTypes.js";
 import type { HappyAgentFileLayout, HappyAgentFileScope } from "./happyAgentWorkspaceStore.js";
 
@@ -23,8 +27,8 @@ import type { HappyAgentFileLayout, HappyAgentFileScope } from "./happyAgentWork
 export interface HappyAgentGroupViewPreferences {
     readonly fileScope?: HappyAgentFileScope;
     readonly fileLayout?: HappyAgentFileLayout;
-    /** Right panel width in CSS pixels, as the reader last left it. */
-    readonly panelWidth?: number;
+    /** How the reader last sized the split beside the right panel. */
+    readonly panelSize?: HappyAgentTaskLayoutSize;
     /**
      * Directories the reader opened in this checkout's listing, by full path,
      * and the ones they closed. Two lists rather than one, because the listing
@@ -67,10 +71,6 @@ export interface HappyAgentViewPreferencesPersistence {
     read(): HappyAgentViewPreferencesDocument | undefined;
     write(document: HappyAgentViewPreferencesDocument): void;
 }
-
-/** Wider than the widest panel and narrower than the narrowest; anything else is not a width. */
-const PANEL_WIDTH_MIN = 120;
-const PANEL_WIDTH_MAX = 8000;
 
 /**
  * How many checkouts one window will remember the arrangement of. Far past the
@@ -118,10 +118,27 @@ function pathsBound(paths: readonly string[] | undefined): readonly string[] | u
     return paths.length > FILE_TREE_PATH_MAX ? paths.slice(-FILE_TREE_PATH_MAX) : paths;
 }
 
-function panelWidthParse(value: unknown): number | undefined {
+function panelSizeParse(value: unknown): HappyAgentTaskLayoutSize | undefined {
+    if (typeof value !== "object" || value === null) return undefined;
+    const raw = value as Record<string, unknown>;
+    const finite = (part: unknown): part is number =>
+        typeof part === "number" && Number.isFinite(part);
+    if (raw.kind === "ratio" && finite(raw.main) && finite(raw.side))
+        return happyAgentTaskLayoutSizeClamp({ kind: "ratio", main: raw.main, side: raw.side });
+    if (raw.kind === "fixed" && finite(raw.side))
+        return happyAgentTaskLayoutSizeClamp({ kind: "fixed", side: raw.side });
+    return undefined;
+}
+
+/**
+ * The panel width a record written before the split kept a task layout size
+ * held, in CSS pixels: the side held at that width, within the layout's
+ * bounds. The next write leaves `panelWidth` out, so it is read only until
+ * then.
+ */
+function legacyPanelWidthParse(value: unknown): HappyAgentTaskLayoutSize | undefined {
     if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
-    const width = Math.round(value);
-    return width >= PANEL_WIDTH_MIN && width <= PANEL_WIDTH_MAX ? width : undefined;
+    return happyAgentTaskLayoutSizeClamp({ kind: "fixed", side: value });
 }
 
 /**
@@ -138,13 +155,13 @@ function groupParse(value: unknown): HappyAgentGroupViewPreferences | undefined 
     const raw = value as Record<string, unknown>;
     const fileScope = scopeParse(raw.fileScope);
     const fileLayout = layoutParse(raw.fileLayout);
-    const panelWidth = panelWidthParse(raw.panelWidth);
+    const panelSize = panelSizeParse(raw.panelSize) ?? legacyPanelWidthParse(raw.panelWidth);
     const fileTreeOpened = pathsParse(raw.fileTreeOpened);
     const fileTreeClosed = pathsParse(raw.fileTreeClosed);
     const group: HappyAgentGroupViewPreferences = {
         ...(fileScope === undefined ? {} : { fileScope }),
         ...(fileLayout === undefined ? {} : { fileLayout }),
-        ...(panelWidth === undefined ? {} : { panelWidth }),
+        ...(panelSize === undefined ? {} : { panelSize }),
         ...(fileTreeOpened === undefined ? {} : { fileTreeOpened }),
         ...(fileTreeClosed === undefined ? {} : { fileTreeClosed }),
     };
@@ -156,7 +173,7 @@ function groupSaysSomething(group: HappyAgentGroupViewPreferences): boolean {
     return (
         group.fileScope !== undefined ||
         group.fileLayout !== undefined ||
-        group.panelWidth !== undefined ||
+        group.panelSize !== undefined ||
         group.fileTreeOpened !== undefined ||
         group.fileTreeClosed !== undefined
     );
@@ -265,7 +282,7 @@ export function happyAgentViewPreferencesUpdate(
     const next: HappyAgentGroupViewPreferences = {
         ...(merged.fileScope === undefined ? {} : { fileScope: merged.fileScope }),
         ...(merged.fileLayout === undefined ? {} : { fileLayout: merged.fileLayout }),
-        ...(merged.panelWidth === undefined ? {} : { panelWidth: merged.panelWidth }),
+        ...(merged.panelSize === undefined ? {} : { panelSize: merged.panelSize }),
         ...(opened === undefined ? {} : { fileTreeOpened: opened }),
         ...(closed === undefined ? {} : { fileTreeClosed: closed }),
     };

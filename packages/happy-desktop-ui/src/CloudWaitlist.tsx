@@ -1,6 +1,7 @@
 import kirillFounder from "./assets/people/kirill-founder.jpg?inline";
 import { Button } from "./Button";
 import { CloudHandleField, type CloudHandleTone } from "./CloudHandleField";
+import { CopyButton } from "./CopyButton";
 import { LottieScene } from "./LottieScene";
 import { SetupPage, type SetupPageCornerAction } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
@@ -43,14 +44,13 @@ export interface CloudWaitlistProps {
     readonly "data-testid"?: string;
     onHandleChange?(handle: string): void;
     onReserve?(): void;
-    /** Opens Kirill's X, the Discord and an email to Kirill. */
+    /** Opens Kirill's X and the Discord. */
     onExternalOpen?(url: string): void;
 }
 
 const FOUNDER_X = "https://x.com/bra1n_dump";
 const DISCORD = "https://discord.gg/fX9WBAhyfD";
-// TODO: confirm the address with Kirill.
-const FOUNDER_EMAIL = "mailto:kirill@happy.engineering";
+const FOUNDER_EMAIL = "kirill@happy.engineering";
 
 function availabilityLine(
     props: Pick<CloudWaitlistProps, "availability" | "handle" | "state" | "error">,
@@ -177,15 +177,20 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                             Don’t want to wait your turn? Just message me :D
                         </p>
                         <div className="happy-cloud-waitlist__message-actions">
-                            <Button
+                            <CopyButton
+                                caption="Email me"
                                 className="happy-cloud-waitlist__email"
-                                onClick={() => props.onExternalOpen?.(FOUNDER_EMAIL)}
-                                size="large"
-                                variant="secondary"
-                            >
-                                <Ionicon name="mail-outline" size={18} />
-                                Email me
-                            </Button>
+                                copiedCaption="Email copied"
+                                copiedDurationMs={3_000}
+                                glyph={(copied) => (
+                                    <Ionicon
+                                        name={copied ? "checkmark" : "mail-outline"}
+                                        size={18}
+                                    />
+                                )}
+                                label="Copy Kirill’s email address"
+                                text={FOUNDER_EMAIL}
+                            />
                             <Button
                                 aria-label="Kirill on X"
                                 className="happy-cloud-waitlist__social"

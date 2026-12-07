@@ -303,7 +303,19 @@ export function conversationInlinePage(
                 ...(expandable
                     ? { onCollapsedChange: (next: boolean) => local.collapsedSet(rowKey, next) }
                     : {}),
-                ...(openSide ? { onOpenSide: openSide } : {}),
+                ...(openSide
+                    ? {
+                          onOpenSide: openSide,
+                          peekLink: {
+                              kind: "reference",
+                              reference: {
+                                  kind: "artifact",
+                                  id: artifactId,
+                                  ...(recorded === undefined ? {} : { version: recorded }),
+                              },
+                          } as const,
+                      }
+                    : {}),
                 ...(app ? { openLabel: "Open" } : {}),
                 onHeightChange: (next) => local.heightSet(rowKey, next),
                 "data-testid": "conversation-inline-artifact",

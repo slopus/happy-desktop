@@ -97,6 +97,7 @@ export function HappyAgentControlMenu(props: HappyAgentControlMenuProps) {
     return (
         <div
             className={["happy-agent-control", props.className].filter(Boolean).join(" ")}
+            data-escape-own={expanded ? "" : undefined}
             data-happy-desktop-ui="happy-agent-control"
             data-open={expanded ? "" : undefined}
             data-split={split ? "" : undefined}

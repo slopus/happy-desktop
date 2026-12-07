@@ -1,0 +1,761 @@
+import { partitionComponentProps } from "./componentProps";
+import {
+    Activity,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type CSSProperties,
+    type ReactNode,
+} from "react";
+import { Button } from "./Button";
+import type { IconName } from "./Icon";
+import type { KeyboardShortcut } from "./keyboardShortcut";
+import { Tooltip } from "./Tooltip";
+import { TransferZone } from "./TransferZone";
+
+/**
+ * How a split shares its room.
+ *
+ * A ratio follows the window, each pane keeping its share: `main` parts to
+ * `side` parts, as whole numbers. A fixed split holds the side pane at a pixel
+ * width and gives main whatever is left, so it is main that answers to the
+ * window being resized.
+ */
+export type TaskLayoutSplitSize =
+    | { readonly kind: "ratio"; readonly main: number; readonly side: number }
+    | { readonly kind: "fixed"; readonly side: number };
+
+export type TaskLayoutPaneName = "main" | "side";
+
+/** Where the keyboard acts: a pane, or the peek laid over main. */
+export type TaskLayoutFocus = TaskLayoutPaneName | "peek";
+
+/** One place a carried tab, artifact, or chat can be dropped. */
+export interface TaskLayoutDropTarget {
+    /** The `TransferZone` id a drag names to drop here. */
+    readonly id: string;
+    /** What dropping here does: "Open to the side". */
+    readonly label: string;
+    readonly icon?: IconName;
+}
+
+export type TaskLayoutProps = {
+    className?: string;
+    "data-testid"?: string;
+    style?: CSSProperties;
+    /** The main pane. Alone, it is the whole layout. */
+    main: ReactNode;
+    /** The side pane; giving one makes the layout a split. */
+    side?: ReactNode;
+    /**
+     * How the split shares its room, kept by the owner, which hears every
+     * change through `onSizeChange`; `null` is the size nobody has set, main
+     * taking two parts of three. Absent, the layout keeps the size itself,
+     * starting at `defaultSize`.
+     */
+    size?: TaskLayoutSplitSize | null;
+    /** The size a layout that keeps its own starts at. */
+    defaultSize?: TaskLayoutSplitSize;
+    /** Reports the size the divider was let go at. */
+    onSizeChange?: (size: TaskLayoutSplitSize) => void;
+    /**
+     * Folds the side pane away. It stays mounted, so what it shows is there
+     * when it opens again, and main takes the whole width meanwhile.
+     */
+    sideCollapsed?: boolean;
+    /**
+     * Supplying it gives the side pane its show and hide control, at main's
+     * trailing top corner, outside the side pane, whether that pane is open,
+     * folded away, or absent. Pressed without a side pane, it asks for one,
+     * and the owner says what it holds.
+     */
+    onSideCollapsedChange?: (collapsed: boolean) => void;
+    /**
+     * Supplying it gives main's top corner an add control, just before the
+     * side pane's show and hide control: what is added goes to the side.
+     */
+    onAdd?: () => void;
+    /** Announced on the side pane's show and hide control. */
+    sideToggleShortcut?: KeyboardShortcut;
+    /**
+     * A chat floated over the bottom of the main pane, usually a
+     * `ConversationChatCard`. It is laid over the pane, which keeps its whole box.
+     */
+    floating?: ReactNode;
+    /**
+     * A peek laid over the main pane, usually a `PeekSheet`. Main keeps its
+     * whole box and everything in it, out of reach until the peek goes; the
+     * side pane stays as it is and usable. Focus inside it is the `peek`
+     * focus.
+     */
+    peek?: ReactNode;
+    /**
+     * The narrowest main may be beside an open side pane: no drag, snap, or
+     * held side width puts it under this, and a held side gives way to it as
+     * the window narrows. A layout too narrow for it beside the side pane's
+     * minimum lays the side pane over main, which keeps its own layout
+     * underneath and cannot be reached until the side pane is folded away.
+     */
+    mainReadableWidth?: number;
+    /**
+     * Which pane has focus, kept by the owner, which hears every press and
+     * focus move into a pane through `onFocusChange`. A pane that is not on
+     * screen falls back to main. When it changes to a pane the browser's
+     * focus is not in — Back, Forward, a fold — focus is put back where it
+     * last was in that pane, the message box included. Absent, the layout
+     * keeps it itself.
+     */
+    focus?: TaskLayoutFocus;
+    /** Reports the pane the reader pressed in or moved focus into. */
+    onFocusChange?: (pane: TaskLayoutFocus) => void;
+    /**
+     * Where a carried item may be dropped. `main` and `side` are the panes
+     * themselves, each a whole region. `split` and `floating` are drawn over
+     * the main pane, over the box each would take: the trailing edge a side
+     * pane opens along, and the bottom lane a floated chat stands in. Absent,
+     * none is drawn.
+     */
+    dropTargets?: {
+        readonly main?: TaskLayoutDropTarget;
+        readonly side?: TaskLayoutDropTarget;
+        readonly split?: TaskLayoutDropTarget;
+        readonly floating?: TaskLayoutDropTarget;
+    };
+};
+
+/** The sizes a divider settles on by itself, as main to side, leading edge first. */
+const SNAPS: readonly { readonly main: number; readonly side: number }[] = [
+    { main: 1, side: 2 },
+    { main: 1, side: 1 },
+    { main: 2, side: 1 },
+];
+/** What a split is before anyone has sized it. */
+const TASK_LAYOUT_DEFAULT_SIZE: TaskLayoutSplitSize = { kind: "ratio", main: 2, side: 1 };
+const PANE_MIN_WIDTH = 280;
+/** How near a snap point the divider is taken to it, in CSS pixels. */
+const SNAP_DISTANCE = 12;
+const KEYBOARD_STEP = 16;
+/** The divider's own share of the row. */
+const DIVIDER_WIDTH = 1;
+
+/** Main's width at a ratio, in a layout `total` wide, on the pixel grid. */
+function ratioMainWidth(main: number, side: number, total: number): number {
+    return Math.round(((total - DIVIDER_WIDTH) * main) / (main + side));
+}
+
+/**
+ * The narrowest each pane may be in a layout `total` wide: the side its
+ * minimum, and main its own floor where the room allows it beside that.
+ */
+function paneFloors(
+    total: number,
+    paneMinWidth: number,
+    mainMinWidth: number,
+): { readonly main: number; readonly side: number } {
+    const room = total - DIVIDER_WIDTH;
+    const side = Math.min(paneMinWidth, room / 2);
+    return { main: Math.max(side, Math.min(mainMinWidth, room - side)), side };
+}
+
+/**
+ * The main pane's width under `size`, in a layout `total` wide, as drawn:
+ * a size that would leave either pane under its floor stands at the floor.
+ */
+function mainWidthOf(
+    size: TaskLayoutSplitSize,
+    total: number,
+    paneMinWidth: number,
+    mainMinWidth: number,
+): number {
+    const floors = paneFloors(total, paneMinWidth, mainMinWidth);
+    const room = total - DIVIDER_WIDTH;
+    const main =
+        size.kind === "fixed" ? room - size.side : ratioMainWidth(size.main, size.side, total);
+    return Math.min(room - floors.side, Math.max(floors.main, main));
+}
+
+/**
+ * The size a divider standing `mainWidth` from the layout's leading edge
+ * means. Within reach of a snap point both panes can afford, it is that
+ * ratio; anywhere else it is the side pane held at the width it then has, so
+ * the pane the reader sized keeps its size and main follows the window.
+ */
+export function taskLayoutSizeAt(
+    mainWidth: number,
+    total: number,
+    paneMinWidth: number = PANE_MIN_WIDTH,
+    mainMinWidth: number = paneMinWidth,
+): TaskLayoutSplitSize {
+    const room = total - DIVIDER_WIDTH;
+    const floors = paneFloors(total, paneMinWidth, mainMinWidth);
+    const main = Math.min(room - floors.side, Math.max(floors.main, mainWidth));
+    for (const snap of SNAPS) {
+        const at = ratioMainWidth(snap.main, snap.side, total);
+        if (at < floors.main || room - at < floors.side) continue;
+        if (Math.abs(at - main) <= SNAP_DISTANCE) return { kind: "ratio", ...snap };
+    }
+    return { kind: "fixed", side: Math.round(room - main) };
+}
+
+/**
+ * A pane's share of the row. At a ratio main takes its share of the room
+ * beside the 1px divider, rounded to a whole pixel, and the side takes what
+ * is left: the divider then always stands on the pixel grid, where two panes
+ * sized by `flex-grow` alone would meet between pixels at most window widths.
+ * A fixed side keeps its width until main is down to its floor, and then
+ * gives way as the window narrows, down to its own; a ratio that would put
+ * main under its floor holds main there. Either way it is the browser that
+ * resolves it, so the divider follows the window's edge continuously.
+ */
+function paneStyle(
+    size: TaskLayoutSplitSize,
+    pane: "main" | "side",
+    min: number,
+    mainMin: number,
+): CSSProperties {
+    if (size.kind === "ratio")
+        return pane === "main"
+            ? {
+                  flex: `0 1 round(calc((100% - ${String(DIVIDER_WIDTH)}px) * ${String(size.main)} / ${String(size.main + size.side)}), 1px)`,
+                  minWidth: mainMin,
+              }
+            : { flex: "1 1 0px", minWidth: min };
+    return pane === "side"
+        ? { flex: `0 1 ${String(size.side)}px`, minWidth: min }
+        : { flex: "1 1 0px", minWidth: mainMin };
+}
+
+/** What the readout on a dragged divider says: the ratio, or the side's held width. */
+function sizeText(size: TaskLayoutSplitSize): string {
+    return size.kind === "ratio"
+        ? `${String(size.main)}:${String(size.side)}`
+        : `${String(size.side)} px`;
+}
+
+/**
+ * C-377 TaskLayout — a task's panes: one main pane, optionally a side pane
+ * across a divider, optionally a chat floated over the bottom of main.
+ *
+ * It draws no header and no chrome of its own. A pane's tabs and controls are
+ * the pane's, passed in whole; the layout only decides where each pane stands
+ * and how wide it is.
+ *
+ * The divider follows the pointer and is taken to the nearest of three snap
+ * points when it comes within 12px of one: main to side at 1:2, 1:1, and 2:1.
+ * Let go there, the split is that ratio and follows the window. Let go
+ * anywhere else, the side pane is held at the width it was given and main
+ * takes the rest, so resizing the window resizes main. While the divider is
+ * held the snap points are marked along the top edge and the divider says
+ * what it would settle on. Neither pane goes below 280px, and a snap
+ * point one of them could not afford is not offered.
+ *
+ * The side pane can be folded away. Its show and hide control belongs to the
+ * side pane: it stands at the leading end of that pane's top band while the
+ * pane is open, and at the layout's trailing top corner while it is folded.
+ *
+ * A floated chat and the drop targets are painted over the panes, never laid
+ * out beside them: floating a chat, arming a drop, and showing the snap
+ * guides move nothing under them.
+ */
+export function TaskLayout(props: TaskLayoutProps) {
+    const [local, rest] = partitionComponentProps(props, [
+        "className",
+        "defaultSize",
+        "dropTargets",
+        "floating",
+        "peek",
+        "main",
+        "mainReadableWidth",
+        "onAdd",
+        "focus",
+        "onFocusChange",
+        "onSideCollapsedChange",
+        "onSizeChange",
+        "side",
+        "sideCollapsed",
+        "sideToggleShortcut",
+        "size",
+        "style",
+    ]);
+    const root = useRef<HTMLDivElement>(null);
+    // One drag in flight: what the divider would settle on, and the room it is
+    // being dragged in, read at pointer-down so the snap points hold still.
+    const drag = useRef<{ total: number; left: number; size: TaskLayoutSplitSize } | null>(null);
+    const [dragSize, setDragSize] = useState<TaskLayoutSplitSize>();
+    const [dragTotal, setDragTotal] = useState<number>();
+    const min = PANE_MIN_WIDTH;
+    // Main's floor beside the side pane, which the takeover below starts
+    // under: the two agree, so main is never narrower than it beside one.
+    const mainMin = Math.max(min, local.mainReadableWidth ?? min);
+    const split = local.side !== undefined && local.side !== null;
+    const collapsed = split && local.sideCollapsed === true;
+    const [width, setWidth] = useState(0);
+    // The layout's own width, so the side pane can tell when main beside it
+    // would be too narrow to read. React Compiler keeps this callback's
+    // identity, so the observer lives as long as the node.
+    const widthRef = (node: HTMLDivElement | null) => {
+        root.current = node;
+        if (node === null) return;
+        setWidth(Math.round(node.getBoundingClientRect().width));
+        const observer = new ResizeObserver(([entry]) => {
+            if (entry) setWidth(Math.round(entry.contentRect.width));
+        });
+        observer.observe(node);
+        return () => observer.disconnect();
+    };
+    const takeover =
+        split &&
+        !collapsed &&
+        local.mainReadableWidth !== undefined &&
+        width > 0 &&
+        width < min + DIVIDER_WIDTH + local.mainReadableWidth;
+    // Kept here only where the owner keeps no focus of its own.
+    const [focusLocal, setFocusLocal] = useState<TaskLayoutFocus>("main");
+    const focusedPane = local.focus ?? focusLocal;
+    // The pane focus was last moved to, to tell a move made here from one
+    // the owner made, such as Back.
+    const focusShownBefore = useRef<TaskLayoutFocus>("main");
+    // The element focus last stood on in each pane, to hand it back.
+    const paneFocused = useRef<Partial<Record<TaskLayoutFocus, HTMLElement>>>({});
+    const paneOf = (target: EventTarget | null): TaskLayoutFocus | undefined => {
+        if (!(target instanceof Element)) return undefined;
+        // Moving the boundary changes geometry, not which pane the keys act on.
+        if (target.closest('[data-happy-desktop-ui="task-layout-divider"]')) return undefined;
+        const pane = target.closest<HTMLElement>("[data-task-layout-pane]");
+        if (pane?.closest('[data-happy-desktop-ui="task-layout"]') !== root.current)
+            return undefined;
+        const name = pane?.dataset.taskLayoutPane;
+        return name === "side" ? "side" : name === "peek" ? "peek" : "main";
+    };
+    const paneFocusRead = (target: EventTarget | null): void => {
+        const name = paneOf(target);
+        if (name === undefined || name === focusedPane) return;
+        // The reader put focus there themselves: nothing is handed back.
+        focusShownBefore.current = name;
+        setFocusLocal(name);
+        local.onFocusChange?.(name);
+    };
+    const shownFocus: TaskLayoutFocus =
+        focusedPane === "side" ? (split && !collapsed ? "side" : "main") : focusedPane;
+    const paneNodeOf = (name: TaskLayoutFocus): HTMLElement | null | undefined =>
+        root.current?.querySelector<HTMLElement>(
+            `:scope > [data-task-layout-pane="${name}"], :scope > [data-task-layout-pane="main"] > [data-task-layout-pane="${name}"]`,
+        );
+    // eslint-disable-next-line happy-react/no-layout-effect -- focus moved by the owner (Back, Forward, a fold) has to move the browser's real focus into that pane, after the commit that shows it; nothing is kept beyond the call
+    useLayoutEffect(() => {
+        if (focusShownBefore.current === shownFocus) return;
+        focusShownBefore.current = shownFocus;
+        const pane = paneNodeOf(shownFocus);
+        if (!pane || pane.contains(document.activeElement)) return;
+        const last = paneFocused.current[shownFocus];
+        if (last?.isConnected && pane.contains(last) && !last.closest("[inert]")) {
+            last.focus({ preventScroll: true });
+            return;
+        }
+        // A peek names where its keys are read: inside it, under its own
+        // handlers, not on the layer that holds it.
+        (pane.querySelector<HTMLElement>("[data-task-layout-focus]") ?? pane).focus({
+            preventScroll: true,
+        });
+    }, [shownFocus]);
+    // Where focus was before a side pane took main over, to hand back after.
+    const lastFocus = useRef<HTMLElement | null>(null);
+    const takeoverFocus = useRef<{ element: HTMLElement | null } | undefined>(undefined);
+    const sideNode = useRef<HTMLDivElement>(null);
+    // eslint-disable-next-line happy-react/no-layout-effect -- a takeover changes real browser focus after inert commits; the prior focused node is recorded by focus events before that commit so the mounted draft and selection can be restored
+    useLayoutEffect(() => {
+        const side = sideNode.current;
+        if (takeover) {
+            takeoverFocus.current ??= { element: lastFocus.current };
+            if (side && !side.contains(document.activeElement)) {
+                const control = Array.from(
+                    side.querySelectorAll<HTMLElement>(
+                        'button:not([disabled]), input:not([disabled], [type="hidden"]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+                    ),
+                ).find((element) => element.checkVisibility() && !element.closest("[inert]"));
+                (control ?? side).focus({ preventScroll: true });
+            }
+            return;
+        }
+        const restore = takeoverFocus.current?.element;
+        takeoverFocus.current = undefined;
+        if (restore?.isConnected && !restore.closest("[inert]"))
+            restore.focus({ preventScroll: true });
+    }, [takeover]);
+    // Where the owner does not keep the size, the layout does.
+    const [sizeLocal, setSizeLocal] = useState(local.defaultSize ?? TASK_LAYOUT_DEFAULT_SIZE);
+    const sizeOwned = local.size === undefined;
+    const settled = sizeOwned ? sizeLocal : (local.size ?? TASK_LAYOUT_DEFAULT_SIZE);
+    const sizeSet = (next: TaskLayoutSplitSize) => {
+        if (sizeOwned) setSizeLocal(next);
+        local.onSizeChange?.(next);
+    };
+    const dragging = dragSize !== undefined;
+    // Only a split already open glides to a new size. Opening, unfolding, and
+    // a split arriving go straight to their widths in the commit that shows
+    // the side pane, as folding does: main gliding from the whole row would
+    // first be crushed to its minimum beside a side pane taking the rest.
+    // Kept from the previous render, so the commit that changes the split's
+    // presence carries no transition and a later size change does.
+    //
+    // A glide keeps drawing the size it leaves for one frame, and takes the
+    // new one in the next: a transition starts when its style changes, so
+    // work that holds the first frame back, such as a first file's viewer
+    // loading, would otherwise spend the whole glide before anything is
+    // painted and the panes would jump.
+    const sideOpen = split && !collapsed && !takeover;
+    const sizeKey = sideOpen ? sizeText(settled) : null;
+    const [glide, setGlide] = useState({
+        key: sizeKey,
+        on: false,
+        drawn: settled,
+        target: settled,
+    });
+    if (glide.key !== sizeKey) {
+        const gliding = glide.key !== null && sizeKey !== null;
+        setGlide({
+            key: sizeKey,
+            on: gliding,
+            drawn: gliding ? glide.drawn : settled,
+            target: settled,
+        });
+    }
+    const glidePending = glide.drawn !== glide.target;
+    // eslint-disable-next-line happy-react/no-layout-effect -- the size a glide goes to must be drawn in the frame after the one that still shows the size it leaves; only an animation frame says when that is, and it is cancelled with the glide
+    useLayoutEffect(() => {
+        if (!glidePending) return;
+        const frame = requestAnimationFrame(() =>
+            setGlide((current) => ({ ...current, drawn: current.target })),
+        );
+        return () => cancelAnimationFrame(frame);
+    }, [glidePending, glide.key]);
+    const size = dragSize ?? (sideOpen ? glide.drawn : settled);
+    const dragEnd = () => {
+        const current = drag.current;
+        if (!current) return;
+        drag.current = null;
+        setDragSize(undefined);
+        setDragTotal(undefined);
+        // The panes already stand at the size let go of: nothing glides back
+        // to where the drag began first.
+        setGlide((before) => ({ ...before, drawn: current.size }));
+        sizeSet(current.size);
+    };
+    const keyboardResize = (delta: number | "start" | "end") => {
+        const bounds = root.current?.getBoundingClientRect();
+        if (!bounds) return;
+        const from = mainWidthOf(settled, bounds.width, min, mainMin);
+        const to = delta === "start" ? 0 : delta === "end" ? bounds.width : from + delta;
+        sizeSet(taskLayoutSizeAt(to, bounds.width, min, mainMin));
+    };
+    const snapAffordable = (snap: (typeof SNAPS)[number]) => {
+        if (dragTotal === undefined) return true;
+        const at = ratioMainWidth(snap.main, snap.side, dragTotal);
+        const floors = paneFloors(dragTotal, min, mainMin);
+        return at >= floors.main && dragTotal - DIVIDER_WIDTH - at >= floors.side;
+    };
+    // A pane's content always stands in one box, the drop zone itself when
+    // the pane is one, so what lies in it is found at one depth either way.
+    // Main's box is the workspace a window's find searches and its chrome
+    // finds the strip in; a side pane beside it is not.
+    const content = (
+        target: TaskLayoutDropTarget | undefined,
+        part: string,
+        children: ReactNode,
+    ): ReactNode => {
+        const workspace = part === "task-layout-main-content" ? "workspace" : undefined;
+        // Under a peek, main is there to be seen and not reached.
+        const covered = workspace !== undefined && local.peek ? true : undefined;
+        return target ? (
+            <TransferZone
+                className="happy-task-layout__pane-content"
+                data-app-shell-pane={workspace}
+                data-happy-desktop-ui={part}
+                inert={covered}
+                icon={target.icon ?? "panel-expand"}
+                id={target.id}
+                label={target.label}
+            >
+                {children}
+            </TransferZone>
+        ) : (
+            <div
+                className="happy-task-layout__pane-content"
+                data-app-shell-pane={workspace}
+                data-happy-desktop-ui={part}
+                inert={covered}
+            >
+                {children}
+            </div>
+        );
+    };
+    const shut = collapsed || !split;
+    const toggleLabel = shut ? "Show side pane" : "Hide side pane";
+    const addLabel = "Add to the side";
+    // Main's trailing top corner, outside the side pane: one node in one
+    // place in the tree whether the side pane is open, folded, or absent, so
+    // pressing the toggle keeps focus on it. It is laid over the layout, not
+    // in main, so a side pane taking main over leaves it in reach; beside an
+    // open side pane it stands that pane's width and the divider in from the
+    // layout's trailing edge.
+    const sideRoom =
+        sideOpen && width > 0
+            ? Math.max(0, width - mainWidthOf(size, width, min, mainMin))
+            : undefined;
+    const controls =
+        local.onSideCollapsedChange || local.onAdd ? (
+            <div
+                className="happy-task-layout__toggle"
+                data-happy-desktop-ui="task-layout-side-toggle"
+                data-shut={shut ? "" : undefined}
+                // It stands in main's corner, which a peek covers: under the
+                // peek's dim, out of reach until it closes.
+                inert={local.peek ? true : undefined}
+                style={sideRoom === undefined ? undefined : { right: sideRoom }}
+            >
+                {local.onAdd ? (
+                    <Tooltip align="end" label={addLabel} placement="bottom">
+                        <Button
+                            aria-label={addLabel}
+                            data-happy-desktop-ui="task-layout-add"
+                            icon="plus"
+                            iconOnly
+                            onClick={local.onAdd}
+                            size="small"
+                            variant="ghost"
+                        />
+                    </Tooltip>
+                ) : null}
+                {local.onSideCollapsedChange ? (
+                    <Tooltip
+                        align="end"
+                        label={toggleLabel}
+                        placement="bottom"
+                        shortcut={local.sideToggleShortcut}
+                    >
+                        <Button
+                            aria-keyshortcuts={local.sideToggleShortcut?.aria}
+                            aria-label={toggleLabel}
+                            aria-pressed={!shut}
+                            data-happy-desktop-ui="task-layout-toggle"
+                            icon={shut ? "panel-expand" : "panel-collapse"}
+                            iconOnly
+                            onClick={() => local.onSideCollapsedChange?.(!shut)}
+                            size="small"
+                            variant="ghost"
+                        />
+                    </Tooltip>
+                ) : null}
+            </div>
+        ) : null;
+    return (
+        <div
+            {...rest}
+            className={["happy-task-layout", local.className].filter(Boolean).join(" ")}
+            data-dragging={dragging ? "" : undefined}
+            data-focused-pane={shownFocus}
+            data-glide={glide.on && !dragging ? "" : undefined}
+            data-happy-desktop-ui="task-layout"
+            data-kind={split ? "split" : local.floating ? "overlay" : "single"}
+            data-peek={local.peek ? "" : undefined}
+            data-side-collapsed={collapsed || !split ? "" : undefined}
+            data-side-toggle={local.onSideCollapsedChange ? "" : undefined}
+            data-add={local.onAdd ? "" : undefined}
+            data-takeover={takeover ? "" : undefined}
+            onFocusCapture={(event) => {
+                if (!takeover && event.target instanceof HTMLElement)
+                    lastFocus.current = event.target;
+                const name = paneOf(event.target);
+                if (name !== undefined && event.target instanceof HTMLElement)
+                    paneFocused.current[name] = event.target;
+                paneFocusRead(event.target);
+            }}
+            onPointerDownCapture={(event) => paneFocusRead(event.target)}
+            ref={widthRef}
+            style={local.style}
+        >
+            <div
+                className="happy-task-layout__pane"
+                data-floating={local.floating ? "" : undefined}
+                data-happy-desktop-ui="task-layout-main"
+                data-pane="main"
+                data-task-layout-pane="main"
+                inert={takeover}
+                tabIndex={-1}
+                style={
+                    split && !collapsed && !takeover
+                        ? paneStyle(size, "main", min, mainMin)
+                        : undefined
+                }
+            >
+                {content(local.dropTargets?.main, "task-layout-main-content", local.main)}
+                {local.dropTargets?.split ? (
+                    <div
+                        className="happy-task-layout__drop"
+                        data-happy-desktop-ui="task-layout-drop-split"
+                        data-target="split"
+                    >
+                        <TransferZone
+                            icon={local.dropTargets.split.icon ?? "panel-expand"}
+                            id={local.dropTargets.split.id}
+                            label={local.dropTargets.split.label}
+                            placement="overlay"
+                        />
+                    </div>
+                ) : null}
+                {local.dropTargets?.floating ? (
+                    <div
+                        className="happy-task-layout__drop"
+                        data-happy-desktop-ui="task-layout-drop-floating"
+                        data-split-target={local.dropTargets.split ? "" : undefined}
+                        data-target="floating"
+                    >
+                        <TransferZone
+                            icon={local.dropTargets.floating.icon ?? "chat"}
+                            id={local.dropTargets.floating.id}
+                            label={local.dropTargets.floating.label}
+                            placement="overlay"
+                        />
+                    </div>
+                ) : null}
+                {local.floating ? (
+                    <div
+                        className="happy-task-layout__floating"
+                        data-happy-desktop-ui="task-layout-floating"
+                        inert={local.peek ? true : undefined}
+                    >
+                        {local.floating}
+                    </div>
+                ) : null}
+                {local.peek ? (
+                    <div
+                        className="happy-task-layout__peek"
+                        data-happy-desktop-ui="task-layout-peek"
+                        data-task-layout-pane="peek"
+                        tabIndex={-1}
+                    >
+                        {local.peek}
+                    </div>
+                ) : null}
+            </div>
+            {split && !collapsed && !takeover ? (
+                <div
+                    aria-label="Resize panes"
+                    aria-orientation="vertical"
+                    aria-valuetext={sizeText(size)}
+                    className="happy-task-layout__divider"
+                    data-happy-desktop-ui="task-layout-divider"
+                    data-snapped={dragging && size.kind === "ratio" ? "" : undefined}
+                    onKeyDown={(event) => {
+                        if (event.key === "ArrowLeft") keyboardResize(-KEYBOARD_STEP);
+                        else if (event.key === "ArrowRight") keyboardResize(KEYBOARD_STEP);
+                        else if (event.key === "Home") keyboardResize("start");
+                        else if (event.key === "End") keyboardResize("end");
+                        else return;
+                        event.preventDefault();
+                    }}
+                    onLostPointerCapture={dragEnd}
+                    onPointerCancel={dragEnd}
+                    onPointerDown={(event) => {
+                        const bounds = root.current?.getBoundingClientRect();
+                        if (event.button !== 0 || !bounds) return;
+                        event.preventDefault();
+                        // Holding the pointer keeps the resize cursor wherever
+                        // it goes, and keeps a page under it from taking it.
+                        event.currentTarget.setPointerCapture(event.pointerId);
+                        const at = taskLayoutSizeAt(
+                            event.clientX - bounds.left,
+                            bounds.width,
+                            min,
+                            mainMin,
+                        );
+                        drag.current = { total: bounds.width, left: bounds.left, size: at };
+                        setDragTotal(bounds.width);
+                        setDragSize(at);
+                    }}
+                    onPointerMove={(event) => {
+                        const current = drag.current;
+                        if (!current) return;
+                        const at = taskLayoutSizeAt(
+                            event.clientX - current.left,
+                            current.total,
+                            min,
+                            mainMin,
+                        );
+                        current.size = at;
+                        setDragSize(at);
+                    }}
+                    onPointerUp={dragEnd}
+                    role="separator"
+                    // A window splitter takes keyboard focus (WAI-ARIA), so the
+                    // arrow, Home, and End keys above reach it without a pointer.
+                    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable resize separator
+                    tabIndex={0}
+                >
+                    {/* The lane the divider is held by, wider than its 1px
+                        line and laid over both panes' edges. */}
+                    <span aria-hidden="true" className="happy-task-layout__divider-lane" />
+                    {dragging ? (
+                        <span
+                            className="happy-task-layout__readout"
+                            data-happy-desktop-ui="task-layout-readout"
+                        >
+                            {sizeText(size)}
+                        </span>
+                    ) : null}
+                </div>
+            ) : null}
+            {split ? (
+                <div
+                    className="happy-task-layout__pane"
+                    data-collapsed={collapsed ? "" : undefined}
+                    data-happy-desktop-ui="task-layout-side"
+                    data-pane="side"
+                    data-task-layout-pane="side"
+                    ref={sideNode}
+                    style={
+                        collapsed || takeover ? undefined : paneStyle(size, "side", min, mainMin)
+                    }
+                    tabIndex={-1}
+                >
+                    {/* Kept mounted while folded away, out of the row and out
+                        of reach, so what it shows is there when it opens. */}
+                    <Activity mode={collapsed ? "hidden" : "visible"}>
+                        {content(local.dropTargets?.side, "task-layout-side-content", local.side)}
+                    </Activity>
+                </div>
+            ) : null}
+            {controls}
+            {split && !collapsed && dragging ? (
+                <div
+                    aria-hidden="true"
+                    className="happy-task-layout__guides"
+                    data-happy-desktop-ui="task-layout-guides"
+                >
+                    {SNAPS.filter(snapAffordable).map((snap) => (
+                        <span
+                            className="happy-task-layout__guide"
+                            data-active={
+                                size.kind === "ratio" &&
+                                size.main === snap.main &&
+                                size.side === snap.side
+                                    ? ""
+                                    : undefined
+                            }
+                            data-happy-desktop-ui="task-layout-guide"
+                            key={`${String(snap.main)}:${String(snap.side)}`}
+                            style={{
+                                left: `round(calc((100% - ${String(DIVIDER_WIDTH)}px) * ${String(snap.main)} / ${String(snap.main + snap.side)}), 1px)`,
+                            }}
+                        >
+                            <span className="happy-task-layout__guide-label">
+                                {`${String(snap.main)}:${String(snap.side)}`}
+                            </span>
+                            <span className="happy-task-layout__guide-tick" />
+                        </span>
+                    ))}
+                </div>
+            ) : null}
+        </div>
+    );
+}

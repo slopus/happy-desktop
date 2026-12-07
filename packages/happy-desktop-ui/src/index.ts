@@ -104,13 +104,7 @@ export {
     type ApprovalRequest,
     type ApprovalResolution,
 } from "./ApprovalCard";
-export {
-    AppShell,
-    APP_SHELL_PANEL_DEFAULT_WIDTH,
-    APP_SHELL_SIDEBAR_SHORTCUT,
-    type AppShellFocusedPane,
-    type AppShellProps,
-} from "./AppShell";
+export { AppShell, APP_SHELL_SIDEBAR_SHORTCUT, type AppShellProps } from "./AppShell";
 export {
     Avatar,
     type AvatarProps,
@@ -265,6 +259,8 @@ export {
     type KeyboardShortcut,
 } from "./keyboardShortcut";
 export { WindowShortcuts, type WindowShortcutAction } from "./WindowShortcuts";
+export { PeekSheet } from "./PeekSheet";
+export { PeekLinksContext, type PeekLink, type PeekLinks } from "./peekLinks";
 export type { HtmlPreviewFailure, HtmlPreviewProps, HtmlPreviewRenderer } from "./htmlPreview";
 export {
     INLINE_PAGE_CONTENT_GAP,
@@ -371,14 +367,22 @@ export {
     type LinkOpenPlacement,
     type MessageGenerationStatus,
     type MessageSettingsLinks,
+    renderMessageMarkdown,
 } from "./MessageMarkdown";
 export {
+    messageFileLinkFromHref,
+    messageReferenceFromHref,
     type MessageHandbookPages,
     type MessageHandbookPageView,
     type MessageReferences,
     type MessageReferenceView,
 } from "./messageReferences";
 export { Lightbox, type LightboxProps } from "./Lightbox";
+export {
+    ConversationMediaLightbox,
+    type ConversationMediaLightboxItem,
+    type ConversationMediaLightboxProps,
+} from "./ConversationMediaLightbox";
 export {
     ThemeScope,
     type ScrollbarVisibility,
@@ -599,6 +603,7 @@ export {
 } from "./WorkspaceLifecycleNotice";
 export { Switch, type SwitchProps, type SwitchSize } from "./Switch";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
+export { ConversationChatCard, type ConversationChatCardProps } from "./ConversationChatCard";
 export {
     SegmentedControl,
     type SegmentedControlProps,
@@ -636,6 +641,8 @@ export {
 } from "./LottieScene";
 export { type TabItem, Tabs, type TabsProps, type TabsSize } from "./Tabs";
 export { TabbedPane, type TabbedPaneProps } from "./TabbedPane";
+export { TaskLayout, type TaskLayoutPaneName, type TaskLayoutProps } from "./TaskLayout";
+export { PaneHeader, type PaneHeaderChrome, type PaneHeaderProps } from "./PaneControls";
 export {
     DeferredPane,
     type DeferredPaneCurrent,
@@ -648,6 +655,7 @@ export { TransferZone, type TransferZoneProps } from "./TransferZone";
 export {
     TRANSFER_ZONE_ATTRIBUTE,
     type TabTransferTarget,
+    type TransferDrop,
     type TransferZoneState,
 } from "./tabTransfer";
 export { Toolbar, type ToolbarProps, type ToolbarSearch } from "./Toolbar";
@@ -941,6 +949,7 @@ export {
     type BrowserRefusal,
     type BrowserGuestOwner,
     type BrowserStartPage,
+    type BrowserStartRefusal,
     type BrowserStartTool,
 } from "./BrowserPanel";
 export { WindowCover } from "./WindowOverlay";

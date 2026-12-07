@@ -13,6 +13,7 @@ import { Icon } from "./Icon";
 import { Menu } from "./Menu";
 import { Spinner } from "./Spinner";
 import { Ionicon } from "./vectorIcons/VectorIcon";
+import { escapeLayerRef } from "./escapeLayers";
 
 /** What the viewer is looking at, once the caller has resolved the recording. */
 export type VideoViewerContent =
@@ -1249,14 +1250,11 @@ function VideoViewerRate(props: {
                 // dismissing this means whether it was a key or a click.
                 if (!event.currentTarget.contains(event.relatedTarget)) props.onOpen(false);
             }}
-            onKeyDown={(event) => {
-                if (event.key !== "Escape" || !props.open) return;
-                props.onOpen(false);
-                // Claimed, so a window that closes on Escape stays open for a
-                // press that was only meant to put this list away.
-                event.preventDefault();
-                event.stopPropagation();
-            }}
+            // Escape here only puts the list away; the window, and a peek
+            // the video is in, stay open.
+            ref={
+                props.open ? escapeLayerRef("menu", () => props.onOpen(false), "focus") : undefined
+            }
         >
             <Button
                 aria-expanded={props.open}

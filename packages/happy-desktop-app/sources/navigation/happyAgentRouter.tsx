@@ -492,6 +492,21 @@ const chatFileRoute = createRoute({
                 replace: true,
                 to: "/chats/$happyAgentId/$groupId/$chatId",
             });
+        // A cloud task shows a file one way: as a shared tab beside its chat.
+        // The address then goes back to the chat rather than naming the file.
+        if (
+            workspace?.taskFileOpen(
+                params.chatId as HappyAgentSessionId,
+                groupId,
+                params.filePath,
+                fileKind,
+            )
+        )
+            throw redirect({
+                params: { chatId: params.chatId, groupId, happyAgentId: params.happyAgentId },
+                replace: true,
+                to: "/chats/$happyAgentId/$groupId/$chatId",
+            });
         workspace?.conversationOpen(params.chatId as HappyAgentSessionId, groupId);
         workspace?.filePreview(groupId, params.filePath, fileKind);
     },
@@ -924,12 +939,14 @@ function HappyAgentWorkspaceLayout() {
     if (!context.happyAgents) return null;
     const view = (
         <AppHappyAgentView
+            onHappyLinkOpen={(url) => happyAgentRouterHappyLinkOpen(router, url)}
             navigationHistory={{
                 canGoBack: steps.startsWith("1"),
                 canGoForward: steps.endsWith("1"),
                 onBack: () => router.history.back(),
                 onForward: () => router.history.forward(),
             }}
+            workspacePlace={router.history.workspacePlace}
             appearance={context.appearance}
             browserContent={context.browserContent}
             buildIdentity={context.buildIdentity}

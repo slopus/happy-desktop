@@ -394,21 +394,38 @@ const BUBBLE_PADDING = 24;
 const BUBBLE_PADDING_BLOCK = 20;
 /**
  * `.happy-message[data-peer]`: a row among people keeps its whole gap above
- * it, 3px under a neighbour of its own run and 12px where it opens one, so a
+ * it, 2px under a neighbour of its own run and 8px where it opens one, so a
  * new message never changes the row before it.
  */
-const PEOPLE_PADDING = { opens: 12, within: 3 } as const;
+const PEOPLE_PADDING = { opens: 8, within: 2 } as const;
 /**
- * `.happy-message[data-peer-lane]`: the lane every bubble of someone else's
- * keeps clear on its left in a group, where the face closing each run stands:
- * the row's 48px leading padding in place of an incoming row's 18px.
+ * `.happy-day-divider[data-pill]` and `.happy-unread-divider[data-pill]`: a
+ * 24px pill with 16px above it and 8px below, which the 8px of the run it
+ * opens makes 16px too.
  */
-export const PEOPLE_FACE_LANE = 30;
+export const PEOPLE_SEPARATOR_HEIGHT = 48;
 /**
- * `.happy-message__peer-name`: the 18px name line 8px under the bubble's top,
- * 2px less than its padding, and the 2px between it and the words.
+ * Among people someone else's bubble stands 20px from the row's leading edge,
+ * as the reader's own does from the trailing one, not an incoming row's 18px.
  */
-const PEOPLE_NAME_HEIGHT = 18;
+const PEOPLE_INCOMING_INSET = INCOMING_INSET + 2;
+/**
+ * `.happy-message[data-peer-lane]`: the lane every bubble keeps clear in a
+ * group, on its left for someone else's, where the face closing each run
+ * stands, and on its right for the reader's own, so both edges stand the same
+ * 48px in: the row's 48px padding in place of the 20px it has without one.
+ */
+export const PEOPLE_FACE_LANE = 28;
+/** `.happy-message__peer-name`: the 18px name line and the 2px between it and the words. */
+const PEOPLE_NAME_HEIGHT = 20;
+/**
+ * `.happy-message[data-peer] .happy-message__body`: a bubble among people
+ * pads 5px above and below and 11px at each side, and is never wider than
+ * 480px however wide the window.
+ */
+const PEOPLE_BUBBLE_PADDING_BLOCK = 10;
+const PEOPLE_BUBBLE_PADDING = 22;
+const PEOPLE_BUBBLE_MAX = 480;
 /** `.happy-message__peer-bar`: the name's own bar over a message with no text. */
 const PEOPLE_NAME_BAR_HEIGHT = 28;
 /** The transparent-until-hover time that shares an own message's bubble line. */
@@ -744,8 +761,18 @@ export function messageBodyMeasure(
     treatment: MessageTreatment,
     time: string,
     cache?: MessageTextLayoutCache,
+    /** Among people: the bubble's own padding and its width cap, and no time beside it. */
+    people = false,
 ): number {
     if (treatment === "agent") return width - agentInset();
+    if (people)
+        return (
+            Math.min(
+                (width - (treatment === "incoming" ? PEOPLE_INCOMING_INSET : OWN_INSET)) *
+                    BUBBLE_CAP,
+                PEOPLE_BUBBLE_MAX,
+            ) - PEOPLE_BUBBLE_PADDING
+        );
     if (treatment === "incoming") return (width - INCOMING_INSET) * BUBBLE_CAP - BUBBLE_PADDING;
     const column = width - OWN_INSET;
     const aside = asideTimeWidth(time, cache);
@@ -772,9 +799,17 @@ export function noticeRowHeight(
  * the row padding alone, before any bubble cap. An agent's body has no bubble,
  * so its column is its body measure.
  */
-export function messageContentMeasure(width: number, treatment: MessageTreatment): number {
+export function messageContentMeasure(
+    width: number,
+    treatment: MessageTreatment,
+    /** Among people, where someone else's row has the reader's own inset. */
+    people = false,
+): number {
     if (treatment === "agent") return width - agentInset();
-    return width - (treatment === "incoming" ? INCOMING_INSET : OWN_INSET);
+    return (
+        width -
+        (treatment === "incoming" ? (people ? PEOPLE_INCOMING_INSET : INCOMING_INSET) : OWN_INSET)
+    );
 }
 /** Height of a message's photos at the measure its treatment leaves them. */
 export function messageMediaHeight(
@@ -782,8 +817,9 @@ export function messageMediaHeight(
     width: number,
     treatment: MessageTreatment,
     hasBody: boolean,
+    people = false,
 ): number {
-    return mediaHeight(images, messageContentMeasure(width, treatment), hasBody);
+    return mediaHeight(images, messageContentMeasure(width, treatment, people), hasBody);
 }
 /**
  * Height of a message row: its chrome for the author treatment and grouping,
@@ -817,7 +853,13 @@ const MESSAGE_FOLD_CONTROL_HEIGHT = 24;
 function messagePlainBodyHeight(input: MessageRowHeightInput): number {
     return plainTextHeight(
         messageReferencesPlainText(input.body, input.references),
-        messageBodyMeasure(input.width, input.treatment, input.time, input.textCache),
+        messageBodyMeasure(
+            input.width,
+            input.treatment,
+            input.time,
+            input.textCache,
+            input.people !== undefined,
+        ),
         input.textCache,
         input.trailingExtraWidth,
     );
@@ -828,13 +870,25 @@ function messagePlainBodyHeight(input: MessageRowHeightInput): number {
  * to the bubble cap, and the text wraps at that width.
  */
 function messageFoldedBodyMeasure(input: MessageRowHeightInput): number {
-    const measure = messageBodyMeasure(input.width, input.treatment, input.time, input.textCache);
+    const measure = messageBodyMeasure(
+        input.width,
+        input.treatment,
+        input.time,
+        input.textCache,
+        input.people !== undefined,
+    );
     if (input.treatment === "agent") return measure;
     const control = Math.max(
         monoTextNaturalWidth(MESSAGE_PLAIN_FOLD_LABELS.closed, 11, input.textCache),
         monoTextNaturalWidth(MESSAGE_PLAIN_FOLD_LABELS.open, 11, input.textCache),
     );
-    const cap = messageContentMeasure(input.width, input.treatment) * BUBBLE_CAP - BUBBLE_PADDING;
+    const cap =
+        input.people !== undefined
+            ? Math.min(
+                  messageContentMeasure(input.width, input.treatment, true) * BUBBLE_CAP,
+                  PEOPLE_BUBBLE_MAX,
+              ) - PEOPLE_BUBBLE_PADDING
+            : messageContentMeasure(input.width, input.treatment) * BUBBLE_CAP - BUBBLE_PADDING;
     return Math.max(measure, Math.min(control, cap));
 }
 export function messageRowHeight(input: MessageRowHeightInput): number {
@@ -857,11 +911,17 @@ export function messageRowHeight(input: MessageRowHeightInput): number {
                   (input.treatment === "agent" ? 0 : BUBBLE_PADDING_BLOCK);
     const chrome =
         peopleChrome !== undefined
-            ? peopleChrome + BUBBLE_PADDING_BLOCK + (people?.named ? PEOPLE_NAME_HEIGHT : 0)
+            ? peopleChrome + PEOPLE_BUBBLE_PADDING_BLOCK + (people?.named ? PEOPLE_NAME_HEIGHT : 0)
             : input.grouped
               ? tight
               : leading;
-    const measure = messageBodyMeasure(input.width, input.treatment, input.time, input.textCache);
+    const measure = messageBodyMeasure(
+        input.width,
+        input.treatment,
+        input.time,
+        input.textCache,
+        input.people !== undefined,
+    );
     if (input.bodyFormat === "plain") {
         const full = messagePlainBodyHeight(input);
         if (input.bodyExpanded === undefined || full <= MESSAGE_PREVIEW_HEIGHT)
@@ -892,7 +952,13 @@ export function messageRowHeight(input: MessageRowHeightInput): number {
 
 function messageMarkdownBodyHeight(
     input: MessageRowHeightInput,
-    measure = messageBodyMeasure(input.width, input.treatment, input.time, input.textCache),
+    measure = messageBodyMeasure(
+        input.width,
+        input.treatment,
+        input.time,
+        input.textCache,
+        input.people !== undefined,
+    ),
 ): number {
     return markdownBodyHeight(
         /* Rendered from the same resolution `renderMessageMarkdown` makes:
@@ -965,13 +1031,19 @@ function conversationMessageHeightInput(
         streaming: message.generationStatus === "streaming",
         surface: context.surface,
         textCache: cache?.text,
-        time,
-        /* Someone else's bubble among people keeps its time inside it, after
-           the last word, as a grouped row does. */
+        /* Among people no time stands beside a bubble to take width from it:
+           every bubble keeps room for its own after its last word. */
+        time: people === undefined ? time : "",
         trailingExtraWidth:
-            (grouped || people !== undefined) && !own
-                ? groupedTrailingMetaWidth(time, traceCollapsible ? trace : undefined, cache?.text)
-                : 0,
+            people !== undefined
+                ? peopleTrailingTimeWidth(time, cache?.text)
+                : grouped && !own
+                  ? groupedTrailingMetaWidth(
+                        time,
+                        traceCollapsible ? trace : undefined,
+                        cache?.text,
+                    )
+                  : 0,
         treatment: agent ? "agent" : own ? "own" : "incoming",
         width: contentWidth(context.width) - (people?.lane ? PEOPLE_FACE_LANE : 0),
         ...(layouts ? { layouts } : {}),
@@ -987,7 +1059,7 @@ function conversationMessageHeightInput(
 export type ConversationMessagePeople = ConversationPeopleRun & {
     /** The bubble opens on its author's name. */
     readonly named: boolean;
-    /** The row keeps the face lane clear on its left. */
+    /** The row keeps the face lane clear: on its left, or on its right when the reader's own. */
     readonly lane: boolean;
 };
 export function conversationMessagePeople(
@@ -999,12 +1071,10 @@ export function conversationMessagePeople(
     const entry = entries[index];
     const run = conversationPeopleRun(entries, index);
     if (entry?.kind !== "message" || run === undefined) return undefined;
-    const others = context.people === "group" && entry.message.sender?.id !== context.viewerId;
+    const group = context.people === "group";
+    const others = group && entry.message.sender?.id !== context.viewerId;
     return PEOPLE_ROWS[
-        (run.opens ? 1 : 0) |
-            (run.closes ? 2 : 0) |
-            (others && run.opens ? 4 : 0) |
-            (others ? 8 : 0)
+        (run.opens ? 1 : 0) | (run.closes ? 2 : 0) | (others && run.opens ? 4 : 0) | (group ? 8 : 0)
     ];
 }
 /* Every value a row among people can take, made once: a memoized row is
@@ -1042,6 +1112,7 @@ export function conversationMessagePeerBarWidth(
         messageContentMeasure(
             contentWidth(listWidth) - (people.lane ? PEOPLE_FACE_LANE : 0),
             "incoming",
+            true,
         ),
     );
     const photos: MediaFlowImage[] = [];
@@ -1117,13 +1188,50 @@ export function* conversationRowHeightPrepare(
         if (input.bodyVisible && input.bodyFormat !== "plain" && !input.streaming)
             yield* markdownBodyPrepare(
                 messageReferencesResolve(input.body, input.references, false),
-                messageBodyMeasure(input.width, input.treatment, input.time, input.textCache),
+                messageBodyMeasure(
+                    input.width,
+                    input.treatment,
+                    input.time,
+                    input.textCache,
+                    input.people !== undefined,
+                ),
                 input.textCache,
                 input.trailingExtraWidth,
                 input.mermaidEnabled,
             );
     }
     conversationRowHeight(entries, index, context, cache);
+}
+
+/**
+ * Width of the run a bubble among people keeps clear after its last word for
+ * its time: `.happy-message__hover-meta` with the time in the UI font.
+ */
+function peopleTrailingTimeWidth(time: string, cache: MessageTextLayoutCache | undefined): number {
+    if (!time) return 0;
+    return (
+        GROUPED_TRAILING_META_PADDING +
+        uiTextNaturalWidth("\u00a0", 16, cache) +
+        uiTextNaturalWidth(time, 11, cache)
+    );
+}
+
+/**
+ * Whether a message is one recording and nothing else: no text and no
+ * pictures, so the recording carries the message's time among people.
+ */
+export function conversationMessageRecordingOnly(
+    entry: Extract<ConversationEntry, { kind: "message" }>,
+): boolean {
+    const message = entry.message;
+    if (message.deleted === true || message.text.length > 0) return false;
+    const last = message.attachments.at(-1);
+    return (
+        !message.attachments.some(attachmentIsPhoto) &&
+        last?.kind === "linked" &&
+        last.inlinePlayback === true &&
+        last.openUrl !== undefined
+    );
 }
 
 /** Width of the one non-wrapping run Message appends to a grouped reply. */
@@ -1494,7 +1602,9 @@ export function conversationRowHeight(
                 () => computeNoticeHeight(entry, width, context.expanded ?? false, cache?.text),
             );
         if (entry.variant === "divider")
-            return rowHeightCached(cache, entry, "notice:divider", () => DIVIDER_HEIGHT);
+            return context.people === undefined
+                ? rowHeightCached(cache, entry, "notice:divider", () => DIVIDER_HEIGHT)
+                : PEOPLE_SEPARATOR_HEIGHT;
         /* A notice that opens its turn wears the same identity header a
            tool-first row does, and therefore the same chrome above it, with
            the same 6px a run of tool rows opens under it. */
@@ -1676,7 +1786,8 @@ export function conversationRowHeight(
                     : 0),
         );
     if (entry.kind === "invalidMessage") return INVALID_MESSAGE_HEIGHT;
-    if (entry.kind === "unreadDivider") return UNREAD_DIVIDER_HEIGHT;
+    if (entry.kind === "unreadDivider")
+        return context.people === undefined ? UNREAD_DIVIDER_HEIGHT : PEOPLE_SEPARATOR_HEIGHT;
     const message = entry.message;
     const agent = message.sender?.kind === "agent";
     const own = message.sender !== undefined && message.sender.id === context.viewerId;
@@ -1783,14 +1894,24 @@ export function conversationRowHeight(
                     videos +=
                         Math.min(
                             CONVERSATION_VIDEO_WIDTH,
-                            Math.max(0, messageContentMeasure(mediaWidth, treatment)),
+                            Math.max(
+                                0,
+                                messageContentMeasure(mediaWidth, treatment, people !== undefined),
+                            ),
                         ) /
                             conversationVideoAspect(attachment) -
                         ATTACHMENT_CARD_HEIGHT;
                 }
             }
         }
-        if (images.length > 0) height += messageMediaHeight(images, mediaWidth, treatment, hasBody);
+        if (images.length > 0)
+            height += messageMediaHeight(
+                images,
+                mediaWidth,
+                treatment,
+                hasBody,
+                people !== undefined,
+            );
         if (cards > 0)
             height +=
                 (hasBody ? MEDIA_MARGIN : MEDIA_MARGIN_BARE) +

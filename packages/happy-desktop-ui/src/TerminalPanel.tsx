@@ -500,6 +500,8 @@ export function TerminalPanel(props: TerminalPanelProps) {
                         onCompositionStart={() => (composing.current = true)}
                         onInput={inputFallback}
                         onKeyDown={keyDown}
+                        // Escape is a byte the shell reads, not a window gesture.
+                        data-escape-own=""
                         onBlur={() => focusedSet(false)}
                         onFocus={() => focusedSet(true)}
                         onPaste={inputPaste}

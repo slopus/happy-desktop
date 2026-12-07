@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./Button";
 import { LottieScene } from "./LottieScene";
 import { Ionicon } from "./vectorIcons/VectorIcon";
+import { escapeLayerRegister } from "./escapeLayers";
 
 export type SidebarBugReportProps = {
     /**
@@ -37,21 +38,20 @@ export function SidebarBugReport(props: SidebarBugReportProps) {
     const [error, setError] = useState<string | undefined>(undefined);
     const root = useRef<HTMLDivElement>(null);
 
-    // eslint-disable-next-line happy-react/no-layout-effect -- an open card owns document-level outside-pointer and Escape listeners that are attached after commit and completely removed when it closes
+    // eslint-disable-next-line happy-react/no-layout-effect -- an open card owns a document-level outside-pointer listener and an Escape layer that are attached after commit and completely removed when it closes
     useLayoutEffect(() => {
         if (!open) return;
         const closeOnOutsidePointer = (event: PointerEvent) => {
             if (event.target instanceof Node && !root.current?.contains(event.target))
                 setOpen(false);
         };
-        const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") setOpen(false);
-        };
         document.addEventListener("pointerdown", closeOnOutsidePointer, true);
-        document.addEventListener("keydown", closeOnEscape, true);
+        const escape = root.current
+            ? escapeLayerRegister(root.current, "menu", () => setOpen(false))
+            : undefined;
         return () => {
             document.removeEventListener("pointerdown", closeOnOutsidePointer, true);
-            document.removeEventListener("keydown", closeOnEscape, true);
+            escape?.();
         };
     }, [open]);
 

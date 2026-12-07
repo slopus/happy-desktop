@@ -92,6 +92,14 @@
     flex: none;
 }
 
+/* A field shown only while asked for closes from inside its own trailing end. */
+.happy-search-field__close {
+    flex: none;
+    width: 24px;
+    min-width: 24px;
+    height: 24px;
+}
+
 .happy-search-field__hint.happy-key-cap {
     border-radius: 2px;
 }

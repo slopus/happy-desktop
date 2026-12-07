@@ -150,7 +150,7 @@ describe("change tiers in view preferences", () => {
         expect(document?.changeTiers.map((entry) => entry.id)).toEqual(["a", "b", "d"]);
         // The per-project field is not carried forward, so the next write drops it.
         const written = happyAgentViewPreferencesUpdate(document!, "g" as HappyAgentGroupId, {
-            panelWidth: 400,
+            panelSize: { kind: "fixed", side: 400 },
         });
         expect(Object.keys(written)).toEqual(["groups", "changeTiers"]);
         expect(written.changeTiers).toBe(document?.changeTiers);

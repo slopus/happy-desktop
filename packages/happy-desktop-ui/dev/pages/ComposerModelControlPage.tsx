@@ -584,7 +584,7 @@ const OPUS_MEDIUM: ComposerModelSelection = {
 
 const OPUS_EXTRA: ComposerModelSelection = { ...OPUS_MEDIUM, account: "claude_extra" };
 
-/* Opus on High is used most and Opus on Medium third, so they sit together, then Astra. */
+/* Claude is used most, so its picks lead, the higher effort first; then Astra. */
 const QUICK_PICKS: readonly ComposerModelSelection[] = [
     { ...OPUS_MEDIUM, effort: "high" },
     OPUS_MEDIUM,

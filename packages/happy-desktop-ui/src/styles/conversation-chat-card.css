@@ -1,0 +1,327 @@
+/*
+ * C-377 ConversationChatCard — a conversation as a card floating over the
+ * content it is about.
+ *
+ * The card is the conversation's own surface, lifted a little: a hairline and
+ * a soft shadow, never a heavy one. It is anchored by its bottom edge, so the
+ * history opens upward and the input stays where it is. Top to bottom it is
+ * the header and the history on the surface, one rule, and the input: the
+ * composer's own fill, flush with the card's left, right and bottom edges and
+ * rounded only where the card is. The card's radius is 24px, so the composer's
+ * 32px round controls, 8px inside it, are the parallel curve of its bottom
+ * corners (DESIGN → nested rounded corners); the header's controls sit the
+ * same 8px from the top and the sides.
+ *
+ * Width, height and position arrive as custom properties from the component;
+ * every one is clamped here against the surface, so a window made smaller
+ * never leaves the card outside it.
+ */
+
+.happy-conversation-chat-card,
+.happy-conversation-chat-card * {
+    box-sizing: border-box;
+}
+
+.happy-conversation-chat-card {
+    --happy-chat-card-edge: 8px;
+    --happy-chat-card-resolved-width: min(
+        var(--happy-chat-card-width),
+        calc(100% - 2 * var(--happy-chat-card-edge))
+    );
+    /* At least the header and an input stay inside a surface made shorter. */
+    --happy-chat-card-resolved-bottom: clamp(
+        var(--happy-chat-card-edge),
+        var(--happy-chat-card-bottom, 16px),
+        max(var(--happy-chat-card-edge), calc(100% - 200px))
+    );
+    position: absolute;
+    bottom: var(--happy-chat-card-resolved-bottom);
+    left: 50%;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    width: var(--happy-chat-card-resolved-width);
+    max-height: calc(100% - var(--happy-chat-card-resolved-bottom) - var(--happy-chat-card-edge));
+    border: 1px solid var(--divider);
+    border-radius: 24px;
+    background: var(--surface);
+    box-shadow:
+        0 1px 2px var(--shadow-activity-card),
+        0 8px 24px var(--shadow-activity-card);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    translate: -50% 0;
+}
+
+/* Once the reader has put it somewhere, it stands where they put it. */
+.happy-conversation-chat-card[data-placed] {
+    left: clamp(
+        var(--happy-chat-card-edge),
+        var(--happy-chat-card-x),
+        max(
+            var(--happy-chat-card-edge),
+            calc(100% - var(--happy-chat-card-resolved-width) - var(--happy-chat-card-edge))
+        )
+    );
+    translate: none;
+}
+
+.happy-conversation-chat-card[data-open] {
+    height: var(--happy-chat-card-height);
+}
+
+/* While it is being carried nothing in it is selected by the passing pointer. */
+.happy-conversation-chat-card[data-moving] {
+    user-select: none;
+}
+
+/* The header is the card's grip: dragged anywhere but on its control. */
+.happy-conversation-chat-card__header {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    gap: 4px;
+    min-height: 44px;
+    padding: 7px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.happy-conversation-chat-card[data-moving] .happy-conversation-chat-card__header {
+    cursor: grabbing;
+}
+
+/*
+ * Open, the header holds only the fold, and it stands over the history rather
+ * than above it: the history runs to the card's top edge, clipped by its
+ * corners, and its top line scrolls under the control instead of fading out
+ * a header's height early. The band stays the card's grip.
+ */
+.happy-conversation-chat-card[data-open] .happy-conversation-chat-card__header {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 1;
+}
+
+.happy-conversation-chat-card[data-open] .happy-conversation-chat-card__control {
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+.happy-conversation-chat-card[data-open] .happy-conversation-chat-card__control:hover {
+    background: var(--surface-pressed);
+}
+
+.happy-conversation-chat-card__activity,
+.happy-conversation-chat-card__spacer {
+    align-self: center;
+}
+
+.happy-conversation-chat-card__tip {
+    flex: none;
+}
+
+.happy-conversation-chat-card__control {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--happy-radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition:
+        background 120ms ease,
+        color 120ms ease;
+}
+
+.happy-conversation-chat-card__control:hover {
+    background: var(--surface-pressed);
+    color: var(--text);
+}
+
+.happy-conversation-chat-card__control:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+/* Folded, the header says "Working…" while the agent works. It takes the
+   room before the controls and is cut, never wraps. */
+.happy-conversation-chat-card__activity {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    min-width: 8px;
+    padding: 0 8px;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+/*
+ * Folded once the turn is over, the header is the agent's last answer: the
+ * transcript's own text, at the card's reading size, three lines at most and
+ * cut on the third. The controls stay on its first line; the card grows
+ * upward with it, so the input does not move.
+ */
+.happy-conversation-chat-card__reply {
+    display: -webkit-box;
+    flex: 1 1 0;
+    min-width: 8px;
+    margin: 0;
+    padding: 4px 8px;
+    overflow: hidden;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+
+/* The answer is read as one passage: its paragraphs and lists run inline. */
+.happy-conversation-chat-card__reply :is(p, ul, ol, li, h1, h2, h3, h4, blockquote) {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    font-size: inherit;
+    line-height: inherit;
+}
+
+.happy-conversation-chat-card__reply :is(p, li) + :is(p, li)::before,
+.happy-conversation-chat-card__reply :is(p, ul, ol) + :is(p, ul, ol)::before {
+    content: " ";
+}
+
+.happy-conversation-chat-card__spacer {
+    flex: 1 1 0;
+    min-width: 8px;
+}
+
+.happy-conversation-chat-card__history {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 23px 23px 0 0;
+    /* Whatever the transcript stacks stays under the header standing over it. */
+    isolation: isolate;
+    --happy-main-cover-top: 32px;
+}
+
+/*
+ * Open, the history starts under the header band, and what scrolls up into it
+ * dissolves over the card's top 24px only: an eased stencil, so it reads as one
+ * soft edge, and a line passing under the fold is still legible beside it.
+ */
+.happy-conversation-chat-card__history .happy-message-list__viewport {
+    -webkit-mask-image: linear-gradient(
+        to bottom,
+        transparent 0,
+        color-mix(in srgb, black 35%, transparent) 8px,
+        color-mix(in srgb, black 80%, transparent) 16px,
+        black 24px
+    );
+    mask-image: linear-gradient(
+        to bottom,
+        transparent 0,
+        color-mix(in srgb, black 35%, transparent) 8px,
+        color-mix(in srgb, black 80%, transparent) 16px,
+        black 24px
+    );
+}
+
+/*
+ * The dock is the conversation's own. The card gives it no room of its own:
+ * one rule over it, and the composer's fill runs to the card's inner edges,
+ * taking the bottom corners at the card's radius less its 1px hairline.
+ */
+.happy-conversation-chat-card__dock {
+    --happy-composer-attached-radius: 23px;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-conversation-chat-card__dock .happy-conversation__dock {
+    max-height: none;
+    padding-bottom: 0;
+    background: transparent;
+}
+
+.happy-conversation-chat-card__dock .happy-conversation__dock > * {
+    max-width: none;
+    padding-right: 0;
+    padding-left: 0;
+}
+
+/* A line said above the input keeps the room a line needs on the surface. */
+.happy-conversation-chat-card__dock .happy-conversation__dock-notice {
+    padding: 8px 18px 0;
+}
+
+/*
+ * Resizing: a 6px band on the left, right and top edges and a 14px square on
+ * the two top corners, centred on the hairline. They paint nothing; the
+ * cursor is the affordance. The bottom edge is the anchor and has none.
+ */
+.happy-conversation-chat-card__resize {
+    position: absolute;
+    z-index: 1;
+    touch-action: none;
+}
+
+.happy-conversation-chat-card__resize[data-edge="left"],
+.happy-conversation-chat-card__resize[data-edge="right"] {
+    top: 24px;
+    bottom: 24px;
+    width: 6px;
+    cursor: ew-resize;
+}
+
+.happy-conversation-chat-card__resize[data-edge="left"] {
+    left: -3px;
+}
+
+.happy-conversation-chat-card__resize[data-edge="right"] {
+    right: -3px;
+}
+
+.happy-conversation-chat-card__resize[data-edge="top"] {
+    top: -3px;
+    right: 24px;
+    left: 24px;
+    height: 6px;
+    cursor: ns-resize;
+}
+
+.happy-conversation-chat-card__resize[data-edge="top-left"],
+.happy-conversation-chat-card__resize[data-edge="top-right"] {
+    top: -3px;
+    width: 14px;
+    height: 14px;
+}
+
+.happy-conversation-chat-card__resize[data-edge="top-left"] {
+    left: -3px;
+    cursor: nwse-resize;
+}
+
+.happy-conversation-chat-card__resize[data-edge="top-right"] {
+    right: -3px;
+    cursor: nesw-resize;
+}

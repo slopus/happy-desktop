@@ -36,6 +36,7 @@ import { agentBriefLines } from "./agentBrief";
 import { agentIdSegments, agentIdsNamed } from "./agentIdNames";
 import { TypedText } from "./TypedText";
 import { Ionicon, Octicon } from "./vectorIcons/VectorIcon";
+import { usePeekLink } from "./peekLinks";
 
 /**
  * Which live labels type when their value changes. This affects animation
@@ -1140,6 +1141,10 @@ function AgentToolActivity(props: {
         tool.status !== "failed" &&
         !tool.failed;
     const filePath = props.onFileOpen ? toolFilePath(tool) : undefined;
+    // The file the call is about peeks, where the transcript's host peeks.
+    const filePeek = usePeekLink(
+        filePath === undefined ? undefined : { kind: "file", path: filePath },
+    );
     // Any file the call is about can be shown in Finder, including one Happy
     // has no preview for.
     const revealMenu = useFileRevealMenu(toolSubjectPath(tool));
@@ -1436,13 +1441,16 @@ function AgentToolActivity(props: {
                             data-path={filePath}
                             onClick={(event) => {
                                 event.stopPropagation();
-                                props.onFileOpen?.(filePath);
+                                if (filePeek) filePeek.onClick(event);
+                                else props.onFileOpen?.(filePath);
                             }}
+                            onContextMenu={filePeek?.onContextMenu}
                             type="button"
                         >
                             <Icon name="eye" size={14} />
                         </button>
                     ) : null}
+                    {filePeek?.menu}
                     {focused ? null : (
                         <CopyButton
                             data-happy-desktop-ui="agent-activity-copy"
@@ -1689,7 +1697,10 @@ function ArtifactTitleRow(props: {
             glyph={<ArtifactTypeGlyph size={16} type={presentation.artifactType} />}
             onHeightChange={ignoreHeight}
             {...(references !== undefined && view?.type === "link"
-                ? { onOpenSide: () => references.open(reference) }
+                ? {
+                      onOpenSide: () => references.open(reference),
+                      peekLink: { kind: "reference", reference } as const,
+                  }
                 : {})}
             title={title}
         />

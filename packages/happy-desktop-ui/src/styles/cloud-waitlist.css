@@ -112,15 +112,28 @@
     justify-content: center;
 }
 
-.happy-cloud-waitlist .happy-button.happy-cloud-waitlist__email {
+.happy-cloud-waitlist .happy-copy-button.happy-cloud-waitlist__email {
+    box-sizing: border-box;
+    gap: 8px;
     min-width: 168px;
+    height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--divider);
     border-radius: var(--happy-radius-pill);
+    background: var(--surface-high);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 20px;
+    letter-spacing: 0.01em;
 }
 
-.happy-cloud-waitlist .happy-button.happy-cloud-waitlist__email .happy-button__label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+.happy-cloud-waitlist .happy-copy-button.happy-cloud-waitlist__email:hover {
+    background-image: linear-gradient(var(--surface-ripple), var(--surface-ripple));
+}
+
+.happy-cloud-waitlist .happy-cloud-waitlist__email[data-copied] {
+    color: var(--success);
 }
 
 .happy-cloud-waitlist .happy-button.happy-cloud-waitlist__social {
