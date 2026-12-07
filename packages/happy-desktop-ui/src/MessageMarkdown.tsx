@@ -189,39 +189,42 @@ export const MessageReferenceLink = ({
             </MessageMention>
         );
     const busy = view.type === "link" && view.busy;
+    const link = (
+        <a
+            className="happy-message__md-link happy-message__md-reference"
+            data-busy={busy ? "" : undefined}
+            data-happy-desktop-ui="message-md-reference"
+            data-reference-kind={reference.kind}
+            href={href}
+            // The href exists so this is a real, focusable link whose address,
+            // as written, can be copied. What it names is open here, and
+            // `happy://` belongs to Happy, which the mobile app may own on this
+            // machine, so no click — plain, modified, or middle — may hand it
+            // to the browser or the OS: every one opens it here.
+            onClick={(event) => {
+                event.preventDefault();
+                if (peek) peek.onClick(event);
+                else references.open(reference);
+            }}
+            onAuxClick={(event) => {
+                event.preventDefault();
+                if (event.button === 1) references.open(reference);
+            }}
+            onContextMenu={peek?.onContextMenu}
+            onDragStart={(event) => event.preventDefault()}
+        >
+            {busy ? (
+                <ShimmerText inline sweep="sheen" tone="inherit">
+                    {children}
+                </ShimmerText>
+            ) : (
+                children
+            )}
+        </a>
+    );
     return (
         <>
-            <a
-                className="happy-message__md-link happy-message__md-reference"
-                data-busy={busy ? "" : undefined}
-                data-happy-desktop-ui="message-md-reference"
-                data-reference-kind={reference.kind}
-                href={href}
-                // The href exists so this is a real, focusable link whose address,
-                // as written, can be copied. What it names is open here, and
-                // `happy://` belongs to Happy, which the mobile app may own on this
-                // machine, so no click — plain, modified, or middle — may hand it
-                // to the browser or the OS: every one opens it here.
-                onClick={(event) => {
-                    event.preventDefault();
-                    if (peek) peek.onClick(event);
-                    else references.open(reference);
-                }}
-                onAuxClick={(event) => {
-                    event.preventDefault();
-                    if (event.button === 1) references.open(reference);
-                }}
-                onContextMenu={peek?.onContextMenu}
-                onDragStart={(event) => event.preventDefault()}
-            >
-                {busy ? (
-                    <ShimmerText inline sweep="sheen" tone="inherit">
-                        {children}
-                    </ShimmerText>
-                ) : (
-                    children
-                )}
-            </a>
+            {link}
             {peek?.menu}
         </>
     );
