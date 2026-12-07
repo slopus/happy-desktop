@@ -15,11 +15,12 @@ import { HappyAgentDocumentSurfacePage } from "../../src/pages/surfaces/HappyAge
 import { Avatar } from "../../src/Avatar";
 import { Button } from "../../src/Button";
 import { FileBrowser, type FileBrowserLayout, type FileBrowserScope } from "../../src/FileBrowser";
+import { FileEditor } from "../../src/FileEditor";
 import { fileTreeFlatten } from "../../src/fileTreeBuild";
 import { filePathMatches } from "../../src/fileTreeSearch";
 import type { MenuItem } from "../../src/Menu";
 import type { PaneHeaderChrome } from "../../src/PaneControls";
-import { PaneControls, PaneHeader } from "../../src/PaneControls";
+import { PaneHeader } from "../../src/PaneControls";
 import { Sidebar } from "../../src/Sidebar";
 import { TabbedPane } from "../../src/TabbedPane";
 import { TabCarried, type TabItem } from "../../src/Tabs";
@@ -50,6 +51,18 @@ export const componentNumber = "P-066";
 
 const WINDOW = { width: 1440, height: 900 } as const;
 const noop = () => undefined;
+/** What the lone file tab shows. */
+const RELEASE_YAML = `name: Release desktop
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm release
+`;
 /** The chat's last answer, which the folded card says. */
 const CHAT_REPLY = renderMessageMarkdown(
     "Added under Risks: the Windows installer still needs code signing, which takes about five business days. There is a checkpoint for it on January 14, so a slip shows up before the preview does.",
@@ -62,6 +75,7 @@ const PLAN: TabItem = { id: "plan", label: "Launch plan", icon: "doc" };
 const PRICING: TabItem = { id: "pricing", label: "happy.engineering/pricing", icon: "globe" };
 const FUNNEL: TabItem = { id: "funnel", label: "Signup funnel", icon: "code" };
 const FILES: TabItem = { id: "files", label: "Files", icon: "files" };
+const RELEASE: TabItem = { id: "release", label: "release.yml", icon: "doc" };
 /** What main's + opens in the side pane: this viewer's own new tab, offering what can be added. */
 const NEW_TAB: TabItem = { id: "new", label: "New tab", icon: "globe" };
 
@@ -181,7 +195,7 @@ function Plan() {
     );
 }
 
-function contentOf(tab: TabItem, scope: string): ReactNode {
+function contentOf(tab: TabItem, scope: string, chrome: PaneHeaderChrome): ReactNode {
     switch (tab.id) {
         case CHAT.id:
             return <Chat id={`${scope}-chat`} />;
@@ -200,6 +214,7 @@ function contentOf(tab: TabItem, scope: string): ReactNode {
                 <BrowserPanel
                     active
                     initialUrl="about:blank"
+                    pane={chrome}
                     start={{
                         tools: [
                             { id: "document", icon: "doc", label: "Document", onSelect: noop },
@@ -221,7 +236,19 @@ function contentOf(tab: TabItem, scope: string): ReactNode {
                 <BrowserPanel
                     active
                     initialUrl="https://happy.engineering/pricing"
+                    pane={chrome}
                     renderContent={PricingPageStandIn}
+                />
+            );
+        case RELEASE.id:
+            return (
+                <FileEditor
+                    onDownload={noop}
+                    onValueChange={noop}
+                    onWrapChange={noop}
+                    pane={chrome}
+                    path="scripts/release.yml"
+                    value={RELEASE_YAML}
                 />
             );
         default:
@@ -257,17 +284,17 @@ function Pane(props: {
     const [selected, setSelected] = useState(props.active);
     const active = props.tabs.find((tab) => tab.id === selected) ?? props.tabs[0]!;
     const chat = CHATS.has(active.id);
-    // This viewer's own new tab is not a task's tab: it keeps its strip.
-    const lone = props.tabs.length <= 1 && active.id !== NEW_TAB.id;
-    const content = contentOf(active, `${props.scope}-${props.pane}`);
+    const lone = props.tabs.length <= 1;
     const chrome: PaneHeaderChrome = {
         layout: lone ? "lone" : "strip",
-        menu: menuOf(props.pane, props.split),
+        // This viewer's own new tab is not the task's to move: it only closes.
+        ...(active.id === NEW_TAB.id ? {} : { menu: menuOf(props.pane, props.split) }),
         onMenuSelect: (item) => {
             if (item === "move") props.moves?.onMove(active.id);
         },
         onClose: () => props.moves?.onClose(active.id),
     };
+    const content = contentOf(active, `${props.scope}-${props.pane}`, chrome);
     return (
         <TabbedPane
             activeId={active.id}
@@ -295,7 +322,10 @@ function Pane(props: {
             }))}
             transferTargets={props.moves?.targets}
         >
-            {active.id === CHAT.id || active.id === NEW_TAB.id ? (
+            {active.id === CHAT.id ||
+            active.id === NEW_TAB.id ||
+            active.id === PRICING.id ||
+            active.id === RELEASE.id ? (
                 content
             ) : active.id === FILES.id ? (
                 <Files chrome={chrome} />
@@ -519,6 +549,8 @@ function Overlay(props: { readonly scope: string; readonly expanded: boolean }) 
                                 />
                             }
                             composerPlaceholder="Message Happy…"
+                            onComposerAttachmentRemove={noop}
+                            onComposerAttachmentsSelect={noop}
                             onComposerSend={noop}
                             onComposerValueChange={noop}
                             running={false}
@@ -657,7 +689,7 @@ const SCREENS: readonly Screen[] = [
     {
         id: "e2-add-to-side",
         label: "E2 · Adding to the side",
-        detail: "Main's + opens the side pane for this viewer on a new tab of its own, which offers a document, the task's files, or a web page. Picking one writes it as a shared tab in front of the side pane, in place of the new tab.",
+        detail: "Main's + opens the side pane for this viewer on a new tab of its own, which offers a document, the task's files, or a web page. Alone in the pane it has no strip: its one row is the address and its close. Picking one writes it as a shared tab in front of the side pane, in place of the new tab.",
         content: (scope) => (
             <Split
                 main={[CHAT]}
@@ -676,6 +708,32 @@ const SCREENS: readonly Screen[] = [
                 main={[CHAT]}
                 scope={scope}
                 side={[FILES]}
+                size={{ kind: "ratio", main: 2, side: 1 }}
+            />
+        ),
+    },
+    {
+        id: "e4-lone-page",
+        label: "E4 · A web page alone in main",
+        detail: "A lone browser tab: back, forward, reload and the address taking the free width are its one row, then its ⋯ and close. Under a strip the same controls are the page's one row under the strip.",
+        content: (scope) => (
+            <Split
+                main={[PRICING]}
+                scope={scope}
+                side={[CHAT]}
+                size={{ kind: "ratio", main: 2, side: 1 }}
+            />
+        ),
+    },
+    {
+        id: "e5-lone-file",
+        label: "E5 · A file alone in main",
+        detail: "A lone file tab: its glyph and name, then ⋯, the editor's own controls (wrap, download) and close, in one row. Under a strip its controls float like a document's.",
+        content: (scope) => (
+            <Split
+                main={[RELEASE]}
+                scope={scope}
+                side={[CHAT]}
                 size={{ kind: "ratio", main: 2, side: 1 }}
             />
         ),
