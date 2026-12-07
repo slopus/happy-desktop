@@ -3,8 +3,11 @@ import {
     MobilePairingOptions,
     type MobilePairingOptionsProps,
 } from "../../src/MobilePairingOptions";
-import { ComponentPage, Specimen } from "../kit";
+import { LocalOnboardingScreen } from "../../src/LocalOnboardingScreen";
+import { ThemeScope } from "../../src/ThemeScope";
+import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 import { direct, now } from "./mobilePairingFixtures";
+import { linkPairingOptions } from "./mobilePairingSpecimens";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "C-299";
@@ -126,6 +129,20 @@ const dialogs: readonly {
     },
 ];
 
+const onboardingStates: readonly { id: string; label: string; variant: Variant }[] = [
+    { id: "codes", label: "Download and pairing codes", variant: { direct: direct.waiting } },
+    {
+        id: "emoji-phone",
+        label: "Emoji · phone confirms",
+        variant: { direct: direct.verifying, directPhoneConfirmsAlone: true },
+    },
+    {
+        id: "emoji-both",
+        label: "Emoji · both screens confirm",
+        variant: { direct: direct.verifying },
+    },
+];
+
 function dialogColumn(children: ReactNode, screen: string) {
     return (
         <div
@@ -172,6 +189,36 @@ export function MobilePairingOptionsPage() {
                     {dialogColumn(options(state.variant, "dialog"), `dialog-${state.id}`)}
                 </Specimen>
             ))}
+            {[
+                { width: 1280, height: 792 },
+                { width: 760, height: 670 },
+            ].flatMap((window) =>
+                onboardingStates.map((state) => (
+                    <FullScreenSpecimen
+                        detail={`${window.width} × ${window.height}`}
+                        key={`${state.id}-${window.width}`}
+                        label={state.label}
+                        number={state.id}
+                        screen={`onboarding-${state.id}-${window.width}x${window.height}`}
+                        window={window}
+                    >
+                        <ThemeScope mode="light">
+                            <LocalOnboardingScreen
+                                appearance="light"
+                                happyMobilePairingOptions={linkPairingOptions(state.variant)}
+                                onAssistantsContinue={noop}
+                                onConnectRetry={noop}
+                                onExternalOpen={noop}
+                                onHappyMobileConnect={noop}
+                                onHappyMobileSkip={noop}
+                                onStageSelect={noop}
+                                showSteps
+                                view={{ kind: "happy-mobile-desktop", step: { kind: "link" } }}
+                            />
+                        </ThemeScope>
+                    </FullScreenSpecimen>
+                )),
+            )}
         </ComponentPage>
     );
 }

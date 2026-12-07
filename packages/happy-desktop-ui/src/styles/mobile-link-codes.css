@@ -14,7 +14,7 @@
     --happy-qr-code-size: var(--happy-mobile-link-code);
     /* One quiet zone for both codes, so the download code's sparser symbol
        fills the same outline as the denser pairing code beside it. */
-    --happy-qr-code-quiet-zone: 12px;
+    --happy-qr-code-quiet-zone: calc((100cqw + 2px) * 0.08 - 1px);
     box-sizing: border-box;
     display: flex;
     flex: none;
@@ -24,6 +24,12 @@
     /* Padding, title, gap, and the code's room (see the step body). */
     height: calc(var(--happy-mobile-link-code) + 212px);
     padding-top: 8px;
+}
+
+/* The shared 8% quiet zone includes the tile's 1px border on each side;
+   no second padding layer crowds the symbol into the middle. */
+.happy-mobile-link-codes .happy-qr-code {
+    padding: 0;
 }
 
 /* The finished view stands centred in the same room as the two codes. */
