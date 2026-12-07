@@ -354,10 +354,13 @@ export function AppShell(props: AppShellProps) {
         const current = shell.current;
         // The innermost workspace: a `TaskLayout` in this one's workspace
         // marks its main pane's content as the workspace, so a side pane
-        // beside it is not searched.
+        // beside it is not searched. One out of reach under a peek is not
+        // searched either: the peek's sheet is the workspace then.
         const roots = current
             ? [...current.querySelectorAll('[data-app-shell-pane="workspace"]')].filter(
-                  (pane) => pane.querySelector('[data-app-shell-pane="workspace"]') === null,
+                  (pane) =>
+                      pane.querySelector('[data-app-shell-pane="workspace"]') === null &&
+                      pane.closest("[inert]") === null,
               )
             : [];
         const matches = findInPageMatches(roots, query);

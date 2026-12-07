@@ -416,3 +416,15 @@
     .happy-tabbed-pane__bar {
     padding-right: var(--happy-tabbed-pane-end-lane);
 }
+
+/* The peek over main: a layer over the whole pane, above the floated chat,
+   that takes no part in the pane's layout. */
+.happy-task-layout__peek {
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+}
+
+.happy-task-layout__peek:focus {
+    outline: none;
+}

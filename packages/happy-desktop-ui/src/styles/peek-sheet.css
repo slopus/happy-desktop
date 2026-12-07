@@ -1,0 +1,71 @@
+/*
+ * C-379 PeekSheet — a sheet laid over a pane, inset from its edges, with the
+ * pane dimmed behind it and three round buttons in a column beside its top
+ * right. The whole of it is an overlay over its positioned parent: it takes
+ * no part in the parent's layout, so nothing under it moves.
+ */
+
+.happy-peek-sheet {
+    /* How far the sheet stands in from the pane's edges, and the lane its
+       buttons stand in on the right. */
+    --happy-peek-sheet-inset: 16px;
+    --happy-peek-sheet-lane: 56px;
+    position: absolute;
+    z-index: 5;
+    inset: 0;
+    display: flex;
+}
+
+.happy-peek-sheet__dim {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--overlay-backdrop-soft);
+    cursor: default;
+}
+
+.happy-peek-sheet__dim:focus {
+    outline: none;
+}
+
+.happy-peek-sheet__sheet {
+    /* A pane's own context, so a view inside answers to the sheet's width
+       as it would to a pane's. */
+    container: happy-task-pane / inline-size;
+    position: absolute;
+    top: var(--happy-peek-sheet-inset);
+    right: var(--happy-peek-sheet-lane);
+    bottom: var(--happy-peek-sheet-inset);
+    left: var(--happy-peek-sheet-inset);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-shell);
+    background: var(--surface);
+    box-shadow: 0 24px 64px var(--shadow-elevated);
+}
+
+.happy-peek-sheet__sheet:focus {
+    outline: none;
+}
+
+.happy-peek-sheet__actions {
+    position: absolute;
+    top: var(--happy-peek-sheet-inset);
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: var(--happy-peek-sheet-lane);
+}
+
+.happy-peek-sheet__action {
+    border-radius: 50%;
+    box-shadow: 0 4px 12px var(--shadow-subtle);
+}

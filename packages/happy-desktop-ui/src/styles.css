@@ -58,6 +58,7 @@
 @import "./styles/tabs.css";
 @import "./styles/tabbed-pane.css";
 @import "./styles/task-layout.css";
+@import "./styles/peek-sheet.css";
 @import "./styles/pane-controls.css";
 @import "./styles/deferred-pane.css";
 @import "./styles/retained-views.css";
