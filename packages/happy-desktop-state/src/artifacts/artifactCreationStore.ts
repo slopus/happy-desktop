@@ -1,10 +1,12 @@
+import type { HappyAgentSessionId } from "../happyAgent/happyAgentTypes.js";
 import type { UserError } from "../types.js";
 import type { HappyAgentArtifactId, HappyAgentCollaborativeArtifactType } from "./artifactTypes.js";
 
 /**
- * Making a document, todo list, or calendar from the Artifacts page: the
- * dialog that names it while it is open, and the last one the Happy Agent
- * refused, until the reader dismisses it or makes another.
+ * Making a document, todo list, or calendar: from the Artifacts page, through
+ * the dialog that names it while it is open, or an untitled document in a
+ * conversation, from a new tab; and the last one the Happy Agent refused,
+ * until the reader dismisses it or makes another.
  */
 export interface HappyAgentArtifactCreationSnapshot {
     readonly dialog:
@@ -14,6 +16,8 @@ export interface HappyAgentArtifactCreationSnapshot {
         readonly type: HappyAgentCollaborativeArtifactType;
         readonly title: string;
         readonly error: UserError;
+        /** The conversation it was being made in; absent for one from the Artifacts page. */
+        readonly agentId?: HappyAgentSessionId;
     } | null;
 }
 
@@ -34,6 +38,15 @@ export interface HappyAgentArtifactCreationStore {
         title: string,
         image?: Blob,
     ): { readonly artifactId: HappyAgentArtifactId; readonly created: Promise<void> } | undefined;
+    /**
+     * Makes an untitled document in `agentId`'s conversation. The id is the
+     * artifact's at once; `created` settles once the Happy Agent has it, and
+     * rejects with a displayable `UserError` if it refused, which is then
+     * also kept as `refused`.
+     */
+    documentCreate(
+        agentId: HappyAgentSessionId,
+    ): { readonly artifactId: HappyAgentArtifactId; readonly created: Promise<void> } | undefined;
     refusedDismiss(): void;
     [Symbol.dispose](): void;
 }
@@ -43,6 +56,7 @@ export interface HappyAgentArtifactCreationDeps {
         type: HappyAgentCollaborativeArtifactType,
         title: string,
         image: Blob | undefined,
+        agentId: HappyAgentSessionId | undefined,
     ) => { readonly artifactId: HappyAgentArtifactId; readonly created: Promise<void> };
 }
 
@@ -75,9 +89,20 @@ export function happyAgentArtifactCreationStoreCreate(
             const dialog = snapshot.dialog;
             if (dialog.phase !== "open" || disposed) return undefined;
             const type = dialog.type;
-            const made = deps.create(type, title, image);
+            const made = deps.create(type, title, image, undefined);
             publish({ dialog: CLOSED, refused: null });
             made.created.catch((error: UserError) => publish({ refused: { type, title, error } }));
+            return made;
+        },
+        documentCreate(agentId) {
+            if (disposed) return undefined;
+            const type = "rich_document";
+            const title = "Untitled";
+            const made = deps.create(type, title, undefined, agentId);
+            publish({ refused: null });
+            made.created.catch((error: UserError) =>
+                publish({ refused: { type, title, error, agentId } }),
+            );
             return made;
         },
         refusedDismiss() {

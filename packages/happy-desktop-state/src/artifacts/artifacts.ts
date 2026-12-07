@@ -109,16 +109,12 @@ export interface HappyAgentArtifacts {
     /** One calendar artifact's events, kept for the life of the connection like a todo list. */
     calendar(artifactId: HappyAgentArtifactId): HappyAgentCalendarStore;
     /**
-     * Making a document, todo list, or calendar from the Artifacts page. One
-     * is made by the reader outside any conversation; its id is known at once,
-     * and its content store waits for the Happy Agent to have it.
+     * Making a document, todo list, or calendar: from the Artifacts page,
+     * outside any conversation, or a document in a conversation, from a new
+     * tab. Its id is known at once, and its content store waits for the Happy
+     * Agent to have it.
      */
     creation(): HappyAgentArtifactCreationStore;
-    /**
-     * Creates an empty Markdown artifact made in `agentId`'s conversation and
-     * resolves with its id. Rejects with a displayable `UserError`.
-     */
-    artifactCreate(agentId: HappyAgentSessionId): Promise<HappyAgentArtifactId>;
     /**
      * Reads whether an artifact is a live page, and the address it shows: the
      * numbered version's when `version` names one, else the latest's. Resolves
@@ -220,13 +216,15 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
         (people ??= inert(happyAgentArtifactPeopleCreate(deps.client, deps.team)));
     /**
      * Makes a document, todo list, or calendar the reader named, under an id
-     * minted here. Its picture goes with it where the Happy Agent keeps
-     * artifact pictures; one that cannot be read leaves it without.
+     * minted here, in the conversation `agentId` when one is named. Its picture
+     * goes with it where the Happy Agent keeps artifact pictures; one that
+     * cannot be read leaves it without.
      */
     function collaborativeCreate(
         type: HappyAgentCollaborativeArtifactType,
         title: string,
         picture: Blob | undefined,
+        agentId: HappyAgentSessionId | undefined,
     ): { readonly artifactId: HappyAgentArtifactId; readonly created: Promise<void> } {
         const artifactId = artifactIdCreate() as HappyAgentArtifactId;
         const mutationId = globalThis.crypto.randomUUID();
@@ -249,6 +247,9 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                           id: artifactId,
                           // One key for every attempt, so a retried create makes one artifact.
                           mutationId,
+                          ...(agentId === undefined
+                              ? {}
+                              : { source: { kind: "agent" as const, agentId } }),
                           ...(image === undefined ? {} : { image }),
                       }),
                   )
@@ -429,21 +430,6 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                 };
             } catch {
                 return undefined;
-            }
-        },
-        async artifactCreate(agentId) {
-            if (disposed) throw new UserError("This Happy Agent is no longer connected.");
-            try {
-                const response = await deps.client.createArtifact({
-                    files: [{ path: "index.md", text: "" }],
-                    mutationId: globalThis.crypto.randomUUID(),
-                    source: { kind: "agent", agentId },
-                    title: "Untitled",
-                    type: "markdown",
-                });
-                return response.artifact.id as HappyAgentArtifactId;
-            } catch (error) {
-                throw happyAgentUserError(error);
             }
         },
         [Symbol.dispose]() {

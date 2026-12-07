@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
 import { Icon, type IconName } from "./Icon";
@@ -138,6 +139,13 @@ export interface BrowserStartTool {
     onSelect(): void;
 }
 
+/** A tool on a new tab that the host refused: what was not made, and why. */
+export interface BrowserStartRefusal {
+    readonly title: string;
+    readonly message: string;
+    onDismiss(): void;
+}
+
 /** A page this browser visited, offered again on a new tab. */
 export interface BrowserStartPage {
     readonly url: string;
@@ -171,6 +179,11 @@ export interface BrowserPanelProps {
     start?: {
         readonly tools: readonly BrowserStartTool[];
         readonly recent: readonly BrowserStartPage[];
+        /**
+         * What a tool was refused, said under everything the tab offers so
+         * nothing it offers moves, until it is dismissed or tried again.
+         */
+        readonly refused?: BrowserStartRefusal;
     };
     /**
      * The pane header the browser stands under. A lone tab's header is its one
@@ -527,6 +540,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
                         onAddressAsk={() => setAddressAsked(addressAsked + 1)}
                         onPageOpen={load}
                         recent={props.start.recent}
+                        {...(props.start.refused ? { refused: props.start.refused } : {})}
                         tools={props.start.tools}
                     />
                 ) : null}
@@ -566,6 +580,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
 function BrowserStart(props: {
     tools: readonly BrowserStartTool[];
     recent: readonly BrowserStartPage[];
+    refused?: BrowserStartRefusal;
     onPageOpen: (url: string) => void;
     onAddressAsk: () => void;
 }) {
@@ -607,6 +622,20 @@ function BrowserStart(props: {
                     </>
                 ) : null}
             </div>
+            {props.refused ? (
+                <div
+                    className="happy-browser-panel__start-refused"
+                    data-happy-desktop-ui="browser-start-refused"
+                >
+                    <Banner
+                        onDismiss={props.refused.onDismiss}
+                        tone="danger"
+                        title={props.refused.title}
+                    >
+                        {props.refused.message}
+                    </Banner>
+                </div>
+            ) : null}
         </nav>
     );
 }

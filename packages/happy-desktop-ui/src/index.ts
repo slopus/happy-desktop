@@ -966,6 +966,7 @@ export {
     type BrowserRefusal,
     type BrowserGuestOwner,
     type BrowserStartPage,
+    type BrowserStartRefusal,
     type BrowserStartTool,
 } from "./BrowserPanel";
 export { WindowCover } from "./WindowOverlay";
