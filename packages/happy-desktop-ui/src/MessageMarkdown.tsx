@@ -232,6 +232,7 @@ export const MessageReferenceLink = ({
 const MarkdownTrailingContext = createContext<{
     endOffset: number;
     node: ReactNode;
+    free: boolean;
 } | null>(null);
 const MarkdownGenerationStatusContext = createContext<MessageGenerationStatus | undefined>(
     undefined,
@@ -616,15 +617,18 @@ const MarkdownLink = ({
 /** The no-break space glues the time to the paragraph's last word or link,
  * which stays outside the nowrap span so that one too long for a line still
  * breaks inside itself. */
-function appendTrailingInline(children: ReactNode, trailing: ReactNode): ReactNode {
+function appendTrailingInline(children: ReactNode, trailing: ReactNode, free: boolean): ReactNode {
     return (
         <>
             {children}
+            {/* A free run never holds the last word: the zero-width space lets
+                it leave for a line of its own, and takes no room. */}
+            {free ? "\u200b" : null}
             <span
                 className="happy-message__trailing-inline"
                 data-happy-desktop-ui="message-trailing-inline"
             >
-                {"\u00a0"}
+                {free ? null : "\u00a0"}
                 {trailing}
             </span>
         </>
@@ -639,7 +643,7 @@ const MarkdownParagraph = ({
     return (
         <p {...props}>
             {trailing !== null && node?.position?.end.offset === trailing.endOffset
-                ? appendTrailingInline(children, trailing.node)
+                ? appendTrailingInline(children, trailing.node, trailing.free)
                 : children}
         </p>
     );
@@ -951,6 +955,8 @@ export function renderMessageMarkdown(
     references?: MessageReferences,
     onFileLinkOpen?: FileLinkOpenHandler,
     layoutRender?: MessageLayoutRender,
+    /** The trailing content may leave the last word for a line of its own. */
+    trailingFree = false,
 ): ReactNode {
     const text = messageReferencesResolve(source, references, generationStatus === "streaming");
     return (
@@ -960,7 +966,11 @@ export function renderMessageMarkdown(
                     value={
                         trailing === undefined
                             ? null
-                            : { endOffset: text.trimEnd().length, node: trailing }
+                            : {
+                                  endOffset: text.trimEnd().length,
+                                  node: trailing,
+                                  free: trailingFree,
+                              }
                     }
                 >
                     <MarkdownReferencesContext.Provider value={references}>

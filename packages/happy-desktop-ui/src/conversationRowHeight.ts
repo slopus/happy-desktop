@@ -38,6 +38,7 @@ import {
     errorTextHeight,
     markdownBodyHeight,
     markdownBodyPrepare,
+    markdownBodyWidth,
     plainTextHeight,
     MESSAGE_PLAIN_LINE_HEIGHT,
     messageTextLayoutCacheCreate,
@@ -416,16 +417,18 @@ const PEOPLE_INCOMING_INSET = INCOMING_INSET + 2;
  * 48px in: the row's 48px padding in place of the 20px it has without one.
  */
 export const PEOPLE_FACE_LANE = 28;
-/** `.happy-message__peer-name`: the 18px name line and the 2px between it and the words. */
+/** `.happy-message__peer-name`: the 18px name line under the 2px that lowers it. */
 const PEOPLE_NAME_HEIGHT = 20;
 /**
  * `.happy-message[data-peer] .happy-message__body`: a bubble among people
- * pads 5px above and below and 11px at each side, and is never wider than
+ * pads 6px above and 5px below and 11px at each side, and is never wider than
  * 480px however wide the window.
  */
-const PEOPLE_BUBBLE_PADDING_BLOCK = 10;
+const PEOPLE_BUBBLE_PADDING_BLOCK = 11;
 const PEOPLE_BUBBLE_PADDING = 22;
 const PEOPLE_BUBBLE_MAX = 480;
+/** `.happy-message[data-peer] .happy-message__hover-meta`: the clear 12px between the last word and the time. */
+const PEOPLE_TIME_GAP = 12;
 /** `.happy-message__peer-bar`: the name's own bar over a message with no text. */
 const PEOPLE_NAME_BAR_HEIGHT = 28;
 /** The transparent-until-hover time that shares an own message's bubble line. */
@@ -971,6 +974,7 @@ function messageMarkdownBodyHeight(
         input.mermaidEnabled,
         input.streaming,
         messageLayoutsHeight(input.layouts),
+        input.people !== undefined,
     );
 }
 
@@ -1100,6 +1104,52 @@ function attachmentIsPhoto(attachment: ConversationAttachment): boolean {
  * block, which the bar joins. `undefined` when the row carries no such bar, or
  * the bar stands over a file and is only as wide as the name.
  */
+/**
+ * The width of a bubble among people whose body is plain paragraphs: its
+ * widest laid-out line, with the time where it shares the last one, and never
+ * less than the name it opens on, plus the bubble's padding. A wrapped bubble
+ * then hugs its words instead of filling the cap. `undefined` for a body the
+ * model does not lay out line by line, which keeps the width its content takes.
+ */
+export function conversationMessagePeerBodyWidth(
+    entry: Extract<ConversationEntry, { kind: "message" }>,
+    grouped: boolean,
+    context: ConversationRowContext,
+    cache: MessageTextLayoutCache | undefined,
+    people: ConversationMessagePeople | undefined,
+    /**
+     * Which fonts the widths are measured in (`messageTextLayoutFontGenerationGet`).
+     * The cache answers for the current ones whatever is passed; a caller that
+     * keeps the result names them, so a font arriving asks again.
+     */
+    _fontGeneration: number | undefined,
+): number | undefined {
+    const message = entry.message;
+    if (people === undefined || message.deleted === true) return undefined;
+    const input = conversationMessageHeightInput(
+        entry,
+        grouped,
+        context,
+        cache ? { text: cache } : undefined,
+        people,
+    );
+    if (!input.bodyVisible || input.bodyFormat === "plain" || input.streaming) return undefined;
+    const measure = messageBodyMeasure(input.width, input.treatment, "", input.textCache, true);
+    const text = markdownBodyWidth(
+        messageReferencesResolve(input.body, input.references, false),
+        measure,
+        input.textCache,
+        input.trailingExtraWidth,
+    );
+    if (text === undefined) return undefined;
+    const name = people.named
+        ? uiTextNaturalWidth(message.sender?.displayName ?? "", 13, input.textCache, 600)
+        : 0;
+    /* A pixel over the widest line: lines that fit the measure fit this too,
+       and no line gains a word, since none fitted at the wider measure. */
+    return Math.min(measure, Math.ceil(Math.max(text, name)) + 1) + PEOPLE_BUBBLE_PADDING;
+}
+
 export function conversationMessagePeerBarWidth(
     entry: Extract<ConversationEntry, { kind: "message" }>,
     listWidth: number,
@@ -1198,6 +1248,7 @@ export function* conversationRowHeightPrepare(
                 input.textCache,
                 input.trailingExtraWidth,
                 input.mermaidEnabled,
+                input.people !== undefined,
             );
     }
     conversationRowHeight(entries, index, context, cache);
@@ -1209,11 +1260,7 @@ export function* conversationRowHeightPrepare(
  */
 function peopleTrailingTimeWidth(time: string, cache: MessageTextLayoutCache | undefined): number {
     if (!time) return 0;
-    return (
-        GROUPED_TRAILING_META_PADDING +
-        uiTextNaturalWidth("\u00a0", 16, cache) +
-        uiTextNaturalWidth(time, 11, cache)
-    );
+    return PEOPLE_TIME_GAP + uiTextNaturalWidth(time, 11, cache);
 }
 
 /**

@@ -1370,7 +1370,9 @@ export function ConversationView(props: ConversationViewProps) {
                                             viewerId: props.viewerId,
                                         }),
                                     )}
-                                    {...(props.people ? { separators: "pill" as const } : {})}
+                                    {...(props.people
+                                        ? { separators: "pill" as const, textLayoutGeneration }
+                                        : {})}
                                     entry={entry}
                                     grouped={
                                         entry.kind === "message"
