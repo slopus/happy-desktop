@@ -8638,11 +8638,29 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     /**
      * One tab closed by the reader — Cmd-W, its ×, or its menu's single-tab
      * item, which all mean the same thing. A file, a tool, the review, or a
-     * detached subagent simply closes. A conversation nobody has written in
-     * goes at once: there is nothing in it to lose. Anything else is asked
-     * about first, lightly, since an archived chat can be found and revived.
+     * detached subagent simply closes. A task is left at once, as its sidebar
+     * control leaves it: the reader's list loses it and it carries on for
+     * everyone else; a draft has nobody else, so it is discarded. A
+     * conversation nobody has written in goes at once: there is nothing in it
+     * to lose. Anything else is asked about first, lightly, since an archived
+     * chat can be found and revived.
      */
     const tabCloseRequest = (tabId: string) => {
+        const task =
+            tabId === detachedConversationId
+                ? undefined
+                : props.workspace
+                      .get()
+                      .list.tasks.find((candidate) => candidate.conversation.id === tabId);
+        if (task) {
+            if (!happyAgentOnline()) return;
+            void (
+                task.draft === true
+                    ? props.workspace.taskArchive(task.id)
+                    : props.workspace.taskLeave(task.id)
+            ).catch(() => undefined);
+            return;
+        }
         // Only the open conversation's transcript is read, so a background
         // tab is never known to be empty and is asked about.
         const content = happyAgentConversationContent(
@@ -8662,10 +8680,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         conversationArchiveRun(archive);
     };
     /**
-     * What Cmd-W archives when it lands on a conversation: a project's chat,
-     * a task, or a subtask the reader may archive. Undefined for a tab it only
-     * closes — a file, a tool, the review, a detached subagent — and for a
-     * bot, which Cmd-W never archives.
+     * What Cmd-W archives when it lands on a conversation: a project's chat or
+     * a subtask the reader may archive. Undefined for a tab it only closes — a
+     * file, a tool, the review, a detached subagent — and for a bot, which
+     * Cmd-W never archives. A task is left, never archived, before this is
+     * asked.
      */
     const conversationArchiveTargetFind = (
         tabId: string,
@@ -8685,9 +8704,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (currentGroup.singleConversationId === undefined)
             return { kind: "session", conversationId };
         if (currentGroup.singleConversationId !== tabId) return undefined;
-        const task = current.list.tasks.find((candidate) => candidate.conversation.id === tabId);
-        if (task)
-            return task.canArchive ? { kind: "task", taskId: task.id, conversationId } : undefined;
         // A bot's subtask is always the reader's to archive; a task's, when
         // the task itself is.
         const inSubtasks = (roots: readonly Pick<HappyAgentTask, "subtasks">[]) =>
@@ -8701,9 +8717,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         switch (target.kind) {
             case "session":
                 groupTabsClose([target.conversationId]);
-                return;
-            case "task":
-                void props.workspace.taskArchive(target.taskId).catch(() => undefined);
                 return;
             case "subtask":
                 void props.workspace.subtaskArchive(target.conversationId).catch(() => undefined);

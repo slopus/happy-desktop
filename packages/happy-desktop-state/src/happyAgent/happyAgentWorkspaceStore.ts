@@ -1420,11 +1420,6 @@ export type HappyAgentGroupArchiveSnapshot =
  */
 export type HappyAgentConversationArchiveConfirmSnapshot =
     | { readonly kind: "session"; readonly conversationId: HappyAgentSessionId }
-    | {
-          readonly kind: "task";
-          readonly taskId: HappyAgentTaskId;
-          readonly conversationId: HappyAgentSessionId;
-      }
     | { readonly kind: "subtask"; readonly conversationId: HappyAgentSessionId };
 
 /** Which of the three things a project can say about where its sessions run. */
