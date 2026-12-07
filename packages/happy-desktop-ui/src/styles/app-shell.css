@@ -274,14 +274,20 @@
     position: relative;
 }
 
-.happy-desktop-app-shell__sidebar-controls[data-collapsed] {
-    width: calc(var(--happy-integrated-leading-inset) + 60px + 56px);
+/* Where the band's controls end once the sidebar is folded, in the window's
+   own position: past the last 28px control they draw, at 4px steps, and 24px
+   on, where their hairline stands and what follows them in the band starts.
+   The count is the cluster's, so a toggle with back and forward and one with
+   the new-work action too each keep the same 24px. */
+.happy-desktop-app-shell[data-sidebar-travel] .happy-desktop-app-shell__main {
+    --happy-app-shell-controls-lane: calc(
+        var(--happy-integrated-leading-inset) - var(--happy-integrated-leading-reach, 0px) +
+            var(--happy-app-shell-sidebar-controls, 1) * 32px - 4px + 24px
+    );
 }
 
-.happy-desktop-app-shell__sidebar-controls[data-collapsed]:has(
-    > .happy-desktop-app-shell__history
-) {
-    width: calc(var(--happy-integrated-leading-inset) + 60px + 56px + 64px);
+.happy-desktop-app-shell__sidebar-controls[data-collapsed] {
+    width: calc(var(--happy-app-shell-controls-lane) + var(--happy-integrated-leading-reach, 0px));
 }
 
 /* A short hairline between the toggle and the tabs, clear of the band's top
@@ -297,7 +303,7 @@
 
 .happy-desktop-app-shell__sidebar-controls[data-collapsed]
     > .happy-desktop-app-shell__sidebar-controls-rule {
-    left: calc(var(--happy-integrated-leading-inset) + 60px + 56px);
+    left: calc(var(--happy-app-shell-controls-lane) + var(--happy-integrated-leading-reach, 0px));
     top: calc(var(--happy-integrated-band-height) * 0.2);
     height: calc(var(--happy-integrated-band-height) * 0.6);
 }
@@ -320,7 +326,7 @@
     [data-app-shell-pane="workspace"]
     > .happy-tabbed-pane
     > .happy-tabbed-pane__bar {
-    padding-left: calc(var(--happy-integrated-leading-inset) + 60px + 56px);
+    padding-left: var(--happy-app-shell-controls-lane);
 }
 
 /* Without a strip, a lone tab's header row stands in the same band: its name
@@ -333,9 +339,7 @@
     > .happy-tabbed-pane
     > .happy-tabbed-pane__body
     .happy-pane-header[data-layout="lone"] {
-    --happy-pane-header-lead-inset: calc(
-        var(--happy-integrated-leading-inset) + 60px + 56px + 12px
-    );
+    --happy-pane-header-lead-inset: calc(var(--happy-app-shell-controls-lane) + 12px);
 }
 
 /* The header continues the navigation surface. Content below the band is

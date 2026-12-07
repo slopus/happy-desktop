@@ -361,12 +361,24 @@ function Pane(props: {
     );
 }
 
-/** The window as the app assembles it: shell, sidebar, and the task as the main lane. */
-function Window(props: { readonly children: ReactNode; readonly sidebarCollapsed?: boolean }) {
+/**
+ * The window as the app assembles it: shell, sidebar, and the task as the main
+ * lane. In a browser tab there are no window controls, and the folded
+ * sidebar's band also offers a new task.
+ */
+function Window(props: {
+    readonly children: ReactNode;
+    readonly sidebarCollapsed?: boolean;
+    readonly browserTab?: boolean;
+}) {
     return (
         <div style={{ display: "flex", transform: "translateZ(0)", width: "100%", height: "100%" }}>
             <AppShell
                 navigationChrome="integrated"
+                {...(props.browserTab
+                    ? { sidebarCollapsedAction: { label: "New task", onClick: noop } }
+                    : {})}
+                sidebarOwnsCreate
                 navigationHistory={{
                     canGoBack: true,
                     canGoForward: false,
@@ -389,7 +401,7 @@ function Window(props: { readonly children: ReactNode; readonly sidebarCollapsed
                 sidebarCollapsedLayout="overlay"
                 sidebarCollapsible
                 sidebarDefaultWidth={288}
-                windowControls
+                windowControls={!props.browserTab}
             >
                 {props.children}
             </AppShell>
@@ -634,6 +646,8 @@ interface Screen {
     readonly detail: string;
     /** The window's sidebar folded away, giving the task the whole width. */
     readonly sidebarCollapsed?: boolean;
+    /** Drawn in a browser tab rather than the desktop window. */
+    readonly browserTab?: boolean;
     readonly content: (scope: string) => ReactNode;
 }
 
@@ -673,6 +687,45 @@ const SCREENS: readonly Screen[] = [
         label: "D2 · A document in a wide main",
         detail: "layout: { kind: \"split\", size: { kind: \"fixed\", side: 360 } }, the sidebar folded. Main is wider than the content column, so the document's ⋯, link, and close end on the column's trailing edge, not the pane's; its name stays at the pane's inset.",
         sidebarCollapsed: true,
+        content: (scope) => (
+            <Split main={[PLAN]} scope={scope} side={[CHAT]} size={{ kind: "fixed", side: 360 }} />
+        ),
+    },
+    {
+        id: "d3-strip-folded",
+        label: "D3 · A strip in main, the sidebar folded",
+        detail: "Two documents in main with the sidebar folded. The strip's first tab starts 24px past the last of the window's controls, at their hairline, however many controls the band draws; a lone document's name starts 12px further on.",
+        sidebarCollapsed: true,
+        content: (scope) => (
+            <Split
+                main={[PLAN, FUNNEL]}
+                scope={scope}
+                side={[CHAT]}
+                size={{ kind: "fixed", side: 360 }}
+            />
+        ),
+    },
+    {
+        id: "d4-strip-folded-browser",
+        label: "D4 · The same in a browser tab",
+        detail: "The web build: no traffic lights, and the folded band also offers a new task, so it draws four controls from the window's edge. The strip still starts 24px past the last of them.",
+        sidebarCollapsed: true,
+        browserTab: true,
+        content: (scope) => (
+            <Split
+                main={[PLAN, FUNNEL]}
+                scope={scope}
+                side={[CHAT]}
+                size={{ kind: "fixed", side: 360 }}
+            />
+        ),
+    },
+    {
+        id: "d5-lone-folded-browser",
+        label: "D5 · A lone document in a browser tab",
+        detail: "One document in main with the sidebar folded, in a browser tab: its name starts 12px past where the strip would, clear of back and forward.",
+        sidebarCollapsed: true,
+        browserTab: true,
         content: (scope) => (
             <Split main={[PLAN]} scope={scope} side={[CHAT]} size={{ kind: "fixed", side: 360 }} />
         ),
@@ -848,7 +901,10 @@ export function TaskLayoutFlowPage() {
                     screen={`${screen.id}-1440x900`}
                     window={WINDOW}
                 >
-                    <Window sidebarCollapsed={screen.sidebarCollapsed}>
+                    <Window
+                        browserTab={screen.browserTab}
+                        sidebarCollapsed={screen.sidebarCollapsed}
+                    >
                         {screen.content(screen.id)}
                     </Window>
                 </FullScreenSpecimen>
