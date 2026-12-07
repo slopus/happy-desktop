@@ -691,6 +691,7 @@
    the room kept for it, never seen, so the words wrap clear of it and the row
    is as tall as `peopleTrailingTimeWidth` in `conversationRowHeight.ts` says. */
 .happy-message[data-peer]:not([data-agent]) .happy-message__hover-meta {
+    padding-left: 12px;
     visibility: hidden;
     opacity: 1;
 }

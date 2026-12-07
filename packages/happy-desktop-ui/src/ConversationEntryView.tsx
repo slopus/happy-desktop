@@ -3,6 +3,7 @@ import { MarkdownLayoutCacheContext } from "./MessageMarkdown";
 import {
     conversationMessageCompactLayout,
     conversationMessagePeerBarWidth,
+    conversationMessagePeerBodyWidth,
     conversationMessageRecordingOnly,
     type ConversationMessagePeople,
 } from "./conversationRowHeight";
@@ -128,6 +129,11 @@ export type ConversationEntryViewProps = {
      * unread: among people, as pills on the wallpaper.
      */
     separators?: "pill";
+    /**
+     * Advances when an installed font changes how text breaks. A row among
+     * people sizes its bubble from the text layout, so it lays out again.
+     */
+    textLayoutGeneration?: number;
     /**
      * The text the copy under the reader's own message takes: their whole run
      * of messages, given only to the row that closes the run.
@@ -718,6 +724,22 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         people === undefined || rowWidth === undefined
             ? undefined
             : conversationMessagePeerBarWidth(entry, rowWidth, people);
+    const bodyWidth =
+        people === undefined || rowWidth === undefined || compact !== undefined
+            ? undefined
+            : conversationMessagePeerBodyWidth(
+                  entry,
+                  props.grouped === true,
+                  {
+                      width: rowWidth,
+                      surface: "conversation",
+                      viewerId: props.viewerId,
+                      references: props.references,
+                  },
+                  textCache,
+                  people,
+                  props.textLayoutGeneration,
+              );
     const peer: MessagePeer | undefined =
         people === undefined
             ? undefined
@@ -729,6 +751,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                       : {}),
                   ...(people.lane ? { lane: true, face: people.closes && !own } : {}),
                   ...(barWidth === undefined ? {} : { barWidth }),
+                  ...(bodyWidth === undefined ? {} : { bodyWidth }),
                   ...(conversationMessageRecordingOnly(entry) ? { attachmentTime: true } : {}),
               };
     return (

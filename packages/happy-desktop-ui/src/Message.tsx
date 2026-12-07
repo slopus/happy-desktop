@@ -189,6 +189,11 @@ export type MessagePeer = {
      */
     readonly barWidth?: number;
     /**
+     * The bubble's width, from the transcript's own text layout: its widest
+     * line and its padding. Without it the bubble is as wide as its content takes.
+     */
+    readonly bodyWidth?: number;
+    /**
      * The message is only a recording, which carries the message's time as a
      * picture does.
      */
@@ -661,7 +666,9 @@ export function Message(props: MessageProps) {
                         ? ({
                               "--message-preview-height": `${local.bodyFold.previewHeight}px`,
                           } as CSSProperties)
-                        : undefined
+                        : peerMode && local.peer?.bodyWidth !== undefined
+                          ? { width: `${String(local.peer.bodyWidth)}px` }
+                          : undefined
                 }
                 data-happy-desktop-ui="message-body"
                 ref={body}
@@ -689,6 +696,7 @@ export function Message(props: MessageProps) {
                                 local.references,
                                 local.onFileLinkOpen,
                                 local.layoutRender,
+                                peerMode,
                             ),
                         )
                       : null}
@@ -716,7 +724,7 @@ export function Message(props: MessageProps) {
                         {local.emptyText}
                         {peerMode && inlineIncomingHoverMeta ? (
                             <>
-                                {"\u00a0"}
+                                {"\u200b"}
                                 {inlineIncomingHoverMeta}
                             </>
                         ) : null}

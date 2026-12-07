@@ -31,6 +31,9 @@ import { ComponentPage, FullScreenSpecimen } from "../kit";
 export const componentNumber = "P-066";
 
 const noop = () => undefined;
+/* One line whose time still fits beside it at the 480px cap; a full stop more
+   and the time takes the line below. */
+const FIT_JUST = "We can ship the phone sign in first and add the code too!";
 const windowSize = { width: 1080, height: 700 };
 const people: readonly HappyMessagingPerson[] = [
     { id: "u-ada", name: "Ada Park" },
@@ -174,6 +177,25 @@ const rhythmMessages = messagesOf(
         (index % 10) * 60_000;
     return { ...message, createdAt };
 });
+
+/* Bubbles that hug their words: each text from someone else and from the
+   reader, so both sides show the same wrap and the same fit. */
+const fitTexts = [
+    "you just do auth on phone but i guess we can add qr code",
+    "you just do auth on phone but i guess we can add a qr code afterwards-if-we-need-it",
+    FIT_JUST,
+    `${FIT_JUST}.`,
+    "Pneumonoultramicroscopicsilicovolcanoconiosissupercalifragilisticexpialidociousantidisestablishment",
+    "The notes for the release are up, with the list of what changed since last week, at https://example.com/releases/2026-12/notes",
+    "認証は電話で行いますが、あとでQRコードを追加することもできると思います。デスクトップでも同じ流れにしましょう。",
+    "🎉🎉🎉",
+];
+const fitMessages = messagesOf(
+    fitTexts.flatMap((text): FixtureMessage[] => [
+        { authorUserId: "u-jamie", text },
+        { authorUserId: "u-ada", text },
+    ]),
+);
 
 const manyMessages = messagesOf(
     Array.from({ length: 36 }, (_, index): FixtureMessage => {
@@ -753,6 +775,15 @@ export function HappyMessagingBlueprintPage() {
                 window={windowSize}
             >
                 <Channel channel={{ ...read, messages: rhythmMessages, unreadFromSeq: 27 }} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A wrapped bubble is as wide as its widest line, and the time never moves a word: it stands after the last line where it fits and under it where it does not."
+                label="Bubbles that hug their words"
+                number="05e"
+                screen="bubble-fit"
+                window={{ width: 1080, height: 1520 }}
+            >
+                <Channel channel={{ ...read, messages: fitMessages }} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A picture in a channel and one in an agent's conversation open in the same viewer."
