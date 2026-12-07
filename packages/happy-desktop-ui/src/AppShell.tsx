@@ -493,6 +493,12 @@ export function AppShell(props: AppShellProps) {
     const sidebarToggleLabel = sidebarHidden
         ? (local.sidebarExpandLabel ?? "Show sidebar")
         : (local.sidebarCollapseLabel ?? "Hide sidebar");
+    // How many controls the band's cluster draws: the toggle, the folded
+    // sidebar's new-work action, back and forward. What follows the cluster
+    // in the band starts from where the last of them ends.
+    const sidebarCompose =
+        local.sidebarCollapsedAction !== undefined && (sidebarHidden || !local.sidebarOwnsCreate);
+    const sidebarControlCount = 1 + (sidebarCompose ? 1 : 0) + (local.navigationHistory ? 2 : 0);
     const sidebarControls = sidebarTravel ? (
         <div
             className="happy-desktop-app-shell__sidebar-controls"
@@ -521,7 +527,7 @@ export function AppShell(props: AppShellProps) {
                     <Icon name={sidebarHidden ? "sidebar-expand" : "sidebar-collapse"} size={16} />
                 </button>
             </Tooltip>
-            {local.sidebarCollapsedAction && (sidebarHidden || !local.sidebarOwnsCreate) ? (
+            {local.sidebarCollapsedAction && sidebarCompose ? (
                 <Tooltip
                     align="start"
                     label={local.sidebarCollapsedAction.label}
@@ -573,6 +579,7 @@ export function AppShell(props: AppShellProps) {
             ? ({
                   "--happy-app-shell-sidebar-edge": `${String(sidebarEdge)}px`,
                   "--happy-app-shell-sidebar-width": `${String(clamp(sidebarWidth, sidebarMin, sidebarMax))}px`,
+                  "--happy-app-shell-sidebar-controls": sidebarControlCount,
               } as CSSProperties)
             : {}),
     };
