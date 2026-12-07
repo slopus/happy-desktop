@@ -788,13 +788,11 @@ export function localOnboardingStage(view: LocalOnboardingView): OnboardingStage
         case "windows-sandbox":
             return "sandbox";
         case "happy-mobile-desktop":
-            return view.step.kind === "link" ? "get-app" : "connect-phone";
         case "happy-mobile-checking":
         case "happy-mobile-offer":
-            return "get-app";
         case "happy-mobile-pairing":
         case "finishing":
-            return "connect-phone";
+            return "get-app";
         default:
             return "setup";
     }

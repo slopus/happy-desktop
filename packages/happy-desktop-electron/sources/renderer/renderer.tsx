@@ -730,7 +730,6 @@ function DesktopOnboardingGate(props: {
         "subscriptions",
         "sandbox",
         "get-app",
-        "connect-phone",
     ];
     const behind = (stage: OnboardingStage) =>
         current !== undefined && order.indexOf(stage) < order.indexOf(current);

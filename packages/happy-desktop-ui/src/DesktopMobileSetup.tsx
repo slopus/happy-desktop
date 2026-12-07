@@ -115,13 +115,13 @@ function EncryptionLink(props: { onExternalOpen?(url: string): void }) {
  */
 export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPageProps {
     const { step } = props;
-    // One screen gets the app and links it; the bar's last step is the link made.
+    // One screen gets the app and links it; Settings' own bar still names both.
     const mobile: MobileOnboardingStage = step.kind === "link" ? "get-app" : "complete";
     // A failed pairing shows in its own panel, not on the bar.
     const steps = props.onboarding ? (
         <OnboardingSteps
             scope="desktop"
-            stage={mobile === "complete" ? "connect-phone" : "get-app"}
+            stage="get-app"
             {...(props.sandboxStep ? { sandbox: true } : {})}
             {...(props.onStageSelect ? { onStageSelect: props.onStageSelect } : {})}
             {...(props.selectableStages ? { selectable: props.selectableStages } : {})}

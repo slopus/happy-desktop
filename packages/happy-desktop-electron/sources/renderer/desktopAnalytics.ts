@@ -351,8 +351,6 @@ function stepOf(
             return undefined;
         case "get-app":
             return "get_app";
-        case "connect-phone":
-            return "connect_phone";
     }
 }
 

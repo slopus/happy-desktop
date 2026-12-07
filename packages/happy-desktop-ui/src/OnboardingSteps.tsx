@@ -1,11 +1,12 @@
 import { SegmentedProgress, type SegmentedProgressSegment } from "./SegmentedProgress";
 
 /**
- * Setup, end to end, as one flat sequence. Mobile is two ordinary steps rather
- * than a branch: a sequence that nests inside itself has to be read twice to
- * answer where you are.
+ * Setup, end to end, as one flat sequence. Mobile is one ordinary step rather
+ * than a branch: getting the app and linking it share one page, and a
+ * sequence that nests inside itself has to be read twice to answer where you
+ * are.
  */
-export type OnboardingStage = "setup" | "subscriptions" | "sandbox" | "get-app" | "connect-phone";
+export type OnboardingStage = "setup" | "subscriptions" | "sandbox" | "get-app";
 /** The same two mobile steps, on their own, for Settings rather than first run. */
 export type MobileOnboardingStage = "get-app" | "connect-phone" | "complete";
 
@@ -41,7 +42,6 @@ const desktopStages = [
     { id: "subscriptions", label: "Subscriptions" },
     { id: "sandbox", label: "Sandbox" },
     { id: "get-app", label: "Get Mobile App" },
-    { id: "connect-phone", label: "Link Mobile App" },
 ] as const satisfies readonly {
     readonly id: OnboardingStage;
     readonly label: string;
