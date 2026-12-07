@@ -243,9 +243,12 @@ function laneMaxWidthOf(
     cap: number,
     min: number,
     occupied: number,
+    room: number,
     workspaceMin = WORKSPACE_MIN_WIDTH,
 ): number {
-    const viewport = typeof window === "undefined" ? 0 : window.innerWidth;
+    // The shell's own measured room, not the window's: an embedded shell sits
+    // beside the outer one's sidebar, which the window width knows nothing of.
+    const viewport = room > 0 ? room : typeof window === "undefined" ? 0 : window.innerWidth;
     if (!(viewport > 0)) return cap;
     return Math.max(min, Math.min(cap, viewport - occupied - workspaceMin));
 }
@@ -518,9 +521,11 @@ export function AppShell(props: AppShellProps) {
             ? 0
             : panelWidthState;
     const sidebarMax =
-        local.sidebarMaxWidth ?? laneMaxWidthOf(sidebarCap, sidebarMin, panelOccupied);
+        local.sidebarMaxWidth ??
+        laneMaxWidthOf(sidebarCap, sidebarMin, panelOccupied, contentWidth, workspaceMin);
     const panelMax =
-        local.panelMaxWidth ?? laneMaxWidthOf(panelCap, panelMin, sidebarOccupied, workspaceMin);
+        local.panelMaxWidth ??
+        laneMaxWidthOf(panelCap, panelMin, sidebarOccupied, contentWidth, workspaceMin);
     const sidebarInteractive = local.sidebarCollapsible === true;
     const sidebarSized = sidebarInteractive || local.sidebarDefaultWidth !== undefined;
     const sidebarShortcut = local.sidebarShortcut === true && sidebarInteractive;
@@ -684,7 +689,7 @@ export function AppShell(props: AppShellProps) {
               // rather than eat its tab strip, so its tabs keep their room.
               minWidth: panelMinCss,
               // Where the bound is this component's own it is also stated in
-              // viewport units, which the browser keeps current: a window
+              // relative units, which the browser keeps current: a window
               // shrunk between renders narrows the panel with it rather than
               // waiting for the next one. Both halves of the bound are here —
               // the panel's share of the window, and the room left once the
@@ -693,7 +698,7 @@ export function AppShell(props: AppShellProps) {
               // that named a width means that width.
               maxWidth:
                   local.panelMaxWidth === undefined
-                      ? `min(${panelMax}px, ${String(PANEL_MAX_FRACTION * 100)}vw, calc(100vw - ${String(sidebarOccupied + workspaceMin)}px))`
+                      ? `min(${panelMax}px, ${String(PANEL_MAX_FRACTION * 100)}vw, calc(100% - ${String(sidebarOccupied + workspaceMin)}px))`
                       : `${panelMax}px`,
           }
         : local.panelWidth === undefined
