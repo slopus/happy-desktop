@@ -28,6 +28,9 @@ export type TaskLayoutSplitSize =
 
 export type TaskLayoutPaneName = "main" | "side";
 
+/** Where the keyboard acts: a pane, or the peek laid over main. */
+export type TaskLayoutFocus = TaskLayoutPaneName | "peek";
+
 /** One place a carried tab, artifact, or chat can be dropped. */
 export interface TaskLayoutDropTarget {
     /** The `TransferZone` id a drag names to drop here. */
@@ -93,10 +96,16 @@ export type TaskLayoutProps = {
      */
     mainReadableWidth?: number;
     /**
-     * Reports which pane the reader last pressed in or moved focus into, the
-     * one the keyboard's pane commands act on. Main until the side pane is.
+     * Which pane has focus, kept by the owner, which hears every press and
+     * focus move into a pane through `onFocusChange`. A pane that is not on
+     * screen falls back to main. When it changes to a pane the browser's
+     * focus is not in — Back, Forward, a fold — focus is put back where it
+     * last was in that pane, the message box included. Absent, the layout
+     * keeps it itself.
      */
-    onFocusedPaneChange?: (pane: TaskLayoutPaneName) => void;
+    focus?: TaskLayoutFocus;
+    /** Reports the pane the reader pressed in or moved focus into. */
+    onFocusChange?: (pane: TaskLayoutFocus) => void;
     /** Accessible name of the divider. */
     dividerLabel?: string;
     /**
@@ -234,7 +243,8 @@ export function TaskLayout(props: TaskLayoutProps) {
         "main",
         "mainReadableWidth",
         "onAdd",
-        "onFocusedPaneChange",
+        "focus",
+        "onFocusChange",
         "onSideCollapsedChange",
         "onSizeChange",
         "paneMinWidth",
@@ -273,18 +283,51 @@ export function TaskLayout(props: TaskLayoutProps) {
         local.mainReadableWidth !== undefined &&
         width > 0 &&
         width < min + DIVIDER_WIDTH + local.mainReadableWidth;
-    const [focusedPane, setFocusedPane] = useState<TaskLayoutPaneName>("main");
-    const paneFocusRead = (target: EventTarget | null): void => {
-        if (!(target instanceof Element)) return;
+    // Kept here only where the owner keeps no focus of its own.
+    const [focusLocal, setFocusLocal] = useState<TaskLayoutFocus>("main");
+    const focusedPane = local.focus ?? focusLocal;
+    // The pane focus was last moved to, to tell a move made here from one
+    // the owner made, such as Back.
+    const focusShownBefore = useRef<TaskLayoutFocus>("main");
+    // The element focus last stood on in each pane, to hand it back.
+    const paneFocused = useRef<Partial<Record<TaskLayoutFocus, HTMLElement>>>({});
+    const paneOf = (target: EventTarget | null): TaskLayoutFocus | undefined => {
+        if (!(target instanceof Element)) return undefined;
         // Moving the boundary changes geometry, not which pane the keys act on.
-        if (target.closest('[data-happy-desktop-ui="task-layout-divider"]')) return;
+        if (target.closest('[data-happy-desktop-ui="task-layout-divider"]')) return undefined;
         const pane = target.closest<HTMLElement>("[data-task-layout-pane]");
-        if (pane?.closest('[data-happy-desktop-ui="task-layout"]') !== root.current) return;
-        const name: TaskLayoutPaneName = pane.dataset.taskLayoutPane === "side" ? "side" : "main";
-        setFocusedPane(name);
-        local.onFocusedPaneChange?.(name);
+        if (pane?.closest('[data-happy-desktop-ui="task-layout"]') !== root.current)
+            return undefined;
+        const name = pane?.dataset.taskLayoutPane;
+        return name === "side" ? "side" : name === "peek" ? "peek" : "main";
     };
-    const shownFocus: TaskLayoutPaneName = split && !collapsed ? focusedPane : "main";
+    const paneFocusRead = (target: EventTarget | null): void => {
+        const name = paneOf(target);
+        if (name === undefined || name === focusedPane) return;
+        // The reader put focus there themselves: nothing is handed back.
+        focusShownBefore.current = name;
+        setFocusLocal(name);
+        local.onFocusChange?.(name);
+    };
+    const shownFocus: TaskLayoutFocus =
+        focusedPane === "side" ? (split && !collapsed ? "side" : "main") : focusedPane;
+    const paneNodeOf = (name: TaskLayoutFocus): HTMLElement | null | undefined =>
+        root.current?.querySelector<HTMLElement>(
+            `:scope > [data-task-layout-pane="${name}"], :scope > [data-task-layout-pane="main"] > [data-task-layout-pane="${name}"]`,
+        );
+    // eslint-disable-next-line happy-react/no-layout-effect -- focus moved by the owner (Back, Forward, a fold) has to move the browser's real focus into that pane, after the commit that shows it; nothing is kept beyond the call
+    useLayoutEffect(() => {
+        if (focusShownBefore.current === shownFocus) return;
+        focusShownBefore.current = shownFocus;
+        const pane = paneNodeOf(shownFocus);
+        if (!pane || pane.contains(document.activeElement)) return;
+        const last = paneFocused.current[shownFocus];
+        if (last?.isConnected && pane.contains(last) && !last.closest("[inert]")) {
+            last.focus({ preventScroll: true });
+            return;
+        }
+        pane.focus({ preventScroll: true });
+    }, [shownFocus]);
     // Where focus was before a side pane took main over, to hand back after.
     const lastFocus = useRef<HTMLElement | null>(null);
     const takeoverFocus = useRef<{ element: HTMLElement | null } | undefined>(undefined);
@@ -483,6 +526,9 @@ export function TaskLayout(props: TaskLayoutProps) {
             onFocusCapture={(event) => {
                 if (!takeover && event.target instanceof HTMLElement)
                     lastFocus.current = event.target;
+                const name = paneOf(event.target);
+                if (name !== undefined && event.target instanceof HTMLElement)
+                    paneFocused.current[name] = event.target;
                 paneFocusRead(event.target);
             }}
             onPointerDownCapture={(event) => paneFocusRead(event.target)}
@@ -496,6 +542,7 @@ export function TaskLayout(props: TaskLayoutProps) {
                 data-pane="main"
                 data-task-layout-pane="main"
                 inert={takeover}
+                tabIndex={-1}
                 style={split && !collapsed && !takeover ? paneStyle(size, "main", min) : undefined}
             >
                 {content(local.dropTargets?.main, "task-layout-main-content", local.main)}

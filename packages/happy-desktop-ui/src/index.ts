@@ -641,6 +641,7 @@ export {
     TaskLayout,
     taskLayoutSizeAt,
     type TaskLayoutDropTarget,
+    type TaskLayoutFocus,
     type TaskLayoutPaneName,
     type TaskLayoutProps,
     type TaskLayoutSplitSize,

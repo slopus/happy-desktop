@@ -20,6 +20,8 @@ import {
     type MessageReferences,
 } from "happy-desktop-ui";
 import {
+    happyAgentWorkspacePlaceStoreCreate,
+    type HappyAgentWorkspacePlaceStore,
     conversationFileChanges,
     conversationFileDiff,
     gptLiveStoreNoop,
@@ -1258,6 +1260,12 @@ export interface AppHappyAgentViewProps {
         readonly onBack: () => void;
         readonly onForward: () => void;
     };
+    /**
+     * Where the reader is inside the workspace on screen: the pane with focus
+     * and the peek over main, kept by the window's stack so Back walks them.
+     * Absent where no stack keeps it, which keeps one of this view's own.
+     */
+    workspacePlace?: HappyAgentWorkspacePlaceStore;
     /**
      * Opens one settings category by id, as the palette's settings rows name
      * them. Absent in a host whose settings surface has no sections of its own.
@@ -4002,6 +4010,10 @@ const FEED_SIDEBAR_ITEM: SidebarItem = {
  * content area instead of taking the window away.
  */
 export function AppHappyAgentView(props: AppHappyAgentViewProps) {
+    // Identity contract: a view with no window stack keeps one place store
+    // for its whole mounted lifetime, as a stack would.
+    const ownPlace = useMemo(() => happyAgentWorkspacePlaceStoreCreate(), []);
+    const workspacePlace = props.workspacePlace ?? ownPlace;
     const directory = useSyncExternalStore(
         props.happyAgents.subscribe,
         props.happyAgents.get,
@@ -5624,6 +5636,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         if (active?.session)
             return (
                 <HappyAgentWorkspaceSurface
+                    place={workspacePlace}
                     instanceId={active.instanceId}
                     {...(invalidMessageReport
                         ? { onInvalidMessageReport: invalidMessageReport }
@@ -8046,6 +8059,8 @@ interface HappyAgentWorkspaceSurfaceProps {
     onExternalLinkOpen(url: string): void;
     /** Which of the two places a plain click on a link goes, marked in its menu. */
     linkOpenDefault: LinkOpenPlacement;
+    /** Which pane has focus, and the peek over main; see `AppHappyAgentViewProps.workspacePlace`. */
+    place: HappyAgentWorkspacePlaceStore;
 }
 
 /**
@@ -8098,8 +8113,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         checkoutsStore?.get ?? checkoutsNoop,
         checkoutsStore?.get ?? checkoutsNoop,
     );
-    // Which pane the keyboard's pane commands act on, read when one runs.
-    const workspaceFocusedPane = useRef<TaskLayoutPaneName>("main");
+    // Which pane has focus and the peek over main: the window's, read by
+    // Back, Escape and the keyboard's pane commands alike.
+    const placeStore = props.place;
+    const place = useSyncExternalStore(placeStore.subscribe, placeStore.get, placeStore.get);
     const workspace = useSyncExternalStore(
         reactFrameSubscribe(props.workspace),
         props.workspace.get,
@@ -8522,7 +8539,44 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const taskTabClose = (tabId: HappyAgentTaskLayoutTabId) => {
         if (taskPaneOf(tabId) === undefined) return;
         taskLayoutChange((stored, own) => happyAgentTaskLayoutTabClose(stored, own, tabId));
+        sideFocusRepair();
     };
+    /**
+     * Whether the side pane is on screen, read from the stores at the moment
+     * of asking rather than from this render, so a change made a moment ago
+     * is counted.
+     */
+    const sideShownNow = (): boolean => {
+        const now = props.workspace.get();
+        const panelNow = props.workspace.panel.get();
+        const owner = now.layoutOwner;
+        if (owner === undefined || now.address.groupId === undefined) return panelNow.open;
+        const entry = happyAgentLayoutOwnerEntry(owner);
+        const panes = taskPanesOf(
+            entry.layout ?? null,
+            entry.conversation.id as HappyAgentSessionId,
+        );
+        const local = panelNow.open && !taskPanelViewHidden(panelNow.activeViewId, now.panelFile);
+        return (panes.side !== undefined && !panes.sideCollapsed) || local;
+    };
+    /** A side pane folded or emptied takes its focus entry with it. */
+    const sideFocusRepair = () => {
+        if (!sideShownNow()) placeStore.sideGone();
+    };
+    // While this workspace is on screen it answers whether a place the
+    // window's Back or Forward would land on is still here: a side pane that
+    // was folded, or a peek of something deleted since, is stepped over.
+    useDisposableLease(openGroup?.id, () =>
+        placeStore.placeProbe((inner) => {
+            if (inner.kind === "side") return sideShownNow();
+            if (inner.target.kind !== "artifact") return true;
+            const held = props.artifacts?.titles().get().get(inner.target.artifactId);
+            return !(
+                held?.type === "missing" ||
+                (held?.type === "ready" && held.status === "deleted")
+            );
+        }),
+    );
     /** Moves a shared tab to `to`, at `index` among that pane's shared tabs; a move is a choice. */
     const taskTabMove = (
         tabId: HappyAgentTaskLayoutTabId,
@@ -8792,6 +8846,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
      * new side pane.
      */
     const taskSideToggle = (collapsed: boolean) => {
+        taskSideToggleRun(collapsed);
+        sideFocusRepair();
+    };
+    const taskSideToggleRun = (collapsed: boolean) => {
         const open = props.workspace.panel.get().open;
         if (collapsed) {
             if (open) props.workspace.panel.panelToggle();
@@ -8812,6 +8870,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const panelToggle = () => {
         if (taskPanes === undefined) props.workspace.panel.panelToggle();
         else taskSideToggle(taskSideShown);
+        sideFocusRepair();
     };
     // What the work changed: the checkout's own diff where Git keeps one, and
     // the conversation's edits where it does not, such as a task's folder.
@@ -9105,6 +9164,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         groupTabsClose([tabId]);
     };
     const panelViewClose = (viewId: string) => {
+        panelViewCloseRun(viewId);
+        sideFocusRepair();
+    };
+    const panelViewCloseRun = (viewId: string) => {
         if (viewId === "files") props.workspace.panel.filesClose();
         // Activity closes only where it is a view of this viewer's own, in a
         // task's side pane; beside a checkout it is the panel's permanent tab.
@@ -9119,10 +9182,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         else props.workspace.panel.tabClose(viewId as HappyAgentPanelTabId);
     };
     const activeTabClose = () => {
+        activeTabCloseRun();
+        sideFocusRepair();
+    };
+    const activeTabCloseRun = () => {
         // In a task's side pane, Cmd-W closes what is in front there: the
         // shared tab, for everyone, though never the task's own chat; or the
         // view of this viewer's own that is drawn, never one hidden behind it.
-        if (taskPanes !== undefined && workspaceFocusedPane.current === "side" && taskSideShown) {
+        const focused = placeStore.get().focus;
+        if (taskPanes !== undefined && focused === "side" && taskSideShown) {
             if (taskSideFront !== undefined) {
                 if (!(taskSideFront.kind === "chat" && taskSideFront.agentId === taskOwnAgentId))
                     taskTabClose(taskSideFront.id);
@@ -9138,11 +9206,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         // A task's shared tab in front of the focused pane closes for everyone.
         // Its own chat in main is the task, and goes the way it always has.
         const sharedFront =
-            workspaceFocusedPane.current === "side"
-                ? taskSideShown
-                    ? taskSideFront
-                    : undefined
-                : taskMainFront;
+            focused === "side" ? (taskSideShown ? taskSideFront : undefined) : taskMainFront;
         if (
             sharedFront !== undefined &&
             taskPaneOf(sharedFront.id) !== undefined &&
@@ -9152,7 +9216,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             return;
         }
         const target = workspaceCloseTargetFind(
-            workspaceFocusedPane.current,
+            focused === "side" ? "side" : "main",
             props.workspace.panel.get(),
             checkoutClosed,
         );
@@ -9171,7 +9235,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     '[data-happy-desktop-ui="task-layout-main"] [data-happy-desktop-ui="tab"][aria-selected="true"]',
                 );
                 mainTab?.focus();
-                workspaceFocusedPane.current = "main";
+                placeStore.sideGone();
             }
             return;
         }
@@ -10477,6 +10541,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                           onSideCollapsedChange: (collapsed: boolean) => {
                               if (taskPanes === undefined) props.workspace.panel.panelToggle();
                               else taskSideToggle(collapsed);
+                              sideFocusRepair();
                           },
                           sideToggleShortcut: APP_SHORTCUTS.panelToggle,
                           // What is added goes to the side: a new tab of this
@@ -10504,9 +10569,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         );
                     else if (openGroup) props.workspace.panelSizeUpdate(openGroup.id, size);
                 }}
-                onFocusedPaneChange={(pane) => {
-                    workspaceFocusedPane.current = pane;
-                }}
+                focus={place.focus}
+                onFocusChange={(pane) => placeStore.focusUpdate(pane)}
                 // Folded away, the panel stays mounted out of sight, so what it
                 // keeps — its tabs' views, where they were scrolled — is there
                 // when it opens again. Leaving the workspace lets those go.
