@@ -281,8 +281,10 @@ export function happyAgentTaskLayoutSizeClamp(
  * The layout the server would keep for these panes, so nothing this client
  * sends is refused: one tab per target and a fresh id for a repeated one, no
  * tab of the floated chat in main, no empty pane, an active tab that is in
- * its pane, a size within bounds, at most 64 tabs, and `null` for the plain
- * chat, which is what the server stores for it.
+ * its pane, a size within bounds, and `null` for the plain chat, which is
+ * what the server stores for it. A layout over the tab limit keeps every tab:
+ * dropping one would close someone's tab for everyone, so it is refused
+ * instead (see `happyAgentTaskLayoutTabsOver`).
  */
 function layoutMake(
     ownAgentId: HappyAgentSessionId,
@@ -303,18 +305,15 @@ function layoutMake(
 ): HappyAgentTaskLayout | null {
     const targets = new Set<string>(shape.kind === "overlay" ? [`chat:${shape.agentId}`] : []);
     const ids = new Set<string>();
-    let count = 0;
     const clean = (pane: HappyAgentTaskLayoutPane): HappyAgentTaskLayoutPane | undefined => {
         const tabs: HappyAgentTaskLayoutTab[] = [];
         for (const tab of pane.tabs) {
             const target = targetOf(tab);
             if (target !== undefined && targets.has(target)) continue;
-            if (count >= TABS_MAX) break;
             if (target !== undefined) targets.add(target);
             const kept = ids.has(tab.id) ? { ...tab, id: happyAgentTaskLayoutTabIdCreate() } : tab;
             ids.add(kept.id);
             tabs.push(kept);
-            count += 1;
         }
         return paneOf(tabs, pane.active);
     };
@@ -343,6 +342,13 @@ function plainOrSingle(
 ): HappyAgentTaskLayout | null {
     const only = main.tabs.length === 1 ? main.tabs[0] : undefined;
     return only?.kind === "chat" && only.agentId === ownAgentId ? null : { kind: "single", main };
+}
+
+/** Whether a layout has more tabs than the server keeps, which it refuses. */
+export function happyAgentTaskLayoutTabsOver(layout: HappyAgentTaskLayout | null): boolean {
+    if (layout === null) return false;
+    const side = layout.kind === "split" ? layout.side.tabs.length : 0;
+    return layout.main.tabs.length + side > TABS_MAX;
 }
 
 /** The same layout, cleaned the way the server would keep it; see `layoutMake`. */
