@@ -972,7 +972,8 @@
 }
 
 /* With no list to open, its value still ends where the other rows' values do,
- * before the 20px chevron they carry. */
+ * before the chevron they carry: its 4px lead, 16px glyph, less the 5px it is
+ * pulled out by its side bearing. */
 .happy-composer-model-control__setting-static .happy-composer-model-control__setting-value {
-    margin-right: 20px;
+    margin-right: 15px;
 }
