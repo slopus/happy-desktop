@@ -1,6 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import {
-    UserError,
     type ComposerSnapshot,
     type ConversationEntry,
     type ConversationMessageEntry,
@@ -38,15 +37,6 @@ import type { HappyAgentSurfaceView } from "../../src/pages/surfaces/surfacePres
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 import { documentDocFromMarkdown, useDocumentAlone, useDocumentPair } from "./documentFixtures";
 import { happyAgentMenus } from "./happyAgentChatFixtures";
-import {
-    LiveMessagesPage,
-    MESSAGES,
-    MESSAGES_SNAPSHOT,
-    MESSAGES_SURFACE,
-    MESSAGES_VIEWER,
-    messagesHandlers,
-} from "./messagesFixtures";
-import { HappyAgentMessagesSurfacePage } from "../../src/pages/surfaces/HappyAgentMessagesSurfacePage";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "P-019";
@@ -547,21 +537,16 @@ function TrafficLights() {
  * The Surfaces the mock window can show: the chat a link opened, and the
  * ones made with + beside the collapse control. None of them is a row.
  */
-const SURFACES: ReadonlyMap<string, HappyAgentSurfaceView> = new Map([
-    ["weekend", MESSAGES_SURFACE],
-]);
+const SURFACES: ReadonlyMap<string, HappyAgentSurfaceView> = new Map([["studio", STUDIO]]);
 
 /**
  * What the sidebar's + makes while chats and vaults are offered; documents,
  * todo lists, and calendars are made on the Artifacts page, and the machine's
  * system monitor is in Settings.
  */
-const CREATE_OFFERS = ["chat", "vault"] as const;
+const CREATE_OFFERS = ["vault"] as const;
 
-const CREATE_MENU: MenuItem[] = [
-    { kind: "item", id: "chat", icon: "users", label: "New chat" },
-    { kind: "item", id: "vault", icon: "vault", label: "New vault" },
-];
+const CREATE_MENU: MenuItem[] = [{ kind: "item", id: "vault", icon: "vault", label: "New vault" }];
 
 const ACTIVITY: SidebarItem = {
     icon: "feed",
@@ -619,21 +604,21 @@ function MockTarget(props: { readonly item: SidebarItem }) {
 
 /**
  * The window as the app composes it: Activity and Artifacts are the
- * sidebar's first, unheaded group, alone, and never move. While chats and
- * vaults are offered, neither has a row: one opens from a link or ⌘K, as
- * Weekend trip is open there, and one made with + beside the collapse control
+ * sidebar's first, unheaded group, alone, and never move. Vaults have
+ * no sidebar row: one opens from a link or ⌘K, as Studio files is open
+ * there, and one made with + beside the collapse control
  * opens at once. While they are not, the heading has no +.
  */
 function MockWindow(props: {
-    /** Offers chats and vaults, with Weekend trip open. */
-    readonly chatsAndVaults?: boolean;
+    /** Offers vaults, with Studio files open. */
+    readonly vaults?: boolean;
     /** Opens the open Surface's shared chat beside it. */
     readonly initialChat?: boolean;
 }) {
     const [surfaces, setSurfaces] = useState(SURFACES);
     const [chatOpen, setChatOpen] = useState(props.initialChat ?? false);
     const chat = { open: chatOpen, onToggle: () => setChatOpen(!chatOpen) };
-    const [selected, setSelected] = useState(props.chatsAndVaults ? "weekend" : "artifacts");
+    const [selected, setSelected] = useState(props.vaults ? "studio" : "artifacts");
     const [creating, setCreating] = useState<(typeof CREATE_OFFERS)[number]>();
     const open = surfaces.get(selected);
     const target = [ACTIVITY, ARTIFACTS, ...BOTS, ...TASKS].find((item) => item.id === selected);
@@ -643,7 +628,7 @@ function MockWindow(props: {
                 sidebar={
                     <Sidebar
                         activeItemId={selected}
-                        {...(props.chatsAndVaults
+                        {...(props.vaults
                             ? { headerAction: { icon: "plus", label: "New…", menu: CREATE_MENU } }
                             : {})}
                         onHeaderMenuSelect={(id) => {
@@ -705,7 +690,7 @@ function MockWindow(props: {
                                 surfaceName={open.name}
                             >
                                 <MockChat
-                                    entries={selected === "weekend" ? WEEKEND_CHAT : []}
+                                    entries={selected === "studio" ? WEEKEND_CHAT : []}
                                     surfaceName={open.name}
                                 />
                             </HappyAgentSurfaceChatPanel>
@@ -714,16 +699,15 @@ function MockWindow(props: {
                     panelDefaultWidth={420}
                     panelResizable
                 >
-                    {open?.type.kind === "chat" ? (
-                        <LiveMessagesPage
-                            chat={chat}
-                            {...(selected === "weekend"
-                                ? {}
-                                : { initial: { ...MESSAGES_SNAPSHOT, messages: [] } })}
-                            key={selected}
-                        />
-                    ) : open ? (
-                        <HappyAgentSurfaceUnsupportedPage surface={open} />
+                    {open ? (
+                        <>
+                            <HappyAgentSurfaceHeader chat={chat} surface={open} />
+                            <EmptyState
+                                description="Shared files appear here."
+                                icon="vault"
+                                title={open.name}
+                            />
+                        </>
                     ) : target ? (
                         <MockTarget item={target} />
                     ) : null}
@@ -802,22 +786,6 @@ const HEADERS: readonly {
         width: 760,
         surface: STUDIO,
         chat: { open: false, onToggle: noop, working: true },
-    },
-    // A chat Surface names the chat beside it for its agent, and reads on its
-    // column, centred and then across the whole pane.
-    {
-        key: "width-centered",
-        width: 760,
-        surface: MESSAGES_SURFACE,
-        chat: { open: false, onToggle: noop },
-        pageWidth: { expanded: false, onToggle: noop },
-    },
-    {
-        key: "width-expanded",
-        width: 760,
-        surface: MESSAGES_SURFACE,
-        chat: { open: false, onToggle: noop },
-        pageWidth: { expanded: true, onToggle: noop },
     },
 ];
 
@@ -1244,120 +1212,14 @@ export function HappyAgentSurfacesBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="Live, in the window: Weekend trip is a chat among the people in it, with its agent's shared chat open beside it from Agent in the header. The chat's composer has the typing while it is open."
-                label="Window, chat"
+                detail="Live, in the window: Studio files has its shared agent chat open from Agent in the header."
+                label="Window, shared agent chat"
                 number="11"
                 screen="11-chat-window-1100x760"
                 window={{ width: 1100, height: 760 }}
             >
-                <MockWindow chatsAndVaults initialChat />
+                <MockWindow vaults initialChat />
             </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="Live. The reader's own messages on the right, everyone else's under their name, a run from one person together. Grace's edited message says so beside its time; a deleted one keeps its place and says it was deleted. Hover one of your own for Edit and Delete; Edit puts it in the composer, Escape or Cancel leaves it as it was. A post shows as sending until the Happy Agent has it."
-                label="Chat"
-                number="11b"
-                screen="11b-chat-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <LiveMessagesPage />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="Live. The chat and its composer across the whole pane; the header's button brings them back to their column."
-                label="Chat, full width"
-                number="11b2"
-                screen="11b2-chat-full-width-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <LiveMessagesPage expanded />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="Editing the reader's last message: it is marked where it stands, and the composer holds its text."
-                label="Chat, editing"
-                number="11c"
-                screen="11c-chat-editing-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <HappyAgentMessagesSurfacePage
-                    {...messagesHandlers}
-                    messages={{
-                        ...MESSAGES_SNAPSHOT,
-                        editing: { messageId: MESSAGES.at(-1)!.id, text: "Anyone want anything?" },
-                    }}
-                    surface={MESSAGES_SURFACE}
-                    viewer={MESSAGES_VIEWER}
-                />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="A message still on its way, an edit the Happy Agent refused, and the Happy Agent offline: writing stays open and sending waits."
-                label="Chat, sending and refused"
-                number="11d"
-                screen="11d-chat-sending-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <HappyAgentMessagesSurfacePage
-                    {...messagesHandlers}
-                    messages={{
-                        ...MESSAGES_SNAPSHOT,
-                        sending: [
-                            {
-                                id: "pending" as (typeof MESSAGES)[number]["id"],
-                                text: "Leaving in five!",
-                                createdAt: MESSAGES.at(-1)!.createdAt + 60_000,
-                            },
-                        ],
-                        failure: new UserError(
-                            "That edit couldn’t be saved: only its author can edit a message.",
-                        ),
-                    }}
-                    surface={MESSAGES_SURFACE}
-                    unavailable="This Happy Agent is offline. Messages are sent once it is back."
-                    viewer={MESSAGES_VIEWER}
-                />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="A chat nobody has written in yet."
-                label="Chat, empty"
-                number="11e"
-                screen="11e-chat-empty-720x640"
-            >
-                <HappyAgentMessagesSurfacePage
-                    {...messagesHandlers}
-                    focusOnType
-                    messages={{ ...MESSAGES_SNAPSHOT, messages: [] }}
-                    surface={{ ...MESSAGES_SURFACE, members: MESSAGES_SURFACE.members.slice(0, 1) }}
-                    viewer={MESSAGES_VIEWER}
-                />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="Gone, or on a Happy Agent this one can't reach."
-                label="Chat, missing"
-                number="11f"
-                screen="11f-chat-missing-720x640"
-            >
-                <HappyAgentMessagesSurfacePage
-                    {...messagesHandlers}
-                    messages={{ ...MESSAGES_SNAPSHOT, status: "missing", messages: [] }}
-                    surface={MESSAGES_SURFACE}
-                    viewer={MESSAGES_VIEWER}
-                />
-            </FullScreenSpecimen>
-
-            <Specimen
-                detail="480px · a chat has a name and an optional picture, and starts empty"
-                label="Create chat"
-                number="07d"
-                stage="app"
-            >
-                {frame(
-                    <HappyAgentSurfaceCreateDialog kind="chat" onClose={noop} onSubmit={noop} />,
-                )}
-            </Specimen>
 
             <Specimen
                 detail="The composer's @ picker, as wide as its composer: the reader's Surfaces first, then the bots, tasks, and chats they can open, then files, each with the glyph of what it is. Choosing a Surface or chat writes the Happy reference that names it."

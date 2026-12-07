@@ -16,6 +16,7 @@ import {
 import type { HappyAgentClusterSecretRow } from "../pages/settings/HappyAgentClusterSecretSettings";
 import {
     HappyAgentSecretCreateDialog,
+    happyAgentSecretDraftImport,
     happyAgentSecretCreateDraftValid,
     happyAgentSecretNameError,
     type HappyAgentSecretCreateDraft,
@@ -188,6 +189,9 @@ function initialDraft(
             variable.description ? [[variable.name, variable.description] as const] : [],
         ),
     );
+    const files = new Set(
+        prefill.variables.flatMap((variable) => (variable.file ? [variable.name] : [])),
+    );
     const stored = secret?.variables ?? [];
     const names = [
         ...stored,
@@ -203,6 +207,7 @@ function initialDraft(
             value: "",
             ...(stored.includes(name) ? { stored: true } : {}),
             ...(hint === undefined ? {} : { hint }),
+            ...(files.has(name) ? { file: true } : {}),
         };
     });
     return {
@@ -291,6 +296,7 @@ function SecretForm(props: {
                     ],
                 })
             }
+            onVariablesImport={(variables) => change(happyAgentSecretDraftImport(draft, variables))}
             onVariableNameChange={(id, value) => variableChange(id, { name: value })}
             onVariableRemove={(id) => {
                 const gone = draft.variables.find((variable) => variable.id === id);

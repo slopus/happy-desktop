@@ -1,6 +1,8 @@
 import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type {
+    HappyAgentAgentTitlesSnapshot,
+    HappyAgentAgentTitlesStore,
     HappyAgentClockStore,
     HappyAgentConnectionStore,
     HappyAgentModelStore,
@@ -58,12 +60,20 @@ const SHIPPED = task("voice", "Voice waveform", true);
 const ACTIVE = task("billing", "Fix invoice rounding", false);
 
 function workspace(): HappyAgentWorkspaceStore {
+    const titles: HappyAgentAgentTitlesSnapshot = new Map();
+    const agentTitles: HappyAgentAgentTitlesStore = {
+        get: () => titles,
+        subscribe: () => () => undefined,
+        request: () => undefined,
+        [Symbol.dispose]: () => undefined,
+    };
     const snapshot = {
         list: {
             bots: [],
             tasks: [ACTIVE],
             taskDirectory: [ACTIVE],
             tasksArchived: [SHIPPED],
+            archivedSessions: [],
             tasksJoining: new Set(),
             taskFailures: new Map(),
             projects: { type: "ready" as const, value: [] },
@@ -87,6 +97,7 @@ function workspace(): HappyAgentWorkspaceStore {
     // Actions the surface calls while it lays out a conversation do nothing here.
     const store = {
         get: () => snapshot,
+        agentTitles: () => agentTitles,
         deviceBridgeSupport: () => undefined,
         conversationsRetained: HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
         panel: happyAgentPanelStoreCreate({

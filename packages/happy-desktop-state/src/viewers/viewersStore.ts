@@ -1,6 +1,8 @@
 import {
     HappyAgentApiError,
     type HappyAgentClient,
+    type PutViewersRequest,
+    type UserDeviceKind,
     type ViewerRequestTarget,
     type ViewerTarget,
 } from "@slopus/happy-agent-client";
@@ -71,6 +73,12 @@ export interface HappyAgentTargetViewersStore {
 /** Everyone viewing what this connection's window views, for one Happy Agent. */
 export interface HappyAgentViewers {
     target(target: HappyAgentViewerTarget): HappyAgentTargetViewersStore;
+    /**
+     * Starts following the connection's stream without waiting for a target to
+     * be shown, so the server hears whether the person is at this window on
+     * screens that view nothing, such as Home or Settings.
+     */
+    presenceFollow(): void;
     [Symbol.dispose](): void;
 }
 
@@ -80,6 +88,11 @@ export interface HappyAgentViewersDeps {
     readonly team: () => HappyAgentTeamRoster;
     /** Absent, the reader counts as always at the window. */
     readonly activity?: HappyAgentViewersActivity;
+    /**
+     * The kind of device this window is, said with `active` to a server whose
+     * health says `viewersPresence`. Absent, the window never says `active`.
+     */
+    readonly deviceKind?: UserDeviceKind;
     /**
      * Whether the connection still keeps what a target names, as it keeps a
      * chat it has left for going back to. The target's list then lives as long
@@ -110,7 +123,8 @@ function notFound(error: unknown): boolean {
 }
 
 /**
- * The connection's viewers. It opens nothing until a target is first shown.
+ * The connection's viewers. It opens nothing until a target is first shown,
+ * or until `presenceFollow` is called.
  *
  * It then follows the connection's event stream for its `streamId` and for
  * `viewers.updated` frames, and says which targets are on screen with one
@@ -121,6 +135,13 @@ function notFound(error: unknown): boolean {
  * in between. Nothing is sent to a server whose health does not say
  * `viewers`. A server that answers 404 anyway has no viewers for this stream,
  * and is asked again only on the next stream.
+ *
+ * A server whose health also says `viewersPresence` hears whether the person
+ * is at this window: while they are, every request says `active: true` with
+ * the `deviceKind`, and the heartbeat keeps going even when nothing is on
+ * screen; when they leave, one `{ targets: [], active: false }` says so and
+ * the heartbeat stops until they are back. Other servers refuse those fields
+ * and only ever hear `targets`.
  *
  * A list has the lifetime of what it is about (`kept`). While that is kept, a
  * view that leaves the screen leaves its list as it was last known, and shown
@@ -157,8 +178,8 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
     /** The stream a 404 came back on; nothing more is sent on it. */
     let refusedOn: string | undefined;
     /**
-     * What the server last accepted on the current stream, as keys, or
-     * `undefined` when a request failed and it may or may not have applied it.
+     * What the server last accepted on the current stream, as `said()` put it,
+     * or `undefined` when a request failed and it may or may not have applied it.
      */
     let accepted: string | undefined = "";
     /** The request in flight, which belongs to the stream it was sent on. */
@@ -177,8 +198,15 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
         happyAgentHealthCapability(deps.sync.health(), "viewers") &&
         (streamId === undefined || streamId !== refusedOn);
 
+    const active = (): boolean => deps.activity?.active() ?? true;
+    /** The device kind to say `active` with, on a server that hears it. */
+    const presenceKind = (): UserDeviceKind | undefined =>
+        happyAgentHealthCapability(deps.sync.health(), "viewersPresence")
+            ? deps.deviceKind
+            : undefined;
+
     const wanted = (): ViewerTarget[] => {
-        if (!available() || !(deps.activity?.active() ?? true)) return [];
+        if (!available() || !active()) return [];
         return [...shown.values()]
             .sort((one, other) => other.shownAt - one.shownAt)
             .slice(0, VIEWERS_TARGETS_LIMIT)
@@ -288,8 +316,24 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
         unconfirmed.clear();
     };
 
+    /**
+     * What a request says now, as one string: the targets' keys, led by
+     * `active` while the person is here on a server that hears it. Saying
+     * nothing, and away, are both the empty string a new stream starts from.
+     */
+    const said = (targets: readonly ViewerTarget[]): string => {
+        const keys = targets.map(viewerTargetKey).join(" ");
+        return presenceKind() !== undefined && active() ? `active ${keys}` : keys;
+    };
+
+    const requestOf = (targets: ViewerTarget[]): PutViewersRequest => {
+        const deviceKind = presenceKind();
+        if (deviceKind === undefined) return { targets };
+        return active() ? { targets, active: true, deviceKind } : { targets, active: false };
+    };
+
     const sent = (): void => {
-        if (wanted().length > 0 || accepted !== "") heartbeatSchedule();
+        if (said(wanted()) !== "" || accepted !== "") heartbeatSchedule();
         else if (heartbeat !== undefined) clearTimeout(heartbeat);
         if (sendAgain) {
             sendAgain = false;
@@ -304,17 +348,15 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
             return;
         }
         const targets = wanted();
-        const keys = targets.map(viewerTargetKey).join(" ");
-        if (keys === accepted && (!renew || keys === "")) return;
+        const saying = said(targets);
+        if (saying === accepted && (!renew || saying === "")) return;
         const request = { stream: streamId, abort: new AbortController() };
         inflight = request;
         let answer;
         try {
-            answer = await deps.client.putViewers(
-                request.stream,
-                { targets },
-                { signal: AbortSignal.any([life.signal, request.abort.signal]) },
-            );
+            answer = await deps.client.putViewers(request.stream, requestOf(targets), {
+                signal: AbortSignal.any([life.signal, request.abort.signal]),
+            });
         } catch (error) {
             if (inflight !== request) return;
             inflight = undefined;
@@ -331,7 +373,7 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
         }
         if (inflight !== request) return;
         inflight = undefined;
-        accepted = keys;
+        accepted = saying;
         let changed = false;
         for (const { target, viewers } of answer.targets) {
             if (!targetKnown(target)) continue;
@@ -477,6 +519,7 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
             }
             return store;
         },
+        presenceFollow: () => follow(),
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;

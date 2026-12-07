@@ -3,6 +3,7 @@ import { happyAgentPanelChatOpen, type HappyAgentPanelChatHandle } from "./happy
 import type { HappyAgentDeviceBridgesStore } from "./happyAgentDeviceBridgesStore.js";
 import type { HappyAgentDeviceBridgeSupportStore } from "./happyAgentDeviceBridgeSupportStore.js";
 import type { HappyAgentToolMediaDocumentStore } from "./happyAgentToolMediaDocumentStore.js";
+import type { HappyAgentAgentTitlesStore } from "./happyAgentAgentTitlesStore.js";
 import type { HappyAgentPreviewsStore } from "./happyAgentPreviewsStore.js";
 import type { HappyAgentGlobalSkill } from "./happyAgentGlobalSkillsStore.js";
 import { createStore } from "zustand/vanilla";
@@ -133,6 +134,7 @@ import { happyAgentProfilePhotoRead } from "./happyAgentProfilePhoto.js";
 import { orderKeySequence } from "../utils/orderKeySequence.js";
 import {
     HAPPY_AGENT_TASK_PIN_GROUP_NAME_MAX,
+    happyAgentTaskPinsTaskIds,
     type HappyAgentTaskPinGlyph,
     type HappyAgentTaskPinGroupId,
     type HappyAgentTaskPinTarget,
@@ -152,6 +154,7 @@ import type {
     HappyAgentChangedFileDocument,
     HappyAgentFileSearchResult,
     HappyAgentBotId,
+    HappyAgentTask,
     HappyAgentTaskId,
     HappyAgentGitChangedFile,
     HappyAgentGoal,
@@ -903,6 +906,11 @@ export interface HappyAgentWorkspaceSnapshot {
     readonly botCreate?: HappyAgentBotCreateSnapshot;
     /** The task being made, while that surface is open. */
     readonly taskCreate?: HappyAgentTaskCreateSnapshot;
+    /**
+     * Present while the server makes draft tasks. A new thread is then a draft
+     * task, opened at once, rather than the surface `taskCreate` is.
+     */
+    readonly taskDraftsSupported?: true;
     /** Present while the list of every task is open for the reader to join one. */
     readonly taskBrowseOpen?: true;
     /** A pin group being made for a task, or one being renamed and marked, while its dialog is open. */
@@ -1412,11 +1420,6 @@ export type HappyAgentGroupArchiveSnapshot =
  */
 export type HappyAgentConversationArchiveConfirmSnapshot =
     | { readonly kind: "session"; readonly conversationId: HappyAgentSessionId }
-    | {
-          readonly kind: "task";
-          readonly taskId: HappyAgentTaskId;
-          readonly conversationId: HappyAgentSessionId;
-      }
     | { readonly kind: "subtask"; readonly conversationId: HappyAgentSessionId };
 
 /** Which of the three things a project can say about where its sessions run. */
@@ -1616,6 +1619,11 @@ export interface HappyAgentWorkspaceStore {
      * Materialized on first access; the preview leases which document it holds.
      */
     toolMediaDocument(): HappyAgentToolMediaDocumentStore;
+    /**
+     * The titles of agents messages name that the session list does not hold,
+     * such as an archived subtask. Materialized on first access.
+     */
+    agentTitles(): HappyAgentAgentTitlesStore;
     /**
      * One workspace's local bridges, for the panel's Devices tab and the control
      * that opens it. Absent where this Happy Agent runs on this computer.
@@ -2269,6 +2277,18 @@ export interface HappyAgentWorkspaceStore {
     taskCreateMessageSend(): void;
     /** Picks a command from the task draft composer's menu. */
     taskCreateCommandInvoke(commandId: string): void;
+    /**
+     * Starts a new thread on a server that makes draft tasks: a draft task,
+     * the reader's alone and not started, whose conversation is reported
+     * through `conversationOpenRequested` at once, before the host answers. An
+     * empty draft the reader already has — unnamed, nothing said in it or
+     * written in its composer, not pinned — is opened instead of making
+     * another. `text`, when given, is written into its composer, as a bug
+     * report's template is. A refusal takes the row back out and closes the
+     * conversation through `groupRemoved`. Does nothing on a server without
+     * draft tasks.
+     */
+    taskDraftOpen(text?: string): void;
     /** Opens the name dialog for a task. Any member may rename it. */
     taskRenameOpen(taskId: HappyAgentTaskId): void;
     /**
@@ -2477,6 +2497,9 @@ function selectionCreateFields(
  * is owned by the host (the desktop connection loader) and read separately, so
  * this framework-free product store depends only on the injected `HappyAgentWorkspaceClient`.
  */
+/** What the host calls a task nobody has named and its first message has not named yet. */
+const HAPPY_AGENT_TASK_UNNAMED = "New Task";
+
 /** The composer scope of a bot being made; one per workspace, so one id. */
 const BOT_CREATE_COMPOSER_SCOPE = "bot-create";
 /** The composer scope of a bug report being made, kept apart from the ordinary task's. */
@@ -3182,6 +3205,7 @@ export function happyAgentWorkspaceStoreCreate(
         workspaceFilesLoading,
         projectAdd,
         ...(projectClone ? { projectClone } : {}),
+        ...(client.taskDraftsSupported() ? { taskDraftsSupported: true as const } : {}),
     }));
 
     const notify = (): void => {
@@ -3512,6 +3536,9 @@ export function happyAgentWorkspaceStoreCreate(
         // The panel's file is not a second thing to keep in step: it is the one
         // member of the strip placed there, found rather than mirrored.
         const panelFile = fileTabs.find((tab) => tab.placement === "panel");
+        // The connection records health before it publishes anything that
+        // follows from it, so every rebuild after a reconnect reads it fresh.
+        const taskDraftsSupported = client.taskDraftsSupported() === true;
         // Returning the previous snapshot keeps its identity and announces
         // nothing; a changed one replaces it wholesale and the store's own
         // subscription is what notifies.
@@ -3555,6 +3582,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.workspaceFilesLoading === workspaceFilesLoading &&
                 snapshot.botCreate === botCreate &&
                 snapshot.taskCreate === taskCreate &&
+                (snapshot.taskDraftsSupported === true) === taskDraftsSupported &&
                 (snapshot.taskBrowseOpen === true) === taskBrowseOpen &&
                 snapshot.taskPinGroupEditor === taskPinGroupEditor &&
                 snapshot.projectAdd === projectAdd &&
@@ -3589,6 +3617,7 @@ export function happyAgentWorkspaceStoreCreate(
                           ...(projectClone ? { projectClone } : {}),
                           ...(botCreate ? { botCreate } : {}),
                           ...(taskCreate ? { taskCreate } : {}),
+                          ...(taskDraftsSupported ? { taskDraftsSupported: true as const } : {}),
                           ...(taskBrowseOpen ? { taskBrowseOpen: true as const } : {}),
                           ...(taskPinGroupEditor ? { taskPinGroupEditor } : {}),
                           ...(activeMainViewId ? { activeMainViewId } : {}),
@@ -6644,6 +6673,81 @@ export function happyAgentWorkspaceStoreCreate(
         );
     };
 
+    /**
+     * The reader's empty draft task, if they have one: nothing said in it,
+     * nothing written in its composer, never named, and not pinned. It is the
+     * one the host would answer a new draft with, so it is opened instead.
+     */
+    const taskDraftEmptyFind = (): HappyAgentTask | undefined => {
+        const snapshot = list.get();
+        const pinned =
+            snapshot.taskPins === undefined
+                ? undefined
+                : happyAgentTaskPinsTaskIds(snapshot.taskPins);
+        return snapshot.tasks.find((task) => {
+            const conversationId = task.conversation.id as HappyAgentSessionId;
+            return (
+                task.draft === true &&
+                !task.archived &&
+                task.name === HAPPY_AGENT_TASK_UNNAMED &&
+                pinned?.has(task.id) !== true &&
+                // A draft's agent has done nothing until its first message.
+                (task.conversation.lastActivityAt ?? task.createdAt) <= task.createdAt &&
+                task.conversation.draftPreview === undefined &&
+                (conversationDraftTexts.get(conversationId) ?? "").trim().length === 0 &&
+                (conversationAttachments.get(conversationId)?.length ?? 0) === 0
+            );
+        });
+    };
+
+    /**
+     * Opens a new thread on a server that makes draft tasks: the reader's
+     * empty draft task, or a new one. A new one stands in the list and its
+     * conversation opens before the host is asked; the host makes it without
+     * starting it and shows it to nobody else, and the reader's first message
+     * to it is what publishes it. A refusal takes the row back out, which
+     * reports `groupRemoved` and so closes the conversation opened on it.
+     */
+    const taskDraftOpen = (text: string | undefined): void => {
+        if (disposed || !client.taskDraftsSupported()) return;
+        const existing = taskDraftEmptyFind();
+        let location: HappyAgentSessionLocation;
+        if (existing !== undefined) {
+            location = {
+                groupId: existing.workspaceId,
+                sessionId: existing.conversation.id as HappyAgentSessionId,
+            };
+        } else {
+            const models = client.models.get();
+            const selection = models.type === "ready" ? models.defaultSelection : undefined;
+            const creating = list.taskCreate({
+                draft: true,
+                ...(selection === undefined ? {} : { selection }),
+            });
+            location = creating.location;
+            void creating.created.then(
+                () =>
+                    activityRecord({
+                        kind: "taskCreated",
+                        source: "sidebar",
+                        result: HAPPY_AGENT_ACTION_OK,
+                    }),
+                (error: unknown) =>
+                    activityRecord({
+                        kind: "taskCreated",
+                        source: "sidebar",
+                        result: happyAgentActionFailed(error),
+                    }),
+            );
+        }
+        // Seeded before the window turns, so the composer opens holding it.
+        if (text !== undefined && text.trim().length > 0)
+            void conversationDraftCarry(location.sessionId, { text, attachments: [] }).catch(
+                () => undefined,
+            );
+        output({ type: "conversationOpenRequested", location });
+    };
+
     /** Detach a draft without releasing it, so a failed creation can restore it. */
     const createDraftHold = (draft: BotCreateDraft, composer: ComposerStore): CreateDraftHeld => {
         const held: CreateDraftHeld = {
@@ -7904,6 +8008,7 @@ export function happyAgentWorkspaceStoreCreate(
                     ...(projectClone ? { projectClone } : {}),
                     ...(botCreate ? { botCreate } : {}),
                     ...(taskCreate ? { taskCreate } : {}),
+                    ...(client.taskDraftsSupported() ? { taskDraftsSupported: true as const } : {}),
                     ...(activeMainViewId ? { activeMainViewId } : {}),
                     ...(displayedMainViewId ? { displayedMainViewId } : {}),
                 },
@@ -8247,6 +8352,7 @@ export function happyAgentWorkspaceStoreCreate(
         panel,
         changeTiers,
         toolMediaDocument: () => client.toolMediaDocument(),
+        agentTitles: () => client.agentTitles(),
         deviceBridges: (groupId) => client.deviceBridges(groupId),
         deviceBridgeSupport: () => client.deviceBridgeSupport(),
         subscribe(listener) {
@@ -9785,6 +9891,7 @@ export function happyAgentWorkspaceStoreCreate(
         bugReportCreateOpen() {
             createDraftOpen("bugReport");
         },
+        taskDraftOpen: (text) => taskDraftOpen(text),
         taskCreateNameUpdate(name) {
             if (createKindTask(createKind)) createDraftNameUpdate(name);
         },

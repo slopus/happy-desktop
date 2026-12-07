@@ -19,7 +19,7 @@ import { Avatar, type AvatarTint, type ToneName } from "./Avatar";
 import { ChangeStats } from "./ChangeStats";
 import { fixedBlockMeasure } from "./fixedBlock";
 import { haptic } from "./haptics";
-import { CountBadge, KeyCap } from "./Badge";
+import { CountBadge, KeyCap, type CountBadgeProps } from "./Badge";
 import { Button } from "./Button";
 import { happyWordmarkLightUrl } from "./assets";
 import { Icon, type IconName } from "./Icon";
@@ -59,6 +59,11 @@ export type SidebarItem = {
     /** Marks a row as archived; the row keeps its position but paints muted. */
     archived?: boolean;
     badge?: number;
+    /**
+     * How loudly `badge` counts: `accent`, the default, for what asks for the
+     * reader; `neutral` for a quiet count; `unread` to match the plain unread dot.
+     */
+    badgeTone?: CountBadgeProps["tone"];
     /** Git line totals painted as a compact green/red diff pair. */
     changeStats?: {
         added: number;
@@ -2640,6 +2645,8 @@ function SidebarRow({
                             <CountBadge
                                 className="happy-sidebar__item-badge"
                                 count={item().badge!}
+                                max={99}
+                                tone={item().badgeTone ?? "accent"}
                             />
                         ) : null}
 

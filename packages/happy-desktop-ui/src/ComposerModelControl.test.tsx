@@ -107,7 +107,7 @@ it("composes the controlled model picker into the composer and navigates its men
     const menu = view.$(
         '[data-testid="control"] [data-happy-desktop-ui="composer-model-control-menu"]',
     );
-    expect(menu.bounds().width).toBe(192);
+    expect(menu.bounds().width).toBe(176);
     expect(menu.bounds().x + menu.bounds().width).toBeCloseTo(
         control.bounds().x + control.bounds().width,
         1,
@@ -260,9 +260,9 @@ it("truncates a long account name in its header without widening the model list"
     // A short name still reads whole.
     expect(shortName.scrollWidth).toBe(shortName.clientWidth);
     await open(LONG);
-    // The list is as wide as its model names make it, whatever the account is called.
+    // Short model names use the compact minimum; the account name doesn't widen it.
     expect(part(LONG, "composer-model-control-models").bounds().width).toBe(shortWidth);
-    expect(shortWidth).toBe(216);
+    expect(shortWidth).toBe(176);
     // The service and the chevron stay whole; only the name gives way.
     const header = part(LONG, "composer-model-control-account-label");
     const name = header.element.querySelector<HTMLElement>(

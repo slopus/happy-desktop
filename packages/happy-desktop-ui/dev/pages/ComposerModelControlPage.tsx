@@ -29,7 +29,11 @@ const EFFORT_LABELS = {
 } as const;
 
 function efforts(...ids: (keyof typeof EFFORT_LABELS)[]): readonly ComposerModelEffort[] {
-    return ids.map((id) => ({ id, label: EFFORT_LABELS[id] }));
+    return ids.map((id) => ({
+        id,
+        label: EFFORT_LABELS[id],
+        ...(id === "xhigh" ? { shortLabel: "Extra" } : {}),
+    }));
 }
 
 const CODEX_MODELS: readonly ComposerModelChoice[] = [
@@ -258,6 +262,34 @@ const POOL_SERVICES: readonly ComposerModelService[] = SERVICES.map((service) =>
         : service,
 );
 const ON_POOL: ComposerModelSelection = { ...ASTRA, account: "codex_pool" };
+
+/* Only Claude has a personal pool in this example. OpenAI's sole team pool
+ * needs no second label in the header. */
+const CLOUD_SERVICES: readonly ComposerModelService[] = [
+    {
+        id: "claude",
+        label: "Claude",
+        omitSoleAccountName: true,
+        account: "claude-code",
+        accounts: [
+            { id: "claude-code", label: "Team", models: [OPUS_5_5, FABLE_5_1] },
+            { id: "private", label: "Personal", models: [OPUS_5_5, FABLE_5_1] },
+        ],
+    },
+    {
+        id: "openai",
+        label: "OpenAI",
+        omitSoleAccountName: true,
+        account: "codex",
+        accounts: [{ id: "codex", label: "Team", models: CODEX_MODELS.slice(0, 2) }],
+    },
+];
+const CLOUD_OPUS: ComposerModelSelection = {
+    service: "claude",
+    account: "claude-code",
+    model: "opus-5-5",
+    effort: "high",
+};
 /* The Current CLI has signed out; the second account carries the pool. */
 const poolSignedOut = heldUsage(
     new Map([
@@ -471,6 +503,7 @@ function Picker(props: {
     usageWatch?: ComposerModelUsageWatch;
     /** Offers the speeds the fixture's models carry, as a conversation does. */
     speeds?: boolean;
+    quickPicks?: readonly ComposerModelSelection[];
 }) {
     const [selection, selectionSet] = useState(props.selection ?? ASTRA);
     const services = props.services ?? SERVICES;
@@ -488,6 +521,7 @@ function Picker(props: {
                   }
                 : {})}
             preview={props.preview}
+            quickPicks={props.quickPicks}
             selection={selection}
             selectionModel={props.selectionModel}
             services={props.services ?? SERVICES}
@@ -521,6 +555,7 @@ function Open(props: {
     services?: readonly ComposerModelService[];
     usageWatch?: ComposerModelUsageWatch;
     speeds?: boolean;
+    quickPicks?: readonly ComposerModelSelection[];
     height?: number;
     width?: number | string;
 }) {
@@ -530,6 +565,7 @@ function Open(props: {
                 speeds={props.speeds}
                 accountNotice={props.accountNotice}
                 preview={{ panel: "model", ...props.preview }}
+                quickPicks={props.quickPicks}
                 selection={props.selection}
                 selectionModel={props.selectionModel}
                 services={props.services}
@@ -547,6 +583,13 @@ const OPUS_MEDIUM: ComposerModelSelection = {
 };
 
 const OPUS_EXTRA: ComposerModelSelection = { ...OPUS_MEDIUM, account: "claude_extra" };
+
+/* Opus on High is used most and Opus on Medium third, so they sit together, then Astra. */
+const QUICK_PICKS: readonly ComposerModelSelection[] = [
+    { ...OPUS_MEDIUM, effort: "high" },
+    OPUS_MEDIUM,
+    ASTRA,
+];
 
 /** Claude on an account whose id is longer than the model list is wide. */
 const LONG_ACCOUNT = "claude_kirill_for_sms_gmail";
@@ -1253,6 +1296,27 @@ export function ComposerModelControlPage() {
             </Specimen>
             <Specimen
                 number="37"
+                label="Cloud pool choices"
+                detail="Claude offers Team and Personal pools. OpenAI has one, so its header shows only the provider. Each panel fits its own content, from 176px to 220px."
+                stage="surface"
+            >
+                <Open
+                    services={CLOUD_SERVICES}
+                    selection={CLOUD_OPUS}
+                    preview={{ accounts: "claude" }}
+                    quickPicks={[CLOUD_OPUS, { ...ASTRA, service: "openai" }]}
+                />
+            </Specimen>
+            <Specimen
+                number="38"
+                label="Quick picks"
+                detail="The three configurations used most sit above Model and Effort, past a separator: each model with its effort, a model's efforts kept together under its most used one. They stay put when one is selected; the one matching the selection carries the check."
+                stage="surface"
+            >
+                <Open preview={{ panel: "main" }} height={320} quickPicks={QUICK_PICKS} />
+            </Specimen>
+            <Specimen
+                number="39"
                 label="Speed"
                 detail="A route with more than one speed adds Speed under Effort. Fast is on, so the pill names it after the effort."
                 stage="surface"
@@ -1266,7 +1330,7 @@ export function ComposerModelControlPage() {
                 />
             </Specimen>
             <Specimen
-                number="38"
+                number="40"
                 label="Speed list"
                 detail="Speed opens the route's speeds beside the menu: Standard, the route's default, and Fast."
                 stage="surface"
@@ -1280,7 +1344,7 @@ export function ComposerModelControlPage() {
                 />
             </Specimen>
             <Specimen
-                number="39"
+                number="41"
                 label="Harness speeds"
                 detail="Each harness names the speeds its route offers. Switching works as it always has."
                 stage="surface"
@@ -1294,7 +1358,7 @@ export function ComposerModelControlPage() {
                 />
             </Specimen>
             <Specimen
-                number="40"
+                number="42"
                 label="One speed"
                 detail="A route with one speed, such as Omni Route, keeps the pill as it is; the menu only names the speed."
                 stage="surface"
@@ -1308,7 +1372,7 @@ export function ComposerModelControlPage() {
                 />
             </Specimen>
             <Specimen
-                number="41"
+                number="43"
                 label="Speed not offered after a switch"
                 detail="Switching to a harness whose route lacks Fast returns to Standard, at the standard rate, and says so."
                 stage="surface"

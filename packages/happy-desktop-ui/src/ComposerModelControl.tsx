@@ -20,6 +20,8 @@ import { Octicon } from "./vectorIcons/VectorIcon";
 export type ComposerModelEffort = {
     id: string;
     label: string;
+    /** A shorter name where space is tight, such as "Extra" for Extra High in a quick pick. */
+    shortLabel?: string;
 };
 /** One speed a model offers on its account; `null` is the route's standard speed. */
 export type ComposerModelSpeed = {
@@ -132,6 +134,8 @@ export type ComposerModelServicePool = {
 export type ComposerModelService = {
     id: string;
     label: string;
+    /** A cloud header only needs the pool's name when there is a choice of pools. */
+    omitSoleAccountName?: boolean;
     /** The pool behind a Happy Cloud provider; absent for anything else. */
     pool?: ComposerModelServicePool;
     /** The account whose models the service lists until another is picked. */
@@ -248,6 +252,11 @@ export type ComposerModelControlProps = {
     selectionModel?: ComposerModelChoice;
     /** Shown beside the pill when the selected account is not an ordinary choice. */
     accountNotice?: ComposerModelAccountNotice;
+    /**
+     * The configurations the person uses most, in the order the menu lists
+     * them above Model and Effort. One the catalog no longer offers is left out.
+     */
+    quickPicks?: readonly ComposerModelSelection[];
     /** The Chief of Staff bot's live name, which help is asked of. Defaults to "Chief of Staff". */
     chiefOfStaffName?: string;
     /**
@@ -1263,6 +1272,31 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     const warning = selection
         ? usageWarning(liveUsage?.accounts.get(selection.account))
         : undefined;
+    const effortCurrentId = selectedRow?.model.efforts[effortCurrent]?.id;
+    /** Each quick pick the catalog still offers, checked when it is what is selected. */
+    const quickPicks = (props.quickPicks ?? []).flatMap((pick) => {
+        const model = props.services
+            .find((service) => service.id === pick.service)
+            ?.accounts.find((account) => account.id === pick.account)
+            ?.models.find((candidate) => candidate.id === pick.model);
+        if (model === undefined || model.disabled) return [];
+        const effort = model.efforts.find((candidate) => candidate.id === pick.effort);
+        if (model.efforts.length > 0 && effort === undefined) return [];
+        const key = rowKey(pick.service, pick.account, pick.model);
+        return [
+            {
+                key: `${key}\n${effort?.id ?? ""}`,
+                row: { key, service: pick.service, account: pick.account, model, selected: false },
+                effort,
+                selected:
+                    selectedRow !== undefined &&
+                    selectedRow.service === pick.service &&
+                    selectedRow.account === pick.account &&
+                    selectedRow.model.id === pick.model &&
+                    effortCurrentId === effort?.id,
+            },
+        ];
+    });
 
     const close = () => {
         setPanel(null);
@@ -1314,6 +1348,33 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     const effortStep = (row: Row, direction: number) => {
         const next = effortIndex(row) + direction;
         if (next >= 0 && next < row.model.efforts.length) effortPick(row, next);
+    };
+    /**
+     * A quick pick moves to its model and effort at once, and closes the menu,
+     * unless the pick lost the chosen speed: then, as for a model pick, the menu
+     * stays open on its own rows so the notice is read.
+     */
+    const quickPick = (pick: (typeof quickPicks)[number]) => {
+        const account = props.services
+            .find((service) => service.id === pick.row.service)
+            ?.accounts.find((candidate) => candidate.id === pick.row.account);
+        const dropped =
+            !pick.selected && account !== undefined && speedDropNotice(pick.row.model, account);
+        if (!pick.selected) {
+            const effort = pick.effort;
+            if (effort !== undefined)
+                setRemembered((current) => new Map(current).set(pick.row.key, effort.id));
+            select({
+                service: pick.row.service,
+                account: pick.row.account,
+                model: pick.row.model.id,
+                effort: pick.effort?.id,
+            });
+        }
+        if (dropped) {
+            setAccounts(null);
+            setPanel("main");
+        } else close();
     };
     const modelPick = (row: Row) => {
         if (row.model.disabled) return;
@@ -1759,6 +1820,36 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                     data-happy-desktop-ui="composer-model-control-menu"
                     role="dialog"
                 >
+                    {quickPicks.length > 0 ? (
+                        <>
+                            {quickPicks.map((pick) => (
+                                <button
+                                    aria-checked={pick.selected}
+                                    className="happy-composer-model-control__option happy-composer-model-control__quick-pick"
+                                    data-happy-desktop-ui="composer-model-control-quick-pick"
+                                    data-menu-item="main"
+                                    key={pick.key}
+                                    onClick={() => quickPick(pick)}
+                                    role="menuitemradio"
+                                    type="button"
+                                >
+                                    <span className="happy-composer-model-control__name">
+                                        {pick.row.model.label}
+                                    </span>
+                                    {pick.effort ? (
+                                        <span className="happy-composer-model-control__quick-pick-effort">
+                                            {pick.effort.shortLabel ?? pick.effort.label}
+                                        </span>
+                                    ) : null}
+                                    {pick.selected ? <Check /> : null}
+                                </button>
+                            ))}
+                            <div
+                                className="happy-composer-model-control__separator"
+                                role="separator"
+                            />
+                        </>
+                    ) : null}
                     <Setting
                         kind="model"
                         label="Model"
@@ -1831,6 +1922,9 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                     {sections.map(({ service, rows }, index) => {
                                         const accountsOpen = accounts === service.id;
                                         const pool = poolOf(service);
+                                        const showAccountName = service.omitSoleAccountName
+                                            ? service.accounts.length > 1
+                                            : !pool;
                                         return (
                                             <Fragment key={service.id}>
                                                 {index > 0 ? (
@@ -1904,11 +1998,11 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                                                 {service.label}
                                                             </span>
                                                             {/* A pool picks its own account per request; its dial says how full it is. */}
-                                                            {pool ? null : (
+                                                            {showAccountName ? (
                                                                 <span className="happy-composer-model-control__account-name">
                                                                     {accountSummary(service)}
                                                                 </span>
-                                                            )}
+                                                            ) : null}
                                                             {pool ? (
                                                                 <HeaderPool pool={pool} />
                                                             ) : (

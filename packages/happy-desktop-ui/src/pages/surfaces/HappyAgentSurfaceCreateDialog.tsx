@@ -24,7 +24,7 @@ function imageSignatureAccepted(bytes: Uint8Array): boolean {
 }
 
 /**
- * What this dialog makes: a vault, system monitor, or chat Surface, or a
+ * What this dialog makes: a vault or system monitor Surface, or a
  * document, todo list, or calendar artifact.
  */
 export type HappyAgentSurfaceCreateKind =
@@ -32,8 +32,7 @@ export type HappyAgentSurfaceCreateKind =
     | "rich_document"
     | "calendar"
     | "vault"
-    | "system_monitor"
-    | "chat";
+    | "system_monitor";
 
 /** What the dialog asks for: a name, and a picture if the reader chose one. */
 export interface HappyAgentSurfaceCreateInput {
@@ -48,7 +47,6 @@ const KINDS = {
     calendar: { title: "New calendar", icon: "calendar", placeholder: "Team" },
     vault: { title: "New vault", icon: "vault", placeholder: "Studio" },
     system_monitor: { title: "New system monitor", icon: "pulse", placeholder: "System Monitor" },
-    chat: { title: "New chat", icon: "users", placeholder: "Family" },
 } as const satisfies Record<
     HappyAgentSurfaceCreateKind,
     { title: string; icon: IconName; placeholder: string }

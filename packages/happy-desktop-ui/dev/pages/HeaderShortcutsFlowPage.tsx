@@ -34,7 +34,6 @@ const createItems: MenuItem[] = [
     { kind: "item", id: "document", icon: "doc", label: "New document" },
     { kind: "item", id: "calendar", icon: "calendar", label: "New calendar" },
     { kind: "item", id: "system_monitor", icon: "pulse", label: "New system monitor" },
-    { kind: "item", id: "chat", icon: "users", label: "New chat" },
     { kind: "item", id: "vault", icon: "vault", label: "New vault" },
     { kind: "separator" },
     { kind: "item", id: "bot", icon: "agents", label: "New bot" },

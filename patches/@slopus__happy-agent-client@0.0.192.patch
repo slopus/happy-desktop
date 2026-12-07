@@ -1,0 +1,425 @@
+diff --git a/dist/protocol/agents.d.ts b/dist/protocol/agents.d.ts
+index af3ff0bfc5e91a44ccd95d61936dc28d2d15c3b2..552e87bc2cf8a3eb884f2549b4a907e34559cfcd 100644
+--- a/dist/protocol/agents.d.ts
++++ b/dist/protocol/agents.d.ts
+@@ -114,6 +114,11 @@ export type AgentEnforcedCompute = Static<typeof agentEnforcedComputeSchema>;
+ /** The agent object. */
+ export declare const agentSchema: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+     archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++    /**
++     * When the agent's archive began while it cleans up after itself before it is archived;
++     * `null` otherwise. Clients treat it as archived. Sent only by Happy Cloud.
++     */
++    archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+     /** Whether the user-facing send route accepts messages for this agent. */
+     canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+     /** Where a Happy Cloud agent runs; Happy Agent never sends it. */
+diff --git a/dist/protocol/bootstrap.d.ts b/dist/protocol/bootstrap.d.ts
+index 1fc1abfc4506e9563936758892ca7d993278c467..ec0906e428f9b20f81f81bfbed0ca6a335683940 100644
+--- a/dist/protocol/bootstrap.d.ts
++++ b/dist/protocol/bootstrap.d.ts
+@@ -38,6 +38,7 @@ export declare const desktopBootstrapResponseSchema: import("@sinclair/typebox")
+      */
+     archivedAgents: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TArray<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+         archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++        archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+         canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+             type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -109,6 +110,7 @@ export declare const desktopBootstrapResponseSchema: import("@sinclair/typebox")
+     bots: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
+         agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -557,6 +559,7 @@ export declare const desktopBootstrapResponseSchema: import("@sinclair/typebox")
+     projects: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
+         agents: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -714,6 +717,7 @@ export declare const desktopBootstrapResponseSchema: import("@sinclair/typebox")
+     tasks: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
+         agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -782,6 +786,7 @@ export declare const desktopBootstrapResponseSchema: import("@sinclair/typebox")
+             workspaceId: import("@sinclair/typebox").TString;
+         }>>;
+         archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++        archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+         canArchive: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         compute: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+             path: import("@sinclair/typebox").TString;
+@@ -804,7 +809,7 @@ export declare const desktopBootstrapResponseSchema: import("@sinclair/typebox")
+         shortName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+         ownerUserId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
+         ownerLeftAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+-        status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"active">, import("@sinclair/typebox").TLiteral<"archived">]>;
++        status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"active">, import("@sinclair/typebox").TLiteral<"archiving">, import("@sinclair/typebox").TLiteral<"archived">]>;
+         updatedAt: import("@sinclair/typebox").TInteger;
+         version: import("@sinclair/typebox").TString;
+         workspaceId: import("@sinclair/typebox").TString;
+@@ -904,6 +909,7 @@ export declare const desktopBootstrapResponseSchema: import("@sinclair/typebox")
+     workspaces: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
+         agents: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+diff --git a/dist/protocol/bots.d.ts b/dist/protocol/bots.d.ts
+index eb4e4de34b5f9f7c9c3162a196c5d8fbfa783cf4..f2e170b656723db1c879861338e2745e21647ca7 100644
+--- a/dist/protocol/bots.d.ts
++++ b/dist/protocol/bots.d.ts
+@@ -22,6 +22,7 @@ export declare const botSchema: import("@sinclair/typebox").TObject<{
+     /** The bot's one agent, embedded in full for list rendering. */
+     agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+         archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++        archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+         canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+             type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -138,6 +139,7 @@ export declare const botListResponseSchema: import("@sinclair/typebox").TObject<
+         /** The bot's one agent, embedded in full for list rendering. */
+         agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -255,6 +257,7 @@ export declare const botResponseSchema: import("@sinclair/typebox").TObject<{
+         /** The bot's one agent, embedded in full for list rendering. */
+         agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+diff --git a/dist/protocol/events.d.ts b/dist/protocol/events.d.ts
+index 9c414bb081652b3637f81d312545bd65256182b4..8866b2a5a3f1a845012cc0227bc43e3e31d558ca 100644
+--- a/dist/protocol/events.d.ts
++++ b/dist/protocol/events.d.ts
+@@ -222,6 +222,7 @@ export declare const botCreatedPayloadSchema: import("@sinclair/typebox").TObjec
+     bot: import("@sinclair/typebox").TObject<{
+         agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -330,6 +331,7 @@ export declare const botUpdatedPayloadSchema: import("@sinclair/typebox").TObjec
+     changes: import("@sinclair/typebox").TObject<{
+         agent: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -446,6 +448,7 @@ export declare const taskCreatedPayloadSchema: import("@sinclair/typebox").TObje
+     task: import("@sinclair/typebox").TObject<{
+         agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -514,6 +517,7 @@ export declare const taskCreatedPayloadSchema: import("@sinclair/typebox").TObje
+             workspaceId: import("@sinclair/typebox").TString;
+         }>>;
+         archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++        archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+         canArchive: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         compute: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+             path: import("@sinclair/typebox").TString;
+@@ -536,7 +540,7 @@ export declare const taskCreatedPayloadSchema: import("@sinclair/typebox").TObje
+         shortName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+         ownerUserId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
+         ownerLeftAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+-        status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"active">, import("@sinclair/typebox").TLiteral<"archived">]>;
++        status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"active">, import("@sinclair/typebox").TLiteral<"archiving">, import("@sinclair/typebox").TLiteral<"archived">]>;
+         updatedAt: import("@sinclair/typebox").TInteger;
+         version: import("@sinclair/typebox").TString;
+         workspaceId: import("@sinclair/typebox").TString;
+@@ -548,6 +552,7 @@ export declare const taskUpdatedPayloadSchema: import("@sinclair/typebox").TObje
+     changes: import("@sinclair/typebox").TObject<{
+         agent: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -616,6 +621,7 @@ export declare const taskUpdatedPayloadSchema: import("@sinclair/typebox").TObje
+             workspaceId: import("@sinclair/typebox").TString;
+         }>>>;
+         archivedAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
++        archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+         canArchive: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+             path: import("@sinclair/typebox").TString;
+@@ -632,13 +638,14 @@ export declare const taskUpdatedPayloadSchema: import("@sinclair/typebox").TObje
+         }>]>>;
+         createdAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TInteger>;
+         creatorAgentId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>>;
++        draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         folderName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+         id: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+         name: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+         shortName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+         ownerUserId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>>;
+         ownerLeftAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+-        status: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"active">, import("@sinclair/typebox").TLiteral<"archived">]>>;
++        status: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"active">, import("@sinclair/typebox").TLiteral<"archiving">, import("@sinclair/typebox").TLiteral<"archived">]>>;
+         updatedAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TInteger>;
+         version: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+         workspaceId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+diff --git a/dist/protocol/projects.d.ts b/dist/protocol/projects.d.ts
+index 4fe21f0cadd3a01f9ef45cca9dfddb1f1f94a705..679b073bec5b83d913acc7a6b73c5bd730dc52fb 100644
+--- a/dist/protocol/projects.d.ts
++++ b/dist/protocol/projects.d.ts
+@@ -51,6 +51,7 @@ export declare const projectSchema: import("@sinclair/typebox").TObject<{
+     /** Ordered top-level agents rooted directly in this project workspace. */
+     agents: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+         archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++        archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+         canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+             type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -210,6 +211,7 @@ export declare const projectListResponseSchema: import("@sinclair/typebox").TObj
+         /** Ordered top-level agents rooted directly in this project workspace. */
+         agents: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -370,6 +372,7 @@ export declare const projectResponseSchema: import("@sinclair/typebox").TObject<
+         /** Ordered top-level agents rooted directly in this project workspace. */
+         agents: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -530,6 +533,7 @@ export declare const projectSettingsResponseSchema: import("@sinclair/typebox").
+         /** Ordered top-level agents rooted directly in this project workspace. */
+         agents: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+diff --git a/dist/protocol/surfaces.d.ts b/dist/protocol/surfaces.d.ts
+index 5ff8a77f9192af075987f297053c67b331e1d3f6..ff45ff51cc7e65cab8884806beb5cd8cb66f536b 100644
+--- a/dist/protocol/surfaces.d.ts
++++ b/dist/protocol/surfaces.d.ts
+@@ -464,6 +464,7 @@ export type EnsureSurfaceChatRequest = Static<typeof ensureSurfaceChatRequestSch
+ export declare const surfaceChatResponseSchema: import("@sinclair/typebox").TObject<{
+     agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+         archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++        archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+         canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+             type: import("@sinclair/typebox").TLiteral<"none">;
+diff --git a/dist/protocol/tasks.d.ts b/dist/protocol/tasks.d.ts
+index fa12bab356f3b70887f4c642f2b5011f1f2f3575..685d8bb542ff5b70ac230aa2b92498938d3cfcec 100644
+--- a/dist/protocol/tasks.d.ts
++++ b/dist/protocol/tasks.d.ts
+@@ -11,6 +11,7 @@ export declare const taskSchema: import("@sinclair/typebox").TObject<{
+     /** The task's one agent, embedded in full for list rendering. */
+     agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+         archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++        archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+         canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+             type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -79,6 +80,11 @@ export declare const taskSchema: import("@sinclair/typebox").TObject<{
+         workspaceId: import("@sinclair/typebox").TString;
+     }>>;
+     archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++    /**
++     * When the archive began while the task's agent cleans up after itself, with `status`
++     * `"archiving"`; `null` otherwise. Sent only by Happy Cloud.
++     */
++    archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+     /**
+      * Whether the caller may archive and unarchive the task. Caller-relative: absent from
+      * `task.created` events and from daemons older than task archival routes.
+@@ -101,6 +107,8 @@ export declare const taskSchema: import("@sinclair/typebox").TObject<{
+     createdAt: import("@sinclair/typebox").TInteger;
+     /** The agent whose `create_task` call created the task. */
+     creatorAgentId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
++    /** A draft: private to its owner and not started until their first message. */
++    draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+     /** Immutable local snake_case folder name. */
+     folderName: import("@sinclair/typebox").TString;
+     id: import("@sinclair/typebox").TString;
+@@ -117,7 +125,11 @@ export declare const taskSchema: import("@sinclair/typebox").TObject<{
+      * member. Absent from older daemons and daemons that do not track it.
+      */
+     ownerLeftAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+-    status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"active">, import("@sinclair/typebox").TLiteral<"archived">]>;
++    /**
++     * `"archiving"`, sent only by Happy Cloud, is the window where the archive is decided and the
++     * task's agent cleans up after itself; clients treat it as archived.
++     */
++    status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"active">, import("@sinclair/typebox").TLiteral<"archiving">, import("@sinclair/typebox").TLiteral<"archived">]>;
+     updatedAt: import("@sinclair/typebox").TInteger;
+     version: import("@sinclair/typebox").TString;
+     /** The task's dedicated workspace, distinct from the task and agent IDs. */
+@@ -207,6 +219,7 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+         /** The task's one agent, embedded in full for list rendering. */
+         agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -275,6 +288,11 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+             workspaceId: import("@sinclair/typebox").TString;
+         }>>;
+         archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++        /**
++         * When the archive began while the task's agent cleans up after itself, with `status`
++         * `"archiving"`; `null` otherwise. Sent only by Happy Cloud.
++         */
++        archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+         /**
+          * Whether the caller may archive and unarchive the task. Caller-relative: absent from
+          * `task.created` events and from daemons older than task archival routes.
+@@ -297,6 +315,8 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+         createdAt: import("@sinclair/typebox").TInteger;
+         /** The agent whose `create_task` call created the task. */
+         creatorAgentId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
++        /** A draft: private to its owner and not started until their first message. */
++        draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         /** Immutable local snake_case folder name. */
+         folderName: import("@sinclair/typebox").TString;
+         id: import("@sinclair/typebox").TString;
+@@ -313,7 +333,11 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+          * member. Absent from older daemons and daemons that do not track it.
+          */
+         ownerLeftAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+-        status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"active">, import("@sinclair/typebox").TLiteral<"archived">]>;
++        /**
++         * `"archiving"`, sent only by Happy Cloud, is the window where the archive is decided and the
++         * task's agent cleans up after itself; clients treat it as archived.
++         */
++        status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"active">, import("@sinclair/typebox").TLiteral<"archiving">, import("@sinclair/typebox").TLiteral<"archived">]>;
+         updatedAt: import("@sinclair/typebox").TInteger;
+         version: import("@sinclair/typebox").TString;
+         /** The task's dedicated workspace, distinct from the task and agent IDs. */
+@@ -352,6 +376,7 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+         /** The task's one agent, embedded in full for list rendering. */
+         agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -420,6 +445,11 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+             workspaceId: import("@sinclair/typebox").TString;
+         }>>;
+         archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++        /**
++         * When the archive began while the task's agent cleans up after itself, with `status`
++         * `"archiving"`; `null` otherwise. Sent only by Happy Cloud.
++         */
++        archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+         /**
+          * Whether the caller may archive and unarchive the task. Caller-relative: absent from
+          * `task.created` events and from daemons older than task archival routes.
+@@ -442,6 +472,8 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+         createdAt: import("@sinclair/typebox").TInteger;
+         /** The agent whose `create_task` call created the task. */
+         creatorAgentId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
++        /** A draft: private to its owner and not started until their first message. */
++        draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         /** Immutable local snake_case folder name. */
+         folderName: import("@sinclair/typebox").TString;
+         id: import("@sinclair/typebox").TString;
+@@ -458,7 +490,11 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+          * member. Absent from older daemons and daemons that do not track it.
+          */
+         ownerLeftAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+-        status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"active">, import("@sinclair/typebox").TLiteral<"archived">]>;
++        /**
++         * `"archiving"`, sent only by Happy Cloud, is the window where the archive is decided and the
++         * task's agent cleans up after itself; clients treat it as archived.
++         */
++        status: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"active">, import("@sinclair/typebox").TLiteral<"archiving">, import("@sinclair/typebox").TLiteral<"archived">]>;
+         updatedAt: import("@sinclair/typebox").TInteger;
+         version: import("@sinclair/typebox").TString;
+         /** The task's dedicated workspace, distinct from the task and agent IDs. */
+@@ -470,6 +506,8 @@ export type TaskResponse = Static<typeof taskResponseSchema>;
+ export declare const createTaskRequestSchema: import("@sinclair/typebox").TObject<{
+     /** The workspace and agent IDs name the new task's own, not existing entities. */
+     agentId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
++    /** Makes a private, unstarted draft; an existing empty draft of the caller's is answered instead. */
++    draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+     /** Omitted, the daemon derives a unique folder name from `name`, or from `task` without one. */
+     folderName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+     /** The retry key: repeating it returns the existing task unchanged. */
+diff --git a/dist/protocol/tasks.js b/dist/protocol/tasks.js
+index 9566503a0b13443bd033e4baf789a7bfd7d2370b..ff90056499569b83efce58c0e68a26531abd8742 100644
+--- a/dist/protocol/tasks.js
++++ b/dist/protocol/tasks.js
+@@ -30,6 +30,11 @@ export const taskSchema = Type.Object({
+     createdAt: timestampSchema,
+     /** The agent whose `create_task` call created the task. */
+     creatorAgentId: Nullable(cuid2Schema),
++    /**
++     * A draft: made by its owner and not started. Only its owner sees it, and the first message
++     * the owner sends publishes it. Absent from daemons without drafts.
++     */
++    draft: Type.Optional(Type.Boolean()),
+     /** Immutable local snake_case folder name. */
+     folderName: taskFolderNameSchema,
+     id: cuid2Schema,
+@@ -100,6 +105,11 @@ export const taskResponseSchema = Type.Object({
+ export const createTaskRequestSchema = Type.Object({
+     /** The workspace and agent IDs name the new task's own, not existing entities. */
+     agentId: Type.Optional(cuid2Schema),
++    /**
++     * Makes a private, unstarted draft. A caller that already has an empty draft is answered
++     * with that one instead.
++     */
++    draft: Type.Optional(Type.Boolean()),
+     /** Omitted, the daemon derives a unique folder name from `name`, or from `task` without one. */
+     folderName: Type.Optional(taskFolderNameSchema),
+     /** The retry key: repeating it returns the existing task unchanged. */
+diff --git a/dist/protocol/workspaces.d.ts b/dist/protocol/workspaces.d.ts
+index e53a62d91197b9ecd5aac588af1b32a7f4d2f963..4c3f7aab38bcbbc7b7b4c8e0fdb290bb3129fe03 100644
+--- a/dist/protocol/workspaces.d.ts
++++ b/dist/protocol/workspaces.d.ts
+@@ -13,6 +13,7 @@ export declare const workspaceSchema: import("@sinclair/typebox").TObject<{
+     /** Ordered top-level agents rooted directly in this workspace. */
+     agents: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+         archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++        archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+         canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+             type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -158,6 +159,7 @@ export declare const workspaceListResponseSchema: import("@sinclair/typebox").TO
+         /** Ordered top-level agents rooted directly in this workspace. */
+         agents: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;
+@@ -304,6 +306,7 @@ export declare const workspaceResponseSchema: import("@sinclair/typebox").TObjec
+         /** Ordered top-level agents rooted directly in this workspace. */
+         agents: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
+             archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
++            archivingAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
+             canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+             compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+                 type: import("@sinclair/typebox").TLiteral<"none">;

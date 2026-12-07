@@ -11,12 +11,19 @@
     pointer-events: none;
 }
 
+/*
+ * The wander is a composited transform on its own layer, so the scene glides
+ * at subpixel positions. Animating `translate` on an uncomposited box moved it
+ * whole pixels at a time, and at a few pixels a second that read as a jitter.
+ */
 .happy-setup-drift__item {
     position: absolute;
     top: var(--happy-setup-drift-y);
     left: var(--happy-setup-drift-x);
     translate: -50% -50%;
     opacity: 0;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
     animation:
         happy-setup-drift-in 1.6s ease-out var(--happy-setup-drift-delay) forwards,
         happy-setup-drift-wander var(--happy-setup-drift-duration) ease-in-out
@@ -31,11 +38,11 @@
 
 @keyframes happy-setup-drift-wander {
     from {
-        translate: -50% -50%;
+        transform: translate3d(0, 0, 0);
     }
 
     to {
-        translate: calc(-50% + var(--happy-setup-drift-dx)) calc(-50% + var(--happy-setup-drift-dy));
+        transform: translate3d(var(--happy-setup-drift-dx), var(--happy-setup-drift-dy), 0);
     }
 }
 

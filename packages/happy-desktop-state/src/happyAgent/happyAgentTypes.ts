@@ -182,11 +182,13 @@ export interface HappyAgentTask {
     /** Whether the reader may archive and unarchive it. */
     readonly canArchive: boolean;
     /**
-     * The reader's place in it; absent until they join. `recentAt` is when it
-     * last mattered to them, the later of its last activity and when they last
-     * unpinned it, which orders Recent on a server that has pins (absent reads as never).
+     * Present while the task is the reader's draft: made, not started, and
+     * seen by nobody else until their first message to it publishes it.
+     * Archiving a draft discards it.
      */
-    readonly membership?: { readonly orderKey: string; readonly recentAt?: number };
+    readonly draft?: true;
+    /** The reader's place in it; absent until they join. */
+    readonly membership?: { readonly orderKey: string };
 }
 
 /**
@@ -321,6 +323,8 @@ export interface HappyAgentModel {
 
 export interface HappyAgentModelProvider {
     readonly id: string;
+    /** Cloud picker name: Team or Personal for a default pool, otherwise its configured name. */
+    readonly cloudPoolLabel?: string;
     /** The configured friendly account name; separate from service type and routing ID. */
     readonly name?: string;
     /**
@@ -962,6 +966,8 @@ export interface HappyAgentSlashCommand {
 
 export interface HappyAgentModelOption {
     readonly providerId: string;
+    /** The cloud pool's picker name; absent for a local provider. */
+    readonly cloudPoolLabel?: string;
     /** The configured friendly account name, when supplied by the catalog. */
     readonly providerName?: string;
     readonly modelId: string;

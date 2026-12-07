@@ -11,7 +11,6 @@ import {
     happyAgentTaskPinGlyphWire,
     happyAgentTaskPinsApply,
     happyAgentTaskPinsTaskIds,
-    happyAgentTasksRecent,
     type HappyAgentTaskPinChange,
     type HappyAgentTaskPinGlyph,
     type HappyAgentTaskPinGroupId,
@@ -30,6 +29,11 @@ import {
     type HappyAgentProjectGroup,
 } from "./happyAgentProjectGroupProject.js";
 import {
+    happyAgentAgentTitleOfWorkspace,
+    type HappyAgentAgentTitlesSnapshot,
+} from "./happyAgentAgentTitlesStore.js";
+import {
+    HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL,
     HAPPY_AGENT_GROUP_UNLISTED_REFUSAL,
     HAPPY_AGENT_TASK_ARCHIVED_REFUSAL,
     HAPPY_AGENT_SURFACE_CHAT_OTHER_REFUSAL,
@@ -307,6 +311,11 @@ export interface HappyAgentTaskCreateInput {
     readonly name?: string;
     /** The model, effort, access mode, and speed its conversation starts with. */
     readonly selection?: HappyAgentSelection;
+    /**
+     * Makes it a draft: the reader's alone and not started, until their first
+     * message to its agent publishes it.
+     */
+    readonly draft?: true;
 }
 
 export type HappyAgentSessionListOutput = {
@@ -738,6 +747,12 @@ export interface HappyAgentSessionListDeps {
      * and for that agent alone.
      */
     readonly surfaceChatGroups?: HappyAgentSurfaceChatGroups;
+    /**
+     * The agents read by id that no listing holds, such as an archived subtask
+     * a message links to. Each one's workspace is readable, and takes nothing
+     * new once the agent is archived.
+     */
+    readonly agentsRead?: () => HappyAgentAgentTitlesSnapshot | undefined;
 }
 
 export interface HappyAgentSessionCatalogSnapshot {
@@ -1028,6 +1043,13 @@ export function happyAgentSessionListStoreCreate(
     }
     const sessionArchiveIntents = new Map<HappyAgentSessionId, SessionArchiveIntent>();
     const sessionArchiveMutationIds = new Map<string, HappyAgentSessionId>();
+    interface SessionReadIntent {
+        readonly mutationId: string;
+        /** What the host counted unread when the reader cleared it. */
+        readonly unreadCount: number | undefined;
+    }
+    const sessionReadIntents = new Map<string, SessionReadIntent>();
+    const sessionReadMutationIds = new Map<string, string>();
     /** Mutations acting on one bot subtask, by mutation, so a refusal finds its task. */
     const subtaskMutations = new Map<
         string,
@@ -1471,6 +1493,103 @@ export function happyAgentSessionListStoreCreate(
         return undefined;
     };
 
+    /**
+     * Keeps a chat the reader cleared read until the host lists it read too.
+     * Clearing several chats sends one mark each, and the read that follows
+     * the first answer would otherwise lay the others' dots back down until
+     * their own answers arrived.
+     */
+    const sessionReadIntentWithdraw = (mutationId: string): void => {
+        const sessionId = sessionReadMutationIds.get(mutationId);
+        if (sessionId === undefined) return;
+        sessionReadMutationIds.delete(mutationId);
+        pendingMutationIds.delete(mutationId);
+        if (sessionReadIntents.get(sessionId)?.mutationId === mutationId)
+            sessionReadIntents.delete(sessionId);
+    };
+    /** Whether a pending read still covers what the host now counts unread. */
+    const sessionReadIntentHolds = (
+        sessionId: string,
+        unread: boolean,
+        unreadCount: number | undefined,
+    ): boolean => {
+        const intent = sessionReadIntents.get(sessionId);
+        if (intent === undefined) return false;
+        // Read on the host, or written to again since: either way the host's
+        // answer is the one to show.
+        if (!unread || (unreadCount ?? 0) > (intent.unreadCount ?? 0)) {
+            sessionReadIntentWithdraw(intent.mutationId);
+            return false;
+        }
+        return true;
+    };
+    const sessionReadIntentsApply = (
+        sessions: readonly HappyAgentSessionSummary[],
+    ): readonly HappyAgentSessionSummary[] => {
+        if (sessionReadIntents.size === 0) return sessions;
+        let changed = false;
+        const applied = sessions.map((session) => {
+            if (
+                !sessionReadIntentHolds(
+                    session.id,
+                    session.unreadReason !== undefined,
+                    session.unreadCount,
+                )
+            )
+                return session;
+            changed = true;
+            return sessionReadLocally(session);
+        });
+        return changed ? applied : sessions;
+    };
+    const conversationReadIntentsApply = <
+        Root extends HappyAgentSubtaskRoot & {
+            readonly conversation: HappyAgentBot["conversation"];
+        },
+    >(
+        roots: readonly Root[],
+    ): readonly Root[] => {
+        if (sessionReadIntents.size === 0) return roots;
+        const conversationApply = (conversation: ConversationSummary): ConversationSummary =>
+            sessionReadIntentHolds(
+                conversation.id,
+                conversation.unread === true,
+                conversation.unreadCount,
+            )
+                ? conversationReadLocally(conversation)
+                : conversation;
+        const tasksApply = (
+            tasks: readonly HappyAgentBotSubtask[],
+        ): readonly HappyAgentBotSubtask[] => {
+            let changed = false;
+            const next = tasks.map((task) => {
+                const subtasks = tasksApply(task.subtasks);
+                const conversation = conversationApply(task.conversation);
+                if (subtasks === task.subtasks && conversation === task.conversation) return task;
+                changed = true;
+                return { ...task, subtasks, conversation };
+            });
+            return changed ? next : tasks;
+        };
+        let changed = false;
+        const next = roots.map((root) => {
+            const subtasks = tasksApply(root.subtasks);
+            const conversation = conversationApply(root.conversation);
+            if (subtasks === root.subtasks && conversation === root.conversation) return root;
+            changed = true;
+            return { ...root, subtasks, conversation };
+        });
+        return changed ? next : roots;
+    };
+    /** Marks a chat read on the host, holding it read here until the host agrees. */
+    const sessionReadSend = (sessionId: string, unreadCount: number | undefined): void => {
+        const mutationId = connectMutationTrack(deps.connectActions.markSessionRead(sessionId));
+        const previous = sessionReadIntents.get(sessionId);
+        if (previous !== undefined) sessionReadMutationIds.delete(previous.mutationId);
+        sessionReadIntents.set(sessionId, { mutationId, unreadCount });
+        sessionReadMutationIds.set(mutationId, sessionId);
+    };
+
     /** Lays each pending sibling order over the host's tree, settling the ones it now lists. */
     const subtaskOrdersApply = <Root extends HappyAgentSubtaskRoot>(
         bots: readonly Root[],
@@ -1676,22 +1795,7 @@ export function happyAgentSessionListStoreCreate(
      * that already holds it changes nothing, and the answer moves nothing.
      */
     const taskPinPending: { readonly change: HappyAgentTaskPinChange; revision?: number }[] = [];
-    /**
-     * Tasks this window unpinned, newest return first, that the server has
-     * not yet said when it returned them. They lead Recent meanwhile, as the
-     * server will have them, and each leaves this list once its `recentAt`
-     * moves from what it was, its change was refused, or a short while after
-     * the server answered, for an unpin that changed nothing there.
-     */
-    let taskPinReturns: readonly {
-        readonly taskId: HappyAgentTaskId;
-        readonly recentAtBefore: number | undefined;
-        readonly change: HappyAgentTaskPinChange;
-    }[] = [];
     const taskPinGroupIdCreate = cuid2Create(Date.now);
-    /** How long a returned task leads Recent after the server answered, at most. */
-    const TASK_PIN_RETURN_HOLD_MS = 10_000;
-
     /** The server's pins with every pending change laid over them, settling those it holds. */
     const taskPinsProject = (catalog: HappyAgentProjectCatalog): HappyAgentTaskPins | undefined => {
         const server = catalog.taskPins;
@@ -1707,67 +1811,29 @@ export function happyAgentSessionListStoreCreate(
         );
     };
 
-    /** The returned tasks still waiting for the server's word, settling those it gave. */
-    const taskPinReturnsProject = (
-        catalogTasks: readonly HappyAgentTask[],
-    ): readonly HappyAgentTaskId[] => {
-        if (taskPinReturns.length === 0) return [];
-        const kept = taskPinReturns.filter((entry) => {
-            const task = catalogTasks.find((candidate) => candidate.id === entry.taskId);
-            return (
-                task?.membership !== undefined && task.membership.recentAt === entry.recentAtBefore
-            );
-        });
-        if (kept.length !== taskPinReturns.length) taskPinReturns = kept;
-        return kept.map((entry) => entry.taskId);
-    };
-
     /**
      * Lays one pin change over the list at once and sends it. A change the
      * server took stays laid over until the catalog holds its answer; one it
      * refused is taken away, which glides its rows back, and says why.
      */
-    const taskPinChange = (
-        change: HappyAgentTaskPinChange,
-        send: () => Promise<number>,
-        returned: readonly HappyAgentTaskId[] = [],
-    ): void => {
+    const taskPinChange = (change: HappyAgentTaskPinChange, send: () => Promise<number>): void => {
         if (disposed || internal.getState().catalog.taskPins === undefined) return;
         const pending: { readonly change: HappyAgentTaskPinChange; revision?: number } = {
             change,
         };
         taskPinPending.push(pending);
-        if (returned.length > 0) {
-            const tasks = internal.getState().catalog.tasks;
-            taskPinReturns = [
-                ...returned.map((taskId) => ({
-                    taskId,
-                    recentAtBefore: tasks.find((task) => task.id === taskId)?.membership?.recentAt,
-                    change,
-                })),
-                ...taskPinReturns.filter((entry) => !returned.includes(entry.taskId)),
-            ];
-        }
         store.setState({ ...store.getState(), taskPinFailure: undefined });
         publish();
         void send().then(
             (revision) => {
                 if (disposed) return;
                 pending.revision = revision;
-                if (returned.length > 0)
-                    setTimeout(() => {
-                        if (disposed) return;
-                        const before = taskPinReturns.length;
-                        taskPinReturns = taskPinReturns.filter((entry) => entry.change !== change);
-                        if (taskPinReturns.length !== before) publish();
-                    }, TASK_PIN_RETURN_HOLD_MS);
                 publish();
             },
             (error: unknown) => {
                 if (disposed) return;
                 const at = taskPinPending.indexOf(pending);
                 if (at >= 0) taskPinPending.splice(at, 1);
-                taskPinReturns = taskPinReturns.filter((entry) => entry.change !== change);
                 store.setState({ ...store.getState(), taskPinFailure: happyAgentUserError(error) });
                 publish();
             },
@@ -1790,7 +1856,6 @@ export function happyAgentSessionListStoreCreate(
      */
     const tasksProject = (
         catalogTasks: readonly HappyAgentTask[],
-        recent: boolean,
     ): {
         readonly tasks: readonly HappyAgentTask[];
         readonly taskDirectory: readonly HappyAgentTask[];
@@ -1868,9 +1933,6 @@ export function happyAgentSessionListStoreCreate(
                 taskOrder = undefined;
             } else joined = orderByIds(joined, taskOrder.order);
         }
-        // A server with pins orders Recent itself, by when each task last
-        // mattered; the reader's own order is for a server without them.
-        if (recent) joined = happyAgentTasksRecent(joined, taskPinReturnsProject(catalogTasks));
         return {
             tasks: joined,
             taskDirectory: taskCatalogLists.browsable,
@@ -1948,7 +2010,7 @@ export function happyAgentSessionListStoreCreate(
         // host owns their order, and nothing in this surface rearranges them.
         const projectedBots = botsProject(internal.getState().catalog);
         const catalog = internal.getState().catalog;
-        const taskLists = tasksProject(catalog.tasks, catalog.taskPins !== undefined);
+        const taskLists = tasksProject(catalog.tasks);
         const projectedPins = taskPinsProject(catalog);
         store.setState((previous) => {
             const bots = tasksPreserve(previous.bots, projectedBots);
@@ -2079,15 +2141,19 @@ export function happyAgentSessionListStoreCreate(
                     sessionArchiveIntents.size === 0
                         ? undefined
                         : sessionArchiveIntentsApply(snapshot.sessions, observedArchivedSessions);
-                const sessionsLocal =
-                    pending === undefined || pending.sessions === snapshot.sessions
-                        ? undefined
-                        : pending.sessions;
-                const archivedSessions = pending?.archivedSessions ?? observedArchivedSessions;
-                const bots = nameIntentsApply(
-                    subtaskOrdersApply(botAvatarIntentsApply(snapshot.catalog.bots)),
+                const sessionsRead = sessionReadIntentsApply(
+                    pending?.sessions ?? snapshot.sessions,
                 );
-                const tasks = nameIntentsApply(subtaskOrdersApply(snapshot.catalog.tasks));
+                const sessionsLocal = sessionsRead === snapshot.sessions ? undefined : sessionsRead;
+                const archivedSessions = pending?.archivedSessions ?? observedArchivedSessions;
+                const bots = conversationReadIntentsApply(
+                    nameIntentsApply(
+                        subtaskOrdersApply(botAvatarIntentsApply(snapshot.catalog.bots)),
+                    ),
+                );
+                const tasks = conversationReadIntentsApply(
+                    nameIntentsApply(subtaskOrdersApply(snapshot.catalog.tasks)),
+                );
                 const previousCatalog = internal.getState().snapshot?.catalog;
                 const rootsChanged =
                     !deepEqual(previousCatalog?.bots, snapshot.catalog.bots) ||
@@ -2327,6 +2393,7 @@ export function happyAgentSessionListStoreCreate(
             sessionArchiveIntents.get(archivedSessionId)?.mutationId === rejection.mutationId
         )
             sessionArchiveIntents.delete(archivedSessionId);
+        sessionReadIntentWithdraw(rejection.mutationId);
         // A picture the host refused must come off the row now rather than at
         // the next incidental read: what the row shows is the host's face or
         // none, never one the host does not have.
@@ -2565,6 +2632,7 @@ export function happyAgentSessionListStoreCreate(
                 sessionArchiveMutationIds.delete(expired);
                 if (sessionId && sessionArchiveIntents.get(sessionId)?.mutationId === expired)
                     sessionArchiveIntents.delete(sessionId);
+                sessionReadIntentWithdraw(expired);
                 botAvatarIntentWithdraw(expired);
                 nameIntentWithdraw(expired);
                 // Too old for an answer to be heard: the row goes back to
@@ -2771,6 +2839,12 @@ export function happyAgentSessionListStoreCreate(
             // and is there for that chat alone.
             const surfaceChat = surfaceChatRefusal(groupId, sessionId);
             if (surfaceChat !== null) return surfaceChat;
+            const agentsRead = deps.agentsRead?.();
+            if (
+                agentsRead !== undefined &&
+                happyAgentAgentTitleOfWorkspace(agentsRead, groupId)?.archived === true
+            )
+                return HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL;
             return catalogListed
                 ? HAPPY_AGENT_GROUP_UNLISTED_REFUSAL
                 : HAPPY_AGENT_GROUP_UNREAD_REFUSAL;
@@ -2888,6 +2962,8 @@ export function happyAgentSessionListStoreCreate(
                       subtask?.conversation.unread === true
                     : session.unreadReason !== undefined;
             if (!unread && knownUnread !== true) return;
+            const unreadCount =
+                session?.unreadCount ?? (bot ?? ownTask ?? subtask)?.conversation.unreadCount;
             if (session?.unreadReason !== undefined) {
                 internal.setState({
                     sessionsLocal: sessionsOf().map((candidate) =>
@@ -2947,7 +3023,7 @@ export function happyAgentSessionListStoreCreate(
                 }));
                 publish();
             }
-            deps.connectActions.markSessionRead(sessionId);
+            sessionReadSend(sessionId, unreadCount);
         },
         sessionReadAll() {
             const { catalog } = internal.getState();
@@ -2960,10 +3036,11 @@ export function happyAgentSessionListStoreCreate(
                 ...catalog.bots,
                 ...catalog.tasks.filter((task) => task.membership !== undefined),
             ];
+            const unreadConversations = [...roots, ...happyAgentBotSubtasks(roots)]
+                .filter((entry) => entry.conversation.unread === true)
+                .map((entry) => entry.conversation);
             const conversationIds = new Set(
-                [...roots, ...happyAgentBotSubtasks(roots)]
-                    .filter((entry) => entry.conversation.unread === true)
-                    .map((entry) => entry.conversation.id),
+                unreadConversations.map((conversation) => conversation.id),
             );
             if (sessionIds.length === 0 && conversationIds.size === 0) return;
             const tasksRead = (
@@ -3024,8 +3101,16 @@ export function happyAgentSessionListStoreCreate(
                           },
             }));
             publish();
-            for (const sessionId of new Set([...sessionIds, ...conversationIds]))
-                deps.connectActions.markSessionRead(sessionId);
+            const unreadCounts = new Map<string, number | undefined>([
+                ...sessions
+                    .filter((session) => session.unreadReason !== undefined)
+                    .map((session) => [session.id, session.unreadCount] as const),
+                ...unreadConversations.map(
+                    (conversation) => [conversation.id, conversation.unreadCount] as const,
+                ),
+            ]);
+            for (const [sessionId, unreadCount] of unreadCounts)
+                sessionReadSend(sessionId, unreadCount);
         },
         sessionCreationWait: (sessionId) =>
             deps.connectActions.sessionCreationWait(sessionId).then((catalog) =>
@@ -3455,6 +3540,7 @@ export function happyAgentSessionListStoreCreate(
             const request = deps.connectActions.createTask(
                 name === undefined || name.length === 0 ? undefined : name,
                 selection,
+                input.draft === true,
             );
             const taskId = request.taskId as HappyAgentTaskId;
             const subject = name ? `“${name}”` : "The new thread";
@@ -3555,10 +3641,8 @@ export function happyAgentSessionListStoreCreate(
         taskUnpin: (taskId) => {
             const pins = store.getState().taskPins;
             if (pins === undefined || !happyAgentTaskPinsTaskIds(pins).has(taskId)) return;
-            taskPinChange(
-                { kind: "taskUnpinned", taskId },
-                () => deps.connectActions.taskUnpin(taskId),
-                [taskId],
+            taskPinChange({ kind: "taskUnpinned", taskId }, () =>
+                deps.connectActions.taskUnpin(taskId),
             );
         },
         taskPinGroupRename: (groupId, name) => {
@@ -3590,10 +3674,8 @@ export function happyAgentSessionListStoreCreate(
         taskPinGroupDelete: (groupId) => {
             const group = store.getState().taskPins?.groups.find((entry) => entry.id === groupId);
             if (group === undefined) return;
-            taskPinChange(
-                { kind: "groupDeleted", groupId },
-                () => deps.connectActions.taskPinGroupDelete(groupId),
-                group.taskIds,
+            taskPinChange({ kind: "groupDeleted", groupId }, () =>
+                deps.connectActions.taskPinGroupDelete(groupId),
             );
         },
         taskPinFailureDismiss: () => {

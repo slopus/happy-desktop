@@ -1784,7 +1784,7 @@ export function localOnboardingReachedStage(
             return "sandbox";
         case "project":
         case "complete":
-            return "connect-phone";
+            return "get-app";
         default:
             return "setup";
     }

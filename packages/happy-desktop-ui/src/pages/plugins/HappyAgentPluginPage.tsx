@@ -19,6 +19,11 @@ import { TextField } from "../../TextField";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 import {
+    HappyAgentPolicyBadge,
+    HappyAgentPolicySection,
+    type HappyAgentPolicyNotice,
+} from "../settings/HappyAgentPolicyNotices";
+import {
     FEATURE_PLUGIN_NOTE,
     PluginInstallationStatus,
     PluginMark,
@@ -35,6 +40,11 @@ export interface HappyAgentPluginSetupRefusal {
 export interface HappyAgentPluginPageProps {
     pluginId: string;
     plugins: HappyAgentPluginsSnapshot;
+    /**
+     * What the policies covering each installation decided, by installation
+     * ID. An installation no policy covers is absent.
+     */
+    policies?: ReadonlyMap<string, HappyAgentPolicyNotice>;
     onBack?: () => void;
     /** Installs the plugin; rejects with the reason to show. */
     onInstall: (pluginId: string) => Promise<unknown>;
@@ -166,6 +176,9 @@ export function HappyAgentPluginPage(props: HappyAgentPluginPageProps) {
                                     <InstallationCard
                                         installation={installation}
                                         key={installation.id}
+                                        {...((notice) => (notice ? { policy: notice } : {}))(
+                                            props.policies?.get(installation.id),
+                                        )}
                                         manage={snapshot.manage}
                                         onConfigure={props.onConfigure}
                                         onConnect={props.onConnect}
@@ -251,6 +264,8 @@ function InstallationCard(props: {
     readonly onConnect: HappyAgentPluginPageProps["onConnect"];
     readonly onDisconnect: HappyAgentPluginPageProps["onDisconnect"];
     readonly onEnabledChange?: HappyAgentPluginPageProps["onEnabledChange"];
+    /** What the policies covering this installation decided. */
+    readonly policy?: HappyAgentPolicyNotice;
     readonly onDefaultToolsChange?: HappyAgentPluginPageProps["onDefaultToolsChange"];
 }) {
     const installation = props.installation;
@@ -273,6 +288,7 @@ function InstallationCard(props: {
                     {pluginInstallationTitle(installation)}
                 </span>
                 <PluginInstallationStatus installation={installation} />
+                {props.policy ? <HappyAgentPolicyBadge actions={props.policy.actions} /> : null}
                 {installation.enabled ? null : (
                     <span className="happy-agent-plugin-card__off">Off on this server</span>
                 )}
@@ -303,6 +319,14 @@ function InstallationCard(props: {
                     </span>
                 ) : null}
             </header>
+            {props.policy ? (
+                <div className="happy-agent-plugin-card__part">
+                    <HappyAgentPolicySection
+                        names={props.policy.names}
+                        policies={props.policy.policies}
+                    />
+                </div>
+            ) : null}
             {installation.status === "failed" && installation.error ? (
                 <p className="happy-agent-plugin__error">{installation.error}</p>
             ) : null}

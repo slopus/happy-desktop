@@ -87,6 +87,12 @@ export type HappyAgentRoute =
       }
     /** Where a new task is made, on the machine it will live on, as a bot is. */
     | { readonly kind: "taskCreate"; readonly happyAgentId: string }
+    /** A channel or direct conversation on a Happy Cloud server. */
+    | {
+          readonly kind: "messagingChannel";
+          readonly happyAgentId: string;
+          readonly channelId: string;
+      }
     /** One person's profile on a Happy Cloud server. */
     | { readonly kind: "userProfile"; readonly happyAgentId: string; readonly userId: string };
 
@@ -153,6 +159,8 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
             return `/settings/handbook/${part(route.itemId)}`;
         case "settingsComputerMonitor":
             return `/settings/compute/${part(route.computerId)}/monitor`;
+        case "messagingChannel":
+            return `/messaging/${part(route.happyAgentId)}/${part(route.channelId)}`;
         case "surface": {
             const chat = route.chat
                 ? `/chat/${part(route.chat.groupId)}/${part(route.chat.chatId)}`
@@ -290,6 +298,10 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
             )
                 return { kind: "settingsComputerMonitor", computerId: second };
             return segments.length === 2 ? { kind: "settingsSection", section: first } : undefined;
+        case "messaging":
+            return first !== undefined && second !== undefined && segments.length === 3
+                ? { kind: "messagingChannel", happyAgentId: first, channelId: second }
+                : undefined;
         case "surfaces":
             if (first === undefined || second === undefined) return undefined;
             if (segments.length === 3)
@@ -445,6 +457,13 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
         case "settingsComputerMonitor": {
             const computerId = fieldOf(record, "computerId");
             return computerId ? { kind: "settingsComputerMonitor", computerId } : undefined;
+        }
+        case "messagingChannel": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            const channelId = fieldOf(record, "channelId");
+            return happyAgentId && channelId
+                ? { kind: "messagingChannel", happyAgentId, channelId }
+                : undefined;
         }
         case "surface": {
             const happyAgentId = fieldOf(record, "happyAgentId");

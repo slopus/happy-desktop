@@ -19,6 +19,7 @@ import { ComponentPage, FullScreenSpecimen } from "../kit";
 import { devices, direct } from "./mobilePairingFixtures";
 import {
     directSectionSpecimen,
+    linkPairingOptions,
     mobileLinkSpecimen,
     pairingOptionsSpecimen,
     setupPairingOptions,
@@ -101,7 +102,7 @@ function setup(variant: PairingVariant) {
             onboarding
             onContinue={noop}
             onSkip={noop}
-            pairingOptions={setupPairingOptions(variant)}
+            pairingOptions={linkPairingOptions(variant)}
             step={{ kind: "link" }}
         />
     );
@@ -159,18 +160,63 @@ const settingsScreens: readonly {
             }),
     },
     {
-        id: "link-intro",
-        label: "Link a phone · get the app",
-        render: () => mobileLinkSpecimen({ categories, step: { kind: "intro" } }),
+        id: "link-starting",
+        label: "Link a phone · making the code",
+        render: () =>
+            mobileLinkSpecimen({
+                categories,
+                step: { kind: "link" },
+                pairing: { direct: direct.starting },
+            }),
     },
     {
         id: "link-direct",
-        label: "Link a phone · Direct code",
+        label: "Link a phone · both codes",
         render: () =>
             mobileLinkSpecimen({
                 categories,
                 step: { kind: "link" },
                 pairing: { direct: direct.waiting },
+            }),
+    },
+    {
+        id: "link-phone-connected",
+        label: "Link a phone · phone connected",
+        render: () =>
+            mobileLinkSpecimen({
+                categories,
+                step: { kind: "link" },
+                pairing: { direct: direct.connected },
+            }),
+    },
+    {
+        id: "link-verifying",
+        label: "Link a phone · emoji step",
+        render: () =>
+            mobileLinkSpecimen({
+                categories,
+                step: { kind: "link" },
+                pairing: { direct: direct.verifying },
+            }),
+    },
+    {
+        id: "link-completed",
+        label: "Link a phone · paired directly, Done",
+        render: () =>
+            mobileLinkSpecimen({
+                categories,
+                step: { kind: "link" },
+                pairing: { direct: direct.completed },
+            }),
+    },
+    {
+        id: "link-expired",
+        label: "Link a phone · code expired",
+        render: () =>
+            mobileLinkSpecimen({
+                categories,
+                step: { kind: "link" },
+                pairing: { direct: direct.expiredBeforeScan },
             }),
     },
     {
@@ -184,23 +230,23 @@ const settingsScreens: readonly {
             }),
     },
     {
-        id: "link-verifying",
-        label: "Link a phone · emoji step",
+        id: "link-read-failed",
+        label: "Link a phone · direct connection unreadable",
         render: () =>
             mobileLinkSpecimen({
                 categories,
                 step: { kind: "link" },
-                pairing: { direct: direct.phoneConfirmed },
+                pairing: { direct: direct.readFailed },
             }),
     },
     {
-        id: "link-completed",
-        label: "Link a phone · paired directly, Done",
+        id: "link-unavailable",
+        label: "Link a phone · Happy Agent unavailable",
         render: () =>
             mobileLinkSpecimen({
                 categories,
                 step: { kind: "link" },
-                pairing: { direct: direct.completed },
+                pairing: { direct: direct.waiting, unavailable: "This computer is offline." },
             }),
     },
     {
@@ -389,6 +435,16 @@ const setupScreens: readonly {
         render: () => setup({ direct: direct.waiting }),
     },
     {
+        id: "setup-starting",
+        label: "Desktop setup · code on its way",
+        render: () => setup({ direct: direct.loading }),
+    },
+    {
+        id: "setup-expired",
+        label: "Desktop setup · code expired",
+        render: () => setup({ direct: direct.expiredBeforeScan }),
+    },
+    {
         id: "setup-verifying",
         label: "Onboarding · emoji step",
         render: () => setup({ direct: direct.phoneConfirmed }),
@@ -537,12 +593,23 @@ const remoteMethodScreens: readonly {
 ];
 
 /** Settings screens also shown in the dark appearance, at the window Happy opens at. */
-const darkSettingsScreens = new Set(["method-direct", "link-direct"]);
+const darkSettingsScreens = new Set([
+    "method-direct",
+    "link-starting",
+    "link-direct",
+    "link-phone-connected",
+    "link-verifying",
+    "link-completed",
+    "link-expired",
+    "link-direct-failed",
+    "link-read-failed",
+    "link-unavailable",
+    "link-connected",
+]);
 
 /** Settings screens also shown at the smallest window, where the codes stack. */
 const narrowSettingsScreens = new Set([
     "method-direct",
-    "link-intro",
     "link-direct",
     "codes",
     "verifying",

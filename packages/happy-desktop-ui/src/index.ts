@@ -358,6 +358,8 @@ export {
     type MessageSegment,
     SystemNotice,
     type SystemNoticeSegment,
+    UNREAD_DIVIDER_HEIGHT,
+    UnreadDivider,
 } from "./Message";
 export {
     messageListRowHeightCheckInstall,
@@ -1106,9 +1108,26 @@ export {
     type HappyAgentTodoSurfacePageProps,
 } from "./pages/surfaces/HappyAgentTodoSurfacePage";
 export {
-    HappyAgentMessagesSurfacePage,
-    type HappyAgentMessagesSurfacePageProps,
-} from "./pages/surfaces/HappyAgentMessagesSurfacePage";
+    HappyMessagingChannelPage,
+    type HappyMessagingChannelPageProps,
+} from "./pages/messaging/HappyMessagingChannelPage";
+export {
+    HappyMessagingChannelAbout,
+    type HappyMessagingChannelAboutProps,
+} from "./pages/messaging/HappyMessagingChannelAbout";
+export {
+    HappyMessagingChannelCreateDialog,
+    type HappyMessagingChannelCreateDialogProps,
+    HappyMessagingDmCreateDialog,
+    type HappyMessagingDmCreateDialogProps,
+    HappyMessagingBrowseDialog,
+    type HappyMessagingBrowseDialogProps,
+} from "./pages/messaging/HappyMessagingDialogs";
+export {
+    HappyMessagingChannelSettingsDialog,
+    type HappyMessagingChannelSettingsChange,
+    type HappyMessagingChannelSettingsDialogProps,
+} from "./pages/messaging/HappyMessagingChannelSettingsDialog";
 export {
     HappyAgentDocumentSurfacePage,
     type HappyAgentDocumentSurfaceContent,
@@ -1199,6 +1218,13 @@ export {
     type HappyAgentScrollbarVisibilityChoice,
 } from "./pages/settings/HappyAgentGeneralSettings";
 export {
+    HappyAgentVersionsSettings,
+    type HappyAgentVersionStatus,
+    type HappyAgentVersionsAgent,
+    type HappyAgentVersionsComponent,
+    type HappyAgentVersionsSettingsProps,
+} from "./pages/settings/HappyAgentVersionsSettings";
+export {
     HappyAgentExperimentalSettings,
     type HappyAgentExperimentalSettingsProps,
 } from "./pages/settings/HappyAgentExperimentalSettings";
@@ -1216,10 +1242,9 @@ export {
     type HappyAgentMobileStatus,
 } from "./pages/settings/HappyAgentMobileSettings";
 export {
-    HappyAgentMobileLinkSettings,
-    happyAgentMobileLinkHeading,
-    type HappyAgentMobileLinkSettingsProps,
-} from "./pages/settings/HappyAgentMobileLinkSettings";
+    HappyAgentMobileLinkDialog,
+    type HappyAgentMobileLinkDialogProps,
+} from "./pages/settings/HappyAgentMobileLinkDialog";
 export {
     MobileDirectConnectionSection,
     MobileDirectEmoji,
@@ -1245,6 +1270,7 @@ export {
     type MobilePairingOptionsLayout,
     type MobilePairingOptionsProps,
 } from "./MobilePairingOptions";
+export { MobileLinkCodes, type MobileLinkCodesProps } from "./MobileLinkCodes";
 export {
     MobileAccessConfirmation,
     type MobileAccessConfirmationProps,
@@ -1357,6 +1383,50 @@ export {
     type HappyAgentTeamsChoiceFieldsProps,
     type HappyAgentTeamsSettingsProps,
 } from "./pages/settings/HappyAgentTeamsSettings";
+export {
+    HappyAgentPoliciesSettings,
+    type HappyAgentPoliciesSettingsProps,
+    type HappyAgentPolicyDialog,
+    type HappyAgentPolicyFilter,
+    type HappyAgentPolicyRow,
+} from "./pages/settings/HappyAgentPoliciesSettings";
+export {
+    HappyAgentPolicyDeleteDialog,
+    HappyAgentPolicyEditorDialog,
+    type HappyAgentPolicyDeleteDialogProps,
+    type HappyAgentPolicyEditorDialogProps,
+} from "./pages/settings/HappyAgentPolicyDialogs";
+export {
+    happyAgentPolicyActionText,
+    happyAgentPolicyActionViews,
+    HappyAgentPolicyBadge,
+    HappyAgentPolicyCard,
+    HappyAgentPolicySection,
+    HappyAgentPolicyTags,
+    type HappyAgentPolicyActionView,
+    type HappyAgentPolicyBadgeProps,
+    type HappyAgentPolicyNotice,
+    type HappyAgentPolicySectionProps,
+} from "./pages/settings/HappyAgentPolicyNotices";
+export {
+    happyAgentPolicyDraftCreate,
+    happyAgentPolicyDraftOf,
+    happyAgentPolicyDraftBody,
+    happyAgentPolicyDraftRefusal,
+    happyAgentPolicyDraftTargets,
+    happyAgentPolicyPatterns,
+    happyAgentPolicyRuleEmpty,
+    happyAgentPolicyRulesJson,
+    happyAgentPolicyRulesParse,
+    happyAgentPolicySummary,
+    happyAgentPolicyTargetsText,
+    HAPPY_AGENT_POLICY_FORMAT_TEXT,
+    HAPPY_AGENT_POLICY_KIND_OPTIONS,
+    HAPPY_AGENT_POLICY_KIND_TEXT,
+    HAPPY_AGENT_POLICY_MODE_TEXT,
+    type HappyAgentPolicyDraft,
+    type HappyAgentPolicyDraftRule,
+} from "./pages/settings/happyAgentPolicyDraft";
 export {
     HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE,
     HappyAgentRepositoriesSettings,

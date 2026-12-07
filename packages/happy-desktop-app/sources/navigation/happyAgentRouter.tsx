@@ -75,6 +75,7 @@ import {
     happyAgentSignInEmpty,
     type AppBuildIdentity,
     type AppHappyAgentDirectoryStore,
+    type AppHappyAgentAppVersions,
     type AppHappyAgentUpdate,
 } from "../AppHappyAgentView";
 import type { AppBugReportHost } from "../bugReport";
@@ -219,6 +220,8 @@ export interface HappyAgentRouterContext {
     /** Desktop-shell update state; absent when this route tree runs as plain web UI. */
     readonly update?: AppHappyAgentUpdate;
     readonly onUpdateApply?: () => void;
+    /** The renderer and native app versions, for Settings; absent outside the desktop shell. */
+    readonly appVersions?: AppHappyAgentAppVersions;
 }
 
 const rootRoute = createRootRouteWithContext<HappyAgentRouterContext>()({
@@ -651,6 +654,11 @@ const artifactRoute = createRoute({
  * the machine that keeps it. The Happy Agent is in the address because the Surface
  * is that machine's, the way its artifacts are.
  */
+const messagingChannelRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/messaging/$happyAgentId/$channelId",
+});
+
 const surfaceRoute = createRoute({
     getParentRoute: () => workspaceRoute,
     // Opening a Surface is seeing what is new in it.
@@ -786,6 +794,7 @@ const routeTree = rootRoute.addChildren([
         pipelineRunRoute,
         feedRoute,
         userProfileRoute,
+        messagingChannelRoute,
         surfaceRoute.addChildren([surfaceChatRoute]),
         botCreateRoute,
         taskCreateRoute,
@@ -903,6 +912,7 @@ function HappyAgentWorkspaceLayout() {
             matched.has(pipelinesRoute.id) ||
             matched.has(pipelineRoute.id) ||
             matched.has(pipelineRunRoute.id),
+        messagingChannel: matched.has(messagingChannelRoute.id),
         surface: matched.has(surfaceRoute.id),
         taskCreate: matched.has(taskCreateRoute.id),
         bugReportCreate: matched.has(bugReportCreateRoute.id),
@@ -998,6 +1008,15 @@ function HappyAgentWorkspaceLayout() {
                     to: "/people/$happyAgentId/$userId",
                 })
             }
+            {...(shows.messagingChannel && params.channelId !== undefined
+                ? { messagingChannelId: params.channelId }
+                : {})}
+            onMessagingChannelOpen={(happyAgentId, channelId) =>
+                void navigate({
+                    params: { happyAgentId, channelId },
+                    to: "/messaging/$happyAgentId/$channelId",
+                })
+            }
             {...(shows.surface && params.surfaceId !== undefined
                 ? { surfaceId: params.surfaceId }
                 : {})}
@@ -1031,9 +1050,14 @@ function HappyAgentWorkspaceLayout() {
             onBotCreateOpen={(happyAgentId) =>
                 void navigate({ params: { happyAgentId }, to: "/bots/new/$happyAgentId" })
             }
-            onTaskCreateOpen={(happyAgentId) =>
-                void navigate({ params: { happyAgentId }, to: "/tasks/new/$happyAgentId" })
-            }
+            // A server that makes draft tasks gets a new thread at once, as a
+            // draft the workspace turns the window to; an older one is given
+            // the surface a task is made on with its first message.
+            onTaskCreateOpen={(happyAgentId) => {
+                const workspace = happyAgentWorkspace(context, happyAgentId);
+                if (workspace?.get().taskDraftsSupported === true) workspace.taskDraftOpen();
+                else void navigate({ params: { happyAgentId }, to: "/tasks/new/$happyAgentId" });
+            }}
             onBugReportCreateOpen={(happyAgentId) =>
                 void navigate({ params: { happyAgentId }, to: "/bug-reports/new/$happyAgentId" })
             }
@@ -1184,8 +1208,7 @@ function HappyAgentSettingsRoute() {
             appearance={context.appearance}
             {...(context.externalLinkOpen ? { externalLinkOpen: context.externalLinkOpen } : {})}
             {...(context.cloudWebSession ? { cloudWebSession: context.cloudWebSession } : {})}
-            update={context.update}
-            onUpdateApply={context.onUpdateApply}
+            {...(context.appVersions ? { appVersions: context.appVersions } : {})}
             {...(context.daemon ? { daemon: context.daemon } : {})}
             {...(context.debug ? { debug: context.debug } : {})}
             {...(context.consoleWatch ? { consoleWatch: context.consoleWatch } : {})}
@@ -1507,7 +1530,19 @@ export function happyAgentRouterHappyLinkOpen(
                       ? entities.workspaces
                       : entities.projects
             ).get(reference.id);
-            if (entity === undefined) return;
+            if (entity === undefined) {
+                // An agent no listing holds, read by id, opens its conversation to read.
+                const read =
+                    reference.kind === "agent"
+                        ? session.workspace.agentTitles().get().get(reference.id)
+                        : undefined;
+                if (read?.type === "ready")
+                    happyAgentRouterConversationOpen(router, happyAgentId, {
+                        groupId: read.workspaceId as HappyAgentGroupId,
+                        sessionId: reference.id as HappyAgentSessionId,
+                    });
+                return;
+            }
             // A bot the reader hid is put back in the sidebar when it is opened.
             const bot = workspace.list.bots.find(
                 (entry) => entry.conversation.id === entity.agentId,

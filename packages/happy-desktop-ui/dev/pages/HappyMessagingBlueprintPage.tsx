@@ -1,0 +1,834 @@
+import { useState, type ReactNode } from "react";
+import {
+    type HappyMessagingChannel,
+    type HappyMessagingChannelId,
+    type HappyMessagingChannelSnapshot,
+    type HappyMessagingFile,
+    type HappyMessagingFileDigest,
+    type HappyMessagingMessage,
+    type HappyMessagingMessageId,
+    type HappyMessagingPerson,
+    type ConversationEntry,
+} from "happy-desktop-state";
+import { AppShell } from "../../src/AppShell";
+import { Button } from "../../src/Button";
+import { ConversationView } from "../../src/ConversationView";
+import { ConversationDock } from "../../src/ConversationDock";
+import { Sidebar } from "../../src/Sidebar";
+import { TabbedPane } from "../../src/TabbedPane";
+import { HappyMessagingChannelAbout } from "../../src/pages/messaging/HappyMessagingChannelAbout";
+import { HappyMessagingChannelPage } from "../../src/pages/messaging/HappyMessagingChannelPage";
+import { HappyMessagingChannelSettingsDialog } from "../../src/pages/messaging/HappyMessagingChannelSettingsDialog";
+import {
+    HappyMessagingBrowseDialog,
+    HappyMessagingChannelCreateDialog,
+    HappyMessagingDmCreateDialog,
+} from "../../src/pages/messaging/HappyMessagingDialogs";
+import { ComponentPage, FullScreenSpecimen } from "../kit";
+
+export const componentNumber = "P-066";
+
+const noop = () => undefined;
+const windowSize = { width: 1080, height: 700 };
+const people: readonly HappyMessagingPerson[] = [
+    { id: "u-ada", name: "Ada Park" },
+    { id: "u-jamie", name: "Jamie Flores" },
+    { id: "u-remy", name: "Remy Chen" },
+    { id: "u-noor", name: "Noor Haddad" },
+];
+const directory = new Map(people.map((person) => [person.id, person]));
+const time = Date.UTC(2026, 10, 20, 15);
+const channel = {
+    id: "design" as HappyMessagingChannelId,
+    kind: "channel",
+    name: "design",
+    topic: "Desktop design reviews and decisions",
+    visibility: "public",
+    dmUserIds: null,
+    createdBy: "u-ada",
+    createdAt: time,
+    updatedAt: time,
+    archivedAt: null,
+    lastSeq: 4,
+    lastMessageAt: time,
+    memberCount: 4,
+    isDefault: false,
+    version: "1",
+} satisfies HappyMessagingChannel;
+
+type FixtureMessage = {
+    readonly authorUserId: string;
+    readonly text: string;
+    readonly mentions?: readonly string[];
+    readonly attachments?: readonly HappyMessagingFile[];
+    readonly edited?: boolean;
+    readonly deleted?: boolean;
+};
+
+/** The channel's messages in order, a minute apart, numbered from one. */
+function messagesOf(list: readonly FixtureMessage[]): HappyMessagingChannelSnapshot["messages"] {
+    return list.map(
+        (message, index): HappyMessagingMessage => ({
+            id: `design-message-${String(index)}` as HappyMessagingMessageId,
+            channelId: channel.id,
+            seq: index + 1,
+            authorUserId: message.authorUserId,
+            text: message.deleted ? "" : message.text,
+            mentions: [...(message.mentions ?? [])],
+            status: message.deleted ? "deleted" : "active",
+            createdAt: time + index * 60_000,
+            editedAt: message.edited ? time + index * 60_000 + 30_000 : null,
+            deletedAt: message.deleted ? time + index * 60_000 + 30_000 : null,
+            attachments: [...(message.attachments ?? [])],
+            version: "1",
+        }),
+    );
+}
+
+const snapshot = {
+    channelId: channel.id,
+    status: "ready",
+    channel,
+    membership: { role: "admin", joinedAt: time, notify: "mentions" },
+    read: { readSeq: 2, lastSeq: 4, unread: 2, mentions: 1, markedUnread: false, updatedAt: time },
+    members: people.map(({ id }) => ({
+        userId: id,
+        joinedAt: time,
+        role: id === "u-ada" ? "admin" : "member",
+    })),
+    people: directory,
+    viewerId: "u-ada",
+    messages: messagesOf([
+        {
+            authorUserId: "u-jamie",
+            text: "I’ve moved the topic and the members up into the tab strip.",
+        },
+        { authorUserId: "u-ada", text: "Nice. Can we give the member faces a little more room?" },
+        {
+            authorUserId: "u-remy",
+            text: "[Ada Park](happy://users/u-ada) there’s a new draft ready to review.",
+            mentions: ["u-ada"],
+        },
+        { authorUserId: "u-remy", text: "I’ve also left notes on the empty state." },
+    ]),
+    sending: [],
+    older: "none",
+    unreadFromSeq: 3,
+    draft: "",
+    draftAttachments: [],
+    mentionCandidates: [],
+} satisfies HappyMessagingChannelSnapshot;
+/** The channel with everything in it read. */
+const read: HappyMessagingChannelSnapshot = (() => {
+    const { unreadFromSeq: _from, ...rest } = snapshot;
+    return rest;
+})();
+const handlers = {
+    onDraftChange: noop,
+    onDraftSubmit: noop,
+    onAttachmentsAdd: noop,
+    onAttachmentRemove: noop,
+    onAttachmentRetry: noop,
+    onAttachmentDownload: async () => undefined,
+    onMentionSelect: noop,
+    onOlderLoad: noop,
+    onBottomVisibleChange: noop,
+    onMessageEditStart: noop,
+    onMessageEditTextChange: noop,
+    onMessageEditCommit: noop,
+    onMessageEditCancel: noop,
+    onMessageDelete: noop,
+    onMessageUnreadMark: noop,
+    onFailureDismiss: noop,
+    onJoin: noop,
+};
+
+/** A long afternoon in the channel: runs of every length from all four people. */
+const manyMessages = messagesOf(
+    Array.from({ length: 36 }, (_, index): FixtureMessage => {
+        const authors = [
+            "u-jamie",
+            "u-jamie",
+            "u-remy",
+            "u-ada",
+            "u-ada",
+            "u-noor",
+            "u-remy",
+            "u-remy",
+            "u-remy",
+        ];
+        const lines = [
+            "Morning. The build from last night is on the preview channel.",
+            "It has the new sidebar rows and the unread badges.",
+            "I’ll go through the settings pages this afternoon.",
+            "Thanks. I’m still on the onboarding copy, so shout if anything there looks off.",
+            "The second step reads a little long to me.",
+            "Agreed on the second step. I can take a pass at it once the review is in, and I’d rather cut a sentence than shrink the type.",
+            "Both fine by me.",
+            "One more thing on the badges: 99+ needs the wider pill.",
+            "Filed it.",
+        ];
+        return {
+            authorUserId: authors[index % authors.length]!,
+            text: lines[index % lines.length]!,
+        };
+    }),
+);
+
+const fixtureDigest = (character: string): HappyMessagingFileDigest =>
+    `sha256:${character.repeat(64)}`;
+const fixtureThumb = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
+const fixturePhoto: HappyMessagingFile = {
+    kind: "photo",
+    name: "North shore.jpg",
+    mime: "image/jpeg",
+    size: 1842000,
+    digest: fixtureDigest("a"),
+    photo: { width: 1280, height: 800, thumbhash: fixtureThumb, preview: null },
+};
+const fixturePhotoTwo: HappyMessagingFile = {
+    ...fixturePhoto,
+    name: "Trail overlook.jpg",
+    digest: fixtureDigest("b"),
+};
+const fixtureVideo: HappyMessagingFile = {
+    kind: "video",
+    name: "Release walkthrough.mp4",
+    mime: "video/mp4",
+    size: 67108864,
+    digest: fixtureDigest("c"),
+    video: {
+        width: 1280,
+        height: 720,
+        durationMs: 83250,
+        codec: "h264",
+        hasAudio: true,
+        poster: {
+            digest: fixtureDigest("d"),
+            mime: "image/jpeg",
+            width: 1280,
+            height: 720,
+            size: 41300,
+            thumbhash: fixtureThumb,
+        },
+    },
+};
+const fixturePdf: HappyMessagingFile = {
+    kind: "document",
+    name: "Launch checklist.pdf",
+    mime: "application/pdf",
+    size: 1560000,
+    digest: fixtureDigest("e"),
+    document: { pages: 8 },
+};
+// Simple synthetic images for the workbench only: no remote assets or timers.
+function fixturePicture(sky: string, back: string, front: string): string {
+    return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"><path fill="${sky}" d="M0 0h640v400H0z"/><path fill="${back}" d="M0 260 132 100l80 106 95-132 167 153 72-91 94 104v160H0z"/><path fill="${front}" d="M0 298q172-51 330 3t310-11v110H0z"/></svg>`)}`;
+}
+const fixturePictures = new Map([
+    [fixturePhoto.digest, fixturePicture("#d6ded5", "#7e9b99", "#426f75")],
+    [fixturePhotoTwo.digest, fixturePicture("#f1dce0", "#967f94", "#5e657b")],
+    [fixtureVideo.digest, fixturePicture("#cadbe5", "#7294ad", "#3a586f")],
+]);
+const attachmentMessages = messagesOf([
+    {
+        authorUserId: "u-jamie",
+        text: "Two photos from the scout.",
+        attachments: [fixturePhoto, fixturePhotoTwo],
+    },
+    { authorUserId: "u-ada", text: "", attachments: [fixtureVideo, fixturePdf] },
+    { authorUserId: "u-remy", text: "", attachments: [fixturePhoto] },
+    { authorUserId: "u-remy", text: "", attachments: [fixturePhotoTwo, fixturePhoto] },
+    { authorUserId: "u-noor", text: "", attachments: [fixtureVideo] },
+    { authorUserId: "u-jamie", text: "", attachments: [fixturePdf] },
+    { authorUserId: "u-jamie", text: "That’s the checklist for Friday." },
+]);
+
+/**
+ * The pane a channel is shown in, as the app composes it: one tab carrying
+ * its name and, on the strip's trailing lane, its topic and the people in it.
+ * The page under the strip has no header of its own.
+ */
+function ChannelPane(props: { channel: HappyMessagingChannelSnapshot; children: ReactNode }) {
+    const shown = props.channel.channel;
+    const others = shown?.dmUserIds?.filter((id) => id !== props.channel.viewerId) ?? [];
+    return (
+        <TabbedPane
+            activeId="channel"
+            onSelect={noop}
+            size="medium"
+            tabSizing="content"
+            tabs={[
+                {
+                    id: "channel",
+                    closable: false,
+                    label:
+                        shown?.kind === "dm"
+                            ? others.map((id) => directory.get(id)?.name ?? "Someone").join(", ")
+                            : `#${shown?.name ?? ""}`,
+                },
+            ]}
+            trailing={
+                <HappyMessagingChannelAbout
+                    channel={props.channel}
+                    onAboutOpen={noop}
+                    onMembersOpen={noop}
+                />
+            }
+        >
+            {props.children}
+        </TabbedPane>
+    );
+}
+
+/** A channel in its pane; it posts what is typed, so sending can be tried. */
+function Channel(props: { channel: HappyMessagingChannelSnapshot }) {
+    const [draft, setDraft] = useState("");
+    const [sent, setSent] = useState<HappyMessagingChannelSnapshot["sending"]>([]);
+    const shown = { ...props.channel, draft, sending: sent };
+    return (
+        <ChannelPane channel={shown}>
+            <HappyMessagingChannelPage
+                {...handlers}
+                attachmentMediaSource={(digest) => fixturePictures.get(digest)}
+                channel={shown}
+                onDraftChange={setDraft}
+                onDraftSubmit={() => {
+                    if (!draft.trim()) return;
+                    setSent([
+                        ...sent,
+                        {
+                            id: `sent-${String(sent.length)}` as HappyMessagingMessageId,
+                            text: draft,
+                            createdAt: time + 3_600_000,
+                            mentions: [],
+                            attachments: [],
+                        },
+                    ]);
+                    setDraft("");
+                }}
+            />
+        </ChannelPane>
+    );
+}
+
+/**
+ * A channel opened before anything of it has been read. "Deliver" is the
+ * first read landing: the channel, its people, and its newest messages in one
+ * change, as its store publishes them.
+ */
+function ChannelOpening() {
+    const [delivered, setDelivered] = useState(false);
+    const opening: HappyMessagingChannelSnapshot = {
+        channelId: channel.id,
+        status: "loading",
+        membership: null,
+        read: null,
+        members: [],
+        people: directory,
+        viewerId: "u-ada",
+        messages: [],
+        sending: [],
+        older: "none",
+        draft: "",
+        draftAttachments: [],
+        mentionCandidates: [],
+    };
+    const shown = delivered ? { ...read, messages: read.messages.slice(0, 2) } : opening;
+    return (
+        <div style={{ display: "flex", flex: 1, minHeight: 0, flexDirection: "column" }}>
+            <div style={{ display: "flex", flex: "none", gap: 8, padding: 8 }}>
+                <Button
+                    data-testid="messaging-opening-toggle"
+                    onClick={() => setDelivered(!delivered)}
+                    size="small"
+                    variant="secondary"
+                >
+                    {delivered ? "Open it cold again" : "Deliver its first read"}
+                </Button>
+            </div>
+            <ChannelPane channel={shown}>
+                <HappyMessagingChannelPage {...handlers} channel={shown} />
+            </ChannelPane>
+        </div>
+    );
+}
+
+const agentEntries: readonly ConversationEntry[] = [
+    { human: true, text: "Can you check the release notes before they go out?" },
+    { human: false, text: "The **release notes** are ready to check." },
+    { human: true, text: "Nice. Tighten the last section and send it." },
+    { human: false, text: "I tightened the **last section** and checked the examples." },
+].map((message, index) => ({
+    kind: "message",
+    source: "server",
+    delivery: "sent",
+    message: {
+        id: `comparison-${String(index)}`,
+        chatId: "release-agent",
+        changePts: "1",
+        sequence: String(index + 1),
+        createdAt: new Date(time + index * 60_000).toISOString(),
+        sender: message.human
+            ? { id: "u-ada", username: "u-ada", displayName: "Ada Park", kind: "human" }
+            : {
+                  id: "release-bot",
+                  username: "release-bot",
+                  displayName: "Release bot",
+                  kind: "agent",
+              },
+        text: message.text,
+        reactions: [],
+        attachments: [],
+    },
+}));
+
+/** An agent's conversation in its pane, for comparison: no header either. */
+function AgentChat(props: { entries: readonly ConversationEntry[] }) {
+    return (
+        <TabbedPane
+            activeId="chat"
+            onSelect={noop}
+            size="medium"
+            tabSizing="content"
+            tabs={[{ id: "chat", label: "Release bot", closable: false }]}
+        >
+            <ConversationView
+                conversationId={`release-agent-${String(props.entries.length)}`}
+                viewerId="u-ada"
+                entries={props.entries}
+                dock={
+                    <ConversationDock
+                        composer={{
+                            scopeId: "release-agent",
+                            text: "",
+                            revision: 0,
+                            focused: false,
+                            submission: { status: "idle" },
+                            agentUserIds: [],
+                            attachments: [],
+                            mentionCandidates: [],
+                            capabilities: { commands: [], mentions: false, shellMode: false },
+                        }}
+                        onComposerValueChange={noop}
+                        onComposerSend={noop}
+                    />
+                }
+            />
+        </TabbedPane>
+    );
+}
+
+/** Two panes of one window, a hairline between them. */
+function SideBySide(props: { left: ReactNode; right: ReactNode }) {
+    return (
+        <div style={{ display: "flex", flex: 1, minHeight: 0, transform: "translateZ(0)" }}>
+            <div style={{ display: "flex", flex: 1, minWidth: 0, minHeight: 0 }}>{props.left}</div>
+            <div
+                style={{
+                    display: "flex",
+                    flex: 1,
+                    minWidth: 0,
+                    minHeight: 0,
+                    borderInlineStart: "1px solid var(--divider)",
+                }}
+            >
+                {props.right}
+            </div>
+        </div>
+    );
+}
+
+const dmChannel = {
+    ...channel,
+    kind: "dm",
+    name: null,
+    topic: "",
+    visibility: "private",
+} satisfies HappyMessagingChannel;
+const directMessages = messagesOf([
+    { authorUserId: "u-jamie", text: "Are you around for the design review at three?" },
+    { authorUserId: "u-jamie", text: "I can move it if not." },
+    { authorUserId: "u-ada", text: "Three works." },
+    { authorUserId: "u-ada", text: "I’ll bring the sidebar notes." },
+    { authorUserId: "u-jamie", text: "Perfect, see you then." },
+]);
+
+const sidebarSections = [
+    {
+        id: "channels",
+        label: "Channels",
+        items: [
+            {
+                id: "design",
+                kind: "project" as const,
+                icon: "hash" as const,
+                label: "design",
+                unread: true,
+                badge: 2,
+                badgeTone: "unread" as const,
+            },
+            {
+                id: "ops",
+                kind: "project" as const,
+                icon: "lock" as const,
+                label: "ops",
+                unread: true,
+            },
+            {
+                id: "general",
+                kind: "project" as const,
+                icon: "hash" as const,
+                label: "general",
+                unread: true,
+                badge: 100,
+                badgeTone: "unread" as const,
+            },
+        ],
+    },
+    {
+        id: "dms",
+        label: "Direct messages",
+        items: [
+            {
+                id: "u-jamie",
+                kind: "project" as const,
+                label: "Jamie Flores",
+                initials: "JF",
+                unread: true,
+            },
+            {
+                id: "u-remy",
+                kind: "project" as const,
+                label: "Remy Chen",
+                initials: "RC",
+                unread: true,
+                badge: 4,
+                badgeTone: "unread" as const,
+            },
+        ],
+    },
+    {
+        id: "agent-chats",
+        label: "Agent chats",
+        items: [
+            {
+                id: "release-bot",
+                kind: "agent" as const,
+                label: "Release bot",
+                initials: "RB",
+                unread: true,
+                unreadMentioned: true,
+            },
+        ],
+    },
+];
+
+function DialogWindow(props: { children: ReactNode }) {
+    // Fixed overlays belong to this specimen's window, not the workbench.
+    return (
+        <div style={{ display: "flex", flex: 1, transform: "translateZ(0)" }}>{props.children}</div>
+    );
+}
+
+export function HappyMessagingBlueprintPage() {
+    return (
+        <ComponentPage
+            contract="Props only"
+            number={componentNumber}
+            title="Happy Messaging"
+            width={1368}
+            summary="Channels and direct messages, unread messages, and the dialogs that find and manage conversations."
+        >
+            <FullScreenSpecimen
+                detail="The page has no header: the tab and the sidebar row name the channel, and the strip's trailing lane carries its topic and people. A run of someone's messages opens on their name and closes beside their face."
+                label="Channel"
+                number="01"
+                screen="channel"
+                window={windowSize}
+            >
+                <AppShell
+                    sidebar={
+                        <Sidebar
+                            activeItemId="design"
+                            onItemSelect={noop}
+                            sections={sidebarSections}
+                        />
+                    }
+                >
+                    <Channel channel={snapshot} />
+                </AppShell>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The same pane, column, and composer in a channel and an agent's conversation. Both rest on the composer; neither draws a header."
+                label="Channel and agent chat"
+                number="02"
+                screen="shared-transcript"
+                window={{ width: 1320, height: 760 }}
+            >
+                <SideBySide
+                    left={<Channel channel={read} />}
+                    right={<AgentChat entries={agentEntries} />}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="One message rests just above the composer, in a channel as in an agent's conversation. Sending another adds it underneath with no room held below."
+                label="One message"
+                number="03"
+                screen="one-message"
+                window={{ width: 1320, height: 760 }}
+            >
+                <SideBySide
+                    left={
+                        <Channel
+                            channel={{
+                                ...read,
+                                messages: messagesOf([{ authorUserId: "u-ada", text: "yo!" }]),
+                            }}
+                        />
+                    }
+                    right={<AgentChat entries={agentEntries.slice(0, 1)} />}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A short channel grows upward from the composer."
+                label="Three messages"
+                number="04"
+                screen="three-messages"
+                window={windowSize}
+            >
+                <Channel channel={{ ...read, messages: read.messages.slice(0, 3) }} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A long channel opens on its newest message. Runs of one, two, and three bubbles: the name once, the face once, 4px inside a run and 16px between runs."
+                label="Many messages"
+                number="05"
+                screen="many-messages"
+                window={windowSize}
+            >
+                <Channel channel={{ ...read, messages: manyMessages }} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Nothing has been said yet."
+                label="Empty channel"
+                number="06"
+                screen="empty-channel"
+                window={windowSize}
+            >
+                <Channel channel={{ ...read, messages: [] }} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Opened before anything of it has been read, then its first read lands: the messages are on the composer in the frame that first shows them."
+                label="Opening a channel"
+                number="07"
+                screen="opening"
+                window={windowSize}
+            >
+                <ChannelOpening />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="With one other person there is nobody to tell apart: no names and no faces, and the bubbles keep the transcript's own edge."
+                label="Direct message"
+                number="08"
+                screen="direct-message"
+                window={windowSize}
+            >
+                <Channel
+                    channel={{
+                        ...read,
+                        channel: { ...dmChannel, dmUserIds: ["u-ada", "u-jamie"] },
+                        members: read.members.slice(0, 2),
+                        messages: directMessages,
+                    }}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A direct message among several people names and shows them as a channel does."
+                label="Group direct message"
+                number="09"
+                screen="group-direct-message"
+                window={windowSize}
+            >
+                <Channel
+                    channel={{
+                        ...snapshot,
+                        channel: { ...dmChannel, dmUserIds: ["u-ada", "u-jamie", "u-remy"] },
+                        members: snapshot.members.slice(0, 3),
+                    }}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Photos, a recording, and a file, with and without text. A message with no text carries its author's name in a bar over what it shows."
+                label="Message attachments"
+                number="10"
+                screen="message-attachments"
+                window={{ width: 1080, height: 1500 }}
+            >
+                <DialogWindow>
+                    <Channel channel={{ ...read, messages: attachmentMessages }} />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="An edited message, a deleted one, and the reader's own run."
+                label="Edited and deleted"
+                number="11"
+                screen="edited-deleted"
+                window={windowSize}
+            >
+                <Channel
+                    channel={{
+                        ...read,
+                        messages: messagesOf([
+                            { authorUserId: "u-jamie", text: "The **release notes** are ready." },
+                            {
+                                authorUserId: "u-remy",
+                                text: "[Ada Park](happy://users/u-ada) can you check the **last section**?",
+                                mentions: ["u-ada"],
+                                edited: true,
+                            },
+                            { authorUserId: "u-remy", text: "", deleted: true },
+                            { authorUserId: "u-ada", text: "On it." },
+                            { authorUserId: "u-ada", text: "Give me ten minutes.", edited: true },
+                        ]),
+                    }}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The draft reserves each file’s row through preparation, upload, failure, and completion."
+                label="Attachment uploads"
+                number="12"
+                screen="attachment-uploads"
+                window={windowSize}
+            >
+                <ChannelPane channel={snapshot}>
+                    <HappyMessagingChannelPage
+                        channel={{
+                            ...snapshot,
+                            draftAttachments: [
+                                {
+                                    id: "ready",
+                                    name: fixturePhoto.name,
+                                    size: fixturePhoto.size,
+                                    status: "ready",
+                                    file: fixturePhoto,
+                                },
+                                {
+                                    id: "uploading",
+                                    name: fixtureVideo.name,
+                                    size: fixtureVideo.size,
+                                    status: "uploading",
+                                    sent: 27262976,
+                                    total: fixtureVideo.size,
+                                },
+                                {
+                                    id: "failed",
+                                    name: fixturePdf.name,
+                                    size: fixturePdf.size,
+                                    status: "failed",
+                                    message: "Couldn’t reach the server.",
+                                },
+                                {
+                                    id: "preparing",
+                                    name: "Reference.heic",
+                                    size: 3171140,
+                                    status: "preparing",
+                                },
+                            ],
+                        }}
+                        {...handlers}
+                    />
+                </ChannelPane>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Name, topic, visibility, and optional members."
+                label="Create a channel"
+                number="13"
+                screen="create-channel"
+                window={windowSize}
+            >
+                <DialogWindow>
+                    <HappyMessagingChannelCreateDialog
+                        people={people.slice(1)}
+                        saving={false}
+                        onSubmit={noop}
+                        onClose={noop}
+                    />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Pick the people to message."
+                label="Start a direct message"
+                number="14"
+                screen="create-dm"
+                window={windowSize}
+            >
+                <DialogWindow>
+                    <HappyMessagingDmCreateDialog
+                        people={people.slice(1)}
+                        saving={false}
+                        onSubmit={noop}
+                        onClose={noop}
+                    />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Find public channels that you haven’t joined."
+                label="Browse channels"
+                number="15"
+                screen="browse-channels"
+                window={windowSize}
+            >
+                <DialogWindow>
+                    <HappyMessagingBrowseDialog
+                        status="ready"
+                        channels={[
+                            channel,
+                            {
+                                ...channel,
+                                id: "engineering" as HappyMessagingChannelId,
+                                name: "engineering",
+                                topic: "Builds, releases, and code reviews",
+                                memberCount: 29,
+                            },
+                        ]}
+                        joining={[]}
+                        onJoin={noop}
+                        onClose={noop}
+                    />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            {(["about", "members", "add"] as const).map((view, index) => (
+                <FullScreenSpecimen
+                    key={view}
+                    detail="Channel settings in their own dialog."
+                    label={
+                        view === "about" ? "About" : view === "members" ? "Members" : "Add people"
+                    }
+                    number={String(index + 16)}
+                    screen={`settings-${view}`}
+                    window={windowSize}
+                >
+                    <DialogWindow>
+                        <HappyMessagingChannelSettingsDialog
+                            channel={channel}
+                            people={directory}
+                            members={
+                                view === "add" ? snapshot.members.slice(0, 2) : snapshot.members
+                            }
+                            viewerId="u-ada"
+                            admin
+                            view={view}
+                            saving={false}
+                            onViewChange={noop}
+                            onSave={noop}
+                            onArchive={noop}
+                            onMembersAdd={noop}
+                            onMemberRemove={noop}
+                            onClose={noop}
+                        />
+                    </DialogWindow>
+                </FullScreenSpecimen>
+            ))}
+        </ComponentPage>
+    );
+}

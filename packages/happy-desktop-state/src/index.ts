@@ -154,14 +154,6 @@ export type {
     HappyAgentSurfaceDocumentSync,
 } from "./surfaces/surfaceDocumentStore.js";
 export {
-    HAPPY_AGENT_SURFACE_MESSAGE_TEXT_LIMIT,
-    type HappyAgentSurfaceMessageEditing,
-    type HappyAgentSurfaceMessagesOlder,
-    type HappyAgentSurfaceMessagesSnapshot,
-    type HappyAgentSurfaceMessagesStore,
-    type HappyAgentSurfaceOutgoingMessage,
-} from "./surfaces/surfaceMessagesStore.js";
-export {
     happyAgentSurfaceSupportStoreNone,
     type HappyAgentSurfaceSupport,
     type HappyAgentSurfaceSupportSnapshot,
@@ -219,6 +211,12 @@ export type {
     HappyAgentArtifactTitlesSnapshot,
     HappyAgentArtifactTitlesStore,
 } from "./artifacts/artifactTitlesStore.js";
+export {
+    happyAgentAgentTitleOfWorkspace,
+    type HappyAgentAgentTitle,
+    type HappyAgentAgentTitlesSnapshot,
+    type HappyAgentAgentTitlesStore,
+} from "./happyAgent/happyAgentAgentTitlesStore.js";
 // The Happy link grammar is the daemon client's; the app reads it from here.
 export {
     HAPPY_REFERENCE_KINDS,
@@ -270,6 +268,10 @@ export * from "./happyAgent/happyAgentCloudUsage.js";
 export * from "./happyAgent/happyAgentCloudUsageStore.js";
 export * from "./happyAgent/happyAgentProviderAddLink.js";
 export * from "./happyAgent/happyAgentComputerMonitorLink.js";
+export * from "./happyAgent/happyAgentPolicies.js";
+export * from "./happyAgent/happyAgentPoliciesStore.js";
+export * from "./happyAgent/happyAgentPolicies.js";
+export * from "./happyAgent/happyAgentPoliciesStore.js";
 export * from "./happyAgent/happyAgentRepositoriesStore.js";
 export * from "./happyAgent/happyAgentOnboardingSettingsStore.js";
 export * from "./happyAgent/happyAgentPaymentsStore.js";
@@ -295,6 +297,22 @@ export * from "./pipelines/pipelineNodeLogStore.js";
 export * from "./happyAgent/happyAgentPreviewsStore.js";
 export * from "./happyAgent/happyAgentDailyUsageStore.js";
 export * from "./happyAgent/happyAgentMembersStore.js";
+export * from "./messaging/messagingTypes.js";
+export {
+    happyMessagingStoreNoop,
+    type HappyMessagingDialog,
+    type HappyMessagingSnapshot,
+    type HappyMessagingStore,
+} from "./messaging/messagingStore.js";
+export {
+    HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT,
+    type HappyMessagingChannelSnapshot,
+    type HappyMessagingChannelStore,
+    type HappyMessagingMessageEditing,
+    type HappyMessagingOutgoingMessage,
+    type HappyMessagingSettings,
+    type HappyMessagingSettingsView,
+} from "./messaging/messagingChannelStore.js";
 export * from "./happyAgent/happyCloudTeamsStore.js";
 export * from "./happyAgent/happyAgentUserProfileStore.js";
 export * from "./happyAgent/happyAgentVoiceSettingsStore.js";
@@ -305,6 +323,7 @@ export * from "./happyAgent/happyAgentGlobalSkillsStore.js";
 export * from "./happyAgent/happyAgentSessionListStore.js";
 export * from "./happyAgent/happyAgentSettingsStore.js";
 export * from "./happyAgent/happyAgentModelPreferences.js";
+export * from "./happyAgent/happyAgentModelUsesStore.js";
 export type {
     HappyAgentUserSettingsDocument,
     HappyAgentUserSettingsPersistence,

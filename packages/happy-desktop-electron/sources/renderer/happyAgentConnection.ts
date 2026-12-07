@@ -19,6 +19,8 @@ import {
     happyAgentOnboardingStoreCreate,
     happyAgentMobileConnectorStoreCreate,
     welcomeStoreCreate,
+    happyAgentModelUsesStoreCreate,
+    type HappyAgentModelUsesStore,
     type WelcomeStore,
     type HappyAgentOnboardingStore,
     HappyAgentApiError,
@@ -71,6 +73,7 @@ import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
 import { desktopScrollMemoryPersistence } from "./desktopScrollMemory";
 import { desktopViewPreferencesPersistence } from "./desktopViewPreferences";
 import { desktopWelcomePersistence } from "./desktopWelcome";
+import { desktopModelUsesPersistence } from "./desktopModelUses";
 import { desktopOnboardingState, desktopOnboardingStateUpdate } from "./desktopOnboardingState";
 import {
     desktopCloudServerCreated,
@@ -164,6 +167,8 @@ export interface HappyAgentSession {
     readonly mobileConnector: () => HappyAgentMobileConnectorStore;
     readonly profile: () => HappyAgentProfileStore | undefined;
     readonly providerUsage: HappyAgentProviderUsageStore | undefined;
+    /** Which model configurations this window sends with, for the picker's quick picks. */
+    readonly modelUses: HappyAgentModelUsesStore;
     readonly providers: HappyAgentProvidersStore;
     readonly providerSignIn: () =>
         | import("happy-desktop-state").HappyAgentProviderSignInStore
@@ -198,6 +203,13 @@ export interface HappyAgentSession {
     ) => import("happy-desktop-state").PipelineNodeLogStore | undefined;
     /** Everyone on the team, which names the people and agents pipelines credit. */
     readonly team: () => import("happy-desktop-state").HappyAgentTeamRoster;
+    readonly messaging: HappyAgentWorkspaceClient["messaging"];
+    readonly messagingChannel: HappyAgentWorkspaceClient["messagingChannel"];
+    readonly messagingMedia?: (
+        channelId: string,
+        digest: string,
+        variant?: "preview" | "poster",
+    ) => string | undefined;
     readonly payments: () => import("happy-desktop-state").HappyAgentPaymentsStore | undefined;
     readonly onboardingSettings: () =>
         | import("happy-desktop-state").HappyAgentOnboardingSettingsStore
@@ -233,6 +245,8 @@ export interface HappyAgentSession {
     readonly securityPolicy: HappyAgentSecurityPolicyStore;
     readonly secrets: () => HappyAgentSecretsStore;
     readonly clusterSecrets: () => HappyAgentClusterSecretsStore | undefined;
+    /** Happy Cloud's access policies; undefined on a Happy Agent daemon. */
+    readonly policies: () => import("happy-desktop-state").HappyAgentPoliciesStore | undefined;
     /** This Happy Agent's published artifacts, materialized as their surfaces open. */
     readonly artifacts: HappyAgentArtifacts;
     /** The reader's feed on this Happy Agent, materialized as its surfaces open. */
@@ -507,6 +521,8 @@ export function happyAgentConnectionOpen(input: {
             token: "happy-local-capability",
         });
     const mutationListeners = new Set<(rejection: MutationRejectedDelta) => void>();
+    // The Electron window has the desktop bridge; any other renderer is a browser tab.
+    const deviceKind = window.happyDesktop === undefined ? "web" : "desktop";
     const agentConnection: HappyAgentConnection = connectHappyAgent({
         client: directClient,
         endpoint: input.happyAgentHttpUrl,
@@ -516,11 +532,10 @@ export function happyAgentConnectionOpen(input: {
         // Read ahead the sessions most likely opened next, so a first open, of a remote's
         // session above all, shows its transcript instead of a loading line.
         preloadedSessions: PRELOADED_SESSIONS,
-        // The Electron window has the desktop bridge; any other renderer is a browser tab.
         environment: () =>
             userEnvironmentReportRead({
                 deviceId: desktopDeviceId(),
-                deviceKind: window.happyDesktop === undefined ? "web" : "desktop",
+                deviceKind,
                 languages: navigator.languages,
                 now: new Date(),
             }),
@@ -553,6 +568,9 @@ export function happyAgentConnectionOpen(input: {
         { deviceBridges: input.deviceBridges ?? false, happyCloud: input.happyCloud === true },
     );
     const welcome = welcomeStoreCreate(desktopWelcomePersistence(input.happyAgentId));
+    const modelUses = happyAgentModelUsesStoreCreate(
+        desktopModelUsesPersistence(input.happyAgentId),
+    );
     // A Happy Cloud server is reached through Happy Cloud's own welcome, so it
     // opens on the server rather than introducing Happy from scratch again.
     if (input.cloudServer && !welcome.get().welcomeAcknowledged) welcome.welcomeAcknowledge();
@@ -687,6 +705,14 @@ export function happyAgentConnectionOpen(input: {
             ? {
                   cloudRequest,
                   cloudProviders: happyAgentCloudProvidersApiCreate(cloudRequest),
+                  messagingFileSave: (data, name) => {
+                      const url = URL.createObjectURL(data);
+                      const link = document.createElement("a");
+                      link.href = url;
+                      link.download = name;
+                      link.click();
+                      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+                  },
               }
             : {}),
         ...(input.cloudServer
@@ -738,6 +764,7 @@ export function happyAgentConnectionOpen(input: {
         terminalDriverCreate,
         terminalColorScheme: input.terminalColorScheme,
         ...(input.viewersActivity ? { viewersActivity: input.viewersActivity } : {}),
+        viewersDeviceKind: deviceKind,
         // Chromium's own viewer shows a PDF inline when this window has one;
         // anything else is offered as a download.
         artifactDocumentInline: (mimeType) =>
@@ -873,6 +900,7 @@ export function happyAgentConnectionOpen(input: {
                     models: client.models,
                     profile: () => profileStore,
                     providerUsage: client.providerUsage(),
+                    modelUses,
                     providers: client.providers(),
                     providerSignIn: () => client.providerSignIn(),
                     credentialImport: () => client.credentialImport(),
@@ -896,6 +924,20 @@ export function happyAgentConnectionOpen(input: {
                     genUiActionResults: () => client.genUiActionResults(),
                     dailyUsage: () => client.dailyUsage(),
                     members: membersOf,
+                    messaging: () => client.messaging(),
+                    messagingChannel: (channelId) => client.messagingChannel(channelId),
+                    ...(cloudRequest && new URL(directClient.endpoint).hostname === "happy-agent"
+                        ? {
+                              // The registered renderer proxy authenticates each native media
+                              // request and forwards Range. These addresses contain no credential.
+                              messagingMedia: (
+                                  channelId: string,
+                                  digest: string,
+                                  variant?: "preview" | "poster",
+                              ) =>
+                                  `${directClient.endpoint.replace(/\/$/u, "")}/v0/messaging/channels/${encodeURIComponent(channelId)}/files/${encodeURIComponent(digest)}${variant ? `?variant=${variant}` : ""}`,
+                          }
+                        : {}),
                     userProfile: (userId) => client.userProfile(userId),
                     checkouts: (agentId) => client.checkouts(agentId),
                     taskCheckouts: (agentIds) => client.taskCheckouts(agentIds),
@@ -909,6 +951,7 @@ export function happyAgentConnectionOpen(input: {
                     securityPolicy: client.securityPolicy(),
                     secrets: () => client.secrets(),
                     clusterSecrets: () => client.clusterSecrets(),
+                    policies: () => client.policies(),
                     artifacts: client.artifacts(),
                     feed: client.feed(),
                     surfaces: client.surfaces(),
@@ -921,6 +964,9 @@ export function happyAgentConnectionOpen(input: {
                 // failure card's switch name the right account on the first frame.
                 const providerUsage = session.providerUsage;
                 if (providerUsage) accountKeepWarm.push(providerUsage.subscribe(() => undefined));
+                // Whether the person is at this window is said from here on, so
+                // Happy Cloud knows it on Home and Settings too, with no chat open.
+                session.viewers.presenceFollow();
                 debugEntry({
                     level: "info",
                     message: "Happy Agent product stores materialized",

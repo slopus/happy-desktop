@@ -4,7 +4,11 @@ import type {
     TerminalColorScheme,
     TerminalDriverCreate,
 } from "../modules/terminal/terminalState.js";
-import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
+import {
+    HappyAgentApiError,
+    type HappyAgentClient,
+    type UserDeviceKind,
+} from "@slopus/happy-agent-client";
 import { happyAgentProjectAddError } from "./happyAgentProjectRegistration.js";
 import {
     happyAgentFileLinkWorkspaceResolve,
@@ -14,6 +18,10 @@ import {
     happyAgentAgentIdentitySourceCreate,
     type HappyAgentAgentIdentitySource,
 } from "./happyAgentAgentIdentities.js";
+import {
+    happyAgentAgentTitlesStoreCreate,
+    type HappyAgentAgentTitlesStore,
+} from "./happyAgentAgentTitlesStore.js";
 import type { MutationRejectedDelta } from "../happyAgentConnection/index.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type {
@@ -147,6 +155,10 @@ import {
     type HappyAgentCloudUsageStore,
 } from "./happyAgentCloudUsageStore.js";
 import {
+    happyAgentPoliciesStoreCreate,
+    type HappyAgentPoliciesStore,
+} from "./happyAgentPoliciesStore.js";
+import {
     happyAgentRepositoriesStoreCreate,
     type HappyAgentRepositoriesStore,
 } from "./happyAgentRepositoriesStore.js";
@@ -208,6 +220,16 @@ import {
     type HappyAgentMembersStore,
 } from "./happyAgentMembersStore.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
+import {
+    happyMessagingChannelStoreCreate,
+    type HappyMessagingChannelStore,
+} from "../messaging/messagingChannelStore.js";
+import {
+    happyMessagingStoreCreate,
+    type HappyMessagingStore,
+    type HappyMessagingStoreWriter,
+} from "../messaging/messagingStore.js";
+import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
 import {
     happyAgentUserProfileStoreCreate,
     type HappyAgentUserProfileStore,
@@ -370,6 +392,11 @@ export interface HappyAgentWorkspaceClient {
      */
     plugins(): HappyAgentPluginsStore | undefined;
     /**
+     * Whether the server's health says it makes draft tasks: private,
+     * unstarted tasks that a new thread is, until its first message.
+     */
+    taskDraftsSupported(): boolean;
+    /**
      * What this connection's server does for Gen UI actions it runs itself,
      * such as secret forms. Undefined while its health does not say it serves them.
      */
@@ -424,6 +451,16 @@ export interface HappyAgentWorkspaceClient {
      */
     members(): HappyAgentMembersStore | undefined;
     /**
+     * Happy Messaging: the reader's channels and direct messages on a Happy
+     * Cloud server, for the sidebar. Undefined anywhere but Happy Cloud.
+     */
+    messaging(): HappyMessagingStore | undefined;
+    /**
+     * One channel or direct message, materialized per channel on first access
+     * and kept; undefined anywhere but Happy Cloud.
+     */
+    messagingChannel(channelId: HappyMessagingChannelId): HappyMessagingChannelStore | undefined;
+    /**
      * One member's profile on Happy Cloud: who they are, what they used, and
      * their latest tasks. Materialized per member on first access and kept;
      * undefined anywhere but Happy Cloud.
@@ -472,6 +509,12 @@ export interface HappyAgentWorkspaceClient {
     /** Settings › Secrets on Happy Cloud: the typed secret catalog; undefined anywhere else. */
     clusterSecrets(): HappyAgentClusterSecretsStore | undefined;
     /**
+     * Settings › Policies on Happy Cloud: who may do what with the team's
+     * computers, repositories, vaults, plugin installations and secrets.
+     * Materialized on first access; undefined anywhere else.
+     */
+    policies(): HappyAgentPoliciesStore | undefined;
+    /**
      * Enabled, ready global skills, which a composer offers before any agent
      * exists to answer for its own catalog. Materialized on first access.
      */
@@ -516,6 +559,12 @@ export interface HappyAgentWorkspaceClient {
      * preview shows one document at a time.
      */
     toolMediaDocument(): HappyAgentToolMediaDocumentStore;
+    /**
+     * The titles of agents messages name that the session list does not hold,
+     * such as an archived subtask, read by id. Materialized on first access
+     * and shared.
+     */
+    agentTitles(): HappyAgentAgentTitlesStore;
     /**
      * One workspace's local bridges: USB devices, Bluetooth adapters, and ports
      * of this computer, reaching that workspace's machine. Materialized per
@@ -704,6 +753,7 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly cloudProviders?: HappyAgentCloudProvidersApi;
     /** Happy Cloud's own routes, on every Happy Cloud connection, in the desktop and on the web. */
     readonly cloudRequest?: HappyCloudRequest;
+    readonly messagingFileSave?: (data: Blob, name: string) => void;
     /** A Happy Cloud server's own routes, and how this window drops the server. */
     readonly cloudServer?: {
         readonly serverName: string;
@@ -771,6 +821,8 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly terminalColorScheme: () => TerminalColorScheme;
     /** Whether the person is at this window, for what it says it views; omitted counts them always there. */
     readonly viewersActivity?: HappyAgentViewersActivity;
+    /** The kind of device this window is, said with `active` to a server that hears it; omitted, never said. */
+    readonly viewersDeviceKind?: UserDeviceKind;
 }
 
 interface ChatBinding {
@@ -1007,6 +1059,16 @@ export function happyAgentWorkspaceClientCreate(
     let previewsStore: HappyAgentPreviewsStore | undefined;
     let dailyUsageStore: HappyAgentDailyUsageStore | undefined;
     let membersStore: HappyAgentMembersStore | undefined;
+    let messaging:
+        | { readonly store: HappyMessagingStore; readonly writer: HappyMessagingStoreWriter }
+        | undefined;
+    const messagingOf = (request: HappyCloudRequest) =>
+        (messaging ??= happyMessagingStoreCreate({
+            request,
+            sync: deps.connection.sync,
+            team: () => deps.connection.team(),
+        }));
+    const messagingChannelStores = new Map<HappyMessagingChannelId, HappyMessagingChannelStore>();
     const userProfileStores = new Map<string, HappyAgentUserProfileStore>();
     const checkoutStores = new Map<string, HappyAgentCheckoutsStore>();
     /** The last tree asked for, by its task's agent. */
@@ -1023,6 +1085,7 @@ export function happyAgentWorkspaceClientCreate(
     let securityPolicyStore: HappyAgentSecurityPolicyStore | undefined;
     let secretsStore: HappyAgentSecretsStore | undefined;
     let clusterSecretsStore: HappyAgentClusterSecretsStore | undefined;
+    let policiesStore: HappyAgentPoliciesStore | undefined;
     let globalSkillsStore: HappyAgentGlobalSkillsStore | undefined;
     let artifacts: HappyAgentArtifacts | undefined;
     let feed: HappyAgentFeed | undefined;
@@ -1040,6 +1103,7 @@ export function happyAgentWorkspaceClientCreate(
     let search: HappyAgentSearchStore | undefined;
     let viewers: HappyAgentViewers | undefined;
     let toolMediaDocument: HappyAgentToolMediaDocumentStore | undefined;
+    let agentTitles: HappyAgentAgentTitlesStore | undefined;
     const deviceBridgeStores = new Map<HappyAgentGroupId, HappyAgentDeviceBridgesStore>();
     let deviceBridgeSupport: HappyAgentDeviceBridgeSupportStore | undefined;
     const chats = new Map<HappyAgentSessionId, ChatBinding>();
@@ -1300,6 +1364,7 @@ export function happyAgentWorkspaceClientCreate(
                     connectMutationSubscribe: deps.connectMutationSubscribe,
                     output: deps.sessionListOutput,
                     surfaceChatGroups: surfaceChatGroups.groups,
+                    agentsRead: () => agentTitles?.get(),
                 });
             }
             return sessionListStore;
@@ -1335,6 +1400,7 @@ export function happyAgentWorkspaceClientCreate(
                 sync: deps.connection.sync,
                 team: () => deps.connection.team(),
                 ...(deps.viewersActivity ? { activity: deps.viewersActivity } : {}),
+                ...(deps.viewersDeviceKind ? { deviceKind: deps.viewersDeviceKind } : {}),
                 // Who views something is kept as long as the thing itself is:
                 // a chat while its store is in the recent-chat cache above, so
                 // going back to a chat shows its header as it was left, and a
@@ -1382,6 +1448,11 @@ export function happyAgentWorkspaceClientCreate(
                     : {}),
             });
             return toolMediaDocument;
+        },
+        agentTitles() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            agentTitles ??= happyAgentAgentTitlesStoreCreate({ client: deps.client });
+            return agentTitles;
         },
         deviceBridges(groupId) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -1561,6 +1632,8 @@ export function happyAgentWorkspaceClientCreate(
             });
             return paymentsStore;
         },
+        taskDraftsSupported: () =>
+            happyAgentHealthCapability(deps.connection.sync.health(), "taskDrafts"),
         plugins() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             if (!happyAgentHealthCapability(deps.connection.sync.health(), "plugins"))
@@ -1746,6 +1819,29 @@ export function happyAgentWorkspaceClientCreate(
             });
             return membersStore;
         },
+        messaging() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            return request ? messagingOf(request).store : undefined;
+        },
+        messagingChannel(channelId) {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            let store = messagingChannelStores.get(channelId);
+            if (!store) {
+                store = happyMessagingChannelStoreCreate({
+                    channelId,
+                    request,
+                    sync: deps.connection.sync,
+                    team: () => deps.connection.team(),
+                    list: messagingOf(request).writer,
+                    ...(deps.messagingFileSave ? { fileSave: deps.messagingFileSave } : {}),
+                });
+                messagingChannelStores.set(channelId, store);
+            }
+            return store;
+        },
         userProfile(userId) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -1871,6 +1967,16 @@ export function happyAgentWorkspaceClientCreate(
                 sync: deps.connection.sync,
             });
             return clusterSecretsStore;
+        },
+        policies() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            policiesStore ??= happyAgentPoliciesStoreCreate({
+                request,
+                sync: deps.connection.sync,
+            });
+            return policiesStore;
         },
         globalSkills() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -2063,6 +2169,10 @@ export function happyAgentWorkspaceClientCreate(
             dailyUsageStore = undefined;
             membersStore?.[Symbol.dispose]();
             membersStore = undefined;
+            messaging?.store[Symbol.dispose]();
+            messaging = undefined;
+            for (const store of messagingChannelStores.values()) store[Symbol.dispose]();
+            messagingChannelStores.clear();
             for (const store of userProfileStores.values()) store[Symbol.dispose]();
             userProfileStores.clear();
             for (const store of checkoutStores.values()) store[Symbol.dispose]();
@@ -2087,10 +2197,14 @@ export function happyAgentWorkspaceClientCreate(
             secretsStore = undefined;
             clusterSecretsStore?.[Symbol.dispose]();
             clusterSecretsStore = undefined;
+            policiesStore?.[Symbol.dispose]();
+            policiesStore = undefined;
             globalSkillsStore?.[Symbol.dispose]();
             globalSkillsStore = undefined;
             artifacts?.[Symbol.dispose]();
             toolMediaDocument?.[Symbol.dispose]();
+            agentTitles?.[Symbol.dispose]();
+            agentTitles = undefined;
             for (const store of deviceBridgeStores.values()) store[Symbol.dispose]();
             deviceBridgeStores.clear();
             deviceBridgeSupport?.[Symbol.dispose]();

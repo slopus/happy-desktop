@@ -1,6 +1,8 @@
 import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type {
+    HappyAgentAgentTitlesSnapshot,
+    HappyAgentAgentTitlesStore,
     HappyAgentClockStore,
     HappyAgentConnectionStore,
     HappyAgentHost,
@@ -85,11 +87,20 @@ function panel(): HappyAgentPanelStore {
 }
 
 function workspace(): HappyAgentWorkspaceStore {
+    const titles: HappyAgentAgentTitlesSnapshot = new Map();
+    const agentTitles: HappyAgentAgentTitlesStore = {
+        get: () => titles,
+        subscribe: () => () => undefined,
+        request: () => undefined,
+        [Symbol.dispose]: () => undefined,
+    };
     const snapshot = {
         list: {
             bots: [],
             tasks: [],
             taskDirectory: [],
+            tasksArchived: [],
+            archivedSessions: [],
             projects: {
                 type: "ready" as const,
                 value: [
@@ -138,6 +149,7 @@ function workspace(): HappyAgentWorkspaceStore {
     };
     return {
         get: () => snapshot,
+        agentTitles: () => agentTitles,
         deviceBridgeSupport: () => undefined,
         conversationsRetained: HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
         panel: panel(),

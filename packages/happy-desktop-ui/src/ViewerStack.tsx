@@ -8,6 +8,7 @@ import {
     localShortDate,
     type LocalTimeZone,
 } from "./localTime";
+import { personHue } from "./personHue";
 
 /** How present a person is: viewing now, within the last ten minutes, or ever. */
 export type ViewerStackTier = "here" | "recent" | "seen";
@@ -46,15 +47,6 @@ const FACES = 4;
 const PARKED = 2;
 /** The slots across the stack: four faces and the count. */
 const SLOTS = FACES + 1;
-const HUES = ["blue", "green", "orange", "indigo", "purple", "red", "teal"] as const;
-
-/** The same hue for a person everywhere, from nothing but their ID. */
-function hueOf(id: string): (typeof HUES)[number] {
-    let hash = 0;
-    for (let index = 0; index < id.length; index += 1)
-        hash = (Math.imul(hash, 31) + id.charCodeAt(index)) | 0;
-    return HUES[Math.abs(hash) % HUES.length]!;
-}
 
 function whenText(person: ViewerStackPerson, now: number, zone: LocalTimeZone | undefined): string {
     if (person.tier === "here") return "here now";
@@ -125,7 +117,7 @@ export function ViewerStack(props: ViewerStackProps) {
                             aria-hidden="true"
                             className="happy-viewer-stack__slot"
                             data-arrived={person.arrived && person.tier === "here" ? "" : undefined}
-                            data-hue={hueOf(person.id)}
+                            data-hue={personHue(person.id)}
                             data-parked={parked ? "" : undefined}
                             data-tier={person.tier}
                             key={person.id}

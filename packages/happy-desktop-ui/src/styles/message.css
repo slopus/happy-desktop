@@ -17,6 +17,8 @@
 .happy-message-list > *,
 .happy-day-divider,
 .happy-day-divider *,
+.happy-unread-divider,
+.happy-unread-divider *,
 .happy-system-notice,
 .happy-system-notice * {
     box-sizing: border-box;
@@ -579,6 +581,150 @@
     color: var(--text);
 }
 
+/* ---- Among people ------------------------------------------------------ */
+/*
+ * A channel or direct message draws people's messages as a messenger draws a
+ * group. A row keeps its whole gap above it: 3px under a neighbour of its own
+ * run and 12px where it opens one, so a new message never changes the row
+ * before it. Someone else's run opens on their name, inside the first bubble,
+ * and closes beside their face; the bubbles between keep the same edge with
+ * neither. Every value here is mirrored by `PEOPLE_*` in
+ * `conversationRowHeight.ts`, and is the phones' own.
+ */
+.happy-message[data-peer]:not([data-agent]) {
+    padding-top: 3px;
+    padding-bottom: 0;
+}
+
+.happy-message[data-peer][data-peer-opens]:not([data-agent]) {
+    padding-top: 12px;
+}
+
+/* The reader's own bubbles are the filled, coloured ones, and everyone
+   else's stay neutral. Every ink inside an own bubble is derived from these
+   two, so re-pointing them here colours its links, code and mentions too. An
+   agent conversation's own bubble is untouched. */
+.happy-message[data-peer][data-own]:not([data-agent]) {
+    --user-message-background: var(--happy-messaging-own-background);
+    --user-message-text: var(--happy-messaging-own-text);
+}
+
+/* The face lane: a 28px face on the composer's own leading edge, then 8px. */
+.happy-message[data-peer][data-peer-lane]:not([data-agent]):not([data-own]) {
+    padding-left: 48px;
+}
+
+/* The face stands in the lane with its bottom on the bottom of the bubble
+   that closes the run, which is the row's own lower edge. */
+.happy-message[data-peer]:not([data-agent]):not([data-own]) .happy-message__gutter {
+    top: auto;
+    bottom: 0;
+    left: 12px;
+    width: 28px;
+    height: 28px;
+}
+
+.happy-message__peer-face {
+    display: flex;
+    flex: none;
+    width: 28px;
+    height: 28px;
+}
+
+/* The name is the bubble's first line: an 18px label 8px under the bubble's
+   top, which is 2px into its padding, and 2px before the words. A long one
+   ends in an ellipsis at the bubble's cap rather than wrapping. */
+.happy-message__peer-name {
+    display: block;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-message__body > .happy-message__peer-name {
+    margin-top: -2px;
+}
+
+.happy-message__body > .happy-message__peer-name + * {
+    margin-top: 2px;
+}
+
+/* A folded body spaces its children with an 8px gap; the name keeps its 2px. */
+.happy-message__body[data-body-fold] > .happy-message__peer-name {
+    margin-bottom: -6px;
+}
+
+.happy-message__peer-name[data-tone="0"] {
+    color: var(--happy-person-name-0);
+}
+
+.happy-message__peer-name[data-tone="1"] {
+    color: var(--happy-person-name-1);
+}
+
+.happy-message__peer-name[data-tone="2"] {
+    color: var(--happy-person-name-2);
+}
+
+.happy-message__peer-name[data-tone="3"] {
+    color: var(--happy-person-name-3);
+}
+
+.happy-message__peer-name[data-tone="4"] {
+    color: var(--happy-person-name-4);
+}
+
+.happy-message__peer-name[data-tone="5"] {
+    color: var(--happy-person-name-5);
+}
+
+.happy-message__peer-name[data-tone="6"] {
+    color: var(--happy-person-name-6);
+}
+
+/* A message with no text has no bubble to open on the name, so the name takes
+   a 28px bar in the bubble's fill over what the message shows. Over a picture
+   or a recording the bar is as wide as it and joins its top edge, which reads
+   as one bubble; over a file it is as wide as the name and keeps the 4px that
+   separates a message's blocks. */
+.happy-message__peer-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    height: 28px;
+    padding: 0 10px;
+    background: var(--surface-pressed);
+    border-radius: var(--happy-radius-md);
+}
+
+.happy-message__peer-bar[data-joined] {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+.happy-message:not([data-has-body]) .happy-message__peer-bar[data-joined] + .happy-message__media,
+.happy-message:not([data-has-body])
+    .happy-message__peer-bar[data-joined]
+    + .happy-message__attachments {
+    margin-top: 0;
+}
+
+.happy-message__peer-bar[data-joined]
+    + .happy-message__media
+    .happy-media-flow__row:first-child
+    .happy-message__media-item,
+.happy-message__peer-bar[data-joined]
+    + .happy-message__attachments
+    > .happy-conversation-video:first-child {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
 /* Every ink stays legible on the accent fill of an own bubble. Inline code
    carries no fill (matching the body), so it just inherits the on-accent text;
    the segment pills keep a tint so they stay visible. */
@@ -671,7 +817,8 @@
     margin: 0;
 }
 
-.happy-message__body[data-body-fold="closed"] > .happy-message__plain-text {
+.happy-message__body[data-body-fold="closed"] > .happy-message__plain-text,
+.happy-message__body[data-body-fold="closed"] > .happy-message__markdown-fold-content {
     max-height: var(--message-preview-height);
     overflow: clip;
 }
@@ -1137,6 +1284,72 @@
     align-self: flex-start;
 }
 
+.happy-conversation-video {
+    display: flex;
+    align-items: stretch;
+    align-self: flex-start;
+    max-width: 100%;
+    min-height: 0;
+    border-radius: 8px;
+    overflow: clip;
+    background: var(--surface-high);
+}
+
+.happy-conversation-video > video,
+.happy-conversation-video > button {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: var(--surface-high) center / cover;
+    object-fit: contain;
+}
+
+.happy-conversation-video > button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.happy-conversation-video img {
+    /* Paint the poster over its reserved ThumbHash without affecting row geometry. */
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.happy-conversation-video__play,
+.happy-conversation-video__duration {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface);
+    color: var(--text);
+}
+
+.happy-conversation-video__play {
+    width: 40px;
+    height: 40px;
+}
+
+.happy-conversation-video__duration {
+    /* The timestamp overlays the reservation rather than taking a separate line. */
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 2px 8px;
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
 /* A photo- or file-only message (no text body) uses a small balanced inset
    instead of the larger text-to-attachment gap. */
 .happy-message:not([data-has-body]) .happy-message__media,
@@ -1165,6 +1378,28 @@
     border: 0;
     border-radius: 8px;
     appearance: none;
+}
+
+/* Among people a message of only pictures keeps its time on the last one: a
+   dark pill 6px in from its lower end, over the photo, so it takes no room. */
+.happy-message__media-time {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    display: flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--overlay-panel);
+    color: var(--happy-media-time-text);
+    font-family: var(--happy-font-ui);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
 }
 
 /* The hairline is drawn over the photo so it never shrinks the photo's box,
@@ -1427,6 +1662,36 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+/* ---- UnreadDivider ---------------------------------------------------- */
+
+/* A fixed 40px row (`UNREAD_DIVIDER_HEIGHT`): a 1px rule centred in it, and the
+   label after the rule, on the message rows' 20px inline inset. */
+.happy-unread-divider {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 20px;
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-unread-divider__rule {
+    flex: 1 1 auto;
+    height: 1px;
+    background: var(--text-destructive);
+}
+
+.happy-unread-divider__label {
+    flex: none;
+    color: var(--text-destructive);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
     white-space: nowrap;
 }
 

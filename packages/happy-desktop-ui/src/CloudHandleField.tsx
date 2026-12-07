@@ -12,7 +12,7 @@ export interface CloudHandleFieldProps {
     readonly disabled?: boolean;
     readonly readOnly?: boolean;
     readonly autoFocus?: boolean;
-    /** The handle is settled, such as reserved: a green check at the field's trailing edge. */
+    /** The handle is settled, such as reserved: "Secured" and a green check at the field's trailing edge, its `@` faded with the value. */
     readonly secured?: boolean;
     onValueChange(value: string): void;
     onSubmit(): void;
@@ -43,11 +43,10 @@ export function CloudHandleField(props: CloudHandleFieldProps) {
                 {...(props.secured
                     ? {
                           trailing: (
-                              <Ionicon
-                                  className="happy-cloud-connect__handle-secured"
-                                  name="checkmark-circle"
-                                  size={20}
-                              />
+                              <span className="happy-cloud-connect__handle-secured">
+                                  Secured
+                                  <Ionicon name="checkmark-circle" size={20} />
+                              </span>
                           ),
                       }
                     : {})}

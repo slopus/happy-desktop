@@ -1,11 +1,14 @@
 import {
     happyAgentBotSubtasks,
+    happyAgentSessionGroupIdOf,
     happyReferencePlaceholder,
     type ConversationSummary,
     type HappyAgentArtifactId,
     type HappyAgentArtifactPeopleStore,
     type HappyAgentArtifactTitlesSnapshot,
     type HappyAgentArtifactTitlesStore,
+    type HappyAgentAgentTitlesSnapshot,
+    type HappyAgentAgentTitlesStore,
     type HappyAgentGroupId,
     type HappyAgentHandbookItem,
     type HappyAgentHandbookSnapshot,
@@ -75,10 +78,12 @@ const entitiesCache = new WeakMap<HappyAgentSessionListSnapshot, MessageReferenc
 
 /**
  * The agents, workspaces, and projects a reference can open, read out of the
- * session list the sidebar already draws. What the list does not hold —
- * archived, not visible to this reader, or a delegated subagent — is not
- * something the window can open, and its reference stays inert. Cached per
- * list snapshot, so an unchanged list keeps one index and one identity.
+ * session list the sidebar already draws, together with the tasks the reader
+ * has not joined and the archived tasks and chats, which open read-only where
+ * they are. What the list does not hold at all — not visible to this reader,
+ * or a delegated subagent — is not something the window can open, and its
+ * reference stays inert. Cached per list snapshot, so an unchanged list keeps
+ * one index and one identity.
  */
 export function messageReferenceEntities(
     list: HappyAgentSessionListSnapshot | undefined,
@@ -117,8 +122,12 @@ export function messageReferenceEntities(
         }
     }
     // A bot's or task's own agent is called by the bot's or task's name, and
-    // so is the workspace it is opened through.
-    for (const owner of [...list.bots, ...list.tasks]) {
+    // so is the workspace it is opened through. Joined tasks come first, so a
+    // task listed twice keeps the entry the sidebar draws. An archived task
+    // opens alone, without the subtasks it had.
+    const openable = [...list.bots, ...list.tasks, ...list.taskDirectory];
+    for (const owner of [...openable, ...list.tasksArchived]) {
+        if (agents.has(owner.conversation.id)) continue;
         agentAdd(owner.conversation, owner.workspaceId, owner.name);
         workspaces.set(owner.workspaceId, {
             label: owner.name,
@@ -127,7 +136,8 @@ export function messageReferenceEntities(
             agentId: owner.conversation.id,
         });
     }
-    for (const subtask of happyAgentBotSubtasks([...list.bots, ...list.tasks])) {
+    for (const subtask of happyAgentBotSubtasks(openable)) {
+        if (agents.has(subtask.conversation.id)) continue;
         agentAdd(subtask.conversation, subtask.workspaceId);
         if (!workspaces.has(subtask.workspaceId))
             workspaces.set(subtask.workspaceId, {
@@ -136,6 +146,17 @@ export function messageReferenceEntities(
                 groupId: subtask.workspaceId,
                 agentId: subtask.conversation.id,
             });
+    }
+    // An archived chat opens in its project or workspace, as the palette opens
+    // one; a delegated chat is opened only through the session that runs it.
+    for (const session of list.archivedSessions) {
+        if (session.parentSessionId !== undefined || agents.has(session.id)) continue;
+        agents.set(session.id, {
+            label: session.title ?? "",
+            busy: false,
+            groupId: happyAgentSessionGroupIdOf(session),
+            agentId: session.id,
+        });
     }
     const entities = { agents, workspaces, projects };
     entitiesCache.set(list, entities);
@@ -228,6 +249,34 @@ function artifactView(
     return { type: "link", label: title || "Untitled artifact", busy: false };
 }
 
+/** What an agent reads as until the host has said what it is called. */
+const AGENT_READING: MessageReferenceView = {
+    type: "link",
+    label: "agent",
+    busy: false,
+    reading: true,
+};
+
+/**
+ * An agent the list does not hold, such as an archived subtask, read from the
+ * host by id: a link under its title that opens its conversation to read.
+ */
+function agentFetchedView(
+    reference: HappyReference,
+    titles: HappyAgentAgentTitlesSnapshot | undefined,
+    store: HappyAgentAgentTitlesStore,
+): MessageReferenceView {
+    const agent = titles?.get(reference.id);
+    if (agent === undefined) {
+        // Recording what is wanted publishes nothing in this call; the read
+        // answers later through the subscription.
+        store.request([reference.id]);
+        return AGENT_READING;
+    }
+    if (agent.type === "missing") return inert(reference);
+    return { type: "link", label: agent.title || "Untitled agent", busy: false };
+}
+
 function entityOf(
     reference: HappyReference,
     entities: MessageReferenceEntities,
@@ -273,8 +322,14 @@ export function messageReferencesCreate(input: {
     readonly handbook?: MessageHandbookPages;
     /** The names of the people a message can mention, and how to read one not known yet. */
     readonly people?: HappyAgentArtifactPeopleStore;
+    /**
+     * The titles of agents the list does not hold, such as an archived
+     * subtask, read from the host by id; absent, such a reference is inert.
+     */
+    readonly agentTitles?: HappyAgentAgentTitlesStore;
 }): MessageReferences {
     const peopleNames = input.people?.get();
+    const agentTitles = input.agentTitles?.get();
     return {
         ...(input.instanceId === undefined ? {} : { instanceId: input.instanceId }),
         ...(input.handbook === undefined ? {} : { handbook: input.handbook }),
@@ -310,6 +365,8 @@ export function messageReferencesCreate(input: {
                 const subagent = input.subagents?.find((one) => one.id === reference.id);
                 const name = subagent?.description.trim();
                 if (name) return { type: "text", label: name };
+                if (input.agentTitles !== undefined && input.onGroupOpen !== undefined)
+                    return agentFetchedView(reference, agentTitles, input.agentTitles);
             }
             if (entity === undefined || input.onGroupOpen === undefined) return inert(reference);
             return {
@@ -329,7 +386,13 @@ export function messageReferencesCreate(input: {
                 return;
             }
             const entity = entityOf(reference, input.entities);
-            if (entity !== undefined) input.onGroupOpen?.(entity.groupId, entity.agentId);
+            if (entity !== undefined) {
+                input.onGroupOpen?.(entity.groupId, entity.agentId);
+                return;
+            }
+            const read = reference.kind === "agent" ? agentTitles?.get(reference.id) : undefined;
+            if (read?.type === "ready")
+                input.onGroupOpen?.(read.workspaceId as HappyAgentGroupId, reference.id);
         },
     };
 }

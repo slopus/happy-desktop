@@ -2,6 +2,7 @@ import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
+import { happyAgentPolicyStatusField, type HappyAgentPolicyStatus } from "./happyAgentPolicies.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
@@ -149,6 +150,8 @@ export interface HappyAgentPluginInstallation {
      * `null` for anyone else, a feature, or a server that doesn't serve them.
      */
     readonly defaultTools: HappyAgentPluginDefaultTools | null;
+    /** What a policy decided about it, where one applies to it. */
+    readonly policy?: HappyAgentPolicyStatus;
 }
 
 export interface HappyAgentPluginsSnapshot {
@@ -435,6 +438,7 @@ export function happyAgentPluginsStoreCreate(deps: {
             available: entry.available !== false,
             enabled: entry.enabled !== false,
             defaultTools: defaultToolsRead(entry.defaults),
+            ...happyAgentPolicyStatusField(entry.policy),
         };
     };
 

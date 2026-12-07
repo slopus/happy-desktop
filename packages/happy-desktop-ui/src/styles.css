@@ -148,15 +148,17 @@
 @import "./styles/happy-agent-devices.css";
 @import "./styles/happy-agent-activity.css";
 @import "./styles/happy-agent-settings.css";
+@import "./styles/happy-agent-versions.css";
 @import "./styles/happy-agent-cloud-accounts.css";
 @import "./styles/mobile-access-confirmation.css";
 @import "./styles/mobile-pairing.css";
-@import "./styles/happy-agent-mobile-link.css";
+@import "./styles/mobile-link-codes.css";
 @import "./styles/happy-agent-secret-settings.css";
 @import "./styles/happy-agent-cluster-secret-settings.css";
 @import "./styles/happy-agent-teams-settings.css";
 @import "./styles/task-pin-group-dialog.css";
 @import "./styles/secret-value-field.css";
+@import "./styles/dot-env-drop.css";
 @import "./styles/happy-agent-file-tier-settings.css";
 @import "./styles/happy-agent-usage-settings.css";
 @import "./styles/usage-activity-grid.css";
@@ -189,6 +191,7 @@
 @import "./styles/cloud-web-sign-in.css";
 @import "./styles/reordering-list.css";
 @import "./styles/happy-agent-surfaces.css";
+@import "./styles/happy-messaging.css";
 @import "./styles/happy-agent-calendar.css";
 @import "./styles/happy-agent-vault.css";
 @import "./styles/workspace-lifecycle-notice.css";

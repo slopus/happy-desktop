@@ -261,33 +261,6 @@ export function happyAgentTaskPinGroupOf(
     return pins.groups.find((group) => group.taskIds.includes(taskId));
 }
 
-/**
- * The reader's joined tasks in Recent's order: latest first by the later of
- * the task's last activity and when the reader last unpinned it, then by ID.
- * Pinned ones are sorted with the rest; Recent is these without them.
- * `returnedNow` holds tasks this window has just unpinned that the server has
- * not answered for yet; they stand at the very top, in the order given.
- */
-export function happyAgentTasksRecent(
-    joined: readonly HappyAgentTask[],
-    returnedNow: readonly HappyAgentTaskId[],
-): readonly HappyAgentTask[] {
-    const returned = new Map(returnedNow.map((id, index) => [id as string, index]));
-    return [...joined].sort((left, right) => {
-        const leftReturned = returned.get(left.id);
-        const rightReturned = returned.get(right.id);
-        if (leftReturned !== undefined || rightReturned !== undefined) {
-            if (leftReturned === undefined) return 1;
-            if (rightReturned === undefined) return -1;
-            return leftReturned - rightReturned;
-        }
-        const leftAt = left.membership?.recentAt ?? 0;
-        const rightAt = right.membership?.recentAt ?? 0;
-        if (leftAt !== rightAt) return rightAt - leftAt;
-        return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
-    });
-}
-
 /** Every task pinned in any of the groups. */
 export function happyAgentTaskPinsTaskIds(pins: HappyAgentTaskPins): ReadonlySet<HappyAgentTaskId> {
     const pinned = new Set<HappyAgentTaskId>();

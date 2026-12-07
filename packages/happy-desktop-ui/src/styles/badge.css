@@ -136,6 +136,12 @@
     color: var(--text-secondary);
 }
 
+.happy-count-badge[data-tone="unread"] {
+    /* The same red as the sidebar's plain unread dot. Dark ink keeps the count legible. */
+    background: var(--status-error);
+    color: light-dark(var(--text), var(--surface));
+}
+
 /* ---- ReactionChip ---------------------------------------------------- */
 
 .happy-reaction-chip {

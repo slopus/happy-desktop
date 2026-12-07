@@ -32,6 +32,7 @@ import {
     mediaJustifiedPlan,
 } from "./mediaLayout";
 import { MediaFlow } from "./MediaFlow";
+import type { PersonNameTone } from "./personHue";
 import {
     MESSAGE_PLAIN_FOLD_LABELS,
     messagePlainTextNormalize,
@@ -103,7 +104,14 @@ export function MessageMediaItem(props: {
     image: MessageImage;
     style: CSSProperties;
     onOpen?: (id: string) => void;
+    /** The message's time, as a pill over this picture's lower end. */
+    time?: string;
 }) {
+    const time = props.time ? (
+        <span className="happy-message__media-time" data-happy-desktop-ui="message-media-time">
+            {props.time}
+        </span>
+    ) : null;
     const content = props.image.url ? (
         <img
             alt={props.image.alt ?? ""}
@@ -144,12 +152,43 @@ export function MessageMediaItem(props: {
             type="button"
         >
             {content}
+            {time}
         </button>
     ) : (
-        <div {...shared}>{content}</div>
+        <div {...shared}>
+            {content}
+            {time}
+        </div>
     );
 }
 export type MessageDeliveryState = "failed" | "pending_steering" | "sending" | "sent";
+/**
+ * How a person's message stands among other people's, as a messenger draws a
+ * group. The row pads toward its run: close to a neighbour of the same
+ * author, further from anyone else's.
+ */
+export type MessagePeer = {
+    /** The first message of its author's run. */
+    readonly opens: boolean;
+    /** The last message of its author's run. */
+    readonly closes: boolean;
+    /**
+     * Opens the bubble on the author's name, in this colour, instead of a
+     * line above it. A message with no text carries it in a bar of its own
+     * over its pictures.
+     */
+    readonly name?: PersonNameTone;
+    /** Stands the author's face beside the bubble, level with its bottom. */
+    readonly face?: boolean;
+    /** Keeps the lane the face stands in clear, so a run's bubbles share one edge. */
+    readonly lane?: boolean;
+    /**
+     * The painted width of the picture or recording the name bar sits on,
+     * when the message has no text and opens on one: the bar takes that width
+     * and joins it. Absent, the bar is as wide as the name.
+     */
+    readonly barWidth?: number;
+};
 export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     /** Author is an agent → accent AGENT badge next to the name. */
     agent?: boolean;
@@ -273,6 +312,13 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
      * render as a left neutral bubble; agents render on the surface unbubbled.
      */
     own?: boolean;
+    /**
+     * The message is one of several people's in a channel or direct message.
+     * Someone else's then reads as a messenger bubble: no author line above
+     * it, its time after its last word, and its name and face where `peer`
+     * says. Agents never take it.
+     */
+    peer?: MessagePeer;
     reactions?: MessageReaction[];
     style?: CSSProperties;
     /**
@@ -414,6 +460,7 @@ export function Message(props: MessageProps) {
         "onReactionSelect",
         "own",
         "ownActions",
+        "peer",
         "reactions",
         "style",
         "time",
@@ -428,10 +475,23 @@ export function Message(props: MessageProps) {
     const plainBody = () => local.bodyFormat === "plain";
     const hasAttachments = () => hasRenderableChild(attachments);
     const grouped = () => local.grouped || local.compact;
-    const showIncomingIdentity = () => !local.own && !grouped();
+    /* Someone else's message among people: its identity is inside and beside
+       its bubble, never on a line above it. */
+    const peerIncoming = local.peer !== undefined && !local.own && !local.agent;
+    const showIncomingIdentity = () => !local.own && !grouped() && !peerIncoming;
     /* The leading incoming message owns the author line. Grouped follow-ups keep
        their hover metadata inline after the body instead of repeating identity. */
-    const showIncomingMeta = () => !local.own && !grouped();
+    const showIncomingMeta = () => !local.own && !grouped() && !peerIncoming;
+    const peerName =
+        peerIncoming && local.peer?.name !== undefined ? (
+            <span
+                className="happy-message__peer-name"
+                data-happy-desktop-ui="message-peer-name"
+                data-tone={local.peer.name}
+            >
+                {local.author}
+            </span>
+        ) : null;
     const authorActionLabel = () => `View ${local.author}’s profile`;
     /* The conversation's own agent wears the Happy logo; a bot keeps the picture
        its Happy Agent gives it. */
@@ -591,19 +651,29 @@ export function Message(props: MessageProps) {
                 ref={body}
             >
                 {ownAutomatedLine}
+                {peerName}
                 {typeof local.body === "string" && plainBody()
                     ? renderMessagePlainText(local.body, inlineIncomingHoverMeta, local.references)
                     : typeof local.body === "string"
-                      ? renderMessageMarkdown(
-                            local.body,
-                            inlineIncomingHoverMeta ?? undefined,
-                            local.onFileOpen,
-                            local.generationStatus,
-                            local.onLinkOpen,
-                            local.linkOpenDefault,
-                            local.references,
-                            local.onFileLinkOpen,
-                            local.layoutRender,
+                      ? ((markdown) =>
+                            local.bodyFold ? (
+                                <div className="happy-message__markdown-fold-content">
+                                    {markdown}
+                                </div>
+                            ) : (
+                                markdown
+                            ))(
+                            renderMessageMarkdown(
+                                local.body,
+                                inlineIncomingHoverMeta ?? undefined,
+                                local.onFileOpen,
+                                local.generationStatus,
+                                local.onLinkOpen,
+                                local.linkOpenDefault,
+                                local.references,
+                                local.onFileLinkOpen,
+                                local.layoutRender,
+                            ),
                         )
                       : null}
                 {local.bodyFold ? (
@@ -649,6 +719,7 @@ export function Message(props: MessageProps) {
         ) : (
             <div className="happy-message__body" data-happy-desktop-ui="message-body">
                 {ownAutomatedLine}
+                {peerName}
                 {segments().map((segment, index) => (
                     <span key={`${segment.kind}-${index}`}>{renderSegment(segment)}</span>
                 ))}
@@ -671,7 +742,7 @@ export function Message(props: MessageProps) {
     const shownImages = local.images?.slice(0, MESSAGE_MEDIA_MAX) ?? [];
     const mediaPlan = mediaJustifiedPlan(shownImages, MESSAGE_MEDIA_LIMITS);
     const groupedIncomingLine =
-        !local.own && grouped() && bodyNode !== null ? (
+        !local.own && (grouped() || peerIncoming) && bodyNode !== null ? (
             <div
                 className="happy-message__incoming-line"
                 data-happy-desktop-ui="message-incoming-line"
@@ -730,6 +801,10 @@ export function Message(props: MessageProps) {
                 local.streamingCaret && local.generationStatus === "streaming" ? "" : undefined
             }
             data-grouped={grouped() ? "" : undefined}
+            data-peer={local.peer && !local.agent ? "" : undefined}
+            data-peer-opens={local.peer?.opens && !local.agent ? "" : undefined}
+            data-peer-closes={local.peer?.closes && !local.agent ? "" : undefined}
+            data-peer-lane={peerIncoming && local.peer?.lane ? "" : undefined}
             data-has-body={local.body || local.emptyText !== undefined ? "" : undefined}
             data-happy-desktop-ui="message"
             aria-busy={
@@ -742,7 +817,18 @@ export function Message(props: MessageProps) {
             style={local.style}
         >
             <div className="happy-message__gutter" data-happy-desktop-ui="message-gutter">
-                {showIncomingIdentity() ? renderDanglingAvatar() : null}
+                {peerIncoming ? (
+                    local.peer?.face ? (
+                        <span
+                            className="happy-message__peer-face"
+                            data-happy-desktop-ui="message-peer-face"
+                        >
+                            {renderAvatar("sm")}
+                        </span>
+                    ) : null
+                ) : showIncomingIdentity() ? (
+                    renderDanglingAvatar()
+                ) : null}
             </div>
             <div className="happy-message__content" data-happy-desktop-ui="message-content">
                 {/* Own messages carry no meta row — the accent bubble on the
@@ -787,6 +873,22 @@ export function Message(props: MessageProps) {
                 ) : (
                     (groupedIncomingLine ?? bodyNode)
                 )}
+                {/* With no text there is no bubble to open on the name, so
+                    it takes a bar of its own over what the message shows. */}
+                {peerName !== null && bodyNode === null ? (
+                    <div
+                        className="happy-message__peer-bar"
+                        data-happy-desktop-ui="message-peer-bar"
+                        data-joined={local.peer?.barWidth === undefined ? undefined : ""}
+                        style={
+                            local.peer?.barWidth === undefined
+                                ? undefined
+                                : { width: `${String(local.peer.barWidth)}px` }
+                        }
+                    >
+                        {peerName}
+                    </div>
+                ) : null}
                 {shownImages.length > 0 ? (
                     <MediaFlow
                         align={local.own ? "end" : "start"}
@@ -799,6 +901,16 @@ export function Message(props: MessageProps) {
                                 key={shownImages[position]!.id}
                                 onOpen={local.onImageOpen}
                                 style={style}
+                                /* Among people a message of only pictures has
+                                   no bubble to keep its time in, so the last
+                                   picture carries it. */
+                                {...(local.peer !== undefined &&
+                                !local.agent &&
+                                bodyNode === null &&
+                                local.time &&
+                                position === shownImages.length - 1
+                                    ? { time: local.time }
+                                    : {})}
                             />
                         )}
                     />
@@ -886,6 +998,8 @@ export type MessageListProps = {
     footerReserveHeight?: number;
     /** A send queued during a run: carry it into view from near the bottom, without reserving reply space. */
     followKey?: string;
+    /** An idle send: while already following, hold it one third down as its reply space fills. */
+    liftKey?: string;
     /**
      * Told the first and last of the caller's rows on screen, partly or wholly,
      * each time that range or the number of rows changes. Read from the range
@@ -1291,6 +1405,8 @@ export function MessageList(props: MessageListProps) {
        arriving, the reply first of all, releases the hold. */
     const followSentHold = useRef<number | undefined>(undefined);
     const followSeen = useRef(props.followKey);
+    const liftSeen = useRef<string | undefined>(undefined);
+    const liftPending = useRef<string | undefined>(undefined);
     const wheelScrollPending = useRef(false);
     /* Scrollbar or keyboard input whose native scroll has not been reported. */
     const nativeInputPending = useRef(false);
@@ -1713,6 +1829,10 @@ export function MessageList(props: MessageListProps) {
             focus = readerFocus(viewportGeometry.current.height);
         } else if (element && nativeReaderMoveAdopt(element))
             focus = readerFocus(viewportGeometry.current.height);
+        if (props.liftKey !== liftSeen.current) {
+            liftSeen.current = props.liftKey;
+            if (following.current) liftPending.current = props.liftKey;
+        }
         if (props.followKey !== followSeen.current) {
             followSeen.current = props.followKey;
             const bottom =
@@ -1884,10 +2004,8 @@ export function MessageList(props: MessageListProps) {
             layout(index);
         /* A send just followed is held by its start, measured from the end:
            every row from it on is laid out, not only those the end shows. */
-        const sent =
-            followSentPending.current === undefined
-                ? undefined
-                : sentRowIndex(followSentPending.current);
+        const sentKey = liftPending.current ?? followSentPending.current;
+        const sent = sentKey === undefined ? undefined : sentRowIndex(sentKey);
         if (sent !== undefined) for (let index = sent; index < count; index += 1) layout(index);
         /* Width changes and new rows can leave mounted neighbours at estimates.
            Their real bodies can overflow those estimates into the viewport.
@@ -2294,6 +2412,32 @@ export function MessageList(props: MessageListProps) {
         followSentHold.current = items.length;
         /* The end was followed past the send before it was held back. */
         scrollTopWrite(element, geometrySparseInset.current + end - height - withheld);
+    }
+
+    function idleSendLift(element: HTMLElement) {
+        const key = liftPending.current;
+        if (key === undefined) return;
+        liftPending.current = undefined;
+        if (!following.current) return;
+        const index = sentRowIndex(key);
+        const start = index === undefined ? undefined : rowSizeModel.starts[index];
+        if (start === undefined) return;
+        const height = viewportGeometry.current.height;
+        const room = Math.max(
+            0,
+            start + height * (1 - LEADING_HEADER_REST_TOP) - estimatedContentHeight(),
+        );
+        statusRoomRelease();
+        rowSizeModel.statusOwed = room;
+        // Short histories have no rows to scroll above the lift line. Keep only
+        // the portion of their existing leading gap that the sent row needs.
+        const inset = Math.max(0, height * LEADING_HEADER_REST_TOP - start);
+        if (inset > 0 && spacer.current) {
+            geometrySparseInset.current = inset;
+            spacer.current.style.marginTop = `${inset}px`;
+        }
+        statusRoomApply();
+        scrollBottomFollow(element);
     }
     /**
      * Where the list opens: the restored reader position, or the newest
@@ -3505,6 +3649,7 @@ export function MessageList(props: MessageListProps) {
             )
                 readerAnchor.current = { scrollTop: element.scrollTop, type: "scrollTop" };
         }
+        idleSendLift(element);
         /* The writes above moved the reader without a scroll of theirs being
            reported — their own echo is ignored — so the way back to the end is
            judged again from where they put them. A list reopened part way up
@@ -4157,6 +4302,32 @@ export function DayDivider(props: { className?: string; label: string }) {
         >
             <span className="happy-day-divider__label" data-happy-desktop-ui="day-divider-label">
                 {props.label}
+            </span>
+        </div>
+    );
+}
+/** The height of `UnreadDivider`, which a transcript's row model counts it as. */
+export const UNREAD_DIVIDER_HEIGHT = 40;
+/**
+ * Where unread messages begin: a hairline across the column, broken by its
+ * label at the trailing edge, in the destructive role so it is found at a
+ * glance among the messages around it.
+ */
+export function UnreadDivider(props: { className?: string; label?: string }) {
+    const label = props.label ?? "New messages";
+    return (
+        <div
+            aria-label={label}
+            className={["happy-unread-divider", props.className].filter(Boolean).join(" ")}
+            data-happy-desktop-ui="unread-divider"
+            role="separator"
+        >
+            <span aria-hidden="true" className="happy-unread-divider__rule" />
+            <span
+                className="happy-unread-divider__label"
+                data-happy-desktop-ui="unread-divider-label"
+            >
+                {label}
             </span>
         </div>
     );

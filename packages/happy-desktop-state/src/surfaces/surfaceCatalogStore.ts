@@ -71,7 +71,7 @@ const NAME_FORBIDDEN = /[\u0000-\u001f\u007f]/gu;
 export type HappyAgentSurfaceMembershipAction = "join" | "leave";
 
 /** The kinds of Surface the reader can make here. */
-export type HappyAgentSurfaceCreateKind = "system_monitor" | "chat" | "vault";
+export type HappyAgentSurfaceCreateKind = "system_monitor" | "vault";
 
 /**
  * Whether the form that makes a new Surface is open, and for which kind.
@@ -377,7 +377,6 @@ function createRefusal(
 
 const CREATE_NOUNS = {
     system_monitor: "System Monitors",
-    chat: "chats",
     vault: "vaults",
 } as const satisfies Record<HappyAgentSurfaceCreateKind, string>;
 
@@ -389,7 +388,10 @@ const KIND_NOUNS = {
     artifact: "artifact",
     bot: "bot",
     task: "task",
-} as const satisfies Record<HappyAgentSurfaceCreateKind | HappyAgentSurfaceReferenceKind, string>;
+} as const satisfies Record<
+    HappyAgentSurfaceCreateKind | HappyAgentSurfaceReferenceKind | "chat",
+    string
+>;
 
 /** Why a Surface's chat could not be opened, in words for the reader. */
 function chatRefusal(

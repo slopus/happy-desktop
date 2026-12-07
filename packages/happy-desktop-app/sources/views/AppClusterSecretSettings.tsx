@@ -3,12 +3,14 @@ import type {
     HappyAgentClusterSecret,
     HappyAgentClusterSecretsSnapshot,
     HappyAgentClusterSecretsStore,
+    HappyAgentPoliciesSnapshot,
 } from "happy-desktop-state";
 import {
     happyAgentClusterSecretClockAt,
     HappyAgentClusterSecretSettings,
     type HappyAgentClusterSecretRow,
 } from "happy-desktop-ui";
+import { appPolicyNoticeField } from "./appPolicyNotice";
 
 /** Stands in while no session ticks, when there is no secret to count down either. */
 const CLOCK_STOPPED = happyAgentClusterSecretClockAt(0);
@@ -19,6 +21,8 @@ export function AppClusterSecretSettings(props: {
     readonly store: HappyAgentClusterSecretsStore;
     /** The session's one ticking clock, which every expiry countdown reads. */
     readonly clock: HappyAgentClockStore | undefined;
+    /** The server's policies, for the ones covering each secret. */
+    readonly policies: HappyAgentPoliciesSnapshot;
     readonly unavailable?: string;
 }) {
     const { snapshot, store } = props;
@@ -35,7 +39,7 @@ export function AppClusterSecretSettings(props: {
             }
             owners={snapshot.owners}
             secrets={snapshot.secrets.map((secret) =>
-                clusterSecretRow(secret, snapshot.serverClockOffset),
+                clusterSecretRow(secret, snapshot.serverClockOffset, props.policies),
             )}
         />
     );
@@ -52,10 +56,13 @@ const UPDATED_AT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 export function clusterSecretRow(
     secret: HappyAgentClusterSecret,
     serverClockOffset: number,
+    /** The server's policies; absent where the surface shows no policy marks. */
+    policies?: HappyAgentPoliciesSnapshot,
 ): HappyAgentClusterSecretRow {
     const {
         expiresAt,
         reach,
+        policy,
         ownerAgentId: _owner,
         sharedWithAgentIds: _shared,
         maxExpiresAt: _max,
@@ -63,6 +70,7 @@ export function clusterSecretRow(
     } = secret;
     return {
         ...rest,
+        ...(policies ? appPolicyNoticeField(policies, "secret", secret.id, policy) : {}),
         updatedAt: UPDATED_AT.format(new Date(secret.updatedAt)),
         ...(expiresAt === null ? {} : { expiresAt: expiresAt - serverClockOffset }),
         reach: {

@@ -3,6 +3,7 @@ import { clusterSecretSchema } from "@slopus/happy-agent-client";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
+import { happyAgentPolicyStatusField, type HappyAgentPolicyStatus } from "./happyAgentPolicies.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
@@ -61,6 +62,8 @@ export interface HappyAgentRepository {
     readonly defaultBranch: string | null;
     readonly authentication: HappyAgentRepositoryAuthentication;
     readonly lastCheck: HappyAgentRepositoryCheck | null;
+    /** What a policy decided about it, where one applies to it. */
+    readonly policy?: HappyAgentPolicyStatus;
     /** What a change sends back as `If-Match`. */
     readonly version: string;
 }
@@ -262,6 +265,7 @@ function repositoryRead(value: unknown): HappyAgentRepository | undefined {
         defaultBranch: stringOrNull(entry.defaultBranch),
         authentication,
         lastCheck: checkRead(entry.lastCheck),
+        ...happyAgentPolicyStatusField(entry.policy),
         version: typeof entry.version === "string" ? entry.version : "",
     };
 }

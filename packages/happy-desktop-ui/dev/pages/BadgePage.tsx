@@ -74,7 +74,7 @@ export function BadgePage() {
             </Specimen>
 
             <Specimen
-                detail="18px round pill · min-width 18 · mono 11/700 lining tabular numerals · ink and neutral tones"
+                detail="18px round pill · min-width 18 · mono 11/700 lining tabular numerals · ink, neutral and unread tones"
                 label="CountBadge"
                 number="03"
                 stage="chrome"
@@ -89,6 +89,8 @@ export function BadgePage() {
                         <CountBadge count={1234} />
                         <CountBadge count={4} tone="neutral" />
                         <CountBadge count={12} tone="neutral" />
+                        <CountBadge count={3} tone="unread" />
+                        <CountBadge count={100} max={99} tone="unread" />
                     </div>
                     <DimensionRule label="18 px min · grows with digits" />
                 </div>

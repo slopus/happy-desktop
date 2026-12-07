@@ -321,9 +321,15 @@
     font-size: 20px;
 }
 
-/* A settled handle, such as one reserved, says so with a green check inside the field. */
+/* A settled handle, such as one reserved, says so inside the field: "Secured" and a green check. */
 .happy-cloud-connect__handle .happy-cloud-connect__handle-secured {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     color: var(--success);
+    font-family: var(--happy-font-ui);
+    font-size: 14px;
+    font-weight: 600;
 }
 
 .happy-cloud-connect__hint {

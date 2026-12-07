@@ -1,6 +1,10 @@
-import { useContext, type CSSProperties, type ReactNode } from "react";
+import { useContext, useState, type CSSProperties, type ReactNode } from "react";
 import { MarkdownLayoutCacheContext } from "./MessageMarkdown";
-import { conversationMessageCompactLayout } from "./conversationRowHeight";
+import {
+    conversationMessageCompactLayout,
+    conversationMessagePeerBarWidth,
+    type ConversationMessagePeople,
+} from "./conversationRowHeight";
 import { useMessageListRowWidth } from "./messageListRowWidth";
 import type { FileLinkOpenHandler, FileOpenHandler } from "./fileReference";
 import type { LinkOpenHandler, LinkOpenPlacement } from "./MessageMarkdown";
@@ -11,6 +15,7 @@ import type {
     ConversationAttachment,
     ConversationAuthor,
     ConversationEntry,
+    ConversationMessageAction,
     ConversationErrorAssistance,
     ConversationToolCall,
     UserError,
@@ -40,11 +45,27 @@ import type { ConversationFailureClock } from "./conversationFailureText";
 import type { ConversationSwitchTarget } from "./conversationSwitchTargets";
 import { ConversationSummaryRow } from "./ConversationSummaryRow";
 import { CopyButton } from "./CopyButton";
+import { ConversationInlineVideo } from "./ConversationInlineVideo";
 import { conversationErrorTitle } from "./conversationErrorTitle";
 import { DelegatedAgentActivity } from "./DelegatedAgentActivity";
 import { TurnSummary } from "./TurnSummary";
 import { AgentTraceRow } from "./AgentTraceRow";
-import { DayDivider, Message, SystemNotice, type MessageImage } from "./Message";
+import {
+    DayDivider,
+    Message,
+    SystemNotice,
+    UnreadDivider,
+    type MessageImage,
+    type MessagePeer,
+} from "./Message";
+import { personNameTone } from "./personHue";
+import { ContextMenu } from "./ContextMenu";
+import type { MenuItem } from "./Menu";
+import {
+    CONVERSATION_DELETED_MESSAGE,
+    conversationMessageReferences,
+    conversationMessageTime,
+} from "./conversationMessagePresentation";
 import {
     ConversationRequestView,
     type ConversationRequestDecision,
@@ -97,6 +118,11 @@ export type ConversationEntryViewProps = {
     /** Consecutive entry from the same author: no avatar/author row. */
     grouped?: boolean;
     /**
+     * The transcript is among people, and this is where a person's message
+     * stands in it: the same value its row was sized from. See `MessagePeer`.
+     */
+    people?: ConversationMessagePeople;
+    /**
      * The text the copy under the reader's own message takes: their whole run
      * of messages, given only to the row that closes the run.
      */
@@ -120,6 +146,7 @@ export type ConversationEntryViewProps = {
     onImageOpen?: (messageId: string, attachmentId: string) => void;
     /** Opens or downloads one linked attachment through the owning product surface. */
     onAttachmentOpen?: (attachment: ConversationLinkedAttachment) => void;
+    onMessageAction?: (id: string, action: ConversationMessageAction) => void;
     /** Opens this entry's tool call in an owner-provided preview surface. */
     onToolSelect?: (entryId: string, tool: ConversationToolCall) => void;
     /** Opens one file this entry's tool call presented, by its media position. */
@@ -256,6 +283,8 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const rowWidth = useMessageListRowWidth();
     const textCache = useContext(MarkdownLayoutCacheContext);
     const entry = props.entry;
+    const [menu, setMenu] = useState<{ x: number; y: number }>();
+    if (entry.kind === "unreadDivider") return <UnreadDivider />;
     if (entry.kind === "delegation") {
         /* A delegated child opens its turn the same way a tool call does, so it
            carries the identity header and the trace control when it is the
@@ -634,6 +663,8 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         );
     }
     const message = entry.message;
+    const references = conversationMessageReferences(message, props.references);
+    const actions = props.onMessageAction ? entry.actions : undefined;
     const author = message.sender;
     const own = author !== undefined && author.id === props.viewerId;
     const images = imagesOf(message.attachments);
@@ -663,98 +694,169 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                       messageExpanded: props.messageExpanded,
                   },
                   textCache,
+                  props.people,
               );
+    const people = author?.kind === "human" ? props.people : undefined;
+    const barWidth =
+        people === undefined || rowWidth === undefined
+            ? undefined
+            : conversationMessagePeerBarWidth(entry, rowWidth, people);
+    const peer: MessagePeer | undefined =
+        people === undefined
+            ? undefined
+            : {
+                  opens: people.opens,
+                  closes: people.closes,
+                  ...(people.named
+                      ? { name: personNameTone(author?.userId ?? author?.id ?? "") }
+                      : {}),
+                  ...(people.lane ? { lane: true, face: people.closes } : {}),
+                  ...(barWidth === undefined ? {} : { barWidth }),
+              };
     return (
-        <Message
-            agent={author?.kind === "agent"}
-            author={author?.displayName ?? "Unknown"}
-            {...(author ? authorAvatar(author) : {})}
-            body={props.messageLayouts?.text ?? message.text}
-            bodyFormat={messageBodyFormat(author)}
-            {...(compact
-                ? {
-                      bodyFold: {
-                          ...compact,
-                          onExpandedChange: (expanded: boolean) =>
-                              props.onRowExpandedChange?.(expanded),
-                      },
-                  }
-                : {})}
-            {...(props.messageLayouts
-                ? { layoutRender: messageLayoutRender(props.messageLayouts, props.onToolMediaOpen) }
-                : {})}
-            className={props.className}
-            {...(props.contextNote === undefined ? {} : { contextNote: props.contextNote })}
-            data-testid={props["data-testid"]}
-            deliveryState={entry.delivery}
-            data-greeting-starter={entry.greetingStarter ? "true" : undefined}
-            emptyText={
-                traceCollapsible && props.traceOpen !== true && message.text.trim().length === 0
-                    ? "(no text)"
-                    : undefined
-            }
-            // The sibling error card owns failed-turn presentation. Rendering
-            // settled text as complete prevents a duplicate red end marker.
-            generationStatus={
-                message.generationStatus === "failed" ? "complete" : message.generationStatus
-            }
-            {...(props.streamingCaret === undefined
-                ? {}
-                : { streamingCaret: props.streamingCaret })}
-            grouped={props.grouped}
-            initials={initialsOf(author?.displayName)}
-            metaAccessory={traceRow}
-            images={images.length > 0 ? [...images] : undefined}
-            onImageOpen={
-                props.onImageOpen
-                    ? (imageId: string) => props.onImageOpen?.(message.id, imageId)
-                    : undefined
-            }
-            {...(props.onFileOpen ? { onFileOpen: props.onFileOpen } : {})}
-            {...(props.onFileLinkOpen ? { onFileLinkOpen: props.onFileLinkOpen } : {})}
-            {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
-            {...(props.linkOpenDefault ? { linkOpenDefault: props.linkOpenDefault } : {})}
-            {...(props.references ? { references: props.references } : {})}
-            own={own}
-            ownActions={
-                own && props.ownRunText !== undefined ? (
-                    <CopyButton
-                        label={
-                            (props.ownRunMessageCount ?? 1) > 1 ? "Copy messages" : "Copy message"
-                        }
-                        text={props.ownRunText}
-                    />
-                ) : undefined
-            }
-            style={props.style}
-            time={messageTime(message.createdAt)}
-        >
-            {linked.map((attachment) => (
-                <FileAttachment
-                    aria-label={`Open ${attachment.name}`}
-                    key={attachment.id}
-                    kind={linkedAttachmentFileKind(attachment.attachmentKind)}
-                    name={attachment.name}
-                    onOpen={
-                        props.onAttachmentOpen
-                            ? () => props.onAttachmentOpen?.(attachment)
-                            : undefined
-                    }
-                    size={
-                        attachment.bytes === undefined
-                            ? attachment.description
-                            : fileSizeFormat(attachment.bytes)
-                    }
-                    thumbnailPlaceholderUrl={
-                        attachment.thumbhash ? thumbhashDataUrl(attachment.thumbhash) : undefined
-                    }
-                    thumbnailUrl={attachment.thumbnailUrl}
-                    variant="chat"
+        <>
+            <Message
+                agent={author?.kind === "agent"}
+                author={author?.displayName ?? "Unknown"}
+                {...(author ? authorAvatar(author) : {})}
+                body={props.messageLayouts?.text ?? message.text}
+                bodyFormat={message.bodyFormat ?? messageBodyFormat(author)}
+                {...(compact
+                    ? {
+                          bodyFold: {
+                              ...compact,
+                              onExpandedChange: (expanded: boolean) =>
+                                  props.onRowExpandedChange?.(expanded),
+                          },
+                      }
+                    : {})}
+                {...(props.messageLayouts
+                    ? {
+                          layoutRender: messageLayoutRender(
+                              props.messageLayouts,
+                              props.onToolMediaOpen,
+                          ),
+                      }
+                    : {})}
+                className={props.className}
+                {...(props.contextNote === undefined ? {} : { contextNote: props.contextNote })}
+                data-testid={props["data-testid"]}
+                deliveryState={entry.delivery}
+                data-greeting-starter={entry.greetingStarter ? "true" : undefined}
+                emptyText={
+                    message.deleted
+                        ? CONVERSATION_DELETED_MESSAGE
+                        : traceCollapsible &&
+                            props.traceOpen !== true &&
+                            message.text.trim().length === 0
+                          ? "(no text)"
+                          : undefined
+                }
+                // The sibling error card owns failed-turn presentation. Rendering
+                // settled text as complete prevents a duplicate red end marker.
+                generationStatus={
+                    message.generationStatus === "failed" ? "complete" : message.generationStatus
+                }
+                {...(props.streamingCaret === undefined
+                    ? {}
+                    : { streamingCaret: props.streamingCaret })}
+                grouped={props.grouped}
+                initials={initialsOf(author?.displayName)}
+                metaAccessory={traceRow}
+                images={images.length > 0 ? [...images] : undefined}
+                onImageOpen={
+                    props.onImageOpen
+                        ? (imageId: string) => props.onImageOpen?.(message.id, imageId)
+                        : undefined
+                }
+                {...(props.onFileOpen ? { onFileOpen: props.onFileOpen } : {})}
+                {...(props.onFileLinkOpen ? { onFileLinkOpen: props.onFileLinkOpen } : {})}
+                {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
+                {...(props.linkOpenDefault ? { linkOpenDefault: props.linkOpenDefault } : {})}
+                {...(references ? { references } : {})}
+                {...(actions?.length
+                    ? {
+                          tabIndex: 0,
+                          onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
+                              if (event.defaultPrevented) return;
+                              event.preventDefault();
+                              const bounds = event.currentTarget.getBoundingClientRect();
+                              setMenu({
+                                  x: event.clientX || bounds.left,
+                                  y: event.clientY || bounds.top,
+                              });
+                          },
+                      }
+                    : {})}
+                own={own}
+                {...(peer ? { peer } : {})}
+                ownActions={
+                    own && props.ownRunText !== undefined ? (
+                        <CopyButton
+                            label={
+                                (props.ownRunMessageCount ?? 1) > 1
+                                    ? "Copy messages"
+                                    : "Copy message"
+                            }
+                            text={props.ownRunText}
+                        />
+                    ) : undefined
+                }
+                style={props.style}
+                time={conversationMessageTime(message)}
+            >
+                {linked.map((attachment) =>
+                    attachment.inlinePlayback && attachment.openUrl ? (
+                        <ConversationInlineVideo key={attachment.id} attachment={attachment} />
+                    ) : (
+                        <FileAttachment
+                            aria-label={`Open ${attachment.name}`}
+                            key={attachment.id}
+                            kind={linkedAttachmentFileKind(attachment.attachmentKind)}
+                            name={attachment.name}
+                            onOpen={
+                                props.onAttachmentOpen
+                                    ? () => props.onAttachmentOpen?.(attachment)
+                                    : undefined
+                            }
+                            size={
+                                attachment.bytes === undefined
+                                    ? attachment.description
+                                    : `${fileSizeFormat(attachment.bytes)}${attachment.pages === undefined ? "" : ` · ${attachment.pages} ${attachment.pages === 1 ? "page" : "pages"}`}`
+                            }
+                            thumbnailPlaceholderUrl={
+                                attachment.thumbhash
+                                    ? thumbhashDataUrl(attachment.thumbhash)
+                                    : undefined
+                            }
+                            thumbnailUrl={attachment.thumbnailUrl}
+                            variant="chat"
+                        />
+                    ),
+                )}
+            </Message>
+            {menu && actions?.length ? (
+                <ContextMenu
+                    x={menu.x}
+                    y={menu.y}
+                    items={actions.map((action) => MESSAGE_ACTIONS[action])}
+                    onClose={() => setMenu(undefined)}
+                    onSelect={(id) => {
+                        setMenu(undefined);
+                        const action = actions.find((candidate) => candidate === id);
+                        if (action) props.onMessageAction?.(message.id, action);
+                    }}
                 />
-            ))}
-        </Message>
+            ) : null}
+        </>
     );
 }
+
+const MESSAGE_ACTIONS = {
+    markUnread: { kind: "item", id: "markUnread", icon: "unread", label: "Mark unread from here" },
+    edit: { kind: "item", id: "edit", icon: "edit", label: "Edit message" },
+    delete: { kind: "item", id: "delete", icon: "trash", label: "Delete message", danger: true },
+} as const satisfies Record<ConversationMessageAction, MenuItem>;
 
 /**
  * Projects message attachments into the renderable image list. Inline images
@@ -778,7 +880,7 @@ function imagesOf(attachments: readonly ConversationAttachment[]): readonly Mess
             if (attachment.attachmentKind !== "image" || !attachment.openUrl) continue;
             images.push({
                 id: attachment.id,
-                url: attachment.openUrl,
+                url: attachment.imagePreviewUrl ?? attachment.openUrl,
                 alt: attachment.name,
                 ...(attachment.thumbhash
                     ? {
@@ -821,13 +923,6 @@ const MESSAGE_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
     hour: "numeric",
     minute: "2-digit",
 });
-
-function messageTime(value: string): string | undefined {
-    if (value.trim().length === 0) return undefined;
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return undefined;
-    return MESSAGE_TIME_FORMATTER.format(date);
-}
 
 function eventTime(value: number | undefined): string | undefined {
     if (value === undefined || !Number.isFinite(value)) return undefined;

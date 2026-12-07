@@ -1,0 +1,1479 @@
+import { formatHappyMarkdownLink, parseHappyLinks } from "@slopus/happy-agent-client";
+import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
+import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "../happyAgent/happyAgentProviderCredentials.js";
+import { happyAgentUserError, referencesPreserve } from "../happyAgent/happyAgentSupport.js";
+import type { HappyAgentScrollPosition } from "../happyAgent/happyAgentTypes.js";
+import type { ComposerMention } from "../modules/composer/composerState.js";
+import { UserError } from "../types.js";
+import { cuid2Create } from "../utils/cuid2Create.js";
+import {
+    messagingChannelRead,
+    messagingJoinedRead,
+    messagingMembersRead,
+    messagingMembershipRead,
+    messagingMessageRead,
+    messagingPageRead,
+    messagingReadStateRead,
+    messagingRecordOf,
+    type MessagingPage,
+} from "./messagingRead.js";
+import {
+    messagingUploadRetryable,
+    messagingUploadRun,
+    type MessagingUploadJob,
+} from "./messagingUpload.js";
+import {
+    HAPPY_MESSAGING_ATTACHMENTS_LIMIT,
+    type HappyMessagingDraftAttachment,
+    type HappyMessagingFile,
+    type HappyMessagingFileDigest,
+} from "./messagingTypes.js";
+import {
+    HAPPY_MESSAGING_EVENT_TYPES,
+    happyMessagingChannelPath,
+    happyMessagingMissing,
+    happyMessagingRefusal,
+    type HappyMessagingStoreWriter,
+} from "./messagingStore.js";
+import {
+    happyMessagingChannelNameFinish,
+    HAPPY_MESSAGING_MENTIONS_LIMIT,
+    type HappyMessagingChannel,
+    type HappyMessagingChannelId,
+    type HappyMessagingMember,
+    type HappyMessagingMembership,
+    type HappyMessagingMessage,
+    type HappyMessagingMessageId,
+    type HappyMessagingPerson,
+    type HappyMessagingReadState,
+    type HappyMessagingVisibility,
+} from "./messagingTypes.js";
+
+/** The longest message this client sends, in UTF-16 units. */
+export const HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT = 20_000;
+/** How many messages one page of history holds when the reader scrolls back. */
+const PAGE_LIMIT = 50;
+/** The largest page, used to catch up after a gap or a reconnect. */
+const PAGE_LIMIT_MAX = 200;
+/** How often one change is sent again after the message moved on under it. */
+const CONFLICT_RETRIES = 3;
+/** How many people one `@` token offers. */
+const MENTION_CANDIDATES_LIMIT = 8;
+/**
+ * The control characters a message never carries: everything below a space
+ * except tab and line feed, and DEL. They become spaces before it is sent.
+ */
+// eslint-disable-next-line no-control-regex
+const MESSAGE_TEXT_FORBIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f]/gu;
+
+const NO_MESSAGES: readonly HappyMessagingMessage[] = [];
+const NO_OUTGOING: readonly HappyMessagingOutgoingMessage[] = [];
+const NO_MEMBERS: readonly HappyMessagingMember[] = [];
+const NO_MENTIONS: readonly ComposerMention[] = [];
+const NO_PEOPLE: ReadonlyMap<string, HappyMessagingPerson> = new Map();
+
+/** A message posted here that the server has not taken yet. */
+export interface HappyMessagingOutgoingMessage {
+    readonly id: HappyMessagingMessageId;
+    readonly text: string;
+    readonly mentions: readonly string[];
+    readonly attachments: readonly HappyMessagingFile[];
+    readonly createdAt: number;
+}
+
+/** The message being edited, and its text so far. */
+export interface HappyMessagingMessageEditing {
+    readonly messageId: HappyMessagingMessageId;
+    readonly text: string;
+}
+
+/** Which part of a channel's settings is open. */
+export type HappyMessagingSettingsView = "about" | "members" | "add";
+
+/** A channel's settings while open: the part shown, and how its last change went. */
+export interface HappyMessagingSettings {
+    readonly view: HappyMessagingSettingsView;
+    /** A change this window asked for and the server has not answered. */
+    readonly saving: boolean;
+    readonly error?: UserError;
+}
+
+export interface HappyMessagingChannelSnapshot {
+    readonly channelId: HappyMessagingChannelId;
+    /**
+     * `loading` until the channel and its newest messages have been read once,
+     * and `missing` when the reader can't see it: gone, archived, or private
+     * to people they are not among.
+     */
+    readonly status: "loading" | "ready" | "missing";
+    readonly channel?: HappyMessagingChannel;
+    /** The reader's place in it; `null` for a public channel they have not joined. */
+    readonly membership: HappyMessagingMembership | null;
+    readonly read: HappyMessagingReadState | null;
+    /** Who is in it, once read. */
+    readonly members: readonly HappyMessagingMember[];
+    /** Everyone on the server who signs in, by user ID, the reader included. */
+    readonly people: ReadonlyMap<string, HappyMessagingPerson>;
+    readonly viewerId?: string;
+    /**
+     * The messages held, oldest first, with this window's own edits and
+     * deletions applied as they are made. Deleted ones keep their place.
+     */
+    readonly messages: readonly HappyMessagingMessage[];
+    /** Messages posted here and still on their way, in posting order. */
+    readonly sending: readonly HappyMessagingOutgoingMessage[];
+    /** Whether there is history before the oldest message held. */
+    readonly older: "none" | "more" | "loading";
+    /**
+     * The first message that was unread when the reader came in, where "New
+     * messages" stands for this visit; or the one they marked unread from.
+     */
+    readonly unreadFromSeq?: number;
+    /** What is typed for a new message: Markdown, with mentions as `happy://users/…` links. */
+    readonly draft: string;
+    readonly draftAttachments: readonly HappyMessagingDraftAttachment[];
+    /** The message being edited, whose text the composer holds instead of the draft. */
+    readonly editing?: HappyMessagingMessageEditing;
+    /** The `@` token being typed, while there is one. */
+    readonly mentionQuery?: string;
+    /** The channel's people that token names. */
+    readonly mentionCandidates: readonly ComposerMention[];
+    readonly settings?: HappyMessagingSettings;
+    /** The last change the server refused, until another change is made. */
+    readonly failure?: UserError;
+    /** The last read failed; what was held stays visible and the read is retried. */
+    readonly error?: UserError;
+}
+
+/**
+ * One channel or direct message, kept live while something shows it.
+ *
+ * The constructor opens nothing. The first subscriber follows the
+ * `messaging.*` events for this channel and reads it, its people, and its
+ * newest page; older pages are read as the reader scrolls back. Events are
+ * hints: a new message reads forward from the newest held, a changed one is
+ * read again by its number, and anything about the channel reads it again.
+ *
+ * Posting, editing, and deleting apply at once and are sent one at a time in
+ * the order they were made, each under one mutation ID for all its attempts.
+ * A post carries an ID chosen here, so a post sent again is the same post.
+ */
+export interface HappyMessagingChannelStore {
+    get(): HappyMessagingChannelSnapshot;
+    subscribe(listener: () => void): () => void;
+    scrollPosition(): HappyAgentScrollPosition | undefined;
+    scrollPositionUpdate(position: HappyAgentScrollPosition): void;
+    draftUpdate(text: string): void;
+    attachmentAdd(files: readonly File[]): void;
+    attachmentRemove(id: string): void;
+    attachmentRetry(id: string): void;
+    attachmentDownload(file: HappyMessagingFile): Promise<void>;
+    mentionSelect(userId: string): void;
+    /** Posts the draft at the end of the channel and empties the composer. */
+    draftSubmit(): void;
+    /** Reads the page of history before the oldest message held, once. */
+    olderLoad(): void;
+    /**
+     * Whether the reader has the newest message on screen. While they do,
+     * everything held is read, unless they marked something unread during
+     * this visit.
+     */
+    bottomVisibleUpdate(visible: boolean): void;
+    messageEditStart(messageId: HappyMessagingMessageId): void;
+    messageEditTextUpdate(text: string): void;
+    /** Saves the edit when it changed the text, and ends it either way. */
+    messageEditCommit(): void;
+    messageEditCancel(): void;
+    messageDelete(messageId: HappyMessagingMessageId): void;
+    /** Marks this message and everything after it unread. */
+    messageUnreadMark(messageId: HappyMessagingMessageId): void;
+    /** Joins a public channel the reader is looking at from outside. */
+    channelJoin(): Promise<void>;
+    settingsOpen(view: HappyMessagingSettingsView): void;
+    settingsClose(): void;
+    nameSave(name: string): Promise<void>;
+    topicSave(topic: string): Promise<void>;
+    visibilitySave(visibility: HappyMessagingVisibility): Promise<void>;
+    /** Archives the channel for everyone; only its admins may. */
+    archive(): Promise<void>;
+    membersAdd(userIds: readonly string[]): Promise<void>;
+    memberRemove(userId: string): Promise<void>;
+    /** Puts away the last refusal. */
+    failureDismiss(): void;
+    [Symbol.dispose](): void;
+}
+
+export interface HappyMessagingChannelStoreDeps {
+    readonly channelId: HappyMessagingChannelId;
+    readonly request: HappyCloudRequest;
+    readonly sync: HappyAgentSync;
+    /** The people on the server, as the connection holds them, and which one the reader is. */
+    readonly team: () => HappyAgentTeamRoster;
+    /** The sidebar's list, told what this channel's reads and changes answered. */
+    readonly list?: HappyMessagingStoreWriter;
+    readonly now?: () => number;
+    readonly fileSave?: (data: Blob, name: string) => void;
+}
+
+/** One change this window asked for, held over the channel until the server answers. */
+type MessageOp =
+    | {
+          readonly kind: "create";
+          readonly messageId: HappyMessagingMessageId;
+          readonly text: string;
+          readonly mentions: readonly string[];
+          readonly attachments: readonly HappyMessagingFile[];
+          readonly at: number;
+      }
+    | {
+          readonly kind: "edit";
+          readonly messageId: HappyMessagingMessageId;
+          readonly text: string;
+          readonly mentions: readonly string[];
+          readonly at: number;
+      }
+    | {
+          readonly kind: "delete";
+          readonly messageId: HappyMessagingMessageId;
+          readonly at: number;
+      };
+
+interface QueuedOp {
+    op: MessageOp;
+    /** One idempotency key for every attempt of this change. */
+    readonly mutationId: string;
+    sent: boolean;
+    conflicts: number;
+}
+
+/** A message with one pending change applied. */
+function opApply(message: HappyMessagingMessage, op: MessageOp): HappyMessagingMessage {
+    if (message.status === "deleted") return message;
+    switch (op.kind) {
+        case "create":
+            return message;
+        case "edit":
+            return message.text === op.text
+                ? message
+                : { ...message, text: op.text, mentions: op.mentions, editedAt: op.at };
+        case "delete":
+            return { ...message, status: "deleted", text: "", attachments: [], deletedAt: op.at };
+    }
+}
+
+function waitFor(milliseconds: number, signal: AbortSignal): Promise<void> {
+    return new Promise((resolve) => {
+        const done = (): void => {
+            clearTimeout(timer);
+            signal.removeEventListener("abort", done);
+            resolve();
+        };
+        const timer = setTimeout(done, milliseconds);
+        signal.addEventListener("abort", done, { once: true });
+    });
+}
+
+/** The active `@` token at the end of a draft, as the composer reads it. */
+function mentionTokenOf(text: string): string | undefined {
+    const match = /(?:^|\s)@(\S*)$/u.exec(text);
+    return match ? match[1]! : undefined;
+}
+
+/**
+ * The people a draft names, by user ID: the `happy://users/…` links the
+ * mention picker wrote, kept only while the chosen tag still exists. A link
+ * typed or pasted into the draft cannot select a person on its own.
+ */
+function mentionsOf(
+    text: string,
+    selected: ReadonlySet<string>,
+    members: ReadonlySet<string>,
+): readonly string[] {
+    if (selected.size === 0) return [];
+    const named = new Set<string>();
+    for (const segment of parseHappyLinks(text)) {
+        if (segment.type !== "link") continue;
+        const link = segment.link;
+        if (link?.type !== "reference" || link.reference.kind !== "user") continue;
+        if (selected.has(link.reference.id) && members.has(link.reference.id))
+            named.add(link.reference.id);
+    }
+    return [...named].sort().slice(0, HAPPY_MESSAGING_MENTIONS_LIMIT);
+}
+
+/** The payload of a `messaging.*` event, as far as naming its channel and message goes. */
+function eventChannelOf(payload: unknown): {
+    readonly channelId?: string;
+    readonly message?: HappyMessagingMessage;
+} {
+    const fields = messagingRecordOf(payload);
+    const message = messagingMessageRead(fields?.message);
+    if (message) return { channelId: message.channelId, message };
+    const channel = messagingRecordOf(fields?.channel);
+    if (typeof channel?.id === "string") return { channelId: channel.id };
+    return typeof fields?.channelId === "string" ? { channelId: fields.channelId } : {};
+}
+
+export function happyMessagingChannelStoreCreate(
+    deps: HappyMessagingChannelStoreDeps,
+): HappyMessagingChannelStore {
+    const now = deps.now ?? Date.now;
+    const idCreate = cuid2Create(now);
+    const channelId = deps.channelId;
+    const path = happyMessagingChannelPath(channelId);
+    const listeners = new Set<() => void>();
+    /** The server's messages as last read or answered, by ID. */
+    let authoritative = new Map<HappyMessagingMessageId, HappyMessagingMessage>();
+    /** The same messages in channel order, kept with the map. */
+    let ordered: readonly HappyMessagingMessage[] = NO_MESSAGES;
+    let snapshot: HappyMessagingChannelSnapshot = {
+        channelId,
+        status: "loading",
+        membership: null,
+        read: null,
+        members: NO_MEMBERS,
+        people: NO_PEOPLE,
+        messages: NO_MESSAGES,
+        sending: NO_OUTGOING,
+        older: "none",
+        draft: "",
+        draftAttachments: [],
+        mentionCandidates: NO_MENTIONS,
+    };
+    let rosterSeen: HappyAgentTeamRoster | undefined;
+    let queue: QueuedOp[] = [];
+    let queueRunning = false;
+    let following: AbortController | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let reads = new AbortController();
+    /** The read that brings the held run up to the newest, while one is going. */
+    let forward: Promise<void> | undefined;
+    let forwardAgain = false;
+    let olderReading = false;
+    /** The channel's own read, while one is going, and whether another was asked for. */
+    let channelReading = false;
+    let channelReadAgain = false;
+    /** The newest message a read mark has been sent for this visit. */
+    let readSent = 0;
+    /** The reader marked something unread this visit, so reaching the bottom reads nothing. */
+    let readHeld = false;
+    /** The reader has the newest message on screen. */
+    let bottomVisible = false;
+    let scrollPosition: HappyAgentScrollPosition | undefined;
+    const draftMentions = new Set<string>();
+    const editMentions = new Set<string>();
+    /**
+     * This visit's own reads of the channel and of its messages have landed,
+     * and where "New messages" stands has been decided from them.
+     */
+    let visitChannelRead = false;
+    let visitPageRead = false;
+    let unreadDecided = false;
+    /**
+     * Settles when this visit's first read of the channel has ended, however
+     * it went. The visit's first messages wait for it, so the channel, the
+     * reader's place in it, and "New messages" arrive in the one change that
+     * shows those messages rather than moving them a moment later.
+     */
+    let visitChannelSettled: Promise<void> = Promise.resolve();
+    let visitChannelSettle: () => void = () => undefined;
+    let failed = false;
+    let disposed = false;
+    const life = new AbortController();
+    const uploads = new Map<string, { job: MessagingUploadJob; controller?: AbortController }>();
+
+    const publish = (next: Partial<HappyMessagingChannelSnapshot>): void => {
+        snapshot = { ...snapshot, ...next };
+        for (const listener of listeners) listener();
+    };
+
+    const attachmentPath = (digest: HappyMessagingFileDigest) =>
+        `${path}/files/${encodeURIComponent(digest)}`;
+
+    const attachmentPublish = (
+        id: string,
+        update: (entry: HappyMessagingDraftAttachment) => HappyMessagingDraftAttachment,
+    ): void => {
+        const entry = snapshot.draftAttachments.find((item) => item.id === id);
+        if (!entry) return;
+        publish({
+            draftAttachments: snapshot.draftAttachments.map((item) =>
+                item.id === id ? update(item) : item,
+            ),
+        });
+    };
+
+    const attachmentUpload = async (id: string): Promise<void> => {
+        const entry = uploads.get(id);
+        if (!entry || entry.controller || disposed) return;
+        const controller = new AbortController();
+        entry.controller = controller;
+        const { signal } = controller;
+        const job = entry.job;
+        attachmentPublish(id, ({ name, size }) => ({ id, name, size, status: "preparing" }));
+        try {
+            for (let attempt = 0; ; attempt += 1) {
+                try {
+                    const file = await messagingUploadRun({
+                        request: deps.request,
+                        channelPath: path,
+                        job,
+                        signal,
+                        progress: (sent, total) => {
+                            if (signal.aborted) return;
+                            const current = snapshot.draftAttachments.find(
+                                (item) => item.id === id,
+                            );
+                            if (
+                                current?.status === "uploading" &&
+                                current.sent === sent &&
+                                current.total === total
+                            )
+                                return;
+                            attachmentPublish(id, ({ name, size }) => ({
+                                id,
+                                name,
+                                size,
+                                status: "uploading",
+                                sent,
+                                total,
+                            }));
+                        },
+                    });
+                    if (signal.aborted) return;
+                    attachmentPublish(id, () => ({
+                        id,
+                        name: file.name,
+                        size: file.size,
+                        status: "ready",
+                        file,
+                    }));
+                    uploads.delete(id);
+                    return;
+                } catch (error) {
+                    if (signal.aborted) return;
+                    if (attempt >= 2 || !messagingUploadRetryable(error)) throw error;
+                    await waitFor(600 * 2 ** attempt, signal);
+                }
+            }
+        } catch (error) {
+            if (signal.aborted) return;
+            attachmentPublish(id, ({ name, size }) => ({
+                id,
+                name,
+                size,
+                status: "failed",
+                message: happyAgentUserError(error).message,
+            }));
+        } finally {
+            delete entry.controller;
+        }
+    };
+
+    const memberIds = (): ReadonlySet<string> =>
+        new Set(snapshot.members.map((member) => member.userId));
+
+    /** The people the token being typed names, from the channel's own members. */
+    const candidatesOf = (query: string | undefined): readonly ComposerMention[] => {
+        if (query === undefined) return NO_MENTIONS;
+        const needle = query.toLowerCase();
+        const next: ComposerMention[] = [];
+        for (const member of snapshot.members) {
+            if (member.userId === snapshot.viewerId) continue;
+            const person = snapshot.people.get(member.userId);
+            if (person === undefined || !person.name.toLowerCase().includes(needle)) continue;
+            next.push({
+                id: person.id,
+                label: person.name,
+                subject: {
+                    kind: "person",
+                    ...(person.imageUrl === undefined ? {} : { imageUrl: person.imageUrl }),
+                },
+                insertion: formatHappyMarkdownLink(
+                    { type: "reference", reference: { kind: "user", id: person.id } },
+                    person.name,
+                ),
+            });
+            if (next.length >= MENTION_CANDIDATES_LIMIT) break;
+        }
+        const kept = referencesPreserve(snapshot.mentionCandidates, next);
+        return kept.length === 0 ? NO_MENTIONS : kept;
+    };
+
+    /** The composer's mention state for its current text. */
+    const mentionState = (): Pick<
+        HappyMessagingChannelSnapshot,
+        "mentionQuery" | "mentionCandidates"
+    > => {
+        const query = mentionTokenOf(snapshot.editing?.text ?? snapshot.draft);
+        return {
+            ...(query === undefined ? {} : { mentionQuery: query }),
+            mentionCandidates: candidatesOf(query),
+        };
+    };
+
+    /** Publishes the composer after its text or the people it can name changed. */
+    const composerPublish = (next: Partial<HappyMessagingChannelSnapshot>): void => {
+        const { mentionQuery: _query, ...rest } = snapshot;
+        snapshot = { ...rest, ...next };
+        publish(mentionState());
+    };
+
+    const peopleRefresh = (): void => {
+        const roster = deps.team();
+        if (roster === rosterSeen) return;
+        rosterSeen = roster;
+        const people = new Map<string, HappyMessagingPerson>();
+        for (const member of roster.members)
+            people.set(member.id, {
+                id: member.id,
+                name: member.name,
+                ...(member.imageUrl === undefined ? {} : { imageUrl: member.imageUrl }),
+            });
+        const { viewerId: _viewer, ...rest } = snapshot;
+        snapshot = {
+            ...rest,
+            people: people.size === 0 ? NO_PEOPLE : people,
+            ...(roster.viewerId === undefined ? {} : { viewerId: roster.viewerId }),
+        };
+    };
+
+    const olderOf = (): HappyMessagingChannelSnapshot["older"] =>
+        olderReading ? "loading" : (ordered[0]?.seq ?? 1) > 1 ? "more" : "none";
+
+    const republish = (next: Partial<HappyMessagingChannelSnapshot> = {}): void => {
+        snapshot = { ...snapshot, ...next };
+        let messages = ordered;
+        const sending: HappyMessagingOutgoingMessage[] = [];
+        if (queue.length > 0) {
+            const changed = new Map<HappyMessagingMessageId, HappyMessagingMessage>();
+            for (const { op } of queue) {
+                if (op.kind === "create") {
+                    if (!authoritative.has(op.messageId))
+                        sending.push({
+                            id: op.messageId,
+                            text: op.text,
+                            mentions: op.mentions,
+                            attachments: op.attachments,
+                            createdAt: op.at,
+                        });
+                    continue;
+                }
+                const message = changed.get(op.messageId) ?? authoritative.get(op.messageId);
+                if (message !== undefined) changed.set(op.messageId, opApply(message, op));
+            }
+            if (changed.size > 0)
+                messages = ordered.map((message) => changed.get(message.id) ?? message);
+        }
+        // Unchanged lists keep their identity, and so does every unchanged
+        // message, so nothing downstream redraws for a change that moved nothing.
+        const same = <Item>(left: readonly Item[], right: readonly Item[]): boolean =>
+            left.length === right.length && left.every((item, index) => item === right[index]);
+        const sameOutgoing =
+            sending.length === snapshot.sending.length &&
+            sending.every(
+                (entry, index) =>
+                    entry.id === snapshot.sending[index]!.id &&
+                    entry.text === snapshot.sending[index]!.text,
+            );
+        publish({
+            messages: same(messages, snapshot.messages) ? snapshot.messages : messages,
+            sending: sameOutgoing ? snapshot.sending : sending.length === 0 ? NO_OUTGOING : sending,
+            older: olderOf(),
+        });
+    };
+
+    /** Takes messages the server gave; answers whether anything changed. */
+    const messagesAdopt = (messages: readonly HappyMessagingMessage[]): boolean => {
+        let next: Map<HappyMessagingMessageId, HappyMessagingMessage> | undefined;
+        for (const message of messages) {
+            if (message.channelId !== channelId) continue;
+            const current = (next ?? authoritative).get(message.id);
+            if (current?.version === message.version) continue;
+            next ??= new Map(authoritative);
+            next.set(message.id, message);
+        }
+        if (next === undefined) return false;
+        authoritative = next;
+        ordered = [...next.values()].sort((left, right) => left.seq - right.seq);
+        return true;
+    };
+
+    /** The last message of the unbroken run from the oldest held. */
+    const runEnd = (): HappyMessagingMessage | undefined => {
+        for (let index = 0; index + 1 < ordered.length; index += 1)
+            if (ordered[index + 1]!.seq !== ordered[index]!.seq + 1) return ordered[index];
+        return ordered.at(-1);
+    };
+
+    const readFailed = (signal: AbortSignal) => (error: unknown) => {
+        if (signal.aborted) return;
+        failed = true;
+        publish({ error: happyAgentUserError(error) });
+    };
+
+    const readSucceeded = (): void => {
+        failed = false;
+        if (snapshot.error === undefined) return;
+        const { error: _error, ...rest } = snapshot;
+        snapshot = rest;
+    };
+
+    const missing = (): void => {
+        for (const { controller } of uploads.values()) controller?.abort();
+        uploads.clear();
+        authoritative = new Map();
+        ordered = NO_MESSAGES;
+        deps.list?.channelGone(channelId);
+        republish({ status: "missing", draftAttachments: [] });
+    };
+
+    /** One page, or `undefined` when the reader can't see the channel. */
+    const pageRead = (
+        signal: AbortSignal,
+        options: {
+            readonly beforeSeq?: number;
+            readonly afterSeq?: number;
+            readonly limit: number;
+        },
+    ): Promise<MessagingPage | undefined> =>
+        happyAgentSyncRead(
+            signal,
+            async () => {
+                const query = [
+                    ...(options.beforeSeq === undefined
+                        ? []
+                        : [`beforeSeq=${String(options.beforeSeq)}`]),
+                    ...(options.afterSeq === undefined
+                        ? []
+                        : [`afterSeq=${String(options.afterSeq)}`]),
+                    `limit=${String(options.limit)}`,
+                ].join("&");
+                try {
+                    return messagingPageRead(
+                        await deps.request("GET", `${path}/messages?${query}`),
+                    );
+                } catch (error) {
+                    if (happyMessagingMissing(error)) return undefined;
+                    throw error;
+                }
+            },
+            readFailed(signal),
+        );
+
+    const readTake = (read: HappyMessagingReadState): void => {
+        snapshot = { ...snapshot, read };
+        deps.list?.readReceived(channelId, read);
+    };
+
+    /**
+     * Marks everything held read while the reader has the newest message on
+     * screen, once where "New messages" stands has been decided for this visit
+     * and unless they marked something unread since.
+     */
+    const readCatchUp = (): void => {
+        const read = snapshot.read;
+        const newest = ordered.at(-1)?.seq;
+        if (
+            disposed ||
+            following === undefined ||
+            !bottomVisible ||
+            !unreadDecided ||
+            readHeld ||
+            read === null ||
+            snapshot.membership === null ||
+            newest === undefined ||
+            newest <= readSent ||
+            (newest <= read.readSeq && !read.markedUnread)
+        )
+            return;
+        readSent = newest;
+        readTake({
+            ...read,
+            readSeq: Math.max(read.readSeq, newest),
+            markedUnread: false,
+            ...(newest >= read.lastSeq ? { unread: 0, mentions: 0 } : {}),
+        });
+        readMarkSend("read", { seq: newest });
+    };
+
+    /**
+     * Where "New messages" stands, decided once a visit, from how far the
+     * reader had read when they came in: after both this visit's read of the
+     * channel and of its messages have landed.
+     */
+    const unreadFromDecide = (): void => {
+        if (unreadDecided || !visitChannelRead || !visitPageRead) return;
+        unreadDecided = true;
+        const read = snapshot.read;
+        if (read !== null && read.readSeq < read.lastSeq)
+            snapshot = { ...snapshot, unreadFromSeq: read.readSeq + 1 };
+        readCatchUp();
+    };
+
+    /** Reads the channel, the reader's place in it, and how far they read. */
+    const channelRead = (): void => {
+        if (following === undefined) return;
+        if (channelReading) {
+            channelReadAgain = true;
+            return;
+        }
+        channelReading = true;
+        channelReadAgain = false;
+        const signal = reads.signal;
+        const settle = visitChannelSettle;
+        void happyAgentSyncRead(
+            signal,
+            async () => {
+                try {
+                    const answer = messagingRecordOf(await deps.request("GET", path));
+                    const members = messagingMembersRead(
+                        await deps.request("GET", `${path}/members`),
+                    );
+                    return { answer, members };
+                } catch (error) {
+                    if (happyMessagingMissing(error)) return undefined;
+                    throw error;
+                }
+            },
+            readFailed(signal),
+        )
+            .then((read) => {
+                if (signal.aborted || disposed) return;
+                readSucceeded();
+                const channel = messagingChannelRead(read?.answer?.channel);
+                if (read === undefined || channel === undefined || channel.archivedAt !== null)
+                    return missing();
+                const membership = messagingMembershipRead(read.answer?.membership) ?? null;
+                const readState = messagingReadStateRead(read.answer?.read) ?? null;
+                const before = snapshot.channel;
+                snapshot = {
+                    ...snapshot,
+                    channel:
+                        before !== undefined && before.version === channel.version
+                            ? before
+                            : channel,
+                    membership,
+                    members: referencesPreserve(snapshot.members, read.members),
+                };
+                if (readState) readTake(readState);
+                else snapshot = { ...snapshot, read: null };
+                if (membership && readState)
+                    deps.list?.joinedReceived({ channel, membership, read: readState });
+                visitChannelRead = true;
+                unreadFromDecide();
+                peopleRefresh();
+                composerPublish({});
+            })
+            .catch(() => undefined)
+            .finally(() => {
+                channelReading = false;
+                settle();
+                if (channelReadAgain && !signal.aborted) channelRead();
+            });
+    };
+
+    /**
+     * Brings what is held up to the newest message. With `again`, the whole
+     * run held is read once more from its oldest message, for a reconnect
+     * that may have missed changes to any of them.
+     */
+    const forwardRead = (again: boolean): void => {
+        if (following === undefined) return;
+        if (forward !== undefined) {
+            forwardAgain ||= again;
+            return;
+        }
+        const signal = reads.signal;
+        forward = (async () => {
+            let after: number | undefined;
+            if (ordered.length === 0) {
+                const page = await pageRead(signal, { limit: PAGE_LIMIT });
+                if (!visitPageRead) await visitChannelSettled;
+                if (signal.aborted) return;
+                readSucceeded();
+                if (page === undefined) return missing();
+                messagesAdopt(page.messages);
+                visitPageRead = true;
+                unreadFromDecide();
+                readCatchUp();
+                republish({ status: "ready" });
+            } else after = again ? ordered[0]!.seq - 1 : runEnd()?.seq;
+            while (after !== undefined) {
+                const page = await pageRead(signal, { afterSeq: after, limit: PAGE_LIMIT_MAX });
+                if (!visitPageRead) await visitChannelSettled;
+                if (signal.aborted) return;
+                readSucceeded();
+                if (page === undefined) return missing();
+                messagesAdopt(page.messages);
+                republish({ status: "ready" });
+                after = page.nextAfterSeq ?? undefined;
+            }
+            visitPageRead = true;
+            unreadFromDecide();
+            readCatchUp();
+            republish();
+            const end = runEnd();
+            if (end !== undefined && end !== ordered.at(-1)) forwardAgain = true;
+        })()
+            .catch(() => undefined)
+            .finally(() => {
+                forward = undefined;
+                if (signal.aborted || !forwardAgain) return;
+                forwardAgain = false;
+                forwardRead(false);
+            });
+    };
+
+    /** Reads one held message again, by its number. */
+    const messageReread = (seq: number): void => {
+        const signal = reads.signal;
+        void pageRead(signal, { afterSeq: seq - 1, limit: 1 })
+            .then((page) => {
+                if (signal.aborted || page === undefined) return;
+                if (messagesAdopt(page.messages)) republish();
+            })
+            .catch(() => undefined);
+    };
+
+    const start = (): void => {
+        if (disposed || following || listeners.size === 0) return;
+        const active = new AbortController();
+        following = active;
+        peopleRefresh();
+        visitChannelSettled = new Promise((resolve) => {
+            visitChannelSettle = resolve;
+        });
+        channelRead();
+        forwardRead(ordered.length > 0);
+        void (async () => {
+            let greeted = false;
+            for await (const input of deps.sync.follow({
+                signal: active.signal,
+                events: [...HAPPY_MESSAGING_EVENT_TYPES],
+            })) {
+                const greeting = !greeted;
+                greeted = true;
+                if (input.kind === "error") {
+                    failed = true;
+                    continue;
+                }
+                if (greeting && input.kind !== "update") continue;
+                // What was held from an earlier visit may have been edited
+                // since, so it is read again with whatever came after it.
+                if (
+                    input.kind === "bootstrap" ||
+                    input.kind === "reconcile" ||
+                    (input.kind === "update" &&
+                        (input.update.kind === "state_lost" ||
+                            (input.update.kind === "connected" && failed)))
+                ) {
+                    channelRead();
+                    forwardRead(ordered.length > 0);
+                    continue;
+                }
+                if (input.kind !== "update" || input.update.kind !== "event") continue;
+                const event = input.update.event as {
+                    readonly type: string;
+                    readonly payload?: unknown;
+                };
+                const named = eventChannelOf(event.payload);
+                if (named.channelId !== channelId) continue;
+                switch (event.type) {
+                    case "messaging.message.created":
+                        if (snapshot.status === "ready") forwardRead(false);
+                        break;
+                    case "messaging.message.updated":
+                        if (named.message && authoritative.has(named.message.id))
+                            messageReread(named.message.seq);
+                        break;
+                    default:
+                        channelRead();
+                }
+            }
+        })()
+            .catch(() => {
+                failed = true;
+            })
+            .finally(() => {
+                if (following === active) following = undefined;
+                if (!active.signal.aborted && !disposed && listeners.size > 0)
+                    retry = setTimeout(start, 1_000);
+            });
+    };
+
+    const stop = (): void => {
+        following?.abort();
+        following = undefined;
+        reads.abort();
+        reads = new AbortController();
+        forward = undefined;
+        forwardAgain = false;
+        olderReading = false;
+        channelReading = false;
+        channelReadAgain = false;
+        if (retry) clearTimeout(retry);
+        retry = undefined;
+        // The next visit decides afresh where "New messages" stands and
+        // reads to the bottom again.
+        readHeld = false;
+        readSent = 0;
+        bottomVisible = false;
+        visitChannelRead = false;
+        visitPageRead = false;
+        unreadDecided = false;
+        const { unreadFromSeq: _from, settings: _settings, ...rest } = snapshot;
+        snapshot = rest;
+        // Only the newest page is kept for the next visit, which reads it
+        // again; changes still on their way keep everything they name.
+        if (ordered.length > PAGE_LIMIT && queue.length === 0 && scrollPosition?.type !== "row") {
+            ordered = ordered.slice(-PAGE_LIMIT);
+            authoritative = new Map(ordered.map((message) => [message.id, message]));
+        }
+        republish();
+    };
+
+    /** Whether a pending change would still change the server's message. */
+    const opNeeded = (op: MessageOp): boolean => {
+        const message = authoritative.get(op.messageId);
+        if (op.kind === "create") return message === undefined;
+        if (message === undefined || message.status === "deleted") return false;
+        return op.kind === "delete" || message.text !== op.text;
+    };
+
+    const opSend = async (entry: QueuedOp): Promise<unknown> => {
+        const op = entry.op;
+        if (op.kind === "create")
+            return deps.request("POST", `${path}/messages`, {
+                id: op.messageId,
+                text: op.text,
+                mentions: op.mentions,
+                ...(op.attachments.length === 0
+                    ? {}
+                    : {
+                          attachments: op.attachments.map(({ digest, name }) => ({ digest, name })),
+                      }),
+                mutationId: entry.mutationId,
+            });
+        const messagePath = `${path}/messages/${encodeURIComponent(op.messageId)}`;
+        const ifMatch = { "if-match": authoritative.get(op.messageId)!.version };
+        if (op.kind === "edit")
+            return deps.request(
+                "PATCH",
+                messagePath,
+                { text: op.text, mentions: op.mentions, mutationId: entry.mutationId },
+                ifMatch,
+            );
+        return deps.request("DELETE", messagePath, undefined, ifMatch);
+    };
+
+    /** Why a change was refused, in words for the reader. */
+    const refusal = (op: MessageOp, error: unknown): UserError => {
+        const reason = happyMessagingRefusal(error).message;
+        switch (op.kind) {
+            case "create":
+                return new UserError(`That message couldn’t be sent: ${reason}`, undefined, error);
+            case "edit":
+                return new UserError(`That edit couldn’t be saved: ${reason}`, undefined, error);
+            case "delete":
+                return new UserError(
+                    `That message couldn’t be deleted: ${reason}`,
+                    undefined,
+                    error,
+                );
+        }
+    };
+
+    const queueRun = async (): Promise<void> => {
+        if (queueRunning) return;
+        queueRunning = true;
+        try {
+            let delay = 1_000;
+            while (!disposed && queue.length > 0) {
+                const entry = queue[0]!;
+                if (!opNeeded(entry.op)) {
+                    queue = queue.slice(1);
+                    republish();
+                    continue;
+                }
+                entry.sent = true;
+                try {
+                    const message = messagingMessageRead(
+                        messagingRecordOf(await opSend(entry))?.message,
+                    );
+                    if (disposed) return;
+                    delay = 1_000;
+                    const end = ordered.at(-1);
+                    if (message) messagesAdopt([message]);
+                    queue = queue.filter((queued) => queued !== entry);
+                    republish();
+                    // A post landed past messages not heard of yet reads them,
+                    // and leaves everything before it read.
+                    if (entry.op.kind === "create" && message) {
+                        if (end !== undefined && message.seq > end.seq + 1) forwardRead(false);
+                        readSent = Math.max(readSent, message.seq);
+                        if (snapshot.read)
+                            readTake({
+                                ...snapshot.read,
+                                readSeq: Math.max(snapshot.read.readSeq, message.seq),
+                                lastSeq: Math.max(snapshot.read.lastSeq, message.seq),
+                                unread: 0,
+                                mentions: 0,
+                                markedUnread: false,
+                            });
+                        republish();
+                    } else if (!message) forwardRead(true);
+                } catch (error) {
+                    if (disposed || life.signal.aborted) return;
+                    const status =
+                        error instanceof HappyCloudRequestRefusal ? error.status : undefined;
+                    if (status === 409 || status === 412) {
+                        // The message moved on under the change: read it again
+                        // and send the change once more if it still changes it.
+                        const held = authoritative.get(entry.op.messageId);
+                        if (held) messageReread(held.seq);
+                        entry.sent = false;
+                        entry.conflicts += 1;
+                        if (entry.conflicts <= CONFLICT_RETRIES) {
+                            await waitFor(300, life.signal);
+                            continue;
+                        }
+                    }
+                    if (status !== undefined && status >= 400 && status < 500) {
+                        queue = queue.filter((queued) => queued !== entry);
+                        // A refused post goes back into an empty composer, so
+                        // what was written is not lost with it.
+                        const draft =
+                            entry.op.kind === "create" && snapshot.draft === ""
+                                ? { draft: entry.op.text }
+                                : {};
+                        republish({ ...draft, failure: refusal(entry.op, error) });
+                        continue;
+                    }
+                    // Never arrived, or the server failed: the same change, under
+                    // the same mutation ID, once it can be heard again.
+                    entry.sent = false;
+                    await waitFor(delay, life.signal);
+                    delay = Math.min(delay * 2, 10_000);
+                }
+            }
+        } finally {
+            queueRunning = false;
+        }
+    };
+
+    /**
+     * Queues one change. An edit of a message whose last pending change has
+     * not gone yet replaces its text, and deleting a post that has not gone
+     * yet takes it back, so neither is ever sent.
+     */
+    const enqueue = (op: MessageOp): void => {
+        if (disposed) return;
+        const { failure: _failure, ...rest } = snapshot;
+        snapshot = rest;
+        let last: QueuedOp | undefined;
+        for (let index = queue.length - 1; index >= 0; index -= 1)
+            if (queue[index]!.op.messageId === op.messageId) {
+                last = queue[index];
+                break;
+            }
+        if (last !== undefined && !last.sent && op.kind === "edit" && last.op.kind !== "delete")
+            last.op = { ...last.op, text: op.text, mentions: op.mentions };
+        else if (
+            last !== undefined &&
+            !last.sent &&
+            op.kind === "delete" &&
+            last.op.kind === "create"
+        )
+            queue = queue.filter((queued) => queued !== last);
+        else queue = [...queue, { op, mutationId: idCreate(), sent: false, conflicts: 0 }];
+        republish();
+        void queueRun();
+    };
+
+    /** The text a message may hold: within its bound and not blank. */
+    const textClean = (text: string): string | undefined => {
+        const clean = text.replace(MESSAGE_TEXT_FORBIDDEN, " ").trim();
+        if (clean.length === 0) return undefined;
+        return clean.slice(0, HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT);
+    };
+
+    const editEnd = (): void => {
+        const { editing: _editing, ...rest } = snapshot;
+        snapshot = rest;
+    };
+
+    /** Sends one read mark and takes the server's answer as how far the reader read. */
+    const readMarkSend = (route: "read" | "unread", body: { readonly seq?: number }): void => {
+        void deps.request("POST", `${path}/${route}`, body).then(
+            (answer) => {
+                const read = messagingReadStateRead(messagingRecordOf(answer)?.read);
+                if (disposed || read === undefined) return;
+                readTake(read);
+                republish();
+            },
+            (error: unknown) => {
+                if (disposed) return;
+                if (route === "read") readSent = 0;
+                republish({ failure: happyMessagingRefusal(error) });
+            },
+        );
+    };
+
+    const settingsUpdate = (next: HappyMessagingSettings | undefined): void => {
+        if (next === undefined) {
+            const { settings: _closed, ...rest } = snapshot;
+            snapshot = rest;
+            publish({});
+            return;
+        }
+        publish({ settings: next });
+    };
+
+    /** Saves one settings change; its refusal is said in the settings and rejects. */
+    const settingsSave = async (send: () => Promise<unknown>): Promise<unknown> => {
+        if (disposed) throw new UserError("This channel is closed here.");
+        const settings = snapshot.settings;
+        if (settings) {
+            const { error: _cleared, ...rest } = settings;
+            settingsUpdate({ ...rest, saving: true });
+        }
+        try {
+            const answer = await send();
+            if (!disposed && snapshot.settings)
+                settingsUpdate({ view: snapshot.settings.view, saving: false });
+            return answer;
+        } catch (error) {
+            const refused = happyMessagingRefusal(error);
+            if (!disposed && snapshot.settings)
+                settingsUpdate({ view: snapshot.settings.view, saving: false, error: refused });
+            throw refused;
+        }
+    };
+
+    /** One change to the channel's own fields, named by the version it replaces. */
+    const channelPatch = async (body: Readonly<Record<string, unknown>>): Promise<void> => {
+        const channel = snapshot.channel;
+        if (channel === undefined) throw new UserError("This channel hasn't been read yet.");
+        const answer = await settingsSave(() =>
+            deps.request(
+                "PATCH",
+                path,
+                { ...body, mutationId: crypto.randomUUID() },
+                { "if-match": channel.version },
+            ),
+        );
+        const next = messagingChannelRead(messagingRecordOf(answer)?.channel);
+        if (disposed || next === undefined) return;
+        if (next.archivedAt !== null) return missing();
+        deps.list?.channelReceived(next);
+        publish({ channel: next });
+    };
+
+    const store: HappyMessagingChannelStore = {
+        get: () => snapshot,
+        scrollPosition: () => scrollPosition,
+        scrollPositionUpdate(position) {
+            scrollPosition = position;
+        },
+        subscribe(listener) {
+            if (disposed) return () => undefined;
+            listeners.add(listener);
+            // Subscribing during React's commit never publishes synchronously.
+            queueMicrotask(start);
+            let released = false;
+            return () => {
+                if (released) return;
+                released = true;
+                listeners.delete(listener);
+                if (listeners.size === 0) stop();
+            };
+        },
+        draftUpdate(text) {
+            if (disposed || text === snapshot.draft) return;
+            composerPublish({ draft: text });
+        },
+        attachmentAdd(files) {
+            if (
+                disposed ||
+                snapshot.status === "missing" ||
+                snapshot.membership === null ||
+                snapshot.editing
+            )
+                return;
+            const available = HAPPY_MESSAGING_ATTACHMENTS_LIMIT - snapshot.draftAttachments.length;
+            const added = files.slice(0, available).map((file): HappyMessagingDraftAttachment => {
+                const id = idCreate();
+                uploads.set(id, { job: { input: file, started: false } });
+                return { id, name: file.name, size: file.size, status: "preparing" };
+            });
+            publish({
+                draftAttachments: [...snapshot.draftAttachments, ...added],
+                ...(files.length > available
+                    ? { failure: new UserError("A message can have up to 10 attachments.") }
+                    : {}),
+            });
+            for (const { id } of added) void attachmentUpload(id);
+        },
+        attachmentRemove(id) {
+            const next = snapshot.draftAttachments.filter((item) => item.id !== id);
+            if (next.length === snapshot.draftAttachments.length) return;
+            uploads.get(id)?.controller?.abort();
+            uploads.delete(id);
+            publish({ draftAttachments: next });
+        },
+        attachmentRetry(id) {
+            if (
+                snapshot.draftAttachments.some((item) => item.id === id && item.status === "failed")
+            )
+                void attachmentUpload(id);
+        },
+        async attachmentDownload(file) {
+            try {
+                if (!deps.fileSave) throw new UserError("File downloads are not available here.");
+                const bytes = await deps.request(
+                    "GET",
+                    attachmentPath(file.digest),
+                    undefined,
+                    { accept: "application/octet-stream" },
+                    life.signal,
+                );
+                if (!(bytes instanceof Blob))
+                    throw new UserError("The server didn’t return the file.");
+                deps.fileSave(bytes, file.name);
+            } catch (error) {
+                const refusal = happyAgentUserError(error);
+                if (!disposed) publish({ failure: refusal });
+                throw refusal;
+            }
+        },
+        mentionSelect(userId) {
+            if (disposed || !memberIds().has(userId)) return;
+            (snapshot.editing ? editMentions : draftMentions).add(userId);
+        },
+        draftSubmit() {
+            if (disposed || snapshot.status === "missing" || snapshot.membership === null) return;
+            const attachments: HappyMessagingFile[] = [];
+            for (const attachment of snapshot.draftAttachments) {
+                if (attachment.status !== "ready") return;
+                attachments.push(attachment.file);
+            }
+            const text = textClean(snapshot.draft) ?? "";
+            if (!text && attachments.length === 0) {
+                if (snapshot.draft !== "") composerPublish({ draft: "" });
+                draftMentions.clear();
+                return;
+            }
+            const mentions = mentionsOf(text, draftMentions, memberIds());
+            draftMentions.clear();
+            const { mentionQuery: _query, ...rest } = snapshot;
+            snapshot = { ...rest, draft: "", draftAttachments: [], mentionCandidates: NO_MENTIONS };
+            enqueue({
+                kind: "create",
+                messageId: idCreate() as HappyMessagingMessageId,
+                text,
+                mentions,
+                attachments,
+                at: now(),
+            });
+        },
+        olderLoad() {
+            const oldest = ordered[0];
+            if (
+                disposed ||
+                following === undefined ||
+                olderReading ||
+                snapshot.status !== "ready" ||
+                oldest === undefined ||
+                oldest.seq <= 1
+            )
+                return;
+            olderReading = true;
+            republish();
+            const signal = reads.signal;
+            void pageRead(signal, { beforeSeq: oldest.seq, limit: PAGE_LIMIT })
+                .then((page) => {
+                    if (signal.aborted) return;
+                    readSucceeded();
+                    olderReading = false;
+                    if (page === undefined) return missing();
+                    messagesAdopt(page.messages);
+                    republish();
+                })
+                .catch(() => undefined);
+        },
+        bottomVisibleUpdate(visible) {
+            if (disposed || bottomVisible === visible) return;
+            bottomVisible = visible;
+            readCatchUp();
+            republish();
+        },
+        messageEditStart(messageId) {
+            if (disposed || snapshot.editing?.messageId === messageId) return;
+            const message = snapshot.messages.find((entry) => entry.id === messageId);
+            if (
+                message === undefined ||
+                message.status === "deleted" ||
+                message.authorUserId !== snapshot.viewerId
+            )
+                return;
+            editMentions.clear();
+            for (const userId of message.mentions) editMentions.add(userId);
+            composerPublish({ editing: { messageId, text: message.text } });
+        },
+        messageEditTextUpdate(text) {
+            const editing = snapshot.editing;
+            if (disposed || editing === undefined || editing.text === text) return;
+            composerPublish({ editing: { messageId: editing.messageId, text } });
+        },
+        messageEditCommit() {
+            const editing = snapshot.editing;
+            if (disposed || editing === undefined) return;
+            const message = snapshot.messages.find((entry) => entry.id === editing.messageId);
+            const text = textClean(editing.text);
+            // A message is never edited down to nothing; that is a deletion.
+            if (text === undefined) return;
+            editEnd();
+            composerPublish({});
+            if (message === undefined || message.status === "deleted" || text === message.text)
+                return;
+            enqueue({
+                kind: "edit",
+                messageId: editing.messageId,
+                text,
+                mentions: mentionsOf(text, editMentions, memberIds()),
+                at: now(),
+            });
+        },
+        messageEditCancel() {
+            if (disposed || snapshot.editing === undefined) return;
+            editEnd();
+            composerPublish({});
+        },
+        messageDelete(messageId) {
+            if (disposed) return;
+            const held =
+                snapshot.messages.some(
+                    (entry) => entry.id === messageId && entry.status === "active",
+                ) || snapshot.sending.some((entry) => entry.id === messageId);
+            if (!held) return;
+            if (snapshot.editing?.messageId === messageId) editEnd();
+            enqueue({ kind: "delete", messageId, at: now() });
+        },
+        messageUnreadMark(messageId) {
+            const message = authoritative.get(messageId);
+            const read = snapshot.read;
+            if (disposed || message === undefined || read === null) return;
+            // Reaching the bottom reads nothing more until the reader comes back.
+            readHeld = true;
+            const viewerId = snapshot.viewerId;
+            const unread = ordered.filter(
+                (entry) =>
+                    entry.seq >= message.seq &&
+                    entry.status === "active" &&
+                    entry.authorUserId !== viewerId,
+            );
+            readTake({
+                ...read,
+                readSeq: message.seq - 1,
+                unread: unread.length,
+                mentions: unread.filter(
+                    (entry) => viewerId !== undefined && entry.mentions.includes(viewerId),
+                ).length,
+                markedUnread: false,
+            });
+            republish({ unreadFromSeq: message.seq });
+            readMarkSend("unread", { seq: message.seq });
+        },
+        async channelJoin() {
+            if (disposed || snapshot.membership !== null) return;
+            let joined;
+            try {
+                joined = messagingJoinedRead(await deps.request("POST", `${path}/join`));
+            } catch (error) {
+                const refused = happyMessagingRefusal(error);
+                if (!disposed) publish({ failure: refused });
+                throw refused;
+            }
+            if (disposed || joined === undefined) return;
+            deps.list?.joinedReceived(joined);
+            readTake(joined.read);
+            publish({ channel: joined.channel, membership: joined.membership });
+            channelRead();
+        },
+        settingsOpen(view) {
+            // A channel asked for from its row's menu may not have been read
+            // yet: the settings wait for it, and show once it is here.
+            if (disposed || snapshot.channel?.kind === "dm") return;
+            settingsUpdate({ view, saving: false });
+        },
+        settingsClose() {
+            if (disposed || snapshot.settings === undefined) return;
+            settingsUpdate(undefined);
+        },
+        async nameSave(name) {
+            const finished = happyMessagingChannelNameFinish(name);
+            if (finished === "") throw new UserError("Give the channel a name.");
+            if (finished === snapshot.channel?.name) return;
+            await channelPatch({ name: finished });
+        },
+        async topicSave(topic) {
+            const trimmed = topic.trim();
+            if (trimmed === snapshot.channel?.topic) return;
+            await channelPatch({ topic: trimmed });
+        },
+        async visibilitySave(visibility) {
+            if (visibility === snapshot.channel?.visibility) return;
+            await channelPatch({ visibility });
+        },
+        async archive() {
+            await channelPatch({ archived: true });
+        },
+        async membersAdd(userIds) {
+            if (userIds.length === 0) return;
+            const answer = await settingsSave(() =>
+                deps.request("POST", `${path}/members`, {
+                    userIds,
+                    mutationId: crypto.randomUUID(),
+                }),
+            );
+            if (disposed) return;
+            publish({
+                members: referencesPreserve(snapshot.members, messagingMembersRead(answer)),
+            });
+            if (snapshot.settings?.view === "add")
+                settingsUpdate({ view: "members", saving: false });
+            channelRead();
+        },
+        async memberRemove(userId) {
+            await settingsSave(() =>
+                deps.request("DELETE", `${path}/members/${encodeURIComponent(userId)}`),
+            );
+            if (disposed) return;
+            publish({ members: snapshot.members.filter((member) => member.userId !== userId) });
+            channelRead();
+        },
+        failureDismiss() {
+            if (disposed || snapshot.failure === undefined) return;
+            const { failure: _failure, ...rest } = snapshot;
+            snapshot = rest;
+            publish({});
+        },
+        [Symbol.dispose]() {
+            if (disposed) return;
+            disposed = true;
+            stop();
+            life.abort();
+            for (const { controller } of uploads.values()) controller?.abort();
+            uploads.clear();
+            listeners.clear();
+            queue = [];
+        },
+    };
+    return store;
+}

@@ -1,4 +1,22 @@
 import {
+    happyMessagingChannelTitle,
+    happyMessagingStoreNoop,
+    type HappyMessagingChannelId,
+    type HappyMessagingChannelStore,
+    type HappyMessagingSettingsView,
+    type HappyMessagingSnapshot,
+    type HappyMessagingStore,
+} from "happy-desktop-state";
+import {
+    HappyMessagingDialogs,
+    HappyMessagingPane,
+    HappyMessagingView,
+    messagingMenuItems,
+    messagingMenuSelect,
+    messagingRowId,
+    messagingSections,
+} from "./views/HappyMessagingView";
+import {
     createContext,
     use,
     useCallback,
@@ -17,11 +35,13 @@ import {
     type MessageSettingsLinks,
     type MessageHandbookPages,
     type MessageReferences,
+    type HappyAgentVersionsComponent,
 } from "happy-desktop-ui";
 import {
     conversationFileChanges,
     conversationFileDiff,
     gptLiveStoreNoop,
+    happyAgentAgentTitleOfWorkspace,
     happyAgentBotSubtasks,
     happyAgentSubtaskTree,
     happyExternalLinkFormat,
@@ -82,6 +102,7 @@ import type {
     HappyAgentCheckoutsSnapshot,
     HappyAgentCheckoutsStore,
     HappyAgentArtifactTitlesSnapshot,
+    HappyAgentAgentTitlesSnapshot,
     HappyAgentArtifactTitlesStore,
     HappyAgentArtifactViewerStore,
     ConversationEntry,
@@ -144,6 +165,8 @@ import type {
     HappyAgentClusterSecretsStore,
     HappyAgentAvailabilitySnapshot,
     HappyAgentProviderUsageStore,
+    HappyAgentModelUsesStore,
+    HappyAgentModelUsesDocument,
     HappyAgentCloudUsageStore,
     HappyAgentProvidersStore,
     HappyAgentSessionLocation,
@@ -252,7 +275,6 @@ import {
     type HappyAgentSurfaces,
     type HappyAgentViewers,
     type HappyAgentTodoListStore,
-    type HappyAgentSurfaceMessagesStore,
     type HappyAgentSurfaceDocumentStore,
     type HappyAgentCalendarStore,
     type HappyAgentVaultStore,
@@ -341,7 +363,6 @@ import {
     type HappyAgentSurfaceChatToggle,
     type HappyAgentSurfaceWidthToggle,
     HappyAgentTodoSurfacePage,
-    HappyAgentMessagesSurfacePage,
     HappyAgentDocumentSurfacePage,
     HappyAgentCalendarSurfacePage,
     HappyAgentVaultSurfacePage,
@@ -621,6 +642,17 @@ function agentUpdateOffer(daemon: AppHappyAgentDaemonSnapshot):
     return undefined;
 }
 
+/**
+ * The parts of this app every server it opens shares, each with its own
+ * version and update state, for Settings › Versions.
+ */
+export interface AppHappyAgentAppVersions {
+    readonly renderer?: HappyAgentVersionsComponent;
+    readonly native?: HappyAgentVersionsComponent;
+    readonly onRendererReload?: () => void;
+    readonly onNativeRestart?: () => void;
+}
+
 export interface AppHappyAgentUpdate {
     readonly action: "refresh" | "restart";
     readonly detail?: string;
@@ -716,8 +748,7 @@ export interface AppHappyAgentEntry {
     >;
     /**
      * The reader's pin groups, drawn above Recent. Absent from a server that
-     * has no pins, where Recent keeps the reader's own order and no row offers
-     * to pin.
+     * has no pins, where no row offers to pin.
      */
     readonly taskPins?: HappyAgentTaskPins;
     /** Why the last pin change did not go through, said in the sidebar's notice. */
@@ -816,6 +847,8 @@ export interface AppHappyAgentSession {
      * mean nothing.
      */
     readonly providerUsage?: HappyAgentProviderUsageStore;
+    /** Which model configurations this client sends with, for the model picker's quick picks. */
+    readonly modelUses?: HappyAgentModelUsesStore;
     /** The identity this Happy Agent authors work as, as its profile settings edit it. */
     readonly profile?: () => HappyAgentProfileStore | undefined;
     /**
@@ -833,6 +866,15 @@ export interface AppHappyAgentSession {
         | undefined;
     /** Settings › Members, on a Happy Cloud server; absent or undefined elsewhere. */
     readonly members?: () => import("happy-desktop-state").HappyAgentMembersStore | undefined;
+    readonly messaging?: () => HappyMessagingStore | undefined;
+    readonly messagingChannel?: (
+        channelId: HappyMessagingChannelId,
+    ) => HappyMessagingChannelStore | undefined;
+    readonly messagingMedia?: (
+        channelId: HappyMessagingChannelId,
+        digest: import("happy-desktop-state").HappyMessagingFileDigest,
+        variant?: "preview" | "poster",
+    ) => string | undefined;
     /** One member's profile, on Happy Cloud; absent or undefined elsewhere. */
     readonly userProfile?: (
         userId: string,
@@ -939,6 +981,12 @@ export interface AppHappyAgentSession {
     readonly secrets?: () => HappyAgentSecretsStore;
     /** Happy Cloud's typed secret catalog; undefined on a Happy Agent daemon. */
     readonly clusterSecrets?: () => HappyAgentClusterSecretsStore | undefined;
+    /**
+     * Happy Cloud's access policies, as Settings › Policies reads and writes
+     * them and as every page that marks what a policy decided reads them;
+     * undefined on a Happy Agent daemon.
+     */
+    readonly policies?: () => import("happy-desktop-state").HappyAgentPoliciesStore | undefined;
     /**
      * What this Happy Agent's agents and people have published. A Happy Agent
      * that keeps none reports so through its catalog, and every surface that
@@ -1267,6 +1315,8 @@ export interface AppHappyAgentViewProps {
     onFeedOpen?(): void;
     /** The shared Surface the URL opens, on the addressed Happy Agent. */
     surfaceId?: string;
+    messagingChannelId?: string;
+    onMessagingChannelOpen?(happyAgentId: string, channelId: HappyMessagingChannelId): void;
     /** Addresses one Surface on one Happy Agent. */
     onSurfaceOpen?(happyAgentId: string, surfaceId: string): void;
     /** The open Surface's shared chat, when the URL opens it beside the Surface. */
@@ -1413,6 +1463,9 @@ export function botCreatingSidebarItem(
     };
 }
 
+/** The trailing lane a draft task's "Draft" mark stands in. */
+const TASK_DRAFT_MARK_WIDTH = 32;
+
 /**
  * A joined task as its row: a bot's row in every respect but the face, which
  * in a team is the owner's rather than the task's own — a task has none. The
@@ -1427,7 +1480,8 @@ export function botCreatingSidebarItem(
  * The trailing control leaves the task. Leaving is the reader's own act on
  * their own list and loses nothing — the task carries on for everyone else and
  * can be joined again — so it is the row's default; archiving, which ends the
- * task for everybody, waits in the row's menu for the people allowed to.
+ * task for everybody, waits in the row's menu for the people allowed to. A
+ * draft is the reader's alone, so it says "Draft" and its control discards it.
  */
 function taskSidebarItem(
     task: HappyAgentTask,
@@ -1443,9 +1497,12 @@ function taskSidebarItem(
         ...taskFace(task),
         ...(repositories.length > 0 ? { repositories } : {}),
         ...(changeStats ? { changeStats } : {}),
+        // A draft says so in a lane of its own width, so the row keeps its
+        // geometry when the first message publishes it and the mark goes.
+        ...(task.draft === true ? { meta: "Draft", trailingWidth: TASK_DRAFT_MARK_WIDTH } : {}),
         action: {
             icon: "close" as const,
-            label: `Leave ${task.name}`,
+            label: task.draft === true ? "Discard draft" : `Leave ${task.name}`,
             reveal: "hover" as const,
         },
         ...sidebarActivity(task.conversation.activity),
@@ -1829,6 +1886,24 @@ export function rowMenuItems(
     // Archiving ends it for every member, so it is offered only to the people
     // the host says may do that — its owner and the team's owner.
     const task = tasks.find((entry) => entry.workspaceId === item.id);
+    // A draft is the reader's alone: there is nobody to leave it to, so it is
+    // discarded rather than left, which archives it.
+    if (task?.draft === true)
+        return [
+            ...(taskRenamable
+                ? ([
+                      { kind: "item", id: ROW_MENU_RENAME, label: "Rename task", icon: "edit" },
+                      { kind: "separator" },
+                  ] as const)
+                : []),
+            {
+                kind: "item",
+                id: ROW_MENU_ARCHIVE,
+                label: "Discard draft",
+                icon: "archive",
+                danger: true,
+            },
+        ];
     if (task)
         return [
             ...(taskRenamable
@@ -2432,6 +2507,7 @@ function openGroupFind(
     archivedTasks: readonly HappyAgentTask[],
     groupId: string | undefined,
     conversationId?: string,
+    agentsRead?: HappyAgentAgentTitlesSnapshot,
 ): OpenGroup | undefined {
     if (groupId === undefined) return undefined;
     const tasks = happyAgentBotSubtasks([...bots, ...rootTasks]).filter(
@@ -2533,6 +2609,27 @@ function openGroupFind(
             conversations: [archived.conversation],
             changes: [],
             path: archived.displayPath,
+        };
+    // An agent no listing holds, such as an archived subtask a message linked
+    // to, read by id: its one conversation opens to read.
+    const read = agentsRead && happyAgentAgentTitleOfWorkspace(agentsRead, groupId);
+    if (read && (conversationId === undefined || conversationId === read.id))
+        return {
+            id: groupId as HappyAgentGroupId,
+            singleConversationId: read.id,
+            name: read.title || "Untitled agent",
+            home: false,
+            conversations: [
+                {
+                    id: read.id,
+                    title: read.title,
+                    activity: "idle",
+                    updatedAt: read.updatedAt,
+                    participants: [],
+                },
+            ],
+            changes: [],
+            path: "",
         };
     return undefined;
 }
@@ -3099,9 +3196,8 @@ function happyAgentPinsSection(
 
 /**
  * The reader's joined tasks, under the Recent heading below the bots and any
- * pin groups. On a server with pins, Recent leaves out the pinned tasks and is
- * ordered by when each last mattered, which the server decides, so its rows
- * are not arranged by hand; elsewhere it keeps the reader's own order. Each is
+ * pin groups, in the reader's own order, less the pinned ones. The host puts a
+ * task they make, join or write in at the top. Each is
  * a bot's row with its owner's face, and its delegated subtasks nest under it
  * exactly as a bot's do. The heading stays even when the list is empty,
  * offering the first thread from there.
@@ -3124,12 +3220,7 @@ function happyAgentTasksSection(
         items: happyAgentSidebarTree(happyAgent)
             .tasks.filter((task) => pinned?.has(task.id) !== true)
             .flatMap((task) =>
-                taskSidebarItems(happyAgent, task, titleShimmerEnabled, subtaskUnreadShown).map(
-                    (item) =>
-                        pinned !== undefined && (item.depth ?? 0) === 0
-                            ? { ...item, reorderable: false }
-                            : item,
-                ),
+                taskSidebarItems(happyAgent, task, titleShimmerEnabled, subtaskUnreadShown),
             )
             .map((item) => ({
                 ...item,
@@ -3186,18 +3277,13 @@ const SURFACE_CREATE_OFFERS: readonly {
     readonly icon: IconName;
     readonly label: string;
 }[] = HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED
-    ? [
-          { kind: "chat", icon: "users", label: "New chat" },
-          { kind: "vault", icon: "vault", label: "New vault" },
-      ]
+    ? [{ kind: "vault", icon: "vault", label: "New vault" }]
     : [];
 
 /** The + menu: a chat or a vault only from a Happy Agent that serves them. */
 function surfaceCreateMenu(support: HappyAgentSurfaceSupportSnapshot): MenuItem[] {
     return SURFACE_CREATE_OFFERS.filter(
-        (offer) =>
-            (offer.kind !== "chat" || support.chats === "supported") &&
-            (offer.kind !== "vault" || support.vaults === "supported"),
+        (offer) => offer.kind !== "vault" || support.vaults === "supported",
     ).map((offer) => ({ kind: "item", id: offer.kind, icon: offer.icon, label: offer.label }));
 }
 
@@ -4086,6 +4172,29 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         surfaceCatalogStore.get,
         surfaceCatalogStore.get,
     );
+    const messagingStore = active?.session?.messaging?.() ?? happyMessagingStoreNoop;
+    const messaging = useSyncExternalStore(
+        messagingStore.subscribe,
+        messagingStore.get,
+        messagingStore.get,
+    );
+    const messagingEntries = [...messaging.channels, ...messaging.dms];
+    const messagingEntryOf = (rowId: string) =>
+        messagingEntries.find(({ channel }) => messagingRowId(channel.id) === rowId);
+    /* A channel's settings open over the channel itself, so asking for them
+       from another row's menu shows that channel first. Its store keeps the
+       request until the channel has been read. */
+    const messagingSettingsOpen = (
+        id: HappyMessagingChannelId,
+        view: HappyMessagingSettingsView,
+    ) => {
+        active?.session?.messagingChannel?.(id)?.settingsOpen(view);
+        if (active && props.messagingChannelId !== id)
+            props.onMessagingChannelOpen?.(active.id, id);
+    };
+    const messagingChannelOpen = (id: HappyMessagingChannelId) => {
+        if (active) props.onMessagingChannelOpen?.(active.id, id);
+    };
     // A Surface a message names opens as its sidebar row does.
     const referenceSurfaces: MessageReferenceSurfaces | undefined = active
         ? {
@@ -4284,7 +4393,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // A bug is reported in a task of its own, with a draft of its own: the
     // template becomes its unsent first message, naming what was on screen by
     // its `happy://` link so the agent can read it, and the caret waits at the
-    // end of it. The ordinary new-task draft is not touched.
+    // end of it. The ordinary new-task draft is not touched. On a server that
+    // makes draft tasks, the report is a draft task, opened at once.
     const bugReportWorkspace = active?.session?.workspace;
     const bugReportTaskTarget =
         active &&
@@ -4311,6 +4421,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ...(bugReportStartedFrom === undefined ? {} : { startedFrom: bugReportStartedFrom }),
             ...(invalidMessage === undefined ? {} : { invalidMessage }),
         });
+        if (bugReportWorkspace.get().taskDraftsSupported === true) {
+            bugReportWorkspace.taskDraftOpen(draft);
+            composerTypingFocusAtEnd(draft);
+            return;
+        }
         bugReportWorkspace.bugReportCreateOpen();
         // A bug report already being written is come back to as it was;
         // only a fresh one is given the template.
@@ -4419,9 +4534,28 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         />
     );
     const surfaceCreateSelect = (id: string): void => {
+        if (id === "messaging-channel") return messagingStore.channelCreateOpen();
+        if (id === "messaging-dm") return messagingStore.dmCreateOpen();
+        if (id === "messaging-browse") return messagingStore.browseOpen();
         const offer = SURFACE_CREATE_OFFERS.find((entry) => entry.kind === id);
         if (offer !== undefined) surfaceCatalogStore.createOpen(offer.kind);
     };
+    const createMenu: MenuItem[] =
+        surfaceCatalog.availability === "available" ? [...surfaceCreateMenu(surfaceSupport)] : [];
+    if (messaging.status === "ready") {
+        if (createMenu.length > 0) createMenu.push({ kind: "separator" });
+        if (messaging.channelCreate)
+            createMenu.push({
+                kind: "item",
+                id: "messaging-channel",
+                icon: "hash",
+                label: "New channel",
+            });
+        createMenu.push(
+            { kind: "item", id: "messaging-dm", icon: "users", label: "New direct message" },
+            { kind: "item", id: "messaging-browse", icon: "search", label: "Browse channels" },
+        );
+    }
     // A tab's "Reveal in sidebar": its chat is selected, so its row is the one
     // marked active, the sidebar opens if it was put away, whatever is folded
     // over the row opens, and the row is scrolled to even when it was already
@@ -4482,13 +4616,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 : {})}
             // A Surface is made from the sidebar's own heading, beside the
             // control that hides it, where there is one to make.
-            {...(surfaceCatalog.availability === "available" && SURFACE_CREATE_OFFERS.length > 0
+            {...(createMenu.length > 0
                 ? {
                       headerAction: {
                           disabled: active?.status !== "connected",
                           icon: "plus" as const,
                           label: "New…",
-                          menu: surfaceCreateMenu(surfaceSupport),
+                          menu: createMenu,
                       },
                       onHeaderMenuSelect: surfaceCreateSelect,
                   }
@@ -4500,25 +4634,27 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 addressedProject?.id,
             )}
             activeItemId={
-                experimental.inbox && props.inboxOpen
-                    ? INBOX_ITEM
-                    : props.artifactsOpen
-                      ? ARTIFACTS_ITEM
-                      : props.pipelinesOpen && pipelinesAvailable
-                        ? PIPELINES_ITEM
-                        : props.feedOpen
-                          ? FEED_ITEM
-                          : props.surfaceId === undefined && props.groupId
-                            ? happyAgentItemId(
-                                  props.happyAgentId,
-                                  activeRowId(
-                                      active?.bots ?? [],
-                                      active?.tasks ?? [],
-                                      props.groupId,
-                                      props.chatId,
-                                  ),
-                              )
-                            : ""
+                props.messagingChannelId !== undefined
+                    ? messagingRowId(props.messagingChannelId)
+                    : experimental.inbox && props.inboxOpen
+                      ? INBOX_ITEM
+                      : props.artifactsOpen
+                        ? ARTIFACTS_ITEM
+                        : props.pipelinesOpen && pipelinesAvailable
+                          ? PIPELINES_ITEM
+                          : props.feedOpen
+                            ? FEED_ITEM
+                            : props.surfaceId === undefined && props.groupId
+                              ? happyAgentItemId(
+                                    props.happyAgentId,
+                                    activeRowId(
+                                        active?.bots ?? [],
+                                        active?.tasks ?? [],
+                                        props.groupId,
+                                        props.chatId,
+                                    ),
+                                )
+                              : ""
             }
             // The integrated band holds the toggle and search in this lane, so
             // the product mark stands down.
@@ -4548,6 +4684,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 ) : undefined
             }
             itemMenuItems={(item) => {
+                const entry = messagingEntryOf(item.id);
+                if (entry) return messagingMenuItems(entry);
                 const row = happyAgentItemParse(item.id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return [];
@@ -4594,6 +4732,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             // names: a bot is named on a surface of its own, a project is chosen
             // from this machine's folders.
             onSectionAction={(sectionId, source) => {
+                if (sectionId === "messaging-channels") {
+                    if (source === "secondary") messagingStore.browseOpen();
+                    else messagingStore.channelCreateOpen();
+                    return;
+                }
+                if (sectionId === "messaging-dms") return messagingStore.dmCreateOpen();
                 const section = happyAgentSectionParse(sectionId);
                 if (!section) return;
                 // Folding the list is this window's own record, whatever the
@@ -4656,6 +4800,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 },
             }}
             onItemMenuSelect={(item, actionId) => {
+                const entry = messagingEntryOf(item.id);
+                if (entry)
+                    return messagingMenuSelect(
+                        messagingStore,
+                        entry.channel.id,
+                        actionId,
+                        messagingSettingsOpen,
+                    );
                 const row = happyAgentItemParse(item.id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
@@ -4806,6 +4958,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             // Once every remembered tab is gone, its first session is what the
             // group still has to show.
             onItemSelect={(id) => {
+                const entry = messagingEntryOf(id);
+                if (entry) return messagingChannelOpen(entry.channel.id);
                 if (id === INBOX_ITEM) {
                     props.onInboxOpen?.();
                     return;
@@ -4868,10 +5022,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 if (happyAgent.status !== "connected") return;
                 const workspace = happyAgent.session?.workspace;
                 // The control on a task leaves it — the reader's own list
-                // loses the row, and the task carries on for everyone else.
+                // loses the row, and the task carries on for everyone else. A
+                // draft has nobody else, so its control discards it instead.
                 const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
                 if (task && workspace) {
-                    void workspace.taskLeave(task.id).catch(() => undefined);
+                    void (
+                        task.draft === true
+                            ? workspace.taskArchive(task.id)
+                            : workspace.taskLeave(task.id)
+                    ).catch(() => undefined);
                     return;
                 }
                 const owner = rowOwnerFind(happyAgent.projects, row.id);
@@ -5039,6 +5198,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     feedUnread,
                     pipelinesAvailable,
                 ),
+                ...messagingSections(messaging),
                 ...sectionsVoiceFocused(
                     happyAgentSections(
                         directory,
@@ -5087,6 +5247,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 : undefined,
         workspace: active?.session?.workspace,
         surfaceCatalog: surfaceCatalogStore,
+        messaging,
+        onMessagingChannelOpen: messagingChannelOpen,
         ...(active?.session?.artifacts ? { artifacts: active.session.artifacts.search() } : {}),
         ...(active?.session?.search ? { search: active.session.search } : {}),
         workspaceCreateProjectId: workspaceCreateTarget?.projectId,
@@ -5146,6 +5308,48 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // surface that answers on one route and not another is not a window-level
     // surface at all.
     const routeContent = (): ReactNode => {
+        if (props.messagingChannelId !== undefined) {
+            const id = props.messagingChannelId as HappyMessagingChannelId;
+            const store = active?.session?.messagingChannel?.(id);
+            const entry = messagingEntryOf(messagingRowId(id));
+            const title = entry
+                ? happyMessagingChannelTitle(entry.channel, messaging.people, messaging.viewerId)
+                : "Messaging";
+            return (
+                <HappyMessagingPane
+                    entry={entry}
+                    label={title}
+                    onMenuSelect={(action) =>
+                        messagingMenuSelect(messagingStore, id, action, messagingSettingsOpen)
+                    }
+                    snapshot={messaging}
+                    store={store}
+                >
+                    {store ? (
+                        <HappyMessagingView
+                            key={id}
+                            store={store}
+                            owner={messaging.owner}
+                            {...(active?.session?.messagingMedia
+                                ? {
+                                      mediaSource: (digest, variant) =>
+                                          active.session?.messagingMedia?.(id, digest, variant),
+                                  }
+                                : {})}
+                            {...(active?.status === "connected"
+                                ? {}
+                                : { unavailable: "This server is offline." })}
+                        />
+                    ) : (
+                        <EmptyState
+                            title="Messaging unavailable"
+                            description="This server does not offer messaging."
+                            icon="chat"
+                        />
+                    )}
+                </HappyMessagingPane>
+            );
+        }
         // The workbench belongs to no machine and needs no connection: it renders the
         // component pages themselves, so it is independent of every Happy Agent.
         if (props.blueprintOpen)
@@ -5169,6 +5373,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             ? { rufloSettings: active.session.rufloSettings() }
                             : {})}
                         providerUsage={active.session.providerUsage}
+                        modelUses={active.session.modelUses}
                         cloudUsage={active.session.cloudUsage?.()}
                         workspace={active.session.workspace}
                         {...(activeAvailability?.refusal === undefined
@@ -5190,6 +5395,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             : {})}
                         happyAgentOnline={activeHappyAgentOnline}
                         providerUsage={active.session.providerUsage}
+                        modelUses={active.session.modelUses}
                         cloudUsage={active.session.cloudUsage?.()}
                         workspace={active.session.workspace}
                         {...(activeAvailability?.refusal === undefined
@@ -5391,6 +5597,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             {...(session.rufloSettings
                                 ? { rufloSettings: session.rufloSettings() }
                                 : {})}
+                            {...(session.modelUses ? { modelUses: session.modelUses } : {})}
                             cloudUsage={session.cloudUsage?.()}
                             surfaceName={surfaceName}
                             {...(activeAvailability?.refusal === undefined
@@ -5517,6 +5724,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     projects={active.projects}
                     happyAgentOnline={activeHappyAgentOnline}
                     providerUsage={active.session.providerUsage}
+                    modelUses={active.session.modelUses}
                     cloudUsage={active.session.cloudUsage?.()}
                     {...(active.session.rufloSettings
                         ? { rufloSettings: active.session.rufloSettings() }
@@ -5695,6 +5903,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                         props.groupId,
                                         props.chatId,
                                         props.surfaceId,
+                                        props.messagingChannelId,
                                         props.artifactId,
                                         props.pipelineId,
                                         props.pipelineRunId,
@@ -5780,6 +5989,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             ) : null}
                             {/* Making a Surface is the sidebar's, so it belongs to the window
                 like the dialogs above, on whatever route is showing. */}
+                            {active && messaging.dialog ? (
+                                <HappyMessagingDialogs
+                                    store={messagingStore}
+                                    snapshot={messaging}
+                                    onOpen={messagingChannelOpen}
+                                />
+                            ) : null}
                             {active && surfaceCatalog.create.phase === "open" ? (
                                 <HappyAgentSurfaceCreateDialog
                                     kind={surfaceCatalog.create.kind}
@@ -5847,6 +6063,8 @@ interface HappyAgentPaletteSubject {
     workspace?: HappyAgentWorkspaceStore;
     /** The machine's Surfaces, which a typed query searches by name and by open todo. */
     surfaceCatalog?: HappyAgentSurfaceCatalogStore;
+    messaging?: HappyMessagingSnapshot;
+    onMessagingChannelOpen?(channelId: HappyMessagingChannelId): void;
     /**
      * The palette's own reading of the machine's artifacts. It reads only while
      * the palette is open, so a closed palette costs the connection nothing.
@@ -6102,6 +6320,7 @@ function HappyAgentCommandPalette(
     const search = useSyncExternalStore(searchStore.subscribe, searchStore.get, searchStore.get);
     const results = commandPaletteResults({
         ...paletteContext(props, props.facts),
+        ...(props.messaging ? { messaging: props.messaging } : {}),
         // An answer to another query is no answer to this one.
         ...(search.status === "ready" && search.query === palette.query.trim()
             ? { remote: search.hits }
@@ -6482,6 +6701,9 @@ function paletteCommandRun(
             return;
         case "sidebarHiddenUpdate":
             props.sidebarVisibility.sidebarHiddenUpdate(command.hidden);
+            return;
+        case "messagingChannelOpen":
+            props.onMessagingChannelOpen?.(command.channelId);
             return;
         case "surfaceOpen":
             props.onSurfaceOpen?.(command.happyAgentId, command.surfaceId);
@@ -7001,19 +7223,6 @@ function HappyAgentSurfaceContent(props: {
         />
     );
     const page = () => {
-        if (surface.type.kind === "chat")
-            return (
-                <HappyAgentMessagesSurface
-                    {...(chat ? { chat } : {})}
-                    viewers={viewers}
-                    focusOnType={!conversationShown}
-                    store={props.surfaces.messages(surface.id)}
-                    surface={view}
-                    {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
-                    {...(catalog.viewer ? { viewer: catalog.viewer } : {})}
-                    width={width}
-                />
-            );
         if (surface.type.kind === "vault")
             return (
                 <HappyAgentVaultSurface
@@ -7101,6 +7310,8 @@ function HappyAgentSurfaceChat(props: {
     artifacts?: HappyAgentArtifacts;
     clock: HappyAgentClockStore;
     providerUsage?: HappyAgentProviderUsageStore;
+    /** Which model configurations this client sends with, for the model picker's quick picks. */
+    modelUses?: HappyAgentModelUsesStore;
     /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
     cloudUsage?: HappyAgentCloudUsageStore | undefined;
     viewerId: string;
@@ -7148,6 +7359,7 @@ function HappyAgentSurfaceChat(props: {
             {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
             {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
             modelUsageWatch={modelUsageWatch}
+            modelUses={props.modelUses}
             conversation={conversation}
             emptyContent={
                 <EmptyState
@@ -7377,43 +7589,6 @@ function HappyAgentVaultSurface(props: {
             surface={props.surface}
             thumbnailOf={store.thumbnailOf}
             vault={vault}
-        />
-    );
-}
-
-/** A chat Surface, read from its own store for as long as it is on screen. */
-function HappyAgentMessagesSurface(props: {
-    /** Who else is looking at it, for its header. */
-    viewers?: ReactNode;
-    store: HappyAgentSurfaceMessagesStore;
-    surface: HappyAgentSurfaceView;
-    viewer?: { readonly userId: string | null };
-    unavailable?: string;
-    chat?: HappyAgentSurfaceChatToggle;
-    width: HappyAgentSurfaceWidthToggle;
-    focusOnType: boolean;
-}) {
-    const store = props.store;
-    const messages = useSyncExternalStore(store.subscribe, store.get, store.get);
-    return (
-        <HappyAgentMessagesSurfacePage
-            viewers={props.viewers}
-            {...(props.chat ? { chat: props.chat } : {})}
-            focusOnType={props.focusOnType}
-            messages={messages}
-            onDraftChange={store.draftUpdate}
-            onDraftSubmit={store.draftSubmit}
-            onFailureDismiss={store.failureDismiss}
-            onMessageDelete={store.messageDelete}
-            onMessageEditCancel={store.messageEditCancel}
-            onMessageEditCommit={store.messageEditCommit}
-            onMessageEditStart={store.messageEditStart}
-            onMessageEditTextChange={store.messageEditTextUpdate}
-            onOlderLoad={store.olderLoad}
-            surface={props.surface}
-            {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
-            {...(props.viewer ? { viewer: props.viewer } : {})}
-            width={props.width}
         />
     );
 }
@@ -7820,6 +7995,8 @@ interface HappyAgentWorkspaceSurfaceProps {
     onArtifactOpen?: (artifactId: string) => void;
     /** Account usage for the model picker's account submenu; read only while that submenu is open. */
     providerUsage?: HappyAgentProviderUsageStore;
+    /** Which model configurations this client sends with, for the model picker's quick picks. */
+    modelUses?: HappyAgentModelUsesStore;
     /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
     cloudUsage?: HappyAgentCloudUsageStore | undefined;
     /** The conversation a voice call points at in this Happy Agent, marked on its tab. */
@@ -7915,6 +8092,41 @@ function useComposerModelUsageWatch(
     );
 }
 
+const MODEL_USES_NONE = {
+    get: (): HappyAgentModelUsesDocument | undefined => undefined,
+    subscribe: () => () => undefined,
+};
+
+/** The model picker's quick-pick tally, held for as long as the picker's owner is mounted. */
+function useModelUses(
+    store: HappyAgentModelUsesStore | undefined,
+): HappyAgentModelUsesDocument | undefined {
+    const source = store ?? MODEL_USES_NONE;
+    return useSyncExternalStore(source.subscribe, source.get, source.get);
+}
+
+/**
+ * Counts one send with the configuration the composer is on, as the picker
+ * shows it, when the draft has something to send.
+ */
+function modelUseRecord(
+    store: HappyAgentModelUsesStore | undefined,
+    menus: HappyAgentMenusSnapshot | undefined,
+    composer: ComposerSource,
+) {
+    const draft = composer.get();
+    if (!store || !menus || (draft.text.trim() === "" && draft.attachments.length === 0)) return;
+    const effort = menus.currentEffort ?? menus.currentOption?.defaultEffort;
+    const efforts = menus.currentOption?.efforts ?? [];
+    store.modelUseRecord({
+        providerId: menus.currentProviderId,
+        modelId: menus.currentModelId,
+        ...(effort !== undefined && efforts.some((option) => option.level === effort)
+            ? { effort }
+            : {}),
+    });
+}
+
 function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
     const checkoutsStore =
@@ -7987,6 +8199,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // reasons are kept apart all the way down to the controls: a composer reads
     // this one, while file and terminal actions read the write refusal above it.
     const openGroupChatRefusal = access.conversationRefusal;
+    // The agents the list does not hold that were read by id, such as an
+    // archived subtask a message links to: a reference names one, and opening
+    // it shows its conversation.
+    const agentTitlesStore = props.workspace.agentTitles();
+    const agentTitles = useSyncExternalStore(
+        agentTitlesStore.subscribe,
+        agentTitlesStore.get,
+        agentTitlesStore.get,
+    );
     const openGroup = openGroupFind(
         rows,
         workspace.list.bots,
@@ -7994,6 +8215,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         workspace.list.tasksArchived,
         props.groupId,
         props.chatId,
+        agentTitles,
     );
     // The open chat and every subtask under it: the checkouts any of them
     // works in are this task's, and Changes lists each of them.
@@ -8542,11 +8764,29 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     /**
      * One tab closed by the reader — Cmd-W, its ×, or its menu's single-tab
      * item, which all mean the same thing. A file, a tool, the review, or a
-     * detached subagent simply closes. A conversation nobody has written in
-     * goes at once: there is nothing in it to lose. Anything else is asked
-     * about first, lightly, since an archived chat can be found and revived.
+     * detached subagent simply closes. A task is left at once, as its sidebar
+     * control leaves it: the reader's list loses it and it carries on for
+     * everyone else; a draft has nobody else, so it is discarded. A
+     * conversation nobody has written in goes at once: there is nothing in it
+     * to lose. Anything else is asked about first, lightly, since an archived
+     * chat can be found and revived.
      */
     const tabCloseRequest = (tabId: string) => {
+        const task =
+            tabId === detachedConversationId
+                ? undefined
+                : props.workspace
+                      .get()
+                      .list.tasks.find((candidate) => candidate.conversation.id === tabId);
+        if (task) {
+            if (!happyAgentOnline()) return;
+            void (
+                task.draft === true
+                    ? props.workspace.taskArchive(task.id)
+                    : props.workspace.taskLeave(task.id)
+            ).catch(() => undefined);
+            return;
+        }
         // Only the open conversation's transcript is read, so a background
         // tab is never known to be empty and is asked about.
         const content = happyAgentConversationContent(
@@ -8566,10 +8806,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         conversationArchiveRun(archive);
     };
     /**
-     * What Cmd-W archives when it lands on a conversation: a project's chat,
-     * a task, or a subtask the reader may archive. Undefined for a tab it only
-     * closes — a file, a tool, the review, a detached subagent — and for a
-     * bot, which Cmd-W never archives.
+     * What Cmd-W archives when it lands on a conversation: a project's chat or
+     * a subtask the reader may archive. Undefined for a tab it only closes — a
+     * file, a tool, the review, a detached subagent — and for a bot, which
+     * Cmd-W never archives. A task is left, never archived, before this is
+     * asked.
      */
     const conversationArchiveTargetFind = (
         tabId: string,
@@ -8589,9 +8830,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (currentGroup.singleConversationId === undefined)
             return { kind: "session", conversationId };
         if (currentGroup.singleConversationId !== tabId) return undefined;
-        const task = current.list.tasks.find((candidate) => candidate.conversation.id === tabId);
-        if (task)
-            return task.canArchive ? { kind: "task", taskId: task.id, conversationId } : undefined;
         // A bot's subtask is always the reader's to archive; a task's, when
         // the task itself is.
         const inSubtasks = (roots: readonly Pick<HappyAgentTask, "subtasks">[]) =>
@@ -8605,9 +8843,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         switch (target.kind) {
             case "session":
                 groupTabsClose([target.conversationId]);
-                return;
-            case "task":
-                void props.workspace.taskArchive(target.taskId).catch(() => undefined);
                 return;
             case "subtask":
                 void props.workspace.subtaskArchive(target.conversationId).catch(() => undefined);
@@ -8680,6 +8915,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         titles: artifactTitles,
         titlesStore: artifactTitlesStore,
         ...(peopleStore ? { people: peopleStore } : {}),
+        agentTitles: agentTitlesStore,
         entities: messageReferenceEntities(workspace.list),
         onGroupOpen: (groupId, agentId) => {
             if (happyAgentOnline()) referenceGroupOpen(groupId, agentId);
@@ -8916,6 +9152,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 composer={workspace.groupComposer}
                 composerNotice={workspaceComposerNotice}
                 modelUsageWatch={modelUsageWatch}
+                modelUses={props.modelUses}
                 {...(workspace.groupSessionDraft
                     ? { draftMenus: workspace.groupSessionDraft.menus }
                     : {})}
@@ -8938,6 +9175,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     : { onInvalidMessageReport: props.onInvalidMessageReport })}
                 composerNotice={workspaceComposerNotice}
                 modelUsageWatch={modelUsageWatch}
+                modelUses={props.modelUses}
                 {...(props.artifacts ? { artifacts: props.artifacts } : {})}
                 inlineEngines={{
                     ...(props.artifactPage ? { artifactPage: props.artifactPage } : {}),
@@ -10468,6 +10706,7 @@ function HappyAgentGroupComposer(props: {
     rufloSettings?: import("happy-desktop-state").HappyAgentRufloSettingsStore;
     composerNotice?: readonly string[];
     modelUsageWatch?: ComposerModelUsageWatch;
+    modelUses?: HappyAgentModelUsesStore;
     /**
      * How that first conversation will be configured, and the options behind
      * those choices. Absent until the model catalog has been read, which is
@@ -10491,6 +10730,7 @@ function HappyAgentGroupComposer(props: {
     /** The Chief of Staff bot's live name, while this Happy Agent lists one. */
     chiefOfStaffName?: string;
 }) {
+    const modelUses = useModelUses(props.modelUses);
     const workspace = props.workspace;
     const draftMenus = props.draftMenus;
     const modelsNotConfigured =
@@ -10530,6 +10770,7 @@ function HappyAgentGroupComposer(props: {
                             <ComposerModelControl
                                 {...happyAgentComposerModelControlProps(draftMenus, {
                                     usageWatch: props.modelUsageWatch,
+                                    ...(modelUses === undefined ? {} : { uses: modelUses }),
                                     ...(props.chiefOfStaffName === undefined
                                         ? {}
                                         : { chiefOfStaffName: props.chiefOfStaffName }),
@@ -10595,8 +10836,10 @@ function HappyAgentGroupComposer(props: {
                         workspace.composerFocusUpdate(props.composer.get().scopeId, focused)
                     }
                     onComposerSend={() => {
-                        if (!modelsNotConfigured && props.happyAgentOnline())
+                        if (!modelsNotConfigured && props.happyAgentOnline()) {
+                            modelUseRecord(props.modelUses, draftMenus, props.composer);
                             workspace.composerTextSubmit();
+                        }
                     }}
                     onComposerValueChange={(value) =>
                         workspace.composerTextUpdate(props.composer.get().scopeId, value)
@@ -10646,6 +10889,7 @@ function HappyAgentConversationBody(props: {
     /** The handbook pages links in the transcript can name, and where one opens. */
     referenceHandbook?: MessageHandbookPages;
     modelUsageWatch?: ComposerModelUsageWatch;
+    modelUses?: HappyAgentModelUsesStore;
     conversation: HappyAgentWorkspaceSnapshot["conversation"];
     emptyContent?: ReactNode;
     focusOnType: boolean;
@@ -10715,6 +10959,7 @@ function HappyAgentConversationBody(props: {
                 {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
                 {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
                 modelUsageWatch={props.modelUsageWatch}
+                modelUses={props.modelUses}
                 conversation={conversation.value}
                 emptyContent={props.emptyContent}
                 focusOnType={props.focusOnType}
@@ -11358,6 +11603,7 @@ function HappyAgentConversationSurface(props: {
     /** The handbook pages links in the transcript can name, and where one opens. */
     referenceHandbook?: MessageHandbookPages;
     modelUsageWatch?: ComposerModelUsageWatch;
+    modelUses?: HappyAgentModelUsesStore;
     conversation: HappyAgentConversationSnapshot;
     emptyContent?: ReactNode;
     focusOnType: boolean;
@@ -11405,6 +11651,7 @@ function HappyAgentConversationSurface(props: {
     viewerId: string;
     workspace: HappyAgentWorkspaceStore;
 }) {
+    const modelUses = useModelUses(props.modelUses);
     const { conversation, workspace } = props;
     const genUiMachine = useGenUiMachine();
     const previewBindings = useConversationPreviews({
@@ -11425,6 +11672,10 @@ function HappyAgentConversationSurface(props: {
         peopleStore?.get ?? peopleNoop,
         peopleStore?.get ?? peopleNoop,
     );
+    /* The agents a transcript names that the list does not hold, such as an
+       archived subtask, read by id; a title read is a new snapshot. */
+    const agentTitlesStore = workspace.agentTitles();
+    useSyncExternalStore(agentTitlesStore.subscribe, agentTitlesStore.get, agentTitlesStore.get);
     // The artifacts the transcript shows inline, read through one subscription
     // the way its titles are.
     const inlineStore = props.artifacts?.inline() ?? inlineArtifactsStoreNoop;
@@ -11487,6 +11738,7 @@ function HappyAgentConversationSurface(props: {
     const modelControl = conversation.menus
         ? happyAgentComposerModelControlProps(conversation.menus, {
               usageWatch: props.modelUsageWatch,
+              ...(modelUses === undefined ? {} : { uses: modelUses }),
               sessionId: conversation.conversationId as HappyAgentSessionId,
               ...(props.chiefOfStaffName === undefined
                   ? {}
@@ -11509,6 +11761,7 @@ function HappyAgentConversationSurface(props: {
         titles,
         titlesStore,
         ...(peopleStore ? { people: peopleStore } : {}),
+        agentTitles: agentTitlesStore,
         entities: props.referenceEntities,
         subagents: conversation.subagents,
         onGroupOpen: (groupId, agentId) => {
@@ -11727,8 +11980,14 @@ function HappyAgentConversationSurface(props: {
                         workspace.composerFocusUpdate(conversation.composer.get().scopeId, focused)
                     }
                     onComposerSend={() => {
-                        if (!modelsNotConfigured && props.happyAgentOnline())
+                        if (!modelsNotConfigured && props.happyAgentOnline()) {
+                            modelUseRecord(
+                                props.modelUses,
+                                conversation.menus,
+                                conversation.composer,
+                            );
                             workspace.composerTextSubmit();
+                        }
                     }}
                     onComposerValueChange={(value) =>
                         workspace.composerTextUpdate(conversation.composer.get().scopeId, value)
@@ -12460,6 +12719,8 @@ function HappyAgentCreateBotSurface(props: {
     rufloSettings?: import("happy-desktop-state").HappyAgentRufloSettingsStore;
     happyAgentOnline: () => boolean;
     providerUsage?: HappyAgentProviderUsageStore;
+    /** Which model configurations this client sends with, for the model picker's quick picks. */
+    modelUses?: HappyAgentModelUsesStore;
     /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
     cloudUsage?: HappyAgentCloudUsageStore | undefined;
     unavailable?: string;
@@ -12472,6 +12733,7 @@ function HappyAgentCreateBotSurface(props: {
     );
     const botCreate = snapshot.botCreate;
     const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
+    const modelUses = useModelUses(props.modelUses);
     if (!botCreate) return null;
     const store = props.workspace;
     const menus = botCreate.menus;
@@ -12495,6 +12757,7 @@ function HappyAgentCreateBotSurface(props: {
                             <ComposerModelControl
                                 {...happyAgentComposerModelControlProps(menus, {
                                     usageWatch: modelUsageWatch,
+                                    ...(modelUses === undefined ? {} : { uses: modelUses }),
                                     ...chiefOfStaffNameProps(snapshot.list.bots),
                                     onChiefOfStaffAsk: (request) =>
                                         store.chiefOfStaffDraftAppend(request),
@@ -12548,7 +12811,9 @@ function HappyAgentCreateBotSurface(props: {
                     }
                     onComposerFocusChange={(focused) => store.botCreateTaskFocusUpdate(focused)}
                     onComposerSend={() => {
-                        if (props.happyAgentOnline()) store.botCreateTaskSend();
+                        if (!props.happyAgentOnline()) return;
+                        modelUseRecord(props.modelUses, menus, botCreate.composer);
+                        store.botCreateTaskSend();
                     }}
                     onComposerValueChange={(value) => store.botCreateTaskUpdate(value)}
                 />
@@ -12593,6 +12858,8 @@ function HappyAgentCreateTaskSurface(props: {
     purpose: HappyAgentTaskCreatePurpose;
     happyAgentOnline: () => boolean;
     providerUsage?: HappyAgentProviderUsageStore;
+    /** Which model configurations this client sends with, for the model picker's quick picks. */
+    modelUses?: HappyAgentModelUsesStore;
     /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
     cloudUsage?: HappyAgentCloudUsageStore | undefined;
     unavailable?: string;
@@ -12605,6 +12872,7 @@ function HappyAgentCreateTaskSurface(props: {
     );
     const taskCreate = snapshot.taskCreate;
     const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
+    const modelUses = useModelUses(props.modelUses);
     if (!taskCreate || taskCreate.purpose !== props.purpose) return null;
     const store = props.workspace;
     const menus = taskCreate.menus;
@@ -12621,6 +12889,7 @@ function HappyAgentCreateTaskSurface(props: {
                             <ComposerModelControl
                                 {...happyAgentComposerModelControlProps(menus, {
                                     usageWatch: modelUsageWatch,
+                                    ...(modelUses === undefined ? {} : { uses: modelUses }),
                                     ...chiefOfStaffNameProps(snapshot.list.bots),
                                     onChiefOfStaffAsk: (request) =>
                                         store.chiefOfStaffDraftAppend(request),
@@ -12684,7 +12953,9 @@ function HappyAgentCreateTaskSurface(props: {
                     }
                     onComposerFocusChange={(focused) => store.taskCreateMessageFocusUpdate(focused)}
                     onComposerSend={() => {
-                        if (props.happyAgentOnline()) store.taskCreateMessageSend();
+                        if (!props.happyAgentOnline()) return;
+                        modelUseRecord(props.modelUses, menus, taskCreate.composer);
+                        store.taskCreateMessageSend();
                     }}
                     onComposerValueChange={(value) => store.taskCreateMessageUpdate(value)}
                 />
