@@ -72,10 +72,10 @@ export function DelegatedAgentActivity(props: DelegatedAgentActivityProps) {
             ? (props.completedLabel ?? STATUS_LABELS.completed).toLocaleLowerCase("en-US")
             : statusLabel(child.status);
     const label = taskLabel(child);
-    // In a transcript the child's chat peeks, where the transcript's host
-    // peeks; the Activity tab's rows open it as they always did.
+    // The child's chat peeks where the host peeks, from the transcript and
+    // the Activity tab alike: a look at it leaves the reader where they are.
     const peek = usePeekLink(
-        props.onSelect && (props.placement ?? "transcript") === "transcript"
+        props.onSelect
             ? { kind: "reference", reference: { kind: "agent", id: child.sessionId } }
             : undefined,
     );

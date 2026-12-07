@@ -11313,8 +11313,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                 onUsageOpen={() => props.workspace.usagePanelOpen()}
                                 {...(openGroup
                                     ? {
+                                          // Going to a child leaves the side pane as
+                                          // it is, so Back finds it on its tab.
                                           onSubagentSelect: (sessionId: string) => {
-                                              props.workspace.activityPanelClose();
                                               props.onChatSelect(
                                                   openGroup.id,
                                                   sessionId as HappyAgentSessionId,
