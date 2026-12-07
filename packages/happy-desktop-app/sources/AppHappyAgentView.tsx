@@ -10579,15 +10579,17 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                 ? {
                                       // The same untitled document a task's new tab
                                       // makes, opened once the Happy Agent has it.
-                                      onArtifactNew: (replacing: HappyAgentPanelTabId) => {
+                                      onDocumentNew: (replacing: HappyAgentPanelTabId) => {
                                           const panelStore = props.workspace.panel;
                                           const made = props
                                               .artifacts!.creation()
                                               .documentCreate(props.chatId as HappyAgentSessionId);
+                                          // The new tab goes first: closing it after would
+                                          // hand the panel's front to its neighbour.
                                           made?.created.then(
                                               () => {
-                                                  panelStore.artifactViewOpen(made.artifactId);
                                                   panelStore.tabClose(replacing);
+                                                  panelStore.artifactViewOpen(made.artifactId);
                                               },
                                               () => undefined,
                                           );
@@ -14653,8 +14655,8 @@ function HappyAgentPanelBody(
         htmlPreview?: HtmlPreviewRenderer;
         mediaWindow?: MediaWindowOpener;
         canStartBrowser: boolean;
-        /** Turns a new tab into a new artifact, where this Happy Agent keeps them. */
-        onArtifactNew?: (replacing: HappyAgentPanelTabId) => void;
+        /** Turns a new tab into a new untitled document, where this Happy Agent keeps artifacts. */
+        onDocumentNew?: (replacing: HappyAgentPanelTabId) => void;
         /**
          * The open workspace's local bridges, where the host can bridge to its
          * machine. Its Happy Agent says whether Devices is offered at all.
@@ -15076,14 +15078,14 @@ function HappyAgentPanelBody(
                                                     } satisfies BrowserStartTool,
                                                 ]
                                               : []),
-                                          ...(props.onArtifactNew
+                                          ...(props.onDocumentNew
                                               ? [
                                                     {
-                                                        id: "artifact",
-                                                        icon: "package",
-                                                        label: "New artifact",
+                                                        id: "document",
+                                                        icon: "doc",
+                                                        label: "Document",
                                                         onSelect: () =>
-                                                            props.onArtifactNew?.(tabId),
+                                                            props.onDocumentNew?.(tabId),
                                                     } satisfies BrowserStartTool,
                                                 ]
                                               : []),
