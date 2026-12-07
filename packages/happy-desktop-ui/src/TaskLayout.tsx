@@ -334,7 +334,11 @@ export function TaskLayout(props: TaskLayoutProps) {
             last.focus({ preventScroll: true });
             return;
         }
-        pane.focus({ preventScroll: true });
+        // A peek names where its keys are read: inside it, under its own
+        // handlers, not on the layer that holds it.
+        (pane.querySelector<HTMLElement>("[data-task-layout-focus]") ?? pane).focus({
+            preventScroll: true,
+        });
     }, [shownFocus]);
     // Where focus was before a side pane took main over, to hand back after.
     const lastFocus = useRef<HTMLElement | null>(null);
