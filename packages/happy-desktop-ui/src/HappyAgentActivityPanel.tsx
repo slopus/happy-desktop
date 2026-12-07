@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type {
     HappyAgentBackgroundProcess,
     HappyAgentGoal,
@@ -102,6 +102,8 @@ export type HappyAgentActivityPanelProps = {
     placement?: "content" | "panel";
     /** The pane's header over a `panel` placement: its one row when alone, nothing under a strip. */
     pane?: PaneHeaderChrome;
+    /** Buttons in that header row, such as the pane's +. */
+    paneTools?: ReactNode;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -706,7 +708,7 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
         </ScrollArea>
     );
     return props.pane ? (
-        <PaneHeader chrome={props.pane} label="Activity" title="Activity">
+        <PaneHeader chrome={props.pane} label="Activity" title="Activity" tools={props.paneTools}>
             {scroll}
         </PaneHeader>
     ) : (

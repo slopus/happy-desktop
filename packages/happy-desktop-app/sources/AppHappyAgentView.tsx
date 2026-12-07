@@ -15421,6 +15421,19 @@ function HappyAgentPanelBody(
     // Activity holding the pane alone is its one row, as a lone tab is: its
     // name in the band, and the strip arriving there with a second tab.
     const activityAlone = (shared === undefined || shared.tabs.length === 0) && tabs.length === 1;
+    // A task's side pane is added to from main's +. Over Activity alone the +
+    // stands in its header row, as the strip it would follow is hidden.
+    const newTab =
+        props.canStartBrowser && shared === undefined ? (
+            <Button
+                aria-label="New tab"
+                icon="plus"
+                iconOnly
+                onClick={() => props.store.browserAdd()}
+                size="small"
+                variant="ghost"
+            />
+        ) : undefined;
     return (
         <>
             {/* The whole panel accepts a tab dragged out of the main strip,
@@ -15432,19 +15445,7 @@ function HappyAgentPanelBody(
                 label="Open in the side panel"
             >
                 <TabbedPane
-                    actions={
-                        // A task's side pane is added to from main's +.
-                        props.canStartBrowser && shared === undefined ? (
-                            <Button
-                                aria-label="New tab"
-                                icon="plus"
-                                iconOnly
-                                onClick={() => props.store.browserAdd()}
-                                size="small"
-                                variant="ghost"
-                            />
-                        ) : undefined
-                    }
+                    actions={activityAlone ? undefined : newTab}
                     activeId={props.shared?.front ?? activeViewId}
                     {...(sharedChrome === undefined
                         ? activityAlone
@@ -15719,7 +15720,9 @@ function HappyAgentPanelBody(
                             onArtifactOpen={props.work.onArtifactOpen}
                             onFilesOpen={props.work.onFilesOpen}
                             onWorkspaceOpen={props.work.onWorkspaceOpen}
-                            {...(activityAlone ? { pane: { layout: "lone" as const } } : {})}
+                            {...(activityAlone
+                                ? { pane: { layout: "lone" as const }, paneTools: newTab }
+                                : {})}
                             workspaces={props.work.workspaces}
                             now={props.now}
                             onBackgroundProcessStop={props.onActivityProcessStop}
