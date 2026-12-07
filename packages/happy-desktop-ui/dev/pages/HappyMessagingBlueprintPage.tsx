@@ -320,6 +320,138 @@ const fixturePictures = new Map([
     [fixturePhotoTwo.digest, fixturePicture("#f1dce0", "#967f94", "#5e657b")],
     [fixtureVideo.digest, fixturePicture("#cadbe5", "#7294ad", "#3a586f")],
 ]);
+/* Pictures and recordings of every shape, between enough talk to scroll: each
+   tile's box comes from what its message states, before any of it loads. */
+const stablePortrait: HappyMessagingFile = {
+    ...fixturePhoto,
+    name: "Stairwell.jpg",
+    digest: fixtureDigest("1"),
+    photo: { width: 900, height: 1600, thumbhash: fixtureThumb, preview: null },
+};
+const stableLandscape: HappyMessagingFile = {
+    ...fixturePhoto,
+    name: "Ridge.jpg",
+    digest: fixtureDigest("2"),
+    photo: { width: 1600, height: 900, thumbhash: fixtureThumb, preview: null },
+};
+const stablePhoneVideo: HappyMessagingFile =
+    fixtureVideo.kind === "video" && fixtureVideo.video.poster
+        ? {
+              ...fixtureVideo,
+              name: "Walkthrough on the phone.mov",
+              digest: fixtureDigest("3"),
+              video: {
+                  ...fixtureVideo.video,
+                  width: 1080,
+                  height: 1920,
+                  poster: { ...fixtureVideo.video.poster, width: 1080, height: 1920 },
+              },
+          }
+        : fixtureVideo;
+const stableGrid: readonly HappyMessagingFile[] = [
+    { ...stableLandscape, digest: fixtureDigest("4") },
+    { ...stablePortrait, digest: fixtureDigest("5") },
+    { ...fixturePhoto, digest: fixtureDigest("6") },
+];
+const stableOwn: HappyMessagingFile = { ...stableLandscape, digest: fixtureDigest("7") };
+/* Posted before the server required dimensions and a ThumbHash. */
+const stableLegacyPhoto: HappyMessagingFile = {
+    ...fixturePhoto,
+    name: "Old upload.jpg",
+    digest: fixtureDigest("8"),
+    photo: { width: 0, height: 0, thumbhash: "", preview: null },
+};
+const stableLegacyVideo: HappyMessagingFile = {
+    ...fixtureVideo,
+    name: "Old recording.mp4",
+    digest: fixtureDigest("9"),
+    ...(fixtureVideo.kind === "video"
+        ? { video: { ...fixtureVideo.video, width: 0, height: 0, poster: null } }
+        : {}),
+} as HappyMessagingFile;
+const stableTalk = (count: number, from: number): FixtureMessage[] =>
+    Array.from({ length: count }, (_, index) => ({
+        authorUserId: ["u-jamie", "u-ada", "u-remy"][(from + index) % 3]!,
+        text: [
+            "Here is the next batch from the scout.",
+            "Looks good. Keep them coming.",
+            "The light is better in the second set.",
+        ][(from + index) % 3]!,
+    }));
+const stableMessages = messagesOf([
+    ...stableTalk(6, 0),
+    { authorUserId: "u-jamie", text: "", attachments: [stablePortrait] },
+    { authorUserId: "u-remy", text: "The ridge, for scale.", attachments: [stableLandscape] },
+    { authorUserId: "u-noor", text: "", attachments: [stablePhoneVideo] },
+    { authorUserId: "u-jamie", text: "", attachments: stableGrid },
+    { authorUserId: "u-remy", text: "", attachments: [stableLegacyPhoto] },
+    { authorUserId: "u-remy", text: "", attachments: [stableLegacyVideo] },
+    ...stableTalk(8, 1),
+]);
+const stableSlow =
+    typeof location !== "undefined" && new URLSearchParams(location.search).has("slowMedia");
+const stablePictures = new Map<string, string>(
+    [
+        stablePortrait,
+        stableLandscape,
+        stablePhoneVideo,
+        ...stableGrid,
+        stableOwn,
+        stableLegacyPhoto,
+        stableLegacyVideo,
+    ].map((file, index) => [
+        file.digest,
+        /* The harness answers these late, so every box is seen before its bytes. */
+        stableSlow
+            ? `/__slow-media/${String(index)}.svg`
+            : fixturePicture(
+                  ["#d6ded5", "#f1dce0", "#cadbe5"][index % 3]!,
+                  ["#7e9b99", "#967f94", "#7294ad"][index % 3]!,
+                  ["#426f75", "#5e657b", "#3a586f"][index % 3]!,
+              ),
+    ]),
+);
+
+/** A channel whose own picture is on its way, then confirmed in place. */
+function ChannelMediaStable() {
+    const [confirmed, setConfirmed] = useState(false);
+    const id = "stable-own" as HappyMessagingMessageId;
+    const posted = {
+        id,
+        text: "",
+        mentions: [],
+        attachments: [stableOwn],
+        createdAt: time + 30 * 60_000,
+    };
+    return (
+        <div style={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0 }}>
+            <div style={{ display: "flex", flex: "none", padding: 8 }}>
+                <Button data-testid="media-confirm" onClick={() => setConfirmed(true)} size="small">
+                    Confirm the upload
+                </Button>
+            </div>
+            <Channel
+                channel={{
+                    ...read,
+                    messages: confirmed
+                        ? [
+                              ...stableMessages,
+                              {
+                                  ...stableMessages[0]!,
+                                  ...posted,
+                                  seq: stableMessages.length + 1,
+                                  authorUserId: "u-ada",
+                              },
+                          ]
+                        : stableMessages,
+                    sending: confirmed ? [] : [posted],
+                }}
+                source={(digest) => stablePictures.get(digest)}
+            />
+        </div>
+    );
+}
+
 const attachmentMessages = messagesOf([
     {
         authorUserId: "u-jamie",
@@ -375,15 +507,18 @@ function ChannelPane(props: { channel: HappyMessagingChannelSnapshot; children: 
 }
 
 /** A channel in its pane; it posts what is typed, so sending can be tried. */
-function Channel(props: { channel: HappyMessagingChannelSnapshot }) {
+function Channel(props: {
+    channel: HappyMessagingChannelSnapshot;
+    source?: (digest: HappyMessagingFileDigest) => string | undefined;
+}) {
     const [draft, setDraft] = useState("");
     const [sent, setSent] = useState<HappyMessagingChannelSnapshot["sending"]>([]);
-    const shown = { ...props.channel, draft, sending: sent };
+    const shown = { ...props.channel, draft, sending: [...props.channel.sending, ...sent] };
     return (
         <ChannelPane channel={shown}>
             <HappyMessagingChannelPage
                 {...handlers}
-                attachmentMediaSource={(digest) => fixturePictures.get(digest)}
+                attachmentMediaSource={props.source ?? ((digest) => fixturePictures.get(digest))}
                 channel={shown}
                 onDraftChange={setDraft}
                 onImageCopy={async () => undefined}
@@ -839,6 +974,15 @@ export function HappyMessagingBlueprintPage() {
                 window={windowSize}
             >
                 <Channel channel={{ ...read, messages: paletteMessages }} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Every picture and recording keeps the box its message states, under its ThumbHash, before, while and after it loads; one posted without dimensions keeps a 4:3 box."
+                label="Media that never moves"
+                number="05h"
+                screen="media-stable"
+                window={windowSize}
+            >
+                <ChannelMediaStable />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A picture in a channel and one in an agent's conversation open in the same viewer."

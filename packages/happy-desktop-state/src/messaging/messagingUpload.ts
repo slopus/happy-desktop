@@ -269,26 +269,46 @@ export async function messagingUploadRun(options: {
         job.uploaded = answer;
     }
     progress(total, total);
-    let uploaded = job.uploaded;
-    if (uploaded.kind === "video" && !uploaded.video.poster) {
-        job.poster ??= (await posterOf(file, signal)) ?? null;
-        const poster = job.poster;
-        if (poster) {
-            const answer = messagingRecordOf(
-                await request(
-                    "PUT",
-                    `${channelPath}/uploads/${encodeURIComponent(uploaded.digest)}/poster`,
-                    poster,
-                    { "content-type": "image/jpeg" },
-                    signal,
-                ),
-            );
-            const updated = messagingFileRead(answer?.file);
-            if (!updated || updated.kind !== "video" || updated.digest !== uploaded.digest)
-                throw new UserError("The server returned an invalid video poster.");
-            uploaded = updated;
-            job.uploaded = updated;
-        }
-    }
+    const uploaded = job.uploaded;
+    if (uploaded.kind === "video" && !uploaded.video.poster)
+        return messagingUploadPosterSend({ request, channelPath, job, signal });
     return uploaded;
+}
+
+/**
+ * Makes the poster of an uploaded recording from its local file and sends it.
+ * A recording is posted with its poster, which is what gives its tile a
+ * picture and a shape before any of it plays, so one that cannot be made
+ * rejects.
+ */
+export async function messagingUploadPosterSend(options: {
+    request: HappyCloudRequest;
+    channelPath: string;
+    job: MessagingUploadJob;
+    signal: AbortSignal;
+}): Promise<HappyMessagingFile> {
+    const { request, channelPath, job, signal } = options;
+    const uploaded = job.uploaded;
+    if (!job.prepared || uploaded?.kind !== "video")
+        throw new UserError("This video has not been uploaded.");
+    job.poster ??= (await posterOf(job.prepared.file, signal)) ?? null;
+    if (!job.poster)
+        throw new UserError(
+            "A preview of this video could not be made, so it can’t be sent.",
+            "upload_poster_missing",
+        );
+    const answer = messagingRecordOf(
+        await request(
+            "PUT",
+            `${channelPath}/uploads/${encodeURIComponent(uploaded.digest)}/poster`,
+            job.poster,
+            { "content-type": "image/jpeg" },
+            signal,
+        ),
+    );
+    const updated = messagingFileRead(answer?.file);
+    if (!updated || updated.kind !== "video" || updated.digest !== uploaded.digest)
+        throw new UserError("The server returned an invalid video poster.");
+    job.uploaded = updated;
+    return updated;
 }

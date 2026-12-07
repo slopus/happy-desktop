@@ -1573,6 +1573,30 @@
     inset: 0;
 }
 
+/* The tile's ThumbHash shows from the first frame, and the picture fades in
+   over it when it lands. One already decoded when it mounts is there at once. */
+.happy-message__media-item {
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
+.happy-message__media-image,
+.happy-conversation-video img {
+    opacity: 0;
+    transition: opacity 180ms ease;
+}
+
+.happy-message__media-image[data-arrived],
+.happy-conversation-video img[data-arrived] {
+    opacity: 1;
+}
+
+.happy-message__media-image[data-arrived="held"],
+.happy-conversation-video img[data-arrived="held"] {
+    transition: none;
+}
+
 .happy-message__media-image {
     display: block;
     width: 100%;
@@ -1841,7 +1865,7 @@
     line-height: 16px;
     letter-spacing: 0;
     text-transform: none;
-    color: var(--text-primary);
+    color: inherit;
 }
 
 .happy-unread-divider[data-pill] .happy-unread-divider__label {

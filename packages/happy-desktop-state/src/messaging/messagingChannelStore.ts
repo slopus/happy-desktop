@@ -19,10 +19,12 @@ import {
     messagingMessageRead,
     messagingPageRead,
     messagingReadStateRead,
+    messagingListOf,
     messagingRecordOf,
     type MessagingPage,
 } from "./messagingRead.js";
 import {
+    messagingUploadPosterSend,
     messagingUploadRetryable,
     messagingUploadRun,
     type MessagingUploadJob,
@@ -249,6 +251,8 @@ interface QueuedOp {
     readonly mutationId: string;
     sent: boolean;
     conflicts: number;
+    /** The server asked for a recording's poster once already. */
+    postersSent?: true;
 }
 
 /** A message with one pending change applied. */
@@ -386,6 +390,11 @@ export function happyMessagingChannelStoreCreate(
     let disposed = false;
     const life = new AbortController();
     const uploads = new Map<string, { job: MessagingUploadJob; controller?: AbortController }>();
+    /**
+     * The local file of each recording uploaded here and not yet posted, so
+     * its poster can be made again if the server says it holds none.
+     */
+    const videoJobs = new Map<HappyMessagingFileDigest, MessagingUploadJob>();
 
     const publish = (next: Partial<HappyMessagingChannelSnapshot>): void => {
         snapshot = { ...snapshot, ...next };
@@ -454,6 +463,7 @@ export function happyMessagingChannelStoreCreate(
                         file,
                     }));
                     uploads.delete(id);
+                    if (file.kind === "video") videoJobs.set(file.digest, job);
                     return;
                 } catch (error) {
                     if (signal.aborted) return;
@@ -627,6 +637,7 @@ export function happyMessagingChannelStoreCreate(
     const missing = (): void => {
         for (const { controller } of uploads.values()) controller?.abort();
         uploads.clear();
+        videoJobs.clear();
         authoritative = new Map();
         ordered = NO_MESSAGES;
         deps.list?.channelGone(channelId);
@@ -810,7 +821,16 @@ export function happyMessagingChannelStoreCreate(
                 if (signal.aborted) return;
                 readSucceeded();
                 if (page === undefined) return missing();
+                // Past the visit's first read, what lies beyond the newest held
+                // message is news; the list decides whether it is heard.
+                const newest = visitPageRead && !again ? ordered.at(-1)?.seq : undefined;
                 messagesAdopt(page.messages);
+                if (newest !== undefined) {
+                    const arrived = page.messages.filter(
+                        (message) => message.seq > newest && message.status === "active",
+                    );
+                    if (arrived.length > 0) deps.list?.messagesArrived(channelId, arrived);
+                }
                 republish({ status: "ready" });
                 after = page.nextAfterSeq ?? undefined;
             }
@@ -1010,6 +1030,8 @@ export function happyMessagingChannelStoreCreate(
                     delay = 1_000;
                     const end = ordered.at(-1);
                     if (message) messagesAdopt([message]);
+                    if (entry.op.kind === "create")
+                        for (const { digest } of entry.op.attachments) videoJobs.delete(digest);
                     queue = queue.filter((queued) => queued !== entry);
                     republish();
                     // A post landed past messages not heard of yet reads them,
@@ -1032,7 +1054,38 @@ export function happyMessagingChannelStoreCreate(
                     if (disposed || life.signal.aborted) return;
                     const status =
                         error instanceof HappyCloudRequestRefusal ? error.status : undefined;
-                    if (status === 409 || status === 412) {
+                    if (
+                        entry.op.kind === "create" &&
+                        error instanceof HappyCloudRequestRefusal &&
+                        error.code === "poster_required" &&
+                        !entry.postersSent
+                    ) {
+                        // The server holds no poster for these recordings: each
+                        // is made from its local file and sent, then the post
+                        // goes once more. One that cannot be is refused below.
+                        entry.postersSent = true;
+                        try {
+                            for (const digest of messagingListOf(
+                                messagingRecordOf(error.body)?.digests,
+                            )) {
+                                const job = videoJobs.get(digest as HappyMessagingFileDigest);
+                                if (!job) throw error;
+                                await messagingUploadPosterSend({
+                                    request: deps.request,
+                                    channelPath: path,
+                                    job,
+                                    signal: life.signal,
+                                });
+                            }
+                            entry.sent = false;
+                            continue;
+                        } catch {
+                            if (disposed || life.signal.aborted) return;
+                        }
+                    }
+                    if (status === 409 && entry.op.kind === "create" && entry.postersSent) {
+                        // Refused for a poster: the whole draft goes back.
+                    } else if (status === 409 || status === 412) {
                         // The message moved on under the change: read it again
                         // and send the change once more if it still changes it.
                         const held = authoritative.get(entry.op.messageId);
@@ -1049,9 +1102,24 @@ export function happyMessagingChannelStoreCreate(
                         // A refused post goes back into an empty composer, so
                         // what was written is not lost with it.
                         const draft =
-                            entry.op.kind === "create" && snapshot.draft === ""
-                                ? { draft: entry.op.text }
-                                : {};
+                            entry.op.kind === "create" &&
+                            snapshot.draft === "" &&
+                            snapshot.draftAttachments.length === 0
+                                ? {
+                                      draft: entry.op.text,
+                                      draftAttachments: entry.op.attachments.map(
+                                          (file): HappyMessagingDraftAttachment => ({
+                                              id: idCreate(),
+                                              name: file.name,
+                                              size: file.size,
+                                              status: "ready",
+                                              file,
+                                          }),
+                                      ),
+                                  }
+                                : entry.op.kind === "create" && snapshot.draft === ""
+                                  ? { draft: entry.op.text }
+                                  : {};
                         republish({ ...draft, failure: refusal(entry.op, error) });
                         continue;
                     }
@@ -1471,6 +1539,7 @@ export function happyMessagingChannelStoreCreate(
             life.abort();
             for (const { controller } of uploads.values()) controller?.abort();
             uploads.clear();
+            videoJobs.clear();
             listeners.clear();
             queue = [];
         },

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ConversationAttachment } from "happy-desktop-state";
 import { Icon } from "./Icon";
+import { mediaPictureArrived, mediaPictureHeld } from "./mediaPicture";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
 
 type Linked = Extract<ConversationAttachment, { kind: "linked" }>;
@@ -46,7 +47,15 @@ export function ConversationInlineVideo({ attachment }: { attachment: Linked }) 
                     type="button"
                     style={hash ? { backgroundImage: `url(${hash})` } : undefined}
                 >
-                    {poster ? <img alt="" loading="lazy" src={poster} /> : null}
+                    {poster ? (
+                        <img
+                            alt=""
+                            loading="lazy"
+                            onLoad={mediaPictureArrived}
+                            ref={mediaPictureHeld}
+                            src={poster}
+                        />
+                    ) : null}
                     <span className="happy-conversation-video__play">
                         <Icon name="play" size={20} />
                     </span>

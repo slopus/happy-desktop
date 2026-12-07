@@ -385,6 +385,8 @@ export interface HappyAgentDirectoryDeps {
         sessionId: string,
         stillCurrent: () => boolean,
     ) => void;
+    /** Another person's message arrived in a channel that notifies the reader. */
+    readonly messagingMessageArrived?: (happyAgentId: string, channelId: string) => void;
     /** Desktop-wide model memory for this window's Happy Agent connection. */
     readonly modelPreferencePersistence: (id: string) => HappyAgentModelPreferencePersistence;
     /**
@@ -1268,6 +1270,8 @@ export function happyAgentDirectoryStoreCreate(
                     : {}),
                 sessionFinished: (sessionId, stillCurrent) =>
                     deps.sessionFinished?.(happyAgent.entry.id, sessionId, stillCurrent),
+                messagingMessageArrived: (channelId) =>
+                    deps.messagingMessageArrived?.(happyAgent.entry.id, channelId),
                 compatibility: (mismatch) => {
                     if (happyAgent.protocolMismatch?.message === mismatch?.message) return;
                     happyAgent.protocolMismatch = mismatch;

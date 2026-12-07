@@ -1,4 +1,5 @@
 import { partitionComponentProps } from "./componentProps";
+import { mediaPictureArrived, mediaPictureHeld } from "./mediaPicture";
 import type { FileLinkOpenHandler, FileOpenHandler } from "./fileReference";
 import {
     observeElementOffset,
@@ -120,6 +121,8 @@ export function MessageMediaItem(props: {
             draggable={false}
             height={props.image.height}
             loading="lazy"
+            onLoad={mediaPictureArrived}
+            ref={mediaPictureHeld}
             src={props.image.url}
             width={props.image.width}
         />
@@ -136,12 +139,17 @@ export function MessageMediaItem(props: {
             }
         />
     );
+    /* The ThumbHash fills the tile's box from the first frame, under the
+       picture, which fades in over it when its bytes arrive. */
     const shared = {
         className: "happy-message__media-item",
         "data-fixed": "",
         "data-media-id": props.image.id,
         "data-happy-desktop-ui": "message-media-item",
-        style: props.style,
+        style:
+            props.image.url && props.image.placeholderUrl
+                ? { ...props.style, backgroundImage: `url(${props.image.placeholderUrl})` }
+                : props.style,
     } as const;
     return props.onOpen ? (
         <button

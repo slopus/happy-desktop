@@ -286,6 +286,12 @@ export interface HappyAgentSessionDeps {
      * it is the owner's to decide.
      */
     readonly sessionFinished?: (sessionId: string, stillCurrent: () => boolean) => void;
+    /**
+     * Another person's message arrived in a channel or direct message on this
+     * connection that notifies the reader. Whether the window says anything
+     * about it is the owner's to decide.
+     */
+    readonly messagingMessageArrived?: (channelId: string) => void;
     /** Announces that this connection's session is ready or has been replaced. */
     readonly changed: () => void;
     readonly unavailable?: (error: unknown) => void;
@@ -705,6 +711,9 @@ export function happyAgentConnectionOpen(input: {
             ? {
                   cloudRequest,
                   cloudProviders: happyAgentCloudProvidersApiCreate(cloudRequest),
+                  messagingMessageArrived: (channelId) => {
+                      if (!disposed) input.deps.messagingMessageArrived?.(channelId);
+                  },
                   messagingFileSave: (data, name) => {
                       const url = URL.createObjectURL(data);
                       const link = document.createElement("a");
@@ -964,6 +973,12 @@ export function happyAgentConnectionOpen(input: {
                 // failure card's switch name the right account on the first frame.
                 const providerUsage = session.providerUsage;
                 if (providerUsage) accountKeepWarm.push(providerUsage.subscribe(() => undefined));
+                // The channel list is followed with no sidebar showing it, so a
+                // person's message is heard on a server that is not selected.
+                const messaging = input.deps.messagingMessageArrived
+                    ? client.messaging()
+                    : undefined;
+                if (messaging) accountKeepWarm.push(messaging.subscribe(() => undefined));
                 // Whether the person is at this window is said from here on, so
                 // Happy Cloud knows it on Home and Settings too, with no chat open.
                 session.viewers.presenceFollow();
