@@ -417,14 +417,14 @@ const PEOPLE_INCOMING_INSET = INCOMING_INSET + 2;
  * 48px in: the row's 48px padding in place of the 20px it has without one.
  */
 export const PEOPLE_FACE_LANE = 28;
-/** `.happy-message__peer-name`: the 18px name line and the 2px between it and the words. */
+/** `.happy-message__peer-name`: the 18px name line under the 2px that lowers it. */
 const PEOPLE_NAME_HEIGHT = 20;
 /**
  * `.happy-message[data-peer] .happy-message__body`: a bubble among people
- * pads 5px above and below and 11px at each side, and is never wider than
+ * pads 6px above and 5px below and 11px at each side, and is never wider than
  * 480px however wide the window.
  */
-const PEOPLE_BUBBLE_PADDING_BLOCK = 10;
+const PEOPLE_BUBBLE_PADDING_BLOCK = 11;
 const PEOPLE_BUBBLE_PADDING = 22;
 const PEOPLE_BUBBLE_MAX = 480;
 /** `.happy-message[data-peer] .happy-message__hover-meta`: the clear 12px between the last word and the time. */

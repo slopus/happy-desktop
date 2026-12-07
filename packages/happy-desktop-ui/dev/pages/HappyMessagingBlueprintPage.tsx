@@ -40,6 +40,10 @@ const people: readonly HappyMessagingPerson[] = [
     { id: "u-jamie", name: "Jamie Flores" },
     { id: "u-remy", name: "Remy Chen" },
     { id: "u-noor", name: "Noor Haddad" },
+    { id: "u-sam", name: "Sam Okafor" },
+    { id: "u-omar", name: "Omar Reyes" },
+    { id: "u-finn", name: "Finn Larsen" },
+    { id: "u-nina", name: "Nina Volkova" },
 ];
 const directory = new Map(people.map((person) => [person.id, person]));
 const time = Date.UTC(2026, 10, 20, 15);
@@ -96,7 +100,7 @@ const snapshot = {
     channel,
     membership: { role: "admin", joinedAt: time, notify: "mentions" },
     read: { readSeq: 2, lastSeq: 4, unread: 2, mentions: 1, markedUnread: false, updatedAt: time },
-    members: people.map(({ id }) => ({
+    members: people.slice(0, 4).map(({ id }) => ({
         userId: id,
         joinedAt: time,
         role: id === "u-ada" ? "admin" : "member",
@@ -195,6 +199,39 @@ const fitMessages = messagesOf(
         { authorUserId: "u-jamie", text },
         { authorUserId: "u-ada", text },
     ]),
+);
+
+/* One bubble of each kind, to measure where its ink stands inside it: from
+   someone else with the name, from them without, and from the reader. */
+const inkTexts: readonly { text: string; edited?: boolean }[] = [
+    { text: "Ok" },
+    { text: "hello" },
+    { text: "gypsy jumped" },
+    { text: "HELLO" },
+    { text: "The build from last night is on the preview channel, with the new sidebar rows." },
+    {
+        text: "Here is the plan for Friday. We ship the phone sign in first, then the code, and the desktop follows the same flow a week later. I have left notes on every screen that changes, and the two that do not are marked so. Tell me if any of it reads wrong and I will fix it before the review.",
+    },
+    { text: "🎉🎉🎉" },
+    { text: "Moved to Friday", edited: true },
+    { text: `${FIT_JUST}.` },
+];
+const inkMessages = messagesOf(
+    inkTexts.flatMap((message): FixtureMessage[] => [
+        { authorUserId: "u-jamie", ...message },
+        { authorUserId: "u-jamie", ...message },
+        { authorUserId: "u-ada", ...message },
+    ]),
+);
+
+/* Seven people whose IDs hash to the seven name colours, in the palette's order. */
+const paletteMessages = messagesOf(
+    ["u-remy", "u-jamie", "u-sam", "u-omar", "u-noor", "u-finn", "u-nina"].map(
+        (authorUserId, tone): FixtureMessage => ({
+            authorUserId,
+            text: `My name takes colour ${String(tone)}, from my user ID.`,
+        }),
+    ),
 );
 
 const manyMessages = messagesOf(
@@ -784,6 +821,24 @@ export function HappyMessagingBlueprintPage() {
                 window={{ width: 1080, height: 1520 }}
             >
                 <Channel channel={{ ...read, messages: fitMessages }} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The ink of a bubble's words stands as far from its top as its last baseline does from its bottom, and as far from one side as from the other."
+                label="Ink inside a bubble"
+                number="05f"
+                screen="bubble-ink"
+                window={{ width: 1080, height: 2100 }}
+            >
+                <Channel channel={{ ...read, messages: inkMessages }} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A name's colour is the hash of its author's user ID, one of seven, the same for that person everywhere."
+                label="Name colours"
+                number="05g"
+                screen="name-palette"
+                window={windowSize}
+            >
+                <Channel channel={{ ...read, messages: paletteMessages }} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A picture in a channel and one in an agent's conversation open in the same viewer."
