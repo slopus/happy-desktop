@@ -810,7 +810,16 @@ export function happyMessagingChannelStoreCreate(
                 if (signal.aborted) return;
                 readSucceeded();
                 if (page === undefined) return missing();
+                // Past the visit's first read, what lies beyond the newest held
+                // message is news; the list decides whether it is heard.
+                const newest = visitPageRead && !again ? ordered.at(-1)?.seq : undefined;
                 messagesAdopt(page.messages);
+                if (newest !== undefined) {
+                    const arrived = page.messages.filter(
+                        (message) => message.seq > newest && message.status === "active",
+                    );
+                    if (arrived.length > 0) deps.list?.messagesArrived(channelId, arrived);
+                }
                 republish({ status: "ready" });
                 after = page.nextAfterSeq ?? undefined;
             }

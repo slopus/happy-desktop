@@ -842,6 +842,8 @@ export function HappyAgentSettingsBlueprintPage() {
                             onKeepAwakeChange={noop}
                             completionSound="focused"
                             onCompletionSoundChange={noop}
+                            messageSound="unfocused"
+                            onMessageSoundChange={noop}
                             dockBadgeShown
                             onDockBadgeShownChange={noop}
                             subtaskUnreadShown={false}
