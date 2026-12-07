@@ -9,7 +9,6 @@ import { AppShell } from "../../src/AppShell";
 import { ConversationDock } from "../../src/ConversationDock";
 import { ConversationView } from "../../src/ConversationView";
 import { TabbedPane } from "../../src/TabbedPane";
-import { TaskLayout } from "../../src/TaskLayout";
 import { ThemeScope } from "../../src/ThemeScope";
 import { ViewerStack } from "../../src/ViewerStack";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
@@ -129,49 +128,44 @@ function OneTabWindow(props: { readonly conversationId: string }) {
                         </div>
                     }
                 >
-                    <TaskLayout
-                        onSideCollapsedChange={noop}
-                        main={
-                            <TabbedPane
-                                activeId="session"
-                                barHidden={!second}
-                                barOverlay
-                                onSelect={noop}
-                                size="medium"
-                                tabSizing="content"
-                                tabs={[
-                                    { id: "session", label: "Release desktop" },
-                                    ...(second ? [{ id: "notes", label: "notes.md" }] : []),
-                                ]}
-                                trailing={
-                                    <ViewerStack
-                                        now={VIEWERS_NOW}
-                                        viewers={VIEWERS_MIXED}
-                                        zone={VIEWERS_ZONE}
-                                    />
-                                }
-                            >
-                                <ConversationView
-                                    agentAuthor={agentAuthor}
-                                    conversationId={props.conversationId}
-                                    dock={
-                                        <ConversationDock
-                                            composer={COMPOSER}
-                                            composerPlaceholder="Message Happy…"
-                                            onComposerSend={noop}
-                                            onComposerValueChange={noop}
-                                            running={false}
-                                        />
-                                    }
-                                    entries={ENTRIES}
-                                    onToolMediaOpen={noop}
-                                    running={false}
-                                    style={{ flex: "1 1 auto", minWidth: 0 }}
-                                    viewerId={happyAgentOwnerAuthor.id}
-                                />
-                            </TabbedPane>
+                    <TabbedPane
+                        activeId="session"
+                        barHidden={!second}
+                        barOverlay
+                        onSelect={noop}
+                        size="medium"
+                        tabSizing="content"
+                        tabs={[
+                            { id: "session", label: "Release desktop" },
+                            ...(second ? [{ id: "notes", label: "notes.md" }] : []),
+                        ]}
+                        trailing={
+                            <ViewerStack
+                                now={VIEWERS_NOW}
+                                viewers={VIEWERS_MIXED}
+                                zone={VIEWERS_ZONE}
+                            />
                         }
-                    />
+                    >
+                        <ConversationView
+                            agentAuthor={agentAuthor}
+                            conversationId={props.conversationId}
+                            dock={
+                                <ConversationDock
+                                    composer={COMPOSER}
+                                    composerPlaceholder="Message Happy…"
+                                    onComposerSend={noop}
+                                    onComposerValueChange={noop}
+                                    running={false}
+                                />
+                            }
+                            entries={ENTRIES}
+                            onToolMediaOpen={noop}
+                            running={false}
+                            style={{ flex: "1 1 auto", minWidth: 0 }}
+                            viewerId={happyAgentOwnerAuthor.id}
+                        />
+                    </TabbedPane>
                 </AppShell>
             </ThemeScope>
         </div>

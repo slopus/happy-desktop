@@ -10,7 +10,6 @@ import {
 import { Button } from "./Button";
 import type { IconName } from "./Icon";
 import type { KeyboardShortcut } from "./keyboardShortcut";
-import type { TransferZoneState } from "./tabTransfer";
 import { Tooltip } from "./Tooltip";
 import { TransferZone } from "./TransferZone";
 
@@ -35,8 +34,6 @@ export interface TaskLayoutDropTarget {
     /** What dropping here does: "Open to the side". */
     readonly label: string;
     readonly icon?: IconName;
-    /** Forces the target's appearance; a live drag draws the same two itself. */
-    readonly state?: TransferZoneState;
 }
 
 export type TaskLayoutProps = {
@@ -75,8 +72,6 @@ export type TaskLayoutProps = {
      * side pane's show and hide control: what is added goes to the side.
      */
     onAdd?: () => void;
-    /** Announced on the add control. */
-    addLabel?: string;
     /** Announced on the side pane's show and hide control. */
     sideToggleShortcut?: KeyboardShortcut;
     /**
@@ -84,8 +79,6 @@ export type TaskLayoutProps = {
      * `ConversationChatCard`. It is laid over the pane, which keeps its whole box.
      */
     floating?: ReactNode;
-    /** The narrowest either pane may be dragged to. */
-    paneMinWidth?: number;
     /**
      * The narrowest main may be beside an open side pane: no drag, snap, or
      * held side width puts it under this, and a held side gives way to it as
@@ -99,14 +92,6 @@ export type TaskLayoutProps = {
      * one the keyboard's pane commands act on. Main until the side pane is.
      */
     onFocusedPaneChange?: (pane: TaskLayoutPaneName) => void;
-    /** Accessible name of the divider. */
-    dividerLabel?: string;
-    /**
-     * Forces the divider's dragging appearance at this size, with its snap
-     * guides and readout, so a blueprint or a test can show it without a
-     * pointer.
-     */
-    dividerPreview?: TaskLayoutSplitSize;
     /**
      * Where a carried item may be dropped. `main` and `side` are the panes
      * themselves, each a whole region. `split` and `floating` are drawn over
@@ -129,7 +114,7 @@ const SNAPS: readonly { readonly main: number; readonly side: number }[] = [
     { main: 2, side: 1 },
 ];
 /** What a split is before anyone has sized it. */
-export const TASK_LAYOUT_DEFAULT_SIZE: TaskLayoutSplitSize = { kind: "ratio", main: 2, side: 1 };
+const TASK_LAYOUT_DEFAULT_SIZE: TaskLayoutSplitSize = { kind: "ratio", main: 2, side: 1 };
 const PANE_MIN_WIDTH = 280;
 /** How near a snap point the divider is taken to it, in CSS pixels. */
 const SNAP_DISTANCE = 12;
@@ -245,7 +230,7 @@ function sizeText(size: TaskLayoutSplitSize): string {
  * anywhere else, the side pane is held at the width it was given and main
  * takes the rest, so resizing the window resizes main. While the divider is
  * held the snap points are marked along the top edge and the divider says
- * what it would settle on. Neither pane goes below `paneMinWidth`, and a snap
+ * what it would settle on. Neither pane goes below 280px, and a snap
  * point one of them could not afford is not offered.
  *
  * The side pane can be folded away. Its show and hide control belongs to the
@@ -258,11 +243,8 @@ function sizeText(size: TaskLayoutSplitSize): string {
  */
 export function TaskLayout(props: TaskLayoutProps) {
     const [local, rest] = partitionComponentProps(props, [
-        "addLabel",
         "className",
         "defaultSize",
-        "dividerLabel",
-        "dividerPreview",
         "dropTargets",
         "floating",
         "main",
@@ -271,7 +253,6 @@ export function TaskLayout(props: TaskLayoutProps) {
         "onFocusedPaneChange",
         "onSideCollapsedChange",
         "onSizeChange",
-        "paneMinWidth",
         "side",
         "sideCollapsed",
         "sideToggleShortcut",
@@ -284,7 +265,7 @@ export function TaskLayout(props: TaskLayoutProps) {
     const drag = useRef<{ total: number; left: number; size: TaskLayoutSplitSize } | null>(null);
     const [dragSize, setDragSize] = useState<TaskLayoutSplitSize>();
     const [dragTotal, setDragTotal] = useState<number>();
-    const min = local.paneMinWidth ?? PANE_MIN_WIDTH;
+    const min = PANE_MIN_WIDTH;
     // Main's floor beside the side pane, which the takeover below starts
     // under: the two agree, so main is never narrower than it beside one.
     const mainMin = Math.max(min, local.mainReadableWidth ?? min);
@@ -354,7 +335,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         if (sizeOwned) setSizeLocal(next);
         local.onSizeChange?.(next);
     };
-    const dragging = dragSize !== undefined || local.dividerPreview !== undefined;
+    const dragging = dragSize !== undefined;
     // Only a split already open glides to a new size. Opening, unfolding, and
     // a split arriving go straight to their widths in the commit that shows
     // the side pane, as folding does: main gliding from the whole row would
@@ -393,7 +374,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         );
         return () => cancelAnimationFrame(frame);
     }, [glidePending, glide.key]);
-    const size = dragSize ?? local.dividerPreview ?? (sideOpen ? glide.drawn : settled);
+    const size = dragSize ?? (sideOpen ? glide.drawn : settled);
     const dragEnd = () => {
         const current = drag.current;
         if (!current) return;
@@ -436,7 +417,6 @@ export function TaskLayout(props: TaskLayoutProps) {
                 icon={target.icon ?? "panel-expand"}
                 id={target.id}
                 label={target.label}
-                state={target.state}
             >
                 {children}
             </TransferZone>
@@ -452,7 +432,7 @@ export function TaskLayout(props: TaskLayoutProps) {
     };
     const shut = collapsed || !split;
     const toggleLabel = shut ? "Show side pane" : "Hide side pane";
-    const addLabel = local.addLabel ?? "Add to the side";
+    const addLabel = "Add to the side";
     // Main's trailing top corner, outside the side pane: one node in one
     // place in the tree whether the side pane is open, folded, or absent, so
     // pressing the toggle keeps focus on it. It is laid over the layout, not
@@ -553,7 +533,6 @@ export function TaskLayout(props: TaskLayoutProps) {
                             id={local.dropTargets.split.id}
                             label={local.dropTargets.split.label}
                             placement="overlay"
-                            state={local.dropTargets.split.state}
                         />
                     </div>
                 ) : null}
@@ -569,7 +548,6 @@ export function TaskLayout(props: TaskLayoutProps) {
                             id={local.dropTargets.floating.id}
                             label={local.dropTargets.floating.label}
                             placement="overlay"
-                            state={local.dropTargets.floating.state}
                         />
                     </div>
                 ) : null}
@@ -584,7 +562,7 @@ export function TaskLayout(props: TaskLayoutProps) {
             </div>
             {split && !collapsed && !takeover ? (
                 <div
-                    aria-label={local.dividerLabel ?? "Resize panes"}
+                    aria-label="Resize panes"
                     aria-orientation="vertical"
                     aria-valuetext={sizeText(size)}
                     className="happy-task-layout__divider"

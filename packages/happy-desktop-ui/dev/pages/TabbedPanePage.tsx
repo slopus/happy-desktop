@@ -50,9 +50,6 @@ function Pane(props: {
     withTrailing?: boolean;
     barOverlay?: boolean;
     barHidden?: boolean;
-    barHeld?: boolean;
-    dropState?: "armed" | "over";
-    dropIndex?: number;
 }) {
     return (
         <div
@@ -78,11 +75,8 @@ function Pane(props: {
                     ) : undefined
                 }
                 activeId={props.active}
-                barHeld={props.barHeld}
                 barHidden={props.barHidden}
                 barOverlay={props.barOverlay}
-                dropIndex={props.dropIndex}
-                dropState={props.dropState}
                 closeLabel="Close session"
                 onClose={props.withClose ? () => {} : undefined}
                 onReorder={props.withReorder ? () => {} : undefined}
@@ -226,66 +220,6 @@ export function TabbedPanePage() {
                         <Pane active="one" barOverlay tabs={sessionTabs} withAction />
                         <Pane active="one" barHidden barOverlay tabs={sessionTabs.slice(0, 1)} />
                         <DimensionRule label="bar absolute over the body · body padding-top = bar height, 0 when hidden" />
-                    </div>
-                </Specimen>
-                <Specimen
-                    detail="A hidden bar whose height stays clear at the top of the body: a document starts below the band, so the strip arriving for a second tab covers only room that was already empty and the body's inset never changes."
-                    label="Held band"
-                    number="T-09"
-                    stage="app"
-                >
-                    <div
-                        style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "16px",
-                            padding: "24px",
-                        }}
-                    >
-                        <Pane
-                            active="one"
-                            barHeld
-                            barHidden
-                            barOverlay
-                            tabs={sessionTabs.slice(0, 1)}
-                            withTrailing
-                        />
-                        <Pane
-                            active="one"
-                            barHeld
-                            barOverlay
-                            tabs={sessionTabs.slice(0, 2)}
-                            withTrailing
-                        />
-                        <DimensionRule label="body padding-top = bar height in both · no veil · trailing controls in place" />
-                    </div>
-                </Specimen>
-                <Specimen
-                    detail="The strip as somewhere to drop something carried from elsewhere: outlined while armed, and in the drop colour with the slot marked while the pointer is over it. A hidden bar is shown for as long as it is a target."
-                    label="Strip as a drop target"
-                    number="T-10"
-                    stage="app"
-                >
-                    <div
-                        style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "16px",
-                            padding: "24px",
-                        }}
-                    >
-                        <Pane active="one" dropState="armed" tabs={sessionTabs} />
-                        <Pane active="one" dropIndex={2} dropState="over" tabs={sessionTabs} />
-                        <Pane
-                            active="one"
-                            barHeld
-                            barHidden
-                            barOverlay
-                            dropIndex={1}
-                            dropState="over"
-                            tabs={sessionTabs.slice(0, 1)}
-                        />
-                        <DimensionRule label="outline 2 inset 4 · insert rule 2 wide over the gap · no tab moves" />
                     </div>
                 </Specimen>
             </div>

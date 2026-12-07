@@ -2,7 +2,6 @@ import { type ReactNode } from "react";
 import { AppShell } from "../../src/AppShell";
 import { Button } from "../../src/Button";
 import { Sidebar } from "../../src/Sidebar";
-import { TaskLayout } from "../../src/TaskLayout";
 import { commandShortcut } from "../../src/keyboardShortcut";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
 
@@ -129,22 +128,6 @@ export function AppShellPage() {
             title="AppShell"
         >
             <Specimen
-                detail="no top/left inset · radius 8px · darker sidebar + inset separator share the card with the workspace, which holds a TaskLayout: main and a side pane at 2:1"
-                label="Full composition with a side pane"
-                number="01"
-                stage="chrome"
-            >
-                {window1024(
-                    <AppShell sidebar={sidebarSlot()} titleBar={titleBarSlot()}>
-                        <TaskLayout
-                            main={<Slot label="main" note="TaskLayout main pane" />}
-                            side={<Slot label="side" note="TaskLayout side pane · 2:1" />}
-                        />
-                    </AppShell>,
-                )}
-            </Specimen>
-
-            <Specimen
                 detail="no panel — sidebar and workspace share one card, flush to the title bar with 8px right/bottom clearance"
                 label="Sidebar, no panel"
                 number="02"
@@ -158,25 +141,8 @@ export function AppShellPage() {
             </Specimen>
 
             <Specimen
-                detail="sidebar omitted · a side pane held at 300px — it keeps that width, and main takes the rest"
-                label="No sidebar, side pane held at a width"
-                number="03"
-                stage="chrome"
-            >
-                {window1024(
-                    <AppShell titleBar={titleBarSlot()}>
-                        <TaskLayout
-                            defaultSize={{ kind: "fixed", side: 300 }}
-                            main={<Slot label="main" note="takes the rest" />}
-                            side={<Slot label="side" note="held at 300px" />}
-                        />
-                    </AppShell>,
-                )}
-            </Specimen>
-
-            <Specimen
-                detail="sidebarCollapsible: an 8px drag separator (role=separator) sits on the sidebar's inner edge, and the sidebar carries a collapse control. The workspace's TaskLayout divider snaps at 1:2, 1:1 and 2:1, and its side pane shows and hides from its own band."
-                label="Resizable sidebar + side pane"
+                detail="sidebarCollapsible: an 8px drag separator (role=separator) sits on the sidebar's inner edge, and the sidebar carries a collapse control"
+                label="Resizable sidebar"
                 number="04"
                 stage="chrome"
             >
@@ -186,11 +152,7 @@ export function AppShellPage() {
                         sidebarCollapsible
                         titleBar={titleBarSlot()}
                     >
-                        <TaskLayout
-                            main={<Slot label="main" note="TaskLayout main pane" />}
-                            onSideCollapsedChange={() => {}}
-                            side={<Slot label="side" note="resizable · snaps" />}
-                        />
+                        <Slot label="children" note="main workspace" />
                     </AppShell>,
                 )}
             </Specimen>
