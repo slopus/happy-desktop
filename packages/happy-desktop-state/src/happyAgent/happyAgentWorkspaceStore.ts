@@ -8,6 +8,7 @@ import {
     type HappyAgentTaskLayout,
     type HappyAgentTaskLayoutSize,
 } from "./happyAgentTaskLayout.js";
+import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type { SidebarReadAheadRows } from "../happyAgentConnection/types.js";
 import { happyAgentPanelChatOpen, type HappyAgentPanelChatHandle } from "./happyAgentPanelChat.js";
 import type { HappyAgentDeviceBridgesStore } from "./happyAgentDeviceBridgesStore.js";
@@ -2058,6 +2059,12 @@ export interface HappyAgentWorkspaceStore {
         placement: HappyAgentViewPlacement,
         version: number | undefined,
     ): void;
+    /**
+     * Opens an artifact as a main-content tab of its own and puts it on
+     * screen, at `version` or following the latest, without opening the
+     * panel or changing what it shows: a peeked artifact kept as main.
+     */
+    artifactMainOpen(artifactId: HappyAgentArtifactId, version: number | undefined): void;
     /**
      * Puts one main-content view on screen — an open file tab or a tool tab
      * moved into the main content — or clears it so the addressed conversation
@@ -9696,6 +9703,16 @@ export function happyAgentWorkspaceStoreCreate(
                 }
                 recompute();
             });
+        },
+        artifactMainOpen(artifactId, version) {
+            if (disposed) return;
+            const id = panel.artifactTabMainAdd(artifactId, version);
+            if (id === undefined) return;
+            activeMainViewId = id;
+            displayedMainViewId = id;
+            activeMainViewGroupId = addressedGroupId;
+            if (addressedGroupId !== undefined) groupTabRemember(addressedGroupId, id);
+            recompute();
         },
         artifactPlacementUpdate(viewId, placement, version) {
             if (disposed) return;
