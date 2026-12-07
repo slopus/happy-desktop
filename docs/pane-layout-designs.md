@@ -16,7 +16,8 @@ Kirill reviewed it. Update the status here when a design is approved or replaced
 
 | Design | Artifact | Status |
 | --- | --- | --- |
-| Peek, Back and Forward inside a task, and Cmd+Z | [Peek, Back and Cmd+Z: current proposal](happy://artifacts/b4cf9icsqhunta27zzj6lwl0) | Under review by Kirill. Nothing in it is built. |
+| Peek, Back and Forward inside a task, and Cmd+Z | [Peek, Back and Cmd+Z: current proposal](happy://artifacts/b4cf9icsqhunta27zzj6lwl0) | Under review by Kirill. Nothing in it is built. Cmd+Z (sections 6 to 8) is kept as the specification and built later (Kirill, 2026-12-07): main screen only, never a peek, and only soft, meaningful changes: reopen a closed tab, rejoin a task you left, restore an archived task, put back a sidebar row you moved. |
+| The open decisions for all of the above | [Pane layout: what still needs your approval](happy://artifacts/u2mq9m9xk4tj5ed8sb5ryw2o) | The list Kirill answers from. Cmd+K search is parked until the layout is on main and tested. |
 
 ## As built
 
