@@ -7,7 +7,10 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    /* Room between the signature and the field, so the letter ends before the form starts. */
+    /* Signs the letter: 8px under it, the gap its sentences would have
+       between paragraphs (the body's 16px top, less 8). Then room before the
+       form starts. */
+    margin-top: -8px;
     margin-bottom: 16px;
     color: var(--onboarding-foreground);
     font-family: var(--happy-font-ui);
@@ -27,16 +30,6 @@
     margin-left: 2px;
     margin-right: 2px;
     font-weight: 600;
-}
-
-.happy-cloud-waitlist .happy-button.happy-cloud-waitlist__founder-link {
-    border-radius: var(--happy-radius-pill);
-    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
-}
-
-.happy-cloud-waitlist .happy-button.happy-cloud-waitlist__founder-link:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
-    color: var(--onboarding-foreground);
 }
 
 /*
@@ -80,8 +73,56 @@
     min-height: 72px;
 }
 
-/* The line over the action takes two lines once joined; both are held from
-   the first frame, so joining moves nothing. */
-.happy-cloud-waitlist .happy-setup-page__action-lead {
-    min-height: 40px;
+/* Reserved, the field says "Secured" with its check, and its `@` fades with
+   the read-only value. */
+.happy-cloud-connect__handle:has(.happy-cloud-connect__handle-secured)
+    .happy-text-field__leading-text,
+.happy-cloud-connect__handle:has(.happy-cloud-connect__handle-secured)
+    input.happy-text-field__input {
+    opacity: 0.55;
+}
+
+/*
+ * Joined: "Just message me" and one centred group under the field, Email me
+ * first and wider, X and Discord right after it. It takes the room the
+ * empty action line used to keep, so joining moves nothing above it.
+ */
+.happy-cloud-waitlist__message {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    /* Over the field's empty line, so the group sits close under the field
+       and still fits the 640px window over the action. */
+    margin-top: -24px;
+}
+
+.happy-cloud-waitlist__message-line {
+    margin: 0;
+    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    line-height: 18px;
+    text-align: center;
+}
+
+.happy-cloud-waitlist__message-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+}
+
+.happy-cloud-waitlist .happy-button.happy-cloud-waitlist__email {
+    min-width: 168px;
+    border-radius: var(--happy-radius-pill);
+}
+
+.happy-cloud-waitlist .happy-button.happy-cloud-waitlist__email .happy-button__label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.happy-cloud-waitlist .happy-button.happy-cloud-waitlist__social {
+    border-radius: var(--happy-radius-pill);
 }

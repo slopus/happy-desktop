@@ -243,7 +243,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Waitlist joined",
-        detail: "reserved in place · field secured, Set up Happy on my machine where Reserve stood · nothing moved",
+        detail: "reserved in place · field Secured, message me with Email, X and Discord, Set up Happy where Reserve stood · nothing moved",
         view: {
             kind: "create",
             name: "acme",
