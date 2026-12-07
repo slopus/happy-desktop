@@ -7,10 +7,17 @@ import {
 } from "./happyAgentUserSettings.js";
 
 export type HappyAgentCompletionSound = "always" | "focused" | "never";
+/**
+ * When a message from another person makes a sound: `unfocused` only while
+ * the window is in the background. Whatever is chosen, the conversation the
+ * reader is looking at in a focused window stays silent.
+ */
+export type HappyAgentMessageSound = "always" | "unfocused" | "never";
 /** Hidden bots are also excluded from counts and completion sounds. */
 export type HappyAgentBotAttention = "normal" | "muted" | "hidden";
 export interface HappyAgentAttentionConnection {
     readonly completionSound: HappyAgentCompletionSound;
+    readonly messageSound: HappyAgentMessageSound;
     /** Preferences loaded for the current connection, including a confirmed device fallback. */
     readonly completionSoundReady: boolean;
     readonly mutedBots: ReadonlySet<HappyAgentBotId>;
@@ -34,6 +41,8 @@ export interface HappyAgentAttentionWriteDocument {
 }
 export interface HappyAgentAttentionConnectionDocument {
     readonly completionSound: HappyAgentCompletionSound;
+    /** Absent in a record written before the choice existed. */
+    readonly messageSound?: HappyAgentMessageSound;
     readonly mutedBots: readonly string[];
     readonly hiddenBots: readonly string[];
     readonly userSettings?: "supported" | "unsupported";
@@ -52,6 +61,7 @@ export interface HappyAgentAttentionStore {
     get(): HappyAgentAttentionSnapshot;
     subscribe(listener: () => void): () => void;
     completionSoundUpdate(connectionId: string, sound: HappyAgentCompletionSound): void;
+    messageSoundUpdate(connectionId: string, sound: HappyAgentMessageSound): void;
     botMutedUpdate(connectionId: string, botId: HappyAgentBotId, muted: boolean): void;
     botHiddenUpdate(connectionId: string, botId: HappyAgentBotId, hidden: boolean): void;
 }
@@ -61,10 +71,12 @@ export interface HappyAgentAttentionStoreOptions {
     readonly now?: () => number;
 }
 const COMPLETION_SOUND_KEY = "happy-desktop.completionSound";
+const MESSAGE_SOUND_KEY = "happy-desktop.messageSound";
 const BOT_KEY_PREFIX = "happy-desktop.bot.";
 const NO_BOTS: ReadonlySet<HappyAgentBotId> = new Set();
 const CONNECTION_DEFAULT: HappyAgentAttentionConnection = {
     completionSound: "always",
+    messageSound: "unfocused",
     completionSoundReady: false,
     mutedBots: NO_BOTS,
     hiddenBots: NO_BOTS,
@@ -90,6 +102,7 @@ type Choices = Omit<HappyAgentAttentionConnection, "saveError" | "completionSoun
 function attentionKey(key: string): boolean {
     return (
         key === COMPLETION_SOUND_KEY ||
+        key === MESSAGE_SOUND_KEY ||
         (key.startsWith(BOT_KEY_PREFIX) && key.length > BOT_KEY_PREFIX.length)
     );
 }
@@ -101,6 +114,12 @@ function completionSoundParse(value: unknown): HappyAgentCompletionSound {
 }
 function completionSoundValue(sound: HappyAgentCompletionSound): UserSettingValue {
     return sound === "always" ? null : sound;
+}
+function messageSoundParse(value: unknown): HappyAgentMessageSound {
+    return value === "always" || value === "never" ? value : "unfocused";
+}
+function messageSoundValue(sound: HappyAgentMessageSound): UserSettingValue {
+    return sound === "unfocused" ? null : sound;
 }
 function botValue(muted: boolean, hidden: boolean): UserSettingValue {
     return muted || hidden ? { muted, hidden } : null;
@@ -120,6 +139,7 @@ function setsEqual<T>(left: ReadonlySet<T>, right: ReadonlySet<T>): boolean {
 function choicesEqual(left: Choices, right: Choices): boolean {
     return (
         left.completionSound === right.completionSound &&
+        left.messageSound === right.messageSound &&
         setsEqual(left.mutedBots, right.mutedBots) &&
         setsEqual(left.hiddenBots, right.hiddenBots)
     );
@@ -129,6 +149,7 @@ function choicesParse(value: unknown): Choices {
         typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
     return {
         completionSound: completionSoundParse(stored["completionSound"]),
+        messageSound: messageSoundParse(stored["messageSound"]),
         mutedBots: botIdsParse(stored["mutedBots"]),
         hiddenBots: botIdsParse(stored["hiddenBots"]),
     };
@@ -150,6 +171,7 @@ function choicesOfValues(values: ReadonlyMap<string, UserSettingValue>): Choices
     }
     return {
         completionSound: completionSoundParse(values.get(COMPLETION_SOUND_KEY)),
+        messageSound: messageSoundParse(values.get(MESSAGE_SOUND_KEY)),
         mutedBots,
         hiddenBots,
     };
@@ -165,6 +187,7 @@ export function happyAgentAttentionStoreOwnedCreate(options: HappyAgentAttention
         encode(choices) {
             const values = new Map<string, UserSettingValue>([
                 [COMPLETION_SOUND_KEY, completionSoundValue(choices.completionSound)],
+                [MESSAGE_SOUND_KEY, messageSoundValue(choices.messageSound)],
             ]);
             for (const botId of new Set([...choices.mutedBots, ...choices.hiddenBots]))
                 values.set(
@@ -176,6 +199,7 @@ export function happyAgentAttentionStoreOwnedCreate(options: HappyAgentAttention
         deviceParse: choicesParse,
         deviceSerialize: (choices) => ({
             completionSound: choices.completionSound,
+            messageSound: choices.messageSound,
             mutedBots: [...choices.mutedBots],
             hiddenBots: [...choices.hiddenBots],
         }),
@@ -205,6 +229,7 @@ export function happyAgentAttentionStoreOwnedCreate(options: HappyAgentAttention
                                       {
                                           ...record,
                                           completionSound: choices.completionSound,
+                                          messageSound: choices.messageSound,
                                           mutedBots: [...choices.mutedBots],
                                           hiddenBots: [...choices.hiddenBots],
                                       },
@@ -253,6 +278,12 @@ export function happyAgentAttentionStoreOwnedCreate(options: HappyAgentAttention
                 completionSound,
             });
         },
+        messageSoundUpdate(connectionId, messageSound) {
+            driver.choicesUpdate(connectionId, {
+                ...driver.choicesRead(connectionId),
+                messageSound,
+            });
+        },
         botMutedUpdate(connectionId, botId, muted) {
             const current = driver.choicesRead(connectionId);
             driver.choicesUpdate(connectionId, {
@@ -294,6 +325,7 @@ export const happyAgentAttentionStoreNoop: HappyAgentAttentionStore = {
     get: () => EMPTY_SNAPSHOT,
     subscribe: () => () => undefined,
     completionSoundUpdate: () => undefined,
+    messageSoundUpdate: () => undefined,
     botMutedUpdate: () => undefined,
     botHiddenUpdate: () => undefined,
 };

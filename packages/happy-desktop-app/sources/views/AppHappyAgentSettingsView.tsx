@@ -4,6 +4,7 @@ import type {
     DesktopNotificationsStore,
     HappyAgentAttentionStore,
     HappyAgentCompletionSound,
+    HappyAgentMessageSound,
     HappyAgentChangeTiersSnapshot,
     HappyAgentChangeTiersStore,
     ExperimentsStore,
@@ -2175,6 +2176,10 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                   .completionSound,
                               onCompletionSoundChange: (sound: HappyAgentCompletionSound) =>
                                   attentionStore.completionSoundUpdate(host.id, sound),
+                              messageSound: happyAgentAttentionConnection(attention, host.id)
+                                  .messageSound,
+                              onMessageSoundChange: (sound: HappyAgentMessageSound) =>
+                                  attentionStore.messageSoundUpdate(host.id, sound),
                           }
                         : {})}
                     {...(props.notifications

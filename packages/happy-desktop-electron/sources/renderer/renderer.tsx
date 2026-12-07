@@ -152,6 +152,7 @@ import { dockUnreadPublish, happyAgentEntryUnreadCount } from "./dockUnread";
 import { happyAgentListedConversations } from "./happyAgentListed";
 import { completionChimePlay, completionChimeWanted } from "./completionChime";
 import { desktopArchivedAgentsPersistence } from "./desktopArchivedAgents";
+import { humanChimePlay, humanChimeWanted } from "./humanChime";
 import { desktopAttentionPersistence } from "./desktopAttention";
 import { happyAgentDirectoryAgentWorking, keepAwakePublish } from "./keepAwake";
 import { desktopRuntimeStoreCreate, type DesktopRuntimeStore } from "./runtimeStore";
@@ -2342,6 +2343,22 @@ if (mediaPreviewBridge) {
             // showing at the moment it is opened and keeps it.
             terminalColorScheme: () => appearance.get().appearance,
             viewersActivity: viewersActivityCreate(),
+            messagingMessageArrived: (happyAgentId, channelId) => {
+                humanChimePlay(() =>
+                    humanChimeWanted({
+                        attention: attention.get(),
+                        happyAgentId,
+                        channelId,
+                        activeHappyAgentId:
+                            happyAgents.get().activeHappyAgentId ?? LOCAL_HAPPY_AGENT_ID,
+                        route: happyAgentRoutePathParse(
+                            (connectionUis.get(happyAgentId)?.router ?? happyAgentRouter).state
+                                .location.pathname,
+                        ),
+                        windowFocused: document.hasFocus(),
+                    }),
+                );
+            },
             sessionFinished: (happyAgentId, sessionId, stillCurrent) => {
                 completionChimePlay(
                     () =>

@@ -22,6 +22,7 @@ import {
     type HappyMessagingChannelId,
     type HappyMessagingJoinedChannel,
     type HappyMessagingMembership,
+    type HappyMessagingMessage,
     type HappyMessagingNotifyLevel,
     type HappyMessagingPerson,
     type HappyMessagingReadState,
@@ -130,6 +131,14 @@ export interface HappyMessagingStoreWriter {
     joinedReceived(joined: HappyMessagingJoinedChannel): void;
     channelReceived(channel: HappyMessagingChannel): void;
     readReceived(channelId: HappyMessagingChannelId, read: HappyMessagingReadState): void;
+    /**
+     * Messages the open channel read past the newest it held. The list may
+     * read the same news a moment later, already marked read by that channel.
+     */
+    messagesArrived(
+        channelId: HappyMessagingChannelId,
+        messages: readonly HappyMessagingMessage[],
+    ): void;
     /** The reader is no longer in the channel, or it is archived. */
     channelGone(channelId: HappyMessagingChannelId): void;
 }
@@ -140,6 +149,13 @@ export interface HappyMessagingStoreDeps {
     readonly sync: HappyAgentSync;
     /** The people on the server, as the connection holds them, and which one the reader is. */
     readonly team: () => HappyAgentTeamRoster;
+    /**
+     * A message from another person arrived in a channel or direct message
+     * that notifies the reader: every message where it notifies of all, only
+     * one naming the reader where it notifies of mentions, none where muted.
+     * Told once per read of the list that found it, never for the first read.
+     */
+    readonly messageArrived?: (channelId: HappyMessagingChannelId) => void;
 }
 
 const NO_CHANNELS: readonly HappyMessagingJoinedChannel[] = [];
@@ -195,6 +211,24 @@ function inSidebarOrder(
     return kept.concat([...remaining.values()]);
 }
 
+/**
+ * Whether the list as just read holds news for the reader that the list
+ * before it did not. The server counts only other people's messages as
+ * unread, so a count that grew is one of theirs arriving.
+ */
+function arrivedIn(
+    before: HappyMessagingJoinedChannel | undefined,
+    after: HappyMessagingJoinedChannel,
+): boolean {
+    if (after.channel.archivedAt !== null || after.membership.notify === "none") return false;
+    // A channel the reader was just added to counts from nothing.
+    const seen = before?.read ?? { lastSeq: 0, unread: 0, mentions: 0 };
+    if (after.read.lastSeq <= seen.lastSeq) return false;
+    return after.membership.notify === "mentions"
+        ? after.read.mentions > seen.mentions
+        : after.read.unread > seen.unread;
+}
+
 /** The read state of a channel once everything in it is read. */
 function readAll(read: HappyMessagingReadState): HappyMessagingReadState {
     return { ...read, readSeq: read.lastSeq, unread: 0, mentions: 0, markedUnread: false };
@@ -223,6 +257,13 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
     const pendingMembership = new Map<HappyMessagingChannelId, HappyMessagingMembership>();
     const leaving = new Set<HappyMessagingChannelId>();
     /** The roster last projected into `people`, so an unchanged one keeps its map. */
+    /** The newest message each channel has been heard for, so none is heard twice. */
+    const heard = new Map<HappyMessagingChannelId, number>();
+    const arrivalTell = (channelId: HappyMessagingChannelId, seq: number): void => {
+        if (seq <= (heard.get(channelId) ?? 0)) return;
+        heard.set(channelId, seq);
+        deps.messageArrived?.(channelId);
+    };
     let rosterSeen: HappyAgentTeamRoster | undefined;
     let follow: AbortController | undefined;
     let reading = false;
@@ -328,6 +369,12 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             .then(
                 ([channels, permitted]) => {
                     if (disposed) return;
+                    const arrived =
+                        deps.messageArrived === undefined || snapshot.status !== "ready"
+                            ? []
+                            : channels.filter((entry) =>
+                                  arrivedIn(joined.get(entry.channel.id), entry),
+                              );
                     joined = new Map(channels.map((entry) => [entry.channel.id, entry]));
                     const { error: _cleared, ...rest } = snapshot;
                     snapshot = rest;
@@ -335,6 +382,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                         status: "ready",
                         ...permitted,
                     });
+                    for (const entry of arrived) arrivalTell(entry.channel.id, entry.read.lastSeq);
                 },
                 (error: unknown) => {
                     if (disposed) return;
@@ -700,6 +748,21 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             if (entry === undefined) return;
             joined = new Map(joined).set(channelId, { ...entry, read });
             republish();
+        },
+        messagesArrived(channelId, messages) {
+            const entry = joinedOf(channelId);
+            const viewerId = deps.team().viewerId;
+            if (entry === undefined || viewerId === undefined) return;
+            const notify = (pendingMembership.get(channelId) ?? entry.membership).notify;
+            if (notify === "none") return;
+            let seq = 0;
+            for (const message of messages)
+                if (
+                    message.authorUserId !== viewerId &&
+                    (notify === "all" || message.mentions.includes(viewerId))
+                )
+                    seq = Math.max(seq, message.seq);
+            if (seq > 0) arrivalTell(channelId, seq);
         },
         channelGone(channelId) {
             if (!joinedOf(channelId)) return;

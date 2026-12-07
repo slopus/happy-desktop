@@ -149,6 +149,8 @@ function General(props: { pickerOpen?: boolean }) {
             onKeepAwakeChange={noop}
             completionSound="focused"
             onCompletionSoundChange={noop}
+            messageSound="unfocused"
+            onMessageSoundChange={noop}
             onUsageAnalyticsChange={noop}
             usageAnalyticsEnabled
             onPermissionModeChange={noop}

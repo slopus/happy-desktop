@@ -1,5 +1,6 @@
 import type {
     HappyAgentCompletionSound,
+    HappyAgentMessageSound,
     HappyAgentMenusSnapshot,
     HappyAgentNewSessionStart,
     HappyAgentPermissionMode,
@@ -92,6 +93,12 @@ export type HappyAgentGeneralSettingsProps = {
     completionSound?: HappyAgentCompletionSound;
     onCompletionSoundChange?: (sound: HappyAgentCompletionSound) => void;
     /**
+     * When a message from another person in a channel or direct message makes
+     * a sound. Absent where the host plays no sound, which offers no control.
+     */
+    messageSound?: HappyAgentMessageSound;
+    onMessageSoundChange?: (sound: HappyAgentMessageSound) => void;
+    /**
      * Whether the app icon counts the conversations waiting for the reader.
      * Absent where the host has no icon to mark, which offers no control.
      */
@@ -156,6 +163,12 @@ const scrollbarSegments = [
 const completionSoundSegments = [
     { value: "always", label: "Always" },
     { value: "focused", label: "When focused" },
+    { value: "never", label: "Never" },
+];
+
+const messageSoundSegments = [
+    { value: "always", label: "Always" },
+    { value: "unfocused", label: "When not focused" },
     { value: "never", label: "Never" },
 ];
 
@@ -324,6 +337,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                 </HappyAgentSettingsSection>
             ) : null}
             {(props.completionSound && props.onCompletionSoundChange) ||
+            (props.messageSound && props.onMessageSoundChange) ||
             props.onDockBadgeShownChange ||
             props.onSubtaskUnreadShownChange ? (
                 <HappyAgentSettingsSection title="Notifications">
@@ -344,6 +358,25 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                             }
                             description="Plays when a conversation finishes. Saved per connection."
                             label="Completion sound"
+                        />
+                    ) : null}
+                    {props.messageSound && props.onMessageSoundChange ? (
+                        <FormRow
+                            control={
+                                <SegmentedControl
+                                    aria-label="Message sound"
+                                    onChange={(value) =>
+                                        props.onMessageSoundChange?.(
+                                            value as HappyAgentMessageSound,
+                                        )
+                                    }
+                                    segments={messageSoundSegments}
+                                    size="small"
+                                    value={props.messageSound}
+                                />
+                            }
+                            description="Plays when someone writes in a channel or direct message that notifies you. Never for the conversation you are reading. Saved per connection."
+                            label="Message sound"
                         />
                     ) : null}
                     {props.onDockBadgeShownChange ? (

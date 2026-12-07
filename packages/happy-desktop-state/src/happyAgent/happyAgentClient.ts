@@ -748,6 +748,8 @@ export interface HappyAgentWorkspaceClientDeps {
     /** Happy Cloud's own routes, on every Happy Cloud connection, in the desktop and on the web. */
     readonly cloudRequest?: HappyCloudRequest;
     readonly messagingFileSave?: (data: Blob, name: string) => void;
+    /** Another person's message arrived in a channel that notifies the reader. */
+    readonly messagingMessageArrived?: (channelId: HappyMessagingChannelId) => void;
     /** A Happy Cloud server's own routes, and how this window drops the server. */
     readonly cloudServer?: {
         readonly serverName: string;
@@ -1061,6 +1063,9 @@ export function happyAgentWorkspaceClientCreate(
             request,
             sync: deps.connection.sync,
             team: () => deps.connection.team(),
+            ...(deps.messagingMessageArrived
+                ? { messageArrived: deps.messagingMessageArrived }
+                : {}),
         }));
     const messagingChannelStores = new Map<HappyMessagingChannelId, HappyMessagingChannelStore>();
     const userProfileStores = new Map<string, HappyAgentUserProfileStore>();
