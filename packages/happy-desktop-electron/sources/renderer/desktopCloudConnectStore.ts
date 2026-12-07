@@ -323,8 +323,8 @@ export function desktopCloudConnectStoreCreate(input: {
         }
     };
     /**
-     * The create step, its server's picture picked afresh. An account on no
-     * server reserves its first server's handle and joins the waitlist there.
+     * The create step: every new server, the account's first or not,
+     * reserves its handle and joins the waitlist there.
      */
     const createView = (): CloudConnectView => {
         picture?.pictureClear();
@@ -336,7 +336,7 @@ export function desktopCloudConnectStoreCreate(input: {
             placeholderSeed: crypto.randomUUID(),
             availability: "idle",
             back: servers.length > 0,
-            ...(servers.length === 0 ? { waitlist: email === undefined ? {} : { email } } : {}),
+            waitlist: email === undefined ? {} : { email },
         };
     };
     /** A server's reservation as it stood when it was made: joined, its handle settled. */
@@ -537,8 +537,10 @@ export function desktopCloudConnectStoreCreate(input: {
         if (!current(asked)) return;
         if (!answer.ok) {
             if ("code" in answer && answer.code === "sign_in_required") signInAgain();
-            else if (view?.kind === "create" && view.waitlist?.joined) {
-                // Reserved and waiting its turn: the step keeps saying so.
+            else if (view?.kind === "create" && view.waitlist) {
+                // Reserved, though not signed in to yet: the handle is the
+                // account's, so the step turns joined, once.
+                set({ ...view, busy: undefined, waitlist: { ...view.waitlist, joined: true } });
             } else if (view?.kind === "create") {
                 // The server exists, so its name is taken now: it waits on
                 // the account's servers, saying why, to be joined from its row.
@@ -549,10 +551,19 @@ export function desktopCloudConnectStoreCreate(input: {
             }
             return;
         }
-        // Reserved and waiting its turn: the server is in the sidebar behind
-        // the screen, and the screen stays on the reservation until it is
-        // closed. Opening the server shows the same page.
-        if (view?.kind === "create" && view.waitlist?.joined) return;
+        // Reserved and waiting its turn: the step turns joined only now, with
+        // the server's answer in hand, so it changes once. The server is in
+        // the sidebar behind the screen, and the screen stays on the
+        // reservation until it is closed. Opening the server shows the same
+        // page. Let in, the screen goes onto its setup.
+        if (
+            view?.kind === "create" &&
+            view.waitlist &&
+            input.waitlisted?.(happyCloudConnectionId(server.name))
+        ) {
+            set({ ...view, busy: undefined, waitlist: { ...view.waitlist, joined: true } });
+            return;
+        }
         generation += 1;
         picture?.pictureClear();
         set(undefined);
@@ -976,19 +987,15 @@ export function desktopCloudConnectStoreCreate(input: {
                     });
                     if (!current(asked)) return;
                     if (!answer.ok) refused(answer);
-                    else if (view?.kind === "create" && view.waitlist) {
-                        // Reserved: the step says so where it stands, and the
-                        // server is signed in to behind it. Waitlisted, it
-                        // keeps its turn's screen in its place; let in, its
-                        // setup is there once the screen goes.
-                        servers = [answer.value];
-                        set({
-                            ...view,
-                            busy: undefined,
-                            waitlist: { ...view.waitlist, joined: true },
-                        });
+                    else {
+                        // Reserved: Reserve stays busy while the server is
+                        // signed in to behind the screen and says whether it
+                        // lets its member in; `connect` then moves the step
+                        // once, to joined or onto the server.
+                        if (view?.kind === "create" && view.waitlist)
+                            servers = [...servers, answer.value];
                         void connect(answer.value, placeholderSeed);
-                    } else void connect(answer.value, placeholderSeed);
+                    }
                 });
         },
         logoPress() {
