@@ -12,6 +12,10 @@ import type {
 } from "./happyAgentTypes.js";
 import type { HappyAgentPanelChatHandle, HappyAgentPanelChatStore } from "./happyAgentPanelChat.js";
 import type { HappyAgentPanelMemory } from "./happyAgentWorkspaceMemory.js";
+import type {
+    HappyAgentTaskLayoutSize,
+    HappyAgentTaskLayoutTabId,
+} from "./happyAgentTaskLayout.js";
 
 declare const happyAgentPanelTabIdBrand: unique symbol;
 
@@ -130,6 +134,7 @@ export interface HappyAgentBrowserUpdate {
  */
 export interface HappyAgentPanelSnapshot {
     readonly open: boolean;
+    readonly taskSide?: HappyAgentTaskSideSnapshot;
     readonly tabs: readonly HappyAgentPanelTabSnapshot[];
     /** Every live browser, including other groups, until its tab truly closes. */
     readonly browserTabs: readonly Extract<HappyAgentPanelTabSnapshot, { kind: "browser" }>[];
@@ -211,6 +216,21 @@ export interface HappyAgentPanelSnapshot {
     readonly terminalRefusal?: string;
 }
 
+/** The addressed Cloud task's side pane, including this renderer's home view. */
+export interface HappyAgentTaskSideSnapshot {
+    readonly owner: HappyAgentSessionId;
+    readonly shown: boolean;
+    readonly front: "home" | "local" | "shared";
+    /** Kept even when the last shared tab has closed. */
+    readonly size?: HappyAgentTaskLayoutSize;
+}
+
+interface SharedTaskSide {
+    readonly active: HappyAgentTaskLayoutTabId;
+    readonly collapsed: boolean;
+    readonly size: HappyAgentTaskLayoutSize | null;
+}
+
 /** What the transient artifact tab is showing. */
 export interface HappyAgentPanelArtifactView {
     readonly artifactId: HappyAgentArtifactId;
@@ -227,6 +247,10 @@ export interface HappyAgentPanelStore {
      * one. The panel shows its own content and offers to start a terminal.
      */
     panelToggle(): void;
+    taskSideHomeShow(): void;
+    taskSideShownSet(shown: boolean): void;
+    taskSideSharedSelect(): void;
+    taskSideSizeUpdate(size: HappyAgentTaskLayoutSize): void;
     /** Selects the workspace-files tab, bringing it back if closed, and opens the panel. */
     filesSelect(): void;
     /** Closes the Files tab; the pane closes with it when nothing else is in the strip. */
@@ -421,20 +445,9 @@ export interface HappyAgentPanelStore {
         groupId: HappyAgentGroupId | undefined,
         conversationId: HappyAgentSessionId | undefined,
         terminalRefusal?: string,
+        /** Undefined outside a Cloud layout; null for a task without a shared split. */
+        taskSide?: SharedTaskSide | null,
     ): void;
-
-    /**
-     * Applies the shared side pane of the task the addressed group is, named
-     * by `key`: whether the layout has one, whether it is folded, and which of
-     * its tabs is in front. Authoritative input from the panel's owner,
-     * reported with every projection of the task; the same key again does
-     * nothing. The panel open is this viewer's own view in front of that
-     * pane, and it stays in front only until the pane changes, by anyone: a
-     * new key closes the panel, so what the layout now says is what is shown.
-     * The key is remembered with the panel, so a reload does not open it again
-     * over a pane that has changed since.
-     */
-    sharedSideApply(key: string): void;
 
     /**
      * Applies the compute one agent's server states for it. This is
@@ -596,7 +609,9 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     /** Which live tool tab each group had selected, so returning to it lands there. */
     const activeByGroup = new Map<HappyAgentGroupId, HappyAgentPanelTabId>();
     /** Whether each group's panel was showing, and how wide, when it was left. */
-    const chromeByGroup = new Map<HappyAgentGroupId, { open: boolean; sharedSide?: string }>();
+    const chromeByGroup = new Map<HappyAgentGroupId, { open: boolean }>();
+    const taskSides = new Map<HappyAgentSessionId, HappyAgentTaskSideSnapshot>();
+    const sharedTaskSides = new Map<HappyAgentSessionId, SharedTaskSide>();
     /** What each group's panel was showing when it was left, beside its live tabs. */
     const viewsByGroup = new Map<HappyAgentGroupId, PanelGroupViews>();
     /** Groups whose remembered arrangement has already been read back in this run. */
@@ -607,8 +622,53 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     /** Why a shell cannot be started in the current scope; supplied by the owner. */
     let terminalRefusal: string | undefined;
     let open = false;
-    /** The shared side pane the addressed group's panel was last told of; see `sharedSideApply`. */
-    let sharedSide: string | undefined;
+    let taskSide: HappyAgentTaskSideSnapshot | undefined;
+    const taskSideSet = (next: HappyAgentTaskSideSnapshot): void => {
+        if (
+            taskSide?.owner === next.owner &&
+            taskSide.shown === next.shown &&
+            taskSide.front === next.front &&
+            taskSide.size?.kind === next.size?.kind &&
+            taskSide.size?.side === next.size?.side &&
+            (taskSide.size?.kind !== "ratio" ||
+                (next.size?.kind === "ratio" && taskSide.size.main === next.size.main))
+        )
+            return;
+        taskSide = next;
+        taskSides.set(next.owner, next);
+    };
+    const taskSideApply = (
+        owner: HappyAgentSessionId | undefined,
+        shared: SharedTaskSide | null | undefined,
+    ): void => {
+        if (owner === undefined || shared === undefined) {
+            taskSide = undefined;
+            return;
+        }
+        const before = sharedTaskSides.get(owner);
+        const left = taskSides.get(owner);
+        if (shared === null) sharedTaskSides.delete(owner);
+        else sharedTaskSides.set(owner, shared);
+        // The current contract has no actor. A new shared selection takes
+        // precedence, but a fold, resize, or echo of the same selection does not.
+        const size = shared?.size ?? left?.size;
+        taskSideSet({
+            owner,
+            shown:
+                shared !== null && shared.collapsed !== before?.collapsed
+                    ? !shared.collapsed
+                    : (left?.shown ?? false),
+            front:
+                shared !== null && shared.active !== before?.active
+                    ? "shared"
+                    : (left?.front ?? "home"),
+            ...(size === undefined ? {} : { size }),
+        });
+    };
+    const localShow = (): void => {
+        open = true;
+        if (taskSide) taskSideSet({ ...taskSide, shown: true, front: "local" });
+    };
     let activeViewId: HappyAgentPanelSnapshot["activeViewId"] = "files";
     let activityViewShown = false;
     let usageViewShown = false;
@@ -703,6 +763,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             browserRecent: (groupId && recentByGroup.get(groupId)) || NO_RECENT,
             ...(artifactView === undefined ? {} : { artifactView }),
             open,
+            ...(taskSide === undefined ? {} : { taskSide }),
             browserTabs: tabs.flatMap((tab) =>
                 tab.kind === "browser" && tab.agentId !== undefined
                     ? [
@@ -750,6 +811,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             next.browserTabs.every((tab, index) => tabSame(snapshot.browserTabs[index], tab));
         if (
             next.open === snapshot.open &&
+            next.taskSide === snapshot.taskSide &&
             next.activeViewId === snapshot.activeViewId &&
             next.usageViewOpen === snapshot.usageViewOpen &&
             next.devicesViewOpen === snapshot.devicesViewOpen &&
@@ -788,6 +850,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             browserRecent: next.browserRecent,
             ...(next.artifactView === undefined ? {} : { artifactView: next.artifactView }),
             open: next.open,
+            ...(next.taskSide === undefined ? {} : { taskSide: next.taskSide }),
             tabs: projectedTabs,
             browserTabs: browsersSame
                 ? snapshot.browserTabs
@@ -843,9 +906,6 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         );
         deps.memoryWrite(group, {
             open: addressed ? open : (chromeByGroup.get(group)?.open ?? false),
-            ...((addressed ? sharedSide : chromeByGroup.get(group)?.sharedSide) === undefined
-                ? {}
-                : { sharedSide: addressed ? sharedSide : chromeByGroup.get(group)?.sharedSide }),
             browsers: browsers.map(({ tab, agentId, networkId }) => ({
                 url: tab.url ?? "about:blank",
                 label: tab.label,
@@ -1013,7 +1073,6 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         else activeByGroup.delete(group);
         chromeByGroup.set(group, {
             open: memory.open,
-            ...(memory.sharedSide === undefined ? {} : { sharedSide: memory.sharedSide }),
         });
         if (memory.artifactView !== undefined)
             viewsByGroup.set(group, {
@@ -1044,7 +1103,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         tab.placement = "panel";
         activeByGroup.set(groupId, tab.id);
         activeViewId = tab.id;
-        open = true;
+        localShow();
         remember();
         recompute();
     };
@@ -1156,11 +1215,31 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             remember();
             recompute();
         },
+        taskSideHomeShow() {
+            if (disposed || !taskSide) return;
+            taskSideSet({ ...taskSide, shown: true, front: "home" });
+            recompute();
+        },
+        taskSideShownSet(shown) {
+            if (disposed || !taskSide) return;
+            taskSideSet({ ...taskSide, shown });
+            recompute();
+        },
+        taskSideSharedSelect() {
+            if (disposed || !taskSide) return;
+            taskSideSet({ ...taskSide, front: "shared" });
+            recompute();
+        },
+        taskSideSizeUpdate(size) {
+            if (disposed || !taskSide) return;
+            taskSideSet({ ...taskSide, size });
+            recompute();
+        },
         filesSelect() {
             if (disposed) return;
             filesViewShown = true;
             activeViewId = "files";
-            open = true;
+            localShow();
             remember();
             recompute();
         },
@@ -1174,12 +1253,17 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         artifactsSelect() {
             if (disposed) return;
             activeViewId = "artifacts";
-            open = true;
+            localShow();
             remember();
             recompute();
         },
         activitySelect() {
             if (disposed) return;
+            if (taskSide) {
+                taskSideSet({ ...taskSide, shown: true, front: "home" });
+                recompute();
+                return;
+            }
             activityViewShown = true;
             activeViewId = "activity";
             open = true;
@@ -1201,7 +1285,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (disposed || !conversationId) return;
             usageViewShown = true;
             activeViewId = "usage";
-            open = true;
+            localShow();
             remember();
             recompute();
         },
@@ -1219,7 +1303,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (disposed || !groupId) return;
             devicesViewShown = true;
             activeViewId = "devices";
-            open = true;
+            localShow();
             remember();
             recompute();
         },
@@ -1246,7 +1330,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             previewMediaIndex = mediaIndex;
             previewConversationId = conversationId;
             activeViewId = "preview";
-            open = true;
+            localShow();
             remember();
             recompute();
         },
@@ -1264,7 +1348,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             changeViewPath = path;
             changeConversationId = conversationId;
             activeViewId = "change";
-            open = true;
+            localShow();
             remember();
             recompute();
             deps.detailOpened?.();
@@ -1281,7 +1365,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (disposed) return;
             fileViewShown = true;
             activeViewId = "file";
-            open = true;
+            localShow();
             remember();
             recompute();
             deps.detailOpened?.();
@@ -1298,7 +1382,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (artifactView?.artifactId !== artifactId || artifactView.version !== version)
                 artifactView = version === undefined ? { artifactId } : { artifactId, version };
             activeViewId = "artifact";
-            open = true;
+            localShow();
             remember();
             recompute();
         },
@@ -1360,7 +1444,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                     ? { artifactId: tab.artifactId }
                     : { artifactId: tab.artifactId, version };
             activeViewId = "artifact";
-            open = true;
+            localShow();
             remember();
             recompute();
         },
@@ -1391,14 +1475,14 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 (tab) => tab.id === replacing && tab.kind === "browser" && tab.groupId === groupId,
             );
             if (replaced >= 0) tabs.splice(replaced, 1, tabs.pop()!);
-            open = true;
+            localShow();
             remember();
             recompute();
         },
         browserAdd(url) {
             if (disposed || !groupId || !conversationId) return;
             if (!browserTabAdd(groupId, conversationId, undefined, url)) return;
-            open = true;
+            localShow();
             remember();
             recompute();
         },
@@ -1406,7 +1490,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (disposed) return;
             if (group === groupId) {
                 if (!browserTabAdd(group, agent, network, url)) return;
-                open = true;
+                localShow();
                 remember();
                 recompute();
                 return;
@@ -1485,6 +1569,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (!tab) return;
             activeByGroup.set(tab.groupId, tab.id);
             activeViewId = tab.id;
+            if (taskSide && tab.placement === "panel") localShow();
             remember();
             recompute();
         },
@@ -1515,7 +1600,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 // so the panel shows it and opens if it was folded away.
                 activeByGroup.set(tab.groupId, tab.id);
                 activeViewId = tab.id;
-                open = true;
+                localShow();
             } else if (activeByGroup.get(tab.groupId) === tab.id) {
                 // Leaving hands the panel's selection back to whatever the panel
                 // still draws, and to Files when it draws nothing.
@@ -1569,9 +1654,10 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             recompute();
         },
 
-        scopeApply(nextGroupId, nextConversationId, nextTerminalRefusal) {
+        scopeApply(nextGroupId, nextConversationId, nextTerminalRefusal, sharedTaskSide) {
             if (disposed) return;
             terminalRefusal = nextTerminalRefusal;
+            taskSideApply(nextConversationId, sharedTaskSide);
             const conversationChanged = conversationId !== nextConversationId;
             conversationId = nextConversationId;
             if (conversationChanged) {
@@ -1595,10 +1681,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 return;
             }
             if (groupId) {
-                chromeByGroup.set(groupId, {
-                    open,
-                    ...(sharedSide === undefined ? {} : { sharedSide }),
-                });
+                chromeByGroup.set(groupId, { open });
                 viewsByGroup.set(groupId, {
                     activeViewId,
                     ...(artifactView === undefined ? {} : { artifactView }),
@@ -1622,7 +1705,6 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             artifactView = left?.artifactView;
             const chrome = nextGroupId ? chromeByGroup.get(nextGroupId) : undefined;
             open = chrome?.open ?? false;
-            sharedSide = chrome?.sharedSide;
             const remembered =
                 nextGroupId === undefined ? undefined : activeByGroup.get(nextGroupId);
             const drawn = tabs.find(
@@ -1641,17 +1723,6 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             }
             filesArrivalGroupId = undefined;
             recompute();
-        },
-
-        sharedSideApply(key) {
-            if (disposed || key === sharedSide) return;
-            // The first key a group hears of is where it starts from; any
-            // later one is the shared pane moving past this viewer's view.
-            const moved = sharedSide !== undefined && open;
-            sharedSide = key;
-            if (moved) open = false;
-            remember();
-            if (moved) recompute();
         },
 
         computeApply(agentId, compute) {
@@ -1745,6 +1816,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             tunnelRefusals.clear();
             activeByGroup.clear();
             chromeByGroup.clear();
+            taskSides.clear();
+            sharedTaskSides.clear();
             viewsByGroup.clear();
             listeners.clear();
         },

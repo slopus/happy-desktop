@@ -937,6 +937,7 @@ export { type EmojiItem, EmojiPicker, type EmojiPickerProps } from "./EmojiPicke
 export { TerminalPanel, type TerminalPanelProps } from "./TerminalPanel";
 export {
     BrowserPanel,
+    BrowserStart,
     type BrowserClosure,
     type BrowserContentProps,
     type BrowserContentRenderer,

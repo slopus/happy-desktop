@@ -2,7 +2,6 @@ import {
     HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE,
     happyAgentTaskLayoutFilePathValid,
     happyAgentLayoutOwnerEntry,
-    happyAgentTaskLayoutSideKey,
     happyAgentTaskLayoutSizeClamp,
     happyAgentTaskLayoutTabOpen,
     type HappyAgentTaskLayout,
@@ -3627,28 +3626,13 @@ export function happyAgentWorkspaceStoreCreate(
         const terminalRefusal = client.happyCloud
             ? HAPPY_CLOUD_NO_TERMINALS
             : groupAccess.writeRefusal;
-        if (terminalRefusal !== panel.get().terminalRefusal)
-            panel.scopeApply(addressedGroupId, openId, terminalRefusal);
-        // The panel open over a shared side pane is this viewer's own view in
-        // front of it, until that pane changes; the panel is told of the pane
-        // as this projection finds it. The panel is the addressed group's, so
-        // a subtask's chat in a folder of its own keeps its views apart from
-        // its parent's.
         const layoutOwner = layoutOwnerPreserve(
             snapshotStore.getState().layoutOwner,
             openId === undefined || addressedGroupId === undefined
                 ? undefined
                 : layoutOwnerFind(openId, addressedGroupId),
         );
-        if (layoutOwner !== undefined) {
-            const owned = happyAgentLayoutOwnerEntry(layoutOwner);
-            panel.sharedSideApply(
-                happyAgentTaskLayoutSideKey(
-                    owned.layout ?? null,
-                    owned.conversation.id as HappyAgentSessionId,
-                ),
-            );
-        }
+        panelScopeApply(openId, terminalRefusal, layoutOwner);
         // The panel's file is not a second thing to keep in step: it is the one
         // member of the strip placed there, found rather than mirrored.
         const panelFile = fileTabs.find((tab) => tab.placement === "panel");
@@ -5990,6 +5974,24 @@ export function happyAgentWorkspaceStoreCreate(
         return subtask === undefined ? undefined : { kind: "subtask", subtask };
     };
 
+    const panelScopeApply = (
+        conversationId: HappyAgentSessionId | undefined,
+        terminalRefusal: string | undefined,
+        owner: HappyAgentLayoutOwner | undefined,
+    ): void => {
+        const layout = owner === undefined ? undefined : happyAgentLayoutOwnerEntry(owner).layout;
+        panel.scopeApply(
+            addressedGroupId,
+            conversationId,
+            terminalRefusal,
+            layout?.kind === "split"
+                ? { active: layout.side.active, collapsed: layout.sideCollapsed, size: layout.size }
+                : owner === undefined
+                  ? undefined
+                  : null,
+        );
+    };
+
     /** The owner already published while it says the same, so the snapshot keeps its identity. */
     const layoutOwnerPreserve = (
         previous: HappyAgentLayoutOwner | undefined,
@@ -6454,10 +6456,12 @@ export function happyAgentWorkspaceStoreCreate(
         // The panel shows the addressed conversation's tabs, so it learns the new
         // address in this same call stack — before the chat handle is acquired, so
         // a terminal is never briefly attributed to the conversation just left.
-        panel.scopeApply(
-            addressedGroupId,
+        panelScopeApply(
             conversationId,
             client.happyCloud ? HAPPY_CLOUD_NO_TERMINALS : openGroupWorkRefusal(),
+            conversationId !== undefined && addressedGroupId !== undefined
+                ? layoutOwnerFind(conversationId, addressedGroupId)
+                : undefined,
         );
         // The panel's viewer showed a file out of the conversation being left,
         // named by a path that only means anything in that session's checkout.

@@ -54,6 +54,8 @@ export type TaskLayoutProps = {
      * starting at `defaultSize`.
      */
     size?: TaskLayoutSplitSize | null;
+    /** A new layout arrives at its own size, without remounting the panes. */
+    motionScope?: string;
     /** The size a layout that keeps its own starts at. */
     defaultSize?: TaskLayoutSplitSize;
     /** Reports the size the divider was let go at. */
@@ -268,6 +270,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         "peek",
         "main",
         "mainReadableWidth",
+        "motionScope",
         "onAdd",
         "focus",
         "onFocusChange",
@@ -422,14 +425,16 @@ export function TaskLayout(props: TaskLayoutProps) {
     const sideOpen = split && !collapsed && !takeover;
     const sizeKey = sideOpen ? sizeText(settled) : null;
     const [glide, setGlide] = useState({
+        scope: local.motionScope,
         key: sizeKey,
         on: false,
         drawn: settled,
         target: settled,
     });
-    if (glide.key !== sizeKey) {
-        const gliding = glide.key !== null && sizeKey !== null;
+    if (glide.scope !== local.motionScope || glide.key !== sizeKey) {
+        const gliding = glide.scope === local.motionScope && glide.key !== null && sizeKey !== null;
         setGlide({
+            scope: local.motionScope,
             key: sizeKey,
             on: gliding,
             drawn: gliding ? glide.drawn : settled,

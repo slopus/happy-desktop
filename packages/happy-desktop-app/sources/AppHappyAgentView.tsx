@@ -308,6 +308,7 @@ import {
     AppShell,
     Banner,
     BrowserPanel,
+    BrowserStart,
     type BrowserClosure,
     DevBuildMenu,
     type ArtifactLiveRenderer,
@@ -2166,6 +2167,7 @@ function taskStripItem(tab: TabItem): TabItem {
  */
 interface HappyAgentPanelShared {
     readonly tabs: readonly TabItem[];
+    readonly home: boolean;
     /** The shared tab in front; absent while one of this viewer's views is. */
     readonly front?: string;
     /** The shared tabs' views, their front one under the header the pane's chrome gives it. */
@@ -2188,16 +2190,9 @@ interface HappyAgentPanelShared {
     readonly frontOwnChat: boolean;
     /** The rows of the lone tab's ⋯, offered by a right click on its band. */
     readonly bandMenu?: TabbedPaneProps["bandMenu"];
-    /** One of this viewer's views was chosen in the strip, so it comes to the front. */
-    readonly onLocalSelect: () => void;
-    /**
-     * What a new tab of this viewer's in the side pane offers to add, each
-     * written as a shared tab in front of the side pane in place of that new
-     * tab, which it is told the id of.
-     */
-    readonly addTools: (replacing: HappyAgentPanelTabId) => readonly BrowserStartTool[];
-    /** A page named on such a new tab, written as a shared tab in its place. */
-    readonly addPage: (replacing: HappyAgentPanelTabId, url: string) => void;
+    /** The same creation actions whether or not the pane has real tabs. */
+    readonly addTools: readonly BrowserStartTool[];
+    readonly addPage: (url: string) => void;
 }
 
 /**
@@ -8753,22 +8748,17 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         taskPanes === undefined || taskMainLocalFront
             ? undefined
             : taskPanes.main.tabs.find((tab) => tab.id === taskPanes.main.active);
-    // This viewer's own view is in front of a task's side pane while one is
-    // open there that a shared tab does not stand for. A panel left open on
-    // nothing else, as a reload leaves one whose new tab was not kept, holds
-    // nothing in front.
+    const taskSide = panel.taskSide?.owner === taskOwnAgentId ? panel.taskSide : undefined;
     const taskSideLocal =
-        panel.open && !taskPanelViewHidden(panel.activeViewId, workspace.panelFile);
+        taskSide?.front === "local" &&
+        !taskPanelViewHidden(panel.activeViewId, workspace.panelFile);
     const taskSideFront =
-        taskPanes?.side === undefined || taskSideLocal
+        taskPanes?.side === undefined || taskSideLocal || taskSide?.front === "home"
             ? undefined
             : taskPanes.side.tabs.find((tab) => tab.id === taskPanes.side!.active);
-    // The side pane is shown while the layout shows it, or while this viewer
-    // has a local view open there: with no shared side pane, that is a side
-    // pane for this viewer only, and nothing is written.
     const taskSideShown =
         taskPanes !== undefined &&
-        ((taskPanes.side !== undefined && !taskPanes.sideCollapsed) || taskSideLocal);
+        (taskSide?.shown ?? (taskPanes.side !== undefined && !taskPanes.sideCollapsed));
     const taskOwnChatPane =
         taskPanes && taskOwnAgentId ? taskPanesChatPane(taskPanes, taskOwnAgentId) : undefined;
     // A document a new tab asked for in this conversation, which the Happy
@@ -8785,7 +8775,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
               }
             : undefined;
     const taskSideLocalClear = () => {
-        if (props.workspace.panel.get().open) props.workspace.panel.panelToggle();
+        props.workspace.panel.taskSideSharedSelect();
     };
     // The address names a file main shows, so it is the address that goes
     // back to the chat, as choosing the chat's tab always did. A tool tab is
@@ -8832,13 +8822,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         const panelNow = props.workspace.panel.get();
         const owner = now.layoutOwner;
         if (owner === undefined || now.address.groupId === undefined) return panelNow.open;
-        const entry = happyAgentLayoutOwnerEntry(owner);
-        const panes = taskPanesOf(
-            entry.layout ?? null,
-            entry.conversation.id as HappyAgentSessionId,
-        );
-        const local = panelNow.open && !taskPanelViewHidden(panelNow.activeViewId, now.panelFile);
-        return (panes.side !== undefined && !panes.sideCollapsed) || local;
+        return panelNow.taskSide?.shown === true;
     };
     /** A side pane folded or emptied takes its focus entry with it. */
     const sideFocusRepair = () => {
@@ -8884,7 +8868,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         opened: HappyAgentTaskLayoutTabOpen,
         pane: HappyAgentTaskLayoutPaneName,
     ) => {
-        taskLayoutChange((stored, own) => happyAgentTaskLayoutTabOpen(stored, own, opened, pane));
+        if (props.workspace.panel.get().taskSide?.owner !== taskOwnAgentId) return;
+        taskLayoutChange((stored, own) => {
+            const size = props.workspace.panel.get().taskSide?.size;
+            const next = happyAgentTaskLayoutTabOpen(stored, own, opened, pane);
+            // Carry a width set on the empty pane into its first real split.
+            return stored?.kind !== "split" && next?.kind === "split" && size !== undefined
+                ? happyAgentTaskLayoutSizeSet(next, own, size)
+                : next;
+        });
         if (pane === "side") taskSideLocalClear();
         else taskMainLocalClear();
     };
@@ -9133,22 +9125,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         sideFocusRepair();
     };
     const taskSideToggleRun = (collapsed: boolean) => {
-        const open = props.workspace.panel.get().open;
-        if (collapsed) {
-            if (open) props.workspace.panel.panelToggle();
+        props.workspace.panel.taskSideShownSet(!collapsed);
+        if (taskPanes?.side !== undefined)
             taskLayoutChange((stored, own) =>
-                happyAgentTaskLayoutSideCollapsedSet(stored, own, true),
+                happyAgentTaskLayoutSideCollapsedSet(stored, own, collapsed),
             );
-        } else if (taskPanes?.side !== undefined)
-            taskLayoutChange((stored, own) =>
-                happyAgentTaskLayoutSideCollapsedSet(stored, own, false),
-            );
-        // A floated chat is what an overlay has to put beside main.
-        else if (taskPanes?.floating !== undefined)
-            taskLayoutChange((stored, own) => happyAgentTaskLayoutChatDock(stored, own, "side"));
-        else if (taskPanes?.side === undefined && taskOwnAgentId !== undefined)
-            taskTabOpen({ kind: "files", agentId: taskOwnAgentId }, "side");
-        else if (!open) props.workspace.panel.panelToggle();
     };
     const panelToggle = () => {
         if (taskPanes === undefined) props.workspace.panel.panelToggle();
@@ -9452,11 +9433,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     };
     const panelViewCloseRun = (viewId: string) => {
         if (viewId === "files") props.workspace.panel.filesClose();
-        // Activity closes only where it is a view of this viewer's own, in a
-        // task's side pane; beside a checkout it is the panel's permanent tab.
-        else if (viewId === "activity") {
-            if (taskPanes !== undefined) props.workspace.activityPanelClose();
-        } else if (viewId === "usage") props.workspace.usagePanelClose();
+        else if (viewId === "activity") return;
+        else if (viewId === "usage") props.workspace.usagePanelClose();
         else if (viewId === "devices") props.workspace.panel.devicesClose();
         else if (viewId === "preview") props.workspace.panel.previewClose();
         else if (viewId === "change") props.workspace.panel.changeViewClose();
@@ -9485,6 +9463,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     taskTabClose(taskSideFront.id);
                 return;
             }
+            if (!taskSideLocal) return;
             const now = props.workspace.panel.get();
             if (!now.open) return;
             if (taskPanelViewHidden(now.activeViewId, props.workspace.get().panelFile)) return;
@@ -10655,6 +10634,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             ? undefined
             : {
                   tabs: taskPanes.side?.tabs.map(taskTabItem) ?? [],
+                  home: !taskSideLocal && taskSideFront === undefined,
                   ...(taskSideFront ? { front: taskTabStripId(taskSideFront.id) } : {}),
                   views: (layout) =>
                       taskPaneViews("side", taskPanes.side, taskSideFront, true, layout),
@@ -10703,15 +10683,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       ? {}
                       : { bandMenu: taskPaneBandMenu("side", taskSideFront) }),
                   transferable: true,
-                  onLocalSelect: () => {
-                      if (!props.workspace.panel.get().open) props.workspace.panel.panelToggle();
-                  },
-                  addTools: (replacing) => {
-                      // The new tab gives way to what it added, in front of the side pane.
-                      const add = (opened: HappyAgentTaskLayoutTabOpen) => {
-                          props.workspace.panel.tabClose(replacing);
+                  addTools: (() => {
+                      const add = (opened: HappyAgentTaskLayoutTabOpen) =>
                           taskTabOpen(opened, "side");
-                      };
                       const artifacts = props.artifacts;
                       const owner = taskOwnAgentId;
                       return [
@@ -10757,10 +10731,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                               onSelect: () => undefined,
                           } satisfies BrowserStartTool,
                       ];
-                  },
-                  addPage: (replacing, url) => {
+                  })(),
+                  addPage: (url) => {
                       if (taskOwnAgentId === undefined) return;
-                      props.workspace.panel.tabClose(replacing);
                       taskTabOpen({ kind: "browser", agentId: taskOwnAgentId, url }, "side");
                   },
               };
@@ -11114,6 +11087,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         >
             <TaskLayout
                 peek={peekSheet}
+                motionScope={taskOwnAgentId ?? openGroup?.id ?? ""}
                 // A chat narrower than this yields to the pane. The activity card
                 // overlays the chat and never changes the width it needs.
                 mainReadableWidth={420}
@@ -11130,7 +11104,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                           // viewer's there, offering what can be added.
                           ...(taskPanes === undefined
                               ? {}
-                              : { onAdd: () => props.workspace.panel.browserAdd() }),
+                              : {
+                                    onAdd: () => {
+                                        props.workspace.panel.taskSideHomeShow();
+                                        taskSideToggleRun(false);
+                                    },
+                                }),
                       })}
                 // A task's shared side pane is sized for everyone. Otherwise
                 // the size this checkout was last left at, or a third where
@@ -11140,7 +11119,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 // seeded once, so moving to another project shows that
                 // project's size instead of carrying this one's across.
                 size={
-                    taskPanes?.size ?? workspace.panelSize ?? HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE
+                    taskSide?.size ??
+                    taskPanes?.size ??
+                    workspace.panelSize ??
+                    HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE
                 }
                 onSizeChange={(size) => {
                     // A snap is a ratio, anywhere else the side's held width,
@@ -11149,6 +11131,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         taskLayoutChange((stored, own) =>
                             happyAgentTaskLayoutSizeSet(stored, own, size),
                         );
+                    else if (taskPanes !== undefined)
+                        props.workspace.panel.taskSideSizeUpdate(size);
                     else if (openGroup) props.workspace.panelSizeUpdate(openGroup.id, size);
                 }}
                 focus={place.focus}
@@ -15393,11 +15377,11 @@ function HappyAgentPanelBody(
     const localHidden = (id: string): boolean =>
         props.shared !== undefined && taskPanelViewHidden(id, props.panelFile);
     // While a task's shared tab is in front, none of this viewer's views is.
-    const activeViewId: HappyAgentPanelSnapshot["activeViewId"] | "shared" | "none" =
+    const activeViewId: HappyAgentPanelSnapshot["activeViewId"] | "shared" =
         props.shared?.front !== undefined
             ? "shared"
-            : localHidden(props.panel.activeViewId)
-              ? "none"
+            : props.shared?.home
+              ? "activity"
               : props.panel.activeViewId;
     const shared = props.shared;
     const sharedHas = (id: string) => shared?.tabs.some((tab) => tab.id === id) === true;
@@ -15418,14 +15402,10 @@ function HappyAgentPanelBody(
           )
         : [];
     const baseTabs: TabItem[] = [
-        // Activity is permanent and first: what the chat is doing and has done.
-        // A task's side pane holds it only while it was opened there, as a
-        // view of this viewer's own that closes like the others.
+        // On Cloud tasks Activity is the pane's home, never an item in the strip.
         ...(props.shared === undefined
             ? [{ closable: false, icon: "agents" as const, id: "activity", label: "Activity" }]
-            : props.panel.activeViewId === "activity"
-              ? [{ closable: true, icon: "agents" as const, id: "activity", label: "Activity" }]
-              : []),
+            : []),
         ...(props.panel.filesViewOpen && !localHidden("files")
             ? [{ closable: true, icon: "files" as const, id: "files", label: "Files" }]
             : []),
@@ -15496,30 +15476,36 @@ function HappyAgentPanelBody(
             : []),
         ...toolTabItems(panelTools),
     ];
-    // The strip holds what can be opened, not the panel's listings. Beside a
-    // task's shared side pane, this viewer's own views are listed while one
-    // of them is open.
+    // Selecting home or a shared tab does not remove any of the local tabs.
     const tabs = baseTabs.filter(
-        (tab) =>
-            tab.id !== "artifacts" &&
-            tab.id !== "usage" &&
-            tab.id !== "devices" &&
-            (props.shared === undefined || props.shared.tabs.length === 0 || props.panel.open),
+        (tab) => tab.id !== "artifacts" && tab.id !== "usage" && tab.id !== "devices",
     );
     // A shared side pane's chrome follows from what it holds, as main's does:
     // a lone chat has none, a lone anything else only its controls, and two
     // or more tabs the strip, in the band the pane already holds clear.
     const sharedChrome =
-        shared === undefined || shared.tabs.length === 0
+        shared === undefined
             ? undefined
-            : taskPaneChrome(shared.tabs.length + tabs.length, shared.frontOwnChat);
-    // A task's side pane holding only this viewer's new tab is that tab's one
-    // row: its address and close, with no strip over it.
-    const newTabAlone =
-        shared !== undefined &&
-        shared.tabs.length === 0 &&
-        tabs.length === 1 &&
-        panelTools.some((tool) => tool.id === tabs[0]!.id && tool.kind === "browser");
+            : shared.home
+              ? shared.tabs.length + tabs.length === 0
+                  ? "lone"
+                  : "strip"
+              : shared.tabs.length === 0
+                ? undefined
+                : taskPaneChrome(shared.tabs.length + tabs.length, shared.frontOwnChat);
+    const activityLeading = shared?.home ? (
+        <>
+            <BrowserStart
+                onPageOpen={shared.addPage}
+                recent={props.panel.browserRecent}
+                {...(props.startRefused ? { refused: props.startRefused } : {})}
+                tools={shared.addTools}
+            />
+            {props.work}
+        </>
+    ) : (
+        props.work
+    );
     return (
         <>
             {/* The whole panel accepts a tab dragged out of the main strip,
@@ -15546,9 +15532,7 @@ function HappyAgentPanelBody(
                     }
                     activeId={props.shared?.front ?? activeViewId}
                     {...(sharedChrome === undefined
-                        ? newTabAlone
-                            ? { barOverlay: true, barHidden: true, barHeld: true, barGrab: true }
-                            : {}
+                        ? {}
                         : {
                               barOverlay: true,
                               barHidden: sharedChrome !== "strip",
@@ -15601,7 +15585,6 @@ function HappyAgentPanelBody(
                                 props.panel.artifactView.version,
                             );
                         else props.store.tabSelect(tabId as HappyAgentPanelTabId);
-                        shared?.onLocalSelect();
                     }}
                     onTransfer={(tabId, zone, index) => {
                         if (shared && sharedHas(tabId)) shared.onTransfer(tabId, zone, index);
@@ -15729,49 +15712,34 @@ function HappyAgentPanelBody(
                             ...(props.browserContent
                                 ? { browserContent: props.browserContent }
                                 : {}),
-                            ...(props.shared ? { browserFirstPage: props.shared.addPage } : {}),
-                            ...(newTabAlone
-                                ? {
-                                      browserPane: (tabId: HappyAgentPanelTabId) => ({
-                                          layout: "lone" as const,
-                                          onClose: () => props.onViewClose(tabId),
-                                          closeLabel: "Close tab",
-                                          ...(props.closeShortcut
-                                              ? { closeShortcut: props.closeShortcut }
-                                              : {}),
-                                      }),
-                                  }
-                                : {}),
                             browserStart: (tabId) => ({
-                                tools: props.shared
-                                    ? props.shared.addTools(tabId)
-                                    : [
-                                          ...(props.canStartBrowser &&
-                                          props.panel.terminalRefusal === undefined
-                                              ? [
-                                                    {
-                                                        id: "terminal",
-                                                        icon: "terminal",
-                                                        label: "Terminal",
-                                                        onSelect: () =>
-                                                            props.store.terminalAdd(tabId),
-                                                    } satisfies BrowserStartTool,
-                                                ]
-                                              : []),
-                                          ...(props.onDocumentNew
-                                              ? [
-                                                    {
-                                                        id: "document",
-                                                        icon: "doc",
-                                                        label: "Document",
-                                                        onSelect: () =>
-                                                            props.onDocumentNew?.(tabId),
-                                                    } satisfies BrowserStartTool,
-                                                ]
-                                              : []),
-                                      ],
+                                tools: [
+                                    ...(props.canStartBrowser &&
+                                    props.panel.terminalRefusal === undefined
+                                        ? [
+                                              {
+                                                  id: "terminal",
+                                                  icon: "terminal",
+                                                  label: "Terminal",
+                                                  onSelect: () => props.store.terminalAdd(tabId),
+                                              } satisfies BrowserStartTool,
+                                          ]
+                                        : []),
+                                    ...(props.onDocumentNew
+                                        ? [
+                                              {
+                                                  id: "document",
+                                                  icon: "doc",
+                                                  label: "Document",
+                                                  onSelect: () => props.onDocumentNew?.(tabId),
+                                              } satisfies BrowserStartTool,
+                                          ]
+                                        : []),
+                                ],
                                 recent: props.panel.browserRecent,
-                                ...(props.startRefused ? { refused: props.startRefused } : {}),
+                                ...(!props.shared && props.startRefused
+                                    ? { refused: props.startRefused }
+                                    : {}),
                             }),
                             ...(props.happyAgentAvailability === undefined
                                 ? {}
@@ -15825,7 +15793,7 @@ function HappyAgentPanelBody(
                                 : {})}
                             {...(props.repositories ? { repositories: props.repositories } : {})}
                             {...(props.activity?.goal ? { goal: props.activity.goal } : {})}
-                            {...(props.work === undefined ? {} : { leading: props.work })}
+                            {...(activityLeading === undefined ? {} : { leading: activityLeading })}
                             now={props.now}
                             onBackgroundProcessStop={props.onActivityProcessStop}
                             onSubagentSelect={props.onSubagentSelect}
@@ -15904,9 +15872,7 @@ function HappyAgentPanelBody(
                                 title="No file open"
                             />
                         )
-                    ) : activeToolTab ||
-                      activeViewId === "shared" ||
-                      activeViewId === "none" ? null : ( // Already drawn above: a tool, or a task's shared tab; or nothing of this viewer's.
+                    ) : activeToolTab || activeViewId === "shared" ? null : ( // Already drawn above: a tool or a task's shared tab.
                         <EmptyState
                             description="Select Files, Activity, Usage, a preview, or a live tool tab."
                             icon="files"
@@ -16236,12 +16202,6 @@ type HappyAgentToolBodyContext = {
     /** What a page that has not been anywhere offers instead of itself. */
     readonly browserStart?: (tabId: HappyAgentPanelTabId) => BrowserPanelProps["start"];
     /** The header a page's tab stands under when it is its pane's one row. */
-    readonly browserPane?: (tabId: HappyAgentPanelTabId) => PaneHeaderChrome;
-    /**
-     * Takes the first page a new tab is sent to as something else, such as a
-     * task's shared tab, instead of the tab's own page.
-     */
-    readonly browserFirstPage?: (tabId: HappyAgentPanelTabId, url: string) => void;
     /** Owning Happy Agent availability applied to retained terminal tabs. */
     readonly happyAgentAvailability?: "reconnecting" | "unavailable";
     readonly happyAgentAvailabilityReason?: string;
@@ -16264,15 +16224,10 @@ function happyAgentToolTabBody(
                 // tab last committed, with a guest of its own.
                 key={`${tab.id}:${String(tab.reopenings)}`}
                 {...(tab.closed === undefined ? {} : { closed: browserClosureOf(tab.closed) })}
-                onLocationChange={(url) => {
-                    if (tab.url === "about:blank" && context.browserFirstPage)
-                        context.browserFirstPage(tab.id, url);
-                    else context.store.browserUpdate(tab.id, { url });
-                }}
+                onLocationChange={(url) => context.store.browserUpdate(tab.id, { url })}
                 onTitleChange={(title) => context.store.browserUpdate(tab.id, { title })}
                 {...(tab.artifactId === undefined ? {} : { inspectable: true })}
                 {...(context.browserStart ? { start: context.browserStart(tab.id) } : {})}
-                {...(context.browserPane ? { pane: context.browserPane(tab.id) } : {})}
                 {...(context.happyAgentAvailability === undefined
                     ? {}
                     : {
