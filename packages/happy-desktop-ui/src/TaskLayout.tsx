@@ -289,6 +289,14 @@ export function TaskLayout(props: TaskLayoutProps) {
         /** Stops listening for the window losing focus, which ends the drag too, and clears the root's mark. */
         unlisten: () => void;
     } | null>(null);
+    // eslint-disable-next-line happy-react/no-layout-effect -- a layout gone mid-drag never sees the release, so it lets go of the window's blur listener and the root's mark itself
+    useLayoutEffect(
+        () => () => {
+            drag.current?.unlisten();
+            drag.current = null;
+        },
+        [],
+    );
     const [dragSize, setDragSize] = useState<TaskLayoutSplitSize>();
     const [dragTotal, setDragTotal] = useState<number>();
     const min = PANE_MIN_WIDTH;
