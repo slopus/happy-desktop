@@ -82,12 +82,6 @@ export type HappyAgentTaskLayoutSize =
 export type HappyAgentTaskLayout =
     | { readonly kind: "single"; readonly main: HappyAgentTaskLayoutPane }
     | {
-          readonly kind: "overlay";
-          readonly main: HappyAgentTaskLayoutPane;
-          /** The chat floated over main. */
-          readonly agentId: HappyAgentSessionId;
-      }
-    | {
           readonly kind: "split";
           readonly main: HappyAgentTaskLayoutPane;
           readonly side: HappyAgentTaskLayoutPane;
@@ -127,15 +121,40 @@ export const HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE: HappyAgentTaskLayoutSize = {
     side: 1,
 };
 
+/** The id the chat of a stored `overlay` takes as the side pane's tab. */
+const DOCKED_CHAT_TAB = "dockedchat";
+
 /**
  * The layout as the server stated it, with this client's identifiers. The
- * wire shape and this one are the same tree; the connection's reader has
- * already refused anything else, so only the brands are added here.
+ * connection's reader has already refused anything unreadable, so a `single`
+ * or a `split` only gains the brands.
+ *
+ * This client does not float a chat over main. A stored `overlay`, which the
+ * server still keeps and its agent tools still make, is drawn as the split it
+ * stands for: main as it is, and the floated chat as the side pane's one tab.
+ * Nothing is written for that; the next change a person makes is made to the
+ * split and stores it. The chat's tab takes the same id every time, so the
+ * same stored layout always reads as the same split.
  */
 export function happyAgentTaskLayoutProject(
     layout: TaskLayout | null | undefined,
 ): HappyAgentTaskLayout | null | undefined {
-    return layout as HappyAgentTaskLayout | null | undefined;
+    if (layout?.kind !== "overlay") return layout as HappyAgentTaskLayout | null | undefined;
+    const main = layout.main as HappyAgentTaskLayoutPane;
+    let id = DOCKED_CHAT_TAB;
+    for (let n = 2; main.tabs.some((tab) => tab.id === id); n++) id = `${DOCKED_CHAT_TAB}${n}`;
+    const chat: HappyAgentTaskLayoutTab = {
+        id: id as HappyAgentTaskLayoutTabId,
+        kind: "chat",
+        agentId: layout.agentId as HappyAgentSessionId,
+    };
+    return {
+        kind: "split",
+        main,
+        side: { tabs: [chat], active: chat.id },
+        size: null,
+        sideCollapsed: false,
+    };
 }
 
 /**
@@ -280,7 +299,7 @@ export function happyAgentTaskLayoutSizeClamp(
 /**
  * The layout the server would keep for these panes, so nothing this client
  * sends is refused: one tab per target and a fresh id for a repeated one, no
- * tab of the floated chat in main, no empty pane, an active tab that is in
+ * empty pane, an active tab that is in
  * its pane, a size within bounds, and `null` for the plain chat, which is
  * what the server stores for it. A layout over the tab limit keeps every tab:
  * dropping one would close someone's tab for everyone, so it is refused
@@ -291,11 +310,6 @@ function layoutMake(
     shape:
         | { readonly kind: "single"; readonly main: HappyAgentTaskLayoutPane }
         | {
-              readonly kind: "overlay";
-              readonly main: HappyAgentTaskLayoutPane;
-              readonly agentId: HappyAgentSessionId;
-          }
-        | {
               readonly kind: "split";
               readonly main: HappyAgentTaskLayoutPane;
               readonly side: HappyAgentTaskLayoutPane;
@@ -303,7 +317,7 @@ function layoutMake(
               readonly sideCollapsed: boolean;
           },
 ): HappyAgentTaskLayout | null {
-    const targets = new Set<string>(shape.kind === "overlay" ? [`chat:${shape.agentId}`] : []);
+    const targets = new Set<string>();
     const ids = new Set<string>();
     const clean = (pane: HappyAgentTaskLayoutPane): HappyAgentTaskLayoutPane | undefined => {
         const tabs: HappyAgentTaskLayoutTab[] = [];
@@ -331,9 +345,7 @@ function layoutMake(
         const only = main ?? side;
         return only === undefined ? null : plainOrSingle(only, ownAgentId);
     }
-    if (main === undefined) return null;
-    if (shape.kind === "overlay") return { kind: "overlay", main, agentId: shape.agentId };
-    return plainOrSingle(main, ownAgentId);
+    return main === undefined ? null : plainOrSingle(main, ownAgentId);
 }
 
 function plainOrSingle(
@@ -369,26 +381,17 @@ export function happyAgentTaskLayoutSame(
 
 /**
  * A layout without a side pane gaining one with `tab` in front, as the
- * server's `open_task_tab` makes it: main keeps its tabs and the one it
- * shows, and an overlay's floated chat docks as the side pane's first tab,
- * behind `tab`, so making a split never loses the chat. Main left with
- * nothing takes the chat instead, and the side pane holds `tab` alone.
+ * server's `open_task_tab` makes it: main keeps its tabs and the one it shows.
  */
 function sideOpened(
-    layout: Exclude<HappyAgentTaskLayout, { kind: "split" }>,
     main: HappyAgentTaskLayoutPane,
     tab: HappyAgentTaskLayoutTab,
     ownAgentId: HappyAgentSessionId,
 ): HappyAgentTaskLayout | null {
-    const chat: HappyAgentTaskLayoutTab | undefined =
-        layout.kind === "overlay"
-            ? { id: happyAgentTaskLayoutTabIdCreate(), kind: "chat", agentId: layout.agentId }
-            : undefined;
-    const docked = chat !== undefined && main.tabs.length > 0;
     return layoutMake(ownAgentId, {
         kind: "split",
-        main: docked || chat === undefined ? main : { tabs: [chat], active: chat.id },
-        side: { tabs: docked ? [chat, tab] : [tab], active: tab.id },
+        main,
+        side: { tabs: [tab], active: tab.id },
         size: null,
         sideCollapsed: false,
     });
@@ -457,14 +460,13 @@ export function happyAgentTaskLayoutTabClose(
 /**
  * Moves a tab to `to`, at `index` among that pane's tabs or after the last,
  * and brings it to the front there. Moving to the side of a layout without
- * one opens the side pane with it, an overlay's floated chat docking behind
- * it (see `sideOpened`). Moving within a pane reorders it.
+ * one opens the side pane with it (see `sideOpened`). Moving within a pane
+ * reorders it.
  *
  * A side pane's one tab, not a chat, moved to main as a whole (no `index`)
- * while main holds only the task's own chat becomes main, with that chat
- * floating over it, as the server's `open_task_tab` does: the document takes
- * the room and the chat stays at hand. Dropped into main's strip at a slot,
- * it is a tab among tabs.
+ * while main holds only the task's own chat trades places with that chat: the
+ * document takes the room and the chat stays at hand beside it. Dropped into
+ * main's strip at a slot, it is a tab among tabs.
  */
 export function happyAgentTaskLayoutTabMove(
     stored: HappyAgentTaskLayout | null,
@@ -487,7 +489,7 @@ export function happyAgentTaskLayoutTabMove(
     const remove = (pane: HappyAgentTaskLayoutPane) => tabRemoved(pane, tabId);
     if (layout.kind !== "split") {
         if (to === "main") return paneReplace(layout, "main", insert(layout.main), ownAgentId);
-        return sideOpened(layout, remove(layout.main), tab, ownAgentId);
+        return sideOpened(remove(layout.main), tab, ownAgentId);
     }
     const mainOnly = layout.main.tabs.length === 1 ? layout.main.tabs[0] : undefined;
     if (
@@ -500,9 +502,10 @@ export function happyAgentTaskLayoutTabMove(
         mainOnly.agentId === ownAgentId
     )
         return layoutMake(ownAgentId, {
-            kind: "overlay",
+            ...layout,
             main: { tabs: [tab], active: tab.id },
-            agentId: ownAgentId,
+            side: { tabs: [mainOnly], active: mainOnly.id },
+            sideCollapsed: false,
         });
     const main =
         to === "main" ? insert(layout.main) : from === "main" ? remove(layout.main) : layout.main;
@@ -527,8 +530,7 @@ export type HappyAgentTaskLayoutTabOpen = HappyAgentTaskLayoutTab extends infer 
  * Opens something in `pane`, after the tab in front there, and brings it to
  * the front. What is open already, anywhere in the layout, is brought to the
  * front where it is instead, and a file opened again in another view takes
- * that view. Opening to the side shows the side pane; an overlay's floated
- * chat docks there behind what opened (see `sideOpened`).
+ * that view. Opening to the side shows the side pane.
  *
  * A file that ends up in front of the side pane of a split nobody has sized
  * gives the split half the room, in the same change, as the server's
@@ -575,7 +577,6 @@ function tabOpen(
                 ? { ...next, sideCollapsed: false }
                 : next;
         }
-        if (layout.kind === "overlay" && target === `chat:${layout.agentId}`) return layout;
     }
     const after = (into: HappyAgentTaskLayoutPane): HappyAgentTaskLayoutPane => {
         const tabs = [...into.tabs];
@@ -589,7 +590,7 @@ function tabOpen(
             side: after(layout.side),
             sideCollapsed: false,
         });
-    return sideOpened(layout, layout.main, candidate, ownAgentId);
+    return sideOpened(layout.main, candidate, ownAgentId);
 }
 
 /** Sets the split's size; the person's, kept from then on. */
@@ -611,44 +612,18 @@ export function happyAgentTaskLayoutSideCollapsedSet(
 }
 
 /**
- * Floats `agentId`'s chat over main. Its chat tab, wherever it was, leaves
- * the panes, and a side pane's tabs join main's, since an overlay has none.
+ * Moves `agentId`'s chat out of main to the side pane, in front there, where
+ * main keeps something else to show: what main shows takes the room and the
+ * chat stays at hand beside it.
  */
-export function happyAgentTaskLayoutChatFloat(
+export function happyAgentTaskLayoutChatBeside(
     stored: HappyAgentTaskLayout | null,
     ownAgentId: HappyAgentSessionId,
     agentId: HappyAgentSessionId,
 ): HappyAgentTaskLayout | null {
-    const layout = happyAgentTaskLayoutShown(stored, ownAgentId);
-    const keep = (pane: HappyAgentTaskLayoutPane): HappyAgentTaskLayoutPane => {
-        const tabs = pane.tabs.filter((tab) => !(tab.kind === "chat" && tab.agentId === agentId));
-        return { tabs, active: pane.active };
-    };
-    const main = keep(layout.main);
-    const side = layout.kind === "split" ? keep(layout.side) : undefined;
-    // An overlay has no side pane, so its tabs join main's after them, and
-    // main shows what the side pane did when the chat was all main had.
-    const tabs = [...main.tabs, ...(side?.tabs ?? [])];
-    if (tabs.length === 0) return stored;
-    const active = main.tabs.some((tab) => tab.id === main.active) ? main.active : side?.active;
-    return layoutMake(ownAgentId, {
-        kind: "overlay",
-        main: { tabs, active: active ?? tabs[0]!.id },
-        agentId,
-    });
-}
-
-/** Docks the floated chat as a tab in `pane`. */
-export function happyAgentTaskLayoutChatDock(
-    stored: HappyAgentTaskLayout | null,
-    ownAgentId: HappyAgentSessionId,
-    pane: HappyAgentTaskLayoutPaneName,
-): HappyAgentTaskLayout | null {
-    if (stored?.kind !== "overlay") return stored;
-    return happyAgentTaskLayoutTabOpen(
-        { kind: "single", main: stored.main },
-        ownAgentId,
-        { kind: "chat", agentId: stored.agentId },
-        pane,
-    );
+    const { main } = happyAgentTaskLayoutShown(stored, ownAgentId);
+    const chat = main.tabs.find((tab) => tab.kind === "chat" && tab.agentId === agentId);
+    return chat === undefined || main.tabs.length < 2
+        ? stored
+        : happyAgentTaskLayoutTabMove(stored, ownAgentId, chat.id, "side");
 }

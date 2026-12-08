@@ -26,7 +26,7 @@ import {
     useSyncExternalStore,
     type ReactNode,
 } from "react";
-import type { ComposerSnapshot, ConversationSummary } from "happy-desktop-state";
+import type { ConversationSummary } from "happy-desktop-state";
 import { conversationGenUiHostCreate } from "./conversationGenUiHost";
 import {
     FileRevealContext,
@@ -59,10 +59,8 @@ import {
     happyAgentTaskPinsTaskIds,
     HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE,
     happyAgentLayoutOwnerEntry,
-    happyAgentTaskLayoutChatDock,
-    happyAgentTaskLayoutChatFloat,
+    happyAgentTaskLayoutChatBeside,
     happyAgentTaskLayoutFilePathValid,
-    happyAgentTaskLayoutNormalise,
     happyAgentTaskLayoutSideCollapsedSet,
     happyAgentTaskLayoutSizeSet,
     happyAgentTaskLayoutTabClose,
@@ -329,8 +327,6 @@ import {
     type CommandPaletteResultsSection,
     commandPaletteResultsRows,
     ContextMeter,
-    ConversationChatCard,
-    renderMessageMarkdown,
     ChangedFileDiff,
     FileChangeDiff,
     CodeEditor,
@@ -2117,31 +2113,6 @@ const TASK_MAIN_TRANSFER_TARGETS: readonly TabTransferTarget[] = [
     { zone: TRANSFER_ZONE_SPLIT, label: "the side panel", side: "trailing", pointerOnly: true },
 ];
 
-/*
- * A chat's tab of a task also goes to the bottom of main, where its chat then
- * floats over what main shows. Only a chat's tab arms it.
- */
-const TRANSFER_ZONE_FLOAT = "happy-agent-float";
-const TRANSFER_TARGET_FLOAT: TabTransferTarget = {
-    zone: TRANSFER_ZONE_FLOAT,
-    label: "the bottom of the main content",
-    side: "leading",
-    pointerOnly: true,
-};
-
-/** A closed composer, for a floated chat that is written to in its own chat. */
-const TASK_FLOATING_COMPOSER_CLOSED: ComposerSnapshot = {
-    agentUserIds: [],
-    attachments: [],
-    capabilities: { commands: [], mentions: false, shellMode: false },
-    focused: false,
-    mentionCandidates: [],
-    revision: 0,
-    scopeId: "task-floating-chat-closed",
-    submission: { status: "idle" },
-    text: "",
-};
-
 /** Where a tab in a task's side strip can go: main, or main's strip. */
 const TASK_PANEL_TRANSFER_TARGETS: readonly TabTransferTarget[] = [
     ...PANEL_TRANSFER_TARGETS,
@@ -2177,8 +2148,6 @@ interface HappyAgentPanelShared {
     readonly onTransfer: (stripId: string, zone: string, index?: number) => void;
     /** Whether the shared tabs may leave the pane. */
     readonly transferable: boolean;
-    /** Whether a shared tab is a chat's that can float over main. */
-    readonly floatable: (stripId: string) => boolean;
     /** A shared tab's menu, and the row chosen from it; see `taskTabMenuItems`. */
     readonly menuItems: (stripId: string) => MenuItem[];
     readonly onMenuSelect: (stripId: string, itemId: string) => void;
@@ -8571,8 +8540,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // bot and every local project keep the strip and the panel as they were.
     const layoutOwner = openGroup === undefined ? undefined : workspace.layoutOwner;
     const layoutTask = layoutOwner && happyAgentLayoutOwnerEntry(layoutOwner);
-    const layoutOwnerName =
-        layoutOwner?.kind === "task" ? layoutOwner.task.name : layoutTask?.conversation.title;
     // The agent whose chat always stays in the layout: the task's or the subtask's.
     const taskOwnAgentId = layoutTask?.conversation.id as HappyAgentSessionId | undefined;
     // The owner's subtasks, each with the folder it works in.
@@ -8893,35 +8860,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     /** A shared tab by its id, in either pane. */
     const taskTabFind = (tabId: HappyAgentTaskLayoutTabId): HappyAgentTaskLayoutTab | undefined =>
         taskTabs.find((tab) => tab.id === tabId);
-    /** The chat a shared tab shows, if it is a chat's tab. */
-    const taskTabChat = (tabId: HappyAgentTaskLayoutTabId): HappyAgentSessionId | undefined => {
-        const tab = taskTabFind(tabId);
-        return tab?.kind === "chat" ? tab.agentId : undefined;
-    };
-    /**
-     * Whether a chat's tab can float its chat over main: something else must
-     * be left to show there.
-     */
-    const taskTabFloatable = (tabId: HappyAgentTaskLayoutTabId): boolean => {
-        const agentId = taskTabChat(tabId);
-        return (
-            agentId !== undefined &&
-            taskTabs.some((tab) => !(tab.kind === "chat" && tab.agentId === agentId))
-        );
-    };
-    /** Floats a chat's tab's chat over main, for everyone. */
-    const taskTabFloat = (tabId: HappyAgentTaskLayoutTabId) => {
-        const agentId = taskTabChat(tabId);
-        if (agentId === undefined) return;
-        taskLayoutChange((stored, own) => happyAgentTaskLayoutChatFloat(stored, own, agentId));
-    };
-    /** Lets go of a floated chat that can no longer be shown: main stays as it is. */
-    const taskFloatDismiss = () =>
-        taskLayoutChange((stored, own) =>
-            stored?.kind === "overlay"
-                ? happyAgentTaskLayoutNormalise({ kind: "single", main: stored.main }, own)
-                : stored,
-        );
     /**
      * What a shared tab's menu offers, in its context menu and behind its
      * pane's ⋯ alike: a file's other sensible views and its place in Files,
@@ -9143,9 +9081,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             taskLayoutChange((stored, own) =>
                 happyAgentTaskLayoutSideCollapsedSet(stored, own, false),
             );
-        // A floated chat is what an overlay has to put beside main.
-        else if (taskPanes?.floating !== undefined)
-            taskLayoutChange((stored, own) => happyAgentTaskLayoutChatDock(stored, own, "side"));
         else if (taskPanes?.side === undefined && taskOwnAgentId !== undefined)
             taskTabOpen({ kind: "files", agentId: taskOwnAgentId }, "side");
         else if (!open) props.workspace.panel.panelToggle();
@@ -10466,132 +10401,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       }
                     : { id: taskTabStripId(tab.id) },
             );
-    // The chat an overlay floats over main: the task's own, or a subtask's.
-    // One naming an agent the task no longer has says so in its place and
-    // can be let go, leaving main as it is.
-    const taskFloatingAgent = taskPanes?.floating;
-    const taskFloatingSubtask =
-        taskFloatingAgent === undefined ? undefined : taskSubtaskOf(taskFloatingAgent);
-    const taskFloatingOwn = taskFloatingAgent !== undefined && taskFloatingAgent === taskOwnAgentId;
-    const taskFloatingName = taskFloatingOwn
-        ? (layoutOwnerName ?? "the task")
-        : (taskFloatingSubtask?.conversation.title ?? "the agent");
-    const taskFloating: ReactNode =
-        taskFloatingAgent === undefined ? undefined : !taskFloatingOwn &&
-          taskFloatingSubtask === undefined ? (
-            <Banner onDismiss={taskFloatDismiss} title="Chat unavailable" tone="neutral">
-                The agent it belongs to was archived or is not part of this task.
-            </Banner>
-        ) : (
-            <HappyAgentTaskFloatingChat
-                agentId={taskFloatingAgent}
-                artifactOpen={(artifactId, version) => taskArtifactBeside?.(artifactId, version)}
-                dock={
-                    taskFloatingOwn && conversation.type === "ready" ? (
-                        <HappyAgentComposerDock
-                            composer={conversation.value.composer}
-                            composerControls={
-                                conversation.value.menus ? (
-                                    <ComposerModelControl
-                                        {...happyAgentComposerModelControlProps(
-                                            conversation.value.menus,
-                                            {
-                                                usageWatch: modelUsageWatch,
-                                                sessionId: taskFloatingAgent,
-                                                ...chiefOfStaffNameProps(workspace.list.bots),
-                                                onChiefOfStaffAsk: (request) =>
-                                                    props.workspace.chiefOfStaffDraftAppend(
-                                                        request,
-                                                    ),
-                                                disabled:
-                                                    conversationReadOnly ||
-                                                    conversation.value.modelLocked,
-                                                onEffortChange: (
-                                                    effort?: HappyAgentThinkingLevel,
-                                                ) => {
-                                                    if (happyAgentOnline())
-                                                        props.workspace.sessionEffortUpdate(effort);
-                                                },
-                                                onModelChange: (
-                                                    selection: HappyAgentModelSelection,
-                                                ) => {
-                                                    if (happyAgentOnline())
-                                                        props.workspace.sessionModelUpdate(
-                                                            selection,
-                                                        );
-                                                },
-                                            },
-                                        )}
-                                    />
-                                ) : undefined
-                            }
-                            composerFooterControl={sessionFooterBar(
-                                props.workspace,
-                                conversation.value.menus,
-                                conversationReadOnly,
-                                happyAgentOnline,
-                                conversation.value.contextGauge,
-                            )}
-                            composerPlaceholder={
-                                conversationReadOnly
-                                    ? (conversationReadOnlyReason ?? composerPlaceholder(undefined))
-                                    : composerPlaceholder(undefined)
-                            }
-                            disabled={conversationReadOnly}
-                            onAbort={
-                                conversationCanAbort
-                                    ? () => {
-                                          if (happyAgentOnline())
-                                              void props.workspace
-                                                  .runAbort()
-                                                  .catch(() => undefined);
-                                      }
-                                    : undefined
-                            }
-                            onComposerAttachmentRemove={(attachmentId) =>
-                                props.workspace.composerAttachmentRemove(attachmentId)
-                            }
-                            onComposerAttachmentsSelect={(files, origin) =>
-                                props.workspace.composerAttachmentsAdd(files, origin)
-                            }
-                            onComposerFocusChange={(focused) =>
-                                props.workspace.composerFocusUpdate(
-                                    conversation.value.composer.get().scopeId,
-                                    focused,
-                                )
-                            }
-                            onComposerSend={() => {
-                                if (happyAgentOnline()) props.workspace.composerTextSubmit();
-                            }}
-                            onComposerValueChange={(value) =>
-                                props.workspace.composerTextUpdate(
-                                    conversation.value.composer.get().scopeId,
-                                    value,
-                                )
-                            }
-                            running={conversation.value.running}
-                            subagentsRunning={conversation.value.subagentsRunning}
-                        />
-                    ) : (
-                        <ConversationDock
-                            composer={TASK_FLOATING_COMPOSER_CLOSED}
-                            composerPlaceholder={`Write to ${taskFloatingName} in its own chat`}
-                            disabled
-                            onComposerSend={() => undefined}
-                            onComposerValueChange={() => undefined}
-                            running={false}
-                        />
-                    )
-                }
-                expanded={panel.floatingChatExpanded}
-                name={taskFloatingName}
-                onExpandedChange={(expanded) =>
-                    props.workspace.panel.floatingChatExpandedSet(expanded)
-                }
-                previewContext={taskPreviewContext}
-                workspace={props.workspace}
-            />
-        );
     const taskSideSharedCount = taskPanes?.side?.tabs.length ?? 0;
     // Main's strip: the shared tabs, then this viewer's files and tools.
     const taskLocalMainItems = taskPanes
@@ -10682,11 +10491,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                               taskTabDropIndex(index, taskPanes.main.tabs.length),
                           );
                       else if (zone === TRANSFER_ZONE_MAIN) taskTabMove(tabId, "main");
-                      else if (zone === TRANSFER_ZONE_FLOAT) taskTabFloat(tabId);
-                  },
-                  floatable: (stripId) => {
-                      const tabId = taskTabIdOf(stripId);
-                      return tabId !== undefined && taskTabFloatable(tabId);
                   },
                   menuItems: (stripId) => {
                       const tabId = taskTabIdOf(stripId);
@@ -10944,7 +10748,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     };
     /**
      * Keeps the thing as main: a chat is gone to; on a task the thing takes
-     * main, the task's chat floating over it where main held only that chat
+     * main, the task's chat moving beside it where main held only that chat
      * and there is no side pane;
      * elsewhere it opens as opening it for real does there.
      */
@@ -10972,8 +10776,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 peekSplit(target);
                 return;
             }
-            // An overlay has no side pane, so the chat floats only where
-            // there is none to fold into main.
+            // The chat moves beside the thing only where no side pane is
+            // there already: one that is keeps its tabs.
             const ownChatOnly =
                 taskOwnAgentId !== undefined &&
                 taskPanes.side === undefined &&
@@ -10983,7 +10787,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             taskTabOpen(opened, "main");
             if (ownChatOnly && taskOwnAgentId !== undefined)
                 taskLayoutChange((stored, own) =>
-                    happyAgentTaskLayoutChatFloat(stored, own, taskOwnAgentId),
+                    happyAgentTaskLayoutChatBeside(stored, own, taskOwnAgentId),
                 );
             return;
         }
@@ -11158,31 +10962,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 // when it opens again. Leaving the workspace lets those go.
                 sideCollapsed={taskPanes === undefined ? !panel.open : !taskSideShown}
                 // A task with no side pane on screen takes a tab dropped on
-                // main's trailing edge as its side pane, and a chat's tab
-                // dropped on main's bottom as the chat floating over main.
-                {...(taskPanes !== undefined
+                // main's trailing edge as its side pane.
+                {...(taskPanes !== undefined && !taskSideShown
                     ? {
                           dropTargets: {
-                              ...(taskSideShown
-                                  ? {}
-                                  : {
-                                        split: {
-                                            id: TRANSFER_ZONE_SPLIT,
-                                            label: "Open to the side",
-                                        },
-                                    }),
-                              ...(taskPanes.floating === undefined
-                                  ? {
-                                        floating: {
-                                            id: TRANSFER_ZONE_FLOAT,
-                                            label: "Float here",
-                                        },
-                                    }
-                                  : {}),
+                              split: { id: TRANSFER_ZONE_SPLIT, label: "Open to the side" },
                           },
                       }
                     : {})}
-                {...(taskFloating === undefined ? {} : { floating: taskFloating })}
                 side={
                     // The panel reads and writes the checkout: a file tree, a diff,
                     // a terminal. None of them has anything to open until the
@@ -11630,10 +11417,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     }}
                                     onTransfer={(tabId, zone, index) => {
                                         const shared = taskTabIdOf(tabId);
-                                        if (shared !== undefined && zone === TRANSFER_ZONE_FLOAT) {
-                                            taskTabFloat(shared);
-                                            return;
-                                        }
                                         if (shared !== undefined) {
                                             taskTabMove(
                                                 shared,
@@ -11692,16 +11475,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     transferTargets={
                                         taskPanes === undefined
                                             ? MAIN_TRANSFER_TARGETS
-                                            : (tab: TabItem) => {
-                                                  const shared = taskTabIdOf(tab.id);
-                                                  return shared !== undefined &&
-                                                      taskTabFloatable(shared)
-                                                      ? [
-                                                            ...TASK_MAIN_TRANSFER_TARGETS,
-                                                            TRANSFER_TARGET_FLOAT,
-                                                        ]
-                                                      : TASK_MAIN_TRANSFER_TARGETS;
-                                              }
+                                            : TASK_MAIN_TRANSFER_TARGETS
                                     }
                                     tabMenuItems={(tab) => {
                                         const sharedTab = taskTabIdOf(tab.id);
@@ -15650,14 +15424,7 @@ function HappyAgentPanelBody(
                               // beside this conversation, not opened in its place.
                               !panelTools.some((tool) => tool.id === tab.id && tool.kind === "chat")
                     }
-                    transferTargets={
-                        shared
-                            ? (tab: TabItem) =>
-                                  sharedHas(tab.id) && shared.floatable(tab.id)
-                                      ? [...TASK_PANEL_TRANSFER_TARGETS, TRANSFER_TARGET_FLOAT]
-                                      : TASK_PANEL_TRANSFER_TARGETS
-                            : PANEL_TRANSFER_TARGETS
-                    }
+                    transferTargets={shared ? TASK_PANEL_TRANSFER_TARGETS : PANEL_TRANSFER_TARGETS}
                 >
                     {shared ? (
                         <RetainedViews
@@ -16017,75 +15784,6 @@ const happyAgentPanelChatNone: HappyAgentPanelChatStore = {
     messageExpandedSet: () => undefined,
     turnTracesSeen: () => undefined,
 };
-
-/** What the floating chat seam is given; see `HappyAgentTaskFloatingChat`. */
-interface HappyAgentTaskFloatingChatProps {
-    /** The floated chat's agent: the `overlay` layout's `agentId`. */
-    readonly agentId: HappyAgentSessionId;
-    /** Whose chat it is, as its tab would name it: "Plan the 2.0 launch". */
-    readonly name: string;
-    /**
-     * The chat's composer, as its tab draws it. For the task's own chat it is
-     * the real dock, writing the same draft its tab does; for another agent's
-     * chat, which is read here and written to in its own chat, a closed one
-     * that says so.
-     */
-    readonly dock: ReactNode;
-    /** Whether this viewer has the chat opened to its last messages. */
-    readonly expanded: boolean;
-    /** Opens the chat to its last messages, or folds it to its composer; this viewer's own. */
-    readonly onExpandedChange: (expanded: boolean) => void;
-    /** What the transcript reads the chat through. */
-    readonly workspace: HappyAgentWorkspaceStore;
-    readonly artifactOpen: (artifactId: HappyAgentArtifactId, version?: number) => void;
-    readonly previewContext: ConversationPreviewContext;
-}
-
-/**
- * The chat a task floats over its main pane, drawn in `TaskLayout`'s
- * `floating` slot, a layer over the whole main pane that takes no pointer
- * itself. The pane's documents keep `--happy-task-layout-floating-clearance`
- * clear at their end, and a press in the pane is never stopped on its way:
- * the card folds on it.
- *
- * It reads the chat for as long as it floats, so the folded card can say
- * whether the agent is working and, once its turn is over, its last answer.
- */
-function HappyAgentTaskFloatingChat(props: HappyAgentTaskFloatingChatProps) {
-    const chat = useDisposableLease(props.agentId, () =>
-        props.workspace.conversationWatch(props.agentId),
-    );
-    const store = chat ?? happyAgentPanelChatNone;
-    const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
-    const chatSnapshot = snapshot.type === "ready" ? snapshot.chat : undefined;
-    const running = chatSnapshot?.runStatus === "running";
-    const lastEntry = chatSnapshot?.entries.at(-1);
-    const reply =
-        !running &&
-        lastEntry?.kind === "message" &&
-        lastEntry.message.sender?.kind === "agent" &&
-        lastEntry.message.generationStatus !== "streaming" &&
-        lastEntry.message.text.trim().length > 0
-            ? renderMessageMarkdown(lastEntry.message.text)
-            : undefined;
-    return (
-        <ConversationChatCard
-            dock={props.dock}
-            history={
-                <HappyAgentPanelChatSurface
-                    artifactOpen={props.artifactOpen}
-                    chat={chat}
-                    previewContext={props.previewContext}
-                />
-            }
-            label={`Chat with ${props.name}`}
-            onOpenChange={props.onExpandedChange}
-            open={props.expanded}
-            {...(reply === undefined ? {} : { reply })}
-            working={running}
-        />
-    );
-}
 
 /**
  * Another agent's chat as a shared tab of a task: its transcript, read for as
