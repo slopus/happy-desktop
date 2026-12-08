@@ -41,11 +41,6 @@ export type TabItem = {
     badge?: number;
     /** False keeps a permanent tab visible when sibling tabs can be closed. */
     closable?: boolean;
-    /**
-     * A permanent tab that says so: a pin stands in the trailing lane, where a
-     * closable tab's close control would. What the tab is doing outranks it.
-     */
-    pinned?: boolean;
     /** An italic, replaceable document preview rather than a permanent tab. */
     preview?: boolean;
     /**
@@ -177,12 +172,6 @@ function tabActivityMark(tab: TabItem, size: 12 | 14) {
                 data-happy-desktop-ui="tab-dirty"
                 role="img"
             />
-        );
-    if (tab.pinned)
-        return (
-            <span aria-label="Pinned" data-happy-desktop-ui="tab-pinned" role="img">
-                <Icon name="pin" size={size} />
-            </span>
         );
     return null;
 }

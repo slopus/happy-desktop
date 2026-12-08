@@ -15214,11 +15214,10 @@ function HappyAgentPanelBody(
               props.activity?.detachedBackgroundProcessIds.has(process.id),
           )
         : [];
-    // Activity is pinned first, wherever the panel is: it never closes, so the
+    // Activity is always first, wherever the panel is: it never closes, so the
     // pane is never empty.
     const activityTab: TabItem = {
         closable: false,
-        pinned: true,
         icon: "agents",
         id: "activity",
         label: "Activity",
