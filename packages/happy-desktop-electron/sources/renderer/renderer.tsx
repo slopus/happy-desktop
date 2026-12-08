@@ -2254,6 +2254,8 @@ if (mediaPreviewBridge) {
                 ? desktopCloudWaitlistStoreCreate({
                       storage: localStorage,
                       open: (connectionId) => cloudServerShow(connectionId),
+                      // Reported through `analytics`, which is made once the directory exists.
+                      report: (report) => analytics.cloudWaitlistReport(report),
                   })
                 : undefined;
         const happyAgents = happyAgentDirectoryStoreCreate(desktopBridge, runtimeStore, {
@@ -2506,6 +2508,26 @@ if (mediaPreviewBridge) {
                       report: (report) => analytics.cloudInviteReport(report),
                   })
                 : undefined;
+        if (cloudConnect) {
+            // An invite is accepted in the browser; coming back to the window
+            // brings its server into the list on show.
+            const serversRefresh = () => cloudConnect.serversRefresh();
+            window.addEventListener("focus", serversRefresh);
+            appDisposers.push(() => window.removeEventListener("focus", serversRefresh));
+        }
+        // What this window reports about how it is used, read from the same
+        // directory the sidebar reads. Development windows send nothing.
+        const analytics = desktopAnalyticsCreate({
+            development: (browserLocal && !cloudWeb) || desktopBridge.buildIdentity !== undefined,
+            happyAgents,
+            ...(desktopBridge.system ? { system: desktopBridge.system } : {}),
+            doNotTrack: desktopBridge.doNotTrack === true,
+            tenantOrigin: cloudWeb,
+            welcome,
+        });
+        appDisposers.push(analytics.dispose);
+        analytics.appOpened();
+        // After `analytics`, which the waitlist reports what it shows to.
         // The waitlist hears which servers are listed and which one's setup is
         // on screen, and a reservation on show hears its server let it in.
         if (cloudWaitlist || cloudConnect) {
@@ -2530,25 +2552,6 @@ if (mediaPreviewBridge) {
             appDisposers.push(happyAgents.subscribe(waitlistFollow));
             waitlistFollow();
         }
-        if (cloudConnect) {
-            // An invite is accepted in the browser; coming back to the window
-            // brings its server into the list on show.
-            const serversRefresh = () => cloudConnect.serversRefresh();
-            window.addEventListener("focus", serversRefresh);
-            appDisposers.push(() => window.removeEventListener("focus", serversRefresh));
-        }
-        // What this window reports about how it is used, read from the same
-        // directory the sidebar reads. Development windows send nothing.
-        const analytics = desktopAnalyticsCreate({
-            development: (browserLocal && !cloudWeb) || desktopBridge.buildIdentity !== undefined,
-            happyAgents,
-            ...(desktopBridge.system ? { system: desktopBridge.system } : {}),
-            doNotTrack: desktopBridge.doNotTrack === true,
-            tenantOrigin: cloudWeb,
-            welcome,
-        });
-        appDisposers.push(analytics.dispose);
-        analytics.appOpened();
         const windowState = windowStateStoreCreate(desktopBridge);
         const gptLive = gptLiveStoreCreate(
             desktopGptLivePersistence(),

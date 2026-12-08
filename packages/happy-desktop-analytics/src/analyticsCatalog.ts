@@ -513,6 +513,12 @@ export interface AnalyticsEvents {
     readonly cloud_server_created: AnalyticsOutcome & { readonly duration: AnalyticsDuration };
     /** A Happy Cloud server was added to this app, other than by creating it. */
     readonly cloud_server_joined: { readonly via: (typeof ANALYTICS_JOIN_VIAS)[number] };
+    /** The notice that a waitlisted Happy Cloud server let its member in came on screen. */
+    readonly cloud_waitlist_notice_shown: Record<string, never>;
+    /** That notice was pressed, opening the server's setup. */
+    readonly cloud_waitlist_notice_opened: Record<string, never>;
+    /** That notice was dismissed with its close control. */
+    readonly cloud_waitlist_notice_dismissed: Record<string, never>;
     /** A server onboarding gate came on screen, once per arrival. */
     readonly onboarding_gate_viewed: {
         readonly gate: AnalyticsOnboardingGate;
@@ -722,6 +728,9 @@ export const ANALYTICS_EVENT_RULES: {
     },
     cloud_server_created: { ...OUTCOME_RULES, duration: oneOf(ANALYTICS_DURATIONS) },
     cloud_server_joined: { via: oneOf(ANALYTICS_JOIN_VIAS) },
+    cloud_waitlist_notice_shown: {},
+    cloud_waitlist_notice_opened: {},
+    cloud_waitlist_notice_dismissed: {},
     onboarding_gate_viewed: {
         gate: oneOf(ANALYTICS_ONBOARDING_GATES),
         part: oneOf(ANALYTICS_ONBOARDING_PARTS),

@@ -1251,6 +1251,36 @@
         }
       }
     },
+    "cloud_waitlist_notice_shown": {
+      "tier": "usage",
+      "clients": [
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "fires": "The notice that a Happy Cloud server the account was waiting for has let it in came on screen: once per server per showing (on the desktop, the sidebar card; on the phones, its pill). It belongs to that server's connection. No handle or server name is sent.",
+      "properties": {}
+    },
+    "cloud_waitlist_notice_opened": {
+      "tier": "usage",
+      "clients": [
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "fires": "The person pressed the waitlist notice, which opens that server's setup. It belongs to that server's connection.",
+      "properties": {}
+    },
+    "cloud_waitlist_notice_dismissed": {
+      "tier": "usage",
+      "clients": [
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "fires": "The person put the waitlist notice away with its close control; it is not shown for that server again. It belongs to that server's connection.",
+      "properties": {}
+    },
     "onboarding_gate_viewed": {
       "tier": "usage",
       "clients": [

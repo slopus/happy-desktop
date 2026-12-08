@@ -24,10 +24,22 @@ const KEY = "happy.cloud.waitlist.v1";
 
 const BODY = "You're off the waitlist. Click to finish setting it up.";
 
+/**
+ * What the sidebar's waitlist news did, by the server's connection ID, for
+ * whoever counts how it is used: shown once per server per showing, then
+ * opened or dismissed.
+ */
+export interface DesktopCloudWaitlistReport {
+    readonly kind: "shown" | "opened" | "dismissed";
+    readonly connectionId: string;
+}
+
 export function desktopCloudWaitlistStoreCreate(input: {
     readonly storage: Storage;
     /** Opens a server already in this app, by its connection ID. */
     readonly open: (connectionId: string) => void;
+    /** Told what the news did; nothing waits on it. */
+    readonly report?: (report: DesktopCloudWaitlistReport) => void;
 }): DesktopCloudWaitlistStore {
     const { storage } = input;
     const read = (): Map<string, WaitlistState> => {
@@ -61,7 +73,7 @@ export function desktopCloudWaitlistStoreCreate(input: {
             return {
                 id: connectionId,
                 kind: "cloudServerReady",
-                title: `@${name} Happy Cloud server is ready for you`,
+                title: `@${name} Happy Cloud server is ready for you!`,
                 body: BODY,
             };
         }
@@ -79,6 +91,7 @@ export function desktopCloudWaitlistStoreCreate(input: {
         const next = announcementRead();
         if (next === announcement) return;
         announcement = next;
+        if (next) input.report?.({ kind: "shown", connectionId: next.id });
         for (const listener of listeners) listener();
     };
 
@@ -90,10 +103,12 @@ export function desktopCloudWaitlistStoreCreate(input: {
         },
         announcementOpen(id) {
             if (servers.get(id) !== "admitted") return;
+            input.report?.({ kind: "opened", connectionId: id });
             input.open(id);
         },
         announcementDismiss(id) {
             if (!servers.delete(id)) return;
+            input.report?.({ kind: "dismissed", connectionId: id });
             changed();
         },
         remembered: (connectionId) => servers.get(connectionId) === "waitlisted",

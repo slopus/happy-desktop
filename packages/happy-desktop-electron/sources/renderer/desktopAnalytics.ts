@@ -98,6 +98,7 @@ import type { AppHappyAgentUpdateStore, HappyAgentRoute } from "happy-desktop-ap
 import type { CloudConnectView } from "happy-desktop-ui";
 import type { DesktopCloudConnectReport } from "./desktopCloudConnectStore";
 import type { DesktopCloudInviteReport } from "./desktopCloudInviteStore";
+import type { DesktopCloudWaitlistReport } from "./desktopCloudWaitlistStore";
 import type { DesktopAgentBrokenStore } from "./desktopAgentBroken";
 import { localWebBuild } from "./localWebBuild";
 
@@ -155,6 +156,11 @@ export interface DesktopAnalytics {
     cloudConnectReport(report: DesktopCloudConnectReport): void;
     /** What an invitation's flow did: the account's sign-in, and the server it added. */
     cloudInviteReport(report: DesktopCloudInviteReport): void;
+    /**
+     * What the sidebar's news of a server let off Happy Cloud's waitlist did,
+     * reported on that server; no handle or name is sent.
+     */
+    cloudWaitlistReport(report: DesktopCloudWaitlistReport): void;
     /** A remote's sign-in again ended; only a team server's is reported. */
     signInEnded(
         happyAgentId: string,
@@ -1100,6 +1106,7 @@ function desktopAnalyticsDormant(preference: UsageAnalyticsStore): DesktopAnalyt
         }),
         cloudConnectReport: () => undefined,
         cloudInviteReport: () => undefined,
+        cloudWaitlistReport: () => undefined,
         signInEnded: () => undefined,
         wayChosen: () => undefined,
         accountSelected: () => undefined,
@@ -2174,6 +2181,19 @@ export function desktopAnalyticsCreate(options: {
                     );
                     return;
             }
+        },
+        cloudWaitlistReport(report) {
+            const entry = options.happyAgents
+                .get()
+                .happyAgents.find((candidate) => candidate.remoteId === report.connectionId);
+            if (!entry) return;
+            const event =
+                report.kind === "shown"
+                    ? "cloud_waitlist_notice_shown"
+                    : report.kind === "opened"
+                      ? "cloud_waitlist_notice_opened"
+                      : "cloud_waitlist_notice_dismissed";
+            track(entry.id, event, {});
         },
         signInEnded(happyAgentId, result) {
             // Only a team server's: a Happy Cloud server's sign-in is the account's.
