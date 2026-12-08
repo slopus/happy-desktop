@@ -1,6 +1,16 @@
 import { createHash } from "node:crypto";
-import { chmod, lstat, mkdir, mkdtemp, open, readFile, rename, rm } from "node:fs/promises";
-import { join } from "node:path";
+import {
+    chmod,
+    lstat,
+    mkdir,
+    mkdtemp,
+    open,
+    readFile,
+    readdir,
+    rename,
+    rm,
+} from "node:fs/promises";
+import { basename, isAbsolute, join } from "node:path";
 import type {
     DesktopDaemonDownload,
     DesktopDaemonDownloadFailure,
@@ -759,6 +769,12 @@ function responseHttpsRequire(response: Response, label: string): void {
     if (url.protocol !== "https:") throw new Error(`${label} redirected to an insecure URL.`);
 }
 
+/**
+ * Unpacks the release into `destination`. The archive must hold the binary and may hold other
+ * files beside it, such as programs a later release ships next to the binary; they are installed
+ * with it in the version folder. Only plain relative paths inside the folder are accepted, and
+ * anything that is not a file or folder once unpacked, such as a link, refuses the release.
+ */
 async function archiveExtract(
     archivePath: string,
     destination: string,
@@ -771,16 +787,46 @@ async function archiveExtract(
             ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe")
             : "tar";
     const listing = await fileRun(tar, ["-tzf", archivePath]);
-    const entries = listing.trim().split("\n");
-    if (entries.length !== 1 || entries[0] !== archivedBinaryName) {
+    const entries = listing
+        .split("\n")
+        .map((entry) => entry.trim().replace(/^\.\//u, "").replace(/\/+$/u, ""))
+        .filter((entry) => entry.length > 0 && entry !== ".");
+    if (
+        !entries.includes(archivedBinaryName) ||
+        entries.some((entry) => !archiveEntrySafe(entry, archivedBinaryName, archivePath))
+    ) {
         throw new Error("The Happy Agent release archive has unexpected contents.");
     }
-    await fileRun(tar, ["-xzf", archivePath, "-C", destination, archivedBinaryName]);
+    await fileRun(tar, ["-xzf", archivePath, "-C", destination]);
+    await archiveTreeCheck(destination);
+}
+
+/**
+ * A relative path that stays inside the version folder and cannot collide with the downloaded
+ * archive or the name the binary is renamed to.
+ */
+function archiveEntrySafe(entry: string, archivedBinaryName: string, archivePath: string): boolean {
+    if (entry.includes("\\") || entry.includes(":") || isAbsolute(entry)) return false;
+    const parts = entry.split("/");
+    if (parts.some((part) => part.length === 0 || part === "." || part === "..")) return false;
+    const first = parts[0];
+    if (first === basename(archivePath)) return false;
+    if (first === HAPPY_AGENT_BINARY_FILE_NAME && entry !== archivedBinaryName) return false;
+    return true;
+}
+
+/** Everything the archive unpacked is a plain file or folder: no links, devices or pipes. */
+async function archiveTreeCheck(directory: string): Promise<void> {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+        if (entry.isDirectory()) await archiveTreeCheck(join(directory, entry.name));
+        else if (!entry.isFile())
+            throw new Error("The Happy Agent release archive has unexpected contents.");
+    }
 }
 
 function fileRun(executable: string, arguments_: readonly string[]): Promise<string> {
     return new Promise((resolve, reject) => {
-        execFileHidden(executable, arguments_, { maxBuffer: 64 * 1024 }, (error, stdout) => {
+        execFileHidden(executable, arguments_, { maxBuffer: 1024 * 1024 }, (error, stdout) => {
             if (error === null) resolve(stdout);
             else reject(error);
         });

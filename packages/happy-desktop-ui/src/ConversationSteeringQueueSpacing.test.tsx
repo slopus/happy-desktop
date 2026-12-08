@@ -126,7 +126,13 @@ it.each(["reply", "own"] as const)(
                 )) {
                     const rect = body.getBoundingClientRect();
                     if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue;
-                    found.set(body.textContent ?? "", rect);
+                    /* A bubble's time follows its words, inside it. */
+                    const words = body.cloneNode(true) as HTMLElement;
+                    for (const time of words.querySelectorAll(
+                        ".happy-message__hover-meta, .happy-message__peer-time",
+                    ))
+                        time.remove();
+                    found.set((words.textContent ?? "").replaceAll("\u200b", ""), rect);
                 }
                 return found;
             };

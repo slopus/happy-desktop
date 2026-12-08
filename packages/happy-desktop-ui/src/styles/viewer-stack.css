@@ -7,7 +7,9 @@
  * here lays anything out or repaints while it moves.
  *
  * The dot, the badge, and the gap inside a ring are cut in `--surface`, what
- * a header stands on, so they part cleanly from the faces behind.
+ * a header stands on, so they part cleanly from the faces behind. Compact,
+ * they are cut in the `HeaderPill` capsule's fill instead (header-pill.css
+ * for its other look).
  */
 
 .happy-viewer-stack,
@@ -121,7 +123,7 @@
         transform: scale(1);
     }
     to {
-        transform: scale(1.12);
+        transform: scale(var(--happy-viewer-breathe, 1.12));
         opacity: 0.45;
     }
 }
@@ -245,6 +247,73 @@
 }
 .happy-viewer-stack__slot[data-hue="teal"] .happy-viewer-stack__ring {
     border-color: var(--happy-tile-teal);
+}
+
+/*
+ * Compact, in a `HeaderPill`: 20px faces at 15px steps in a 28px row. The box
+ * is as wide as the faces in it, so the pill holding it grows toward its
+ * leading edge as people arrive, and it is gone while nobody is here; the
+ * faces are placed from its trailing edge, so a face's slot does not move
+ * when the box widens.
+ *
+ * The leading face starts 4px into the box (the trailing one ends 4px before
+ * its end), 6px from the pill's edge past its 2px inset, so its centre is
+ * 16px in and on the midline: the centre of the pill's round end. Its 26px ring (a 1.5px stroke, 1.5px off the face) is then
+ * the pill's end drawn 3px in, the same distance on both axes, and holds that
+ * size: it breathes by opacity alone, since scaling it would break the curve.
+ */
+.happy-viewer-stack[data-compact] {
+    --happy-viewer-step: 15px;
+    --happy-viewer-breathe: 1;
+    width: calc(
+        2px + 20px + 4px + (var(--happy-viewer-occupied, 1) - 1) * var(--happy-viewer-step)
+    );
+    height: 28px;
+    transition: width var(--happy-viewer-glide);
+}
+
+.happy-viewer-stack[data-compact][data-empty] {
+    display: none;
+}
+
+.happy-viewer-stack[data-compact] .happy-viewer-stack__slot,
+.happy-viewer-stack[data-compact] .happy-viewer-stack__more {
+    right: 4px;
+    left: auto;
+    width: 20px;
+    height: 20px;
+    transform: translateX(calc((var(--happy-viewer-slot) - 4) * var(--happy-viewer-step)));
+}
+
+.happy-viewer-stack[data-compact] .happy-viewer-stack__ring {
+    inset: -3px;
+    border-width: 1.5px;
+}
+
+.happy-viewer-stack[data-compact] .happy-viewer-stack__dot {
+    right: -2px;
+    bottom: -2px;
+    width: 8px;
+    height: 8px;
+    border-width: 1.5px;
+}
+
+.happy-viewer-stack[data-compact] .happy-viewer-stack__more {
+    font-size: 9px;
+    line-height: 10px;
+}
+
+.happy-viewer-stack[data-compact] :is(.happy-viewer-stack__avatar, .happy-viewer-stack__more) {
+    box-shadow: 0 0 0 1.5px var(--surface-pressed);
+}
+
+.happy-viewer-stack[data-compact] .happy-viewer-stack__dot {
+    border-color: var(--surface-pressed);
+}
+
+/* No room for how long ago under a 20px face: the list says it. */
+.happy-viewer-stack[data-compact] .happy-viewer-stack__ago {
+    display: none;
 }
 
 /*

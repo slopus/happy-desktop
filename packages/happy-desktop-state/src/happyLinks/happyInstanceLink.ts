@@ -25,6 +25,12 @@ export type HappyExternalLink =
      */
     | { readonly kind: "cloudServers" }
     /**
+     * `happy://cloud/servers/<name>` or `https://happybases.com/servers/<name>`:
+     * one Happy Cloud server of this app's, by its handle. The window opens it,
+     * and asks again whether a server still waiting its turn lets its member in.
+     */
+    | { readonly kind: "cloudServer"; readonly name: string }
+    /**
      * `happy://cloud/join#<token>` or `https://happybases.com/join#<token>`: an
      * invitation to a Happy Cloud server, which the window shows and only the
      * person's press accepts. Any page can open such a link, so opening one
@@ -34,8 +40,33 @@ export type HappyExternalLink =
     /** No instance, or anything Happy for desktop does not open from outside. */
     | { readonly kind: "unsupported" };
 
-/** The link to the Happy Cloud servers; with an invite's, all there is under `happy://cloud`. */
+/** The link to the Happy Cloud servers; with an invite's and a server's, all there is under `happy://cloud`. */
 export const HAPPY_CLOUD_SERVERS_URL = "happy://cloud/servers";
+
+/** Where a Happy Cloud server's own link lives, scheme and host, in lower case. */
+const CLOUD_SERVER_ORIGINS = ["happy://cloud", "https://happybases.com"] as const;
+
+/** The handle Happy Cloud issues a server: the accounts service's own rule. */
+const CLOUD_SERVER_NAME = /^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/u;
+
+/**
+ * Reads `happy://cloud/servers/<name>` or `https://happybases.com/servers/<name>`,
+ * with an optional trailing slash, query or fragment, into the server's
+ * handle; nothing for any other address, `happy://cloud/servers` included.
+ */
+export function happyCloudServerLinkParse(url: string): string | undefined {
+    for (const origin of CLOUD_SERVER_ORIGINS) {
+        // ASCII letters alone are lowered, so no other letter folds onto an origin.
+        const prefix = url
+            .slice(0, origin.length)
+            .replace(/[A-Z]/gu, (letter) => String.fromCharCode(letter.charCodeAt(0) + 32));
+        if (prefix !== origin) continue;
+        const path = /^\/servers\/([^/?#]+)\/?(?:[?#].*)?$/su.exec(url.slice(origin.length));
+        const name = path?.[1];
+        if (name !== undefined && CLOUD_SERVER_NAME.test(name)) return name;
+    }
+    return undefined;
+}
 
 /**
  * Reads a `happy://` URL, or a link.happy.page share link that carries one,
@@ -46,6 +77,8 @@ export const HAPPY_CLOUD_SERVERS_URL = "happy://cloud/servers";
  */
 export function happyExternalLinkParse(url: string): HappyExternalLink {
     if (url === HAPPY_CLOUD_SERVERS_URL) return { kind: "cloudServers" };
+    const server = happyCloudServerLinkParse(url);
+    if (server !== undefined) return { kind: "cloudServer", name: server };
     const invite = happyCloudInviteLinkParse(url);
     if (invite !== undefined) return { kind: "cloudInvite", invite };
     const parsed = parseHappyUrl(happyShareLinkParse(url)?.url ?? url);

@@ -461,6 +461,42 @@ export function HappyCloudSecretsFlowPage() {
                     secrets={scopedSecrets}
                 />
             </Screen>
+            <Screen
+                detail="a new secret when the role can't add team secrets"
+                number="08b"
+                screen="08b-create-personal-only"
+            >
+                <Catalog
+                    dialog={{
+                        kind: "create",
+                        draft: happyAgentClusterSecretDraftCreate("environment", "me"),
+                    }}
+                    owners={["me"]}
+                />
+            </Screen>
+            <Screen
+                detail="a personal secret, with Move to Team"
+                number="11c"
+                screen="11c-move-offer"
+            >
+                <Catalog dialog={{ kind: "edit", secretId: "e5n7v1r0n2m3e4n5t6s7e8n9" }} />
+            </Screen>
+            <Screen
+                detail="moving a personal secret to the team"
+                number="11d"
+                screen="11d-move-confirm"
+            >
+                <Catalog
+                    dialog={{ kind: "move", secretId: "e5n7v1r0n2m3e4n5t6s7e8n9", version: "v4" }}
+                />
+            </Screen>
+            <Screen
+                detail="a team secret, with Move to Personal"
+                number="11e"
+                screen="11e-move-personal"
+            >
+                <Catalog dialog={{ kind: "edit", secretId: "q2k7v0x3m9bfr1tz8c4hw6na" }} />
+            </Screen>
             <Screen detail="the catalog could not be read" number="12" screen="12-error">
                 <Catalog error="Happy Cloud did not answer. Check your connection." secrets={[]} />
             </Screen>
@@ -501,6 +537,7 @@ function Catalog(props: {
     readonly dialog?: HappyAgentClusterSecretDialog;
     readonly error?: string;
     readonly secrets?: readonly HappyAgentClusterSecretRow[];
+    readonly owners?: readonly HappyAgentClusterSecretOwner[];
 }) {
     return (
         <HappyAgentClusterSecretSettings
@@ -509,8 +546,9 @@ function Catalog(props: {
             {...(props.error ? { error: props.error } : {})}
             onSecretCreate={resolved}
             onSecretDelete={resolved}
+            onSecretOwnerChange={() => new Promise((resolve) => setTimeout(resolve, 600))}
             onSecretUpdate={resolved}
-            owners={BOTH}
+            owners={props.owners ?? BOTH}
             secrets={props.secrets ?? secrets}
         />
     );

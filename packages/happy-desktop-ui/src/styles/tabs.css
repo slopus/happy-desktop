@@ -248,14 +248,11 @@
 }
 
 /*
- * Close control. It shows while the pointer is over its tab, and nowhere else:
- * closing is a deliberate act the reader goes looking for, so the glyph belongs
- * on the one tab they are actually pointing at rather than standing permanently
- * on the active tab, where it competes with that tab's own content.
- *
- * Focus is the one exception, and it is not a second resting state: a control
- * that can be reached by keyboard has to be visible while it holds focus, or the
- * reader is about to press Enter on something they cannot see.
+ * Close control. It shows on the tab in front and on the tab the pointer is
+ * over, as the bare cross: its square is filled only while the pointer is on
+ * the cross itself, so the tab in front is never boxed. A control that can be
+ * reached by keyboard also shows while it holds focus, or the reader is about
+ * to press Enter on something they cannot see.
  */
 .happy-tabs__tab-close {
     display: flex;
@@ -272,6 +269,7 @@
 }
 
 .happy-tabs__tab:hover .happy-tabs__tab-close,
+.happy-tabs__tab[data-active] .happy-tabs__tab-close,
 .happy-tabs__tab[data-close-revealed] .happy-tabs__tab-close,
 .happy-tabs__tab-close:focus-visible {
     opacity: 1;
@@ -289,6 +287,7 @@
  * pointer leaves.
  */
 .happy-tabs__tab:hover .happy-tabs__tab-trailing:has(.happy-tabs__tab-close),
+.happy-tabs__tab[data-active] .happy-tabs__tab-trailing:has(.happy-tabs__tab-close),
 .happy-tabs__tab[data-close-revealed] .happy-tabs__tab-trailing:has(.happy-tabs__tab-close),
 .happy-tabs__tab-trailing:has(.happy-tabs__tab-close:focus-visible) {
     /* Consumed by the activity mark below; the close control sets its own. */
@@ -448,6 +447,9 @@
 
 .happy-tabs[data-close-presentation="overlay"] .happy-tabs__tab:hover .happy-tabs__tab-trailing,
 .happy-tabs[data-close-presentation="overlay"]
+    .happy-tabs__tab[data-active]
+    .happy-tabs__tab-trailing,
+.happy-tabs[data-close-presentation="overlay"]
     .happy-tabs__tab[data-close-revealed]
     .happy-tabs__tab-trailing,
 .happy-tabs[data-close-presentation="overlay"] .happy-tabs__tab-trailing:focus-within,
@@ -485,4 +487,10 @@
 
 .happy-tabs[data-close-presentation="overlay"] .happy-tabs__tab-activity {
     inset: 0;
+}
+
+/* A pinned tab's mark: quiet, as the close cross is before it is reached for. */
+.happy-tabs__tab-pinned {
+    display: flex;
+    color: var(--text-tertiary, var(--text-secondary));
 }

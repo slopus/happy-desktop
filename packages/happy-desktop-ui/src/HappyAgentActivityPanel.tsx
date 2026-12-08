@@ -12,6 +12,7 @@ import { ChangeStats } from "./ChangeStats";
 import { CompactActivityRow } from "./CompactActivityRow";
 import { changeCountLabel } from "./countText";
 import { DelegatedAgentActivity } from "./DelegatedAgentActivity";
+import { Icon } from "./Icon";
 import { ScrollArea } from "./Scrollbar";
 
 /** Where a cloud conversation's shell, file and git tools run. */
@@ -36,6 +37,8 @@ export interface HappyAgentActivityRepository {
     readonly checkout: "pending" | "ready";
     /** The agent may read it but not push to it. */
     readonly readOnly?: boolean;
+    /** Its row opens the repository's own dialog, through `onRepositoryOpen`. */
+    readonly openable?: boolean;
     /** What the agent changed in it, once Git has counted; nothing changed draws no counts. */
     readonly changes?: {
         readonly files: number;
@@ -52,9 +55,13 @@ export type HappyAgentActivityPanelProps = {
     compute?: HappyAgentActivityCompute;
     /** The repositories the agent checked out, one row each. */
     repositories?: readonly HappyAgentActivityRepository[];
+    /** Opens the computer's own dialog; absent, its row only reads. */
+    onComputeOpen?: () => void;
+    /** Opens an `openable` repository's own dialog, by its row's `id`. */
+    onRepositoryOpen?: (id: string) => void;
     /**
-     * What the chat changed, published and delegated, listed ahead of the
-     * session's own activity. Present, the panel is never empty.
+     * What heads the panel: what can be started here, then what the chat
+     * changed and published. Present, the panel is never empty.
      */
     leading?: ReactNode;
     /** The session's persistent goal, when one is set (`/goal`). */
@@ -134,6 +141,11 @@ function newestFirst<T>(items: readonly T[], at: (item: T) => number): readonly 
 function processOutcome(process: HappyAgentBackgroundProcess): string {
     if (process.status === "running") return "running";
     return process.exitCode === undefined ? "ended" : `exit ${String(process.exitCode)}`;
+}
+
+/** A section's heading, for what a host leads the panel with. */
+export function HappyAgentActivityHeading(props: { label: string }) {
+    return <SectionHeading label={props.label} />;
 }
 
 function SectionHeading(props: { count?: number; label: string }) {
@@ -246,7 +258,7 @@ function BackgroundProcessRow(props: {
                 arguments={[process.command]}
                 accessibleLabel={`Terminal ${process.command}, ${processOutcome(process)}`}
                 icon="terminal"
-                meta={[processOutcome(process), process.cwd]}
+                meta={[processOutcome(process), ...(process.cwd === "" ? [] : [process.cwd])]}
                 placement="panel"
                 trailing={
                     props.onStop && process.status === "running" ? (
@@ -276,7 +288,7 @@ function computeLabel(compute: HappyAgentActivityCompute): string {
     return `Runs on ${compute.label}${compute.online === false ? ", offline" : ""}`;
 }
 
-function ComputeSection(props: { compute: HappyAgentActivityCompute }) {
+function ComputeSection(props: { compute: HappyAgentActivityCompute; onOpen?: () => void }) {
     const { compute } = props;
     return (
         <section
@@ -291,6 +303,7 @@ function ComputeSection(props: { compute: HappyAgentActivityCompute }) {
                 <CompactActivityRow
                     arguments={[compute.kind === "none" ? "None" : compute.label]}
                     accessibleLabel={computeLabel(compute)}
+                    {...(props.onOpen ? { onClick: props.onOpen } : {})}
                     icon="terminal"
                     meta={[
                         compute.kind === "none"
@@ -319,8 +332,11 @@ function repositoryLabel(repository: HappyAgentActivityRepository): string {
     return `${where}${access}${checkout}. ${files}, ${changeCountLabel(changes.added, changes.deleted)}`;
 }
 
-function RepositoryRow(props: { repository: HappyAgentActivityRepository }) {
-    const { repository } = props;
+function RepositoryRow(props: {
+    repository: HappyAgentActivityRepository;
+    onOpen?: (id: string) => void;
+}) {
+    const { repository, onOpen } = props;
     const changes = repository.changes;
     return (
         <li
@@ -331,6 +347,7 @@ function RepositoryRow(props: { repository: HappyAgentActivityRepository }) {
             <CompactActivityRow
                 arguments={[repository.name]}
                 accessibleLabel={repositoryLabel(repository)}
+                {...(onOpen && repository.openable ? { onClick: () => onOpen(repository.id) } : {})}
                 icon={repository.readOnly ? "lock" : "repository"}
                 meta={[
                     repository.branch,
@@ -351,7 +368,10 @@ function RepositoryRow(props: { repository: HappyAgentActivityRepository }) {
     );
 }
 
-function RepositorySection(props: { repositories: readonly HappyAgentActivityRepository[] }) {
+function RepositorySection(props: {
+    repositories: readonly HappyAgentActivityRepository[];
+    onOpen?: (id: string) => void;
+}) {
     if (props.repositories.length === 0) return null;
     return (
         <section
@@ -364,7 +384,11 @@ function RepositorySection(props: { repositories: readonly HappyAgentActivityRep
                 data-happy-desktop-ui="happy-agent-activity-list"
             >
                 {props.repositories.map((repository) => (
-                    <RepositoryRow key={repository.id} repository={repository} />
+                    <RepositoryRow
+                        key={repository.id}
+                        onOpen={props.onOpen}
+                        repository={repository}
+                    />
                 ))}
             </ul>
         </section>
@@ -429,11 +453,11 @@ function TerminalSection(props: {
 
 /**
  * HappyAgentActivityPanel — the read-only session activity monitor combining the TUI's
- * `/goal`, `/tasks`, `/agents`, and `/ps` views. Where the work happens — the
- * computer its tools run on and the repositories it checked out — heads the
- * panel, because it changes least; then live agents and terminals lead;
- * everything that finished stays listed after them as a record, newest first,
- * and nothing is folded away. An optional
+ * `/goal`, `/tasks`, `/agents`, and `/ps` views. What the owner leads with
+ * comes first; then where the work happens — the computer its tools run on
+ * and the repositories it checked out; then live agents and terminals.
+ * Everything that finished is kept after them as a record, newest first,
+ * folded behind its count until the reader opens it. An optional
  * selection callback turns agent readouts into session-navigation buttons. Every
  * value flows from the reactive session snapshot (reconciled from
  * `tasks_changed`/`goal_changed`/`subagent_changed`/`background_processes_changed`
@@ -481,9 +505,16 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            {props.compute ? <ComputeSection compute={props.compute} /> : null}
-            {props.repositories ? <RepositorySection repositories={props.repositories} /> : null}
             {props.leading}
+            {props.compute ? (
+                <ComputeSection compute={props.compute} onOpen={props.onComputeOpen} />
+            ) : null}
+            {props.repositories ? (
+                <RepositorySection
+                    onOpen={props.onRepositoryOpen}
+                    repositories={props.repositories}
+                />
+            ) : null}
             {empty ? (
                 <p
                     className="happy-agent-activity__empty"
@@ -533,11 +564,17 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                     ) : null}
 
                     {hasFinished ? (
-                        <section
-                            className="happy-agent-activity__group"
+                        <details
+                            className="happy-agent-activity__fold"
                             data-happy-desktop-ui="happy-agent-activity-finished"
                         >
-                            <h2 className="happy-agent-activity__group-heading">Finished</h2>
+                            <summary className="happy-agent-activity__fold-summary">
+                                <span>Finished</span>
+                                <span className="happy-agent-activity__count">
+                                    {finishedSubagents.length + exitedProcesses.length}
+                                </span>
+                                <Icon name="chevron-right" size={12} />
+                            </summary>
                             <div className="happy-agent-activity__group-content">
                                 <AgentSection
                                     agents={finishedSubagents}
@@ -546,7 +583,7 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                                 />
                                 <TerminalSection processes={exitedProcesses} />
                             </div>
-                        </section>
+                        </details>
                     ) : null}
                 </>
             )}

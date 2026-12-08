@@ -19,6 +19,7 @@ import {
     type HappyAgentArtifactId,
     type HappyAgentArtifactLive,
     type HappyAgentArtifactMarkdownView,
+    type HappyAgentArtifactMemoryAccess,
     type HappyAgentArtifactRename,
     type HappyAgentArtifactVersion,
     type HappyAgentArtifactViewerSnapshot,
@@ -155,6 +156,17 @@ export interface HappyAgentArtifactViewerProps {
         readonly onCancel: () => void;
         readonly onSubmit: (title: string) => void;
     };
+    /**
+     * Answers an app's ask to change the team's memory as the reader, and
+     * takes the answer back; how it stands is the snapshot's `memoryAccess`.
+     * Absent, nothing is asked or shown.
+     */
+    memoryAccess?: {
+        readonly onAllow: () => void;
+        readonly onDecline: () => void;
+        readonly onRevoke: () => void;
+        readonly onErrorDismiss: () => void;
+    };
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -247,6 +259,28 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
             ? viewer.content.live
             : undefined;
     const onLiveOpen = props.onLiveOpen;
+    const memoryActions = props.memoryAccess;
+    const memoryAccess =
+        artifact?.status === "active" &&
+        memoryActions !== undefined &&
+        viewer.memoryAccess.phase === "ready"
+            ? viewer.memoryAccess
+            : undefined;
+    // The menu says what the app may do with memory wherever the page asks,
+    // or the reader once let it, and is where they change their mind.
+    const memoryToggle =
+        memoryAccess &&
+        memoryActions &&
+        (memoryAccess.requested || memoryAccess.grant?.access === "write")
+            ? {
+                  allowed: memoryAccess.grant?.access === "write",
+                  busy: memoryAccess.saving,
+                  onToggle: () =>
+                      memoryAccess.grant?.access === "write"
+                          ? memoryActions.onRevoke()
+                          : memoryActions.onAllow(),
+              }
+            : undefined;
     const back = props.onBack ? (
         <Button
             aria-label="Back"
@@ -355,6 +389,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                 {...(live && onLiveOpen
                                     ? { onLiveOpen: () => onLiveOpen(live) }
                                     : {})}
+                                {...(memoryToggle ? { memory: memoryToggle } : {})}
                                 onDelete={props.onDeletionRequest}
                                 pane={{
                                     chrome: props.pane,
@@ -406,6 +441,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                             {...(live && onLiveOpen
                                                 ? { onLiveOpen: () => onLiveOpen(live) }
                                                 : {})}
+                                            {...(memoryToggle ? { memory: memoryToggle } : {})}
                                             onDelete={props.onDeletionRequest}
                                         />
                                     ) : null}
@@ -470,6 +506,14 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     title={artifact.title}
                                 />
                             )}
+                            {memoryAccess && memoryActions ? (
+                                <ArtifactMemoryPrompt
+                                    access={memoryAccess}
+                                    onAllow={memoryActions.onAllow}
+                                    onDecline={memoryActions.onDecline}
+                                    onErrorDismiss={memoryActions.onErrorDismiss}
+                                />
+                            ) : null}
                             {fullScreen ? (
                                 <div
                                     className="happy-agent-artifact-viewer__full-screen-hint"
@@ -553,6 +597,7 @@ const MORE_LINK = "artifact-link";
 const MORE_HISTORY = "artifact-history";
 const MORE_RENAME = "artifact-rename";
 const MORE_LIVE_OPEN = "artifact-live-open";
+const MORE_MEMORY = "artifact-memory";
 const MORE_DELETE = "artifact-delete";
 
 /**
@@ -571,6 +616,12 @@ function ArtifactLinkAndMore(props: {
     readonly rename?: { readonly busy: boolean; readonly onOpen: () => void };
     /** A live page, opened as a browser tab bound to the artifact. */
     readonly onLiveOpen?: () => void;
+    /** Whether the app may change memory as the reader, turned on and off here. */
+    readonly memory?: {
+        readonly allowed: boolean;
+        readonly busy: boolean;
+        readonly onToggle: () => void;
+    };
     readonly deleting: boolean;
     readonly onDelete: () => void;
     /**
@@ -589,6 +640,7 @@ function ArtifactLinkAndMore(props: {
     const history = props.history;
     const rename = props.rename;
     const onLiveOpen = props.onLiveOpen;
+    const memory = props.memory;
     const items: MenuItem[] = [
         ...(link
             ? [
@@ -632,7 +684,22 @@ function ArtifactLinkAndMore(props: {
                   },
               ]
             : []),
-        ...(link || history || rename || onLiveOpen ? [{ kind: "separator" as const }] : []),
+        ...(memory
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: MORE_MEMORY,
+                      label: "Can change memory",
+                      icon: "spark" as const,
+                      toggle: true,
+                      checked: memory.allowed,
+                      ...(memory.busy ? { disabled: true } : {}),
+                  },
+              ]
+            : []),
+        ...(link || history || rename || onLiveOpen || memory
+            ? [{ kind: "separator" as const }]
+            : []),
         {
             kind: "item" as const,
             id: MORE_DELETE,
@@ -647,6 +714,7 @@ function ArtifactLinkAndMore(props: {
         else if (id === MORE_HISTORY) history?.onToggle();
         else if (id === MORE_RENAME) rename?.onOpen();
         else if (id === MORE_LIVE_OPEN) onLiveOpen?.();
+        else if (id === MORE_MEMORY) memory?.onToggle();
         else if (id === MORE_DELETE) props.onDelete();
     };
     const linkButton = link ? (
@@ -694,10 +762,85 @@ function ArtifactLinkAndMore(props: {
                 label="More actions"
                 selected={history?.shown === true}
                 onSelect={select}
+                // In the window's overlay lane: a pane's container query
+                // contains a fixed backdrop drawn in place, so a press
+                // outside the pane would not reach it and close the menu.
+                overlay
+                placement="below"
                 size="small"
                 variant="ghost"
             />
         </>
+    );
+}
+
+/**
+ * Asks once, over the bottom of the running app, whether it may change the
+ * team's memory as the reader. It floats rather than taking a row, so the page
+ * never moves when it comes or goes, and the app keeps running meanwhile. A
+ * refusal of the answer is said here too, in the server's words.
+ */
+function ArtifactMemoryPrompt(props: {
+    readonly access: Extract<HappyAgentArtifactMemoryAccess, { readonly phase: "ready" }>;
+    readonly onAllow: () => void;
+    readonly onDecline: () => void;
+    readonly onErrorDismiss: () => void;
+}) {
+    const { access } = props;
+    const error = access.error;
+    const refusedTitle = error?.code === "forbidden" ? "Not allowed" : "Not saved";
+    if (!access.prompt)
+        return error ? (
+            <div
+                className="happy-agent-artifact-viewer__memory"
+                data-happy-desktop-ui="happy-agent-artifact-memory-error"
+            >
+                <Banner onDismiss={props.onErrorDismiss} title={refusedTitle} tone="danger">
+                    {error.message}
+                </Banner>
+            </div>
+        ) : null;
+    return (
+        <div
+            aria-label="Memory access"
+            className="happy-agent-artifact-viewer__memory"
+            data-happy-desktop-ui="happy-agent-artifact-memory-prompt"
+            role="region"
+        >
+            <div className="happy-agent-artifact-viewer__memory-card">
+                <span className="happy-agent-artifact-viewer__memory-icon">
+                    <Icon name="spark" size={16} />
+                </span>
+                <div className="happy-agent-artifact-viewer__memory-text">
+                    <span className="happy-agent-artifact-viewer__memory-title">
+                        Let this app change memory as you?
+                    </span>
+                    <span className="happy-agent-artifact-viewer__memory-message">
+                        It already reads what you can see. Allowed, it can add and change the team’s
+                        memory in your name, credited to you through this app.
+                    </span>
+                    {error ? (
+                        <span
+                            className="happy-agent-artifact-viewer__memory-error"
+                            role="alert"
+                        >{`${refusedTitle}: ${error.message}`}</span>
+                    ) : null}
+                </div>
+                <div className="happy-agent-artifact-viewer__memory-actions">
+                    <Button
+                        disabled={access.saving}
+                        onClick={props.onDecline}
+                        size="small"
+                        variant="ghost"
+                    >
+                        Don’t allow
+                    </Button>
+                    <Button loading={access.saving} onClick={props.onAllow} size="small">
+                        Allow
+                    </Button>
+                </div>
+            </div>
+        </div>
     );
 }
 

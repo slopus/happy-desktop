@@ -25,9 +25,8 @@ import {
     conversationMessageClosedByStatus,
     conversationMessageGrouped,
     conversationPeopleRun,
-    type ConversationPeople,
+    type ConversationBubbles,
     type ConversationPeopleRun,
-    conversationOwnMessageContinued,
     conversationTurnStatusAfterActivity,
     conversationTurnStatusStartsGroup,
 } from "./conversationMessageGrouped";
@@ -39,6 +38,7 @@ import {
     markdownBodyHeight,
     markdownBodyPrepare,
     markdownBodyWidth,
+    plainTextBodyWidth,
     plainTextHeight,
     MESSAGE_PLAIN_LINE_HEIGHT,
     messageTextLayoutCacheCreate,
@@ -104,6 +104,14 @@ import {
     type MessageInlineLayouts,
 } from "./conversationInlineLayouts";
 import { AGENT_WORKING_STATUS_ROW_HEIGHT } from "./AgentWorkingStatus";
+import {
+    linkPreviewBlockHeight,
+    linkPreviewCardLayout,
+    linkPreviewSignature,
+    LINK_PREVIEW_PADDING,
+    type LinkPreviewCardLayout,
+    type LinkPreviewContent,
+} from "./linkPreviewLayout";
 
 /** The same footer geometry for the live row and the room a queued turn will need. */
 export function conversationWorkingStatusHeight(input: {
@@ -178,6 +186,8 @@ export type ConversationRowContext = {
     readonly mediaPlaced?: ReadonlySet<number>;
     /** The layouts this reply draws, and its text with each one's placeholder. */
     readonly messageLayouts?: MessageInlineLayouts;
+    /** The preview of the link a person's message carries, once there is one to draw. */
+    readonly linkPreview?: LinkPreviewContent;
     /**
      * This row opens a run of tool calls and draws it as one section: a
      * single line, live or ended, whatever the run holds.
@@ -186,7 +196,13 @@ export type ConversationRowContext = {
     /** Group tool calls: an answered question is one line rather than its card. */
     readonly questionLine?: boolean;
     /** The transcript is among people; see `ConversationPeople`. */
-    readonly people?: ConversationPeople;
+    readonly people?: ConversationBubbles;
+    /**
+     * The row is the first under the live status line: queued steering, which
+     * the line parts from the transcript above it. Its bubble opens a run
+     * there, as it will under the settled status once the turn takes it.
+     */
+    readonly underStatus?: boolean;
 };
 export type ConversationFailureRowContext = {
     /** The conversation has not moved past this failure, so its actions are offered. */
@@ -375,12 +391,6 @@ const CONVERSATION_AGENT_PADDING_TOP = { leading: 16, grouped: 2 } as const;
 const CONTINUES_PADDING_BOTTOM = 8;
 const CLOSING_PADDING_BOTTOM = 4;
 const CONVERSATION_AGENT_PADDING_BOTTOM = { leading: 16, grouped: 2 } as const;
-/**
- * `.happy-conversation__own-continued` gives the reader's message that opens a
- * run of theirs a grouped row's 4px trailing padding instead of a fresh group's
- * 16px. Only the bottom edge changes.
- */
-const OWN_PADDING_BOTTOM = { leading: 16, grouped: 4 } as const;
 /** Horizontal chrome: row padding, then the 76% bubble cap, then bubble padding. */
 const AGENT_INSET = 94;
 /** CSS rounds each padding edge separately at native zoom. */
@@ -399,6 +409,13 @@ const BUBBLE_PADDING_BLOCK = 20;
  * new message never changes the row before it.
  */
 const PEOPLE_PADDING = { opens: 8, within: 2 } as const;
+/**
+ * `.happy-message[data-peer-leads]`: in an agent's conversation a run of
+ * bubbles opens 16px under whatever is not a bubble, the agent's reply or a
+ * status line, as a fresh author's row does there. What follows the run keeps
+ * its own gap above it, so a row arriving never changes the bubble before it.
+ */
+const PEOPLE_PADDING_BESIDE_AGENT = 16;
 /**
  * `.happy-day-divider[data-pill]` and `.happy-unread-divider[data-pill]`: a
  * 24px pill with 16px above it and 8px below, which the 8px of the run it
@@ -848,7 +865,10 @@ type MessageRowHeightInput = {
     /** The layouts the body's placeholders stand for. */
     readonly layouts?: MessageInlineLayouts;
     /** Among people: where the row stands in its run, and whether it opens on the name. */
-    readonly people?: ConversationPeopleRun & { readonly named: boolean };
+    readonly people?: ConversationPeopleRun & {
+        readonly named: boolean;
+        readonly leads?: boolean;
+    };
 };
 const MESSAGE_PREVIEW_HEIGHT = 10 * MESSAGE_PLAIN_LINE_HEIGHT;
 // Existing trace metadata control: 16px plus the plain body's 8px sibling gap.
@@ -902,9 +922,11 @@ export function messageRowHeight(input: MessageRowHeightInput): number {
     const peopleChrome =
         people === undefined
             ? undefined
-            : people.opens
-              ? PEOPLE_PADDING.opens
-              : PEOPLE_PADDING.within;
+            : people.leads
+              ? PEOPLE_PADDING_BESIDE_AGENT
+              : people.opens
+                ? PEOPLE_PADDING.opens
+                : PEOPLE_PADDING.within;
     /* The chrome of a human row includes its bubble's padding, and a message
        with no text has no bubble: its pictures and files stand on their own. */
     if (!input.bodyVisible)
@@ -1065,29 +1087,48 @@ export type ConversationMessagePeople = ConversationPeopleRun & {
     readonly named: boolean;
     /** The row keeps the face lane clear: on its left, or on its right when the reader's own. */
     readonly lane: boolean;
+    /** Opens a run under a row that is not a person's bubble, in an agent's conversation. */
+    readonly leads: boolean;
 };
+function humanMessage(entry: ConversationEntry | undefined): boolean {
+    return entry?.kind === "message" && entry.message.sender?.kind === "human";
+}
 export function conversationMessagePeople(
     entries: readonly ConversationEntry[],
     index: number,
-    context: Pick<ConversationRowContext, "people" | "viewerId">,
+    context: Pick<ConversationRowContext, "people" | "viewerId" | "underStatus">,
 ): ConversationMessagePeople | undefined {
     if (context.people === undefined) return undefined;
     const entry = entries[index];
-    const run = conversationPeopleRun(entries, index);
-    if (entry?.kind !== "message" || run === undefined) return undefined;
+    const stands = conversationPeopleRun(entries, index);
+    if (entry?.kind !== "message" || stands === undefined) return undefined;
+    const run = context.underStatus ? { opens: true, closes: stands.closes } : stands;
+    const theirs = entry.message.sender?.id !== context.viewerId;
+    /* Only in an agent's conversation does a run meet rows that are not bubbles. */
+    const beside = context.people === "agent";
     const group = context.people === "group";
-    const others = group && entry.message.sender?.id !== context.viewerId;
+    const others = (group || beside) && theirs;
     return PEOPLE_ROWS[
-        (run.opens ? 1 : 0) | (run.closes ? 2 : 0) | (others && run.opens ? 4 : 0) | (group ? 8 : 0)
+        (run.opens ? 1 : 0) |
+            (run.closes ? 2 : 0) |
+            (others && run.opens ? 4 : 0) |
+            (group || (beside && theirs) ? 8 : 0) |
+            (beside &&
+            run.opens &&
+            index > 0 &&
+            (context.underStatus === true || !humanMessage(entries[index - 1]))
+                ? 16
+                : 0)
     ];
 }
 /* Every value a row among people can take, made once: a memoized row is
    handed the same object for the same standing on every render. */
-const PEOPLE_ROWS: readonly ConversationMessagePeople[] = Array.from({ length: 16 }, (_, bits) => ({
+const PEOPLE_ROWS: readonly ConversationMessagePeople[] = Array.from({ length: 32 }, (_, bits) => ({
     opens: (bits & 1) !== 0,
     closes: (bits & 2) !== 0,
     named: (bits & 4) !== 0,
     lane: (bits & 8) !== 0,
+    leads: (bits & 16) !== 0,
 }));
 
 /** Whether the transcript draws this attachment among the message's photos. */
@@ -1133,21 +1174,84 @@ export function conversationMessagePeerBodyWidth(
         cache ? { text: cache } : undefined,
         people,
     );
-    if (!input.bodyVisible || input.bodyFormat === "plain" || input.streaming) return undefined;
+    if (!input.bodyVisible || input.streaming) return undefined;
     const measure = messageBodyMeasure(input.width, input.treatment, "", input.textCache, true);
-    const text = markdownBodyWidth(
-        messageReferencesResolve(input.body, input.references, false),
-        measure,
-        input.textCache,
-        input.trailingExtraWidth,
-    );
+    const text =
+        input.bodyFormat === "plain"
+            ? plainTextBodyWidth(
+                  messageReferencesPlainText(input.body, input.references),
+                  measure,
+                  input.textCache,
+                  input.trailingExtraWidth,
+              )
+            : markdownBodyWidth(
+                  messageReferencesResolve(input.body, input.references, false),
+                  measure,
+                  input.textCache,
+                  input.trailingExtraWidth,
+              );
     if (text === undefined) return undefined;
     const name = people.named
         ? uiTextNaturalWidth(message.sender?.displayName ?? "", 13, input.textCache, 600)
         : 0;
+    /* A card under the words takes the column its content is laid out at. */
+    const card = conversationMessageLinkPreviewLayout(
+        entry,
+        grouped,
+        context,
+        cache,
+        people,
+        _fontGeneration,
+    );
+    const cardWidth = card === undefined ? 0 : card.width - 2 * LINK_PREVIEW_PADDING;
     /* A pixel over the widest line: lines that fit the measure fit this too,
        and no line gains a word, since none fitted at the wider measure. */
-    return Math.min(measure, Math.ceil(Math.max(text, name)) + 1) + PEOPLE_BUBBLE_PADDING;
+    return (
+        Math.min(measure, Math.max(Math.ceil(Math.max(text, name)) + 1, cardWidth)) +
+        PEOPLE_BUBBLE_PADDING
+    );
+}
+
+/**
+ * The card a person's message closes its bubble with, laid out at its body's
+ * measure, which the renderer and the row model share; `undefined` when the
+ * row draws none: no preview yet, no bubble, or a long send folded to its
+ * first lines.
+ */
+export function conversationMessageLinkPreviewLayout(
+    entry: Extract<ConversationEntry, { kind: "message" }>,
+    grouped: boolean,
+    context: ConversationRowContext,
+    cache: MessageTextLayoutCache | undefined,
+    people: ConversationMessagePeople | undefined,
+    /** Which fonts the card is laid out in; see `conversationMessagePeerBodyWidth`. */
+    _fontGeneration?: number,
+): LinkPreviewCardLayout | undefined {
+    const preview = context.linkPreview;
+    const message = entry.message;
+    if (preview === undefined || message.sender?.kind !== "human" || message.deleted === true)
+        return undefined;
+    if (conversationMessageCompactLayout(entry, grouped, context, cache, people) !== undefined)
+        return undefined;
+    const input = conversationMessageHeightInput(
+        entry,
+        grouped,
+        context,
+        cache ? { text: cache } : undefined,
+        people,
+    );
+    if (!input.bodyVisible) return undefined;
+    return linkPreviewCardLayout(
+        preview,
+        messageBodyMeasure(
+            input.width,
+            input.treatment,
+            input.time,
+            input.textCache,
+            input.people !== undefined,
+        ),
+        input.textCache,
+    );
 }
 
 export function conversationMessagePeerBarWidth(
@@ -1649,7 +1753,7 @@ export function conversationRowHeight(
                 () => computeNoticeHeight(entry, width, context.expanded ?? false, cache?.text),
             );
         if (entry.variant === "divider")
-            return context.people === undefined
+            return context.people === undefined || context.people === "agent"
                 ? rowHeightCached(cache, entry, "notice:divider", () => DIVIDER_HEIGHT)
                 : PEOPLE_SEPARATOR_HEIGHT;
         /* A notice that opens its turn wears the same identity header a
@@ -1834,7 +1938,9 @@ export function conversationRowHeight(
         );
     if (entry.kind === "invalidMessage") return INVALID_MESSAGE_HEIGHT;
     if (entry.kind === "unreadDivider")
-        return context.people === undefined ? UNREAD_DIVIDER_HEIGHT : PEOPLE_SEPARATOR_HEIGHT;
+        return context.people === undefined || context.people === "agent"
+            ? UNREAD_DIVIDER_HEIGHT
+            : PEOPLE_SEPARATOR_HEIGHT;
     const message = entry.message;
     const agent = message.sender?.kind === "agent";
     const own = message.sender !== undefined && message.sender.id === context.viewerId;
@@ -1862,11 +1968,9 @@ export function conversationRowHeight(
         context.surface === "conversation" &&
         conversationMessageClosedByStatus(entries, index, context.liveStatus);
     const people = conversationMessagePeople(entries, index, context);
-    /* Among people a row's padding follows its run on both edges already. */
-    const ownContinued =
-        people === undefined &&
-        context.surface === "conversation" &&
-        conversationOwnMessageContinued(entries, index, context.viewerId);
+    /* A fact about someone else's message stands over the bubble opening their run. */
+    const contextNoted =
+        !own && entry.contextNote !== undefined && (people ? people.opens : !grouped);
     /* The column the row's pictures and files are laid out in. */
     const mediaWidth = width - (people?.lane ? PEOPLE_FACE_LANE : 0);
     const cacheKey = [
@@ -1882,13 +1986,7 @@ export function conversationRowHeight(
               : "compact",
         traceCollapsible ? "trace" : "plain",
         resumesAfterActivity ? "resumed" : "continuous",
-        precedesActivity
-            ? "continues"
-            : closedByStatus
-              ? "closing"
-              : ownContinued
-                ? "own-continued"
-                : "open",
+        precedesActivity ? "continues" : closedByStatus ? "closing" : "open",
         // What the body's references read as: a title changing re-sizes the row.
         messageReferencesSignature(
             conversationEntryReferences(entry),
@@ -1898,12 +1996,22 @@ export function conversationRowHeight(
         messageLayoutsFramesSignature(context.messageLayouts),
         people === undefined
             ? ""
-            : `people:${people.opens ? "o" : ""}${people.closes ? "c" : ""}${people.named ? "n" : ""}${people.lane ? "l" : ""}`,
+            : `people:${people.opens ? "o" : ""}${people.closes ? "c" : ""}${people.named ? "n" : ""}${people.lane ? "l" : ""}${people.leads ? "L" : ""}`,
+        contextNoted ? "note" : "",
+        linkPreviewSignature(context.linkPreview),
     ].join(":");
     return rowHeightCached(cache, entry, cacheKey, () => {
         let height = messageRowHeight(
             conversationMessageHeightInput(entry, grouped, context, cache, people),
         );
+        const card = conversationMessageLinkPreviewLayout(
+            entry,
+            grouped,
+            context,
+            cache?.text,
+            people,
+        );
+        if (card) height += linkPreviewBlockHeight(card, people !== undefined);
         if (resumesAfterActivity)
             height +=
                 RESUMED_PADDING_TOP -
@@ -1916,7 +2024,6 @@ export function conversationRowHeight(
                 (grouped
                     ? CONVERSATION_AGENT_PADDING_BOTTOM.grouped
                     : CONVERSATION_AGENT_PADDING_BOTTOM.leading);
-        if (ownContinued) height -= OWN_PADDING_BOTTOM.leading - OWN_PADDING_BOTTOM.grouped;
         const images: MediaFlowImage[] = [];
         let cards = 0;
         let videos = 0;
@@ -1965,7 +2072,7 @@ export function conversationRowHeight(
                 cards * ATTACHMENT_CARD_HEIGHT +
                 (cards - 1) * ATTACHMENT_CARD_GAP +
                 videos;
-        if (!own && !grouped && entry.contextNote && people === undefined) height += 21;
+        if (contextNoted) height += 21;
         return height;
     });
 }

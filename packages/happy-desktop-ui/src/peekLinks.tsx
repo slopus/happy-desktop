@@ -38,13 +38,21 @@ export type PeekOpenHow = "peek" | "split" | "main";
 export interface PeekLinks {
     /**
      * Whether this host peeks at `link`, and whether it can put it in a side
-     * pane. Undefined leaves the link to open as it always did.
+     * pane and open it as main. Undefined leaves the link to open as it always did.
      */
-    offer(link: PeekLink): { readonly split: boolean } | undefined;
+    offer(link: PeekLink): { readonly split: boolean; readonly main: boolean } | undefined;
     open(link: PeekLink, how: PeekOpenHow): void;
 }
 
 export const PeekLinksContext = createContext<PeekLinks | undefined>(undefined);
+
+/**
+ * The peek is switched off for now (Kirill, 2026-12-07): a plain click opens
+ * the thing for real, and the menu does not offer a peek. Hosts read this too
+ * and answer a "peek" with a real open. Everything a peek is made of stays,
+ * unreachable, until this is true again.
+ */
+export const PEEK_ENABLED: boolean = false;
 
 const PEEK_MENU_PEEK = "peek";
 const PEEK_MENU_SPLIT = "split";
@@ -58,10 +66,24 @@ function peekLinkHref(link: PeekLink): string {
     return link.path;
 }
 
-/** The right-click menu's rows: Peek, Open in split, Open as main. */
-function peekMenuItems(split: boolean): MenuItem[] {
+/**
+ * The right-click menu's rows: Peek, Open in split, Open as main, each where
+ * the host offers it. With the peek off there is no Peek row, and the row a
+ * plain click stands for says so.
+ */
+function peekMenuItems(split: boolean, main: boolean): MenuItem[] {
     return [
-        { kind: "item", id: PEEK_MENU_PEEK, label: "Peek", icon: "eye", detail: "Click" },
+        ...(PEEK_ENABLED
+            ? [
+                  {
+                      kind: "item",
+                      id: PEEK_MENU_PEEK,
+                      label: "Peek",
+                      icon: "eye",
+                      detail: "Click",
+                  } as const,
+              ]
+            : []),
         ...(split
             ? [
                   {
@@ -69,17 +91,22 @@ function peekMenuItems(split: boolean): MenuItem[] {
                       id: PEEK_MENU_SPLIT,
                       label: "Open in split",
                       icon: "panel-expand",
-                      detail: COMMAND_CLICK,
+                      detail: PEEK_ENABLED ? COMMAND_CLICK : "Click",
                   } as const,
               ]
             : []),
-        {
-            kind: "item",
-            id: PEEK_MENU_MAIN,
-            label: "Open as main",
-            icon: "full-screen",
-            // No key: Cmd+O acts on an open peek, not on the link the menu is for.
-        },
+        ...(main
+            ? [
+                  {
+                      kind: "item",
+                      id: PEEK_MENU_MAIN,
+                      label: "Open as main",
+                      icon: "full-screen",
+                      // No key: Cmd+O acts on an open peek, not on the link the menu is for.
+                      ...(PEEK_ENABLED || split ? {} : { detail: "Click" }),
+                  } as const,
+              ]
+            : []),
     ];
 }
 
@@ -119,7 +146,7 @@ export function usePeekLink(link: PeekLink | undefined): PeekLinkBinding | undef
                 <LinkContextMenu
                     data-testid="peek-link-menu"
                     href={peekLinkHref(link)}
-                    items={peekMenuItems(offer.split)}
+                    items={peekMenuItems(offer.split, offer.main)}
                     onClose={() => setMenuAt(undefined)}
                     onSelect={(id) => {
                         setMenuAt(undefined);

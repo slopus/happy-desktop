@@ -1,4 +1,8 @@
-import { happyCloudInviteLinkParse, happyShareLinkParse } from "happy-desktop-state";
+import {
+    happyCloudInviteLinkParse,
+    happyCloudServerLinkParse,
+    happyShareLinkParse,
+} from "happy-desktop-state";
 
 /**
  * Sends every click on a link.happy.page share link in `root` to `receive`
@@ -7,7 +11,8 @@ import { happyCloudInviteLinkParse, happyShareLinkParse } from "happy-desktop-st
  * door every anchor in the window passes through, a message's or an
  * artifact's alike. With `invites`, a Happy Cloud invite link is taken the
  * same way, so an invitation pressed inside the app is shown by the app and
- * never leaves for the browser. Returns the way to stop.
+ * never leaves for the browser, and so is a Happy Cloud server's own link,
+ * which opens that server. Returns the way to stop.
  */
 export function happyShareLinkClicksRoute(
     root: Document,
@@ -22,7 +27,9 @@ export function happyShareLinkClicksRoute(
         if (!href) return;
         const taken =
             happyShareLinkParse(href) !== undefined ||
-            (options.invites === true && happyCloudInviteLinkParse(href) !== undefined);
+            (options.invites === true &&
+                (happyCloudInviteLinkParse(href) !== undefined ||
+                    happyCloudServerLinkParse(href) !== undefined));
         if (!taken) return;
         event.preventDefault();
         event.stopPropagation();

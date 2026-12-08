@@ -66,9 +66,9 @@ const NARROWED: Readonly<Record<string, readonly string[]>> = {
     "account_switched.to_kind": ["happy_relay"],
     "sign_in_failed.method": ["relay_create", "relay_restore"],
     "sign_in_completed.method": ["happy_relay_create", "happy_relay_restore", "computer_code"],
-    // The welcome offers this computer or Happy Cloud, and only before any account.
-    "onboarding_way_chosen.way": ["team_server", "self_hosted"],
-    "onboarding_way_chosen.surface": ["add_account"],
+    // The welcome offers this computer or Happy Cloud; a team server is the
+    // Chief of Staff's to add, and no code is scanned on a computer.
+    "onboarding_way_chosen.way": ["team_server", "self_hosted", "scan_code"],
     // No invite code is typed anywhere on the desktop.
     "cloud_server_joined.via": ["invite_code"],
     // A bot making a task in its chat is the agent's act, which the window does not see.
@@ -76,7 +76,17 @@ const NARROWED: Readonly<Record<string, readonly string[]>> = {
     // The desktop's rail is always on screen, its invites are part of Members,
     // and a vault is a Surface whose kind its address does not carry.
     "screen_viewed.screen": ["account_switcher", "team_invites", "vault"],
-    "onboarding_step_viewed.step": ["welcome", "pair", "sign_in", "notifications", "done"],
+    // Getting Happy for the computer, pairing by scanning, and a team server's
+    // own sign-in are the phones' steps; the desktop's phone page is get_app,
+    // and connect_phone, notifications, and done are sent by no client.
+    "onboarding_step_viewed.step": [
+        "connect_phone",
+        "pair",
+        "notifications",
+        "done",
+        "install_desktop",
+        "server_sign_in",
+    ],
     "mobile_pairing_failed.error_code": [
         "invalid_code",
         "emoji_mismatch",

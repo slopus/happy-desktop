@@ -56,7 +56,6 @@ import {
     type HappyAgentViewersActivity,
     type HappyAgentSessionLocation,
     type HappyAgentWorkspaceMemoryDocument,
-    type HappyAgentFeedFilterPersistence,
     type HappyAgentWorkspaceMemoryPersistence,
     type HappyAgentWorkspaceStore,
     type HappyAgentCredentialImportHost,
@@ -105,7 +104,6 @@ function protocolMismatchOf(
 }
 
 const WORKSPACE_MEMORY_PREFIX = "happy.happy-agent.workspace-memory.v1:";
-const FEED_FILTER_PREFIX = "happy.happy-agent.feed-filter.v1:";
 const RETRY_MS = 1_000;
 const PRELOADED_SESSIONS = 12;
 
@@ -125,27 +123,6 @@ function workspaceMemoryPersistence(happyAgentId: string): HappyAgentWorkspaceMe
                 localStorage.setItem(key, JSON.stringify(document));
             } catch {
                 // Storage-denied windows retain the in-memory store for this run.
-            }
-        },
-    };
-}
-
-/** The reader's Activity filter, kept for each Happy Agent this window connects to. */
-function feedFilterPersistence(happyAgentId: string): HappyAgentFeedFilterPersistence {
-    const key = `${FEED_FILTER_PREFIX}${happyAgentId}`;
-    return {
-        read() {
-            try {
-                return localStorage.getItem(key);
-            } catch {
-                return undefined;
-            }
-        },
-        write(filter) {
-            try {
-                localStorage.setItem(key, filter);
-            } catch {
-                // A storage-denied window keeps the choice for this run.
             }
         },
     };
@@ -181,6 +158,7 @@ export interface HappyAgentSession {
         | import("happy-desktop-state").HappyAgentRepositoriesStore
         | undefined;
     readonly compute: () => import("happy-desktop-state").HappyAgentComputeStore | undefined;
+    readonly tunnels: () => import("happy-desktop-state").HappyAgentTunnelsStore | undefined;
     /** One Happy Cloud computer's live system monitor, opened from Settings › Compute. */
     readonly computerMonitor: (
         computerId: string,
@@ -210,6 +188,9 @@ export interface HappyAgentSession {
         digest: string,
         variant?: "preview" | "poster",
     ) => string | undefined;
+    readonly linkPreviews: HappyAgentWorkspaceClient["linkPreviews"];
+    /** Where a link preview's picture is read, by its digest; the same proxy as messaging media. */
+    readonly linkPreviewImage?: (digest: string) => string | undefined;
     readonly payments: () => import("happy-desktop-state").HappyAgentPaymentsStore | undefined;
     readonly onboardingSettings: () =>
         | import("happy-desktop-state").HappyAgentOnboardingSettingsStore
@@ -742,7 +723,6 @@ export function happyAgentConnectionOpen(input: {
         hostServices,
         modelPreferencePersistence: input.modelPreferencePersistence,
         workspaceMemoryPersistence: workspaceMemoryPersistence(input.happyAgentId),
-        feedFilterPersistence: feedFilterPersistence(input.happyAgentId),
         catalogSource,
         profileActions: profile.actions,
         profilePhotoCodec: { open: imageCropOpen },
@@ -916,6 +896,7 @@ export function happyAgentConnectionOpen(input: {
                     cloudUsage: () => client.cloudUsage(),
                     repositories: () => client.repositories(),
                     compute: () => client.compute(),
+                    tunnels: () => client.tunnels(),
                     computerMonitor: (computerId) => client.computerMonitor(computerId),
                     featureAvailability: () => client.featureAvailability(),
                     cloudTeams: () => client.cloudTeams(),
@@ -944,8 +925,11 @@ export function happyAgentConnectionOpen(input: {
                                   variant?: "preview" | "poster",
                               ) =>
                                   `${directClient.endpoint.replace(/\/$/u, "")}/v0/messaging/channels/${encodeURIComponent(channelId)}/files/${encodeURIComponent(digest)}${variant ? `?variant=${variant}` : ""}`,
+                              linkPreviewImage: (digest: string) =>
+                                  `${directClient.endpoint.replace(/\/$/u, "")}/v0/link-previews/images/${encodeURIComponent(digest)}`,
                           }
                         : {}),
+                    linkPreviews: () => client.linkPreviews(),
                     userProfile: (userId) => client.userProfile(userId),
                     checkouts: (agentId) => client.checkouts(agentId),
                     taskCheckouts: (agentIds) => client.taskCheckouts(agentIds),

@@ -3,7 +3,6 @@ import type {
     ConversationDiffLine,
     ConversationEntry,
     ConversationFileDiff,
-    ConversationToolCall,
 } from "./conversationEntry.js";
 
 /** One file a conversation's edits touched, addressed by its resolved path when known. */
@@ -11,6 +10,17 @@ export interface ConversationFileChange {
     readonly path: string;
     readonly added: number;
     readonly deleted: number;
+}
+
+/**
+ * One call that edited files: what it changed, with the tool and arguments that
+ * resolve an old patch's relative paths. The conversation's whole record of
+ * these, folded turns included, is what its changes are counted from.
+ */
+export interface ConversationFileEdit {
+    readonly toolName: string;
+    readonly arguments: unknown;
+    readonly files: readonly ConversationFileDiff[];
 }
 
 /**
@@ -189,10 +199,10 @@ function filePathRooted(path: string): boolean {
 }
 
 /** New presentations name the target outright; old patches kept their header's spelling. */
-function fileEditPath(path: string, tool: ConversationToolCall, cwd: string | undefined): string {
+function fileEditPath(path: string, edit: ConversationFileEdit, cwd: string | undefined): string {
     const normalized = filePathNormalize(path);
-    if (filePathRooted(normalized) || tool.toolName !== "apply_patch") return normalized;
-    const args = tool.arguments;
+    if (filePathRooted(normalized) || edit.toolName !== "apply_patch") return normalized;
+    const args = edit.arguments;
     // A missing argument payload cannot establish that the call used the default cwd.
     if (
         args === null ||
@@ -215,21 +225,39 @@ function fileEditPath(path: string, tool: ConversationToolCall, cwd: string | un
     return filePathNormalize(`${base}/${normalized}`);
 }
 
-/** The edits a conversation made to files, in the order they were made. A failed call changed nothing. */
-function fileDiffsOf(
+/**
+ * The calls among `entries` that edited files, in the order they were made. A
+ * failed call changed nothing. Only what is on screen: a folded turn's edits
+ * are not among a transcript's entries.
+ */
+export function conversationFileEdits(
     entries: readonly ConversationEntry[],
-    cwd: string | undefined,
-): readonly ConversationFileDiff[] {
-    const diffs: ConversationFileDiff[] = [];
+): readonly ConversationFileEdit[] {
+    const edits: ConversationFileEdit[] = [];
     for (const entry of entries) {
         if (entry.kind !== "agentActivity" || entry.activity.kind !== "tool") continue;
         const tool = entry.activity.tool;
         if (tool.failed || tool.presentation?.type !== "fileDiff") continue;
-        for (const file of tool.presentation.files) {
-            const path = fileEditPath(file.path, tool, cwd);
+        edits.push({
+            toolName: tool.toolName,
+            arguments: tool.arguments,
+            files: tool.presentation.files,
+        });
+    }
+    return edits;
+}
+
+/** Each file of each edit, addressed by its resolved path. */
+function fileDiffsOf(
+    edits: readonly ConversationFileEdit[],
+    cwd: string | undefined,
+): readonly ConversationFileDiff[] {
+    const diffs: ConversationFileDiff[] = [];
+    for (const edit of edits)
+        for (const file of edit.files) {
+            const path = fileEditPath(file.path, edit, cwd);
             diffs.push(path === file.path ? file : { ...file, path });
         }
-    }
     return diffs;
 }
 
@@ -277,8 +305,17 @@ export function conversationFileDiff(
     path: string,
     cwd?: string,
 ): ConversationFileDiff | undefined {
+    return conversationEditsFileDiff(conversationFileEdits(entries), path, cwd);
+}
+
+/** `conversationFileDiff`, over a record of edits rather than a transcript's entries. */
+export function conversationEditsFileDiff(
+    fileEdits: readonly ConversationFileEdit[],
+    path: string,
+    cwd?: string,
+): ConversationFileDiff | undefined {
     const target = filePathNormalize(path);
-    const edits = fileDiffsOf(entries, cwd).filter((edit) => edit.path === target);
+    const edits = fileDiffsOf(fileEdits, cwd).filter((edit) => edit.path === target);
     return edits.length === 0 ? undefined : fileDiffCompose(target, edits);
 }
 
@@ -292,8 +329,16 @@ export function conversationFileChanges(
     entries: readonly ConversationEntry[],
     cwd?: string,
 ): readonly ConversationFileChange[] {
+    return conversationEditsFileChanges(conversationFileEdits(entries), cwd);
+}
+
+/** `conversationFileChanges`, over a record of edits rather than a transcript's entries. */
+export function conversationEditsFileChanges(
+    fileEdits: readonly ConversationFileEdit[],
+    cwd?: string,
+): readonly ConversationFileChange[] {
     const edits = new Map<string, ConversationFileDiff[]>();
-    for (const edit of fileDiffsOf(entries, cwd)) {
+    for (const edit of fileDiffsOf(fileEdits, cwd)) {
         const known = edits.get(edit.path);
         if (known) known.push(edit);
         else edits.set(edit.path, [edit]);

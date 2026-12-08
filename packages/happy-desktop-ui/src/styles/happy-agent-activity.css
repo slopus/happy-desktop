@@ -2,6 +2,11 @@
  * HappyAgent session activity monitor (`/goal`, `/tasks`, `/agents`): unframed
  * content for an inline reading or the side panel's Activity tab. Sections use
  * aligned status lanes on one surface instead of nesting cards or fills.
+ *
+ * Every row's fill spans the panel's width, as a sidebar row's does, and its
+ * ink starts the row padding in: each heading's words, each row's 20px mark
+ * lane, so every mark is centred on one column and every label starts on one
+ * edge.
  */
 
 .happy-agent-activity-panel-scroll {
@@ -23,7 +28,10 @@
     flex: none;
     flex-direction: column;
     width: 100%;
-    padding: 12px 8px;
+    /* The left sidebar's own inset: a row's fill stands as far from the pane's
+       edges as a sidebar row's does from the sidebar's, the scrollbar's lane
+       giving the trailing side its share. */
+    padding: 12px var(--happy-panel-scroll-trailing-inset) 12px var(--happy-panel-inset);
     box-sizing: border-box;
 }
 
@@ -40,6 +48,7 @@
 
 .happy-agent-activity__empty {
     margin: 0;
+    padding: 0 var(--happy-panel-row-padding);
     color: var(--text-secondary);
     font-size: 13px;
     line-height: 20px;
@@ -68,11 +77,49 @@
 .happy-agent-activity__group-heading {
     height: 24px;
     margin: 0;
-    padding: 0 8px;
+    padding: 0 var(--happy-panel-row-padding);
     color: var(--text-secondary);
     font-size: 13px;
     font-weight: 600;
     line-height: 24px;
+}
+
+/* What finished, folded behind its count: the group heading as a control. */
+.happy-agent-activity__fold-summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 var(--happy-panel-row-padding);
+    border-radius: var(--happy-hover-radius);
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 24px;
+    list-style: none;
+    cursor: pointer;
+}
+
+.happy-agent-activity__fold-summary::-webkit-details-marker {
+    display: none;
+}
+
+.happy-agent-activity__fold-summary:hover {
+    background: var(--happy-hover-fill);
+    color: var(--text);
+}
+
+.happy-agent-activity__fold-summary:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: -2px;
+}
+
+.happy-agent-activity__fold[open] > .happy-agent-activity__fold-summary > .happy-icon {
+    transform: rotate(90deg);
+}
+
+.happy-agent-activity__fold > .happy-agent-activity__group-content {
+    margin-top: 8px;
 }
 
 .happy-agent-activity__heading {
@@ -81,7 +128,7 @@
     gap: 8px;
     height: 20px;
     margin: 0;
-    padding: 0 8px;
+    padding: 0 var(--happy-panel-row-padding);
     color: var(--text-secondary);
     font-size: 12px;
     font-weight: 600;
@@ -116,11 +163,6 @@
 }
 
 @container (max-width: 300px) {
-    .happy-agent-activity[data-placement="panel"] .happy-agent-activity__empty {
-        padding-right: 8px;
-        padding-left: 8px;
-    }
-
     .happy-agent-activity[data-placement="panel"] .happy-agent-activity__section {
         gap: 4px;
     }

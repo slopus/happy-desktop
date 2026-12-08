@@ -114,6 +114,7 @@ function workspace() {
                 tasks: [],
                 subagents: [],
                 backgroundProcesses: [],
+                fileEdits: [],
                 detachedBackgroundProcessIds: new Set(),
                 showReasoning: false,
                 expandedTurnIds: new Set(),

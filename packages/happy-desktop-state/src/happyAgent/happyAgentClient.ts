@@ -184,6 +184,10 @@ import {
     happyAgentComputeStoreCreate,
     type HappyAgentComputeStore,
 } from "./happyAgentComputeStore.js";
+import {
+    happyAgentTunnelsStoreCreate,
+    type HappyAgentTunnelsStore,
+} from "./happyAgentTunnelsStore.js";
 import { happyAgentComputerMonitorStoreCreate } from "./happyAgentComputerMonitorStore.js";
 import type { HappyAgentSystemMonitorStore } from "../surfaces/surfaceSystemMonitorStore.js";
 import {
@@ -207,6 +211,10 @@ import {
     happyAgentPreviewsStoreCreate,
     type HappyAgentPreviewsStore,
 } from "./happyAgentPreviewsStore.js";
+import {
+    linkPreviewsStoreCreate,
+    type LinkPreviewsStore,
+} from "../linkPreviews/linkPreviewsStore.js";
 import {
     happyAgentDailyUsageStoreCreate,
     type HappyAgentDailyUsageStore,
@@ -257,12 +265,9 @@ import {
     type HappyAgentCloudStore,
 } from "./happyAgentCloudStore.js";
 import { happyAgentTeamsStoreCreate, type HappyAgentTeamsStore } from "./happyAgentTeamsStore.js";
+import { happyAgentArtifactMemoryAccessClientCreate } from "../artifacts/artifactMemoryAccess.js";
 import { happyAgentArtifactsCreate, type HappyAgentArtifacts } from "../artifacts/artifacts.js";
-import {
-    happyAgentFeedCreate,
-    type HappyAgentFeed,
-    type HappyAgentFeedFilterPersistence,
-} from "../feed/feed.js";
+import { happyAgentFeedCreate, type HappyAgentFeed } from "../feed/feed.js";
 import { happyAgentSurfaceChatGroupsCreate } from "../surfaces/surfaceChatGroups.js";
 import { happyAgentSurfacesCreate, type HappyAgentSurfaces } from "../surfaces/surfaces.js";
 import {
@@ -377,7 +382,7 @@ export interface HappyAgentWorkspaceClient {
     /** Settings › Administration on Happy Cloud; undefined anywhere else. */
     onboardingSettings(): HappyAgentOnboardingSettingsStore | undefined;
     /**
-     * Settings › Payments on Happy Cloud; undefined anywhere else, and while
+     * Settings › Billing on Happy Cloud; undefined anywhere else, and while
      * the server's health does not say it takes payments.
      */
     payments(): HappyAgentPaymentsStore | undefined;
@@ -401,6 +406,8 @@ export interface HappyAgentWorkspaceClient {
     genUiActionResults(): HappyAgentGenUiActionResultsStore | undefined;
     /** Settings › Compute on Happy Cloud: its machines and join requests; undefined anywhere else. */
     compute(): HappyAgentComputeStore | undefined;
+    /** Settings › Tunnels on Happy Cloud: its tunnels and their routes; undefined anywhere else. */
+    tunnels(): HappyAgentTunnelsStore | undefined;
     /**
      * One Happy Cloud computer's live system monitor, as Settings › Compute
      * opens it; materialized per computer and kept. Undefined anywhere else.
@@ -439,6 +446,11 @@ export interface HappyAgentWorkspaceClient {
     handbook(): HappyAgentHandbookStore | undefined;
     /** Cloud development previews; undefined on ordinary Happy Agent connections. */
     previews(): HappyAgentPreviewsStore | undefined;
+    /**
+     * Previews of the links in people's messages, one cache for every
+     * transcript on this server; undefined anywhere but Happy Cloud.
+     */
+    linkPreviews(): LinkPreviewsStore | undefined;
     /** Settings › Usage's year of daily token totals; undefined where it cannot be read. */
     dailyUsage(): HappyAgentDailyUsageStore | undefined;
     /**
@@ -799,8 +811,6 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly modelPreferencePersistence?: HappyAgentModelPreferencePersistence;
     /** Where this Happy Agent's tab and read memory is kept; omitted keeps it in memory. */
     readonly workspaceMemoryPersistence?: HappyAgentWorkspaceMemoryPersistence;
-    /** Where the reader's Activity filter for this Happy Agent is kept; omitted keeps it in memory. */
-    readonly feedFilterPersistence?: HappyAgentFeedFilterPersistence;
     /**
      * Builds the driver behind a terminal: the app-layer machinery that owns the
      * terminal protocol client and the VT emulator. Omitting it leaves terminals
@@ -1023,6 +1033,7 @@ export function happyAgentWorkspaceClientCreate(
     let genUiActions: HappyAgentGenUiActions | undefined;
     let genUiActionResults: HappyAgentGenUiActionResultsStore | undefined;
     let computeStore: HappyAgentComputeStore | undefined;
+    let tunnelsStore: HappyAgentTunnelsStore | undefined;
     const computerMonitors = new Map<string, HappyAgentSystemMonitorStore>();
     let featureAvailability:
         | { readonly store: FeatureAvailabilityStore; readonly writer: FeatureAvailabilityWriter }
@@ -1053,6 +1064,7 @@ export function happyAgentWorkspaceClientCreate(
         }));
     const pipelineNodeLogStores = new Map<string, PipelineNodeLogStore>();
     let previewsStore: HappyAgentPreviewsStore | undefined;
+    let linkPreviewsStore: LinkPreviewsStore | undefined;
     let dailyUsageStore: HappyAgentDailyUsageStore | undefined;
     let membersStore: HappyAgentMembersStore | undefined;
     let messaging:
@@ -1093,9 +1105,6 @@ export function happyAgentWorkspaceClientCreate(
             sync: deps.connection.sync,
             // Artifact entries are named by their live titles, which the artifacts own.
             artifactTitles: () => workspace.artifacts().titles(),
-            ...(deps.feedFilterPersistence
-                ? { filterPersistence: deps.feedFilterPersistence }
-                : {}),
         }));
     let surfaces: HappyAgentSurfaces | undefined;
     let search: HappyAgentSearchStore | undefined;
@@ -1363,6 +1372,9 @@ export function happyAgentWorkspaceClientCreate(
                     output: deps.sessionListOutput,
                     surfaceChatGroups: surfaceChatGroups.groups,
                     agentsRead: () => agentTitles?.get(),
+                    // A Happy Cloud task's and subtask's window each keep the
+                    // reader's own layout, on this machine alone.
+                    ...(deps.connection.happyCloud ? { taskLayouts: memory } : {}),
                 });
             }
             return sessionListStore;
@@ -1383,6 +1395,14 @@ export function happyAgentWorkspaceClientCreate(
                 artifactOpened: (artifactId) => {
                     if (!disposed) feedOf().subjectSeen({ type: "artifact", id: artifactId });
                 },
+                // Memory, and an app's consent to change it, is Happy Cloud's.
+                ...(deps.cloudRequest
+                    ? {
+                          memoryAccess: happyAgentArtifactMemoryAccessClientCreate(
+                              deps.cloudRequest,
+                          ),
+                      }
+                    : {}),
                 team: () => deps.connection.team(),
             });
             return artifacts;
@@ -1681,6 +1701,13 @@ export function happyAgentWorkspaceClientCreate(
             computeStore ??= happyAgentComputeStoreCreate({ request, sync: deps.connection.sync });
             return computeStore;
         },
+        tunnels() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            tunnelsStore ??= happyAgentTunnelsStoreCreate({ request, sync: deps.connection.sync });
+            return tunnelsStore;
+        },
         computerMonitor(computerId) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -1796,6 +1823,13 @@ export function happyAgentWorkspaceClientCreate(
             if (!request) return undefined;
             previewsStore ??= happyAgentPreviewsStoreCreate({ request });
             return previewsStore;
+        },
+        linkPreviews() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            linkPreviewsStore ??= linkPreviewsStoreCreate({ request });
+            return linkPreviewsStore;
         },
         dailyUsage() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -2136,6 +2170,8 @@ export function happyAgentWorkspaceClientCreate(
             pluginsStore = undefined;
             computeStore?.[Symbol.dispose]();
             computeStore = undefined;
+            tunnelsStore?.[Symbol.dispose]();
+            tunnelsStore = undefined;
             for (const store of computerMonitors.values()) store[Symbol.dispose]();
             computerMonitors.clear();
             featureAvailability?.store[Symbol.dispose]();
@@ -2155,6 +2191,8 @@ export function happyAgentWorkspaceClientCreate(
             pipelineNodeLogStores.clear();
             previewsStore?.[Symbol.dispose]();
             previewsStore = undefined;
+            linkPreviewsStore?.[Symbol.dispose]();
+            linkPreviewsStore = undefined;
             dailyUsageStore?.[Symbol.dispose]();
             dailyUsageStore = undefined;
             membersStore?.[Symbol.dispose]();

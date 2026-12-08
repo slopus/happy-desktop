@@ -274,6 +274,13 @@ export interface HappyAgentDirectoryStore {
     >;
     /** Stops listing a Happy Cloud server the shell removed. */
     happyAgentCloudForget?(connectionId: string): void;
+    /**
+     * Asks a Happy Cloud server waiting its turn, by its Happy Agent ID,
+     * whether it lets its member in now, quietly: nothing on screen changes
+     * until it answers, and only an answer changes it. Any other server is
+     * left alone.
+     */
+    happyAgentAccessRecheck?(id: string): void;
 }
 
 const PICTURE_FAILED = "Couldn't set the server picture. You can change it later in Settings.";
@@ -311,6 +318,16 @@ function waitUntil(
     });
 }
 
+/** What the directory tells, and asks, of the waitlist this computer remembers. */
+export interface HappyAgentDirectoryWaitlist {
+    /** Whether the server was last heard waiting its turn, in this run or an earlier one. */
+    remembered(connectionId: string): boolean;
+    /** The server said it is waiting its turn. */
+    waitlisted(connectionId: string): void;
+    /** A server that was waiting its turn lets its member in now. */
+    admitted(connectionId: string): void;
+}
+
 export interface HappyAgentDirectoryDeps {
     readonly cloudHostFor: (id: string) => HappyAgentCloudHost;
     /**
@@ -330,6 +347,12 @@ export interface HappyAgentDirectoryDeps {
      * that cannot, which leaves such a remote pointing at Settings.
      */
     readonly servers?: ServerSource;
+    /**
+     * What this computer keeps of Happy Cloud's waitlist, by connection ID:
+     * the servers last heard waiting their turn, asked again as they open
+     * after a restart, and told when one lets its member in.
+     */
+    readonly waitlist?: HappyAgentDirectoryWaitlist;
     /**
      * The shell's team-server sign-ins. A server added by address that the
      * shell holds no sign-in for wants one, whatever its connection is doing.
@@ -450,6 +473,8 @@ interface LocalHappyAgent {
     accessRead?: () => Promise<ServerAccessAnswer>;
     /** Stops asking a refusing server again. */
     accessFollowStop?: () => void;
+    /** Asks a refusing server again now, while it is followed. */
+    accessAsk?: () => void;
     /**
      * A failure of a Happy Cloud server's connection, asked about at
      * `GET /v0/server/access` before it is shown: `asking` until the server
@@ -753,6 +778,8 @@ export function happyAgentDirectoryStoreCreate(
      */
     const accessRefused = (remote: LocalHappyAgent, state: ServerAccessRefused): void => {
         remote.accessProbe = undefined;
+        if (state === "waitlisted" && remote.entry.remoteId !== undefined)
+            deps.waitlist?.waitlisted(remote.entry.remoteId);
         if (remote.entry.access?.state !== state) {
             remote.entry = { ...remote.entry, access: { state } };
             publish();
@@ -792,13 +819,23 @@ export function happyAgentDirectoryStoreCreate(
             )
                 ask();
         };
+        // The window coming back, by focus or by being shown again, asks
+        // every server still refusing, whichever is on screen.
+        const shown = (): void => {
+            if (document.visibilityState === "visible") ask();
+        };
         const timer = setInterval(tick, ACCESS_POLL_MS);
         window.addEventListener("focus", ask);
+        // Fired at the document, it bubbles to the window.
+        window.addEventListener("visibilitychange", shown);
         remote.accessFollowStop = () => {
             clearInterval(timer);
             window.removeEventListener("focus", ask);
+            window.removeEventListener("visibilitychange", shown);
             remote.accessFollowStop = undefined;
+            remote.accessAsk = undefined;
         };
+        remote.accessAsk = ask;
     };
 
     /** Closes a refusing server's connection, still following whether it lets its member in. */
@@ -874,6 +911,8 @@ export function happyAgentDirectoryStoreCreate(
     const accessAdmitted = (remote: LocalHappyAgent): void => {
         remote.accessFollowStop?.();
         if (!remote.entry.access) return;
+        if (remote.entry.access.state === "waitlisted" && remote.entry.remoteId !== undefined)
+            deps.waitlist?.admitted(remote.entry.remoteId);
         const { access: _access, ...entry } = remote.entry;
         remote.entry = {
             ...entry,
@@ -1209,6 +1248,21 @@ export function happyAgentDirectoryStoreCreate(
             accessRefused(happyAgent, access.state);
             return;
         }
+        // One last heard waiting its turn, in an earlier run, is asked at once
+        // as it opens: a server let in meanwhile is told as one, and one
+        // still waiting takes its reservation's place without first failing.
+        const remoteId = happyAgent.entry.remoteId;
+        const read = happyAgent.accessRead;
+        if (read && remoteId !== undefined && deps.waitlist?.remembered(remoteId))
+            void read()
+                .then((answer) => {
+                    if (remotes.get(happyAgent.entry.id) !== happyAgent) return;
+                    if (answer === "waitlisted" || answer === "banned")
+                        accessRefused(happyAgent, answer);
+                    else if (answer === "active" && !happyAgent.entry.access)
+                        deps.waitlist?.admitted(remoteId);
+                })
+                .catch(() => undefined);
         happyAgent.connection = happyAgentConnectionOpen({
             cloudHost: deps.cloudHostFor(happyAgent.entry.id),
             guidedMobileSetup: happyAgent.entry.id === LOCAL_HAPPY_AGENT_ID,
@@ -1763,6 +1817,9 @@ export function happyAgentDirectoryStoreCreate(
         },
         happyAgentActivate(id) {
             roster?.connectionSelect(id);
+        },
+        happyAgentAccessRecheck(id) {
+            remotes.get(id)?.accessAsk?.();
         },
         pictureFailureDismiss(id) {
             const remote = remotes.get(id);

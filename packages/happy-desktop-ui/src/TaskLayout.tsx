@@ -8,6 +8,7 @@ import {
     type ReactNode,
 } from "react";
 import { Button } from "./Button";
+import { HeaderPill, type HeaderPillAppearance } from "./HeaderPill";
 import type { IconName } from "./Icon";
 import type { KeyboardShortcut } from "./keyboardShortcut";
 import { Tooltip } from "./Tooltip";
@@ -54,6 +55,8 @@ export type TaskLayoutProps = {
      * starting at `defaultSize`.
      */
     size?: TaskLayoutSplitSize | null;
+    /** A new layout arrives at its own size, without remounting the panes. */
+    motionScope?: string;
     /** The size a layout that keeps its own starts at. */
     defaultSize?: TaskLayoutSplitSize;
     /** Reports the size the divider was let go at. */
@@ -77,6 +80,20 @@ export type TaskLayoutProps = {
     onAdd?: () => void;
     /** Announced on the side pane's show and hide control. */
     sideToggleShortcut?: KeyboardShortcut;
+    /**
+     * Stands main's corner controls in a `HeaderPill` of this look, for a main
+     * pane whose content runs under the top band, and the window's other
+     * header controls follow it (app-shell.css). Absent, they stand bare.
+     */
+    controlsAppearance?: HeaderPillAppearance;
+    /**
+     * A second pill over main's top band, such as who else is here and the
+     * link to share: its trailing edge on the content column's, the edge the
+     * composer ends at, or just before main's corner controls once main is too
+     * narrow for that. It grows toward the leading edge, and nothing in main
+     * moves for it. Drawn only with `controlsAppearance`.
+     */
+    mainControls?: { readonly label: string; readonly content: ReactNode };
     /**
      * A chat floated over the bottom of the main pane, usually a
      * `ConversationChatCard`. It is laid over the pane, which keeps its whole box.
@@ -137,6 +154,8 @@ const SNAP_DISTANCE = 12;
 const KEYBOARD_STEP = 16;
 /** The divider's own share of the row. */
 const DIVIDER_WIDTH = 1;
+/** On the page's root while a divider is held. */
+const DRAGGING_ROOT_ATTRIBUTE = "data-task-layout-dragging";
 
 /** Main's width at a ratio, in a layout `total` wide, on the pixel grid. */
 function ratioMainWidth(main: number, side: number, total: number): number {
@@ -260,12 +279,15 @@ function sizeText(size: TaskLayoutSplitSize): string {
 export function TaskLayout(props: TaskLayoutProps) {
     const [local, rest] = partitionComponentProps(props, [
         "className",
+        "controlsAppearance",
         "defaultSize",
         "dropTargets",
         "floating",
         "peek",
         "main",
+        "mainControls",
         "mainReadableWidth",
+        "motionScope",
         "onAdd",
         "focus",
         "onFocusChange",
@@ -280,7 +302,21 @@ export function TaskLayout(props: TaskLayoutProps) {
     const root = useRef<HTMLDivElement>(null);
     // One drag in flight: what the divider would settle on, and the room it is
     // being dragged in, read at pointer-down so the snap points hold still.
-    const drag = useRef<{ total: number; left: number; size: TaskLayoutSplitSize } | null>(null);
+    const drag = useRef<{
+        total: number;
+        left: number;
+        size: TaskLayoutSplitSize;
+        /** Stops listening for the window losing focus, which ends the drag too, and clears the root's mark. */
+        unlisten: () => void;
+    } | null>(null);
+    // eslint-disable-next-line happy-react/no-layout-effect -- a layout gone mid-drag never sees the release, so it lets go of the window's blur listener and the root's mark itself
+    useLayoutEffect(
+        () => () => {
+            drag.current?.unlisten();
+            drag.current = null;
+        },
+        [],
+    );
     const [dragSize, setDragSize] = useState<TaskLayoutSplitSize>();
     const [dragTotal, setDragTotal] = useState<number>();
     const min = PANE_MIN_WIDTH;
@@ -406,14 +442,16 @@ export function TaskLayout(props: TaskLayoutProps) {
     const sideOpen = split && !collapsed && !takeover;
     const sizeKey = sideOpen ? sizeText(settled) : null;
     const [glide, setGlide] = useState({
+        scope: local.motionScope,
         key: sizeKey,
         on: false,
         drawn: settled,
         target: settled,
     });
-    if (glide.key !== sizeKey) {
-        const gliding = glide.key !== null && sizeKey !== null;
+    if (glide.scope !== local.motionScope || glide.key !== sizeKey) {
+        const gliding = glide.scope === local.motionScope && glide.key !== null && sizeKey !== null;
         setGlide({
+            scope: local.motionScope,
             key: sizeKey,
             on: gliding,
             drawn: gliding ? glide.drawn : settled,
@@ -434,6 +472,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         const current = drag.current;
         if (!current) return;
         drag.current = null;
+        current.unlisten();
         setDragSize(undefined);
         setDragTotal(undefined);
         // The panes already stand at the size let go of: nothing glides back
@@ -498,6 +537,15 @@ export function TaskLayout(props: TaskLayoutProps) {
     // in main, so a side pane taking main over leaves it in reach; beside an
     // open side pane it stands that pane's width and the divider in from the
     // layout's trailing edge.
+    const pill = local.controlsAppearance;
+    const controlsIn = (children: ReactNode): ReactNode =>
+        pill === undefined ? (
+            children
+        ) : (
+            <HeaderPill appearance={pill} label="Side pane">
+                {children}
+            </HeaderPill>
+        );
     const sideRoom =
         sideOpen && width > 0
             ? Math.max(0, width - mainWidthOf(size, width, min, mainMin))
@@ -513,39 +561,43 @@ export function TaskLayout(props: TaskLayoutProps) {
                 inert={local.peek ? true : undefined}
                 style={sideRoom === undefined ? undefined : { right: sideRoom }}
             >
-                {local.onAdd ? (
-                    <Tooltip align="end" label={addLabel} placement="bottom">
-                        <Button
-                            aria-label={addLabel}
-                            data-happy-desktop-ui="task-layout-add"
-                            icon="plus"
-                            iconOnly
-                            onClick={local.onAdd}
-                            size="small"
-                            variant="ghost"
-                        />
-                    </Tooltip>
-                ) : null}
-                {local.onSideCollapsedChange ? (
-                    <Tooltip
-                        align="end"
-                        label={toggleLabel}
-                        placement="bottom"
-                        shortcut={local.sideToggleShortcut}
-                    >
-                        <Button
-                            aria-keyshortcuts={local.sideToggleShortcut?.aria}
-                            aria-label={toggleLabel}
-                            aria-pressed={!shut}
-                            data-happy-desktop-ui="task-layout-toggle"
-                            icon={shut ? "panel-expand" : "panel-collapse"}
-                            iconOnly
-                            onClick={() => local.onSideCollapsedChange?.(!shut)}
-                            size="small"
-                            variant="ghost"
-                        />
-                    </Tooltip>
-                ) : null}
+                {controlsIn(
+                    <>
+                        {local.onAdd ? (
+                            <Tooltip align="end" label={addLabel} placement="bottom">
+                                <Button
+                                    aria-label={addLabel}
+                                    data-happy-desktop-ui="task-layout-add"
+                                    icon="plus"
+                                    iconOnly
+                                    onClick={local.onAdd}
+                                    size="small"
+                                    variant="ghost"
+                                />
+                            </Tooltip>
+                        ) : null}
+                        {local.onSideCollapsedChange ? (
+                            <Tooltip
+                                align="end"
+                                label={toggleLabel}
+                                placement="bottom"
+                                shortcut={local.sideToggleShortcut}
+                            >
+                                <Button
+                                    aria-keyshortcuts={local.sideToggleShortcut?.aria}
+                                    aria-label={toggleLabel}
+                                    aria-pressed={!shut}
+                                    data-happy-desktop-ui="task-layout-toggle"
+                                    icon={shut ? "panel-expand" : "panel-collapse"}
+                                    iconOnly
+                                    onClick={() => local.onSideCollapsedChange?.(!shut)}
+                                    size="small"
+                                    variant="ghost"
+                                />
+                            </Tooltip>
+                        ) : null}
+                    </>,
+                )}
             </div>
         ) : null;
     return (
@@ -556,6 +608,7 @@ export function TaskLayout(props: TaskLayoutProps) {
             data-focused-pane={shownFocus}
             data-glide={glide.on && !dragging ? "" : undefined}
             data-happy-desktop-ui="task-layout"
+            data-header-pill={pill}
             data-kind={split ? "split" : local.floating ? "overlay" : "single"}
             data-peek={local.peek ? "" : undefined}
             data-side-collapsed={collapsed || !split ? "" : undefined}
@@ -618,6 +671,18 @@ export function TaskLayout(props: TaskLayoutProps) {
                         />
                     </div>
                 ) : null}
+                {pill !== undefined && local.mainControls ? (
+                    <div
+                        className="happy-task-layout__main-controls"
+                        data-happy-desktop-ui="task-layout-main-controls"
+                        // Under a peek it is out of reach with the rest of main.
+                        inert={local.peek ? true : undefined}
+                    >
+                        <HeaderPill appearance={pill} label={local.mainControls.label}>
+                            {local.mainControls.content}
+                        </HeaderPill>
+                    </div>
+                ) : null}
                 {local.floating ? (
                     <div
                         className="happy-task-layout__floating"
@@ -669,7 +734,24 @@ export function TaskLayout(props: TaskLayoutProps) {
                             min,
                             mainMin,
                         );
-                        drag.current = { total: bounds.width, left: bounds.left, size: at };
+                        // A window that loses focus mid-drag never sees the
+                        // release, so losing it lets go where the divider is.
+                        const page = event.currentTarget.ownerDocument;
+                        const view = page.defaultView;
+                        const blur = () => dragEnd();
+                        view?.addEventListener("blur", blur);
+                        // A web page's guest stands outside the layout, so the
+                        // page's root says a drag is on (task-layout.css).
+                        page.documentElement.toggleAttribute(DRAGGING_ROOT_ATTRIBUTE, true);
+                        drag.current = {
+                            total: bounds.width,
+                            left: bounds.left,
+                            size: at,
+                            unlisten: () => {
+                                view?.removeEventListener("blur", blur);
+                                page.documentElement.removeAttribute(DRAGGING_ROOT_ATTRIBUTE);
+                            },
+                        };
                         setDragTotal(bounds.width);
                         setDragSize(at);
                     }}

@@ -36,6 +36,12 @@ export interface ViewerStackProps {
     readonly zone?: LocalTimeZone;
     /** Holds the list open without hover or focus, so a fixture can show it. */
     readonly listOpen?: boolean;
+    /**
+     * Smaller faces in a 28px row, for a `HeaderPill`: the box is only as wide
+     * as the faces in it, and nothing while nobody is, gathered against its
+     * trailing edge so it grows toward the leading one.
+     */
+    readonly compact?: boolean;
 }
 
 /** Faces drawn before the rest become `+N`. */
@@ -95,10 +101,16 @@ export function ViewerStack(props: ViewerStackProps) {
     return (
         <div
             className={["happy-viewer-stack", props.className].filter(Boolean).join(" ")}
+            data-compact={props.compact ? "" : undefined}
             data-empty={viewers.length === 0 ? "" : undefined}
             data-happy-desktop-ui="viewer-stack"
             data-list-open={props.listOpen ? "" : undefined}
             data-testid={props["data-testid"]}
+            style={
+                props.compact
+                    ? ({ "--happy-viewer-occupied": occupied } as CSSProperties)
+                    : undefined
+            }
         >
             <button
                 aria-label={summaryText(viewers)}
@@ -130,7 +142,7 @@ export function ViewerStack(props: ViewerStackProps) {
                                     imageUrl={person.imageUrl}
                                     initials={initialsOf(person.name)}
                                     {...(person.imageUrl ? {} : { placeholderSeed: person.id })}
-                                    size="sm"
+                                    size={props.compact ? "xs" : "sm"}
                                 />
                                 <span className="happy-viewer-stack__dot" />
                             </span>

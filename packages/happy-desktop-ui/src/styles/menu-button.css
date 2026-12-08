@@ -4,6 +4,14 @@
     flex: none;
 }
 
+/* The trigger of an open menu keeps the face a hover gives it, so it is plain
+   which control the menu came from. */
+.happy-menu-button[data-open] > .happy-button[data-variant="ghost"],
+.happy-menu-button[data-open] > .happy-tooltip > .happy-button[data-variant="ghost"] {
+    background: var(--happy-hover-fill);
+    color: var(--text);
+}
+
 .happy-menu-button__backdrop {
     position: fixed;
     inset: 0;

@@ -1,0 +1,263 @@
+import type { ReactNode } from "react";
+import {
+    HappyAgentSettingsShell,
+    HappyAgentTunnelAddDialog,
+    HappyAgentTunnelRemoveDialog,
+    HappyAgentTunnelRenameDialog,
+    HappyAgentTunnelRouteAddDialog,
+    HappyAgentTunnelRouteRemoveDialog,
+    HappyAgentTunnelsSettings,
+    type HappyAgentTunnelRouteAddDialogProps,
+    type HappyAgentTunnelRouteDraftView,
+    type HappyAgentTunnelRow,
+    type HappyAgentTunnelsSettingsProps,
+} from "../../src";
+import { ComponentPage, FullScreenSpecimen } from "../kit";
+import { HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES } from "./happyAgentSettingsFixtures";
+
+/** The component plan this page documents. */
+export const componentNumber = "P-066";
+
+const noop = () => undefined;
+
+/**
+ * An office network's tunnel with two routes, one with a credential, and a
+ * staging tunnel that is offline and has none yet.
+ */
+const tunnels: readonly HappyAgentTunnelRow[] = [
+    {
+        id: "t1",
+        name: "Office network",
+        status: "online",
+        detail: "gw-01.acme.internal · Linux x86_64 · happy-tunnel 0.3.1",
+        allow: ["127.0.0.1", "10.0.0.0/8:443", "10.20.0.5:3000"],
+        routes: [
+            {
+                secretId: "s1",
+                name: "Grafana",
+                host: "grafana.internal",
+                upstream: "http://10.20.0.5:3000",
+                credential: false,
+            },
+            {
+                secretId: "s2",
+                name: "Internal billing API",
+                host: "billing-api.acme.internal",
+                upstream: "https://10.0.4.12:443",
+                credential: true,
+            },
+        ],
+        manage: true,
+        use: true,
+    },
+    {
+        id: "t2",
+        name: "Staging VPC",
+        status: "offline",
+        detail: "ip-172-31-8-4 · Linux aarch64 · happy-tunnel 0.3.0",
+        lastSeen: "Last seen 3 h ago",
+        allow: [],
+        routes: [],
+        manage: true,
+        use: true,
+    },
+];
+
+/** The same tunnels for a reader the policies let see but not change, or use. */
+const viewed: readonly HappyAgentTunnelRow[] = tunnels.map((tunnel) => ({
+    ...tunnel,
+    manage: false,
+    use: tunnel.id === "t1",
+}));
+
+/** The window Happy opens at, and its minimum. */
+const WINDOWS = [
+    { width: 1100, height: 760 },
+    { width: 720, height: 640 },
+] as const;
+
+/** One screen of the settings window on Tunnels, at both review window sizes. */
+function Screen(props: { number: string; screen: string; detail: string; children: ReactNode }) {
+    return WINDOWS.map((window) => (
+        <FullScreenSpecimen
+            detail={props.detail}
+            key={window.width}
+            label={`Settings — Tunnels, ${String(window.width)} × ${String(window.height)}`}
+            number={props.number}
+            screen={`${props.screen}-${String(window.width)}x${String(window.height)}`}
+            window={window}
+        >
+            {/* The overlay is fixed; the transform keeps a dialog inside its screen. */}
+            <div style={{ display: "flex", transform: "translateZ(0)" }}>
+                <HappyAgentSettingsShell
+                    activeCategoryId="tunnels"
+                    categories={HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES}
+                    description="The networks agents reach through happy-tunnel"
+                    onCategorySelect={noop}
+                    onClose={noop}
+                    title="Tunnels"
+                >
+                    {props.children}
+                </HappyAgentSettingsShell>
+            </div>
+        </FullScreenSpecimen>
+    ));
+}
+
+function List(props: Partial<HappyAgentTunnelsSettingsProps>) {
+    return (
+        <HappyAgentTunnelsSettings
+            add
+            loading={false}
+            onRouteAdd={noop}
+            onRouteOpen={noop}
+            onRouteRemove={noop}
+            onTunnelAdd={noop}
+            onTunnelRemove={noop}
+            onTunnelRename={noop}
+            routes
+            tunnels={tunnels}
+            {...props}
+        />
+    );
+}
+
+const draft: HappyAgentTunnelRouteDraftView = {
+    name: "Grafana",
+    host: "grafana.internal",
+    upstream: "http://10.20.0.5:3000",
+    credential: false,
+    headerName: "Authorization",
+    headerPrefix: "Bearer ",
+    headerValue: "",
+    owner: "team",
+};
+
+function RouteAdd(props: Partial<HappyAgentTunnelRouteAddDialogProps>) {
+    return (
+        <HappyAgentTunnelRouteAddDialog
+            creating={false}
+            draft={draft}
+            onClose={noop}
+            onCreate={noop}
+            onCredentialChange={noop}
+            onHeaderNameChange={noop}
+            onHeaderPrefixChange={noop}
+            onHeaderValueChange={noop}
+            onHostChange={noop}
+            onNameChange={noop}
+            onOwnerChange={noop}
+            onUpstreamChange={noop}
+            owners={["team", "me"]}
+            tunnel="Office network"
+            {...props}
+        />
+    );
+}
+
+const COMMAND =
+    "curl -fsSL https://acme.happy-clusters.com/tunnel/install.sh | sudo HAPPY_JOIN_URL='https://acme.happy-clusters.com' HAPPY_JOIN_TOKEN='eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJ0dW5uZWwifQ.c2ln' sh";
+
+const WINDOWS_COMMAND =
+    "$env:HAPPY_JOIN_URL='https://acme.happy-clusters.com'; $env:HAPPY_JOIN_TOKEN='eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJ0dW5uZWwifQ.c2ln'; irm https://acme.happy-clusters.com/tunnel/install.ps1 | iex";
+
+export function HappyCloudTunnelsFlowPage() {
+    return (
+        <ComponentPage
+            contract="Props only"
+            number={componentNumber}
+            summary="A Happy Cloud server's tunnels: each happy-tunnel machine that dials out from another network, whether it is connected, its own allow rules and its routes, adding one with a one-time join command, renaming and revoking it, and adding and removing routes."
+            title="Happy Cloud tunnels flow"
+            width={WINDOWS[0].width + 96}
+        >
+            <Screen detail="no tunnels yet" number="01" screen="01-empty">
+                <List tunnels={[]} />
+            </Screen>
+            <Screen detail="no tunnels, for a viewer" number="02" screen="02-empty-viewer">
+                <List add={false} tunnels={[]} />
+            </Screen>
+            <Screen detail="tunnels and their routes" number="03" screen="03-list">
+                <List />
+            </Screen>
+            <Screen detail="tunnels, for a viewer" number="04" screen="04-viewer">
+                <List add={false} routes={false} tunnels={viewed} />
+            </Screen>
+            <Screen detail="naming a new tunnel" number="05" screen="05-add">
+                <List />
+                <HappyAgentTunnelAddDialog
+                    onClose={noop}
+                    onCreate={noop}
+                    onNameChange={noop}
+                    stage={{ step: "naming", name: "Office network", creating: false }}
+                />
+            </Screen>
+            <Screen detail="the join command" number="06" screen="06-command">
+                <List />
+                <HappyAgentTunnelAddDialog
+                    onClose={noop}
+                    onCreate={noop}
+                    onNameChange={noop}
+                    stage={{
+                        step: "command",
+                        name: "Office network",
+                        command: COMMAND,
+                        windowsCommand: WINDOWS_COMMAND,
+                        expires: "Expires in 1 hour",
+                    }}
+                />
+            </Screen>
+            <Screen detail="renaming a tunnel" number="07" screen="07-rename">
+                <List />
+                <HappyAgentTunnelRenameDialog
+                    name="Office network"
+                    onClose={noop}
+                    onNameChange={noop}
+                    onSave={noop}
+                    saving={false}
+                />
+            </Screen>
+            <Screen detail="revoking a tunnel" number="08" screen="08-revoke">
+                <List />
+                <HappyAgentTunnelRemoveDialog
+                    name="Staging VPC"
+                    onClose={noop}
+                    onConfirm={noop}
+                    removing={false}
+                />
+            </Screen>
+            <Screen detail="adding a route without a credential" number="09" screen="09-route">
+                <List />
+                <RouteAdd />
+            </Screen>
+            <Screen
+                detail="adding a route with a header credential"
+                number="10"
+                screen="10-route-credential"
+            >
+                <List />
+                <RouteAdd
+                    draft={{
+                        ...draft,
+                        name: "Internal billing API",
+                        host: "billing-api.acme.internal",
+                        upstream: "https://10.0.4.12",
+                        credential: true,
+                        headerValue: "sk_live_0123456789abcdef",
+                    }}
+                    error="The credential's value is 16 to 4,096 characters."
+                    owners={["me"]}
+                />
+            </Screen>
+            <Screen detail="removing a route" number="11" screen="11-route-remove">
+                <List />
+                <HappyAgentTunnelRouteRemoveDialog
+                    error="Happy couldn't reach the server."
+                    name="grafana.internal"
+                    onClose={noop}
+                    onConfirm={noop}
+                    removing={false}
+                />
+            </Screen>
+        </ComponentPage>
+    );
+}

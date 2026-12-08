@@ -1,5 +1,3 @@
-import { Value } from "@sinclair/typebox/value";
-import { clusterSecretSchema } from "@slopus/happy-agent-client";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
@@ -8,6 +6,7 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
+import { happyAgentClusterSecretRead } from "./happyAgentClusterSecretsStore.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 
 /** What an access check found. `ok` is `null` for SSH, which the first checkout proves. */
@@ -276,10 +275,10 @@ function pinnableRead(value: unknown): readonly HappyAgentRepositoryCredential[]
     if (!Array.isArray(list)) return [];
     return list.flatMap((item: unknown) => {
         const entry = recordOf(item);
-        const secret: unknown = entry?.secret;
+        const secret = happyAgentClusterSecretRead(entry?.secret);
         if (
             typeof entry?.credentialId !== "string" ||
-            !Value.Check(clusterSecretSchema, secret) ||
+            secret === undefined ||
             secret.type !== "git_credential"
         )
             return [];

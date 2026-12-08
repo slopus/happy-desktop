@@ -262,6 +262,17 @@
  * clip. It sits in the bottom-right because the drag lane owns the top band:
  * the two are at opposite ends of the window and cannot contend for a pixel.
  */
+/* Back, in the bottom-left corner every setup page keeps it in. Absolute for
+   the same reason as the appearance switch: a corner of the window, not the
+   last item of the centred column. */
+.happy-welcome-screen__back {
+    position: absolute;
+    z-index: 2;
+    bottom: 24px;
+    left: 24px;
+    display: flex;
+}
+
 .happy-welcome-screen__appearance {
     position: absolute;
     z-index: 2;

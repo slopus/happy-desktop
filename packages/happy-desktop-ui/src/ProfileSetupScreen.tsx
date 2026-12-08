@@ -10,6 +10,8 @@ import type { ThemeMode } from "./ThemeScope";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
 
 export interface ProfileSetupScreenProps {
+    /** Leaves setup to finish later, from the top corner; absent where there is nowhere to go. */
+    onExit?(): void;
     readonly appearance: ThemeMode;
     /** True while the name, and then any chosen photo, are being saved. */
     readonly busy: boolean;
@@ -87,6 +89,7 @@ export function ProfileSetupScreen(props: ProfileSetupScreenProps) {
                     : "This is how your team and agents see you."
             }
             data-testid="profile-setup-screen"
+            {...(props.onExit ? { exit: { label: "Exit", onSelect: props.onExit } } : {})}
             help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
             // Centred like the Happy Cloud pages that lead here, so the form
             // sits in the middle of the window rather than under its centre line.

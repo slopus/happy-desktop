@@ -76,9 +76,9 @@ export interface HappyAgentPaymentsSettingsProps {
 }
 
 /**
- * C-348 HappyAgentPaymentsSettings — a Happy Cloud team's payments: its credit
- * and adding to it, the card it pays with, a monthly spending cap, what was
- * spent and added, and Stripe's billing portal. Stripe hosts every page that
+ * C-348 HappyAgentPaymentsSettings — Billing, a Happy Cloud team's credit and
+ * adding to it, the optional card it pays with, a monthly spending cap, what
+ * was spent and added, and Stripe's billing portal. Stripe hosts every page that
  * takes money or a card; this page only says where things stand and sends the
  * reader there.
  */
@@ -88,7 +88,7 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
             <HappyAgentSettingsSection rows="cards">
                 <Box className="happy-agent-settings__pending">
                     <Spinner size={16} />
-                    <span>Reading payments…</span>
+                    <span>Reading billing…</span>
                 </Box>
             </HappyAgentSettingsSection>
         );
@@ -104,7 +104,7 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                         </Banner>
                     ) : null}
                     {props.error ? (
-                        <Banner tone="danger" title="Payments may be out of date">
+                        <Banner tone="danger" title="Billing may be out of date">
                             {props.error}
                         </Banner>
                     ) : null}
@@ -167,7 +167,7 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                             </Button>
                         </Box>
                     }
-                    description="Paid through Stripe. Agents spend from this credit."
+                    description="Paid through Stripe, with or without a card on file. Agents spend from this credit."
                     label="Add credit"
                     layout="stacked"
                 />
@@ -189,7 +189,7 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                     description={
                         props.method
                             ? "Top-ups are charged to it."
-                            : "A card or Link on file lets the server add credit in one step."
+                            : "Optional. With a card or Link on file, adding credit takes one step."
                     }
                     label={props.method ?? "Nothing on file yet"}
                 />

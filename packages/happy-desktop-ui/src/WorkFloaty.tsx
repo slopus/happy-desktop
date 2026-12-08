@@ -1,11 +1,13 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { ChangeStats } from "./ChangeStats";
+import { MediaImageTile } from "./ConversationMedia";
 import { compactCount } from "./countText";
 import { Icon, type IconName } from "./Icon";
 import { ScrollArea } from "./Scrollbar";
 import { SIDEBAR_ROW_GAP, SIDEBAR_ROW_HEIGHT } from "./Sidebar";
 import { Spinner } from "./Spinner";
+import { thumbhashDataUrl } from "./thumbhashDataUrl";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /** What fills a row's 20px leading lane. */
@@ -22,7 +24,9 @@ export type WorkFloatyMark =
           /** The project's id, whose live placeholder it wears without a picture (`Avatar`). */
           readonly placeholderSeed?: string;
       }
-    | { readonly type: "icon"; readonly icon: IconName };
+    | { readonly type: "icon"; readonly icon: IconName }
+    /** What the row opens has a picture of its own: an artifact's cover or preview. */
+    | { readonly type: "picture"; readonly url: string; readonly thumbhash?: string };
 
 /** What ends a row, in the card's one right-aligned column. */
 export type WorkFloatyTrailing =
@@ -52,6 +56,8 @@ export interface WorkFloatyProps {
      * them, rather than on their own fixed-width card.
      */
     readonly placement?: "inline" | "panel";
+    /** Sets the artifacts apart from the places, under this heading. */
+    readonly artifactsHeading?: ReactNode;
 }
 
 /**
@@ -89,6 +95,19 @@ export function WorkFloaty(props: WorkFloatyProps) {
                             type="agent"
                         />
                     </span>
+                ) : item.mark.type === "picture" ? (
+                    <MediaImageTile
+                        alt=""
+                        className="happy-work-floaty__picture"
+                        fit="cover"
+                        height={20}
+                        {...(item.mark.thumbhash === undefined
+                            ? {}
+                            : { placeholderUrl: thumbhashDataUrl(item.mark.thumbhash) })}
+                        still
+                        url={item.mark.url}
+                        width={20}
+                    />
                 ) : (
                     <Icon name={item.mark.icon} size={16} />
                 )}
@@ -131,15 +150,41 @@ export function WorkFloaty(props: WorkFloatyProps) {
             {((content) =>
                 props.placement === "panel" ? content : <ScrollArea>{content}</ScrollArea>)(
                 <div className="happy-work-floaty__content">
-                    {outputs.length > 0 ? (
-                        <div className="happy-work-floaty__group">
-                            {outputs.map((item) => row(item, false))}
-                        </div>
-                    ) : null}
-                    {working ? (
+                    {props.artifactsHeading === undefined ? (
+                        outputs.length > 0 ? (
+                            <div className="happy-work-floaty__group">
+                                {outputs.map((item) => row(item, false))}
+                            </div>
+                        ) : null
+                    ) : (
+                        <>
+                            {props.changes.length > 0 ? (
+                                <div className="happy-work-floaty__group">
+                                    {props.changes.map((item) => row(item, false))}
+                                </div>
+                            ) : null}
+                            {/* The older ones stay under the same heading, quieter. */}
+                            {props.artifacts.length + props.history.length > 0 ? (
+                                <div className="happy-work-floaty__group">
+                                    <div className="happy-work-floaty__heading">
+                                        {props.artifactsHeading}
+                                    </div>
+                                    {props.artifacts.map((item) => row(item, false))}
+                                    {props.history.map((item) => row(item, true))}
+                                </div>
+                            ) : null}
+                        </>
+                    )}
+                    {props.artifactsHeading === undefined ? (
+                        working ? (
+                            <div className="happy-work-floaty__group">
+                                {props.agents.map((item) => row(item, false))}
+                                {props.history.map((item) => row(item, true))}
+                            </div>
+                        ) : null
+                    ) : props.agents.length > 0 ? (
                         <div className="happy-work-floaty__group">
                             {props.agents.map((item) => row(item, false))}
-                            {props.history.map((item) => row(item, true))}
                         </div>
                     ) : null}
                 </div>,

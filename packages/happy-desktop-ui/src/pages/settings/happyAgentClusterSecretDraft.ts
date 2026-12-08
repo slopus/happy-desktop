@@ -28,9 +28,26 @@ export type HappyAgentClusterSecretDetails =
                   readonly pathPrefixes?: readonly string[];
                   readonly methods?: readonly string[];
               }[];
-              readonly algorithm: {
-                  readonly kind: "headers";
-                  readonly headers: readonly { readonly name: string; readonly prefix?: string }[];
+              /** `none` sends requests as they are, as a tunnel route without a credential does. */
+              readonly algorithm:
+                  | {
+                        readonly kind: "headers";
+                        readonly headers: readonly {
+                            readonly name: string;
+                            readonly prefix?: string;
+                        }[];
+                    }
+                  | { readonly kind: "none" };
+              /** The tunnel that carries its requests, and where the tunnel sends them. */
+              readonly via?: {
+                  readonly tunnel: {
+                      readonly tunnelId: string;
+                      readonly upstream: {
+                          readonly scheme: "http" | "https";
+                          readonly host: string;
+                          readonly port: number;
+                      };
+                  };
               };
           };
       }
@@ -301,7 +318,7 @@ export function happyAgentClusterSecretValueDraftOf(
         case "endpoint":
             return {
                 kind: "headers",
-                headers: secret.public.algorithm.headers.map((header, index) => ({
+                headers: endpointHeaders(secret.public.algorithm).map((header, index) => ({
                     id: index + 1,
                     name: header.name,
                     prefix: header.prefix ?? "",
@@ -622,6 +639,13 @@ function listOf(text: string): string[] {
         .filter((item) => item.length > 0);
 }
 
+/** The headers an endpoint adds; none for one that sends requests as they are. */
+export function endpointHeaders(
+    algorithm: Extract<HappyAgentClusterSecretDetails, { type: "endpoint" }>["public"]["algorithm"],
+): readonly { readonly name: string; readonly prefix?: string }[] {
+    return algorithm.kind === "headers" ? algorithm.headers : [];
+}
+
 /** One line saying where and how a secret applies, for the list. */
 export function happyAgentClusterSecretSummary(secret: HappyAgentClusterSecretDetails): string {
     switch (secret.type) {
@@ -630,8 +654,17 @@ export function happyAgentClusterSecretSummary(secret: HappyAgentClusterSecretDe
             const where = first
                 ? `${first.host}${first.pathPrefixes?.[0] ?? ""}${rest.length > 0 ? ` +${String(rest.length)}` : ""}`
                 : "";
-            const headers = secret.public.algorithm.headers.map((header) => header.name);
-            return [where, `${headers.length === 1 ? "header" : "headers"} ${headers.join(", ")}`]
+            const headers = endpointHeaders(secret.public.algorithm).map((header) => header.name);
+            const upstream = secret.public.via?.tunnel.upstream;
+            return [
+                where,
+                upstream
+                    ? `through a tunnel to ${upstream.scheme}://${upstream.host}:${String(upstream.port)}`
+                    : "",
+                headers.length === 0
+                    ? "no credential"
+                    : `${headers.length === 1 ? "header" : "headers"} ${headers.join(", ")}`,
+            ]
                 .filter(Boolean)
                 .join(" · ");
         }

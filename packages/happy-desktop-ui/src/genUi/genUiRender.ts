@@ -219,6 +219,8 @@ export type GenUiAction =
     | { readonly type: "secret"; readonly secret: GenUiSecretPrefill }
     | { readonly type: "cluster_secret"; readonly secret: GenUiClusterSecretPrefill }
     | { readonly type: "plugin"; readonly plugin: { readonly id: string } }
+    /** Opens Billing settings; where this person has no Billing, nothing opens. */
+    | { readonly type: "billing" }
     | { readonly type: "handbook_apply"; readonly handbook: GenUiHandbookApproval };
 
 export interface GenUiHandbookApproval {
@@ -238,15 +240,18 @@ export type GenUiActionType = GenUiAction["type"];
  * its health reports `artifactSecretActions`; `plugin` needs `plugins` the same
  * way, and is served in direct Gen UI too, where it only opens the plugin's
  * page. Submitting a plugin set up to the origin agent needs
- * `artifactActionResults` and an artifact version. No host runs `tool` yet.
+ * `artifactActionResults` and an artifact version. `billing` only navigates,
+ * so it needs only a host that shows Billing. No host runs `tool` yet.
  */
 export function genUiActionsServed(host: {
     readonly backend: "happyAgent" | "cluster";
     readonly origin: boolean;
     readonly secretActions: boolean;
     readonly plugins: boolean;
+    readonly billing: boolean;
 }): ReadonlySet<GenUiActionType> {
     const served: GenUiActionType[] = ["open", "copy"];
+    if (host.billing) served.push("billing");
     if (host.plugins) served.push("plugin");
     if (host.origin) served.push("message");
     if (host.origin && host.secretActions)
@@ -551,6 +556,9 @@ function action(value: unknown): GenUiAction | undefined {
             const id = text(record(source.plugin)?.id);
             return id ? { type: "plugin", plugin: { id } } : undefined;
         }
+        // It has no fields; one that names any is invalid as a whole.
+        case "billing":
+            return Object.keys(source).length === 1 ? { type: "billing" } : undefined;
         case "handbook_apply": {
             const handbook = record(source.handbook);
             if (!handbook) return undefined;

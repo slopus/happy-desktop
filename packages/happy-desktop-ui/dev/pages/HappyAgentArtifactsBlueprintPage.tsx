@@ -401,6 +401,7 @@ function viewerOf(
         markdownView: "document",
         deletion: { phase: "idle" },
         rename: { phase: "closed" },
+        memoryAccess: { phase: "none" },
         ...overrides,
     };
 }
@@ -489,6 +490,7 @@ const landingViewer = viewerOf(
         type: "html",
         entryPath: "index.html",
         pageMode: "page",
+        memoryRequest: "none",
         page: {
             kind: "static",
             reason: { type: "no-guest" },
@@ -529,6 +531,7 @@ const plainViewer = viewerOf(
         type: "html",
         entryPath: "index.html",
         pageMode: "page",
+        memoryRequest: "none",
         page: {
             kind: "static",
             reason: { type: "no-guest" },
@@ -549,6 +552,7 @@ const posterViewer = viewerOf(
         type: "html",
         entryPath: "index.html",
         pageMode: "page",
+        memoryRequest: "none",
         page: {
             kind: "static",
             reason: { type: "no-guest" },
@@ -571,6 +575,7 @@ const wideViewer = viewerOf(
         type: "html",
         entryPath: "index.html",
         pageMode: "page",
+        memoryRequest: "none",
         page: {
             kind: "static",
             reason: { type: "no-guest" },
@@ -598,6 +603,7 @@ const arcadeViewer = viewerOf(
         type: "html",
         entryPath: "index.html",
         pageMode: "app",
+        memoryRequest: "none",
         page: { kind: "site", url: "happy-artifact://arcade-v1/index.html" },
     },
     arcadeFiles.map((entry) => link("arcade", 1, entry)),
@@ -657,6 +663,22 @@ const devServerViewer = viewerOf(
     { type: "live", live: devServerLive },
     [],
 );
+
+/** A page served as a site that asks to change the team's memory as its reader. */
+const MEMORY_SITE: HappyAgentArtifactContent = {
+    type: "html",
+    entryPath: "index.html",
+    pageMode: "page",
+    memoryRequest: "write",
+    page: { kind: "site", url: "happy-artifact://landing-v1/index.html" },
+};
+
+const memoryAccessHandlers = {
+    onAllow: noop,
+    onDecline: noop,
+    onRevoke: noop,
+    onErrorDismiss: noop,
+};
 
 /** Gives a fixed overlay a desktop-sized window of its own to cover. */
 function windowFrame(children: ReactNode) {
@@ -985,6 +1007,7 @@ export function HappyAgentArtifactsBlueprintPage() {
                             type: "html",
                             entryPath: "index.html",
                             pageMode: "page",
+                            memoryRequest: "none",
                             page: { kind: "site", url: "happy-artifact://landing-v1/index.html" },
                         },
                     }}
@@ -1262,6 +1285,92 @@ export function HappyAgentArtifactsBlueprintPage() {
                     }
                     labels={labels}
                     viewer={viewerOf(groceries, [], { type: "collaborative", kind: "todo" }, [])}
+                />
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="A page that asks to change the team's memory as the reader: asked once, floating over the running page so nothing moves, and the page keeps running meanwhile."
+                label="Viewer · app asks to change memory"
+                screen="34-memory-ask-1100x760"
+                window={{ width: 1100, height: 760 }}
+                number="34"
+            >
+                <HappyAgentArtifactViewer
+                    {...viewerHandlers}
+                    labels={labels}
+                    memoryAccess={memoryAccessHandlers}
+                    renderPage={() => <LivePageStandIn />}
+                    viewer={{
+                        ...landingViewer,
+                        content: MEMORY_SITE,
+                        memoryAccess: {
+                            phase: "ready",
+                            requested: true,
+                            grant: null,
+                            prompt: true,
+                            saving: false,
+                        },
+                    }}
+                />
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="The reader's answer refused, by a policy or a permission, in the server's own words; the question stays."
+                label="Viewer · memory answer refused"
+                screen="35-memory-refused-1100x760"
+                window={{ width: 1100, height: 760 }}
+                number="35"
+            >
+                <HappyAgentArtifactViewer
+                    {...viewerHandlers}
+                    labels={labels}
+                    memoryAccess={memoryAccessHandlers}
+                    renderPage={() => <LivePageStandIn />}
+                    viewer={{
+                        ...landingViewer,
+                        content: MEMORY_SITE,
+                        memoryAccess: {
+                            phase: "ready",
+                            requested: true,
+                            grant: null,
+                            prompt: true,
+                            saving: false,
+                            error: {
+                                name: "UserError",
+                                message: "You may read this server's content but not change it.",
+                                code: "forbidden",
+                            },
+                        },
+                    }}
+                />
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="An app the reader let change memory: the More menu says so, and turning it off takes the answer back."
+                label="Viewer · memory access in the menu"
+                screen="36-memory-menu-1100x760"
+                window={{ width: 1100, height: 760 }}
+                number="36"
+            >
+                <HappyAgentArtifactViewer
+                    {...viewerHandlers}
+                    labels={labels}
+                    memoryAccess={memoryAccessHandlers}
+                    renderPage={() => <LivePageStandIn />}
+                    viewer={{
+                        ...landingViewer,
+                        content: MEMORY_SITE,
+                        memoryAccess: {
+                            phase: "ready",
+                            requested: true,
+                            grant: {
+                                access: "write",
+                                grantedAt: Date.UTC(2026, 11, 4, 16, 12),
+                            },
+                            prompt: false,
+                            saving: false,
+                        },
+                    }}
                 />
             </FullScreenSpecimen>
         </ComponentPage>

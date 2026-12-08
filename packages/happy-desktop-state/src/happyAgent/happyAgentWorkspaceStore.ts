@@ -2,7 +2,6 @@ import {
     HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE,
     happyAgentTaskLayoutFilePathValid,
     happyAgentLayoutOwnerEntry,
-    happyAgentTaskLayoutSideKey,
     happyAgentTaskLayoutSizeClamp,
     happyAgentTaskLayoutTabOpen,
     type HappyAgentTaskLayout,
@@ -309,7 +308,7 @@ function fileLinkTabIdOf(workspaceId: HappyAgentGroupId, path: string): string {
 }
 
 /**
- * A file of a task's shared layout. It is neither of the workspace's strips'
+ * A file of a task's layout. It is neither of the workspace's strips'
  * tabs: the layout holds it, and the tab drawing it reads it.
  */
 function taskFileTabIdOf(workspaceId: HappyAgentGroupId, path: string): string {
@@ -362,6 +361,8 @@ export interface HappyAgentConversationSnapshot {
     readonly goal?: HappyAgentGoal;
     readonly subagents: readonly SubagentSummary[];
     readonly backgroundProcesses: readonly HappyAgentBackgroundProcess[];
+    /** Every call that edited files, folded turns included; see `HappyAgentChatSnapshot`. */
+    readonly fileEdits: HappyAgentChatSnapshot["fileEdits"];
     /** Background terminal ids classified from the live transcript/process projection. */
     readonly detachedBackgroundProcessIds: ReadonlySet<number>;
     readonly showReasoning: boolean;
@@ -466,7 +467,7 @@ export interface HappyAgentFileTabSnapshot {
      * content, or the panel beside the conversation. It is the only difference
      * between a file opened from the Files listing and the same file opened out
      * of a transcript: one file, one read, one editor, drawn in one of two
-     * places. `"task"` is a file a task's shared layout shows, read for the
+     * places. `"task"` is a file a task's layout shows, read for the
      * shared tab drawing it (`taskFileWatch`) and in neither strip.
      */
     readonly placement: HappyAgentViewPlacement | "task";
@@ -791,7 +792,7 @@ export interface HappyAgentWorkspaceSnapshot {
      */
     readonly conversationDelegated: boolean;
     /**
-     * Whose shared layout the open chat draws: the task's while it is the
+     * Whose layout the open chat draws: the task's while it is the
      * task's own chat, the subtask's while it is a subtask's, and absent for
      * every other chat, which keeps the strip and the panel. Stated here so
      * every rule that names the agent whose chat always stays, and whose
@@ -1982,7 +1983,7 @@ export interface HappyAgentWorkspaceStore {
     /** Closes the panel's file viewer and stops its pending read. */
     filePanelClose(): void;
     /**
-     * Reads one file of a task's shared layout for the shared tab drawing it,
+     * Reads one file of a task's layout for the shared tab drawing it,
      * as `kind` (the tab's view), until the lease is let go. The file is the
      * snapshot's file tab `tabId`, placed `"task"`: read, re-read on change,
      * and edited like any file tab, and drawn in neither strip. Tabs leasing
@@ -2349,14 +2350,14 @@ export interface HappyAgentWorkspaceStore {
      * whether the host took it.
      */
     taskRename(taskId: HappyAgentTaskId, name: string): Promise<boolean>;
-    /** Sets a task's shared layout; see `HappyAgentSessionListStore.taskLayoutUpdate`. */
+    /** Sets the reader's layout of a task's window; see `HappyAgentSessionListStore.taskLayoutUpdate`. */
     taskLayoutUpdate(taskId: HappyAgentTaskId, layout: HappyAgentTaskLayout | null): void;
-    /** Sets a subtask's own shared layout; see `HappyAgentSessionListStore.subtaskLayoutUpdate`. */
+    /** Sets the reader's layout of a subtask's window; see `HappyAgentSessionListStore.subtaskLayoutUpdate`. */
     subtaskLayoutUpdate(sessionId: HappyAgentSessionId, layout: HappyAgentTaskLayout | null): void;
     /**
-     * Opens a file as a shared tab of the layout whose owner's own chat is
-     * `chatId`, a task's or a subtask's, in its side pane, for everyone on it,
-     * and in front of this viewer's own side views. `groupId` is the folder of
+     * Opens a file as a tab of the reader's layout of the window whose own
+     * chat is `chatId`, a task's or a subtask's, in its side pane, and in front
+     * of this window's own side views. `groupId` is the folder of
      * the owner's agent or of one of its subtasks, and the tab's view is
      * `kind` as `fileOpen` would show it, its changes where it was modified.
      * Reported by whether it could: false where `chatId` owns no layout,
@@ -3404,6 +3405,7 @@ export function happyAgentWorkspaceStoreCreate(
             ...(chat.title ? { title: chat.title } : {}),
             ...(chat.cwd ? { subtitle: chat.cwd } : {}),
             entries: chat.entries,
+            fileEdits: chat.fileEdits,
             errorAssistance: errorAssistanceProject(chat),
             composer: draft,
             running: chat.runStatus === "running",
@@ -3627,28 +3629,13 @@ export function happyAgentWorkspaceStoreCreate(
         const terminalRefusal = client.happyCloud
             ? HAPPY_CLOUD_NO_TERMINALS
             : groupAccess.writeRefusal;
-        if (terminalRefusal !== panel.get().terminalRefusal)
-            panel.scopeApply(addressedGroupId, openId, terminalRefusal);
-        // The panel open over a shared side pane is this viewer's own view in
-        // front of it, until that pane changes; the panel is told of the pane
-        // as this projection finds it. The panel is the addressed group's, so
-        // a subtask's chat in a folder of its own keeps its views apart from
-        // its parent's.
         const layoutOwner = layoutOwnerPreserve(
             snapshotStore.getState().layoutOwner,
             openId === undefined || addressedGroupId === undefined
                 ? undefined
                 : layoutOwnerFind(openId, addressedGroupId),
         );
-        if (layoutOwner !== undefined) {
-            const owned = happyAgentLayoutOwnerEntry(layoutOwner);
-            panel.sharedSideApply(
-                happyAgentTaskLayoutSideKey(
-                    owned.layout ?? null,
-                    owned.conversation.id as HappyAgentSessionId,
-                ),
-            );
-        }
+        panelScopeApply(openId, terminalRefusal, layoutOwner);
         // The panel's file is not a second thing to keep in step: it is the one
         // member of the strip placed there, found rather than mirrored.
         const panelFile = fileTabs.find((tab) => tab.placement === "panel");
@@ -5972,7 +5959,7 @@ export function happyAgentWorkspaceStoreCreate(
 
     /**
      * The layout the chat `chatId` draws as its own, a task's or a subtask's,
-     * where the server keeps one for it; `groupId`, when given, is the folder
+     * where it keeps one (on Happy Cloud); `groupId`, when given, is the folder
      * the chat is open in.
      */
     const layoutOwnerFind = (
@@ -5988,6 +5975,24 @@ export function happyAgentWorkspaceStoreCreate(
         if (task !== undefined) return { kind: "task", task };
         const subtask = happyAgentBotSubtasks([...bots, ...tasks, ...taskDirectory]).find(owns);
         return subtask === undefined ? undefined : { kind: "subtask", subtask };
+    };
+
+    const panelScopeApply = (
+        conversationId: HappyAgentSessionId | undefined,
+        terminalRefusal: string | undefined,
+        owner: HappyAgentLayoutOwner | undefined,
+    ): void => {
+        const layout = owner === undefined ? undefined : happyAgentLayoutOwnerEntry(owner).layout;
+        panel.scopeApply(
+            addressedGroupId,
+            conversationId,
+            terminalRefusal,
+            layout?.kind === "split"
+                ? { active: layout.side.active, collapsed: layout.sideCollapsed, size: layout.size }
+                : owner === undefined
+                  ? undefined
+                  : null,
+        );
     };
 
     /** The owner already published while it says the same, so the snapshot keeps its identity. */
@@ -6454,10 +6459,12 @@ export function happyAgentWorkspaceStoreCreate(
         // The panel shows the addressed conversation's tabs, so it learns the new
         // address in this same call stack — before the chat handle is acquired, so
         // a terminal is never briefly attributed to the conversation just left.
-        panel.scopeApply(
-            addressedGroupId,
+        panelScopeApply(
             conversationId,
             client.happyCloud ? HAPPY_CLOUD_NO_TERMINALS : openGroupWorkRefusal(),
+            conversationId !== undefined && addressedGroupId !== undefined
+                ? layoutOwnerFind(conversationId, addressedGroupId)
+                : undefined,
         );
         // The panel's viewer showed a file out of the conversation being left,
         // named by a path that only means anything in that session's checkout.
@@ -10243,24 +10250,19 @@ export function happyAgentWorkspaceStoreCreate(
                           (subtask) => subtask.workspaceId === groupId,
                       )?.conversation.id as HappyAgentSessionId | undefined);
             if (agentId === undefined) return false;
-            const layout = happyAgentTaskLayoutTabOpen(
-                owned.layout ?? null,
-                own,
-                {
-                    kind: "file",
-                    agentId,
-                    path,
-                    // Changes asked for are shown, as the conversation's
-                    // edits where Git keeps none; otherwise the file shows
-                    // its changes where it has some.
-                    view: kind === "diff" ? kind : fileKindResolve(groupId, path, kind),
-                },
-                "side",
-            );
+            const layout = happyAgentTaskLayoutTabOpen(owned.layout ?? null, own, {
+                kind: "file",
+                agentId,
+                path,
+                // Changes asked for are shown, as the conversation's
+                // edits where Git keeps none; otherwise the file shows
+                // its changes where it has some.
+                view: kind === "diff" ? kind : fileKindResolve(groupId, path, kind),
+            });
             if (owner.kind === "task") list.taskLayoutUpdate(owner.task.id, layout);
             else list.subtaskLayoutUpdate(own, layout);
             if (selection !== undefined) taskFileRevealSet(groupId, path, selection);
-            // The shared side pane is what this viewer asked to see there.
+            // The layout's side pane is what the reader asked to see there.
             if (panel.get().open) panel.panelToggle();
             return true;
         },
@@ -10943,6 +10945,7 @@ function conversationAcquiring(
         ...(summary?.title ? { title: summary.title } : {}),
         ...(summary?.subtitle ? { subtitle: summary.subtitle } : {}),
         entries: NO_ENTRIES,
+        fileEdits: [],
         errorAssistance: NO_ERROR_ASSISTANCE,
         composer,
         running: false,

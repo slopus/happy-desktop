@@ -600,6 +600,14 @@
     padding-top: 8px;
 }
 
+/* In an agent's conversation a run of bubbles opens 16px under a row that is
+   not a bubble, the agent's reply or a status line, as a fresh author's row
+   does there (`PEOPLE_PADDING_BESIDE_AGENT`). The row after the run keeps its
+   own gap above it. */
+.happy-message[data-peer][data-peer-leads]:not([data-agent]) {
+    padding-top: 16px;
+}
+
 /* Someone else's bubble stands as far from the leading edge as the reader's
    own does from the trailing one: 20px, or 48px each where a group keeps the
    face lane. */
@@ -614,8 +622,7 @@
 /* The reader's own bubbles are the filled, coloured ones, and everyone
    else's stay neutral. Every ink inside an own bubble is derived from these
    two, so re-pointing them here colours its links, code and mentions too. The
-   reader's bubble in an agent's conversation takes the same fill and keeps its
-   own shape. */
+   reader's bubble in an agent's conversation is the same bubble. */
 .happy-message[data-own]:not([data-agent]) {
     --user-message-background: var(--happy-messaging-own-background);
     --user-message-text: var(--happy-messaging-own-text);

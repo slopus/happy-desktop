@@ -3,6 +3,7 @@ import type {
     HappyAgentPolicy,
     HappyAgentPolicyClause,
     HappyAgentPolicyKind,
+    HappyAgentPolicyMemoryNames,
     HappyAgentPolicyObject,
     HappyAgentPolicySchema,
 } from "happy-desktop-state";
@@ -22,6 +23,7 @@ import { HappyAgentPolicyTags } from "./HappyAgentPolicyNotices";
 import {
     happyAgentPolicyClauseEmpty,
     happyAgentPolicyDraftRefusal,
+    happyAgentPolicyKindWhole,
     happyAgentPolicyPatterns,
     happyAgentPolicyRuleEmpty,
     happyAgentPolicyRulesJson,
@@ -47,7 +49,25 @@ const CONDITION_TEXT: Readonly<Record<string, { readonly label: string; readonly
             hint: "read, safe or destructive, comma separated; covers tools added later too",
         },
         paths: { label: "Paths", hint: "Patterns such as Legal/*, comma separated" },
+        classes: {
+            label: "Classes",
+            hint: "Class names such as Person or Deal*, comma separated: their records, fields and links, and the class itself",
+        },
+        entities: {
+            label: "Entities",
+            hint: "Entity IDs, comma separated: a record, or a class's or predicate's own entity",
+        },
+        predicates: {
+            label: "Predicates",
+            hint: "Predicate names such as crm/salary or crm/*, comma separated: that field or link on every record, and its definition",
+        },
     };
+
+/** The conditions whose names the reader may pick from memory, and what the picker says. */
+const MEMORY_PICKERS: Readonly<Record<string, { readonly add: string; readonly none: string }>> = {
+    classes: { add: "Add a class…", none: "No classes to pick" },
+    predicates: { add: "Add a predicate…", none: "No predicates to pick" },
+};
 
 /** One value that is either chosen or not: an action, a team. */
 function Chip(props: {
@@ -78,6 +98,8 @@ function toggled(values: readonly string[], value: string): readonly string[] {
 function ClauseFields(props: {
     readonly clause: HappyAgentPolicyClause;
     readonly schema?: HappyAgentPolicySchema;
+    /** The names memory shows the reader, for a memory policy's pickers. */
+    readonly memoryNames?: HappyAgentPolicyMemoryNames;
     readonly disabled: boolean;
     /** Says the fields are an exception's, in their hints. */
     readonly exception: boolean;
@@ -99,6 +121,12 @@ function ClauseFields(props: {
                 return clause.toolClasses;
             case "paths":
                 return clause.paths;
+            case "classes":
+                return clause.classes;
+            case "entities":
+                return clause.entities;
+            case "predicates":
+                return clause.predicates;
             default:
                 return [];
         }
@@ -123,6 +151,42 @@ function ClauseFields(props: {
             case "paths":
                 change({ paths: patterns });
                 return;
+            case "classes":
+                change({ classes: patterns });
+                return;
+            case "entities":
+                change({ entities: patterns });
+                return;
+            case "predicates":
+                change({ predicates: patterns });
+                return;
+        }
+    };
+    const memoryNames = props.memoryNames;
+    /** The names memory offers for one condition, those already named left out. */
+    const pickable = (condition: string): readonly string[] => {
+        if (memoryNames?.phase !== "ready") return [];
+        const named = conditionValue(condition);
+        const names = condition === "classes" ? memoryNames.classes : memoryNames.predicates;
+        return names.filter((name) => !named.includes(name));
+    };
+    /**
+     * What a picker says while it has nothing to offer. It is there from the
+     * first frame, so names arriving later move nothing.
+     */
+    const pickerPlaceholder = (
+        picker: { readonly add: string; readonly none: string },
+        names: readonly string[],
+    ): string => {
+        switch (memoryNames?.phase) {
+            case "ready":
+                return names.length === 0 ? picker.none : picker.add;
+            case "refused":
+                return "A policy keeps memory from you";
+            case "unavailable":
+                return "Memory can't be read here";
+            default:
+                return "Reading memory…";
         }
     };
     return (
@@ -177,19 +241,52 @@ function ClauseFields(props: {
                 onValueChange={(value) => change({ users: happyAgentPolicyPatterns(value) })}
                 value={clause.users.join(", ")}
             />
-            {(schema?.conditions ?? []).map((condition) => (
-                <TextField
-                    disabled={props.disabled}
-                    fullWidth
-                    hint={CONDITION_TEXT[condition]?.hint ?? "Patterns, comma separated"}
-                    key={condition}
-                    label={CONDITION_TEXT[condition]?.label ?? condition}
-                    onValueChange={(value) =>
-                        conditionChange(condition, happyAgentPolicyPatterns(value))
-                    }
-                    value={conditionValue(condition).join(", ")}
-                />
-            ))}
+            {(schema?.conditions ?? []).map((condition) => {
+                const picker = memoryNames ? MEMORY_PICKERS[condition] : undefined;
+                const names = pickable(condition);
+                const field = (
+                    <TextField
+                        disabled={props.disabled}
+                        fullWidth
+                        hint={CONDITION_TEXT[condition]?.hint ?? "Patterns, comma separated"}
+                        key={condition}
+                        label={CONDITION_TEXT[condition]?.label ?? condition}
+                        onValueChange={(value) =>
+                            conditionChange(condition, happyAgentPolicyPatterns(value))
+                        }
+                        value={conditionValue(condition).join(", ")}
+                    />
+                );
+                if (picker === undefined) return field;
+                return (
+                    <Box className="happy-agent-policies__field" key={condition}>
+                        {field}
+                        <Select
+                            aria-label={picker.add}
+                            data-testid={`happy-agent-policy-pick-${condition}`}
+                            disabled={props.disabled || names.length === 0}
+                            onValueChange={(value) => {
+                                if (value !== "")
+                                    conditionChange(condition, [
+                                        ...conditionValue(condition),
+                                        value,
+                                    ]);
+                            }}
+                            // Always there, so a refusal arriving later takes
+                            // the hint's place rather than adding a row.
+                            hint={
+                                memoryNames?.phase === "refused"
+                                    ? memoryNames.message
+                                    : "From the names memory shows you"
+                            }
+                            options={names.map((name) => ({ value: name, label: name }))}
+                            placeholder={pickerPlaceholder(picker, names)}
+                            size="small"
+                            value=""
+                        />
+                    </Box>
+                );
+            })}
         </>
     );
 }
@@ -200,6 +297,7 @@ function RuleEditor(props: {
     readonly index: number;
     readonly deny: boolean;
     readonly schema?: HappyAgentPolicySchema;
+    readonly memoryNames?: HappyAgentPolicyMemoryNames;
     readonly disabled: boolean;
     onChange: (rule: HappyAgentPolicyDraftRule) => void;
     onRemove?: () => void;
@@ -259,6 +357,7 @@ function RuleEditor(props: {
                 exception={false}
                 onChange={change}
                 {...(schema ? { schema } : {})}
+                {...(props.memoryNames ? { memoryNames: props.memoryNames } : {})}
             />
             {rule.not.map((clause, at) => (
                 <Box
@@ -291,6 +390,7 @@ function RuleEditor(props: {
                         exception
                         onChange={(part) => clauseChange(clause.key, part)}
                         {...(schema ? { schema } : {})}
+                        {...(props.memoryNames ? { memoryNames: props.memoryNames } : {})}
                     />
                 </Box>
             ))}
@@ -329,6 +429,18 @@ function TargetsField(props: {
 }) {
     const { draft } = props;
     const many = HAPPY_AGENT_POLICY_KIND_TEXT[draft.kind].many.toLowerCase();
+    // Memory is one object: a policy covers all of it, and its rules say
+    // which classes, records and fields inside it they are about.
+    if (happyAgentPolicyKindWhole(draft.kind))
+        return (
+            <Box className="happy-agent-policies__field">
+                <span className="happy-agent-policies__label">Covers</span>
+                <span className="happy-agent-policies__meta">
+                    All of memory. Its rules name the classes, entities and predicates they are
+                    about.
+                </span>
+            </Box>
+        );
     // An object the policy already covers that this reader cannot list stays ticked.
     const listed = props.objects.map((object) => object.id);
     const extra = draft.targetIds.filter((id) => !listed.includes(id));
@@ -379,6 +491,8 @@ export interface HappyAgentPolicyEditorDialogProps {
     readonly objects: ReadonlyMap<HappyAgentPolicyKind, readonly HappyAgentPolicyObject[]>;
     /** The names of targeted objects, by ID, for a target this reader cannot list. */
     readonly names: ReadonlyMap<string, string>;
+    /** The class and predicate names memory shows the reader, for a memory policy's pickers. */
+    readonly memoryNames?: HappyAgentPolicyMemoryNames;
     /** Whether the reader may save; a reader who may not sees the policy only. */
     readonly canChange: boolean;
     readonly saving: boolean;
@@ -644,6 +758,9 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                                 : {})}
                                             rule={rule}
                                             {...(schema ? { schema } : {})}
+                                            {...(draft.kind === "memory" && props.memoryNames
+                                                ? { memoryNames: props.memoryNames }
+                                                : {})}
                                         />
                                     ))}
                                     <Box className="happy-agent-policies__actions">

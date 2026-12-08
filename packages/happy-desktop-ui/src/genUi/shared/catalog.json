@@ -695,6 +695,17 @@
                 },
                 {
                     "object": {
+                        "type": {
+                            "type": {
+                                "const": "billing"
+                            },
+                            "description": "Opens the server's Billing settings. It has no other fields; one with any is invalid. A host without a Billing page draws it disabled.",
+                            "required": true
+                        }
+                    }
+                },
+                {
+                    "object": {
                         "type": { "type": { "const": "handbook_apply" }, "required": true },
                         "handbook": {
                             "type": {

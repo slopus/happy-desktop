@@ -14,16 +14,14 @@ const HTML_META = /<meta\b[^>]*>/giu;
 const HTML_ATTRIBUTE = /([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gu;
 
 /**
- * The mode a page declares in its `<head>`:
- *
- *     <meta name="happy-page-mode" content="app">
- *
- * Any other value, or no tag, is a page. The markup is the agent's own, so
- * this reads the declaration once, here, and the mode travels as a field from
- * then on. It matches what a page's host stylesheet selects with `:has()`, so
- * the layout the host draws and the mode the app knows agree.
+ * The `content` of every `<meta name="…">` tag naming `metaName` (case
+ * insensitive) that the page declares, comments left out, lowercased. The
+ * markup is the agent's own, so a declaration is read once, here, and travels
+ * as a field from then on.
  */
-export function happyAgentArtifactPageModeRead(html: string): HappyAgentArtifactPageMode {
+export function happyAgentArtifactHtmlMetaRead(html: string, metaName: string): readonly string[] {
+    const wanted = metaName.toLowerCase();
+    const contents: string[] = [];
     for (const [tag] of html.replace(HTML_COMMENT, "").matchAll(HTML_META)) {
         let name: string | undefined;
         let content: string | undefined;
@@ -33,8 +31,21 @@ export function happyAgentArtifactPageModeRead(html: string): HappyAgentArtifact
             if (attribute === "name") name ??= value;
             else if (attribute === "content") content ??= value;
         }
-        if (name?.toLowerCase() === "happy-page-mode" && content?.toLowerCase() === "app")
-            return "app";
+        if (name?.toLowerCase() === wanted && content !== undefined)
+            contents.push(content.toLowerCase());
     }
-    return "page";
+    return contents;
+}
+
+/**
+ * The mode a page declares in its `<head>`:
+ *
+ *     <meta name="happy-page-mode" content="app">
+ *
+ * Any other value, or no such tag, is a page. It matches what a page's host
+ * stylesheet selects with `:has()`, so the layout the host draws and the mode
+ * the app knows agree.
+ */
+export function happyAgentArtifactPageModeRead(html: string): HappyAgentArtifactPageMode {
+    return happyAgentArtifactHtmlMetaRead(html, "happy-page-mode").includes("app") ? "app" : "page";
 }

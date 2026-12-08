@@ -75,6 +75,8 @@ export type HappyAgentRoute =
     | { readonly kind: "settingsHandbookItem"; readonly itemId: string }
     /** One Happy Cloud computer's system monitor, open inside Settings › Compute. */
     | { readonly kind: "settingsComputerMonitor"; readonly computerId: string }
+    /** One Happy Cloud secret, open inside Settings › Secrets. */
+    | { readonly kind: "settingsClusterSecret"; readonly secretId: string }
     /**
      * One shared Surface on one machine, such as a todo list — with its shared
      * chat open beside it when `chat` names the conversation the chat is.
@@ -161,6 +163,8 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
             return `/settings/compute/${part(route.computerId)}/monitor`;
         case "messagingChannel":
             return `/messaging/${part(route.happyAgentId)}/${part(route.channelId)}`;
+        case "settingsClusterSecret":
+            return `/settings/secrets/${part(route.secretId)}`;
         case "surface": {
             const chat = route.chat
                 ? `/chat/${part(route.chat.groupId)}/${part(route.chat.chatId)}`
@@ -290,6 +294,8 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
                 return { kind: "settingsPlugin", pluginId: second };
             if (first === "handbook" && second !== undefined && segments.length === 3)
                 return { kind: "settingsHandbookItem", itemId: second };
+            if (first === "secrets" && second !== undefined && segments.length === 3)
+                return { kind: "settingsClusterSecret", secretId: second };
             if (
                 first === "compute" &&
                 second !== undefined &&
@@ -464,6 +470,10 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
             return happyAgentId && channelId
                 ? { kind: "messagingChannel", happyAgentId, channelId }
                 : undefined;
+        }
+        case "settingsClusterSecret": {
+            const secretId = fieldOf(record, "secretId");
+            return secretId ? { kind: "settingsClusterSecret", secretId } : undefined;
         }
         case "surface": {
             const happyAgentId = fieldOf(record, "happyAgentId");

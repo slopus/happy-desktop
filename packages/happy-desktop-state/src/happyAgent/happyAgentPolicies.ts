@@ -3,14 +3,25 @@
  * listings carry beside the objects a policy covers.
  *
  * A policy grants or refuses what people and agents may do with the team's
- * computers, repositories, vaults, plugin installations and secrets. The
- * cluster owns the whole contract: the kinds, the actions and conditions of
- * each kind, and the status of one object, so nothing here is inferred from
- * the shape of an answer.
+ * computers, repositories, vaults, plugin installations, secrets, tunnels and
+ * memory. The cluster owns the whole contract: the kinds, the actions and
+ * conditions of each kind, and the status of one object, so nothing here is
+ * inferred from the shape of an answer.
  */
 
-/** The object kinds a policy covers. */
-export type HappyAgentPolicyKind = "compute" | "repository" | "vault" | "plugin" | "secret";
+/**
+ * The object kinds a policy covers. `memory` is the server's memory: one
+ * object, whose ID is always `memory`, so its policies cover all of it and
+ * their rules name what inside it they are about.
+ */
+export type HappyAgentPolicyKind =
+    | "compute"
+    | "repository"
+    | "vault"
+    | "plugin"
+    | "secret"
+    | "tunnel"
+    | "memory";
 
 export const HAPPY_AGENT_POLICY_KINDS: readonly HappyAgentPolicyKind[] = [
     "compute",
@@ -18,7 +29,12 @@ export const HAPPY_AGENT_POLICY_KINDS: readonly HappyAgentPolicyKind[] = [
     "vault",
     "plugin",
     "secret",
+    "tunnel",
+    "memory",
 ];
+
+/** The one object of the `memory` kind. */
+export const HAPPY_AGENT_POLICY_MEMORY_ID = "memory";
 
 /**
  * `allow` grants what it covers: nothing is allowed unless an allow policy
@@ -62,6 +78,12 @@ export interface HappyAgentPolicyClause {
     /** Tool classes a plugin declares: `read`, `safe`, `destructive`. */
     readonly toolClasses: readonly string[];
     readonly paths: readonly string[];
+    /** Memory's class names, such as `Person`: a record's classes, or the class a definition is. */
+    readonly classes: readonly string[];
+    /** Memory's entity IDs: a record, or a class's or predicate's own entity. */
+    readonly entities: readonly string[];
+    /** Memory's predicate names, such as `crm/salary`: a field, link or link field, or a definition. */
+    readonly predicates: readonly string[];
 }
 
 /**
@@ -185,6 +207,9 @@ function clauseRead(clause: Record<string, unknown>): HappyAgentPolicyClause {
         tools: textsOf(clause.tools),
         toolClasses: textsOf(clause.toolClasses),
         paths: textsOf(clause.paths),
+        classes: textsOf(clause.classes),
+        entities: textsOf(clause.entities),
+        predicates: textsOf(clause.predicates),
     };
 }
 
@@ -214,6 +239,9 @@ function clauseJson(clause: HappyAgentPolicyClause): Record<string, unknown> {
         ...(clause.tools.length > 0 ? { tools: clause.tools } : {}),
         ...(clause.toolClasses.length > 0 ? { toolClasses: clause.toolClasses } : {}),
         ...(clause.paths.length > 0 ? { paths: clause.paths } : {}),
+        ...(clause.classes.length > 0 ? { classes: clause.classes } : {}),
+        ...(clause.entities.length > 0 ? { entities: clause.entities } : {}),
+        ...(clause.predicates.length > 0 ? { predicates: clause.predicates } : {}),
     };
 }
 

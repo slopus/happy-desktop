@@ -28,10 +28,27 @@
     background: transparent;
 }
 
-/* Its marks stand on the listing's own column; the rows' hover fill reaches past it. */
+/* Its rows span the listing, whose headings stand on the rows' own padding. */
 .happy-work-floaty[data-placement="panel"] .happy-work-floaty__content {
-    margin: 0 calc(-1 * var(--happy-panel-row-padding));
     padding: 0;
+}
+
+.happy-work-floaty[data-placement="panel"] .happy-work-floaty__heading {
+    padding: 0 0 4px;
+}
+
+/* In a listing what a row counts follows its name rather than the far edge,
+   and a place's changes read in their own tones from the start. */
+.happy-work-floaty[data-placement="panel"] .happy-work-floaty__label {
+    flex: 0 1 auto;
+}
+
+.happy-work-floaty[data-placement="panel"] .happy-change-stats [data-tone="added"] {
+    color: var(--git-added-text);
+}
+
+.happy-work-floaty[data-placement="panel"] .happy-change-stats [data-tone="deleted"] {
+    color: var(--git-removed-text);
 }
 
 /* The scrollport takes the card's whole width, however short its rows are. */
@@ -146,4 +163,15 @@
     font-weight: 500;
     line-height: 16px;
     color: var(--text-secondary);
+}
+
+/* A row's own picture, on the lane the marks stand in. */
+.happy-work-floaty__picture {
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+/* A heading the host sets over a group, on the rows' own inset. */
+.happy-work-floaty__heading {
+    padding: 0 var(--happy-panel-row-padding, 0px) 4px;
 }

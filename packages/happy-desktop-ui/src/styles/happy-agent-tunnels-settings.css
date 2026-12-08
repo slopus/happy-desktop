@@ -1,0 +1,273 @@
+/* ---- Settings › Tunnels -------------------------------------------------- */
+
+.happy-agent-tunnels__empty {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 360px;
+}
+
+/* One tunnel: a card on the grouped ground, its content 16px from every edge. */
+.happy-agent-tunnels__tunnel {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-md);
+    background: var(--surface);
+}
+
+.happy-agent-tunnels__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-agent-tunnels__text {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-agent-tunnels__name {
+    overflow: hidden;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-tunnels__meta,
+.happy-agent-tunnels__status {
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-tunnels__row-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+}
+
+.happy-agent-tunnels__status {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    width: 64px;
+}
+
+.happy-agent-tunnels__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--status-default);
+}
+
+.happy-agent-tunnels__status[data-status="online"] {
+    color: var(--status-connected);
+}
+
+.happy-agent-tunnels__status[data-status="online"] .happy-agent-tunnels__dot {
+    background-color: var(--status-connected);
+}
+
+/* The machine's own allow rules, each a quiet monospaced chip. */
+.happy-agent-tunnels__allow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.happy-agent-tunnels__label {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.happy-agent-tunnels__rule {
+    padding: 0 6px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-pill);
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    line-height: 16px;
+}
+
+/* The routes, as rows split by hairlines between the card's own edges. */
+.happy-agent-tunnels__routes {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-agent-tunnels__route {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--divider);
+}
+
+/* Host, arrow and upstream on one line where they fit; the upstream wraps under
+   the host where they don't, rather than both being cut short. */
+.happy-agent-tunnels__route-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 6px;
+    min-width: 0;
+}
+
+.happy-agent-tunnels__host,
+.happy-agent-tunnels__upstream {
+    max-width: 100%;
+    overflow: hidden;
+    font-family: var(--happy-font-mono);
+    font-size: 12px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-tunnels__host {
+    flex: 0 1 auto;
+    color: var(--text);
+}
+
+.happy-agent-tunnels__upstream {
+    flex: 0 1 auto;
+    color: var(--text-secondary);
+}
+
+.happy-agent-tunnels__arrow {
+    flex: none;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.happy-agent-tunnels__none {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--divider);
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-agent-tunnels__actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.happy-agent-tunnels__form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.happy-agent-tunnels__note,
+.happy-agent-tunnels__hint {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-tunnels__note {
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-agent-tunnels__group {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.happy-agent-tunnels__group > legend {
+    padding: 0;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+/* The header's name beside its prefix, sharing the row. */
+.happy-agent-tunnels__header-fields {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+}
+
+.happy-agent-tunnels__header-fields > .happy-text-field {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+}
+
+.happy-agent-tunnels__command {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.happy-agent-tunnels__command-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+/* The command is the whole point of the step, so its copy is always shown. */
+.happy-agent-tunnels__copy.happy-copy-button {
+    opacity: 1;
+}
+
+.happy-agent-tunnels__command-text {
+    box-sizing: border-box;
+    display: block;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background-color: var(--surface-selected);
+    color: var(--text);
+    font-family: var(--happy-font-mono);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+}

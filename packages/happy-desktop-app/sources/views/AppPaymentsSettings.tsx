@@ -9,6 +9,7 @@ import {
     type HappyAgentPaymentsEntry,
     type HappyAgentPaymentsSnapshot,
     type HappyAgentPaymentsStore,
+    type HappyAgentPaymentsTarget,
 } from "happy-desktop-state";
 import { HappyAgentPaymentsSettings, type HappyAgentPaymentsLedgerRow } from "happy-desktop-ui";
 
@@ -101,18 +102,18 @@ function ledgerRow(
     };
 }
 
-/** Settings › Payments on Happy Cloud, composed from its store. */
+/** Settings › Billing on Happy Cloud, composed from its store. */
 export function AppPaymentsSettings(props: {
     readonly snapshot: HappyAgentPaymentsSnapshot;
     readonly store: HappyAgentPaymentsStore;
     /** Where Stripe's pages open: the system browser on a desktop, this tab on the web. */
-    readonly pageOpen: (url: string) => void;
+    readonly target: HappyAgentPaymentsTarget;
 }) {
     const { snapshot, store } = props;
     const account = snapshot.account;
     const currency = account?.currency ?? "usd";
     const unit = 10 ** happyAgentMoneyExponent(currency);
-    const target = { open: props.pageOpen };
+    const target = props.target;
     const amount = happyAgentTopUpAmount(snapshot);
     const bounds = `From ${moneyText({ minor: HAPPY_AGENT_TOP_UP_MIN, currency }, true)} to ${moneyText({ minor: HAPPY_AGENT_TOP_UP_MAX, currency }, true)}`;
     const topUpInvalid =

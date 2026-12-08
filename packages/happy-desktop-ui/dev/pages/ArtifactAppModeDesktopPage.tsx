@@ -119,6 +119,7 @@ function viewerOf(
         markdownView: "document",
         deletion: { phase: "idle" },
         rename: { phase: "closed" },
+        memoryAccess: { phase: "none" },
     };
 }
 
@@ -126,6 +127,7 @@ const arcadeViewer = viewerOf(ARCADE_ID, "Paddle", ARCADE_HTML.length, {
     type: "html",
     entryPath: "index.html",
     pageMode: "app",
+    memoryRequest: "none",
     page: { kind: "site", url: "happy-artifact://arcade-v1/index.html" },
 });
 
@@ -135,6 +137,7 @@ const reportViewer = viewerOf("notes", "Release notes", REPORT_HTML.length, {
     type: "html",
     entryPath: "index.html",
     pageMode: "page",
+    memoryRequest: "none",
     page: {
         kind: "static",
         reason: { type: "no-guest" },
