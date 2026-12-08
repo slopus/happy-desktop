@@ -750,6 +750,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                       ? { name: personNameTone(author.userId ?? author.id) }
                       : {}),
                   ...(people.lane ? { lane: true, face: people.closes && !own } : {}),
+                  ...(people.leads ? { leads: true } : {}),
                   ...(barWidth === undefined ? {} : { barWidth }),
                   ...(bodyWidth === undefined ? {} : { bodyWidth }),
                   ...(conversationMessageRecordingOnly(entry) ? { attachmentTime: true } : {}),

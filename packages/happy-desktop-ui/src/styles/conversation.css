@@ -64,13 +64,6 @@
     padding-bottom: 4px;
 }
 
-/* The reader's own run keeps one rhythm from its first bubble on: the row that
-   opens it gives up a fresh group's trailing 16px for the 4px every grouped
-   row carries, so the first two bubbles sit as close as every later pair. */
-.happy-conversation .happy-message[data-own].happy-conversation__own-continued {
-    padding-bottom: 4px;
-}
-
 /* The run's one copy sits under its last bubble, and hovering or focusing any
    bubble of the run shows it. Virtual rows stay in transcript order, so the
    row closing the hovered run is the first one after it that does not

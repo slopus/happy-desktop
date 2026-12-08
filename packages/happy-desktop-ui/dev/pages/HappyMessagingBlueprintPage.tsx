@@ -715,6 +715,111 @@ function AgentChat(props: { entries: readonly ConversationEntry[] }) {
     );
 }
 
+/* The same messages in a direct message, a group and an agent's conversation:
+   short, long and several lines from the reader, a picture, and a teammate's
+   run. The agent's conversation has the agent's reply among them as well. */
+const sameBubbles: readonly FixtureMessage[] = [
+    { authorUserId: "u-jamie", text: "Morning. Did the build finish?" },
+    { authorUserId: "u-jamie", text: "I can wait for it." },
+    { authorUserId: "u-ada", text: "Yes." },
+    {
+        authorUserId: "u-ada",
+        text: "It finished a few minutes ago and everything passed, so I am writing up the release notes now and will send them over before lunch for you to read.",
+    },
+    { authorUserId: "u-ada", text: "Three things left:\nthe notes\nthe screenshots\nthe sign-off" },
+    { authorUserId: "u-ada", text: "", attachments: [fixturePhoto] },
+    { authorUserId: "u-jamie", text: "Looks great, thank you!" },
+];
+const sameBubbleEntries: readonly ConversationEntry[] = [
+    ...sameBubbles.map(
+        (message, index): ConversationEntry => ({
+            kind: "message",
+            source: "server",
+            delivery: "sent",
+            message: {
+                id: `same-${String(index)}`,
+                chatId: "release-agent",
+                changePts: "1",
+                sequence: String(index + 1),
+                createdAt: new Date(time + index * 60_000).toISOString(),
+                sender: {
+                    id: message.authorUserId,
+                    userId: message.authorUserId,
+                    username: message.authorUserId,
+                    displayName: directory.get(message.authorUserId)?.name ?? "Someone",
+                    kind: "human",
+                },
+                text: message.text,
+                reactions: [],
+                attachments: (message.attachments ?? []).flatMap((file) =>
+                    file.kind === "photo"
+                        ? [
+                              {
+                                  kind: "linked" as const,
+                                  id: `same-picture-${String(index)}`,
+                                  name: file.name,
+                                  source: file.digest,
+                                  mediaType: file.mime,
+                                  bytes: file.size,
+                                  attachmentKind: "image" as const,
+                                  width: file.photo.width,
+                                  height: file.photo.height,
+                                  thumbhash: file.photo.thumbhash,
+                                  openUrl: fixturePictures.get(file.digest) ?? "",
+                              },
+                          ]
+                        : [],
+                ),
+            },
+        }),
+    ),
+    {
+        ...agentEntries[1]!,
+        ...(agentEntries[1]!.kind === "message"
+            ? {
+                  message: {
+                      ...agentEntries[1]!.message,
+                      id: "same-agent",
+                      sequence: String(sameBubbles.length + 1),
+                      createdAt: new Date(time + sameBubbles.length * 60_000).toISOString(),
+                  },
+              }
+            : {}),
+    } as ConversationEntry,
+    {
+        kind: "message",
+        source: "server",
+        delivery: "sent",
+        message: {
+            id: "same-last",
+            chatId: "release-agent",
+            changePts: "1",
+            sequence: String(sameBubbles.length + 2),
+            createdAt: new Date(time + sameBubbles.length * 60_000).toISOString(),
+            sender: {
+                id: "u-ada",
+                userId: "u-ada",
+                username: "u-ada",
+                displayName: "Ada Park",
+                kind: "human",
+            },
+            text: "Send it.",
+            reactions: [],
+            attachments: [],
+        },
+    },
+];
+
+/* A channel's text is Markdown, where a line ends on two spaces; an agent's
+   conversation shows what was typed as it was typed. */
+const sameBubbleMessages = messagesOf([
+    ...sameBubbles.map((message) => ({
+        ...message,
+        text: message.text.replaceAll("\n", "  \n"),
+    })),
+    { authorUserId: "u-ada", text: "Send it." },
+]);
+
 /** Two panes of one window, a hairline between them. */
 function SideBySide(props: { left: ReactNode; right: ReactNode }) {
     return (
@@ -888,6 +993,51 @@ export function HappyMessagingBlueprintPage() {
                 <SideBySide
                     left={<Channel channel={read} />}
                     right={<AgentChat entries={agentEntries} />}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The same messages in a direct message and in an agent's conversation. The reader's bubbles are one bubble: shape, padding, fill, time, width and trailing edge. Only the wallpaper and the agent's own reply differ."
+                label="Same bubbles: direct message and agent chat"
+                number="02b"
+                screen="same-bubbles-direct"
+                window={{ width: 1320, height: 900 }}
+            >
+                <SideBySide
+                    left={
+                        <Channel
+                            channel={{
+                                ...read,
+                                channel: { ...dmChannel, dmUserIds: ["u-ada", "u-jamie"] },
+                                members: read.members.slice(0, 2),
+                                messages: sameBubbleMessages,
+                            }}
+                        />
+                    }
+                    right={<AgentChat entries={sameBubbleEntries} />}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The same messages in a group and in an agent's conversation. A teammate's run opens on their name in its colour and closes beside their face, in the same lane."
+                label="Same bubbles: group and agent chat"
+                number="02c"
+                screen="same-bubbles-group"
+                window={{ width: 1320, height: 900 }}
+            >
+                <SideBySide
+                    left={
+                        <Channel
+                            channel={{
+                                ...read,
+                                channel: {
+                                    ...dmChannel,
+                                    dmUserIds: ["u-ada", "u-jamie", "u-remy"],
+                                },
+                                members: read.members.slice(0, 3),
+                                messages: sameBubbleMessages,
+                            }}
+                        />
+                    }
+                    right={<AgentChat entries={sameBubbleEntries} />}
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen

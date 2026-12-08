@@ -61,7 +61,6 @@ import {
     conversationEntryResumesAfterActivity,
     conversationMessageClosedByStatus,
     conversationMessageGrouped,
-    conversationOwnMessageContinued,
     conversationOwnRun,
     conversationOwnRunContinues,
     conversationTurnStatusAfterActivity,
@@ -487,7 +486,6 @@ function conversationRowClassName(
     index: number,
     liveStatus: boolean,
     viewerId: string | undefined,
-    people: boolean,
 ): string | undefined {
     const classNames: string[] = [];
     if (
@@ -501,9 +499,6 @@ function conversationRowClassName(
         classNames.push("happy-conversation__continues");
     if (conversationMessageClosedByStatus(entries, index, liveStatus))
         classNames.push("happy-conversation__closing");
-    /* Among people a row's padding already follows its run on both edges. */
-    if (!people && conversationOwnMessageContinued(entries, index, viewerId))
-        classNames.push("happy-conversation__own-continued");
     if (conversationOwnRunContinues(entries, index, viewerId))
         classNames.push("happy-conversation__own-run-continues");
     return classNames.length === 0 ? undefined : classNames.join(" ");
@@ -1061,7 +1056,8 @@ export function ConversationView(props: ConversationViewProps) {
                 ? { toolSection: true }
                 : {}),
             ...(questionLine(entry) ? { questionLine: true } : {}),
-            ...(props.people ? { people: props.people } : {}),
+            people: props.people ?? "agent",
+            ...(index === transcript.length && index > 0 ? { underStatus: true } : {}),
             viewerId: props.viewerId,
             width,
         };
@@ -1305,7 +1301,7 @@ export function ConversationView(props: ConversationViewProps) {
                         /* A row among people keeps its whole gap above it and none
                            below, so the list makes up the difference: the newest
                            bubble stands the same 40px above the composer in a
-                           channel as anywhere else. */
+                           channel as an agent's row does in its conversation. */
                         paddingEnd={props.people ? 40 : 24}
                         {...(props.people
                             ? {
@@ -1360,19 +1356,20 @@ export function ConversationView(props: ConversationViewProps) {
                                             index,
                                             index < transcript.length && statusVisible,
                                             props.viewerId,
-                                            props.people !== undefined,
                                         ),
                                         index >= transcript.length,
                                     )}
                                     {...((people) => (people ? { people } : {}))(
                                         conversationMessagePeople(source, index, {
-                                            ...(props.people ? { people: props.people } : {}),
+                                            people: props.people ?? "agent",
+                                            ...(index === transcript.length && index > 0
+                                                ? { underStatus: true }
+                                                : {}),
                                             viewerId: props.viewerId,
                                         }),
                                     )}
-                                    {...(props.people
-                                        ? { separators: "pill" as const, textLayoutGeneration }
-                                        : {})}
+                                    textLayoutGeneration={textLayoutGeneration}
+                                    {...(props.people ? { separators: "pill" as const } : {})}
                                     entry={entry}
                                     grouped={
                                         entry.kind === "message"

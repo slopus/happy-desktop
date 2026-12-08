@@ -229,7 +229,8 @@ it.each(boundaries)(
             await frames();
             const body = view.container.querySelector<HTMLElement>(".happy-message__body")!;
             const paragraph = body.querySelector<HTMLElement>(".happy-message__plain-text")!;
-            expect(paragraph.textContent).toBe(text);
+            // The words are the paragraph's first run; the bubble's time follows them.
+            expect(paragraph.firstChild!.textContent).toBe(text);
             expect(body.querySelector('button[aria-label="Show full"]') !== null).toBe(folded);
             if (folded)
                 expect(
@@ -239,6 +240,7 @@ it.each(boundaries)(
             const expected = conversationRowHeight([entry], 0, {
                 width: row.getBoundingClientRect().width / zoom,
                 surface: "conversation",
+                people: "agent",
                 viewerId: happyAgentOwnerAuthor.id,
                 messageExpanded: false,
             });
@@ -529,9 +531,9 @@ it.each([false, true].flatMap((cold) => [false, true].map((title) => ({ cold, ti
             await frame();
             const restored = view.container.querySelector<HTMLElement>('[data-body-fold="open"]')!;
             expect(restored).not.toBeNull();
-            expect(restored.querySelector(".happy-message__plain-text")!.textContent).toBe(
-                lines(200),
-            );
+            expect(
+                restored.querySelector(".happy-message__plain-text")!.firstChild!.textContent,
+            ).toBe(lines(200));
             expect(
                 Math.abs(
                     restored

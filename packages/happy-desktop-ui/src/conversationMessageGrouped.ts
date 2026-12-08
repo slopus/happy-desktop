@@ -89,6 +89,14 @@ export function conversationMessageGrouped(
  * runs stand further apart. Absent, rows keep the agent conversation's look.
  */
 export type ConversationPeople = "group" | "direct";
+/**
+ * Whose bubbles a transcript draws as a messenger's: a conversation among
+ * people, or `agent`, an agent's conversation, where the people writing to
+ * it get the same bubbles among the agent's own rows. There a teammate's run
+ * opens on their name and closes beside their face, as in a group, and the
+ * reader's own stands where it does in a direct message.
+ */
+export type ConversationBubbles = ConversationPeople | "agent";
 
 /** Two messages from one person further apart than this are separate runs. */
 const PEOPLE_RUN_GAP_MS = 5 * 60_000;
@@ -126,30 +134,6 @@ export function conversationPeopleRun(
         opens: !peopleRunContinues(entries, index),
         closes: !peopleRunContinues(entries, index + 1),
     };
-}
-
-/**
- * Whether this is the reader's own message opening a run of theirs that the
- * next row continues. An own bubble carries no header, so padding is the only
- * thing between two of them: a fresh group's trailing 16px against the next
- * bubble's 4px would set the first pair of a run — the first two queued
- * steering messages, most visibly — further apart than every pair after it.
- * The opening row takes the grouped rows' 4px on that edge instead.
- */
-export function conversationOwnMessageContinued(
-    entries: readonly ConversationEntry[],
-    index: number,
-    viewerId: string | undefined,
-): boolean {
-    const entry = entries[index];
-    return (
-        entry?.kind === "message" &&
-        viewerId !== undefined &&
-        entry.message.sender?.id === viewerId &&
-        !conversationMessageGrouped(entries, index) &&
-        entries[index + 1]?.kind === "message" &&
-        conversationMessageGrouped(entries, index + 1)
-    );
 }
 
 /**

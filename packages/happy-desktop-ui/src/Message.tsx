@@ -206,6 +206,11 @@ export type MessagePeer = {
      * picture does.
      */
     readonly attachmentTime?: boolean;
+    /**
+     * In an agent's conversation: the run opens under a row that is not a
+     * person's bubble, and stands as far from it as a fresh author's row.
+     */
+    readonly leads?: boolean;
 };
 export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     /** Author is an agent → accent AGENT badge next to the name. */
@@ -407,6 +412,8 @@ function renderMessagePlainText(
     source: string,
     trailing: ReactNode,
     references: MessageReferences | undefined,
+    /** The trailing run wraps on its own, never taking the last word with it. */
+    trailingFree = false,
 ): ReactNode {
     const text = messagePlainTextNormalize(source);
     if (text.length === 0) return null;
@@ -433,7 +440,7 @@ function renderMessagePlainText(
                   )}
             {trailing === null || trailing === undefined ? null : (
                 <>
-                    {"\u00a0"}
+                    {trailingFree ? "\u200b" : "\u00a0"}
                     {trailing}
                 </>
             )}
@@ -684,7 +691,12 @@ export function Message(props: MessageProps) {
                 {ownAutomatedLine}
                 {peerName}
                 {typeof local.body === "string" && plainBody()
-                    ? renderMessagePlainText(local.body, inlineIncomingHoverMeta, local.references)
+                    ? renderMessagePlainText(
+                          local.body,
+                          inlineIncomingHoverMeta,
+                          local.references,
+                          peerMode,
+                      )
                     : typeof local.body === "string"
                       ? ((markdown) =>
                             local.bodyFold ? (
@@ -845,6 +857,7 @@ export function Message(props: MessageProps) {
             data-peer-opens={local.peer?.opens && !local.agent ? "" : undefined}
             data-peer-closes={local.peer?.closes && !local.agent ? "" : undefined}
             data-peer-lane={local.peer?.lane && !local.agent ? "" : undefined}
+            data-peer-leads={local.peer?.leads && !local.agent ? "" : undefined}
             data-has-body={local.body || local.emptyText !== undefined ? "" : undefined}
             data-happy-desktop-ui="message"
             aria-busy={
@@ -878,7 +891,8 @@ export function Message(props: MessageProps) {
                     is a fact about, not inside the hover metadata: it is read
                     before the body, once, and it does not appear and disappear
                     with the pointer. */}
-                {showIncomingIdentity() && local.contextNote ? (
+                {(showIncomingIdentity() || (peerIncoming && local.peer?.opens)) &&
+                local.contextNote ? (
                     <span
                         className="happy-message__context-note"
                         data-happy-desktop-ui="message-context-note"
