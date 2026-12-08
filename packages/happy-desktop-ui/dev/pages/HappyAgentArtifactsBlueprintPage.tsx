@@ -1365,7 +1365,6 @@ export function HappyAgentArtifactsBlueprintPage() {
                             requested: true,
                             grant: {
                                 access: "write",
-                                version: 1,
                                 grantedAt: Date.UTC(2026, 11, 4, 16, 12),
                             },
                             prompt: false,

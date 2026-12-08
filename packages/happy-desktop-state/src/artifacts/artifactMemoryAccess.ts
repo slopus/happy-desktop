@@ -24,14 +24,12 @@ export function happyAgentArtifactMemoryRequestRead(html: string): HappyAgentArt
 
 /**
  * What the reader let an artifact app do with memory as them: `read` only, or
- * `read` and `write`. It holds for later versions until they take it back.
+ * `read` and `write`. It holds until they take it back.
  */
 export type HappyAgentArtifactMemoryAccessLevel = "read" | "write";
 
 export interface HappyAgentArtifactMemoryGrant {
     readonly access: HappyAgentArtifactMemoryAccessLevel;
-    /** The version of the artifact they were shown when they answered. */
-    readonly version: number;
     /** Epoch milliseconds. */
     readonly grantedAt: number;
 }
@@ -48,11 +46,10 @@ export interface HappyAgentArtifactMemoryAccessClient {
         artifactId: HappyAgentArtifactId,
         signal?: AbortSignal,
     ): Promise<HappyAgentArtifactMemoryGrant | null>;
-    /** Records the reader's answer as of the version they were shown. */
+    /** Records the reader's answer for the artifact. */
     grantWrite(
         artifactId: HappyAgentArtifactId,
         access: HappyAgentArtifactMemoryAccessLevel,
-        version: number,
     ): Promise<HappyAgentArtifactMemoryGrant>;
     /** Takes back what the reader let the app do. */
     grantRevoke(artifactId: HappyAgentArtifactId): Promise<void>;
@@ -71,10 +68,9 @@ export function happyAgentArtifactMemoryGrantRead(
     const grant = recordOf(recordOf(value)?.grant);
     if (!grant) return null;
     const access = grant.access === "write" ? "write" : grant.access === "read" ? "read" : null;
-    if (access === null || typeof grant.version !== "number") return null;
+    if (access === null) return null;
     return {
         access,
-        version: grant.version,
         grantedAt: typeof grant.grantedAt === "number" ? grant.grantedAt : 0,
     };
 }
@@ -100,10 +96,10 @@ export function happyAgentArtifactMemoryAccessClientCreate(
             const answer = await request("GET", path(artifactId), undefined, undefined, signal);
             return happyAgentArtifactMemoryGrantRead(answer);
         },
-        async grantWrite(artifactId, access, version) {
+        async grantWrite(artifactId, access) {
             let answer: unknown;
             try {
-                answer = await request("PUT", path(artifactId), { access, version });
+                answer = await request("PUT", path(artifactId), { access });
             } catch (error) {
                 throw refusal(error);
             }

@@ -266,7 +266,7 @@ export interface HappyAgentArtifactViewerStore {
      * dialog closes once the daemon confirms.
      */
     renameSubmit(title: string): void;
-    /** Lets the open app change memory as the reader, as of the version on screen. */
+    /** Lets the open app change memory as the reader. */
     memoryAccessAllow(): void;
     /**
      * Answers the app's ask with no: it keeps reading as the reader, and is
@@ -478,7 +478,6 @@ export function happyAgentArtifactViewerStoreCreate(
                     memoryGrant !== null &&
                     grant !== null &&
                     memoryGrant.access === grant.access &&
-                    memoryGrant.version === grant.version &&
                     memoryGrant.grantedAt === grant.grantedAt
                         ? memoryGrant
                         : grant;
@@ -500,9 +499,6 @@ export function happyAgentArtifactViewerStoreCreate(
         const artifactId = snapshot.artifactId;
         if (disposed || !client || artifactId === undefined || access.phase !== "ready") return;
         if (memorySaving) return;
-        const version =
-            snapshot.version?.number ??
-            (snapshot.artifact.type === "ready" ? snapshot.artifact.value.latestVersion : 1);
         const signal = opened.signal;
         memorySaving = true;
         memoryError = undefined;
@@ -510,7 +506,7 @@ export function happyAgentArtifactViewerStoreCreate(
         const sent =
             answer === "revoke"
                 ? client.grantRevoke(artifactId).then(() => null)
-                : client.grantWrite(artifactId, answer, version);
+                : client.grantWrite(artifactId, answer);
         void sent.then(
             (grant) => {
                 if (signal.aborted) return;
