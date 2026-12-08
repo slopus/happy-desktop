@@ -333,7 +333,7 @@ it("shows an empty state when there is no goal, task, subagent, or process", asy
     ).not.toBeNull();
 }, 120_000);
 
-it("keeps finished agents and exited terminals as records after the running ones, newest first, with nothing folded", async () => {
+it("keeps finished agents and exited terminals as records after the running ones, newest first, folded behind their count", async () => {
     const view = createRenderer();
     view.render(
         () => (
@@ -384,7 +384,12 @@ it("keeps finished agents and exited terminals as records after the running ones
     );
     await view.ready();
 
-    expect(view.container.querySelector("details")).toBeNull();
+    const fold = view.container.querySelector<HTMLDetailsElement>("details")!;
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector("summary")?.textContent).toContain("Finished");
+    expect(fold.querySelector(".happy-agent-activity__count")?.textContent).toBe("5");
+    fold.querySelector<HTMLElement>("summary")!.click();
+    expect(fold.open).toBe(true);
     const running = view.$('[data-happy-desktop-ui="happy-agent-activity-running"]').element;
     const finished = view.$('[data-happy-desktop-ui="happy-agent-activity-finished"]').element;
     expect(

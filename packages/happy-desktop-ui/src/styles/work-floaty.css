@@ -147,3 +147,9 @@
     line-height: 16px;
     color: var(--text-secondary);
 }
+
+/* A row's own picture, on the lane the marks stand in. */
+.happy-work-floaty__picture {
+    border-radius: 4px;
+    overflow: hidden;
+}

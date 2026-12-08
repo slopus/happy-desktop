@@ -1,11 +1,13 @@
 import type { CSSProperties } from "react";
 import { Avatar } from "./Avatar";
 import { ChangeStats } from "./ChangeStats";
+import { MediaImageTile } from "./ConversationMedia";
 import { compactCount } from "./countText";
 import { Icon, type IconName } from "./Icon";
 import { ScrollArea } from "./Scrollbar";
 import { SIDEBAR_ROW_GAP, SIDEBAR_ROW_HEIGHT } from "./Sidebar";
 import { Spinner } from "./Spinner";
+import { thumbhashDataUrl } from "./thumbhashDataUrl";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /** What fills a row's 20px leading lane. */
@@ -22,7 +24,9 @@ export type WorkFloatyMark =
           /** The project's id, whose live placeholder it wears without a picture (`Avatar`). */
           readonly placeholderSeed?: string;
       }
-    | { readonly type: "icon"; readonly icon: IconName };
+    | { readonly type: "icon"; readonly icon: IconName }
+    /** What the row opens has a picture of its own: an artifact's cover or preview. */
+    | { readonly type: "picture"; readonly url: string; readonly thumbhash?: string };
 
 /** What ends a row, in the card's one right-aligned column. */
 export type WorkFloatyTrailing =
@@ -89,6 +93,19 @@ export function WorkFloaty(props: WorkFloatyProps) {
                             type="agent"
                         />
                     </span>
+                ) : item.mark.type === "picture" ? (
+                    <MediaImageTile
+                        alt=""
+                        className="happy-work-floaty__picture"
+                        fit="cover"
+                        height={20}
+                        {...(item.mark.thumbhash === undefined
+                            ? {}
+                            : { placeholderUrl: thumbhashDataUrl(item.mark.thumbhash) })}
+                        still
+                        url={item.mark.url}
+                        width={20}
+                    />
                 ) : (
                     <Icon name={item.mark.icon} size={16} />
                 )}

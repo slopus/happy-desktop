@@ -6,7 +6,7 @@ import type {
     HappyAgentTodo,
 } from "happy-desktop-state";
 import { Button } from "../../src/Button";
-import { BrowserStart } from "../../src/BrowserPanel";
+import { BrowserStartChoices } from "../../src/BrowserPanel";
 import {
     HappyAgentActivityPanel,
     type HappyAgentActivityCompute,
@@ -234,8 +234,8 @@ export function HappyAgentActivityPanelPage() {
             title="HappyAgentActivityPanel"
         >
             <Specimen
-                detail="320 px pane · the same creation choices with or without real tabs"
-                label="Cloud pane home"
+                detail="320 px pane · what can be started heads a task's Activity, and stands alone in its new tab"
+                label="Task Activity"
                 number="00"
                 stage="surface"
             >
@@ -247,20 +247,13 @@ export function HappyAgentActivityPanelPage() {
                         subagents={subagents.slice(0, 1)}
                         tasks={[]}
                         leading={
-                            <BrowserStart
+                            <BrowserStartChoices
                                 onPageOpen={() => undefined}
-                                recent={[]}
                                 tools={[
                                     {
                                         id: "document",
                                         icon: "doc",
                                         label: "Document",
-                                        onSelect: () => undefined,
-                                    },
-                                    {
-                                        id: "files",
-                                        icon: "files",
-                                        label: "Files",
                                         onSelect: () => undefined,
                                     },
                                     {
@@ -286,7 +279,7 @@ export function HappyAgentActivityPanelPage() {
             </Specimen>
 
             <Specimen
-                detail="finished agents and exited terminals listed as records, newest first, with each terminal's outcome; nothing is folded away"
+                detail="finished agents and exited terminals listed as records, newest first, with each terminal's outcome, folded behind their count"
                 label="Finished records"
                 number="01b"
                 stage="surface"

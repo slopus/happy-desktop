@@ -12,6 +12,7 @@ import { ChangeStats } from "./ChangeStats";
 import { CompactActivityRow } from "./CompactActivityRow";
 import { changeCountLabel } from "./countText";
 import { DelegatedAgentActivity } from "./DelegatedAgentActivity";
+import { Icon } from "./Icon";
 import { ScrollArea } from "./Scrollbar";
 
 /** Where a cloud conversation's shell, file and git tools run. */
@@ -53,8 +54,8 @@ export type HappyAgentActivityPanelProps = {
     /** The repositories the agent checked out, one row each. */
     repositories?: readonly HappyAgentActivityRepository[];
     /**
-     * What the chat changed, published and delegated, listed ahead of the
-     * session's own activity. Present, the panel is never empty.
+     * What heads the panel: what can be started here, then what the chat
+     * changed and published. Present, the panel is never empty.
      */
     leading?: ReactNode;
     /** The session's persistent goal, when one is set (`/goal`). */
@@ -429,11 +430,11 @@ function TerminalSection(props: {
 
 /**
  * HappyAgentActivityPanel — the read-only session activity monitor combining the TUI's
- * `/goal`, `/tasks`, `/agents`, and `/ps` views. Where the work happens — the
- * computer its tools run on and the repositories it checked out — heads the
- * panel, because it changes least; then live agents and terminals lead;
- * everything that finished stays listed after them as a record, newest first,
- * and nothing is folded away. An optional
+ * `/goal`, `/tasks`, `/agents`, and `/ps` views. What the owner leads with
+ * comes first; then where the work happens — the computer its tools run on
+ * and the repositories it checked out; then live agents and terminals.
+ * Everything that finished is kept after them as a record, newest first,
+ * folded behind its count until the reader opens it. An optional
  * selection callback turns agent readouts into session-navigation buttons. Every
  * value flows from the reactive session snapshot (reconciled from
  * `tasks_changed`/`goal_changed`/`subagent_changed`/`background_processes_changed`
@@ -481,9 +482,9 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
             data-testid={props["data-testid"]}
             style={props.style}
         >
+            {props.leading}
             {props.compute ? <ComputeSection compute={props.compute} /> : null}
             {props.repositories ? <RepositorySection repositories={props.repositories} /> : null}
-            {props.leading}
             {empty ? (
                 <p
                     className="happy-agent-activity__empty"
@@ -533,11 +534,17 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                     ) : null}
 
                     {hasFinished ? (
-                        <section
-                            className="happy-agent-activity__group"
+                        <details
+                            className="happy-agent-activity__fold"
                             data-happy-desktop-ui="happy-agent-activity-finished"
                         >
-                            <h2 className="happy-agent-activity__group-heading">Finished</h2>
+                            <summary className="happy-agent-activity__fold-summary">
+                                <Icon name="chevron-right" size={12} />
+                                <span>Finished</span>
+                                <span className="happy-agent-activity__count">
+                                    {finishedSubagents.length + exitedProcesses.length}
+                                </span>
+                            </summary>
                             <div className="happy-agent-activity__group-content">
                                 <AgentSection
                                     agents={finishedSubagents}
@@ -546,7 +553,7 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                                 />
                                 <TerminalSection processes={exitedProcesses} />
                             </div>
-                        </section>
+                        </details>
                     ) : null}
                 </>
             )}

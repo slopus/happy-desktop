@@ -306,7 +306,7 @@ import {
     AppShell,
     Banner,
     BrowserPanel,
-    BrowserStart,
+    BrowserStartChoices,
     type BrowserClosure,
     DevBuildMenu,
     type ArtifactLiveRenderer,
@@ -2138,7 +2138,15 @@ function taskStripItem(tab: TabItem): TabItem {
  */
 interface HappyAgentPanelShared {
     readonly tabs: readonly TabItem[];
-    readonly home: boolean;
+    /**
+     * Activity or the new tab in front; absent while a shared tab or a view
+     * of this viewer's own is.
+     */
+    readonly own?: "activity" | "start";
+    /** Whether the new tab is in the strip, and what opens and closes it. */
+    readonly startOpen: boolean;
+    readonly onStart: () => void;
+    readonly onStartClose: () => void;
     /** The shared tab in front; absent while one of this viewer's views is. */
     readonly front?: string;
     /** The shared tabs' views, their front one under the header the pane's chrome gives it. */
@@ -2159,7 +2167,7 @@ interface HappyAgentPanelShared {
     readonly frontOwnChat: boolean;
     /** The rows of the lone tab's ⋯, offered by a right click on its band. */
     readonly bandMenu?: TabbedPaneProps["bandMenu"];
-    /** The same creation actions whether or not the pane has real tabs. */
+    /** What can be started, heading Activity and alone in the new tab. */
     readonly addTools: readonly BrowserStartTool[];
     readonly addPage: (url: string) => void;
 }
@@ -8720,7 +8728,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         taskSide?.front === "local" &&
         !taskPanelViewHidden(panel.activeViewId, workspace.panelFile);
     const taskSideFront =
-        taskPanes?.side === undefined || taskSideLocal || taskSide?.front === "home"
+        taskPanes?.side === undefined || taskSideLocal || taskSide?.front !== "shared"
             ? undefined
             : taskPanes.side.tabs.find((tab) => tab.id === taskPanes.side!.active);
     const taskSideShown =
@@ -8743,6 +8751,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             : undefined;
     const taskSideLocalClear = () => {
         props.workspace.panel.taskSideSharedSelect();
+    };
+    /** What is started from the new tab takes its place; from Activity it joins the strip. */
+    const taskStartReplace = () => {
+        if (props.workspace.panel.get().taskSide?.front === "start")
+            props.workspace.panel.taskSideStartClose();
     };
     // The address names a file main shows, so it is the address that goes
     // back to the chat, as choosing the chat's tab always did. A tool tab is
@@ -9199,8 +9212,23 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             props.workspace.get().groupResume?.get(groupId) ?? group?.conversations[0]?.id,
         );
     };
+    // A task's Activity always lists its Files, which open from there, with
+    // what changed counted once anything has.
+    const floatyTaskFiles: WorkFloatyPlace | undefined =
+        taskPanes === undefined || taskOwnAgentId === undefined || openGroup === undefined
+            ? undefined
+            : {
+                  row: {
+                      id: `place:${openGroup.id}`,
+                      label: "Files",
+                      mark: { type: "folder" },
+                      ...(floatyOwnPlace?.row.trailing
+                          ? { trailing: floatyOwnPlace.row.trailing }
+                          : {}),
+                  },
+              };
     const floatyPlaces: readonly WorkFloatyPlace[] = [
-        ...(floatyOwnPlace ? [floatyOwnPlace] : []),
+        ...(floatyTaskFiles ? [floatyTaskFiles] : floatyOwnPlace ? [floatyOwnPlace] : []),
         ...(props.chatId === undefined
             ? []
             : workFloatyCreatedPlaces(rows, props.chatId, openGroup?.id)),
@@ -9241,7 +9269,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     const place = floatyPlaces.find((candidate) => candidate.row.id === id);
                     if (place?.workspaceId !== undefined) workspaceOpen(place.workspaceId);
                     else if (place) {
-                        if (openGroup) props.workspace.fileScopeUpdate(openGroup.id, "changed");
+                        if (openGroup && floatyOwnPlace)
+                            props.workspace.fileScopeUpdate(openGroup.id, "changed");
                         if (taskOwnAgentId !== undefined && taskPanes !== undefined)
                             taskTabOpen({ kind: "files", agentId: taskOwnAgentId }, "side");
                         else props.workspace.panel.filesSelect();
@@ -9401,7 +9430,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     taskTabClose(taskSideFront.id);
                 return;
             }
-            if (!taskSideLocal) return;
+            // The new tab closes like any other; Activity is pinned.
+            if (!taskSideLocal) {
+                taskStartReplace();
+                return;
+            }
             const now = props.workspace.panel.get();
             if (!now.open) return;
             if (taskPanelViewHidden(now.activeViewId, props.workspace.get().panelFile)) return;
@@ -10446,7 +10479,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             ? undefined
             : {
                   tabs: taskPanes.side?.tabs.map(taskTabItem) ?? [],
-                  home: !taskSideLocal && taskSideFront === undefined,
+                  ...(taskSide?.front === "start" && taskSide.startOpen
+                      ? { own: "start" as const }
+                      : !taskSideLocal && taskSideFront === undefined
+                        ? { own: "activity" as const }
+                        : {}),
+                  startOpen: taskSide?.startOpen === true,
+                  onStart: () => props.workspace.panel.taskSideStartShow(),
+                  onStartClose: () => props.workspace.panel.taskSideStartClose(),
                   ...(taskSideFront ? { front: taskTabStripId(taskSideFront.id) } : {}),
                   views: (layout) =>
                       taskPaneViews("side", taskPanes.side, taskSideFront, true, layout),
@@ -10491,8 +10531,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       : { bandMenu: taskPaneBandMenu("side", taskSideFront) }),
                   transferable: true,
                   addTools: (() => {
-                      const add = (opened: HappyAgentTaskLayoutTabOpen) =>
+                      const add = (opened: HappyAgentTaskLayoutTabOpen) => {
+                          taskStartReplace();
                           taskTabOpen(opened, "side");
+                      };
                       const artifacts = props.artifacts;
                       const owner = taskOwnAgentId;
                       return [
@@ -10520,16 +10562,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     } satisfies BrowserStartTool,
                                 ]
                               : []),
-                          ...(owner !== undefined
-                              ? [
-                                    {
-                                        id: "files",
-                                        icon: "files",
-                                        label: "Files",
-                                        onSelect: () => add({ kind: "files", agentId: owner }),
-                                    } satisfies BrowserStartTool,
-                                ]
-                              : []),
                           {
                               id: "page",
                               icon: "globe",
@@ -10541,6 +10573,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                   })(),
                   addPage: (url) => {
                       if (taskOwnAgentId === undefined) return;
+                      taskStartReplace();
                       taskTabOpen({ kind: "browser", agentId: taskOwnAgentId, url }, "side");
                   },
               };
@@ -10907,16 +10940,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                               sideFocusRepair();
                           },
                           sideToggleShortcut: APP_SHORTCUTS.panelToggle,
-                          // What is added goes to the side: a new tab of this
-                          // viewer's there, offering what can be added.
-                          ...(taskPanes === undefined
-                              ? {}
-                              : {
-                                    onAdd: () => {
-                                        props.workspace.panel.taskSideHomeShow();
-                                        taskSideToggleRun(false);
-                                    },
-                                }),
                       })}
                 // A task's shared side pane is sized for everyone. Otherwise
                 // the size this checkout was last left at, or a third where
@@ -13257,7 +13280,16 @@ function workFloatyOutputs(
             (artifact): WorkFloatyRow => ({
                 id: `${FLOATY_ARTIFACT_PREFIX}${artifact.id}`,
                 label: artifact.title,
-                mark: { type: "icon", icon: "package" },
+                mark:
+                    artifact.thumbnail === null
+                        ? { type: "icon", icon: "package" }
+                        : {
+                              type: "picture",
+                              url: artifact.thumbnail.url,
+                              ...(artifact.thumbnail.thumbhash === null
+                                  ? {}
+                                  : { thumbhash: artifact.thumbnail.thumbhash }),
+                          },
             }),
         );
 }
@@ -15154,12 +15186,10 @@ function HappyAgentPanelBody(
     const localHidden = (id: string): boolean =>
         props.shared !== undefined && taskPanelViewHidden(id, props.panelFile);
     // While a task's shared tab is in front, none of this viewer's views is.
-    const activeViewId: HappyAgentPanelSnapshot["activeViewId"] | "shared" =
+    const activeViewId: HappyAgentPanelSnapshot["activeViewId"] | "shared" | "start" =
         props.shared?.front !== undefined
             ? "shared"
-            : props.shared?.home
-              ? "activity"
-              : props.panel.activeViewId;
+            : (props.shared?.own ?? props.panel.activeViewId);
     const shared = props.shared;
     const sharedHas = (id: string) => shared?.tabs.some((tab) => tab.id === id) === true;
     const activeToolTab = panelTools.find((tab) => tab.id === activeViewId);
@@ -15178,11 +15208,16 @@ function HappyAgentPanelBody(
               props.activity?.detachedBackgroundProcessIds.has(process.id),
           )
         : [];
+    // Activity is pinned first, wherever the panel is: it never closes, so the
+    // pane is never empty.
+    const activityTab: TabItem = {
+        closable: false,
+        pinned: true,
+        icon: "agents",
+        id: "activity",
+        label: "Activity",
+    };
     const baseTabs: TabItem[] = [
-        // On Cloud tasks Activity is the pane's home, never an item in the strip.
-        ...(props.shared === undefined
-            ? [{ closable: false, icon: "agents" as const, id: "activity", label: "Activity" }]
-            : []),
         ...(props.panel.filesViewOpen && !localHidden("files")
             ? [{ closable: true, icon: "files" as const, id: "files", label: "Files" }]
             : []),
@@ -15253,31 +15288,31 @@ function HappyAgentPanelBody(
             : []),
         ...toolTabItems(panelTools),
     ];
-    // Selecting home or a shared tab does not remove any of the local tabs.
+    // Selecting Activity or a shared tab does not remove any of the local tabs.
     const tabs = baseTabs.filter(
         (tab) => tab.id !== "artifacts" && tab.id !== "usage" && tab.id !== "devices",
     );
-    // A shared side pane's chrome follows from what it holds, as main's does:
-    // a lone chat has none, a lone anything else only its controls, and two
-    // or more tabs the strip, in the band the pane already holds clear.
-    const sharedChrome =
-        shared === undefined
-            ? undefined
-            : shared.home
-              ? shared.tabs.length + tabs.length === 0
-                  ? "lone"
-                  : "strip"
-              : shared.tabs.length === 0
-                ? undefined
-                : taskPaneChrome(shared.tabs.length + tabs.length, shared.frontOwnChat);
-    const activityLeading = shared?.home ? (
+    // The strip: Activity, a task's shared tabs, this viewer's own, and the
+    // new tab while it is open. A task's strip names its tabs, with no kind icon.
+    const strip: TabItem[] = shared
+        ? [
+              activityTab,
+              ...shared.tabs,
+              ...tabs,
+              ...(shared.startOpen ? [{ closable: true, id: "start", label: "New tab" }] : []),
+          ].map(taskStripItem)
+        : [activityTab, ...tabs];
+    // What can be started: heading a task's Activity, and alone in its new tab.
+    const start = shared ? (
+        <BrowserStartChoices
+            onPageOpen={shared.addPage}
+            {...(props.startRefused ? { refused: props.startRefused } : {})}
+            tools={shared.addTools}
+        />
+    ) : undefined;
+    const activityLeading = start ? (
         <>
-            <BrowserStart
-                onPageOpen={shared.addPage}
-                recent={props.panel.browserRecent}
-                {...(props.startRefused ? { refused: props.startRefused } : {})}
-                tools={shared.addTools}
-            />
+            {start}
             {props.work}
         </>
     ) : (
@@ -15295,30 +15330,31 @@ function HappyAgentPanelBody(
             >
                 <TabbedPane
                     actions={
-                        // A task's side pane is added to from main's +.
-                        props.canStartBrowser && shared === undefined ? (
+                        // A task's new tab offers what can be started; a
+                        // checkout's is a page that has not been anywhere.
+                        shared || props.canStartBrowser ? (
                             <Button
                                 aria-label="New tab"
                                 icon="plus"
                                 iconOnly
-                                onClick={() => props.store.browserAdd()}
+                                onClick={() =>
+                                    shared ? shared.onStart() : props.store.browserAdd()
+                                }
                                 size="small"
                                 variant="ghost"
                             />
                         ) : undefined
                     }
                     activeId={props.shared?.front ?? activeViewId}
-                    {...(sharedChrome === undefined
+                    // A task's side pane always holds Activity, so it always
+                    // shows its strip, in the band the pane holds clear.
+                    {...(shared === undefined
                         ? {}
                         : {
                               barOverlay: true,
-                              barHidden: sharedChrome !== "strip",
-                              barHeld: sharedChrome !== "none" && shared?.frontChat !== true,
-                              barFloat: shared?.frontChat === true,
+                              barHeld: !shared.frontChat,
+                              barFloat: shared.frontChat,
                               barGrab: true,
-                              ...(sharedChrome === "lone" && shared?.bandMenu !== undefined
-                                  ? { bandMenu: shared.bandMenu }
-                                  : {}),
                           })}
                     tabSizing="content"
                     closePresentation="overlay"
@@ -15328,13 +15364,14 @@ function HappyAgentPanelBody(
                     {...(props.closeShortcut ? { closeShortcut: props.closeShortcut } : {})}
                     onClose={(tabId) => {
                         if (shared && sharedHas(tabId)) shared.onClose(tabId);
+                        else if (shared && tabId === "start") shared.onStartClose();
                         else props.onViewClose(tabId);
                     }}
                     {...(shared
                         ? {
                               onReorder: (ids: readonly string[]) =>
                                   shared.onReorder(
-                                      [...shared.tabs, ...tabs].map((tab) => tab.id),
+                                      strip.map((tab) => tab.id),
                                       ids,
                                   ),
                               stripZone: TRANSFER_ZONE_PANEL_STRIP,
@@ -15345,7 +15382,8 @@ function HappyAgentPanelBody(
                             shared.onSelect(tabId);
                             return;
                         }
-                        if (tabId === "files") props.store.filesSelect();
+                        if (tabId === "start") shared?.onStart();
+                        else if (tabId === "files") props.store.filesSelect();
                         else if (tabId === "artifacts") props.store.artifactsSelect();
                         else if (tabId === "activity") props.onActivityOpen();
                         else if (tabId === "usage") props.onUsageOpen();
@@ -15386,8 +15424,7 @@ function HappyAgentPanelBody(
                         )
                             props.onPanelFileReveal?.();
                     }}
-                    // A task's strip names its tabs, with no kind icon.
-                    tabs={shared ? [...shared.tabs, ...tabs].map(taskStripItem) : tabs}
+                    tabs={strip}
                     // The listing opens content rather than being content, and a
                     // tool-call preview is bound to an entry of the conversation
                     // the main content is showing; neither has a form over there.
@@ -15401,6 +15438,7 @@ function HappyAgentPanelBody(
                             : tab.id !== "files" &&
                               tab.id !== "artifacts" &&
                               tab.id !== "activity" &&
+                              tab.id !== "start" &&
                               tab.id !== "usage" &&
                               tab.id !== "devices" &&
                               tab.id !== "preview" &&
@@ -15415,7 +15453,7 @@ function HappyAgentPanelBody(
                     {shared ? (
                         <RetainedViews
                             {...(shared.front === undefined ? {} : { activeId: shared.front })}
-                            views={shared.views(sharedChrome === "strip" ? "strip" : "lone")}
+                            views={shared.views("strip")}
                         />
                     ) : null}
                     <HappyAgentPanelToolViews
@@ -15555,6 +15593,16 @@ function HappyAgentPanelBody(
                                 title="No artifact open"
                             />
                         )
+                    ) : activeViewId === "start" ? (
+                        // Activity's own head, with none of the task's activity under it.
+                        <HappyAgentActivityPanel
+                            backgroundProcesses={[]}
+                            leading={start}
+                            now={props.now}
+                            placement="panel"
+                            subagents={[]}
+                            tasks={[]}
+                        />
                     ) : activeViewId === "activity" ? (
                         <HappyAgentActivityPanel
                             backgroundProcesses={activityBackgroundProcesses}

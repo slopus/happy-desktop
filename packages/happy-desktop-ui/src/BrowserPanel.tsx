@@ -577,32 +577,83 @@ export function BrowserPanel(props: BrowserPanelProps) {
     );
 }
 
-/** Existing creation choices, inside a blank browser or in a pane's home. */
-export function BrowserStart(props: {
+/**
+ * What can be started, on its own row: a button each, as a task's Activity
+ * tab heads its listing with and its new tab shows alone. The one that asks
+ * for an address trades the row for an address field of the row's own height,
+ * so nothing under it moves; leaving the field empty brings the buttons back.
+ */
+export function BrowserStartChoices(props: {
+    tools: readonly BrowserStartTool[];
+    refused?: BrowserStartRefusal;
+    onPageOpen: (url: string) => void;
+}) {
+    const [address, setAddress] = useState<string | null>(null);
+    return (
+        <nav className="happy-browser-panel__choices" data-happy-desktop-ui="browser-start-choices">
+            <div className="happy-browser-panel__choices-row">
+                {address === null ? (
+                    props.tools.map((tool) => (
+                        <Button
+                            icon={tool.icon}
+                            key={tool.id}
+                            onClick={tool.address ? () => setAddress("") : tool.onSelect}
+                            size="small"
+                            variant="secondary"
+                        >
+                            {tool.label}
+                        </Button>
+                    ))
+                ) : (
+                    <TextField
+                        aria-label="Address and search"
+                        autoFocus
+                        fullWidth
+                        leadingIcon="globe"
+                        onBlur={() => {
+                            if (address.trim() === "") setAddress(null);
+                        }}
+                        onSubmit={() => {
+                            const url = browserAddressResolve(address);
+                            if (url === undefined) return;
+                            setAddress(null);
+                            props.onPageOpen(url);
+                        }}
+                        onValueChange={setAddress}
+                        placeholder="Search or enter a URL"
+                        size="small"
+                        value={address}
+                    />
+                )}
+            </div>
+            {props.refused ? (
+                <Banner
+                    onDismiss={props.refused.onDismiss}
+                    tone="danger"
+                    title={props.refused.title}
+                >
+                    {props.refused.message}
+                </Banner>
+            ) : null}
+        </nav>
+    );
+}
+
+function BrowserStart(props: {
     tools: readonly BrowserStartTool[];
     recent: readonly BrowserStartPage[];
     refused?: BrowserStartRefusal;
     onPageOpen: (url: string) => void;
-    /** The browser focuses its toolbar field; standalone choices have their own. */
-    onAddressAsk?: () => void;
+    onAddressAsk: () => void;
 }) {
-    const [address, setAddress] = useState<string | null>(null);
     return (
-        <nav
-            className="happy-browser-panel__start"
-            data-happy-desktop-ui="browser-start"
-            data-standalone={props.onAddressAsk === undefined ? "" : undefined}
-        >
+        <nav className="happy-browser-panel__start" data-happy-desktop-ui="browser-start">
             <div className="happy-browser-panel__start-list">
                 {props.tools.map((tool) => (
                     <button
                         className="happy-browser-panel__start-row"
                         key={tool.id}
-                        onClick={
-                            tool.address
-                                ? (props.onAddressAsk ?? (() => setAddress("")))
-                                : tool.onSelect
-                        }
+                        onClick={tool.address ? props.onAddressAsk : tool.onSelect}
                         type="button"
                     >
                         <span className="happy-browser-panel__start-icon">
@@ -611,22 +662,6 @@ export function BrowserStart(props: {
                         <span className="happy-browser-panel__start-label">{tool.label}</span>
                     </button>
                 ))}
-                {address === null ? null : (
-                    <TextField
-                        aria-label="Address and search"
-                        autoFocus
-                        fullWidth
-                        leadingIcon="globe"
-                        onSubmit={() => {
-                            const url = browserAddressResolve(address);
-                            if (url !== undefined) props.onPageOpen(url);
-                        }}
-                        onValueChange={setAddress}
-                        placeholder="Search or enter a URL"
-                        size="small"
-                        value={address}
-                    />
-                )}
                 {props.recent.length > 0 ? (
                     <>
                         <h3 className="happy-browser-panel__start-heading">Recent</h3>

@@ -145,9 +145,25 @@
     background: var(--surface);
 }
 
-.happy-browser-panel__start[data-standalone] {
-    position: static;
-    overflow: visible;
+/* What can be started, heading a task's Activity tab and alone in its new
+   tab. The row keeps one height whether it holds the buttons or the address
+   field one of them asks for, so nothing under it moves. */
+.happy-browser-panel__choices {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    /* On the column a listing's headings stand on. */
+    padding: 0 8px;
+}
+
+.happy-browser-panel__choices-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
 }
 
 .happy-browser-panel__start-list {

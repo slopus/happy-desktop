@@ -210,11 +210,18 @@ export interface HappyAgentPanelSnapshot {
     readonly terminalRefusal?: string;
 }
 
-/** The addressed Cloud task's side pane, including this renderer's home view. */
+/**
+ * The addressed Cloud task's side pane as this viewer has it: shown or folded,
+ * and what is in front. Activity is its pinned first tab and is always there,
+ * so the pane is never empty; the new tab is there while `startOpen`.
+ */
 export interface HappyAgentTaskSideSnapshot {
     readonly owner: HappyAgentSessionId;
     readonly shown: boolean;
-    readonly front: "home" | "local" | "shared";
+    /** Activity, the new tab, one of this viewer's own views, or the layout's side tab. */
+    readonly front: "activity" | "start" | "local" | "shared";
+    /** Whether the new tab, which offers what can be started, is in the strip. */
+    readonly startOpen: boolean;
     /** Kept even when the last shared tab has closed. */
     readonly size?: HappyAgentTaskLayoutSize;
 }
@@ -241,7 +248,10 @@ export interface HappyAgentPanelStore {
      * one. The panel shows its own content and offers to start a terminal.
      */
     panelToggle(): void;
-    taskSideHomeShow(): void;
+    /** Opens the task's new tab, or goes to the one already open, and shows the pane. */
+    taskSideStartShow(): void;
+    /** Closes the task's new tab; Activity takes the front where it had it. */
+    taskSideStartClose(): void;
     taskSideShownSet(shown: boolean): void;
     taskSideSharedSelect(): void;
     taskSideSizeUpdate(size: HappyAgentTaskLayoutSize): void;
@@ -620,6 +630,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             taskSide?.owner === next.owner &&
             taskSide.shown === next.shown &&
             taskSide.front === next.front &&
+            taskSide.startOpen === next.startOpen &&
             taskSide.size?.kind === next.size?.kind &&
             taskSide.size?.side === next.size?.side &&
             (taskSide.size?.kind !== "ratio" ||
@@ -653,7 +664,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             front:
                 shared !== null && shared.active !== before?.active
                     ? "shared"
-                    : (left?.front ?? "home"),
+                    : (left?.front ?? "activity"),
+            startOpen: left?.startOpen ?? false,
             ...(size === undefined ? {} : { size }),
         });
     };
@@ -1202,9 +1214,18 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             remember();
             recompute();
         },
-        taskSideHomeShow() {
+        taskSideStartShow() {
             if (disposed || !taskSide) return;
-            taskSideSet({ ...taskSide, shown: true, front: "home" });
+            taskSideSet({ ...taskSide, shown: true, front: "start", startOpen: true });
+            recompute();
+        },
+        taskSideStartClose() {
+            if (disposed || !taskSide?.startOpen) return;
+            taskSideSet({
+                ...taskSide,
+                startOpen: false,
+                front: taskSide.front === "start" ? "activity" : taskSide.front,
+            });
             recompute();
         },
         taskSideShownSet(shown) {
@@ -1247,7 +1268,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         activitySelect() {
             if (disposed) return;
             if (taskSide) {
-                taskSideSet({ ...taskSide, shown: true, front: "home" });
+                taskSideSet({ ...taskSide, shown: true, front: "activity" });
                 recompute();
                 return;
             }

@@ -75,6 +75,44 @@
     line-height: 24px;
 }
 
+/* What finished, folded behind its count: the group heading as a control. */
+.happy-agent-activity__fold-summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: var(--happy-hover-radius);
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 24px;
+    list-style: none;
+    cursor: pointer;
+}
+
+.happy-agent-activity__fold-summary::-webkit-details-marker {
+    display: none;
+}
+
+.happy-agent-activity__fold-summary:hover {
+    background: var(--happy-hover-fill);
+    color: var(--text);
+}
+
+.happy-agent-activity__fold-summary:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: -2px;
+}
+
+.happy-agent-activity__fold[open] > .happy-agent-activity__fold-summary > .happy-icon {
+    transform: rotate(90deg);
+}
+
+.happy-agent-activity__fold > .happy-agent-activity__group-content {
+    margin-top: 8px;
+}
+
 .happy-agent-activity__heading {
     display: flex;
     align-items: center;
