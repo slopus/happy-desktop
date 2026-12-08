@@ -90,12 +90,19 @@ export {
     type HappyAgentArtifactScope,
 } from "./artifacts/artifactCatalogStore.js";
 export * from "./artifacts/artifactChatContext.js";
+export {
+    happyAgentArtifactMemoryRequestRead,
+    type HappyAgentArtifactMemoryAccessLevel,
+    type HappyAgentArtifactMemoryGrant,
+    type HappyAgentArtifactMemoryRequest,
+} from "./artifacts/artifactMemoryAccess.js";
 export type {
     HappyAgentArtifactContent,
     HappyAgentArtifactPage,
     HappyAgentArtifactStaticReason,
     HappyAgentArtifactDeletion,
     HappyAgentArtifactRename,
+    HappyAgentArtifactMemoryAccess,
     HappyAgentArtifactFileLink,
     HappyAgentArtifactMarkdownBefore,
     HappyAgentArtifactViewerArtifact,

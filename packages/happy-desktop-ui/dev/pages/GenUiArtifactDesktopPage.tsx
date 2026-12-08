@@ -259,6 +259,7 @@ function genUiViewer(
         markdownView: "document",
         deletion: { phase: "idle" },
         rename: { phase: "closed" },
+        memoryAccess: { phase: "none" },
     };
 }
 

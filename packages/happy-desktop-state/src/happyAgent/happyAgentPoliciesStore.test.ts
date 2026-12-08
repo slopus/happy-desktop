@@ -171,6 +171,9 @@ describe("reading the policies", () => {
                     tools: [],
                     toolClasses: [],
                     paths: [],
+                    classes: [],
+                    entities: [],
+                    predicates: [],
                     not: [],
                     message: null,
                 },
@@ -279,6 +282,9 @@ describe("writing a policy", () => {
                         tools: [],
                         toolClasses: [],
                         paths: [],
+                        classes: [],
+                        entities: [],
+                        predicates: [],
                         not: [],
                         message: "Ask a person.",
                     },
@@ -392,6 +398,168 @@ describe("writing a policy", () => {
             },
         });
         await expect(store.policyDelete("p_secrets", 3)).resolves.toBeUndefined();
+    });
+});
+
+const defaultMemory = {
+    id: "default-memory",
+    description: "Everyone reads and writes memory.",
+    mode: "allow",
+    format: "rules",
+    rules: { rules: [{ teams: ["members"], actions: ["*"] }] },
+    targets: { kind: "memory", all: true },
+    enabled: true,
+    version: 1,
+    scope: "access",
+    createdBy: null,
+    updatedBy: null,
+    createdAt: 1_764_000_000_000,
+    updatedAt: 1_764_000_000_000,
+};
+
+const salaries = {
+    ...defaultMemory,
+    id: "p_salaries",
+    description: "Only owners see salaries and Secret records.",
+    mode: "deny",
+    rules: {
+        rules: [
+            {
+                teams: ["members"],
+                not: [{ teams: ["owners"], predicates: ["crm/salary"] }],
+                actions: ["view"],
+                predicates: ["crm/salary"],
+            },
+            {
+                teams: ["members"],
+                actions: ["*"],
+                classes: ["Secret"],
+                entities: ["class:secret"],
+            },
+        ],
+    },
+};
+
+describe("memory policies", () => {
+    it("lists the default memory policy beside the others", async () => {
+        const { store } = await loaded([rulesPolicy, defaultMemory]);
+        expect(store.get().policies.map((policy) => policy.id)).toEqual([
+            "p_secrets",
+            "default-memory",
+        ]);
+        expect(store.get().policies[1]?.targets).toEqual({ kind: "memory", all: true });
+    });
+
+    it("reads the classes, entities and predicates rules and their exceptions name", async () => {
+        const { store } = await loaded([salaries]);
+        const body = store.get().policies[0]?.body;
+        if (body?.format !== "rules") throw new Error("expected rules");
+        expect(body.rules[0]?.predicates).toEqual(["crm/salary"]);
+        expect(body.rules[0]?.not[0]?.predicates).toEqual(["crm/salary"]);
+        expect(body.rules[0]?.not[0]?.teams).toEqual(["owners"]);
+        expect(body.rules[1]?.classes).toEqual(["Secret"]);
+        expect(body.rules[1]?.entities).toEqual(["class:secret"]);
+    });
+
+    it("sends them back as the cluster takes them", async () => {
+        const { store, sent } = await loaded([salaries]);
+        const policy = store.get().policies[0];
+        if (policy?.body.format !== "rules") throw new Error("expected rules");
+        await store.policyUpdate(policy.id, policy.version, {
+            targets: policy.targets,
+            mode: policy.mode,
+            description: policy.description,
+            body: policy.body,
+        });
+        const put = sent.find((request) => request.method === "PUT");
+        expect(put?.body).toEqual({
+            targets: { kind: "memory", all: true },
+            mode: "deny",
+            description: salaries.description,
+            rules: salaries.rules,
+            version: 1,
+        });
+    });
+
+    it("reads the class and predicate names memory shows the reader, once", async () => {
+        const { store, sent } = await loaded([], {
+            routes: {
+                "GET v0/memory/graph": {
+                    classes: [{ name: "Person" }, { name: "Deal" }, { name: "Person" }],
+                    predicates: [{ name: "crm/salary" }, { name: "core/name" }, {}],
+                },
+            },
+        });
+        store.memoryNamesLoad();
+        expect(store.get().memoryNames).toEqual({ phase: "loading" });
+        await vi.waitFor(() =>
+            expect(store.get().memoryNames).toEqual({
+                phase: "ready",
+                classes: ["Deal", "Person"],
+                predicates: ["core/name", "crm/salary"],
+            }),
+        );
+        store.memoryNamesLoad();
+        expect(sent.filter((request) => request.path === "v0/memory/graph")).toHaveLength(1);
+    });
+
+    it("shows a policy's refusal to read memory in its own words", async () => {
+        const { store } = await loaded([], {
+            routes: {
+                "GET v0/memory/graph": new HappyCloudRequestRefusal(
+                    "Contractors do not read memory.",
+                    "forbidden",
+                    403,
+                    undefined,
+                ),
+            },
+        });
+        store.memoryNamesLoad();
+        await vi.waitFor(() =>
+            expect(store.get().memoryNames).toEqual({
+                phase: "refused",
+                message: "Contractors do not read memory.",
+            }),
+        );
+    });
+
+    it("does not call an uninstalled Memory feature a policy's refusal", async () => {
+        const { store } = await loaded([], {
+            routes: {
+                "GET v0/memory/graph": new HappyCloudRequestRefusal(
+                    "Install Memory first.",
+                    "feature_not_installed",
+                    403,
+                    undefined,
+                ),
+            },
+        });
+        store.memoryNamesLoad();
+        await vi.waitFor(() => expect(store.get().memoryNames).toEqual({ phase: "unavailable" }));
+    });
+
+    it("reads the names again when the policies change", async () => {
+        const live = connection();
+        let classes = [{ name: "Person" }];
+        const { store } = await loaded([], {
+            sync: live.sync,
+            routes: {
+                get "GET v0/memory/graph"() {
+                    return { classes, predicates: [] };
+                },
+            },
+        });
+        store.memoryNamesLoad();
+        await vi.waitFor(() => expect(store.get().memoryNames?.phase).toBe("ready"));
+        classes = [{ name: "Person" }, { name: "Secret" }];
+        live.event("policies.changed", { policyId: "p_salaries" });
+        await vi.waitFor(() =>
+            expect(store.get().memoryNames).toEqual({
+                phase: "ready",
+                classes: ["Person", "Secret"],
+                predicates: [],
+            }),
+        );
     });
 });
 

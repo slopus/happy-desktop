@@ -514,7 +514,7 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     usage: "What each provider account has spent",
     repositories: "The code this server's agents work on",
     policies:
-        "Who may do what with this server's computers, repositories, vaults, plugins and secrets",
+        "Who may do what with this server's computers, repositories, vaults, plugins, secrets and memory",
     compute: "The computers agents run on",
     administration: "How this server is set up for everyone on it",
     danger: "Deleting this server for everyone",
