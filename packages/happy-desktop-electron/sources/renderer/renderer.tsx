@@ -193,6 +193,7 @@ import {
     desktopCloudConnectStoreCreate,
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
+import { desktopCloudServerSignInCreate } from "./desktopCloudServerSignIn";
 import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
 import {
     desktopCloudInviteStoreCreate,
@@ -2212,11 +2213,22 @@ if (mediaPreviewBridge) {
             serverSessionsGet &&
             serverSessionsSubscribe
                 ? {
-                      source: serverSourceHostCreate({
-                          signInBegin: serverSignInBegin,
-                          signInFinish: serverSignInFinish,
-                          signInCancel: serverSignInCancel,
-                      }),
+                      source: serverSourceHostCreate(
+                          desktopBridge.happyCloud
+                              ? desktopCloudServerSignInCreate(
+                                    {
+                                        signInBegin: serverSignInBegin,
+                                        signInFinish: serverSignInFinish,
+                                        signInCancel: serverSignInCancel,
+                                    },
+                                    desktopBridge.happyCloud,
+                                )
+                              : {
+                                    signInBegin: serverSignInBegin,
+                                    signInFinish: serverSignInFinish,
+                                    signInCancel: serverSignInCancel,
+                                },
+                      ),
                       sessions: serverSessionsStoreCreate({
                           get: serverSessionsGet,
                           subscribe: serverSessionsSubscribe,
