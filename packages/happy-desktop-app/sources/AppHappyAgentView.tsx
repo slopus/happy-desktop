@@ -535,6 +535,7 @@ import { HappyAgentFeedSurface } from "./views/HappyAgentFeedSurface";
 import { HappyAgentViewersSlot } from "./views/HappyAgentViewersSlot";
 import { botFace, ownerInitials, taskFace } from "./agentFaces";
 import {
+    layoutOwnerChangeStats,
     subtaskChangeStats,
     subtaskRepositoryStack,
     taskChangeStats,
@@ -5843,6 +5844,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {...(active.session.taskCheckouts
                         ? { taskCheckoutsOf: active.session.taskCheckouts }
                         : {})}
+                    {...(active.taskRepositories
+                        ? { taskRepositories: active.taskRepositories }
+                        : {})}
                     restarting={
                         active.session.connection.get().drain?.intent === "restart" ||
                         (active.id === updateHost?.id &&
@@ -8263,6 +8267,8 @@ interface HappyAgentWorkspaceSurfaceProps {
     artifacts?: HappyAgentArtifacts;
     /** The repositories a cloud agent checked out; absent anywhere but Happy Cloud. */
     checkoutsOf?: (agentId: string) => HappyAgentCheckoutsStore | undefined;
+    /** What each joined task's checkouts changed, as the sidebar counts them. */
+    taskRepositories?: TaskRepositories;
     /** Every checkout of a cloud task's agents; absent anywhere but Happy Cloud. */
     taskCheckoutsOf?: (agentIds: readonly string[]) => HappyAgentCheckoutsStore | undefined;
     /** Shows an HTML artifact opened beside the conversation as a site of its own. */
@@ -9217,7 +9223,17 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         );
     };
     // A task's Activity always lists its Files, which open from there, with
-    // what changed counted once anything has.
+    // what changed counted once anything has: the count its sidebar row
+    // wears, so the two never disagree. A task no listing covers counts what
+    // this chat's own edits changed.
+    const floatyTaskStats =
+        layoutOwner === undefined
+            ? undefined
+            : layoutOwnerChangeStats(props.taskRepositories, layoutOwner);
+    const floatyTaskTrailing: WorkFloatyRow["trailing"] =
+        props.taskRepositories === undefined
+            ? floatyOwnPlace?.row.trailing
+            : floatyTaskStats && { type: "changes", ...floatyTaskStats };
     const floatyTaskFiles: WorkFloatyPlace | undefined =
         taskPanes === undefined || taskOwnAgentId === undefined || openGroup === undefined
             ? undefined
@@ -9226,9 +9242,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       id: `place:${openGroup.id}`,
                       label: "Files",
                       mark: { type: "folder" },
-                      ...(floatyOwnPlace?.row.trailing
-                          ? { trailing: floatyOwnPlace.row.trailing }
-                          : {}),
+                      ...(floatyTaskTrailing ? { trailing: floatyTaskTrailing } : {}),
                   },
               };
     const floatyPlaces: readonly WorkFloatyPlace[] = [

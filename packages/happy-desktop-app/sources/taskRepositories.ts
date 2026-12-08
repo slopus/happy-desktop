@@ -1,5 +1,6 @@
 import type {
     HappyAgentBotSubtask,
+    HappyAgentLayoutOwner,
     HappyAgentTask,
     HappyAgentTaskRepositoriesSnapshot,
     HappyAgentTaskRepository,
@@ -79,6 +80,23 @@ export function subtaskChangeStats(
     return taskListed === undefined
         ? undefined
         : changeStatsSum(taskListed, subtask.conversation.id);
+}
+
+/**
+ * What the task or subtask a window shows changed, by the sidebar's own count
+ * for its row, so the two always say the same.
+ */
+export function layoutOwnerChangeStats(
+    repositories: TaskRepositories | undefined,
+    owner: HappyAgentLayoutOwner,
+): TaskChangeStats | undefined {
+    if (repositories === undefined) return undefined;
+    if (owner.kind === "task") return taskChangeStats(repositories, owner.task);
+    for (const listed of repositories.tasks.values()) {
+        const stats = subtaskChangeStats(listed, owner.subtask);
+        if (stats !== undefined) return stats;
+    }
+    return undefined;
 }
 
 /** The repositories a task's row wears; empty for a task working in none. */
