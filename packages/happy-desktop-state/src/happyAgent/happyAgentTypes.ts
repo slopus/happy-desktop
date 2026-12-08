@@ -1006,6 +1006,11 @@ export interface HappyAgentModelOption {
     readonly rememberedEffort?: HappyAgentThinkingLevel;
     /** The accounts this provider routes through when it is a pool, in failover order. */
     readonly poolMembers?: readonly HappyAgentPoolMember[];
+    /**
+     * The speeds this model offers on this account, as the catalog labels them, its
+     * default included; empty on a switched-off account, which serves no speed.
+     */
+    readonly serviceTierOptions: readonly HappyAgentServiceTierChoice[];
 }
 
 /** One account a pool routes through, named as the catalog names it. Hidden ones included. */

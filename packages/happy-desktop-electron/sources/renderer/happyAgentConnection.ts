@@ -219,6 +219,7 @@ export interface HappyAgentSession {
         | undefined;
     readonly voiceSettings: HappyAgentVoiceSettingsStore;
     readonly taskSettings: () => import("happy-desktop-state").HappyAgentTaskSettingsStore;
+    readonly rufloSettings: () => import("happy-desktop-state").HappyAgentRufloSettingsStore;
     readonly surfaceSettings: () => import("happy-desktop-state").HappyAgentSurfaceSettingsStore;
     readonly workspace: HappyAgentWorkspaceStore;
     readonly instructions: HappyAgentInstructionsStore;
@@ -936,6 +937,7 @@ export function happyAgentConnectionOpen(input: {
                     taskRepositories: () => client.taskRepositories(),
                     voiceSettings: client.voiceSettings(),
                     taskSettings: () => client.taskSettings(),
+                    rufloSettings: () => client.rufloSettings(),
                     surfaceSettings: () => client.surfaceSettings(),
                     workspace: preparedWorkspace,
                     instructions: client.instructions(),

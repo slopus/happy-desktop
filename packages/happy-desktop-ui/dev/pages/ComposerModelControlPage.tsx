@@ -10,7 +10,9 @@ import {
     type ComposerModelEffort,
     type ComposerModelSelection,
     type ComposerModelService,
+    type ComposerModelSpeed,
     type ComposerModelUsageWatch,
+    composerModelAccountModel,
 } from "../../src/ComposerModelControl";
 import { ComponentPage, Specimen } from "../kit";
 
@@ -476,6 +478,22 @@ const UNAVAILABLE_NOTICE: ComposerModelAccountNotice = {
 };
 
 /** A live picker over fixture data; the preview only seeds its transient state. */
+/** The selection a pick leaves: the speed stays only where the new route offers it. */
+function speedKept(
+    services: readonly ComposerModelService[],
+    current: ComposerModelSelection,
+    next: ComposerModelSelection,
+): ComposerModelSelection {
+    const account = services
+        .find((service) => service.id === next.service)
+        ?.accounts.find((candidate) => candidate.id === next.account);
+    const model = account ? composerModelAccountModel(account, next.model) : undefined;
+    const kept =
+        current.speed !== undefined &&
+        model?.speeds?.some((speed) => speed.id === current.speed) === true;
+    return kept ? { ...next, speed: current.speed } : next;
+}
+
 function Picker(props: {
     preview?: ComposerModelControlPreview;
     selection?: ComposerModelSelection;
@@ -483,14 +501,25 @@ function Picker(props: {
     accountNotice?: ComposerModelAccountNotice;
     services?: readonly ComposerModelService[];
     usageWatch?: ComposerModelUsageWatch;
+    /** Offers the speeds the fixture's models carry, as a conversation does. */
+    speeds?: boolean;
     quickPicks?: readonly ComposerModelSelection[];
 }) {
     const [selection, selectionSet] = useState(props.selection ?? ASTRA);
+    const services = props.services ?? SERVICES;
     return (
         <ComposerModelControl
             accountNotice={props.accountNotice}
             onAccountsManage={chiefOfStaffAsk}
-            onSelect={selectionSet}
+            onSelect={(next) => selectionSet(speedKept(services, selection, next))}
+            {...(props.speeds
+                ? {
+                      onSpeedSelect: (speed: string | null) => {
+                          const { speed: _previous, ...rest } = selection;
+                          selectionSet(speed === null ? rest : { ...rest, speed });
+                      },
+                  }
+                : {})}
             preview={props.preview}
             quickPicks={props.quickPicks}
             selection={selection}
@@ -525,6 +554,7 @@ function Open(props: {
     accountNotice?: ComposerModelAccountNotice;
     services?: readonly ComposerModelService[];
     usageWatch?: ComposerModelUsageWatch;
+    speeds?: boolean;
     quickPicks?: readonly ComposerModelSelection[];
     height?: number;
     width?: number | string;
@@ -532,6 +562,7 @@ function Open(props: {
     return (
         <Anchor height={props.height} width={props.width}>
             <Picker
+                speeds={props.speeds}
                 accountNotice={props.accountNotice}
                 preview={{ panel: "model", ...props.preview }}
                 quickPicks={props.quickPicks}
@@ -614,6 +645,68 @@ const claudeWeekSpent = usageWith("claude", {
     week: { label: "Week", usedPercent: 100, resets: "resets Thu 6:00 PM", blocking: true },
     limit: { state: "blocked", resets: "Thu 6:00 PM" },
 });
+
+const STANDARD_FAST: readonly ComposerModelSpeed[] = [
+    { id: null, label: "Standard" },
+    { id: "priority", label: "Fast" },
+];
+const STANDARD_ONLY: readonly ComposerModelSpeed[] = [{ id: null, label: "Standard" }];
+function withSpeeds(
+    models: readonly ComposerModelChoice[],
+    speeds: readonly ComposerModelSpeed[],
+): readonly ComposerModelChoice[] {
+    return models.map((model) => ({ ...model, speeds }));
+}
+/* Each service's harnesses, and the speeds each one's route offers. */
+const SPEED_SERVICES: readonly ComposerModelService[] = [
+    {
+        id: "codex",
+        label: "Codex",
+        account: "happy_openai",
+        accounts: [
+            {
+                id: "happy_openai",
+                label: "Happy Agent · OpenAI",
+                models: withSpeeds(CODEX_MODELS, STANDARD_FAST),
+            },
+            {
+                id: "codex_cli",
+                label: "Codex CLI · OpenAI",
+                models: withSpeeds(CODEX_MODELS, STANDARD_FAST),
+            },
+        ],
+    },
+    {
+        id: "claude",
+        label: "Claude",
+        account: "claude_code_omniroute",
+        accounts: [
+            {
+                id: "happy_claude",
+                label: "Happy Agent · Claude",
+                models: withSpeeds(CLAUDE_MODELS, STANDARD_ONLY),
+            },
+            {
+                id: "claude_code_omniroute",
+                label: "Claude Code · OmniRoute",
+                models: withSpeeds(CLAUDE_MODELS, STANDARD_ONLY),
+            },
+        ],
+    },
+];
+const SOL_FAST: ComposerModelSelection = {
+    service: "codex",
+    account: "happy_openai",
+    model: "gpt-6-sol",
+    effort: "high",
+    speed: "priority",
+};
+const OPUS_OMNIROUTE: ComposerModelSelection = {
+    service: "claude",
+    account: "claude_code_omniroute",
+    model: "opus-5-5",
+    effort: "high",
+};
 
 /** The closed pill on Opus, with room above it for its label. */
 function Pill(props: {
@@ -1061,7 +1154,7 @@ export function ComposerModelControlPage() {
             <Specimen
                 number="26c"
                 label="Re-checking"
-                detail="The same account while the daemon reads it: Updating… under the yellow line, and the arrows of All accounts turn, since an account is being read."
+                detail="The same account while the daemon reads it: Updating… under the yellow line, and the arrows on the harness header turn, since an account is being read."
                 stage="surface"
             >
                 <Open
@@ -1221,6 +1314,80 @@ export function ComposerModelControlPage() {
                 stage="surface"
             >
                 <Open preview={{ panel: "main" }} height={320} quickPicks={QUICK_PICKS} />
+            </Specimen>
+            <Specimen
+                number="39"
+                label="Speed"
+                detail="A route with more than one speed adds Speed under Effort. Fast is on, so the pill names it after the effort."
+                stage="surface"
+            >
+                <Open
+                    preview={{ panel: "main" }}
+                    selection={SOL_FAST}
+                    services={SPEED_SERVICES}
+                    speeds
+                    height={240}
+                />
+            </Specimen>
+            <Specimen
+                number="40"
+                label="Speed list"
+                detail="Speed opens the route's speeds beside the menu: Standard, the route's default, and Fast."
+                stage="surface"
+            >
+                <Open
+                    preview={{ panel: "speed" }}
+                    selection={SOL_FAST}
+                    services={SPEED_SERVICES}
+                    speeds
+                    height={240}
+                />
+            </Specimen>
+            <Specimen
+                number="41"
+                label="Harness speeds"
+                detail="Each harness names the speeds its route offers. Switching works as it always has."
+                stage="surface"
+            >
+                <Open
+                    preview={{ accounts: "codex", accountHover: "happy_openai" }}
+                    selection={SOL_FAST}
+                    services={SPEED_SERVICES}
+                    speeds
+                    width={1140}
+                />
+            </Specimen>
+            <Specimen
+                number="42"
+                label="One speed"
+                detail="A route with one speed, such as Omni Route, keeps the pill as it is; the menu only names the speed."
+                stage="surface"
+            >
+                <Open
+                    preview={{ panel: "main" }}
+                    selection={OPUS_OMNIROUTE}
+                    services={SPEED_SERVICES}
+                    speeds
+                    height={240}
+                />
+            </Specimen>
+            <Specimen
+                number="43"
+                label="Speed not offered after a switch"
+                detail="Switching to a harness whose route lacks Fast returns to Standard, at the standard rate, and says so."
+                stage="surface"
+            >
+                <Open
+                    preview={{
+                        panel: "main",
+                        speedNotice:
+                            "Fast isn't offered on Claude Code · OmniRoute. Using Standard.",
+                    }}
+                    selection={OPUS_OMNIROUTE}
+                    services={SPEED_SERVICES}
+                    speeds
+                    height={260}
+                />
             </Specimen>
         </ComponentPage>
     );

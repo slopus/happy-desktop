@@ -78,6 +78,10 @@ import {
     happyAgentTaskSettingsStoreCreate,
     type HappyAgentTaskSettingsStore,
 } from "./happyAgentTaskSettingsStore.js";
+import {
+    happyAgentRufloSettingsStoreCreate,
+    type HappyAgentRufloSettingsStore,
+} from "./happyAgentRufloSettings.js";
 import { happyAgentCloudTeamUsageAllowed } from "./happyAgentCloudTeamUsage.js";
 import {
     happyAgentSurfaceSettingsStoreCreate,
@@ -500,6 +504,8 @@ export interface HappyAgentWorkspaceClient {
     voiceSettings(): HappyAgentVoiceSettingsStore;
     /** The authenticated person's task autojoin preference, materialized on first access. */
     taskSettings(): HappyAgentTaskSettingsStore;
+    /** The authenticated person's Ruflo preference, materialized on first access. */
+    rufloSettings(): HappyAgentRufloSettingsStore;
     /** The authenticated person's Surface autojoin preference, materialized on first access. */
     surfaceSettings(): HappyAgentSurfaceSettingsStore;
     /**
@@ -1090,6 +1096,7 @@ export function happyAgentWorkspaceClientCreate(
     let taskRepositoriesStore: HappyAgentTaskRepositoriesStore | undefined;
     let voiceSettingsStore: HappyAgentVoiceSettingsStore | undefined;
     let taskSettingsStore: HappyAgentTaskSettingsStore | undefined;
+    let rufloSettingsStore: HappyAgentRufloSettingsStore | undefined;
     let surfaceSettingsStore: HappyAgentSurfaceSettingsStore | undefined;
     let instructionsStore: HappyAgentInstructionsStore | undefined;
     let securityPolicyStore: HappyAgentSecurityPolicyStore | undefined;
@@ -1940,6 +1947,14 @@ export function happyAgentWorkspaceClientCreate(
             });
             return taskSettingsStore;
         },
+        rufloSettings() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            rufloSettingsStore ??= happyAgentRufloSettingsStoreCreate({
+                client: deps.client,
+                sync: deps.connection.sync,
+            });
+            return rufloSettingsStore;
+        },
         surfaceSettings() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             surfaceSettingsStore ??= happyAgentSurfaceSettingsStoreCreate({
@@ -2213,6 +2228,8 @@ export function happyAgentWorkspaceClientCreate(
             voiceSettingsStore = undefined;
             taskSettingsStore?.[Symbol.dispose]();
             taskSettingsStore = undefined;
+            rufloSettingsStore?.[Symbol.dispose]();
+            rufloSettingsStore = undefined;
             surfaceSettingsStore?.[Symbol.dispose]();
             surfaceSettingsStore = undefined;
             instructionsStore?.[Symbol.dispose]();

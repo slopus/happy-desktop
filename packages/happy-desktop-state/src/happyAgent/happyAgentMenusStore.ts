@@ -78,6 +78,7 @@ export function happyAgentMenusDerive(
                 ? { rememberedEffort }
                 : {}),
             ...(poolMembers === undefined ? {} : { poolMembers }),
+            serviceTierOptions: disabled ? [] : model.serviceTierOptions,
         };
     };
     let currentOption: HappyAgentModelOption | undefined;

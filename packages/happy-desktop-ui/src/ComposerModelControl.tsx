@@ -23,11 +23,21 @@ export type ComposerModelEffort = {
     /** A shorter name where space is tight, such as "Extra" for Extra High in a quick pick. */
     shortLabel?: string;
 };
+/** One speed a model offers on its account; `null` is the route's standard speed. */
+export type ComposerModelSpeed = {
+    id: string | null;
+    label: string;
+};
 export type ComposerModelChoice = {
     id: string;
     label: string;
     /** Every effort the model supports, least to most. Empty shows no effort. */
     efforts: readonly ComposerModelEffort[];
+    /**
+     * Every speed the model offers on its account, the standard one first. Absent
+     * where speed is not chosen here; one entry shows the speed without a choice.
+     */
+    speeds?: readonly ComposerModelSpeed[];
     /** The effort the model starts on when picked without one. */
     effort?: string;
     disabled?: boolean;
@@ -137,6 +147,8 @@ export type ComposerModelSelection = {
     account: string;
     model: string;
     effort?: string;
+    /** The chosen speed; absent is the route's standard speed. Changed through `onSpeedSelect`. */
+    speed?: string;
 };
 /**
  * Why the selected account is shown beside the pill although it is not one of
@@ -198,8 +210,8 @@ export function useComposerModelUsage(
     const source = watch ?? USAGE_NONE;
     return useSyncExternalStore(source.subscribe, source.get, source.get);
 }
-/** The menu's own two rows, and the list each of them opens beside it. */
-export type ComposerModelPanel = "main" | "model" | "effort";
+/** The menu's own rows, and the list each of them opens beside it. */
+export type ComposerModelPanel = "main" | "model" | "effort" | "speed";
 /**
  * Transient states rendered directly, so a blueprint or test can show them
  * without driving a pointer. Each value only seeds the control's local state.
@@ -223,6 +235,8 @@ export type ComposerModelControlPreview = {
     accountNoticeOpen?: boolean;
     /** The pill's usage warning label, shown open. */
     usageWarningOpen?: boolean;
+    /** The notice a harness switch leaves when the new route lacks the chosen speed. */
+    speedNotice?: string;
 };
 export type ComposerModelControlProps = {
     className?: string;
@@ -261,6 +275,8 @@ export type ComposerModelControlProps = {
      * closes the menu; stepping with horizontal scroll or arrow keys keeps it open.
      */
     onSelect?(selection: ComposerModelSelection): void;
+    /** A speed was picked for the selected model; `null` is its standard speed. Closes the menu. */
+    onSpeedSelect?(speed: string | null): void;
     /** Must keep one identity while its source is unchanged: a new one restarts the watch. */
     usageWatch?: ComposerModelUsageWatch;
     preview?: ComposerModelControlPreview;
@@ -439,9 +455,9 @@ function Check() {
     );
 }
 
-/** One of the menu's two rows: its name, its current choice, and a chevron to its list. */
+/** One of the menu's rows: its name, its current choice, and a chevron to its list. */
 function Setting(props: {
-    kind: "model" | "effort";
+    kind: "model" | "effort" | "speed";
     label: string;
     value: string;
     open: boolean;
@@ -468,6 +484,27 @@ function Setting(props: {
                 <Icon name="chevron-right" size={16} />
             </span>
         </button>
+    );
+}
+
+/**
+ * The speed of a route that offers only one: shown so the reader knows it, but
+ * not a choice, so it opens nothing.
+ */
+function SpeedOnly(props: { label: string }) {
+    return (
+        <div
+            className="happy-composer-model-control__setting happy-composer-model-control__setting-static"
+            data-happy-desktop-ui="composer-model-control-speed-only"
+        >
+            <span className="happy-composer-model-control__setting-line">
+                <span>Speed</span>
+                <span className="happy-composer-model-control__setting-value">{props.label}</span>
+            </span>
+            <span className="happy-composer-model-control__setting-note">
+                {"Fast isn't offered here"}
+            </span>
+        </div>
     );
 }
 
@@ -934,12 +971,12 @@ function failureMessage(error: unknown, fallback: string) {
 }
 
 /**
- * The account panel's header, sized like a service's: "All accounts", and the
- * one button on it, which re-checks every account now. The line itself is not
- * a target. The arrows turn while the request is on its way or any account is
- * being read.
+ * The account panel's header, sized like a service's: which service's harness
+ * is chosen here, such as "Harness for Codex", and the one button on it, which
+ * re-checks every account now. The line itself is not a target. The arrows
+ * turn while the request is on its way or any account is being read.
  */
-function AccountsRecheck(props: { reading: boolean; onRecheck(): Promise<void> }) {
+function AccountsRecheck(props: { label: string; reading: boolean; onRecheck(): Promise<void> }) {
     const [request, setRequest] = useState<{ pending: boolean; error?: string }>({
         pending: false,
     });
@@ -950,7 +987,7 @@ function AccountsRecheck(props: { reading: boolean; onRecheck(): Promise<void> }
                 className="happy-composer-model-control__service-header happy-composer-model-control__recheck"
                 data-happy-desktop-ui="composer-model-control-accounts-recheck"
             >
-                <span className="happy-composer-model-control__service-name">All accounts</span>
+                <span className="happy-composer-model-control__service-name">{props.label}</span>
                 <Button
                     aria-busy={busy}
                     aria-label="Re-check all accounts"
@@ -1224,11 +1261,17 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     const [manage, setManage] = useState<{ pending: boolean; error?: string }>({
         pending: false,
     });
+    /** Said once a harness switch drops a speed the new route lacks; gone when the menu closes. */
+    const [speedNotice, setSpeedNotice] = useState<string | null>(preview?.speedNotice ?? null);
     const modelLabel = !hasModels
         ? "Models not configured"
         : (selectedModel?.label ?? selection?.model ?? "");
     const effortCurrent = selectedRow ? effortIndex(selectedRow) : -1;
     const effortLabel = selectedRow?.model.efforts[effortCurrent]?.label;
+    const speeds = selectedModel?.speeds ?? [];
+    const speedCurrent = speeds.find((speed) => speed.id === (selection?.speed ?? null));
+    /** Only a speed above the standard one is named on the closed pill. */
+    const speedShown = speedCurrent?.id == null ? undefined : speedCurrent.label;
     const warning = selection
         ? usageWarning(liveUsage?.accounts.get(selection.account))
         : undefined;
@@ -1261,6 +1304,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     const close = () => {
         setPanel(null);
         setAccounts(null);
+        setSpeedNotice(null);
     };
     /** Opening the menu is the moment to ask for current usage of every account it lists. */
     const menuOpen = () => {
@@ -1272,8 +1316,22 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         if (next.account !== selection?.account) props.usageWatch?.refresh([next.account]);
         props.onSelect?.(next);
     };
+    /**
+     * A switch onto a model whose route lacks the chosen speed falls back to the
+     * standard one, at the standard rate; the menu says so before it closes.
+     * Returns whether it did.
+     */
+    const speedDropNotice = (model: ComposerModelChoice, account: ComposerModelAccount) => {
+        setSpeedNotice(null);
+        if (selection?.speed === undefined || speedCurrent === undefined) return false;
+        if (model.speeds?.some((speed) => speed.id === selection.speed)) return false;
+        // On the same harness only the model changed, so the model is what lacks it.
+        const route = account.id === selection.account ? model.label : account.label;
+        setSpeedNotice(`${speedCurrent.label} isn't offered on ${route}. Using Standard.`);
+        return true;
+    };
     /** A row of the menu toggles its own list; the menu itself stays open. */
-    const panelToggle = (next: "model" | "effort") => {
+    const panelToggle = (next: "model" | "effort" | "speed") => {
         setAccounts(null);
         setPanel((current) => (current === next ? "main" : next));
     };
@@ -1294,8 +1352,17 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         const next = effortIndex(row) + direction;
         if (next >= 0 && next < row.model.efforts.length) effortPick(row, next);
     };
-    /** A quick pick moves to its model and effort at once, and closes the menu. */
+    /**
+     * A quick pick moves to its model and effort at once, and closes the menu,
+     * unless the pick lost the chosen speed: then, as for a model pick, the menu
+     * stays open on its own rows so the notice is read.
+     */
     const quickPick = (pick: (typeof quickPicks)[number]) => {
+        const account = props.services
+            .find((service) => service.id === pick.row.service)
+            ?.accounts.find((candidate) => candidate.id === pick.row.account);
+        const dropped =
+            !pick.selected && account !== undefined && speedDropNotice(pick.row.model, account);
         if (!pick.selected) {
             const effort = pick.effort;
             if (effort !== undefined)
@@ -1307,10 +1374,18 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 effort: pick.effort?.id,
             });
         }
-        close();
+        if (dropped) {
+            setAccounts(null);
+            setPanel("main");
+        } else close();
     };
     const modelPick = (row: Row) => {
         if (row.model.disabled) return;
+        const account = props.services
+            .find((service) => service.id === row.service)
+            ?.accounts.find((candidate) => candidate.id === row.account);
+        const dropped =
+            !row.selected && account !== undefined && speedDropNotice(row.model, account);
         if (!row.selected)
             select({
                 service: row.service,
@@ -1318,7 +1393,12 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 model: row.model.id,
                 effort: row.model.efforts[effortIndex(row)]?.id,
             });
-        close();
+        if (dropped) {
+            // A deliberate exception to closing on a model pick: the menu stays
+            // open on its own rows so the notice that the speed fell back is read.
+            setAccounts(null);
+            setPanel("main");
+        } else close();
     };
 
     /**
@@ -1344,6 +1424,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
             model.effort,
             efforts[0],
         ].find((candidate) => candidate !== undefined && efforts.includes(candidate));
+        speedDropNotice(model, account);
         select({ service: service.id, account: account.id, model: model.id, effort });
     };
     /** Steps to the neighbouring account, stopping at either end. */
@@ -1486,14 +1567,43 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 className="happy-composer-model-control__popup happy-composer-model-control__accounts"
                 data-happy-desktop-ui="composer-model-control-accounts"
                 data-popup=""
+                data-route-speeds={
+                    service.accounts.some(
+                        (account) =>
+                            (composerModelAccountModel(account, selection?.model)?.speeds?.length ??
+                                0) > 0,
+                    )
+                        ? ""
+                        : undefined
+                }
                 key={service.id}
                 ref={placeAccounts}
                 role="menu"
             >
                 <div className="happy-composer-model-control__account-list">
-                    {recheck ? <AccountsRecheck onRecheck={recheck} reading={reading} /> : null}
+                    {recheck ? (
+                        <AccountsRecheck
+                            label={`Harness for ${service.label}`}
+                            onRecheck={recheck}
+                            reading={reading}
+                        />
+                    ) : (
+                        <div
+                            className="happy-composer-model-control__service-header"
+                            data-happy-desktop-ui="composer-model-control-accounts-heading"
+                        >
+                            <span className="happy-composer-model-control__service-name">
+                                Harness for {service.label}
+                            </span>
+                        </div>
+                    )}
                     {service.accounts.map((account) => {
                         const current = account.id === accountOf(service);
+                        // The speeds of the model a switch to this account lands on.
+                        const routeSpeeds = composerModelAccountModel(
+                            account,
+                            selection?.model,
+                        )?.speeds;
                         return (
                             <Fragment key={account.id}>
                                 <button
@@ -1529,6 +1639,15 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                         </span>
                                         {current ? <Check /> : null}
                                     </span>
+                                    {routeSpeeds === undefined ||
+                                    routeSpeeds.length === 0 ? null : (
+                                        <span
+                                            className="happy-composer-model-control__account-speeds"
+                                            data-happy-desktop-ui="composer-model-control-account-speeds"
+                                        >
+                                            {routeSpeeds.map((speed) => speed.label).join(" · ")}
+                                        </span>
+                                    )}
                                     <ComposerModelAccountGauge usage={usageOf(account)} />
                                 </button>
                                 {account.members === undefined ||
@@ -1598,6 +1717,43 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         </div>
     );
 
+    const renderSpeeds = () => (
+        <div
+            aria-label="Select speed"
+            className="happy-composer-model-control__list-panel happy-composer-model-control__speeds"
+            data-happy-desktop-ui="composer-model-control-speeds"
+            ref={placeList}
+            role="menu"
+        >
+            {speeds.map((speed) => {
+                const current = speed === speedCurrent;
+                return (
+                    <button
+                        aria-checked={current}
+                        className="happy-composer-model-control__option"
+                        data-menu-item="speed"
+                        key={speed.id ?? ""}
+                        onClick={() => {
+                            if (!current) props.onSpeedSelect?.(speed.id);
+                            close();
+                        }}
+                        role="menuitemradio"
+                        type="button"
+                    >
+                        <span className="happy-composer-model-control__option-main">
+                            <span className="happy-composer-model-control__name">
+                                {speed.label}
+                            </span>
+                            {current ? <Check /> : null}
+                        </span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+    /** A speed is offered only where the owner takes the choice and the route has two. */
+    const speedChoosable = props.onSpeedSelect !== undefined && speeds.length > 1;
+
     return (
         <div
             className={["happy-composer-model-control", props.className].filter(Boolean).join(" ")}
@@ -1614,7 +1770,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 if (accounts !== null) {
                     root.current?.querySelector<HTMLElement>("[data-popup-anchor]")?.focus();
                     setAccounts(null);
-                } else if (panel === "model" || panel === "effort") {
+                } else if (panel === "model" || panel === "effort" || panel === "speed") {
                     root.current?.querySelector<HTMLElement>("[data-panel-anchor]")?.focus();
                     setPanel("main");
                 } else {
@@ -1637,7 +1793,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 aria-haspopup={hasModels ? "dialog" : undefined}
                 aria-label={
                     hasModels
-                        ? `Model: ${modelLabel}.${effortLabel ? ` Effort: ${effortLabel}.` : ""}${warning ? ` ${warning.label}.` : ""}`
+                        ? `Model: ${modelLabel}.${effortLabel ? ` Effort: ${effortLabel}.` : ""}${speedShown ? ` Speed: ${speedShown}.` : ""}${warning ? ` ${warning.label}.` : ""}`
                         : modelLabel
                 }
                 className="happy-composer-model-control__trigger"
@@ -1665,6 +1821,9 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                     <span>{modelLabel}</span>
                     {hasModels && effortLabel ? (
                         <span className="happy-composer-model-control__effort">{effortLabel}</span>
+                    ) : null}
+                    {hasModels && speedShown ? (
+                        <span className="happy-composer-model-control__effort">· {speedShown}</span>
                     ) : null}
                 </span>
                 {hasModels ? (
@@ -1734,6 +1893,26 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                             open={panel === "effort"}
                             value={effortLabel}
                         />
+                    ) : null}
+                    {speedChoosable && speedCurrent ? (
+                        <Setting
+                            kind="speed"
+                            label="Speed"
+                            onClick={() => panelToggle("speed")}
+                            open={panel === "speed"}
+                            value={speedCurrent.label}
+                        />
+                    ) : props.onSpeedSelect !== undefined && speeds[0] && speeds.length === 1 ? (
+                        <SpeedOnly label={speeds[0].label} />
+                    ) : null}
+                    {speedNotice ? (
+                        <p
+                            className="happy-composer-model-control__speed-notice"
+                            data-happy-desktop-ui="composer-model-control-speed-notice"
+                            role="status"
+                        >
+                            {speedNotice}
+                        </p>
                     ) : null}
                     {panel === "model" ? (
                         <div
@@ -1920,6 +2099,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                         </div>
                     ) : null}
                     {panel === "effort" && selectedRow ? renderEfforts(selectedRow) : null}
+                    {panel === "speed" && speedChoosable ? renderSpeeds() : null}
                 </div>
             ) : null}
         </div>

@@ -223,6 +223,7 @@ const OPTION: HappyAgentModelOption = {
         { level: "high", label: "High" },
     ],
     defaultEffort: "medium",
+    serviceTierOptions: [],
 };
 
 function menusOn(

@@ -2584,6 +2584,14 @@ button.happy-agent-members__row:focus-visible {
     width: 100%;
 }
 
+/* Settings › Ruflo: a limit Ruflo keeps, shown where a row's control would sit. */
+.happy-agent-ruflo-settings__value {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    text-align: right;
+}
+
 /* ---- Policies ------------------------------------------------------------ */
 
 .happy-agent-policies__empty {

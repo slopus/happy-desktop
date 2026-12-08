@@ -182,6 +182,61 @@
     white-space: nowrap;
 }
 
+/* A route with one speed names it in the menu without offering a choice: the
+ * row reads a step quieter and says why there is nothing to pick. */
+.happy-composer-model-control__setting-static {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 2px;
+    height: auto;
+    min-height: 40px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+/* Not a choice, so pointing at it lights nothing. */
+.happy-composer-model-control__setting-static:hover {
+    background: transparent;
+}
+
+.happy-composer-model-control__setting-line {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.happy-composer-model-control__setting-note,
+.happy-composer-model-control__speed-notice {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+}
+
+/* What a harness switch changed about the speed, under the rows it changed. */
+.happy-composer-model-control__speed-notice {
+    margin: 0;
+    padding: 4px 10px;
+}
+
+/* An account panel that names each route's speeds takes room for them, so a
+ * harness's name stays whole beside "Standard · Fast" instead of giving way. */
+.happy-composer-model-control__accounts[data-route-speeds] {
+    max-width: 320px;
+}
+
+/* The speeds an account's route offers, after its name and before its gauge. */
+.happy-composer-model-control__account-speeds {
+    flex: 0 0 auto;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    white-space: nowrap;
+}
+
 /* The chevron reads as a quiet hint a step after the value, not as part of it.
  * Its glyph is narrower than its box, so pulling the box out by its side bearing
  * ends the ink where a check ends below the quick picks, both on the row's inset. */
@@ -914,4 +969,11 @@
 .happy-composer-model-control__pool[data-tone="critical"]
     .happy-composer-model-control__usage-value {
     color: var(--warning-critical);
+}
+
+/* With no list to open, its value still ends where the other rows' values do,
+ * before the chevron they carry: its 4px lead, 16px glyph, less the 5px it is
+ * pulled out by its side bearing. */
+.happy-composer-model-control__setting-static .happy-composer-model-control__setting-value {
+    margin-right: 15px;
 }
