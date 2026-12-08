@@ -43,8 +43,8 @@ import {
     happyAgentWorkspacePlaceStoreCreate,
     type HappyAgentPeekTarget,
     type HappyAgentWorkspacePlaceStore,
-    conversationFileChanges,
-    conversationFileDiff,
+    conversationEditsFileChanges,
+    conversationEditsFileDiff,
     gptLiveStoreNoop,
     happyAgentAgentTitleOfWorkspace,
     happyAgentBotSubtasks,
@@ -9107,12 +9107,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const floatyEdits =
         floatyFromGit || conversation.type !== "ready"
             ? []
-            : conversationFileChanges(conversation.value.entries, conversationCwd);
+            : conversationEditsFileChanges(conversation.value.fileEdits, conversationCwd);
     const changeDiff =
         panel.changeViewPath === undefined || conversation.type !== "ready"
             ? undefined
-            : conversationFileDiff(
-                  conversation.value.entries,
+            : conversationEditsFileDiff(
+                  conversation.value.fileEdits,
                   panel.changeViewPath,
                   conversationCwd,
               );
@@ -10379,8 +10379,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     conversation.type === "ready" &&
                     changesCheckouts?.targets.get(tab.path)?.kind !== "open" &&
                     !(openGroup?.changes.some((change) => change.path === tab.path) ?? false)
-                        ? conversationFileDiff(
-                              conversation.value.entries,
+                        ? conversationEditsFileDiff(
+                              conversation.value.fileEdits,
                               conversationCwd === undefined
                                   ? tab.path
                                   : `${conversationCwd.replace(/\/+$/u, "")}/${tab.path}`,

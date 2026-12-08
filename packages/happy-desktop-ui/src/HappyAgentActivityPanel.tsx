@@ -252,7 +252,7 @@ function BackgroundProcessRow(props: {
                 arguments={[process.command]}
                 accessibleLabel={`Terminal ${process.command}, ${processOutcome(process)}`}
                 icon="terminal"
-                meta={[processOutcome(process), process.cwd]}
+                meta={[processOutcome(process), ...(process.cwd === "" ? [] : [process.cwd])]}
                 placement="panel"
                 trailing={
                     props.onStop && process.status === "running" ? (
@@ -544,11 +544,11 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                             data-happy-desktop-ui="happy-agent-activity-finished"
                         >
                             <summary className="happy-agent-activity__fold-summary">
-                                <Icon name="chevron-right" size={12} />
                                 <span>Finished</span>
                                 <span className="happy-agent-activity__count">
                                     {finishedSubagents.length + exitedProcesses.length}
                                 </span>
+                                <Icon name="chevron-right" size={12} />
                             </summary>
                             <div className="happy-agent-activity__group-content">
                                 <AgentSection

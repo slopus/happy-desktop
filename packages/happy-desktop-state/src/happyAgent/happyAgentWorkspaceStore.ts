@@ -361,6 +361,8 @@ export interface HappyAgentConversationSnapshot {
     readonly goal?: HappyAgentGoal;
     readonly subagents: readonly SubagentSummary[];
     readonly backgroundProcesses: readonly HappyAgentBackgroundProcess[];
+    /** Every call that edited files, folded turns included; see `HappyAgentChatSnapshot`. */
+    readonly fileEdits: HappyAgentChatSnapshot["fileEdits"];
     /** Background terminal ids classified from the live transcript/process projection. */
     readonly detachedBackgroundProcessIds: ReadonlySet<number>;
     readonly showReasoning: boolean;
@@ -3403,6 +3405,7 @@ export function happyAgentWorkspaceStoreCreate(
             ...(chat.title ? { title: chat.title } : {}),
             ...(chat.cwd ? { subtitle: chat.cwd } : {}),
             entries: chat.entries,
+            fileEdits: chat.fileEdits,
             errorAssistance: errorAssistanceProject(chat),
             composer: draft,
             running: chat.runStatus === "running",
@@ -10947,6 +10950,7 @@ function conversationAcquiring(
         ...(summary?.title ? { title: summary.title } : {}),
         ...(summary?.subtitle ? { subtitle: summary.subtitle } : {}),
         entries: NO_ENTRIES,
+        fileEdits: [],
         errorAssistance: NO_ERROR_ASSISTANCE,
         composer,
         running: false,
