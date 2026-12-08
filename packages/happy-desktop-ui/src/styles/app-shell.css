@@ -106,6 +106,12 @@
     --happy-tabbed-pane-bar-height: var(--happy-integrated-band-height);
 }
 
+/* A task layout's band is the same one, so its corner controls stand level
+   with the strips in it at any zoom. */
+.happy-desktop-app-shell[data-navigation-chrome="integrated"] .happy-task-layout {
+    --happy-task-layout-band: var(--happy-integrated-band-height);
+}
+
 .happy-desktop-app-shell[data-navigation-chrome="integrated"]
     .happy-tabbed-pane
     .happy-tabbed-pane__bar {
@@ -1071,12 +1077,15 @@
  * A task whose chat runs under the band stands its corner controls in pills
  * (TaskLayout's `controlsAppearance`, C-392 HeaderPill). A folded sidebar's
  * toggle and new-work action join them in a pill of their own, drawn as
- * HeaderPill draws one; back and forward stay with the open sidebar. The
- * pill's 4px end stands left of the toggle, so the toggle holds its place.
+ * HeaderPill draws one (header-pill.css has its geometry); back and forward
+ * stay with the open sidebar. The pill's 2px inset stands left of the
+ * toggle, so the toggle holds its place.
  */
 .happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed] {
-    padding-left: calc(var(--happy-integrated-leading-inset) - 4px);
+    align-items: flex-start;
+    padding-top: var(--happy-header-pill-top);
+    padding-left: calc(var(--happy-integrated-leading-inset) - var(--happy-header-pill-inset));
 }
 
 .happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
@@ -1092,9 +1101,9 @@
     display: flex;
     flex: none;
     align-items: center;
-    gap: 2px;
-    height: 32px;
-    padding: 2px 4px;
+    gap: var(--happy-header-pill-inset);
+    height: var(--happy-header-pill-size);
+    padding: var(--happy-header-pill-inset);
     border-radius: var(--happy-radius-pill);
     background: var(--surface-pressed);
 }
@@ -1110,5 +1119,23 @@
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
     > .happy-desktop-app-shell__sidebar-pill
     :is(.happy-desktop-app-shell__sidebar-toggle, .happy-desktop-app-shell__new-work) {
+    width: var(--happy-header-pill-control);
+    height: var(--happy-header-pill-control);
     border-radius: var(--happy-radius-pill);
+}
+
+/* The toggle alone, with no new-work action: a circle, the toggle its face. */
+.happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
+    > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
+    > .happy-desktop-app-shell__sidebar-pill:not(:has(> :nth-child(2))) {
+    width: var(--happy-header-pill-size);
+    padding: 0;
+}
+
+.happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
+    > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
+    > .happy-desktop-app-shell__sidebar-pill:not(:has(> :nth-child(2)))
+    .happy-desktop-app-shell__sidebar-toggle {
+    width: var(--happy-header-pill-size);
+    height: var(--happy-header-pill-size);
 }

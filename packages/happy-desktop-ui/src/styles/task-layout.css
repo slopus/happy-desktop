@@ -307,20 +307,25 @@
     --happy-task-layout-controls: 64px;
 }
 
-/* In a pill the controls stand 8px off main's edge, in the pill's 4px ends:
-   8px, 4px, a 28px button, 2px and 30px more for each further one, 4px. */
+/* In a pill the controls stand 8px off main's edge: one control is a 32px
+   circle; two are 2px, two 28px buttons 2px apart, 2px. */
 .happy-task-layout[data-header-pill] {
     --happy-task-layout-toggle-inset: 8px;
-    --happy-task-layout-controls: 44px;
+    --happy-task-layout-controls: 40px;
 }
 
 .happy-task-layout[data-header-pill][data-side-toggle][data-add] {
-    --happy-task-layout-controls: 74px;
+    --happy-task-layout-controls: 70px;
+}
+
+.happy-task-layout[data-header-pill] > .happy-task-layout__toggle {
+    align-items: flex-start;
+    padding-top: var(--happy-header-pill-top, 4px);
 }
 
 /*
- * The pill over main's top band beside its corner controls, centred in the
- * band. Its trailing edge is the content column's, where the composer below
+ * The pill over main's top band beside its corner controls, as far below
+ * the window's top as above a side strip's hairline (header-pill.css). Its trailing edge is the content column's, where the composer below
  * ends (the column's margin and the dock's 20px trailing padding,
  * conversation.css), until that would bring it within 8px of the corner
  * controls; there it stands 8px before them instead. Laid over the pane, so
@@ -330,7 +335,7 @@
     /* Over the pane's content, out of its layout, as the corner controls are. */
     position: absolute;
     z-index: 7;
-    top: calc((var(--happy-task-layout-band) - 32px) / 2);
+    top: var(--happy-header-pill-top, 4px);
     right: max(
         calc(max(0px, (100% - var(--happy-content-measure)) / 2) + 20px),
         calc(

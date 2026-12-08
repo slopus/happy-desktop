@@ -256,10 +256,9 @@
  * faces are placed from its trailing edge, so a face's slot does not move
  * when the box widens.
  *
- * The leading face starts 2px into the box (the trailing one ends 4px before
- * its end), 6px from the pill's edge past
- * its 4px end, so its centre is 16px in and on the midline: the centre of
- * the pill's round end. Its 26px ring (a 1.5px stroke, 1.5px off the face) is then
+ * The leading face starts 4px into the box (the trailing one ends 4px before
+ * its end), 6px from the pill's edge past its 2px inset, so its centre is
+ * 16px in and on the midline: the centre of the pill's round end. Its 26px ring (a 1.5px stroke, 1.5px off the face) is then
  * the pill's end drawn 3px in, the same distance on both axes, and holds that
  * size: it breathes by opacity alone, since scaling it would break the curve.
  */
