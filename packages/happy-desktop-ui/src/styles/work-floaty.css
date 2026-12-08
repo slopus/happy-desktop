@@ -39,6 +39,20 @@
     padding-left: calc(var(--happy-panel-row-padding) + 8px);
 }
 
+/* In a listing what a row counts follows its name rather than the far edge,
+   and a place's changes read in their own tones from the start. */
+.happy-work-floaty[data-placement="panel"] .happy-work-floaty__label {
+    flex: 0 1 auto;
+}
+
+.happy-work-floaty[data-placement="panel"] .happy-change-stats [data-tone="added"] {
+    color: var(--git-added-text);
+}
+
+.happy-work-floaty[data-placement="panel"] .happy-change-stats [data-tone="deleted"] {
+    color: var(--git-removed-text);
+}
+
 /* The scrollport takes the card's whole width, however short its rows are. */
 .happy-work-floaty > * {
     flex: 1 1 auto;
