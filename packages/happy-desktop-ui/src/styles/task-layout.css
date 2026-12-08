@@ -138,12 +138,13 @@
  * The snap points, marked along the layout's top edge for as long as the
  * divider is held: each ratio over a short tick at main's share of the width.
  * An overlay placed by percentage across panes it is no part of. It stands
- * over the divider, at its level and after it, so the held line slides under
- * a pill and never across it; main's controls stay over both.
+ * over the divider, so the held line slides under a pill and never across it,
+ * and over the pills of main's controls and corner toggle in the header, which
+ * a snap point's label would otherwise hide behind while it is being sought.
  */
 .happy-task-layout__guides {
     position: absolute;
-    z-index: 6;
+    z-index: 8;
     inset: 0;
     pointer-events: none;
 }
