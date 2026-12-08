@@ -1575,7 +1575,10 @@ export {
     HappyAgentClusterSecretCreateDialog,
     HappyAgentClusterSecretDeleteDialog,
     HappyAgentClusterSecretEditDialog,
+    HappyAgentClusterSecretMoveDialog,
     type HappyAgentClusterSecretCreateDialogProps,
+    type HappyAgentClusterSecretMoveDialogProps,
+    type HappyAgentClusterSecretOwnerMove,
     type HappyAgentClusterSecretDeleteDialogProps,
     type HappyAgentClusterSecretEditDialogProps,
 } from "./pages/settings/HappyAgentClusterSecretDialogs";

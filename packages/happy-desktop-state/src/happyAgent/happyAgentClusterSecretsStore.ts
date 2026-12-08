@@ -18,7 +18,10 @@ import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import { happyAgentPolicyStatusField, type HappyAgentPolicyStatus } from "./happyAgentPolicies.js";
-import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 
 /**
@@ -261,6 +264,16 @@ export interface HappyAgentClusterSecretsStore {
      * version it is.
      */
     secretDelete(secretId: string, version: string): Promise<void>;
+    /**
+     * Moves one secret to the team or makes it the reader's own, at `version`,
+     * keeping its values and grants. Rejects with the server's own reason, such
+     * as a missing permission; a stale version adopts the current secret first.
+     */
+    secretOwnerChange(
+        secretId: string,
+        version: string,
+        owner: HappyAgentClusterSecretOwner,
+    ): Promise<void>;
     [Symbol.dispose](): void;
 }
 
@@ -524,8 +537,8 @@ export function happyAgentClusterSecretsStoreCreate(
 
     /** Adopts the current secret a `409` carries and says why nothing changed. */
     const conflictAdopt = (error: HappyAgentApiError): UserError => {
-        const current = error.body?.secret;
-        if (Value.Check(clusterSecretSchema, current)) {
+        const current = happyAgentClusterSecretRead(error.body?.secret);
+        if (current) {
             const secret = happyAgentClusterSecretProject(current);
             // A conflict's secret carries no reach; the shown one stands until the read after it.
             const shown = store.getState().secrets.find((each) => each.id === secret.id);
@@ -611,6 +624,35 @@ export function happyAgentClusterSecretsStoreCreate(
                     throw happyAgentUserError(error);
                 }
             }),
+        secretOwnerChange: (secretId, version, owner) =>
+            mutate(async (signal) => {
+                try {
+                    const answer = await deps.request(
+                        "PATCH",
+                        `v0/cluster/secrets/${encodeURIComponent(secretId)}`,
+                        { owner, mutationId: globalThis.crypto.randomUUID() },
+                        { "if-match": version },
+                        signal,
+                    );
+                    const secret = happyAgentClusterSecretRead(
+                        (answer as { readonly secret?: unknown } | undefined)?.secret,
+                    );
+                    if (secret && !disposed) secretAdopt(happyAgentClusterSecretProject(secret));
+                } catch (error) {
+                    if (error instanceof HappyCloudRequestRefusal && error.status === 409) {
+                        const current = happyAgentClusterSecretRead(
+                            (error.body as { readonly secret?: unknown } | undefined)?.secret,
+                        );
+                        if (current) secretAdopt(happyAgentClusterSecretProject(current));
+                        throw new UserError(CONFLICT_MESSAGE, "conflict", error);
+                    }
+                    if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
+                        secretForget(secretId);
+                        throw new UserError("This secret no longer exists.", "not_found", error);
+                    }
+                    throw happyAgentUserError(error);
+                }
+            }),
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
@@ -620,6 +662,21 @@ export function happyAgentClusterSecretsStoreCreate(
             listeners.clear();
         },
     };
+}
+
+/**
+ * One secret off the wire, or `undefined` when it is not one. The protocol
+ * package requires `reach.workspaces`, which clusters before workspace grants
+ * never send, so a reach without it reads as one with none.
+ */
+export function happyAgentClusterSecretRead(value: unknown): ClusterSecret | undefined {
+    if (typeof value !== "object" || value === null) return undefined;
+    const reach = fieldOf(value, "reach");
+    const read =
+        typeof reach === "object" && reach !== null && fieldOf(reach, "workspaces") === undefined
+            ? { ...value, reach: { ...reach, workspaces: [] } }
+            : value;
+    return Value.Check(clusterSecretSchema, read) ? read : undefined;
 }
 
 /** Copies the metadata field by field, so a value the cluster ever sent would not be kept. */
@@ -782,5 +839,6 @@ export const happyAgentClusterSecretsStoreNoop: HappyAgentClusterSecretsStore = 
     secretCreate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
     secretUpdate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
     secretDelete: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
+    secretOwnerChange: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
     [Symbol.dispose]: () => undefined,
 };

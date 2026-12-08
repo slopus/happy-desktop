@@ -45,6 +45,9 @@ export function AppClusterSecretSettings(props: {
             {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
             onSecretCreate={(input) => store.secretCreate(input)}
             onSecretDelete={(secretId, version) => store.secretDelete(secretId, version)}
+            onSecretOwnerChange={(secretId, version, owner) =>
+                store.secretOwnerChange(secretId, version, owner)
+            }
             onSecretUpdate={(secretId, version, input) =>
                 store.secretUpdate(secretId, version, input)
             }

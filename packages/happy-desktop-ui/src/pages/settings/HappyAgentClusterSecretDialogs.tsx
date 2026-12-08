@@ -48,10 +48,15 @@ import {
 } from "./HappyAgentClusterSecretSettings";
 import { HappyAgentPolicySection } from "./HappyAgentPolicyNotices";
 
-const OWNER_TEXT: Record<HappyAgentClusterSecretOwner, string> = { team: "Server", me: "Only me" };
+const OWNER_TEXT: Record<HappyAgentClusterSecretOwner, string> = { team: "Team", me: "Personal" };
 const OWNER_HINT: Record<HappyAgentClusterSecretOwner, string> = {
-    team: "Everyone in the cluster can see it. Agents get it only through a grant.",
+    team: "The whole team can use it. Agents get it only through a grant.",
     me: "Yours alone. Only runs you start can use it, and nobody else sees it.",
+};
+/** Why the reader's role can't pick an owner, said beside the switch. */
+const OWNER_REFUSED: Record<HappyAgentClusterSecretOwner, string> = {
+    team: "Your role can’t add team secrets. Ask a server owner for “Manage secrets”.",
+    me: "Your role can’t keep personal secrets.",
 };
 const VALUES_HIDDEN =
     "Values are sent once and can’t be read back, by you or anyone else. They never appear in this list.";
@@ -317,6 +322,10 @@ function lifetimeOf(value: string): HappyAgentClusterSecretLifetime {
     );
 }
 
+/**
+ * Team or Personal, one switch. An owner the reader's role can't create for
+ * stays in view, turned off, with the reason beside it.
+ */
 function OwnerField(props: {
     readonly owners: readonly HappyAgentClusterSecretOwner[];
     readonly disabled: boolean;
@@ -324,26 +333,44 @@ function OwnerField(props: {
     onChange(draft: HappyAgentClusterSecretCreateDraft): void;
 }) {
     const { draft } = props;
-    if (props.owners.length <= 1)
-        return (
-            <span className="happy-agent-cluster-secret-form__hint">{OWNER_HINT[draft.owner]}</span>
-        );
+    const refused = OWNER_CHOICES.find((owner) => !props.owners.includes(owner));
     return (
-        <Box className="happy-agent-cluster-secret-form__field">
+        <Box
+            className="happy-agent-cluster-secret-form__field"
+            data-happy-desktop-ui="happy-agent-cluster-secret-owner"
+        >
+            <span className="happy-agent-cluster-secret-form__label">Who it’s for</span>
             <SegmentedControl
-                aria-label="Owner"
+                aria-label="Who it’s for"
                 disabled={props.disabled}
                 onChange={(value) =>
                     props.onChange({ ...draft, owner: value === "me" ? "me" : "team" })
                 }
-                segments={props.owners.map((value) => ({ value, label: OWNER_TEXT[value] }))}
+                segments={OWNER_CHOICES.map((value) => ({
+                    value,
+                    label: OWNER_TEXT[value],
+                    icon: value === "team" ? "users" : "lock",
+                    ...(props.owners.includes(value)
+                        ? {}
+                        : { disabled: true, title: OWNER_REFUSED[value] }),
+                }))}
                 size="small"
                 value={draft.owner}
             />
             <span className="happy-agent-cluster-secret-form__hint">{OWNER_HINT[draft.owner]}</span>
+            {refused ? (
+                <span
+                    className="happy-agent-cluster-secret-form__hint"
+                    data-happy-desktop-ui="happy-agent-cluster-secret-owner-refused"
+                >
+                    {OWNER_REFUSED[refused]}
+                </span>
+            ) : null}
         </Box>
     );
 }
+
+const OWNER_CHOICES: readonly HappyAgentClusterSecretOwner[] = ["team", "me"];
 
 const NEW_TITLE: Record<HappyAgentClusterSecretType, string> = {
     endpoint: "New endpoint",
@@ -1013,7 +1040,23 @@ export interface HappyAgentClusterSecretEditDialogProps {
     onSave(version: string, input: HappyAgentClusterSecretUpdateInput): Promise<void>;
     /** Asks to delete the secret at the version the form stands on; without it the form offers no delete. */
     onDeleteOpen?(version: string): void;
+    /** Where the secret may move, and whether the reader may move it; absent offers no move. */
+    readonly ownerMove?: HappyAgentClusterSecretOwnerMove;
+    /** Asks to move the secret at the version the form stands on. */
+    onOwnerMoveOpen?(version: string): void;
 }
+
+/** The owner a secret would move to, and why the reader can't move it when they can't. */
+export interface HappyAgentClusterSecretOwnerMove {
+    readonly owner: HappyAgentClusterSecretOwner;
+    readonly unavailable?: string;
+}
+
+/** The button that moves a secret to `owner`. */
+export const HAPPY_AGENT_CLUSTER_SECRET_MOVE_TEXT: Record<HappyAgentClusterSecretOwner, string> = {
+    team: "Move to Team",
+    me: "Move to Personal",
+};
 
 /**
  * One secret: what it is, what the reader may do with it, and, for a manager,
@@ -1235,6 +1278,33 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                 </fieldset>
                             )}
                         </>
+                    ) : null}
+                    {props.ownerMove && props.onOwnerMoveOpen ? (
+                        <Box
+                            className="happy-agent-cluster-secret-form__danger"
+                            data-happy-desktop-ui="happy-agent-cluster-secret-move"
+                        >
+                            <Box className="happy-agent-cluster-secret-form__danger-text">
+                                <span className="happy-agent-cluster-secret-form__label">
+                                    {secret.owner === "me" ? "Personal secret" : "Team secret"}
+                                </span>
+                                <span className="happy-agent-cluster-secret-form__hint">
+                                    {props.ownerMove.unavailable ??
+                                        (props.ownerMove.owner === "team"
+                                            ? "Share it with the whole team. Its values stay as they are; nothing is retyped."
+                                            : "Make it yours alone. Its values stay; only your runs can use it.")}
+                                </span>
+                            </Box>
+                            <Button
+                                disabled={disabled || props.ownerMove.unavailable !== undefined}
+                                icon={props.ownerMove.owner === "team" ? "users" : "lock"}
+                                onClick={() => props.onOwnerMoveOpen?.(base.version)}
+                                size="small"
+                                variant="secondary"
+                            >
+                                {HAPPY_AGENT_CLUSTER_SECRET_MOVE_TEXT[props.ownerMove.owner]}…
+                            </Button>
+                        </Box>
                     ) : null}
                     {props.onDeleteOpen && secret.access.delete ? (
                         <Box className="happy-agent-cluster-secret-form__danger">
@@ -1476,6 +1546,82 @@ export function HappyAgentClusterSecretDeleteDialog(
                             {error}
                         </Banner>
                     ) : null}
+                </Box>
+            </Modal>
+        </ModalOverlay>
+    );
+}
+
+export interface HappyAgentClusterSecretMoveDialogProps {
+    readonly name: string;
+    /** The owner it moves to. */
+    readonly owner: HappyAgentClusterSecretOwner;
+    /** Said first, such as the agent that asked for the move. */
+    readonly intro?: string;
+    onClose(): void;
+    /** Moves it; rejects with the server's reason to show. */
+    onMove(): Promise<void>;
+}
+
+/** Confirms moving a secret to the team or making it personal; its values stay. */
+export function HappyAgentClusterSecretMoveDialog(props: HappyAgentClusterSecretMoveDialogProps) {
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string>();
+    const submit = () => {
+        if (busy) return;
+        setBusy(true);
+        setError(undefined);
+        void Promise.resolve()
+            .then(() => props.onMove())
+            .then(
+                () => props.onClose(),
+                (reason: unknown) => {
+                    setBusy(false);
+                    setError(messageOf(reason));
+                },
+            );
+    };
+    const toTeam = props.owner === "team";
+    return (
+        <ModalOverlay
+            onDismiss={() => {
+                if (!busy) props.onClose();
+            }}
+        >
+            <Modal
+                footer={
+                    <>
+                        <Button disabled={busy} onClick={props.onClose} variant="ghost">
+                            Cancel
+                        </Button>
+                        <Button loading={busy} onClick={submit}>
+                            {HAPPY_AGENT_CLUSTER_SECRET_MOVE_TEXT[props.owner]}
+                        </Button>
+                    </>
+                }
+                icon={toTeam ? "users" : "lock"}
+                onClose={busy ? undefined : props.onClose}
+                size="small"
+                title={toTeam ? "Move to Team?" : "Make it personal?"}
+            >
+                <Box
+                    className="happy-agent-cluster-secret-form"
+                    data-happy-desktop-ui="happy-agent-cluster-secret-move-confirm"
+                >
+                    {error ? (
+                        <Banner tone="danger" title="Not moved">
+                            {error}
+                        </Banner>
+                    ) : null}
+                    {props.intro ? (
+                        <p className="happy-agent-cluster-secret-form__hint">{props.intro}</p>
+                    ) : null}
+                    <span className="happy-agent-cluster-secret-form__label">{props.name}</span>
+                    <p className="happy-agent-cluster-secret-form__hint">
+                        {toTeam
+                            ? "Everyone on the team can use it, and every member’s runs get it. Its values stay as they are, and agents it was given to keep it."
+                            : "Only you can see it, and only runs you start get it. Its values stay as they are, and agents it was given to keep it."}
+                    </p>
                 </Box>
             </Modal>
         </ModalOverlay>

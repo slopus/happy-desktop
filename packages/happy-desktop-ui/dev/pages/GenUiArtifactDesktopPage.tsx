@@ -24,8 +24,10 @@ import releaseRender from "../assets/genui/11-release.render.json?raw";
 import galleryRender from "../assets/genui/05-gallery-grid.render.json?raw";
 import agentSecretRender from "../assets/genui/blueprint/agent-secret-requests.render.json?raw";
 import secretRender from "../assets/genui/blueprint/secret-requests.render.json?raw";
+import secretMoveRender from "../assets/genui/blueprint/secret-move.render.json?raw";
 import {
     GenUiArtifact,
+    type GenUiClusterSecretForm,
     type GenUiClusterSecretHost,
     type GenUiSecretHost,
 } from "../../src/genUi/GenUiArtifact";
@@ -269,34 +271,63 @@ function genUiViewer(
  * save takes a moment, the way the action route answers.
  */
 const clusterSecrets: GenUiClusterSecretHost = {
-    formOpen: async (_source, _element, secretId) => ({
-        owners: ["team", "me"],
-        secret:
-            secretId === undefined
-                ? undefined
-                : {
-                      id: secretId,
-                      name: "GitHub billing",
-                      description: "Token for slopus/billing",
-                      scope: "global",
-                      owner: "team",
-                      reach: { agents: [], hidden: 0 },
-                      access: { use: true, manage: true, attach: true, delete: true },
-                      uses: ["git"],
-                      version: "v-1",
-                      updatedAt: "Oct 2, 2026",
-                      type: "git_credential",
-                      public: {
-                          server: "github.com",
-                          method: { kind: "token", username: "x-access-token" },
-                          repos: ["slopus/billing"],
-                          operations: ["read", "write"],
-                      },
-                  },
-        create: () => new Promise((resolve) => setTimeout(resolve, 600)),
-        update: () => new Promise((resolve) => setTimeout(resolve, 600)),
-    }),
+    formOpen: async (_source, _element, secretId) =>
+        secretId === DISCORD_ID ? discordMove : githubForm(secretId),
 };
+
+const DISCORD_ID = "d1s2c3o4r5d6a7p8p9c0r1e2";
+
+/** An owner-only card: the agent asked to move the reader's own secret to the team. */
+const discordMove: GenUiClusterSecretForm = {
+    owners: ["team", "me"],
+    ownerChange: { owner: "team" as const },
+    secret: {
+        id: DISCORD_ID,
+        name: "Discord app credentials",
+        description: "",
+        scope: "global" as const,
+        owner: "me" as const,
+        reach: { agents: [], hidden: 0 },
+        access: { use: true, manage: true, attach: true, delete: true },
+        uses: ["environment" as const],
+        version: "v-3",
+        updatedAt: "Dec 6, 2026",
+        type: "environment" as const,
+        public: { variables: ["DISCORD_APP_ID", "DISCORD_BOT_TOKEN"] },
+    },
+    create: () => Promise.resolve(),
+    update: () => Promise.resolve(),
+    ownerUpdate: () => new Promise<void>((resolve) => setTimeout(resolve, 600)),
+};
+
+const githubForm = (secretId: string | undefined): GenUiClusterSecretForm => ({
+    owners: ["team", "me"],
+    secret:
+        secretId === undefined
+            ? undefined
+            : {
+                  id: secretId,
+                  name: "GitHub billing",
+                  description: "Token for slopus/billing",
+                  scope: "global",
+                  owner: "team",
+                  reach: { agents: [], hidden: 0 },
+                  access: { use: true, manage: true, attach: true, delete: true },
+                  uses: ["git"],
+                  version: "v-1",
+                  updatedAt: "Oct 2, 2026",
+                  type: "git_credential",
+                  public: {
+                      server: "github.com",
+                      method: { kind: "token", username: "x-access-token" },
+                      repos: ["slopus/billing"],
+                      operations: ["read", "write"],
+                  },
+              },
+    create: () => new Promise<void>((resolve) => setTimeout(resolve, 600)),
+    update: () => new Promise<void>((resolve) => setTimeout(resolve, 600)),
+    ownerUpdate: () => new Promise<void>((resolve) => setTimeout(resolve, 600)),
+});
 
 /*
  * A Happy Agent as a `secret` form sees it: the OpenAI secret the second
@@ -468,6 +499,31 @@ export function GenUiArtifactDesktopPage() {
                         }}
                         labels={labels}
                         viewer={genUiViewer(SECRETS_ID, "Billing keys", secretRender)}
+                    />
+                </DesktopWindow>
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="A cluster_secret button whose request asks only to change the owner opens a confirmation that moves the secret, values kept, instead of a form to retype them."
+                label="Viewer · Move a secret to the team"
+                number="03b"
+                screen="03b-genui-secret-move-1440x1000"
+                window={WINDOW}
+            >
+                <DesktopWindow>
+                    <HappyAgentArtifactViewer
+                        {...viewerHandlers}
+                        genUi={{
+                            actionsSupported: new Set<GenUiAction["type"]>([
+                                "open",
+                                "copy",
+                                "cluster_secret",
+                            ]),
+                            onAction: noop,
+                            clusterSecrets,
+                        }}
+                        labels={labels}
+                        viewer={genUiViewer(SECRETS_ID, "Discord credentials", secretMoveRender)}
                     />
                 </DesktopWindow>
             </FullScreenSpecimen>
