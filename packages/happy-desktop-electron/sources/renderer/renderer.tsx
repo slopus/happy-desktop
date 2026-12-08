@@ -1032,7 +1032,7 @@ function DesktopRenderer(props: DesktopRendererProps) {
     // no Happy on this computer) is back on the same welcome, with no rail.
     if (!welcome.welcomeAcknowledged || (cloudConnect && !localSetUp && !remoteUsable)) {
         const localBegin = () => {
-            props.analytics.wayChosen("my_computer");
+            props.analytics.wayChosen("my_computer", "start");
             props.localHappy.open();
         };
         // Where Happy runs, as the phones ask it: Local sets this computer up;
@@ -1071,7 +1071,7 @@ function DesktopRenderer(props: DesktopRendererProps) {
                                   {
                                       ...desktopWelcomeWayCloud(waitlisted),
                                       onAction: () => {
-                                          props.analytics.wayChosen("happy_cloud");
+                                          props.analytics.wayChosen("happy_cloud", "start");
                                           cloudConnect.welcomeConnectOpen();
                                       },
                                   },
@@ -1742,6 +1742,8 @@ function DesktopCloudSignInNotice(props: { store: DesktopCloudSignInNoticeStore 
  * setup, or local Happy once it has one; Happy Cloud opens its own screens.
  */
 function DesktopWays(props: {
+    /** Told which way the person took. */
+    analytics: Pick<DesktopAnalytics, "wayChosen">;
     ways: DesktopWaysStore;
     appearance: AppearanceStore;
     runtime: DesktopRuntimeStore;
@@ -1785,11 +1787,15 @@ function DesktopWays(props: {
                         ...happyAgentWelcomeWayLocal,
                         ...(localSetUp ? happyAgentWelcomeWayLocalReady : {}),
                         ...(!localSetUp && setupProgress.busy ? { actionBusy: true } : {}),
-                        onAction: props.localHappy.open,
+                        onAction: () => {
+                            props.analytics.wayChosen("my_computer", "add");
+                            props.localHappy.open();
+                        },
                     },
                     {
                         ...desktopWelcomeWayCloud(waitlisted),
                         onAction: () => {
+                            props.analytics.wayChosen("happy_cloud", "add");
                             props.ways.waysClose();
                             props.cloudConnect.connectOpen();
                         },
@@ -2476,6 +2482,7 @@ if (mediaPreviewBridge) {
                           : {}),
                       connect: cloudServerConnect(cloudConnectAction),
                       report: (report) => analytics.cloudConnectReport(report),
+                      firstLaunch: () => !welcome.get().welcomeAcknowledged,
                   })
                 : undefined;
         // An invitation opened from its link: shown over whatever the window
@@ -2705,21 +2712,23 @@ if (mediaPreviewBridge) {
         };
         appDisposers.push(happyAgents.subscribe(uisReconcile));
         uisReconcile();
+        const ways = desktopWaysStoreCreate();
+        // The welcome covers the app on first launch and whenever nothing
+        // is left to work in, as `DesktopRenderer` decides it.
+        const welcomeShown = (): boolean =>
+            !welcome.get().welcomeAcknowledged ||
+            (cloudConnect !== undefined &&
+                !desktopLocalSetUp(runtimeStore.get()) &&
+                !desktopRemoteUsable(happyAgents.get()));
         // Which screen is on top, for the screens analytics names. Local setup
         // is read, never subscribed: subscribing it starts setup's machine
         // work, and its own observer says when it changes.
         analytics.screensFollow({
             history: () => activeRouter().history,
             routeOf: happyAgentRoutePathParse,
-            ...(cloudConnect ? { cloudConnect } : {}),
-            // The welcome covers the app on first launch and whenever nothing
-            // is left to work in, as `DesktopRenderer` decides it.
-            covered: () =>
-                !welcome.get().welcomeAcknowledged ||
-                (cloudConnect !== undefined &&
-                    !desktopLocalSetUp(runtimeStore.get()) &&
-                    !desktopRemoteUsable(happyAgents.get())) ||
-                desktopLocalSetupShown(onboardingStore.get()),
+            ...(cloudConnect ? { cloudConnect, ways } : {}),
+            welcomeShown,
+            covered: () => welcomeShown() || desktopLocalSetupShown(onboardingStore.get()),
             coveredSubscribe: (listener) => {
                 const welcomeUnsubscribe = welcome.subscribe(listener);
                 const runtimeUnsubscribe = runtimeStore.subscribe(listener);
@@ -2866,7 +2875,6 @@ if (mediaPreviewBridge) {
             });
         };
         const onboarding = analytics.onboardingObserve(onboardingStore, welcome);
-        const ways = desktopWaysStoreCreate();
         // Into Happy on this computer from the welcome's ways or a
         // reservation: its setup when it has none, which acknowledges the
         // welcome as the welcome's own Local does, else local Happy itself.
@@ -2991,6 +2999,7 @@ if (mediaPreviewBridge) {
                     otherwise re-cover the sheet's close button and leave it dead. */}
                     {cloudConnect ? (
                         <DesktopWays
+                            analytics={analytics}
                             appearance={appearance}
                             cloudConnect={cloudConnect}
                             onboarding={onboarding}
