@@ -2448,8 +2448,9 @@ if (mediaPreviewBridge) {
          * Save and exit from a Happy Cloud server's setup: what was done stays
          * done, and the window goes to the server opened most recently that is
          * ready to use — this computer while it runs Happy, or another server
-         * that lets its member in and has no setup left. With none, the
-         * account's servers.
+         * that lets its member in and has no setup left. With none, as for
+         * someone who has only tried Happy Cloud, the welcome's ways: set up
+         * this computer, or another Happy Cloud server.
          */
         const cloudSetupExit = (fromId: string): void => {
             const entries = happyAgents.get().happyAgents;
@@ -2468,7 +2469,8 @@ if (mediaPreviewBridge) {
                 [...openedHistory].reverse().find(ready) ??
                 entries.map((entry) => entry.id).find(ready);
             if (target === undefined) {
-                cloudConnect?.setupServersOpen();
+                cloudConnect?.connectCancel();
+                ways.waysOpen();
                 return;
             }
             cloudConnect?.connectCancel();

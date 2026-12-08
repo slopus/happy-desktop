@@ -506,7 +506,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     className="happy-cloud-connect happy-cloud-connect--welcome"
                                     data-testid="cloud-connect"
                                     onArtPress={props.onLogoPress}
-                                    secondaryAction={{
+                                    back={{
                                         label: "Back",
                                         // The welcome is the first step: Back sinks the
                                         // sheet onto the start page or the app.

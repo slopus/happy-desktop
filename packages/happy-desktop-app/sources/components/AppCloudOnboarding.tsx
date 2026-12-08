@@ -668,11 +668,14 @@ export function AppCloudOnboarding(props: {
                               onSelect: store.gateBack,
                           },
                       }
-                    : !finishing && props.onServersShow
+                    : // Back from the first step leaves setup, as Save and exit
+                      // does, rather than for the account's servers, whose own
+                      // Back led straight back here.
+                      !finishing && exit
                       ? {
                             back: {
                                 disabled: flow.pending !== undefined,
-                                onSelect: props.onServersShow,
+                                onSelect: exit,
                             },
                         }
                       : {})}
