@@ -1,5 +1,4 @@
 import {
-    type HappyAgentContextGauge,
     happyMessagingChannelTitle,
     happyMessagingStoreNoop,
     type HappyMessagingChannelId,
@@ -412,7 +411,6 @@ import {
     HappyAgentProjectSettingsDialog,
     HappyAgentBotSettingsDialog,
     HappyAgentSessionControls,
-    type HappyAgentSessionControlsProps,
     type HappyAgentUserInputAnswerMap,
     HappyAgentUsagePanel,
     HappyAgentDevicesPanel,
@@ -12361,59 +12359,6 @@ function HappyAgentComposerDock(
 function chiefOfStaffNameProps(bots: readonly HappyAgentBot[]): { chiefOfStaffName?: string } {
     const chief = bots.find((bot) => bot.systemKey === "chief_of_staff");
     return chief ? { chiefOfStaffName: chief.name } : {};
-}
-
-/**
- * The row under a session's composer: its access mode and speed, then at the
- * far end how much of the window the session has spent. The reader is about
- * to type one more message, and this is where they find out whether it still
- * fits and when to compact. Before the provider's first measurement, the
- * declared window still appears with an empty-state count so the context
- * surface is discoverable.
- */
-function sessionFooterBar(
-    workspace: HappyAgentWorkspaceStore,
-    menus: HappyAgentSessionControlsProps["menus"],
-    disabled: boolean,
-    online: () => boolean,
-    contextGauge: HappyAgentContextGauge | undefined,
-): ReactNode {
-    return (
-        <ComposerFooterBar
-            leading={
-                <HappyAgentSessionControls
-                    disabled={disabled}
-                    fields={["permission", "tier"]}
-                    menuPlacement="above"
-                    variant="ghost"
-                    menus={menus}
-                    onEffortChange={(effort?: HappyAgentThinkingLevel) => {
-                        if (online()) workspace.sessionEffortUpdate(effort);
-                    }}
-                    onModelChange={(selection: HappyAgentModelSelection) => {
-                        if (online()) workspace.sessionModelUpdate(selection);
-                    }}
-                    onPermissionModeChange={(mode: HappyAgentPermissionMode) => {
-                        if (online()) workspace.sessionPermissionModeUpdate(mode);
-                    }}
-                    onServiceTierChange={(tier?: HappyAgentServiceTier) => {
-                        if (online()) workspace.sessionServiceTierUpdate(tier);
-                    }}
-                />
-            }
-            trailing={
-                contextGauge ? (
-                    <ContextMeter
-                        approximate={contextGauge.approximate}
-                        compactTokens={contextGauge.compactTokens}
-                        measured={contextGauge.measured}
-                        totalTokens={contextGauge.totalTokens}
-                        usedTokens={contextGauge.usedTokens}
-                    />
-                ) : undefined
-            }
-        />
-    );
 }
 
 function HappyAgentGroupComposer(props: {
