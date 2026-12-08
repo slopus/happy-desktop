@@ -28,7 +28,7 @@ export function genUiLinkOpen(
     if (url?.protocol === "https:" && !url.username && !url.password) open(url.href);
 }
 
-/** Opens a settings page this surface has; one it lacks, such as Billing without `payments.manage`, opens nothing. */
+/** Opens a settings page this surface has; one it lacks opens nothing. */
 export function genUiSettingsPageOpen(page: string, settings: MessageSettingsLinks | undefined) {
     if (settings?.has(page)) settings.open(page);
 }
@@ -36,7 +36,7 @@ export function genUiSettingsPageOpen(page: string, settings: MessageSettingsLin
 /** Billing settings, which a `billing` action opens; agents link it as `happy://settings/payments`. */
 export const GEN_UI_BILLING_SETTINGS_PAGE = "payments";
 
-/** A direct message has only local actions, a send to its own conversation, and plugin pages. */
+/** A direct message has only local actions, a send to its own conversation, and plugin and Billing pages. */
 export function conversationGenUiHostCreate(input: {
     readonly workspace: Pick<HappyAgentWorkspaceStore, "messageSend">;
     readonly conversationId: HappyAgentSessionId;
@@ -47,8 +47,9 @@ export function conversationGenUiHostCreate(input: {
     readonly pluginOpen?: (pluginId: string) => void;
 }): GenUiMessageHost {
     const supported: GenUiAction["type"][] = input.writable
-        ? ["message", "open", "copy", "billing"]
-        : ["open", "copy", "billing"];
+        ? ["message", "open", "copy"]
+        : ["open", "copy"];
+    if (input.settingsLinks?.has(GEN_UI_BILLING_SETTINGS_PAGE)) supported.push("billing");
     if (input.pluginOpen) supported.push("plugin");
     return {
         actionsSupported: new Set(supported),

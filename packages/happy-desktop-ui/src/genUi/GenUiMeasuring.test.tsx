@@ -59,8 +59,8 @@ type RawDocument = {
     >;
 };
 
-/* Every conformance host reports both capabilities. */
-const REPORTED = { secretActions: true, plugins: true } as const;
+/* Every conformance host reports both capabilities and shows Billing. */
+const REPORTED = { secretActions: true, plugins: true, billing: true } as const;
 const hosts = {
     happy_agent: genUiActionsServed({ backend: "happyAgent", origin: true, ...REPORTED }),
     happy_agent_without_origin: genUiActionsServed({
