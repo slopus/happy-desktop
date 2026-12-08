@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { ChangeStats } from "./ChangeStats";
 import { MediaImageTile } from "./ConversationMedia";
@@ -56,6 +56,8 @@ export interface WorkFloatyProps {
      * them, rather than on their own fixed-width card.
      */
     readonly placement?: "inline" | "panel";
+    /** Sets the artifacts apart from the places, under this heading. */
+    readonly artifactsHeading?: ReactNode;
 }
 
 /**
@@ -148,11 +150,29 @@ export function WorkFloaty(props: WorkFloatyProps) {
             {((content) =>
                 props.placement === "panel" ? content : <ScrollArea>{content}</ScrollArea>)(
                 <div className="happy-work-floaty__content">
-                    {outputs.length > 0 ? (
-                        <div className="happy-work-floaty__group">
-                            {outputs.map((item) => row(item, false))}
-                        </div>
-                    ) : null}
+                    {props.artifactsHeading === undefined ? (
+                        outputs.length > 0 ? (
+                            <div className="happy-work-floaty__group">
+                                {outputs.map((item) => row(item, false))}
+                            </div>
+                        ) : null
+                    ) : (
+                        <>
+                            {props.changes.length > 0 ? (
+                                <div className="happy-work-floaty__group">
+                                    {props.changes.map((item) => row(item, false))}
+                                </div>
+                            ) : null}
+                            {props.artifacts.length > 0 ? (
+                                <div className="happy-work-floaty__group">
+                                    <div className="happy-work-floaty__heading">
+                                        {props.artifactsHeading}
+                                    </div>
+                                    {props.artifacts.map((item) => row(item, false))}
+                                </div>
+                            ) : null}
+                        </>
+                    )}
                     {working ? (
                         <div className="happy-work-floaty__group">
                             {props.agents.map((item) => row(item, false))}

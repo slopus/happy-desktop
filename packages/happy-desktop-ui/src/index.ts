@@ -553,6 +553,7 @@ export {
     type TaskPinGroupDialogProps,
 } from "./TaskPinGroupDialog";
 export {
+    HappyAgentActivityHeading,
     HappyAgentActivityPanel,
     type HappyAgentActivityCompute,
     type HappyAgentActivityPanelProps,

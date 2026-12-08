@@ -137,6 +137,11 @@ function processOutcome(process: HappyAgentBackgroundProcess): string {
     return process.exitCode === undefined ? "ended" : `exit ${String(process.exitCode)}`;
 }
 
+/** A section's heading, for what a host leads the panel with. */
+export function HappyAgentActivityHeading(props: { label: string }) {
+    return <SectionHeading label={props.label} />;
+}
+
 function SectionHeading(props: { count?: number; label: string }) {
     return (
         <h3 className="happy-agent-activity__heading">
