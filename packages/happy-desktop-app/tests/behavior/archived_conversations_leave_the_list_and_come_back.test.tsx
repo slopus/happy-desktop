@@ -371,9 +371,9 @@ it("puts a running task away without stopping it, keeps it opening from Archived
     expect(menu.labels).toEqual(["Leave task", "Move to Archived", "Archive task"]);
     menu.choose("put-away");
 
-    // At once: the task leaves Recent with its subtask, for Archived. An empty
-    // list keeps its own quiet row, as it always has.
-    expect(section(container, "Recent")?.rows).toEqual(["empty"]);
+    // At once: the task leaves Recent with its subtask, for Archived. Recent
+    // had nothing else, and an empty Recent is left out.
+    expect(section(container, "Recent")).toBeUndefined();
     expect(section(container, "Archived · 1")?.rows).toEqual([
         "local/ws_launch",
         `local/${CHECKLIST_AGENT}`,
