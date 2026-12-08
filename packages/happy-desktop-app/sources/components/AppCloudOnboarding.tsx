@@ -570,7 +570,8 @@ export function AppCloudOnboarding(props: {
                 const kind = gate.kind === "paymentMethod" ? "setup" : "topUp";
                 const waiting =
                     !done && (payments.redirecting === kind || payments.opened === kind);
-                const target = { open };
+                // Either way Stripe's page opens in another window or tab.
+                const target = { opens: "outside", open } as const;
                 const error = payments.actionError?.message ?? payments.error?.message ?? gateError;
                 const selected =
                     payments.topUp.preset === "custom" ? undefined : payments.topUp.preset;

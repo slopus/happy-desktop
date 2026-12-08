@@ -1918,7 +1918,11 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         // A desktop sends Stripe's pages to the system browser and
                         // reads again on focus; a browser tab goes there itself and
                         // comes back to this page.
-                        pageOpen={props.externalLinkOpen ?? ((url) => window.location.assign(url))}
+                        target={
+                            props.externalLinkOpen
+                                ? { opens: "outside", open: props.externalLinkOpen }
+                                : { opens: "here", open: (url) => window.location.assign(url) }
+                        }
                         snapshot={payments}
                         store={paymentsStore}
                     />
