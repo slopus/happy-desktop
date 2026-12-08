@@ -39,9 +39,40 @@
     font-synthesis: none;
 }
 
+/* In a panel listing the row is a listing row: its fill spans the listing as
+   a sidebar row's does, its ink the row padding in, and one that opens
+   something lights up under the pointer as every other row does, whatever
+   ends it included. */
 .happy-delegated-agent[data-placement="panel"] {
-    padding-right: 8px;
-    padding-left: 8px;
+    padding: 0;
+    border-radius: var(--happy-hover-radius);
+}
+
+.happy-delegated-agent[data-placement="panel"]:has(
+    > .happy-delegated-agent__row[data-interactive]:hover
+) {
+    background: var(--happy-hover-fill);
+}
+
+.happy-delegated-agent[data-placement="panel"] > .happy-delegated-agent__row {
+    height: 44px;
+    padding: 2px 0 2px var(--happy-panel-row-padding);
+    border-radius: var(--happy-hover-radius);
+}
+
+.happy-delegated-agent[data-placement="panel"]
+    > .happy-delegated-agent__row:not(:has(~ .happy-delegated-agent__trailing)) {
+    padding-right: var(--happy-panel-row-padding);
+}
+
+.happy-delegated-agent[data-placement="panel"] > .happy-delegated-agent__row:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: -2px;
+}
+
+.happy-delegated-agent[data-placement="panel"] > .happy-delegated-agent__trailing {
+    height: 44px;
+    padding-right: var(--happy-panel-row-padding);
 }
 
 /* In a panel listing the glyph takes the 20px mark lane its neighbours' rows

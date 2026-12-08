@@ -28,15 +28,13 @@
     background: transparent;
 }
 
-/* Its marks stand on the listing's own column; the rows' hover fill reaches past it. */
+/* Its rows span the listing, whose headings stand on the rows' own padding. */
 .happy-work-floaty[data-placement="panel"] .happy-work-floaty__content {
-    margin: 0 calc(-1 * var(--happy-panel-row-padding));
     padding: 0;
 }
 
-/* Its marks start on the column the listing's headings stand on, 8px in. */
-.happy-work-floaty[data-placement="panel"] .happy-work-floaty__row {
-    padding-left: calc(var(--happy-panel-row-padding) + 8px);
+.happy-work-floaty[data-placement="panel"] .happy-work-floaty__heading {
+    padding: 0 0 4px;
 }
 
 /* In a listing what a row counts follows its name rather than the far edge,

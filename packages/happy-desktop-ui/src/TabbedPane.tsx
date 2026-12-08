@@ -49,8 +49,11 @@ export type TabbedPaneProps = {
     tabSizing?: "equal" | "content";
     /** Fade each edge of the scroller while more tabs remain out of view past it. */
     overflowFade?: boolean;
-    /** Commits a drag with the tab ids in their new order; supplying it makes tabs draggable. */
-    onReorder?: (ids: readonly string[]) => void;
+    /**
+     * Commits a drag with the tab ids in their new order and the dragged tab's
+     * id; supplying it makes tabs draggable.
+     */
+    onReorder?: (ids: readonly string[], movedId: string) => void;
     /** Returns the context-menu actions available for one tab. Empty means no menu. */
     tabMenuItems?: (tab: TabItem) => MenuItem[];
     onTabMenuSelect?: (tab: TabItem, actionId: string) => void;

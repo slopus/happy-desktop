@@ -42,6 +42,14 @@ import {
     type HappyAgentVersionsComponent,
 } from "happy-desktop-ui";
 import {
+    happyAgentComputeStoreNoop,
+    happyAgentPluginsStoreNone,
+    happyAgentPoliciesStoreNoop,
+    happyAgentRepositoriesStoreNoop,
+    type HappyAgentComputeStore,
+    type HappyAgentPluginsStore,
+    type HappyAgentPoliciesStore,
+    type HappyAgentRepositoriesStore,
     happyAgentWorkspacePlaceStoreCreate,
     type HappyAgentPeekTarget,
     type HappyAgentWorkspacePlaceStore,
@@ -175,6 +183,7 @@ import type {
     HappyAgentPanelTabSnapshot,
     HappyAgentBrowsersLiveStore,
     HappyAgentBrowserNetworkId,
+    HappyAgentPanelChatSnapshot,
     HappyAgentPanelChatStore,
     HappyAgentPermissionMode,
     HappyAgentProfileStore,
@@ -533,6 +542,8 @@ import { useFeatureAvailable } from "./featureAvailable";
 import { HappyAgentUserProfileSurface } from "./views/HappyAgentUserProfileSurface";
 import { HappyAgentFeedSurface } from "./views/HappyAgentFeedSurface";
 import { HappyAgentViewersSlot } from "./views/HappyAgentViewersSlot";
+import { AppComputeMachineDialogs } from "./views/AppComputeSettings";
+import { AppRepositoryDialog } from "./views/AppRepositoriesSettings";
 import { botFace, ownerInitials, taskFace } from "./agentFaces";
 import {
     layoutOwnerChangeStats,
@@ -2152,8 +2163,8 @@ interface HappyAgentPanelShared {
     readonly views: (layout: PaneHeaderChrome["layout"]) => readonly RetainedView[];
     readonly onSelect: (stripId: string) => void;
     readonly onClose: (stripId: string) => void;
-    /** The strip was reordered from `before` to `after`. */
-    readonly onReorder: (before: readonly string[], after: readonly string[]) => void;
+    /** The strip was reordered into `after` by dragging `movedId`. */
+    readonly onReorder: (after: readonly string[], movedId: string) => void;
     /** A shared tab's menu, and the row chosen from it; see `taskTabMenuItems`. */
     readonly menuItems: (stripId: string) => MenuItem[];
     readonly onMenuSelect: (stripId: string, itemId: string) => void;
@@ -4003,12 +4014,57 @@ const CREATION_NONE: HappyAgentArtifactCreationSnapshot = {
 const creationNoop = () => CREATION_NONE;
 
 /**
+ * Settings' own stores, for the dialogs the Activity tab opens from the rows
+ * of the computer the agent runs on and the repositories it checked out, as
+ * Settings › Compute and Settings › Repositories open them. Each is read only
+ * while Activity is in front with a row it opens, or its dialog is up.
+ */
+interface ActivitySettingsDialogs {
+    readonly compute?: HappyAgentComputeStore;
+    readonly repositories?: HappyAgentRepositoriesStore;
+    readonly policies?: HappyAgentPoliciesStore;
+    readonly plugins?: HappyAgentPluginsStore;
+    readonly onPluginOpen?: (pluginId: string) => void;
+    /** Opens Settings › Secrets, where the team's git credentials are added. */
+    readonly onSecretsOpen?: () => void;
+}
+
+/** Settings' stores for the Activity tab's dialogs, from the machine's session. */
+function activitySettingsDialogsOf(
+    session: {
+        readonly compute?: () => HappyAgentComputeStore | undefined;
+        readonly repositories?: () => HappyAgentRepositoriesStore | undefined;
+        readonly policies?: () => HappyAgentPoliciesStore | undefined;
+        readonly plugins?: () => HappyAgentPluginsStore | undefined;
+    },
+    onPluginOpen: ((pluginId: string) => void) | undefined,
+    onSettingsSectionOpen: ((section: string) => void) | undefined,
+): ActivitySettingsDialogs {
+    const compute = session.compute?.();
+    const repositories = session.repositories?.();
+    const policies = session.policies?.();
+    const plugins = session.plugins?.();
+    return {
+        ...(compute ? { compute } : {}),
+        ...(repositories ? { repositories } : {}),
+        ...(policies ? { policies } : {}),
+        ...(plugins ? { plugins } : {}),
+        ...(plugins && onPluginOpen ? { onPluginOpen } : {}),
+        ...(onSettingsSectionOpen ? { onSecretsOpen: () => onSettingsSectionOpen("secrets") } : {}),
+    };
+}
+
+/** A repository the Activity tab lists, with the repository it is a checkout of. */
+interface ActivityRepositoryRow extends HappyAgentActivityRepository {
+    /** The repository's id among the server's, whose dialog the row opens. */
+    readonly repositoryId: string;
+}
+
+/**
  * The checkouts the Activity tab lists. A failed one is not listed: the tool
  * call that ran it tells the failure in the transcript.
  */
-function checkoutRepositoriesOf(
-    checkouts: readonly HappyAgentCheckout[],
-): HappyAgentActivityRepository[] {
+function checkoutRepositoriesOf(checkouts: readonly HappyAgentCheckout[]): ActivityRepositoryRow[] {
     return checkouts.flatMap((checkout) =>
         checkout.status === "failed" ? [] : [checkoutRepository(checkout, checkout.status)],
     );
@@ -4021,13 +4077,14 @@ function checkoutRepositoriesOf(
 function activityRepositoriesOf(
     checkouts: HappyAgentCheckoutsSnapshot,
     conversation: HappyAgentConversationSnapshot,
-): readonly HappyAgentActivityRepository[] {
+): readonly ActivityRepositoryRow[] {
     if (checkouts.status === "ready") return checkoutRepositoriesOf(checkouts.checkouts);
     const repository = conversation.repository;
     return repository && repository.checkout !== "failed"
         ? [
               {
                   id: repository.repositoryId,
+                  repositoryId: repository.repositoryId,
                   name: repository.name,
                   branch: repository.branch,
                   checkout: repository.checkout,
@@ -4039,9 +4096,10 @@ function activityRepositoriesOf(
 function checkoutRepository(
     checkout: HappyAgentCheckout,
     status: HappyAgentActivityRepository["checkout"],
-): HappyAgentActivityRepository {
+): ActivityRepositoryRow {
     return {
         id: checkout.id,
+        repositoryId: checkout.repository.id,
         name: checkout.repository.name,
         branch: checkout.branch,
         checkout: status,
@@ -5844,6 +5902,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {...(active.session.taskCheckouts
                         ? { taskCheckoutsOf: active.session.taskCheckouts }
                         : {})}
+                    settingsDialogs={activitySettingsDialogsOf(
+                        active.session,
+                        props.onPluginOpen,
+                        props.onSettingsSectionOpen,
+                    )}
                     {...(active.taskRepositories
                         ? { taskRepositories: active.taskRepositories }
                         : {})}
@@ -8271,6 +8334,8 @@ interface HappyAgentWorkspaceSurfaceProps {
     taskRepositories?: TaskRepositories;
     /** Every checkout of a cloud task's agents; absent anywhere but Happy Cloud. */
     taskCheckoutsOf?: (agentIds: readonly string[]) => HappyAgentCheckoutsStore | undefined;
+    /** Settings' own dialogs, which the Activity tab opens for its computer and repositories. */
+    settingsDialogs?: ActivitySettingsDialogs;
     /** Shows an HTML artifact opened beside the conversation as a site of its own. */
     artifactPage?: HtmlPreviewRenderer;
     /** Opens one artifact in the viewer. */
@@ -8875,11 +8940,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             },
         };
     });
-    /** Moves a side tab to `index` among the side's shared tabs; a move is a choice. */
+    /**
+     * Moves a side tab to `index` among the side's shared tabs. A drag only
+     * rearranges the strip: whatever was in front stays in front.
+     */
     const taskTabMove = (tabId: HappyAgentTaskLayoutTabId, index: number) => {
         if (!taskSideHas(tabId)) return;
         taskLayoutChange((stored, own) => happyAgentTaskLayoutTabMove(stored, own, tabId, index));
-        taskSideLocalClear();
     };
     /**
      * Opens something as a shared tab in the side pane, or brings it forward
@@ -10448,16 +10515,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       const tabId = taskTabIdOf(stripId);
                       if (tabId !== undefined) taskTabClose(tabId);
                   },
-                  onReorder: (before, after) => {
-                      // Passing only views of this viewer's own leaves the
-                      // shared order as it was, and nothing is written.
-                      const shared = (ids: readonly string[]) =>
-                          ids.filter((id) => taskTabIdOf(id) !== undefined).join("\n");
-                      if (shared(before) === shared(after)) return;
-                      const move = sidebarReorderMove(before, after);
-                      const tabId = move ? taskTabIdOf(move.id) : undefined;
-                      if (move && tabId !== undefined)
-                          taskTabMove(tabId, taskTabReorderIndex(after, move.id));
+                  onReorder: (after, movedId) => {
+                      // A view of this viewer's own has no place in the shared
+                      // order, so dragging one writes nothing.
+                      const tabId = taskTabIdOf(movedId);
+                      if (tabId !== undefined)
+                          taskTabMove(tabId, taskTabReorderIndex(after, movedId));
                   },
                   menuItems: (stripId) => {
                       const tabId = taskTabIdOf(stripId);
@@ -10946,6 +11009,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     !checkoutClosed ? (
                         <HappyAgentPanelBody
                             workspace={props.workspace}
+                            {...(props.settingsDialogs
+                                ? { settingsDialogs: props.settingsDialogs }
+                                : {})}
                             {...(taskSideShared ? { shared: taskSideShared } : {})}
                             {...(startRefused ? { startRefused } : {})}
                             {...filesView}
@@ -14973,7 +15039,9 @@ function HappyAgentPanelBody(
         groupId?: HappyAgentGroupId;
         activity?: HappyAgentConversationSnapshot;
         /** The repositories the open chat's agent checked out, listed in the Activity tab. */
-        repositories?: readonly HappyAgentActivityRepository[];
+        repositories?: readonly ActivityRepositoryRow[];
+        /** Settings' own dialogs, opened from the computer's and repositories' rows. */
+        settingsDialogs?: ActivitySettingsDialogs;
         /** What the work changed and published, leading the Activity tab when there is any. */
         work?: ReactNode;
         /**
@@ -15068,6 +15136,54 @@ function HappyAgentPanelBody(
     // reference itself reads as.
     const titlesStore = props.artifacts?.artifacts.titles() ?? artifactTitlesStoreNoop;
     const titles = useSyncExternalStore(titlesStore.subscribe, titlesStore.get, titlesStore.get);
+    // The computer and the repositories Activity lists open the dialogs
+    // Settings opens for them, read from Settings' own stores while Activity
+    // is in front: a row opens once its store lists what it names.
+    const dialogs = props.settingsDialogs;
+    const activityCompute =
+        activeViewId === "activity" && props.activity?.compute?.kind === "computer"
+            ? props.activity.compute
+            : undefined;
+    const computeStore =
+        (activityCompute ? dialogs?.compute : undefined) ?? happyAgentComputeStoreNoop;
+    const compute = useSyncExternalStore(
+        computeStore.subscribe,
+        computeStore.get,
+        computeStore.get,
+    );
+    const repositoriesStore =
+        (activeViewId === "activity" && (props.repositories?.length ?? 0) > 0
+            ? dialogs?.repositories
+            : undefined) ?? happyAgentRepositoriesStoreNoop;
+    const repositories = useSyncExternalStore(
+        repositoriesStore.subscribe,
+        repositoriesStore.get,
+        repositoriesStore.get,
+    );
+    const computeDialog =
+        compute.machineDetail !== undefined || compute.machineDeletion !== undefined;
+    const repositoryDialog = repositories.open !== undefined;
+    const policiesStore =
+        ((computeDialog || repositoryDialog) && dialogs?.policies) || happyAgentPoliciesStoreNoop;
+    const policies = useSyncExternalStore(
+        policiesStore.subscribe,
+        policiesStore.get,
+        policiesStore.get,
+    );
+    const pluginsStore = (repositoryDialog && dialogs?.plugins) || happyAgentPluginsStoreNone;
+    const plugins = useSyncExternalStore(
+        pluginsStore.subscribe,
+        pluginsStore.get,
+        pluginsStore.get,
+    );
+    const computeOpenable =
+        activityCompute !== undefined &&
+        compute.machines.some((machine) => machine.id === activityCompute.computerId);
+    const activityRepositories = props.repositories?.map((repository) =>
+        repositories.repositories.some((listed) => listed.id === repository.repositoryId)
+            ? { ...repository, openable: true }
+            : repository,
+    );
     const artifactView = props.panel.artifactView;
     const artifactTabLabel =
         artifactView === undefined
@@ -15244,11 +15360,8 @@ function HappyAgentPanelBody(
                     }}
                     {...(shared
                         ? {
-                              onReorder: (ids: readonly string[]) =>
-                                  shared.onReorder(
-                                      strip.map((tab) => tab.id),
-                                      ids,
-                                  ),
+                              onReorder: (ids: readonly string[], movedId: string) =>
+                                  shared.onReorder(ids, movedId),
                           }
                         : {})}
                     onSelect={(tabId) => {
@@ -15480,7 +15593,26 @@ function HappyAgentPanelBody(
                             {...(props.activity?.compute
                                 ? { compute: activityComputeOf(props.activity.compute) }
                                 : {})}
-                            {...(props.repositories ? { repositories: props.repositories } : {})}
+                            {...(activityRepositories
+                                ? {
+                                      repositories: activityRepositories,
+                                      onRepositoryOpen: (id: string) => {
+                                          const row = activityRepositories.find(
+                                              (repository) => repository.id === id,
+                                          );
+                                          if (row)
+                                              repositoriesStore.repositoryOpen(row.repositoryId);
+                                      },
+                                  }
+                                : {})}
+                            {...(computeOpenable && activityCompute
+                                ? {
+                                      onComputeOpen: () =>
+                                          computeStore.machineDetailOpen(
+                                              activityCompute.computerId,
+                                          ),
+                                  }
+                                : {})}
                             {...(props.activity?.goal ? { goal: props.activity.goal } : {})}
                             {...(activityLeading === undefined ? {} : { leading: activityLeading })}
                             now={props.now}
@@ -15571,6 +15703,23 @@ function HappyAgentPanelBody(
                     )}
                 </TabbedPane>
             </TransferZone>
+            {computeDialog ? (
+                <AppComputeMachineDialogs
+                    policies={policies}
+                    snapshot={compute}
+                    store={computeStore}
+                />
+            ) : null}
+            {repositoryDialog ? (
+                <AppRepositoryDialog
+                    {...(dialogs?.onPluginOpen ? { onPluginOpen: dialogs.onPluginOpen } : {})}
+                    {...(dialogs?.onSecretsOpen ? { onSecretsOpen: dialogs.onSecretsOpen } : {})}
+                    plugins={plugins}
+                    policies={policies}
+                    snapshot={repositories}
+                    store={repositoriesStore}
+                />
+            ) : null}
         </>
     );
 }
@@ -15666,9 +15815,15 @@ function HappyAgentPanelChatSurface(props: {
     );
 }
 
-/** What a chat tab reads when its store is already gone: nothing, loading. */
+/**
+ * What a chat tab reads when its store is already gone, or not there yet:
+ * nothing, loading. One snapshot, the same on every read, as an external
+ * store's must be: a new one each time is a change each time, and React
+ * renders again for ever.
+ */
+const happyAgentPanelChatLoading: HappyAgentPanelChatSnapshot = { type: "loading" };
 const happyAgentPanelChatNone: HappyAgentPanelChatStore = {
-    get: () => ({ type: "loading" }),
+    get: () => happyAgentPanelChatLoading,
     subscribe: () => () => undefined,
     turnTraceToggle: () => undefined,
     messageExpandedSet: () => undefined,

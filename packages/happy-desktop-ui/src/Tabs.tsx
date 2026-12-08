@@ -223,12 +223,12 @@ export type TabsProps = {
     /** Controlled reveal for a tab whose close affordance should stay discoverable. */
     closeRevealedId?: string;
     /**
-     * Commits a drag with the tab ids in their new order. Supplying it makes the
-     * tabs draggable; the component only reports the order it was dragged into
-     * and never reorders `tabs` itself, so the owner stays the one source of
-     * order.
+     * Commits a drag with the tab ids in their new order and the id of the tab
+     * that was dragged. Supplying it makes the tabs draggable; the component
+     * only reports the order it was dragged into and never reorders `tabs`
+     * itself, so the owner stays the one source of order.
      */
-    onReorder?: (ids: readonly string[]) => void;
+    onReorder?: (ids: readonly string[], movedId: string) => void;
     /** Returns the context-menu actions available for one tab. Empty means no menu. */
     tabMenuItems?: (tab: TabItem) => MenuItem[];
     onTabMenuSelect?: (tab: TabItem, actionId: string) => void;
@@ -763,6 +763,7 @@ export function Tabs(props: TabsProps) {
                 current.from,
                 current.to,
             ),
+            current.id,
         );
     };
 

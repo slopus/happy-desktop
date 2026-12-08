@@ -79,9 +79,10 @@ it("moves a side tab to a slot among the side's tabs", () => {
             active: id("doc"),
         },
     };
+    // The tab in front stays in front: a move rearranges, it does not choose.
     expect(happyAgentTaskLayoutTabMove(two, own, id("files"), 0)).toEqual({
         ...split,
-        side: { tabs: [two.side.tabs[1], two.side.tabs[0]], active: "files" },
+        side: { tabs: [two.side.tabs[1], two.side.tabs[0]], active: "doc" },
     });
 });
 

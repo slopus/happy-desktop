@@ -489,8 +489,9 @@ export function happyAgentTaskLayoutTabClose(
 }
 
 /**
- * Moves a side tab to `index` among the side pane's tabs, or after the last,
- * and brings it to the front there.
+ * Moves a side tab to `index` among the side pane's tabs, or after the last.
+ * The tab in front stays in front: a move rearranges the strip, it does not
+ * choose a tab.
  */
 export function happyAgentTaskLayoutTabMove(
     stored: HappyAgentTaskLayout | null,
@@ -503,7 +504,7 @@ export function happyAgentTaskLayoutTabMove(
     if (tab === undefined) return stored;
     const tabs = stored.side.tabs.filter((candidate) => candidate.id !== tabId);
     tabs.splice(Math.min(index ?? tabs.length, tabs.length), 0, tab);
-    return layoutMake(ownAgentId, { ...stored, side: { tabs, active: tabId } });
+    return layoutMake(ownAgentId, { ...stored, side: { tabs, active: stored.side.active } });
 }
 
 /** A tab to open, before it has an identifier. */

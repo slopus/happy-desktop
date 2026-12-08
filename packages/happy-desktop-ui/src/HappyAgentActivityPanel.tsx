@@ -37,6 +37,8 @@ export interface HappyAgentActivityRepository {
     readonly checkout: "pending" | "ready";
     /** The agent may read it but not push to it. */
     readonly readOnly?: boolean;
+    /** Its row opens the repository's own dialog, through `onRepositoryOpen`. */
+    readonly openable?: boolean;
     /** What the agent changed in it, once Git has counted; nothing changed draws no counts. */
     readonly changes?: {
         readonly files: number;
@@ -53,6 +55,10 @@ export type HappyAgentActivityPanelProps = {
     compute?: HappyAgentActivityCompute;
     /** The repositories the agent checked out, one row each. */
     repositories?: readonly HappyAgentActivityRepository[];
+    /** Opens the computer's own dialog; absent, its row only reads. */
+    onComputeOpen?: () => void;
+    /** Opens an `openable` repository's own dialog, by its row's `id`. */
+    onRepositoryOpen?: (id: string) => void;
     /**
      * What heads the panel: what can be started here, then what the chat
      * changed and published. Present, the panel is never empty.
@@ -282,7 +288,7 @@ function computeLabel(compute: HappyAgentActivityCompute): string {
     return `Runs on ${compute.label}${compute.online === false ? ", offline" : ""}`;
 }
 
-function ComputeSection(props: { compute: HappyAgentActivityCompute }) {
+function ComputeSection(props: { compute: HappyAgentActivityCompute; onOpen?: () => void }) {
     const { compute } = props;
     return (
         <section
@@ -297,6 +303,7 @@ function ComputeSection(props: { compute: HappyAgentActivityCompute }) {
                 <CompactActivityRow
                     arguments={[compute.kind === "none" ? "None" : compute.label]}
                     accessibleLabel={computeLabel(compute)}
+                    {...(props.onOpen ? { onClick: props.onOpen } : {})}
                     icon="terminal"
                     meta={[
                         compute.kind === "none"
@@ -325,8 +332,11 @@ function repositoryLabel(repository: HappyAgentActivityRepository): string {
     return `${where}${access}${checkout}. ${files}, ${changeCountLabel(changes.added, changes.deleted)}`;
 }
 
-function RepositoryRow(props: { repository: HappyAgentActivityRepository }) {
-    const { repository } = props;
+function RepositoryRow(props: {
+    repository: HappyAgentActivityRepository;
+    onOpen?: (id: string) => void;
+}) {
+    const { repository, onOpen } = props;
     const changes = repository.changes;
     return (
         <li
@@ -337,6 +347,7 @@ function RepositoryRow(props: { repository: HappyAgentActivityRepository }) {
             <CompactActivityRow
                 arguments={[repository.name]}
                 accessibleLabel={repositoryLabel(repository)}
+                {...(onOpen && repository.openable ? { onClick: () => onOpen(repository.id) } : {})}
                 icon={repository.readOnly ? "lock" : "repository"}
                 meta={[
                     repository.branch,
@@ -357,7 +368,10 @@ function RepositoryRow(props: { repository: HappyAgentActivityRepository }) {
     );
 }
 
-function RepositorySection(props: { repositories: readonly HappyAgentActivityRepository[] }) {
+function RepositorySection(props: {
+    repositories: readonly HappyAgentActivityRepository[];
+    onOpen?: (id: string) => void;
+}) {
     if (props.repositories.length === 0) return null;
     return (
         <section
@@ -370,7 +384,11 @@ function RepositorySection(props: { repositories: readonly HappyAgentActivityRep
                 data-happy-desktop-ui="happy-agent-activity-list"
             >
                 {props.repositories.map((repository) => (
-                    <RepositoryRow key={repository.id} repository={repository} />
+                    <RepositoryRow
+                        key={repository.id}
+                        onOpen={props.onOpen}
+                        repository={repository}
+                    />
                 ))}
             </ul>
         </section>
@@ -488,8 +506,15 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
             style={props.style}
         >
             {props.leading}
-            {props.compute ? <ComputeSection compute={props.compute} /> : null}
-            {props.repositories ? <RepositorySection repositories={props.repositories} /> : null}
+            {props.compute ? (
+                <ComputeSection compute={props.compute} onOpen={props.onComputeOpen} />
+            ) : null}
+            {props.repositories ? (
+                <RepositorySection
+                    onOpen={props.onRepositoryOpen}
+                    repositories={props.repositories}
+                />
+            ) : null}
             {empty ? (
                 <p
                     className="happy-agent-activity__empty"

@@ -595,6 +595,7 @@ export function BrowserStartChoices(props: {
                 {address === null ? (
                     props.tools.map((tool) => (
                         <Button
+                            className="happy-browser-panel__choice"
                             icon={tool.icon}
                             key={tool.id}
                             onClick={tool.address ? () => setAddress("") : tool.onSelect}
@@ -608,6 +609,7 @@ export function BrowserStartChoices(props: {
                     <TextField
                         aria-label="Address and search"
                         autoFocus
+                        className="happy-browser-panel__choice-address"
                         fullWidth
                         leadingIcon="globe"
                         onBlur={() => {

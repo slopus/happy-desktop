@@ -154,8 +154,6 @@
     flex: none;
     flex-direction: column;
     gap: 8px;
-    /* On the column a listing's headings stand on. */
-    padding: 0 8px;
 }
 
 .happy-browser-panel__choices-row {
@@ -164,6 +162,23 @@
     align-items: center;
     gap: 8px;
     min-height: 32px;
+}
+
+/* A button whose face starts where a row's fill does: the first one's icon
+   centred in the rows' 20px mark lane, the row padding in, and its label on
+   the edge the rows' labels start on. */
+.happy-button.happy-browser-panel__choice {
+    padding-right: 12px;
+    padding-left: calc(var(--happy-panel-row-padding) - 1px);
+}
+
+.happy-browser-panel__choice > .happy-button__content {
+    gap: 8px;
+}
+
+.happy-browser-panel__choice .happy-button__icon {
+    justify-content: center;
+    width: 20px;
 }
 
 .happy-browser-panel__start-list {
@@ -249,4 +264,16 @@
     text-overflow: ellipsis;
     text-transform: uppercase;
     white-space: nowrap;
+}
+
+/* The address field's globe stands on the first button's icon column and its
+   words start on that button's label edge, so trading one for the other moves
+   no ink. */
+.happy-browser-panel__choice-address .happy-text-field__control {
+    padding-left: calc(var(--happy-panel-row-padding) - 1px);
+}
+
+.happy-browser-panel__choice-address .happy-text-field__icon {
+    justify-content: center;
+    width: 20px;
 }
