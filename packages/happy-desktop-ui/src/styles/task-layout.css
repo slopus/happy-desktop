@@ -67,16 +67,36 @@
     outline: none;
 }
 
-/* As AppShell's own resize lines: 2px in the selected tone under the pointer. */
-.happy-task-layout__divider:hover,
-.happy-task-layout__divider:focus-visible {
-    background: var(--surface-selected);
-    box-shadow: 1px 0 var(--surface-selected);
+/*
+ * As AppShell's own resize lines: 2px in the selected tone under the pointer,
+ * in the accent while held. One 2px box laid over the hairline and the pixel
+ * after it, never the hairline with a shadow beside it: the browser snaps a
+ * box to device pixels but not a shadow, so at a fractional device scale
+ * (1.5×, or a zoomed window) the two halves met between pixels and the line
+ * showed a seam down its middle that came and went as it moved.
+ */
+.happy-task-layout__divider::before {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 2px;
+    content: "";
 }
 
+.happy-task-layout__divider:hover::before,
+.happy-task-layout__divider:focus-visible::before {
+    background: var(--surface-selected);
+}
+
+/* Held, the line is the accent box alone: no grey hairline under it to show
+   through wherever its edge meets a pixel only in part. */
 .happy-task-layout[data-dragging] > .happy-task-layout__divider {
+    background: transparent;
+}
+
+.happy-task-layout[data-dragging] > .happy-task-layout__divider::before {
     background: var(--radio-active);
-    box-shadow: 1px 0 var(--radio-active);
 }
 
 /*
@@ -117,11 +137,13 @@
 /*
  * The snap points, marked along the layout's top edge for as long as the
  * divider is held: each ratio over a short tick at main's share of the width.
- * An overlay placed by percentage across panes it is no part of.
+ * An overlay placed by percentage across panes it is no part of. It stands
+ * over the divider, at its level and after it, so the held line slides under
+ * a pill and never across it; main's controls stay over both.
  */
 .happy-task-layout__guides {
     position: absolute;
-    z-index: 5;
+    z-index: 6;
     inset: 0;
     pointer-events: none;
 }
