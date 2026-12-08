@@ -464,6 +464,8 @@ export function desktopCloudConnectStoreCreate(input: {
         asked: number,
         provider?: CloudConnectSignInMethod,
     ): Promise<"signInRequired" | "listed" | "done"> => {
+        // This sign-in's, whatever the screen opens as meanwhile.
+        const signedInSurface = surface;
         let listed: "signInRequired" | "listed" | "done" | undefined;
         try {
             listed = await list(asked);
@@ -471,7 +473,7 @@ export function desktopCloudConnectStoreCreate(input: {
         } finally {
             report({
                 kind: "signInCompleted",
-                surface,
+                surface: signedInSurface,
                 ...(listed === "listed" ? { newAccount: servers.length === 0 } : {}),
                 ...(provider ? { provider } : {}),
             });
@@ -749,6 +751,14 @@ export function desktopCloudConnectStoreCreate(input: {
                         ? { ...view, resending: undefined }
                         : { ...view, busy: undefined };
                 if (!answer.ok) {
+                    // Without a first code there is no signing in; a refused
+                    // resend leaves the code already sent standing.
+                    if (!resend)
+                        report({
+                            kind: "signInFailed",
+                            code: "code" in answer ? answer.code : "unreachable",
+                            provider: "email",
+                        });
                     emailRefused(settled, answer);
                     return;
                 }
@@ -788,8 +798,7 @@ export function desktopCloudConnectStoreCreate(input: {
 
     const serversOpen = (inPlace = false, welcomeOpened = false): void => {
         fromStart = inPlace;
-        opened =
-            welcomeOpened && (input.firstLaunch?.() ?? true) ? "first_launch" : "add_account";
+        opened = welcomeOpened && (input.firstLaunch?.() ?? true) ? "first_launch" : "add_account";
         surface = opened;
         generation += 1;
         const asked = generation;
@@ -1192,10 +1201,7 @@ export function desktopCloudConnectStoreCreate(input: {
                     countdownStop();
                     accountEmail = email;
                     void signedInRemember("email");
-                    if (
-                        (await signedInList(asked, "email")) === "signInRequired" &&
-                        current(asked)
-                    )
+                    if ((await signedInList(asked, "email")) === "signInRequired" && current(asked))
                         emailSet({
                             kind: "emailCode",
                             email,

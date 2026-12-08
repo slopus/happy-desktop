@@ -223,7 +223,12 @@ export type AnalyticsAssistantStatus = (typeof ANALYTICS_ASSISTANT_STATUSES)[num
 
 export const ANALYTICS_ASSISTANTS = ["claude", "codex", "grok", "custom"] as const;
 /** This computer's own setup, sent only once the welcome is behind it. */
-export const ANALYTICS_LOCAL_SETUP_STEPS = ["setup", "sandbox", "subscriptions", "get_app"] as const;
+export const ANALYTICS_LOCAL_SETUP_STEPS = [
+    "setup",
+    "sandbox",
+    "subscriptions",
+    "get_app",
+] as const;
 /**
  * Getting in: the welcome with its ways, and Happy Cloud's screens from
  * signing in to the account's servers, a new one, or its waitlist.

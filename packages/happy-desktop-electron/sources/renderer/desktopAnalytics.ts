@@ -241,6 +241,13 @@ export interface DesktopScreensSource {
         get(): { readonly open: boolean };
         subscribe(listener: () => void): () => void;
     };
+    /** An invitation, over everything else while one is on show. */
+    readonly invite?: {
+        get(): unknown;
+        subscribe(listener: () => void): () => void;
+    };
+    /** This computer's setup holds the account on screen, with nothing over it. */
+    readonly localSetupShown: () => boolean;
     /**
      * The window's own welcome holds it: at first launch, or with nothing
      * left to work in. `covered` tells when it changes.
@@ -1738,6 +1745,13 @@ export function desktopAnalyticsCreate(options: {
     /** What follows which screen is on top, once `screensFollow` starts it. */
     let screenCheck = (): void => undefined;
     /**
+     * Whether this computer's setup is the screen on top; until
+     * `screensFollow` says otherwise, whenever setup has a step to show.
+     */
+    let localSetupOnTop = (): boolean => true;
+    /** Tells setup's observer the screen on top may have changed. */
+    let localStepCheck = (): void => undefined;
+    /**
      * Events about a server made or joined, each waiting for its connection's
      * server ID; after `DESTINATION_WAIT_MS`, or as the window goes, one
      * still unknown goes as Happy Cloud with no server.
@@ -2079,34 +2093,52 @@ export function desktopAnalyticsCreate(options: {
                     path_refreshed: pathRefreshed,
                 });
             };
-            const observe = (snapshot: LocalOnboardingViewSnapshot): void => {
-                if (!reporting()) return;
+            /**
+             * The step on top, once per arrival, and on Subscriptions each
+             * assistant's settled status; leaving setup's screen ends both.
+             */
+            const stepCheck = (snapshot: LocalOnboardingViewSnapshot): void => {
                 const view = localOnboardingView(snapshot);
-                if (view && view.kind !== "finishing" && welcome.get().welcomeAcknowledged) {
-                    const next = stepOf(localOnboardingStage(view));
-                    if (next !== step) {
-                        step = next;
-                        assistantsSent.clear();
-                        track(LOCAL_HAPPY_AGENT_ID, "onboarding_step_viewed", { step: next });
-                    }
-                    if (view.kind === "provider-authentication") {
-                        const found = snapshot.onboarding?.assistants ?? [];
-                        for (const assistant of view.assistants) {
-                            const status = assistantStatus(assistant.authentication);
-                            assistantReport(
-                                assistant.id,
-                                status,
-                                status !== "not_installed" &&
-                                    found.find((item) => item.id === assistant.id)
-                                        ?.pathRefreshed === true,
-                            );
-                        }
+                if (
+                    !snapshot.onboarding ||
+                    !view ||
+                    view.kind === "finishing" ||
+                    !welcome.get().welcomeAcknowledged ||
+                    !localSetupOnTop()
+                ) {
+                    step = undefined;
+                    assistantsSent.clear();
+                    return;
+                }
+                const next = stepOf(localOnboardingStage(view));
+                if (next !== step) {
+                    step = next;
+                    assistantsSent.clear();
+                    track(LOCAL_HAPPY_AGENT_ID, "onboarding_step_viewed", { step: next });
+                }
+                if (view.kind === "provider-authentication") {
+                    const found = snapshot.onboarding?.assistants ?? [];
+                    for (const assistant of view.assistants) {
+                        const status = assistantStatus(assistant.authentication);
                         assistantReport(
-                            "custom",
-                            assistantStatus(view.custom.authentication),
-                            false,
+                            assistant.id,
+                            status,
+                            status !== "not_installed" &&
+                                found.find((item) => item.id === assistant.id)?.pathRefreshed ===
+                                    true,
                         );
                     }
+                    assistantReport("custom", assistantStatus(view.custom.authentication), false);
+                }
+            };
+            localStepCheck = () => {
+                if (reporting()) stepCheck(store.get());
+            };
+            const observe = (snapshot: LocalOnboardingViewSnapshot): void => {
+                if (!reporting()) return;
+                stepCheck(snapshot);
+                const view = localOnboardingView(snapshot);
+                if (view && view.kind !== "finishing" && welcome.get().welcomeAcknowledged) {
                     if (setupLive(snapshot, view)) setup ??= { startedAt: performance.now() };
                 }
                 if (setup) {
@@ -2276,7 +2308,9 @@ export function desktopAnalyticsCreate(options: {
                 track(happyAgentId, "sign_in_failed", { method: "team_server", error_code: code });
         },
         wayChosen(way, from) {
-            track(onScreenId(), "onboarding_way_chosen", {
+            // The "+" stands over the account on screen; the window's own
+            // welcome hides every account.
+            track(from === "add" ? onScreenId() : undefined, "onboarding_way_chosen", {
                 way,
                 surface: from === "add" ? "add_account" : welcomeSurface(),
             });
@@ -2307,6 +2341,12 @@ export function desktopAnalyticsCreate(options: {
              * own welcome.
              */
             const gettingInCheck = (): void => {
+                // An invitation hides the way in; what is under it arrives
+                // again once it is gone.
+                if (source.invite?.get() !== undefined) {
+                    gettingIn = undefined;
+                    return;
+                }
                 let next:
                     | {
                           readonly step: AnalyticsGettingInStep;
@@ -2327,8 +2367,9 @@ export function desktopAnalyticsCreate(options: {
                         };
                 } else if (source.ways?.get().open)
                     next = { step: "welcome", surface: "add_account", subject: onScreenId() };
+                // The window's own welcome hides every account.
                 else if (source.welcomeShown())
-                    next = { step: "welcome", surface: welcomeSurface(), subject: onScreenId() };
+                    next = { step: "welcome", surface: welcomeSurface(), subject: undefined };
                 if (next?.step === gettingIn) return;
                 gettingIn = next?.step;
                 if (next)
@@ -2346,6 +2387,7 @@ export function desktopAnalyticsCreate(options: {
                 }
                 if (!reporting()) return;
                 gettingInCheck();
+                localStepCheck();
                 const happyAgentId = activeId();
                 const cloud = source.cloudConnect?.get();
                 // The welcome, local setup, Happy Cloud's sign-in in the
@@ -2396,6 +2438,13 @@ export function desktopAnalyticsCreate(options: {
             };
             const cloudUnsubscribe = source.cloudConnect?.subscribe(check);
             const waysUnsubscribe = source.ways?.subscribe(check);
+            const inviteUnsubscribe = source.invite?.subscribe(check);
+            localSetupOnTop = () =>
+                source.localSetupShown() &&
+                !source.welcomeShown() &&
+                source.cloudConnect?.get() === undefined &&
+                source.ways?.get().open !== true &&
+                source.invite?.get() === undefined;
             const coveredUnsubscribe = source.coveredSubscribe(check);
             screenCheck = check;
             screensStop = () => {
@@ -2404,6 +2453,8 @@ export function desktopAnalyticsCreate(options: {
                 followed = undefined;
                 cloudUnsubscribe?.();
                 waysUnsubscribe?.();
+                inviteUnsubscribe?.();
+                localSetupOnTop = () => true;
                 coveredUnsubscribe();
                 offResets.delete(forget);
             };

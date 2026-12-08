@@ -2727,7 +2727,12 @@ if (mediaPreviewBridge) {
             history: () => activeRouter().history,
             routeOf: happyAgentRoutePathParse,
             ...(cloudConnect ? { cloudConnect, ways } : {}),
+            ...(cloudInvite ? { invite: cloudInvite } : {}),
             welcomeShown,
+            // Setup is drawn in this computer's own surface, shown only while it is active.
+            localSetupShown: () =>
+                (happyAgents.get().activeHappyAgentId ?? LOCAL_HAPPY_AGENT_ID) ===
+                    LOCAL_HAPPY_AGENT_ID && desktopLocalSetupShown(onboardingStore.get()),
             covered: () => welcomeShown() || desktopLocalSetupShown(onboardingStore.get()),
             coveredSubscribe: (listener) => {
                 const welcomeUnsubscribe = welcome.subscribe(listener);
