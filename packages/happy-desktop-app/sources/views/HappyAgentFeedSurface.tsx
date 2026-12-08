@@ -323,8 +323,6 @@ export function HappyAgentFeedSurface(props: {
                 loadingMore: page.loadingMore,
                 ...(page.error ? { error: page.error.message } : {}),
             }}
-            filter={page.filter}
-            highlights={page.highlightsAvailable}
             now={now}
             onEntryOpen={(itemId) => {
                 const item = page.items.find((entry) => entry.id === itemId);
@@ -332,7 +330,6 @@ export function HappyAgentFeedSurface(props: {
                 pageStore.entryOpen(itemId);
                 props.onSubjectOpen(item.subject);
             }}
-            onFilterChange={pageStore.filterUpdate}
             onLoadMore={pageStore.pageNextLoad}
             // Where the reader left the list is kept with it, so going back from
             // what they opened finds that entry where it was.

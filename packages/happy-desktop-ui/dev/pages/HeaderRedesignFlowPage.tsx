@@ -18,7 +18,7 @@ import {
 import { Sidebar, type SidebarItem, type SidebarSection } from "../../src/Sidebar";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import { useDocumentAlone } from "./documentFixtures";
-import { base, entries, highlights, ready } from "./HappyAgentFeedBlueprintPage";
+import { base, entries, ready } from "./HappyAgentFeedBlueprintPage";
 import {
     APPLIED_DEPLOYS,
     DRAFT_DEPLOYS,
@@ -180,7 +180,7 @@ function HandbookPageOpen(props: {
 const ACTIVITY_GUIDE = {
     header: ".happy-agent-feed__header",
     first: ".happy-agent-feed__header .happy-avatar",
-    last: ".happy-agent-feed__header .happy-agent-artifact-header__trailing > :last-child",
+    last: ".happy-agent-feed__header .happy-agent-artifact-header__title",
     contentStart: "[data-happy-desktop-ui='happy-agent-feed-row']",
     contentEnd: "[data-happy-desktop-ui='happy-agent-feed-row']",
 } as const;
@@ -374,35 +374,14 @@ export function HeaderRedesignFlowPage() {
                 <HandbookPageOpen title="How we run incident reviews across every team, region, and on-call rotation" />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Activity, All (the default): one row, the sidebar row's own mark and the title, All and Highlights at the far edge. No Team/Following and no Mark all read: opening Activity reads it."
-                label="Activity · All"
+                detail="Activity: one row, the sidebar row's own mark and the title. No filter, no Team/Following and no Mark all read: it is everything on the team, and opening Activity reads it."
+                label="Activity"
                 number="08"
                 screen="08-activity-all-1100x760"
                 window={LANE}
             >
                 <Guide {...ACTIVITY_GUIDE}>
-                    <HappyAgentFeedPage
-                        {...base}
-                        feed={ready(entries)}
-                        filter="all"
-                        onFilterChange={noop}
-                    />
-                </Guide>
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="Highlights: what the reader follows, as posts."
-                label="Activity · Highlights"
-                number="09"
-                screen="09-activity-highlights-1100x760"
-                window={LANE}
-            >
-                <Guide {...ACTIVITY_GUIDE}>
-                    <HappyAgentFeedPage
-                        {...base}
-                        feed={ready(highlights)}
-                        filter="highlights"
-                        onFilterChange={noop}
-                    />
+                    <HappyAgentFeedPage {...base} feed={ready(entries)} />
                 </Guide>
             </FullScreenSpecimen>
             <FullScreenSpecimen
@@ -412,12 +391,7 @@ export function HeaderRedesignFlowPage() {
                 screen="10-activity-loading-1100x760"
                 window={LANE}
             >
-                <HappyAgentFeedPage
-                    {...base}
-                    feed={{ ...ready([]), loading: true }}
-                    filter="all"
-                    onFilterChange={noop}
-                />
+                <HappyAgentFeedPage {...base} feed={{ ...ready([]), loading: true }} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="An artifact: Diff/Latest, then the link icon (its tooltip says Copy link), then … at the trailing edge, whose glyph stands over the text's right edge as Back's stands over its left."

@@ -4,7 +4,6 @@ import { Banner } from "../../Banner";
 import { EmptyState } from "../../EmptyState";
 import type { IconName } from "../../Icon";
 import type { LocalTimeZone } from "../../localTime";
-import { SegmentedControl } from "../../SegmentedControl";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 import { FeedVirtualList, type FeedScrollPosition } from "./FeedVirtualList";
 import {
@@ -20,19 +19,8 @@ import {
     type HappyAgentFeedSlot,
 } from "./feedPresentation";
 
-/**
- * Which entries Activity shows: everything on the team, or the reader's
- * highlights — the rich previews made in the tasks they follow.
- */
-export type HappyAgentFeedFilter = "all" | "highlights";
-
 export interface HappyAgentFeedPageProps {
-    /** Which entries `feed` holds; the owner applies it and keeps the reader's choice. */
-    filter: HappyAgentFeedFilter;
-    onFilterChange: (filter: HappyAgentFeedFilter) => void;
-    /** Whether the Happy Agent keeps highlights, which is what offers the filter. */
-    highlights: boolean;
-    /** The reader's feed under the filter, newest change first. */
+    /** Everything on the team, newest change first. */
     feed: HappyAgentFeedListState<HappyAgentFeedEntry>;
     /**
      * How many entries on screen are new to the reader on this visit. Being on
@@ -64,11 +52,6 @@ export interface HappyAgentFeedPageProps {
     style?: CSSProperties;
 }
 
-const FILTERS = [
-    { value: "highlights", label: "Highlights" },
-    { value: "all", label: "All" },
-];
-
 /**
  * HappyAgentFeedPage — what happened on the installation, for one reader:
  * new tasks, bots, documents, todo lists, and artifacts, and changes to them,
@@ -76,12 +59,10 @@ const FILTERS = [
  * the card lists Happy's phones draw. Changes the reader has not looked at
  * fold into one entry per subject, which rises as it takes in more. An
  * artifact with a cover or a summary is drawn as a post, its summary under
- * the row and its cover across the card. All is everything on the team;
- * Highlights narrows it to the posts made in the tasks the reader follows.
+ * the row and its cover across the card. It is everything on the team.
  *
- * One header row names the page with the mark its sidebar row wears and,
- * where the Happy Agent keeps highlights, switches between Highlights and
- * All. There is nothing to mark read here: being on the page reads it.
+ * One header row names the page with the mark its sidebar row wears. There
+ * is nothing to mark read here: being on the page reads it.
  *
  * It renders what it is handed and reports each act upward; the lists change
  * when the owner's store does, which it does on its own as things happen.
@@ -98,21 +79,6 @@ export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
                 className="happy-agent-feed__header"
                 mark={<Avatar icon="feed" initials="A" size="xs" tint="red" type="agent" />}
                 title="Activity"
-                {...(props.highlights
-                    ? {
-                          trailing: (
-                              <SegmentedControl
-                                  aria-label="Show"
-                                  onChange={(value) =>
-                                      props.onFilterChange(value as HappyAgentFeedFilter)
-                                  }
-                                  segments={FILTERS}
-                                  size="small"
-                                  value={props.filter}
-                              />
-                          ),
-                      }
-                    : {})}
             />
             <FeedActivity {...props} />
         </div>
@@ -224,23 +190,13 @@ function FeedActivity(props: HappyAgentFeedPageProps) {
         <>
             <FeedNotice error={feed.error} title="Activity may be out of date" />
             <FeedEntryCards
-                empty={
-                    props.filter === "highlights"
-                        ? {
-                              loading: "Reading your highlights.",
-                              title: "No highlights yet",
-                              description:
-                                  "Highlights are artifacts with a picture or summary, from tasks you're in. Switch to All to see everything on your team.",
-                              icon: "spark",
-                          }
-                        : {
-                              loading: "Reading what happened on this Happy Agent.",
-                              title: "Nothing has happened yet",
-                              icon: "feed",
-                              description:
-                                  "New tasks, bots, documents, todo lists, and artifacts appear here, with every change to them.",
-                          }
-                }
+                empty={{
+                    loading: "Reading what happened on this Happy Agent.",
+                    title: "Nothing has happened yet",
+                    icon: "feed",
+                    description:
+                        "New tasks, bots, documents, todo lists, and artifacts appear here, with every change to them.",
+                }}
                 label="Activity"
                 list={feed}
                 {...(props.defaultExpanded ? { defaultExpanded: props.defaultExpanded } : {})}

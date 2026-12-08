@@ -19,6 +19,7 @@ import {
 } from "./views/HappyMessagingView";
 import {
     createContext,
+    Fragment,
     use,
     useCallback,
     useMemo,
@@ -4051,6 +4052,12 @@ const PIPELINES_SIDEBAR_ITEM: SidebarItem = {
     reorderable: false,
 };
 
+/**
+ * What `routeContent` answers when the window shows Activity, which
+ * `feedViews` draws beside the route so it outlives it.
+ */
+const FEED_ROUTED: ReactNode = <Fragment />;
+
 const FEED_SIDEBAR_ITEM: SidebarItem = {
     icon: "feed",
     tint: "red",
@@ -5663,10 +5670,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         }
 
         // The feed belongs to the addressed machine, like its artifacts. Its
-        // header carries Mark all read, so the header is the window's drag band.
+        // header is the window's drag band. It is drawn by `feedViews`, which
+        // keeps it while the reader is elsewhere.
         if (props.feedOpen && active?.session) {
-            const session = active.session;
-            if (!session.feed)
+            if (!active.session.feed)
                 return (
                     <EmptyState
                         description="This Happy Agent does not track activity yet. Update it to see activity here."
@@ -5675,43 +5682,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         title="No activity here"
                     />
                 );
-            return (
-                <HappyAgentFeedSurface
-                    clock={session.clock}
-                    feed={session.feed}
-                    onSubjectOpen={(subject) => {
-                        switch (subject.type) {
-                            case "artifact":
-                                artifactOpen?.(active.id, subject.id);
-                                return;
-                            case "surface":
-                                props.onSurfaceOpen?.(active.id, subject.id);
-                                return;
-                            case "bot": {
-                                const bot = active.bots.find((entry) => entry.id === subject.id);
-                                if (!bot) return;
-                                // A bot the reader hid is put back in the sidebar.
-                                if (
-                                    happyAgentBotAttention(attention, active.id, bot.id) ===
-                                    "hidden"
-                                )
-                                    attentionStore.botHiddenUpdate(active.id, bot.id, false);
-                                props.onChatSelect(active.id, bot.workspaceId, bot.conversation.id);
-                                return;
-                            }
-                            case "task":
-                                taskOpen(subject.id as HappyAgentTaskId);
-                                return;
-                        }
-                    }}
-                    artifactTitles={session.artifacts?.titles() ?? artifactTitlesStoreNoop}
-                    surfaces={surfaceCatalog.surfaces}
-                    workspace={session.workspace}
-                    {...(activeAvailability?.refusal === undefined
-                        ? {}
-                        : { unavailable: activeAvailability.refusal })}
-                />
-            );
+            return FEED_ROUTED;
         }
 
         // A Surface belongs to the addressed machine, like its artifacts. Its
@@ -5926,6 +5897,84 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         );
     };
 
+    /*
+     * Activity is kept mounted out of sight while the reader opens what an
+     * entry is about, as a chat is kept while another is open: going back
+     * shows the very rows they left, at their sizes and scroll position, with
+     * whatever arrived meanwhile already in place, rather than building the
+     * list anew. Only the addressed machine's Activity is kept.
+     */
+    const feedViews = (routed: boolean): ReactNode => {
+        const session = active?.session;
+        if (!active || !session?.feed) return null;
+        const id = `feed:${active.id}`;
+        if (!routed) return <RetainedViews views={[{ id }]} />;
+        return (
+            <RetainedViews
+                activeId={id}
+                views={[
+                    {
+                        id,
+                        content: (
+                            <HappyAgentFeedSurface
+                                clock={session.clock}
+                                feed={session.feed}
+                                onSubjectOpen={(subject) => {
+                                    switch (subject.type) {
+                                        case "artifact":
+                                            artifactOpen?.(active.id, subject.id);
+                                            return;
+                                        case "surface":
+                                            props.onSurfaceOpen?.(active.id, subject.id);
+                                            return;
+                                        case "bot": {
+                                            const bot = active.bots.find(
+                                                (entry) => entry.id === subject.id,
+                                            );
+                                            if (!bot) return;
+                                            // A bot the reader hid is put back in the sidebar.
+                                            if (
+                                                happyAgentBotAttention(
+                                                    attention,
+                                                    active.id,
+                                                    bot.id,
+                                                ) === "hidden"
+                                            )
+                                                attentionStore.botHiddenUpdate(
+                                                    active.id,
+                                                    bot.id,
+                                                    false,
+                                                );
+                                            props.onChatSelect(
+                                                active.id,
+                                                bot.workspaceId,
+                                                bot.conversation.id,
+                                            );
+                                            return;
+                                        }
+                                        case "task":
+                                            taskOpen(subject.id as HappyAgentTaskId);
+                                            return;
+                                    }
+                                }}
+                                artifactTitles={
+                                    session.artifacts?.titles() ?? artifactTitlesStoreNoop
+                                }
+                                surfaces={surfaceCatalog.surfaces}
+                                workspace={session.workspace}
+                                {...(activeAvailability?.refusal === undefined
+                                    ? {}
+                                    : { unavailable: activeAvailability.refusal })}
+                            />
+                        ),
+                    },
+                ]}
+            />
+        );
+    };
+    const routed = routeContent();
+    const feedRouted = routed === FEED_ROUTED;
+
     // A Happy link copied out of the window is its share link, which names the
     // server it is on, so it opens there and nowhere else; a server with no
     // instance has no such link. Anything else is copied as it is.
@@ -6077,7 +6126,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                             props.blueprintOpen,
                                         ].join("\u0000")}
                                     >
-                                        {routeContent()}
+                                        {feedViews(feedRouted)}
+                                        {feedRouted ? null : routed}
                                     </RenderErrorBoundary>
                                 </AppShell>
                                 {/* Command-K belongs to the window rather than to a workspace: it is

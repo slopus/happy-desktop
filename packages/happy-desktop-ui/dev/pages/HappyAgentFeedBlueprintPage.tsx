@@ -5,10 +5,7 @@ import type {
     HappyAgentFeedEntry,
     HappyAgentFeedListState,
 } from "../../src/pages/feed/feedPresentation";
-import {
-    HappyAgentFeedPage,
-    type HappyAgentFeedFilter,
-} from "../../src/pages/feed/HappyAgentFeedPage";
+import { HappyAgentFeedPage } from "../../src/pages/feed/HappyAgentFeedPage";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -234,10 +231,8 @@ const history: readonly HappyAgentFeedEntry[] = Array.from({ length: 400 }, (_, 
 
 export const entries = [...lead, ...history];
 
-/** The artifacts and tasks, as the Highlights filter keeps them. */
-export const highlights = entries.filter(
-    (entry) => entry.subject === "artifact" || entry.subject === "task",
-);
+/** The artifacts and tasks, posts among them. */
+const posts = entries.filter((entry) => entry.subject === "artifact" || entry.subject === "task");
 
 export const ready = <Item,>(items: readonly Item[]): HappyAgentFeedListState<Item> => ({
     items,
@@ -249,14 +244,11 @@ export const ready = <Item,>(items: readonly Item[]): HappyAgentFeedListState<It
 const handlers = {
     onEntryOpen: () => undefined,
     onLoadMore: () => undefined,
-    onFilterChange: () => undefined,
 };
 
 export const base = {
     ...handlers,
     feed: { ...ready(entries), hasMore: true },
-    filter: "all" as HappyAgentFeedFilter,
-    highlights: true,
     now: NOW,
     unread: 3,
     zone: ZONE,
@@ -264,15 +256,10 @@ export const base = {
 
 /**
  * The feed as a reader would live with it: folding a change into an entry
- * lifts it to the top, opening one reads it, and the filter switch works.
+ * lifts it to the top, and opening one reads it.
  */
 function LiveFeed() {
     const [items, itemsSet] = useState<readonly HappyAgentFeedEntry[]>(entries.slice(0, 24));
-    const [filter, filterSet] = useState<HappyAgentFeedFilter>("all");
-    const shown =
-        filter === "all"
-            ? items
-            : items.filter((item) => item.cover !== undefined || item.summary !== undefined);
     const [turn, turnSet] = useState(0);
     const fold = () => {
         const at = 2 + ((turn * 5) % (items.length - 2));
@@ -294,11 +281,9 @@ function LiveFeed() {
             </div>
             <HappyAgentFeedPage
                 {...base}
-                feed={ready(shown)}
-                filter={filter}
+                feed={ready(items)}
                 onEntryOpen={open}
-                onFilterChange={filterSet}
-                unread={shown.filter((item) => item.unread).length}
+                unread={items.filter((item) => item.unread).length}
             />
         </div>
     );
@@ -309,7 +294,7 @@ export function HappyAgentFeedBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="What happened on a Happy Agent, for one reader: new tasks, bots, Surfaces, and artifacts, and changes to them, newest change first. Unseen changes fold into one entry per subject; an artifact with a cover or a summary is a post, its long summary opened in place; Highlights keeps the posts made in the tasks the reader follows."
+            summary="What happened on a Happy Agent, for one reader: new tasks, bots, Surfaces, and artifacts, and changes to them, newest change first. Unseen changes fold into one entry per subject; an artifact with a cover or a summary is a post, its long summary opened in place."
             title="HappyAgentFeed"
         >
             <FullScreenSpecimen
@@ -333,50 +318,47 @@ export function HappyAgentFeedBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="Highlights: only the posts — artifacts with a cover or a summary — from the tasks the reader follows."
-                label="Highlights"
+                detail="Artifacts and tasks: posts — artifacts with a cover or a summary — among plain rows."
+                label="Posts"
                 number="10"
-                screen="10-highlights-1100x760"
+                screen="10-posts-1100x760"
                 window={{ width: 1100, height: 760 }}
             >
                 <HappyAgentFeedPage
                     {...base}
-                    feed={ready(highlights)}
-                    filter="highlights"
-                    unread={highlights.filter((entry) => entry.unread).length}
+                    feed={ready(posts)}
+                    unread={posts.filter((entry) => entry.unread).length}
                 />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="Highlights at the window's minimum size: every post's height follows the narrower card."
-                label="Highlights, narrow"
+                detail="Posts at the window's minimum size: every post's height follows the narrower card."
+                label="Posts, narrow"
                 number="11"
-                screen="11-highlights-720x640"
+                screen="11-posts-720x640"
                 window={{ width: 720, height: 640 }}
             >
                 <HappyAgentFeedPage
                     {...base}
-                    feed={ready(highlights)}
-                    filter="highlights"
-                    unread={highlights.filter((entry) => entry.unread).length}
+                    feed={ready(posts)}
+                    unread={posts.filter((entry) => entry.unread).length}
                 />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
                 detail="A square cover, drawn as wide as the card and as tall, on the artifact's own dark background; then a wide cover whose summary is longer than its line."
-                label="Highlights, square and wide"
+                label="Posts, square and wide"
                 number="13"
-                screen="13-highlights-posts-1100x760"
+                screen="13-posts-1100x760"
                 window={{ width: 1100, height: 760 }}
             >
                 <HappyAgentFeedPage
                     {...base}
                     feed={ready(
-                        highlights.filter(
+                        posts.filter(
                             (entry) => entry.id === "e-signups" || entry.id === "e-landing",
                         ),
                     )}
-                    filter="highlights"
                     unread={0}
                 />
             </FullScreenSpecimen>
@@ -388,12 +370,7 @@ export function HappyAgentFeedBlueprintPage() {
                 screen="14-summary-collapsed-1100x760"
                 window={{ width: 1100, height: 760 }}
             >
-                <HappyAgentFeedPage
-                    {...base}
-                    feed={ready([uptime, notes])}
-                    filter="highlights"
-                    unread={1}
-                />
+                <HappyAgentFeedPage {...base} feed={ready([uptime, notes])} unread={1} />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
@@ -407,19 +384,8 @@ export function HappyAgentFeedBlueprintPage() {
                     {...base}
                     defaultExpanded={[uptime.id]}
                     feed={ready([uptime, notes])}
-                    filter="highlights"
                     unread={1}
                 />
-            </FullScreenSpecimen>
-
-            <FullScreenSpecimen
-                detail="No highlights yet: what Highlights are, and that All shows everything on the team. Highlights stays the default."
-                label="Highlights, empty"
-                number="12"
-                screen="12-highlights-empty-1100x760"
-                window={{ width: 1100, height: 760 }}
-            >
-                <HappyAgentFeedPage {...base} feed={ready([])} filter="highlights" unread={0} />
             </FullScreenSpecimen>
 
             <FullScreenSpecimen

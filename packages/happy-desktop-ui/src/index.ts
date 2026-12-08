@@ -1099,11 +1099,7 @@ export {
     type HappyAgentFeedListState,
     type HappyAgentFeedSubjectKind,
 } from "./pages/feed/feedPresentation";
-export {
-    HappyAgentFeedPage,
-    type HappyAgentFeedFilter,
-    type HappyAgentFeedPageProps,
-} from "./pages/feed/HappyAgentFeedPage";
+export { HappyAgentFeedPage, type HappyAgentFeedPageProps } from "./pages/feed/HappyAgentFeedPage";
 export type { FeedScrollPosition } from "./pages/feed/FeedVirtualList";
 export { REORDERING_LIST_STATIC, ReorderingList, type ReorderingListProps } from "./ReorderingList";
 export {
