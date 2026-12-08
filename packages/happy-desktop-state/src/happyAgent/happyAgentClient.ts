@@ -208,6 +208,10 @@ import {
     type HappyAgentPreviewsStore,
 } from "./happyAgentPreviewsStore.js";
 import {
+    linkPreviewsStoreCreate,
+    type LinkPreviewsStore,
+} from "../linkPreviews/linkPreviewsStore.js";
+import {
     happyAgentDailyUsageStoreCreate,
     type HappyAgentDailyUsageStore,
 } from "./happyAgentDailyUsageStore.js";
@@ -440,6 +444,11 @@ export interface HappyAgentWorkspaceClient {
     handbook(): HappyAgentHandbookStore | undefined;
     /** Cloud development previews; undefined on ordinary Happy Agent connections. */
     previews(): HappyAgentPreviewsStore | undefined;
+    /**
+     * Previews of the links in people's messages, one cache for every
+     * transcript on this server; undefined anywhere but Happy Cloud.
+     */
+    linkPreviews(): LinkPreviewsStore | undefined;
     /** Settings › Usage's year of daily token totals; undefined where it cannot be read. */
     dailyUsage(): HappyAgentDailyUsageStore | undefined;
     /**
@@ -1054,6 +1063,7 @@ export function happyAgentWorkspaceClientCreate(
         }));
     const pipelineNodeLogStores = new Map<string, PipelineNodeLogStore>();
     let previewsStore: HappyAgentPreviewsStore | undefined;
+    let linkPreviewsStore: LinkPreviewsStore | undefined;
     let dailyUsageStore: HappyAgentDailyUsageStore | undefined;
     let membersStore: HappyAgentMembersStore | undefined;
     let messaging:
@@ -1806,6 +1816,13 @@ export function happyAgentWorkspaceClientCreate(
             previewsStore ??= happyAgentPreviewsStoreCreate({ request });
             return previewsStore;
         },
+        linkPreviews() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            linkPreviewsStore ??= linkPreviewsStoreCreate({ request });
+            return linkPreviewsStore;
+        },
         dailyUsage() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const read = deps.dailyUsageRead;
@@ -2164,6 +2181,8 @@ export function happyAgentWorkspaceClientCreate(
             pipelineNodeLogStores.clear();
             previewsStore?.[Symbol.dispose]();
             previewsStore = undefined;
+            linkPreviewsStore?.[Symbol.dispose]();
+            linkPreviewsStore = undefined;
             dailyUsageStore?.[Symbol.dispose]();
             dailyUsageStore = undefined;
             membersStore?.[Symbol.dispose]();

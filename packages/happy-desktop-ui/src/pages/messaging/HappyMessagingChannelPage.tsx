@@ -5,6 +5,9 @@ import {
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
     type HappyMessagingMessageId,
+    type LinkPreview,
+    type LinkPreviewImageDigest,
+    type LinkPreviewsSnapshot,
 } from "happy-desktop-state";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
@@ -39,6 +42,12 @@ export interface HappyMessagingChannelPageProps {
     /** Puts an open picture on the clipboard, as an agent conversation's viewer does. */
     onImageCopy?: (url: string) => Promise<void>;
     attachmentMediaSource?: HappyMessagingMediaSource;
+    /** What is known of the links in the channel's messages, from the server's one link preview cache. */
+    linkPreviews?: LinkPreviewsSnapshot;
+    /** Where a link preview's picture is fetched from, by its digest. */
+    linkPreviewImageSource?: (digest: LinkPreviewImageDigest) => string | undefined;
+    /** Asks for the preview of a link a message on screen carries. */
+    onLinkPreviewRequest?: (url: string) => void;
     onMentionSelect: (userId: string) => void;
     /** The oldest message held is on screen, and there is history before it. */
     onOlderLoad: () => void;
@@ -100,6 +109,12 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     /* The picture open full size, by its attachment: one of every picture the
        transcript holds, which the viewer steps through as an agent's does. */
     const [opened, openPhoto] = useState<string>();
+    /* A picture link opened full size from its card, on its own. */
+    const [openedLink, openLink] = useState<LinkPreview>();
+    const openedLinkUrl =
+        openedLink?.image && props.linkPreviewImageSource
+            ? props.linkPreviewImageSource(openedLink.image.digest)
+            : undefined;
     const viewerId = snapshot.viewerId;
     const { channelId, messages, sending, people, unreadFromSeq } = snapshot;
     const mediaSource = props.attachmentMediaSource;
@@ -284,8 +299,44 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                 onImageOpen={(_messageId, attachmentId) => {
                     if (photos.some((photo) => photo.id === attachmentId)) openPhoto(attachmentId);
                 }}
+                {...(props.linkPreviews ? { linkPreviews: props.linkPreviews } : {})}
+                {...(props.linkPreviewImageSource
+                    ? {
+                          linkPreviewImageSource: props.linkPreviewImageSource,
+                          onLinkPreviewImageOpen: openLink,
+                      }
+                    : {})}
+                {...(props.onLinkPreviewRequest
+                    ? { onLinkPreviewRequest: props.onLinkPreviewRequest }
+                    : {})}
                 overlay={
-                    openMedia && openFile ? (
+                    openedLink?.image && openedLinkUrl ? (
+                        <ConversationMediaLightbox
+                            media={{
+                                kind: "image",
+                                alt: openedLink.title ?? "",
+                                name: linkPreviewImageName(openedLink),
+                                url: openedLinkUrl,
+                                thumbnail: {
+                                    thumbhash: openedLink.image.thumbhash,
+                                    width: openedLink.image.width,
+                                    height: openedLink.image.height,
+                                },
+                                index: 0,
+                                total: 1,
+                            }}
+                            onClose={() => openLink(undefined)}
+                            onCopy={props.onImageCopy}
+                            onDownload={() =>
+                                linkPreviewImageDownload(
+                                    openedLinkUrl,
+                                    linkPreviewImageName(openedLink),
+                                )
+                            }
+                            onNext={() => undefined}
+                            onPrevious={() => undefined}
+                        />
+                    ) : openMedia && openFile ? (
                         <ConversationMediaLightbox
                             media={openMedia}
                             onClose={() => openPhoto(undefined)}
@@ -388,4 +439,26 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             )}
         </div>
     );
+}
+
+/** What a picture link's picture is saved as: the last part of its address. */
+function linkPreviewImageName(preview: LinkPreview): string {
+    try {
+        const name = new URL(preview.url).pathname.split("/").filter(Boolean).at(-1);
+        return name ? decodeURIComponent(name) : "image";
+    } catch {
+        return "image";
+    }
+}
+
+/** Saves a picture link's picture, fetched from where its card shows it. */
+async function linkPreviewImageDownload(url: string, name: string): Promise<void> {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("The picture could not be downloaded.");
+    const objectUrl = URL.createObjectURL(await response.blob());
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = name;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
 }

@@ -1,0 +1,228 @@
+/* ---- LinkPreviewCard --------------------------------------------------- */
+/*
+ * A link's preview under a person's words, inside their bubble. Every box has
+ * the pixel size `linkPreviewCardLayout` gives it, which is also what the
+ * transcript's row model reserves; the values here mirror its constants.
+ *
+ * The frame stands out of the text column by its 8px padding on either side,
+ * so the card's words keep the column's edge. In a bubble it takes as much of
+ * the bubble's lower padding as leaves it as far from the bubble's lower edge
+ * as from its sides, and its corners run parallel to the bubble's at that
+ * inset (`linkPreviewBlockHeight`). Its picture's corners run parallel to the
+ * frame's at the 8px padding.
+ */
+.happy-link-preview-card {
+    --happy-link-preview-radius: var(--happy-radius-md);
+    --happy-link-preview-radius-tl: var(--happy-link-preview-radius);
+    --happy-link-preview-radius-tr: var(--happy-link-preview-radius);
+    --happy-link-preview-radius-br: var(--happy-link-preview-radius);
+    --happy-link-preview-radius-bl: var(--happy-link-preview-radius);
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    gap: 8px;
+    padding: 8px;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--happy-link-preview-radius-tl) var(--happy-link-preview-radius-tr)
+        var(--happy-link-preview-radius-br) var(--happy-link-preview-radius-bl);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    color: inherit;
+    font-family: var(--happy-font-ui);
+    text-align: start;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+    -webkit-user-drag: none;
+}
+
+.happy-link-preview-card:hover {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.happy-link-preview-card:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+.happy-link-preview-card[data-layout="compact"] {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+/* A picture link is the picture: the frame is its box, with no padding. */
+.happy-link-preview-card[data-layout="image"] {
+    padding: 0;
+    background: var(--surface-pressed);
+    cursor: zoom-in;
+}
+
+.happy-link-preview-card[data-layout="image"]:is(a) {
+    cursor: pointer;
+}
+
+.happy-link-preview-card__text {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-link-preview-card__site,
+.happy-link-preview-card__title,
+.happy-link-preview-card__description {
+    display: block;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.happy-link-preview-card__site {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.happy-link-preview-card__title,
+.happy-link-preview-card__description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+}
+
+.happy-link-preview-card__title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.happy-link-preview-card__description {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 18px;
+    color: var(--text-secondary);
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+
+/* The picture's ThumbHash fills its box from the first frame, and the
+   picture fades in over it when it lands, as a message's photos do. */
+.happy-link-preview-card__image {
+    --happy-link-preview-image-inset: 8px;
+    position: relative;
+    display: block;
+    flex: none;
+    overflow: hidden;
+    border-radius: max(
+            0px,
+            calc(var(--happy-link-preview-radius-tl) - var(--happy-link-preview-image-inset))
+        )
+        max(0px, calc(var(--happy-link-preview-radius-tr) - var(--happy-link-preview-image-inset)))
+        max(0px, calc(var(--happy-link-preview-radius-br) - var(--happy-link-preview-image-inset)))
+        max(0px, calc(var(--happy-link-preview-radius-bl) - var(--happy-link-preview-image-inset)));
+    background-color: var(--surface-pressed);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
+.happy-link-preview-card[data-layout="image"] .happy-link-preview-card__image {
+    --happy-link-preview-image-inset: 0px;
+}
+
+.happy-link-preview-card__image img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 180ms ease;
+    -webkit-user-drag: none;
+    user-select: none;
+}
+
+.happy-link-preview-card__image img[data-arrived] {
+    opacity: 1;
+}
+
+.happy-link-preview-card__image img[data-arrived="held"] {
+    transition: none;
+}
+
+.happy-link-preview-card__play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface);
+    color: var(--text);
+}
+
+/* ---- In a bubble -------------------------------------------------------- */
+
+/* 8px under the words, the frame out over the bubble's side padding by its
+   own, and 6px into the bubble's 10px lower padding: 4px from the bubble's
+   side and lower edges alike. */
+.happy-message__body > .happy-link-preview-card {
+    --happy-link-preview-radius: calc(var(--happy-radius-md) - 4px);
+    margin: 8px -8px -6px;
+}
+
+/* The card is a link, but its words are not underlined as the body's links are. */
+.happy-message .happy-message__body > a.happy-link-preview-card,
+.happy-message[data-own] .happy-message__body > a.happy-link-preview-card {
+    text-decoration: none;
+}
+
+/* Among people the bubble pads 11px beside and 5px below: 3px each way, and
+   the corners follow the bubble's own, which tighten where a run joins. */
+.happy-message[data-peer]:not([data-agent]) .happy-message__body > .happy-link-preview-card {
+    --happy-link-preview-radius: calc(var(--happy-peer-radius) - 3px);
+    --happy-link-preview-radius-bl: calc(var(--happy-peer-radius-bottom) - 3px);
+    margin-bottom: -2px;
+}
+
+.happy-message[data-peer][data-own]:not([data-agent])
+    .happy-message__body
+    > .happy-link-preview-card {
+    --happy-link-preview-radius-bl: var(--happy-link-preview-radius);
+    --happy-link-preview-radius-br: calc(var(--happy-peer-radius-bottom) - 3px);
+}
+
+/* On the reader's own accent bubble every ink derives from its text colour. */
+.happy-message[data-own] .happy-message__body > .happy-link-preview-card {
+    background: color-mix(in srgb, var(--user-message-text) 16%, transparent);
+}
+
+.happy-message[data-own] .happy-message__body > .happy-link-preview-card:hover {
+    background: color-mix(in srgb, var(--user-message-text) 22%, transparent);
+}
+
+.happy-message[data-own] .happy-message__body > .happy-link-preview-card[data-layout="image"] {
+    background: color-mix(in srgb, var(--user-message-text) 16%, transparent);
+}
+
+.happy-message[data-own] .happy-link-preview-card__site,
+.happy-message[data-own] .happy-link-preview-card__description {
+    color: color-mix(in srgb, var(--user-message-text) 75%, transparent);
+}
+
+/* The bubble's time keeps its place after the last word, above the card. */
+.happy-message__body[data-link-preview] > .happy-message__peer-time {
+    bottom: calc(7px + var(--happy-message-link-preview-block));
+}

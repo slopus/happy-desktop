@@ -104,6 +104,14 @@ import {
     type MessageInlineLayouts,
 } from "./conversationInlineLayouts";
 import { AGENT_WORKING_STATUS_ROW_HEIGHT } from "./AgentWorkingStatus";
+import {
+    linkPreviewBlockHeight,
+    linkPreviewCardLayout,
+    linkPreviewSignature,
+    LINK_PREVIEW_PADDING,
+    type LinkPreviewCardLayout,
+    type LinkPreviewContent,
+} from "./linkPreviewLayout";
 
 /** The same footer geometry for the live row and the room a queued turn will need. */
 export function conversationWorkingStatusHeight(input: {
@@ -178,6 +186,8 @@ export type ConversationRowContext = {
     readonly mediaPlaced?: ReadonlySet<number>;
     /** The layouts this reply draws, and its text with each one's placeholder. */
     readonly messageLayouts?: MessageInlineLayouts;
+    /** The preview of the link a person's message carries, once there is one to draw. */
+    readonly linkPreview?: LinkPreviewContent;
     /**
      * This row opens a run of tool calls and draws it as one section: a
      * single line, live or ended, whatever the run holds.
@@ -1184,9 +1194,64 @@ export function conversationMessagePeerBodyWidth(
     const name = people.named
         ? uiTextNaturalWidth(message.sender?.displayName ?? "", 13, input.textCache, 600)
         : 0;
+    /* A card under the words takes the column its content is laid out at. */
+    const card = conversationMessageLinkPreviewLayout(
+        entry,
+        grouped,
+        context,
+        cache,
+        people,
+        _fontGeneration,
+    );
+    const cardWidth = card === undefined ? 0 : card.width - 2 * LINK_PREVIEW_PADDING;
     /* A pixel over the widest line: lines that fit the measure fit this too,
        and no line gains a word, since none fitted at the wider measure. */
-    return Math.min(measure, Math.ceil(Math.max(text, name)) + 1) + PEOPLE_BUBBLE_PADDING;
+    return (
+        Math.min(measure, Math.max(Math.ceil(Math.max(text, name)) + 1, cardWidth)) +
+        PEOPLE_BUBBLE_PADDING
+    );
+}
+
+/**
+ * The card a person's message closes its bubble with, laid out at its body's
+ * measure, which the renderer and the row model share; `undefined` when the
+ * row draws none: no preview yet, no bubble, or a long send folded to its
+ * first lines.
+ */
+export function conversationMessageLinkPreviewLayout(
+    entry: Extract<ConversationEntry, { kind: "message" }>,
+    grouped: boolean,
+    context: ConversationRowContext,
+    cache: MessageTextLayoutCache | undefined,
+    people: ConversationMessagePeople | undefined,
+    /** Which fonts the card is laid out in; see `conversationMessagePeerBodyWidth`. */
+    _fontGeneration?: number,
+): LinkPreviewCardLayout | undefined {
+    const preview = context.linkPreview;
+    const message = entry.message;
+    if (preview === undefined || message.sender?.kind !== "human" || message.deleted === true)
+        return undefined;
+    if (conversationMessageCompactLayout(entry, grouped, context, cache, people) !== undefined)
+        return undefined;
+    const input = conversationMessageHeightInput(
+        entry,
+        grouped,
+        context,
+        cache ? { text: cache } : undefined,
+        people,
+    );
+    if (!input.bodyVisible) return undefined;
+    return linkPreviewCardLayout(
+        preview,
+        messageBodyMeasure(
+            input.width,
+            input.treatment,
+            input.time,
+            input.textCache,
+            input.people !== undefined,
+        ),
+        input.textCache,
+    );
 }
 
 export function conversationMessagePeerBarWidth(
@@ -1933,11 +1998,20 @@ export function conversationRowHeight(
             ? ""
             : `people:${people.opens ? "o" : ""}${people.closes ? "c" : ""}${people.named ? "n" : ""}${people.lane ? "l" : ""}${people.leads ? "L" : ""}`,
         contextNoted ? "note" : "",
+        linkPreviewSignature(context.linkPreview),
     ].join(":");
     return rowHeightCached(cache, entry, cacheKey, () => {
         let height = messageRowHeight(
             conversationMessageHeightInput(entry, grouped, context, cache, people),
         );
+        const card = conversationMessageLinkPreviewLayout(
+            entry,
+            grouped,
+            context,
+            cache?.text,
+            people,
+        );
+        if (card) height += linkPreviewBlockHeight(card, people !== undefined);
         if (resumesAfterActivity)
             height +=
                 RESUMED_PADDING_TOP -

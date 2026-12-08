@@ -210,6 +210,9 @@ export interface HappyAgentSession {
         digest: string,
         variant?: "preview" | "poster",
     ) => string | undefined;
+    readonly linkPreviews: HappyAgentWorkspaceClient["linkPreviews"];
+    /** Where a link preview's picture is read, by its digest; the same proxy as messaging media. */
+    readonly linkPreviewImage?: (digest: string) => string | undefined;
     readonly payments: () => import("happy-desktop-state").HappyAgentPaymentsStore | undefined;
     readonly onboardingSettings: () =>
         | import("happy-desktop-state").HappyAgentOnboardingSettingsStore
@@ -944,8 +947,11 @@ export function happyAgentConnectionOpen(input: {
                                   variant?: "preview" | "poster",
                               ) =>
                                   `${directClient.endpoint.replace(/\/$/u, "")}/v0/messaging/channels/${encodeURIComponent(channelId)}/files/${encodeURIComponent(digest)}${variant ? `?variant=${variant}` : ""}`,
+                              linkPreviewImage: (digest: string) =>
+                                  `${directClient.endpoint.replace(/\/$/u, "")}/v0/link-previews/images/${encodeURIComponent(digest)}`,
                           }
                         : {}),
+                    linkPreviews: () => client.linkPreviews(),
                     userProfile: (userId) => client.userProfile(userId),
                     checkouts: (agentId) => client.checkouts(agentId),
                     taskCheckouts: (agentIds) => client.taskCheckouts(agentIds),

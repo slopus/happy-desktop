@@ -925,6 +925,16 @@ export {
     type FileAttachmentProps,
     type FileAttachmentVariant,
 } from "./FileAttachment";
+export {
+    LinkPreviewCard,
+    type LinkPreviewCardPreview,
+    type LinkPreviewCardProps,
+} from "./LinkPreviewCard";
+export {
+    linkPreviewCardLayout,
+    type LinkPreviewCardLayout,
+    type LinkPreviewContent,
+} from "./linkPreviewLayout";
 export { ResultCard, type ResultCardProps } from "./ResultCard";
 export {
     ConversationMedia,
