@@ -1,0 +1,73 @@
+/*
+ * C-392 HeaderPill — header controls floating over content that scrolls under
+ * the window's top band.
+ *
+ * Contract: 32px high; 2px above and below a 28px control, 4px at the ends,
+ * 2px between controls. A compact `ViewerStack` in it cuts its marks, such
+ * as the online dot, in the pill's fill.
+ */
+
+.happy-header-pill {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    height: 32px;
+    padding: 2px 4px;
+    border-radius: var(--happy-radius-pill);
+}
+
+/* A filled capsule a step off the chat's surface: darker in light, lighter in
+   dark, with no rule and no shadow. */
+.happy-header-pill[data-appearance="capsule"] {
+    background: var(--surface-pressed);
+}
+
+/* No shape: the chat's own surface, feathered out past the controls, so the
+   text under them fades out as it does under a strip. */
+.happy-header-pill[data-appearance="halo"] {
+    background: var(--surface);
+    box-shadow: 0 0 10px 6px var(--surface);
+}
+
+.happy-header-pill[data-appearance="halo"]
+    .happy-viewer-stack[data-compact]
+    :is(.happy-viewer-stack__avatar, .happy-viewer-stack__more) {
+    box-shadow: 0 0 0 1.5px var(--surface);
+}
+
+.happy-header-pill[data-appearance="halo"]
+    .happy-viewer-stack[data-compact]
+    .happy-viewer-stack__dot {
+    border-color: var(--surface);
+}
+
+/* Circles, so a hover fill never runs parallel to the pill's own ends. */
+.happy-header-pill > .happy-button,
+.happy-header-pill > .happy-tooltip > .happy-button,
+.happy-header-pill > .happy-copy-button,
+.happy-header-pill > .happy-tooltip > .happy-copy-button {
+    border-radius: var(--happy-radius-pill);
+}
+
+/* A copy action in a pill is one of its controls: always there, at a
+   control's size. */
+.happy-header-pill > .happy-copy-button,
+.happy-header-pill > .happy-tooltip > .happy-copy-button {
+    width: 28px;
+    height: 28px;
+    color: var(--header-tint-secondary);
+    opacity: 1;
+}
+
+.happy-header-pill > .happy-copy-button:hover,
+.happy-header-pill > .happy-tooltip > .happy-copy-button:hover {
+    background: var(--happy-hover-fill);
+    color: var(--text);
+}
+
+.happy-header-pill > .happy-copy-button[data-copied],
+.happy-header-pill > .happy-tooltip > .happy-copy-button[data-copied] {
+    color: var(--success);
+}

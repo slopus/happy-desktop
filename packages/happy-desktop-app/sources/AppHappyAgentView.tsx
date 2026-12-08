@@ -304,6 +304,9 @@ import {
 import {
     type AgentWaitStatus,
     AppShell,
+    CopyButton,
+    type HeaderPillAppearance,
+    Icon,
     Banner,
     BrowserPanel,
     BrowserStartChoices,
@@ -1833,6 +1836,11 @@ const BOTS_MENU_SHOW_PREFIX = "show:";
 const BOTS_MENU_SHOW_ALL = "show-all";
 /** Puts the bot, task, or session a row or tab stands for on the clipboard, as its share link. */
 const MENU_AGENT_LINK_COPY = "agent-link-copy";
+/**
+ * How a task's header controls stand out from the chat scrolled under them:
+ * filled capsules, or the chat's own surface feathered out around them.
+ */
+const TASK_HEADER_PILL: HeaderPillAppearance = "capsule";
 
 /**
  * The link someone with access to the same thing is given to open it: the
@@ -10801,6 +10809,30 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (target === undefined) documentFileLinkOpen(link);
         else placeStore.peekOpen(target);
     };
+    // Who else is looking at the chat main shows, and the link to it.
+    const taskShareNoun = taskOwnAgentId === undefined ? undefined : tabAgentNoun(taskOwnAgentId);
+    const taskShareLink =
+        taskOwnAgentId === undefined || taskShareNoun === undefined
+            ? undefined
+            : agentLink(props.instanceId, taskOwnAgentId, taskShareNoun);
+    const taskHeaderPeople = (
+        <>
+            {props.chatId !== undefined && mainConversationShown ? (
+                <HappyAgentViewersSlot
+                    compact
+                    target={{ type: "agent", id: props.chatId }}
+                    viewers={props.viewers}
+                />
+            ) : null}
+            {taskShareLink !== undefined ? (
+                <CopyButton
+                    glyph={(copied) => <Icon name={copied ? "check" : "link"} size={14} />}
+                    label={`Copy link to ${String(taskShareNoun)}`}
+                    text={taskShareLink}
+                />
+            ) : null}
+        </>
+    );
     const peek = place.peek;
     const peekSheet =
         peek === undefined ? undefined : (
@@ -10839,6 +10871,18 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 // A chat narrower than this yields to the pane. The activity card
                 // overlays the chat and never changes the width it needs.
                 mainReadableWidth={420}
+                // A task's chat runs under the band, so its header controls
+                // stand in pills: who else is here and its link over the
+                // chat's column, the side pane's toggle in main's corner.
+                {...(taskPanes !== undefined
+                    ? {
+                          controlsAppearance: TASK_HEADER_PILL,
+                          mainControls: {
+                              label: "People and sharing",
+                              content: taskHeaderPeople,
+                          },
+                      }
+                    : {})}
                 {...(checkoutClosed
                     ? {}
                     : {
@@ -11183,8 +11227,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     activeId={workspace.activeMainViewId ?? props.chatId ?? ""}
                                     // Who else is looking at the session, while the
                                     // session is what the main pane shows.
+                                    // A task's stand in a pill over main's band instead.
                                     trailing={
-                                        props.chatId !== undefined && mainConversationShown ? (
+                                        taskPanes === undefined &&
+                                        props.chatId !== undefined &&
+                                        mainConversationShown ? (
                                             <HappyAgentViewersSlot
                                                 target={{
                                                     type: "agent",

@@ -762,6 +762,11 @@ function ArtifactLinkAndMore(props: {
                 label="More actions"
                 selected={history?.shown === true}
                 onSelect={select}
+                // In the window's overlay lane: a pane's container query
+                // contains a fixed backdrop drawn in place, so a press
+                // outside the pane would not reach it and close the menu.
+                overlay
+                placement="below"
                 size="small"
                 variant="ghost"
             />

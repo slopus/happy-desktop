@@ -8,6 +8,7 @@ import {
     type ReactNode,
 } from "react";
 import { Button } from "./Button";
+import { HeaderPill, type HeaderPillAppearance } from "./HeaderPill";
 import type { IconName } from "./Icon";
 import type { KeyboardShortcut } from "./keyboardShortcut";
 import { Tooltip } from "./Tooltip";
@@ -79,6 +80,20 @@ export type TaskLayoutProps = {
     onAdd?: () => void;
     /** Announced on the side pane's show and hide control. */
     sideToggleShortcut?: KeyboardShortcut;
+    /**
+     * Stands main's corner controls in a `HeaderPill` of this look, for a main
+     * pane whose content runs under the top band, and the window's other
+     * header controls follow it (app-shell.css). Absent, they stand bare.
+     */
+    controlsAppearance?: HeaderPillAppearance;
+    /**
+     * A second pill over main's top band, such as who else is here and the
+     * link to share: its trailing edge on the content column's, the edge the
+     * composer ends at, or just before main's corner controls once main is too
+     * narrow for that. It grows toward the leading edge, and nothing in main
+     * moves for it. Drawn only with `controlsAppearance`.
+     */
+    mainControls?: { readonly label: string; readonly content: ReactNode };
     /**
      * A chat floated over the bottom of the main pane, usually a
      * `ConversationChatCard`. It is laid over the pane, which keeps its whole box.
@@ -264,11 +279,13 @@ function sizeText(size: TaskLayoutSplitSize): string {
 export function TaskLayout(props: TaskLayoutProps) {
     const [local, rest] = partitionComponentProps(props, [
         "className",
+        "controlsAppearance",
         "defaultSize",
         "dropTargets",
         "floating",
         "peek",
         "main",
+        "mainControls",
         "mainReadableWidth",
         "motionScope",
         "onAdd",
@@ -520,6 +537,15 @@ export function TaskLayout(props: TaskLayoutProps) {
     // in main, so a side pane taking main over leaves it in reach; beside an
     // open side pane it stands that pane's width and the divider in from the
     // layout's trailing edge.
+    const pill = local.controlsAppearance;
+    const controlsIn = (children: ReactNode): ReactNode =>
+        pill === undefined ? (
+            children
+        ) : (
+            <HeaderPill appearance={pill} label="Side pane">
+                {children}
+            </HeaderPill>
+        );
     const sideRoom =
         sideOpen && width > 0
             ? Math.max(0, width - mainWidthOf(size, width, min, mainMin))
@@ -535,39 +561,43 @@ export function TaskLayout(props: TaskLayoutProps) {
                 inert={local.peek ? true : undefined}
                 style={sideRoom === undefined ? undefined : { right: sideRoom }}
             >
-                {local.onAdd ? (
-                    <Tooltip align="end" label={addLabel} placement="bottom">
-                        <Button
-                            aria-label={addLabel}
-                            data-happy-desktop-ui="task-layout-add"
-                            icon="plus"
-                            iconOnly
-                            onClick={local.onAdd}
-                            size="small"
-                            variant="ghost"
-                        />
-                    </Tooltip>
-                ) : null}
-                {local.onSideCollapsedChange ? (
-                    <Tooltip
-                        align="end"
-                        label={toggleLabel}
-                        placement="bottom"
-                        shortcut={local.sideToggleShortcut}
-                    >
-                        <Button
-                            aria-keyshortcuts={local.sideToggleShortcut?.aria}
-                            aria-label={toggleLabel}
-                            aria-pressed={!shut}
-                            data-happy-desktop-ui="task-layout-toggle"
-                            icon={shut ? "panel-expand" : "panel-collapse"}
-                            iconOnly
-                            onClick={() => local.onSideCollapsedChange?.(!shut)}
-                            size="small"
-                            variant="ghost"
-                        />
-                    </Tooltip>
-                ) : null}
+                {controlsIn(
+                    <>
+                        {local.onAdd ? (
+                            <Tooltip align="end" label={addLabel} placement="bottom">
+                                <Button
+                                    aria-label={addLabel}
+                                    data-happy-desktop-ui="task-layout-add"
+                                    icon="plus"
+                                    iconOnly
+                                    onClick={local.onAdd}
+                                    size="small"
+                                    variant="ghost"
+                                />
+                            </Tooltip>
+                        ) : null}
+                        {local.onSideCollapsedChange ? (
+                            <Tooltip
+                                align="end"
+                                label={toggleLabel}
+                                placement="bottom"
+                                shortcut={local.sideToggleShortcut}
+                            >
+                                <Button
+                                    aria-keyshortcuts={local.sideToggleShortcut?.aria}
+                                    aria-label={toggleLabel}
+                                    aria-pressed={!shut}
+                                    data-happy-desktop-ui="task-layout-toggle"
+                                    icon={shut ? "panel-expand" : "panel-collapse"}
+                                    iconOnly
+                                    onClick={() => local.onSideCollapsedChange?.(!shut)}
+                                    size="small"
+                                    variant="ghost"
+                                />
+                            </Tooltip>
+                        ) : null}
+                    </>,
+                )}
             </div>
         ) : null;
     return (
@@ -578,6 +608,7 @@ export function TaskLayout(props: TaskLayoutProps) {
             data-focused-pane={shownFocus}
             data-glide={glide.on && !dragging ? "" : undefined}
             data-happy-desktop-ui="task-layout"
+            data-header-pill={pill}
             data-kind={split ? "split" : local.floating ? "overlay" : "single"}
             data-peek={local.peek ? "" : undefined}
             data-side-collapsed={collapsed || !split ? "" : undefined}
@@ -638,6 +669,18 @@ export function TaskLayout(props: TaskLayoutProps) {
                             label={local.dropTargets.floating.label}
                             placement="overlay"
                         />
+                    </div>
+                ) : null}
+                {pill !== undefined && local.mainControls ? (
+                    <div
+                        className="happy-task-layout__main-controls"
+                        data-happy-desktop-ui="task-layout-main-controls"
+                        // Under a peek it is out of reach with the rest of main.
+                        inert={local.peek ? true : undefined}
+                    >
+                        <HeaderPill appearance={pill} label={local.mainControls.label}>
+                            {local.mainControls.content}
+                        </HeaderPill>
                     </div>
                 ) : null}
                 {local.floating ? (
