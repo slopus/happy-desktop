@@ -12,7 +12,7 @@ patchedDependencies:
     hash: 11ffba544ba41d1f7803f89510ef59ae6cd159061bc3f1526e84e0c7e9d66bd7
     path: patches/dmg-builder@26.15.3.patch
   electron-updater@6.8.9:
-    hash: 5c9a21b3eddba64e3cd8de285f909c9153ef313443f6c636c14806a95f452457
+    hash: af650d6e6c4777b4adb0450bbe5c8eee445d861431e48b2d8f7fb2d89e680090
     path: patches/electron-updater@6.8.9.patch
   react-dom@19.2.7:
     hash: 14e2cfa7d72d4064e573a384fedfcdcc7589b6d08ab00ac90e41ef11f9496979
@@ -169,7 +169,7 @@ importers:
         version: 0.0.192(patch_hash=2a5fd86fce54dec33bf4e694743adb40ca0a49fa55939a0f0ef4faf1ab1fc74b)
       electron-updater:
         specifier: ^6.8.9
-        version: 6.8.9(patch_hash=5c9a21b3eddba64e3cd8de285f909c9153ef313443f6c636c14806a95f452457)
+        version: 6.8.9(patch_hash=af650d6e6c4777b4adb0450bbe5c8eee445d861431e48b2d8f7fb2d89e680090)
       koffi:
         specifier: 3.3.4
         version: 3.3.4
@@ -8582,7 +8582,7 @@ snapshots:
 
   electron-to-chromium@1.5.393: {}
 
-  electron-updater@6.8.9(patch_hash=5c9a21b3eddba64e3cd8de285f909c9153ef313443f6c636c14806a95f452457):
+  electron-updater@6.8.9(patch_hash=af650d6e6c4777b4adb0450bbe5c8eee445d861431e48b2d8f7fb2d89e680090):
     dependencies:
       builder-util-runtime: 9.7.0
       fs-extra: 10.1.0

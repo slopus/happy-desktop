@@ -2064,6 +2064,7 @@ void app
                 app.isPackaged && (process.platform === "darwin" || process.platform === "win32")
                     ? process.platform
                     : undefined,
+            logPath: join(app.getPath("logs"), "updater.log"),
             update: (snapshot) => runtime.updateSet(snapshot),
         });
         desktopUpdater = updater;

@@ -1,10 +1,21 @@
+import { appendFileSync, mkdirSync, renameSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
+import { dirname } from "node:path";
+import { format } from "node:util";
+import type { Logger } from "electron-updater";
 import type { DesktopUpdateSnapshot } from "../shared/desktopContract";
 import { desktopUpdateFeedResolve, type DesktopUpdatePlatform } from "./desktopUpdateFeed";
 
-const { autoUpdater } = createRequire(import.meta.url)(
+const { autoUpdater, CancellationToken } = createRequire(import.meta.url)(
     "electron-updater",
 ) as typeof import("electron-updater");
+
+/** The feed lookup and manifest check together; a stalled one is abandoned and retried later. */
+const UPDATE_CHECK_TIMEOUT_MS = 2 * 60 * 1000;
+/** A download that reports no progress for this long is cancelled. */
+const UPDATE_DOWNLOAD_STALL_MS = 5 * 60 * 1000;
+/** The updater log rolls over to `<name>.old` beyond this size, so it keeps at most twice it. */
+const UPDATE_LOG_MAX_BYTES = 1024 * 1024;
 
 export interface DesktopUpdater {
     check(): Promise<void>;
@@ -18,6 +29,8 @@ export function desktopUpdaterCreate(input: {
     flavor: "standard" | "local-web";
     /** Absent for a build that has no published update manifests: unpackaged, or Linux. */
     platform: DesktopUpdatePlatform | undefined;
+    /** File electron-updater logs to, so a stuck update leaves evidence behind. */
+    logPath: string;
     update: (snapshot: DesktopUpdateSnapshot) => void;
 }): DesktopUpdater {
     let availableVersion: string | undefined;
@@ -27,6 +40,7 @@ export function desktopUpdaterCreate(input: {
     let activeGeneration = 0;
     let checking: Promise<void> | undefined;
     let downloadCancel: (() => void) | undefined;
+    let downloadProgressed: (() => void) | undefined;
     // Do not hand a download to Squirrel.Mac until an actual install/quit: once
     // Squirrel has staged it, disabling preview updates cannot revoke it. The
     // host's existing quit path calls install(false) for a still-allowed update.
@@ -36,6 +50,7 @@ export function desktopUpdaterCreate(input: {
     autoUpdater.autoInstallOnAppQuit = false;
     autoUpdater.allowPrerelease = preview;
     autoUpdater.allowDowngrade = false;
+    autoUpdater.logger = updaterLogCreate(input.logPath);
     autoUpdater.on("checking-for-update", () => {
         if (activeGeneration !== generation) return;
         input.update({ status: "checking" });
@@ -52,6 +67,7 @@ export function desktopUpdaterCreate(input: {
     });
     autoUpdater.on("download-progress", (progress) => {
         if (activeGeneration !== generation) return;
+        downloadProgressed?.();
         input.update({
             status: "downloading",
             ...(availableVersion ? { availableVersion } : {}),
@@ -77,28 +93,62 @@ export function desktopUpdaterCreate(input: {
         checking = (async () => {
             try {
                 input.update({ status: "checking" });
-                const feed = await desktopUpdateFeedResolve({
-                    preview,
-                    flavor: input.flavor,
-                    platform,
-                });
-                if (activeGeneration !== generation) return;
-                autoUpdater.allowPrerelease = preview;
-                autoUpdater.setFeedURL({
-                    provider: "generic",
-                    url: feed.url,
-                    channel: input.flavor === "local-web" ? "nightly" : "latest",
-                });
-                const result = await autoUpdater.checkForUpdates();
-                if (activeGeneration !== generation || !result?.isUpdateAvailable) return;
+                // Neither the feed lookup nor electron-updater's own request is
+                // guaranteed to settle, and a check that never settles would
+                // block every later one.
+                const lookup = await timeLimit(
+                    (async () => {
+                        const feed = await desktopUpdateFeedResolve({
+                            preview,
+                            flavor: input.flavor,
+                            platform,
+                        });
+                        if (activeGeneration !== generation) return undefined;
+                        autoUpdater.allowPrerelease = preview;
+                        autoUpdater.setFeedURL({
+                            provider: "generic",
+                            url: feed.url,
+                            channel: input.flavor === "local-web" ? "nightly" : "latest",
+                        });
+                        return { feed, result: await autoUpdater.checkForUpdates() };
+                    })(),
+                    UPDATE_CHECK_TIMEOUT_MS,
+                    "Update check timed out.",
+                );
+                if (!lookup || activeGeneration !== generation) return;
+                const { feed, result } = lookup;
+                if (!result?.isUpdateAvailable) {
+                    availableVersion = undefined;
+                    input.update({ status: "idle" });
+                    return;
+                }
                 // The release was chosen for this channel; a manifest naming any
                 // other version is never installed, whichever way it differs.
                 if (result.updateInfo.version !== feed.version)
                     throw new Error(
                         `Release v${feed.version} offers version ${result.updateInfo.version}.`,
                     );
-                downloadCancel = () => result.cancellationToken?.cancel();
-                await autoUpdater.downloadUpdate(result.cancellationToken);
+                const cancellationToken = result.cancellationToken ?? new CancellationToken();
+                downloadCancel = () => cancellationToken.cancel();
+                let stalled = false;
+                let stallTimer: ReturnType<typeof setTimeout> | undefined;
+                downloadProgressed = () => {
+                    clearTimeout(stallTimer);
+                    stallTimer = setTimeout(() => {
+                        stalled = true;
+                        cancellationToken.cancel();
+                    }, UPDATE_DOWNLOAD_STALL_MS);
+                };
+                downloadProgressed();
+                try {
+                    await autoUpdater.downloadUpdate(cancellationToken);
+                } catch (error) {
+                    if (stalled) throw new Error("Update download stopped making progress.");
+                    throw error;
+                } finally {
+                    clearTimeout(stallTimer);
+                    downloadProgressed = undefined;
+                }
             } catch (error) {
                 if (activeGeneration !== generation) return;
                 input.update({
@@ -139,5 +189,34 @@ export function desktopUpdaterCreate(input: {
             autoUpdater.quitAndInstall(true, runAfterInstall);
             return true;
         },
+    };
+}
+
+function timeLimit<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return Promise.race([
+        promise,
+        new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(message)), ms);
+        }),
+    ]).finally(() => clearTimeout(timer));
+}
+
+function updaterLogCreate(path: string): Logger {
+    const write = (level: string, message: unknown) => {
+        try {
+            mkdirSync(dirname(path), { recursive: true });
+            if ((statSync(path, { throwIfNoEntry: false })?.size ?? 0) > UPDATE_LOG_MAX_BYTES)
+                renameSync(path, `${path}.old`);
+            appendFileSync(path, `${new Date().toISOString()} [${level}] ${format(message)}\n`);
+        } catch {
+            // Logging is evidence only; it never interferes with updating.
+        }
+    };
+    return {
+        info: (message) => write("info", message),
+        warn: (message) => write("warn", message),
+        error: (message) => write("error", message),
+        debug: (message) => write("debug", message),
     };
 }

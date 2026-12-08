@@ -28,6 +28,59 @@ diff --git a/out/NsisUpdater.js b/out/NsisUpdater.js
                  this.dispatchError(e);
              }
          });
+diff --git a/out/electronHttpExecutor.js b/out/electronHttpExecutor.js
+--- a/out/electronHttpExecutor.js
++++ b/out/electronHttpExecutor.js
+@@ -74,6 +74,48 @@ class ElectronHttpExecutor extends builder_util_runtime_1.HttpExecutor {
+             }
+         });
+     }
++    // Happy: builder-util-runtime arms its timeout on the request's "socket" event, which
++    // Electron's net ClientRequest never emits, so a stalled request never settled. This is
++    // an idle timeout instead: armed when the request starts and re-armed by the response and
++    // each body chunk, so a slow download still finishes while bytes keep coming.
++    addTimeOutHandler(request, callback, timeout) {
++        const idleMs = Math.max(timeout || 0, REQUEST_IDLE_TIMEOUT_MS);
++        let timer = null;
++        let settled = false;
++        const clear = () => {
++            settled = true;
++            if (timer != null) {
++                clearTimeout(timer);
++                timer = null;
++            }
++        };
++        const arm = () => {
++            if (settled) {
++                return;
++            }
++            if (timer != null) {
++                clearTimeout(timer);
++            }
++            timer = setTimeout(() => {
++                timer = null;
++                settled = true;
++                request.abort();
++                callback(new Error("Request timed out"));
++            }, idleMs);
++        };
++        request.on("response", (response) => {
++            arm();
++            response.on("data", arm);
++            response.on("end", clear);
++            response.on("error", clear);
++            response.on("aborted", clear);
++        });
++        request.on("error", clear);
++        request.on("abort", clear);
++        request.on("close", clear);
++        arm();
++    }
+ }
+ exports.ElectronHttpExecutor = ElectronHttpExecutor;
++const REQUEST_IDLE_TIMEOUT_MS = 120 * 1000;
+ //# sourceMappingURL=electronHttpExecutor.js.map
+\ No newline at end of file
 diff --git a/out/windowsExecutableCodeSignatureVerifier.js b/out/windowsExecutableCodeSignatureVerifier.js
 --- a/out/windowsExecutableCodeSignatureVerifier.js
 +++ b/out/windowsExecutableCodeSignatureVerifier.js
