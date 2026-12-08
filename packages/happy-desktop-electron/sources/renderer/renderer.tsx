@@ -101,6 +101,7 @@ import {
     type HappyAgentModelPreferencePersistence,
     type HappyAgentSessionId,
     happyCloudServerLinkParse,
+    happyAgentOnboardingCovers,
 } from "happy-desktop-state";
 import {
     avatarPlaceholderStillUrl,
@@ -614,6 +615,8 @@ function HappyAgentBoundary(props: {
     windowState: HappyAgentWindowStore;
     /** A Happy Cloud server's: its account's servers, from its setup's first step. */
     cloudServersShow?: () => void;
+    /** A Happy Cloud server's: Save and exit from its setup. */
+    cloudSetupExit?: () => void;
     /** News on the sidebar footer's row, such as a server let off Happy Cloud's waitlist. */
     sidebarAnnouncement?: AppSidebarAnnouncementStore;
 }) {
@@ -650,6 +653,7 @@ function HappyAgentBoundary(props: {
                     ? { externalLinkOpen: desktopExternalLinkOpen(props.bridge) }
                     : {}),
                 ...(props.cloudServersShow ? { cloudServersShow: props.cloudServersShow } : {}),
+                ...(props.cloudSetupExit ? { cloudSetupExit: props.cloudSetupExit } : {}),
                 appVersions: props.appVersions,
                 ...(update
                     ? {
@@ -985,6 +989,11 @@ interface DesktopRendererProps {
     agentOutage: AppHappyAgentOutageStore;
     /** Happy Cloud's waitlist, whose news the sidebar tells; absent without Happy Cloud. */
     cloudWaitlist?: DesktopCloudWaitlistStore;
+    /**
+     * Save and exit from a Happy Cloud server's setup, by its Happy Agent ID:
+     * onto the server last opened that is ready to use.
+     */
+    cloudSetupExit?: (happyAgentId: string) => void;
 }
 
 /**
@@ -1341,6 +1350,12 @@ function DesktopScreens(props: DesktopRendererProps) {
                                             ? {
                                                   cloudServersShow:
                                                       props.cloudConnect.setupServersOpen,
+                                                  ...(props.cloudSetupExit
+                                                      ? {
+                                                            cloudSetupExit: () =>
+                                                                props.cloudSetupExit?.(entry.id),
+                                                        }
+                                                      : {}),
                                               }
                                             : {})}
                                         experiments={props.experiments}
@@ -2419,6 +2434,47 @@ if (mediaPreviewBridge) {
             cloudConnect?.connectCancel();
             cloudServerOpen(connectionId);
         };
+        // The servers opened in this window, most recent last: Save and exit
+        // from a server's setup goes back to the last one ready to use.
+        let openedHistory: readonly string[] = [];
+        const openedFollow = (): void => {
+            const id = happyAgents.get().activeHappyAgentId;
+            if (id === undefined || openedHistory.at(-1) === id) return;
+            openedHistory = [...openedHistory.filter((opened) => opened !== id), id];
+        };
+        appDisposers.push(happyAgents.subscribe(openedFollow));
+        openedFollow();
+        /**
+         * Save and exit from a Happy Cloud server's setup: what was done stays
+         * done, and the window goes to the server opened most recently that is
+         * ready to use — this computer while it runs Happy, or another server
+         * that lets its member in and has no setup left. With none, the
+         * account's servers.
+         */
+        const cloudSetupExit = (fromId: string): void => {
+            const entries = happyAgents.get().happyAgents;
+            const ready = (id: string): boolean => {
+                if (id === fromId) return false;
+                const entry = entries.find((candidate) => candidate.id === id);
+                if (!entry) return false;
+                if (id === LOCAL_HAPPY_AGENT_ID) return desktopLocalSetUp(runtimeStore.get());
+                return (
+                    entry.access === undefined &&
+                    entry.signIn === undefined &&
+                    !(entry.setup && happyAgentOnboardingCovers(entry.setup.onboarding.get()))
+                );
+            };
+            const target =
+                [...openedHistory].reverse().find(ready) ??
+                entries.map((entry) => entry.id).find(ready);
+            if (target === undefined) {
+                cloudConnect?.setupServersOpen();
+                return;
+            }
+            cloudConnect?.connectCancel();
+            analytics.accountSelected(target);
+            happyAgents.happyAgentActivate(target);
+        };
         // A start page left for Happy Cloud is acknowledged only once a team
         // is connected; until then Back returns to it.
         const cloudServerConnect =
@@ -2995,6 +3051,7 @@ if (mediaPreviewBridge) {
                                     agentBroken={agentBroken}
                                     agentOutage={agentOutage}
                                     {...(cloudWaitlist ? { cloudWaitlist } : {})}
+                                    cloudSetupExit={cloudSetupExit}
                                 />
                             </DesktopWindowZoom>
                         </CodeHighlightWorkers>

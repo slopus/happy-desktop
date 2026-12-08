@@ -292,6 +292,11 @@ export function AppCloudOnboarding(props: {
      * Nothing is undone; opening the server again resumes here.
      */
     readonly onServersShow?: () => void;
+    /**
+     * Save and exit: out of setup, onto the server last opened that is ready
+     * to use. Without it, leaving goes to the account's servers.
+     */
+    readonly onSetupExit?: () => void;
 }) {
     const flow = props.snapshot.flow!;
     const gate = flow.current!;
@@ -630,6 +635,7 @@ export function AppCloudOnboarding(props: {
                 };
         }
     })();
+    const exit = props.onSetupExit ?? props.onServersShow;
     return (
         <>
             <CloudOnboardingScreen
@@ -689,12 +695,13 @@ export function AppCloudOnboarding(props: {
                                 }
                               : {}),
                       }
-                    : // The server keeps every step done or skipped, and is
-                      // closed until setup finishes: leaving goes back to the
-                      // servers, and coming back resumes at the step left.
-                      props.onServersShow
-                      ? { exit: { onSelect: props.onServersShow } }
-                      : {})}
+                    : {})}
+                // The server keeps every step done or skipped, and is closed
+                // until setup finishes: Save and exit is on every step, the
+                // last one's wait included, so setup never holds the window.
+                // Leaving goes to the server last opened that is ready, and
+                // coming back resumes at the step left.
+                {...(exit ? { exit: { onSelect: exit } } : {})}
             />
             {tools
                 ? cloudOnboardingToolsDialog({
