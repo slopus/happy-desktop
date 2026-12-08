@@ -41,6 +41,8 @@ export function HappyAgentOnboardingBoundary(props: {
     readonly onExternalOpen?: (url: string) => void;
     /** Back from the setup's first step: the Happy Cloud account's servers. */
     readonly onServersShow?: () => void;
+    /** Save and exit: out of setup, onto the server last opened that is ready to use. */
+    readonly onSetupExit?: () => void;
     /** A Happy Cloud server's AI connections, plugins and payments, for its gates. */
     readonly cloudProviders?: () => HappyAgentCloudProvidersStore | undefined;
     readonly plugins?: () => HappyAgentPluginsStore | undefined;
@@ -103,6 +105,7 @@ export function HappyAgentOnboardingBoundary(props: {
                     {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
                     {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
                     {...(props.onServersShow ? { onServersShow: props.onServersShow } : {})}
+                    {...(props.onSetupExit ? { onSetupExit: props.onSetupExit } : {})}
                 />
             </SetupCover>
         );
@@ -127,6 +130,7 @@ export function HappyAgentOnboardingBoundary(props: {
         return (
             <ProfileSetupScreen
                 appearance={appearance.mode}
+                {...(props.onSetupExit ? { onExit: props.onSetupExit } : {})}
                 // A Happy Cloud server is not online until this profile exists,
                 // and its profile route answers regardless, so the button
                 // waits only on the profile itself; a save that can't reach

@@ -25,11 +25,14 @@ export function AppPoliciesSettings(props: {
             canChange={snapshot.canChange}
             {...(snapshot.error ? { error: snapshot.error.message } : {})}
             loading={snapshot.loading}
+            {...(snapshot.memoryNames ? { memoryNames: snapshot.memoryNames } : {})}
             names={snapshot.targetNames}
             objects={snapshot.objects}
             onKindLoad={(kind) => {
                 store.schemaLoad(kind);
                 store.objectsLoad(kind);
+                // A memory policy's pickers offer the classes and predicates the reader may see.
+                if (kind === "memory") store.memoryNamesLoad();
             }}
             onPolicyCreate={(draft) => policyWrite(draft, (input) => store.policyCreate(input))}
             onPolicyDelete={(policyId, version) => store.policyDelete(policyId, version)}

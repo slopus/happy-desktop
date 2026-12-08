@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { imageCopy } from "../imageCopy";
+import { useLinkPreviews } from "../linkPreviews";
 import {
     happyMessagingChannelTitle,
     happyMessagingUnread,
@@ -263,7 +264,7 @@ export function HappyMessagingPane(props: {
             activeId="channel"
             /* One document needs no strip, as in an agent's pane: the band
                goes, the lane's controls stand over the transcript, and what
-               scrolls up dissolves under the same veil. */
+               scrolls up passes under them with no strip painted. */
             barHidden
             barOverlay
             className="happy-messaging-pane"
@@ -291,11 +292,13 @@ export function HappyMessagingView(props: {
 }) {
     const { store } = props;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const linkPreviews = useLinkPreviews();
     const { settings, channel } = snapshot;
     const scrollPosition = store.scrollPosition();
     return (
         <>
             <HappyMessagingChannelPage
+                {...linkPreviews}
                 channel={snapshot}
                 focusOnType={!settings}
                 {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}

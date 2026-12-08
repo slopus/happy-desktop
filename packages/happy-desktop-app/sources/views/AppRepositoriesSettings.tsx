@@ -33,11 +33,6 @@ export function AppRepositoriesSettings(props: {
 }) {
     const { snapshot, store, onSecretsOpen } = props;
     const add = snapshot.add;
-    const open = snapshot.open;
-    const opened = open
-        ? snapshot.repositories.find((repository) => repository.id === open.repositoryId)
-        : undefined;
-    const managedBy = opened ? pluginOf(opened, props.plugins, props.onPluginOpen) : undefined;
     return (
         <>
             <HappyAgentRepositoriesSettings
@@ -113,58 +108,84 @@ export function AppRepositoriesSettings(props: {
                     url={add.url}
                 />
             ) : null}
-            {open && opened ? (
-                <HappyAgentRepositoryDialog
-                    branches={branchesOf(snapshot, opened)}
-                    check={
-                        open.checking
-                            ? { state: "checking" }
-                            : opened.lastCheck
-                              ? checkView(opened.lastCheck, opened)
-                              : { state: "unchecked" }
-                    }
-                    checkAllowed={snapshot.checkAllowed}
-                    credentialId={
-                        opened.authentication.kind === "credential"
-                            ? opened.authentication.credentialId
-                            : HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE
-                    }
-                    credentials={open.credentials.map(credentialOption)}
-                    {...(opened.defaultBranch ? { defaultBranch: opened.defaultBranch } : {})}
-                    {...(open.error ? { error: open.error.message } : {})}
-                    key={opened.id}
-                    manage={snapshot.manage}
-                    name={opened.name}
-                    onCheck={() => store.repositoryCheck()}
-                    onClose={() => store.repositoryClose()}
-                    onCredentialChange={(credentialId) =>
-                        store.repositoryCredentialUpdate(credentialIdOf(credentialId))
-                    }
-                    {...(onSecretsOpen
-                        ? {
-                              onSecretsOpen: () => {
-                                  store.repositoryClose();
-                                  onSecretsOpen();
-                              },
-                          }
-                        : {})}
-                    onDefaultBranchChange={(branch) => store.repositoryDefaultBranchUpdate(branch)}
-                    onDelete={() => store.repositoryDelete()}
-                    onNameSave={(name) => store.repositoryNameSave(name)}
-                    {...appPolicyNoticeField(
-                        props.policies,
-                        "repository",
-                        opened.id,
-                        opened.policy,
-                    )}
-                    {...(managedBy ? { plugin: managedBy } : {})}
-                    saving={open.saving}
-                    ssh={opened.transport === "ssh"}
-                    url={opened.url}
-                />
-            ) : null}
+            <AppRepositoryDialog
+                {...(props.onPluginOpen ? { onPluginOpen: props.onPluginOpen } : {})}
+                {...(onSecretsOpen ? { onSecretsOpen } : {})}
+                plugins={props.plugins}
+                policies={props.policies}
+                snapshot={snapshot}
+                store={store}
+            />
         </>
     );
+}
+
+/**
+ * A repository's own dialog, over whatever opened it: Settings › Repositories,
+ * or a task's Activity, where the repository the agent checked out is listed.
+ */
+export function AppRepositoryDialog(props: {
+    readonly snapshot: HappyAgentRepositoriesSnapshot;
+    readonly store: HappyAgentRepositoriesStore;
+    /** The team's plugins, which name the one managing a repository. */
+    readonly plugins: HappyAgentPluginsSnapshot;
+    /** The server's policies, for the ones covering the repository. */
+    readonly policies: HappyAgentPoliciesSnapshot;
+    onPluginOpen?: (pluginId: string) => void;
+    /** Opens Settings › Secrets, where the team's git credentials are added. */
+    onSecretsOpen?: () => void;
+}) {
+    const { snapshot, store, onSecretsOpen } = props;
+    const open = snapshot.open;
+    const opened = open
+        ? snapshot.repositories.find((repository) => repository.id === open.repositoryId)
+        : undefined;
+    const managedBy = opened ? pluginOf(opened, props.plugins, props.onPluginOpen) : undefined;
+    return open && opened ? (
+        <HappyAgentRepositoryDialog
+            branches={branchesOf(snapshot, opened)}
+            check={
+                open.checking
+                    ? { state: "checking" }
+                    : opened.lastCheck
+                      ? checkView(opened.lastCheck, opened)
+                      : { state: "unchecked" }
+            }
+            checkAllowed={snapshot.checkAllowed}
+            credentialId={
+                opened.authentication.kind === "credential"
+                    ? opened.authentication.credentialId
+                    : HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE
+            }
+            credentials={open.credentials.map(credentialOption)}
+            {...(opened.defaultBranch ? { defaultBranch: opened.defaultBranch } : {})}
+            {...(open.error ? { error: open.error.message } : {})}
+            key={opened.id}
+            manage={snapshot.manage}
+            name={opened.name}
+            onCheck={() => store.repositoryCheck()}
+            onClose={() => store.repositoryClose()}
+            onCredentialChange={(credentialId) =>
+                store.repositoryCredentialUpdate(credentialIdOf(credentialId))
+            }
+            {...(onSecretsOpen
+                ? {
+                      onSecretsOpen: () => {
+                          store.repositoryClose();
+                          onSecretsOpen();
+                      },
+                  }
+                : {})}
+            onDefaultBranchChange={(branch) => store.repositoryDefaultBranchUpdate(branch)}
+            onDelete={() => store.repositoryDelete()}
+            onNameSave={(name) => store.repositoryNameSave(name)}
+            {...appPolicyNoticeField(props.policies, "repository", opened.id, opened.policy)}
+            {...(managedBy ? { plugin: managedBy } : {})}
+            saving={open.saving}
+            ssh={opened.transport === "ssh"}
+            url={opened.url}
+        />
+    ) : null;
 }
 
 /** The branches read for a repository, or its default one until they are. */

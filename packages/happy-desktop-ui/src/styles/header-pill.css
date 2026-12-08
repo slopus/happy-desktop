@@ -1,0 +1,118 @@
+/*
+ * C-392 HeaderPill — header controls floating over content that scrolls under
+ * the window's top band.
+ *
+ * Contract: one height whatever it holds, 32px: a 28px control with 2px all
+ * round it and 2px between controls. Each length is whole device pixels at
+ * every zoom (`--happy-device-pixel`, from ThemeScope), so a control's hover
+ * circle stands the same distance inside the pill on every side, and an end
+ * control's circle is concentric with the pill's round end. A pill holding a
+ * single control is a 32px circle, and the control is the whole of it: its
+ * hover is the pill's own face. Its glyph stands where an end control's
+ * would, so a second control arriving moves nothing already there.
+ *
+ * A compact `ViewerStack` in it cuts its marks, such as the online dot, in
+ * the pill's fill.
+ */
+
+.happy-desktop-app-shell,
+.happy-header-pill {
+    --happy-header-pill-inset: round(2px, var(--happy-device-pixel, 1px));
+    --happy-header-pill-control: calc(2 * round(14px, var(--happy-device-pixel, 1px)));
+    --happy-header-pill-size: calc(
+        var(--happy-header-pill-control) + 2 * var(--happy-header-pill-inset)
+    );
+}
+
+/* Where a pill stands in the window's top band: as far from the window's top
+   as from the 1px hairline that closes a pane's tab strip beside it, on whole
+   device pixels. At 2x that is 7 device pixels each side; where the gap is an
+   odd number of device pixels, as at 1x, the extra one is above. */
+.happy-desktop-app-shell {
+    --happy-header-pill-top: round(
+        up,
+        calc((var(--happy-integrated-band-height, 40px) - 1px - var(--happy-header-pill-size)) / 2),
+        var(--happy-device-pixel, 1px)
+    );
+}
+
+.happy-header-pill {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--happy-header-pill-inset);
+    height: var(--happy-header-pill-size);
+    padding: var(--happy-header-pill-inset);
+    border-radius: var(--happy-radius-pill);
+}
+
+/* One control, the empty viewer stack not counting: a circle, the control
+   its whole face. */
+.happy-header-pill:not(:has(> :not([data-empty]) ~ :not([data-empty]))) {
+    width: var(--happy-header-pill-size);
+    padding: 0;
+}
+
+.happy-header-pill:not(:has(> :not([data-empty]) ~ :not([data-empty])))
+    > :is(.happy-button, .happy-copy-button),
+.happy-header-pill:not(:has(> :not([data-empty]) ~ :not([data-empty])))
+    > .happy-tooltip
+    > :is(.happy-button, .happy-copy-button) {
+    width: var(--happy-header-pill-size);
+    height: var(--happy-header-pill-size);
+}
+
+/* A filled capsule a step off the chat's surface: darker in light, lighter in
+   dark, with no rule and no shadow. */
+.happy-header-pill[data-appearance="capsule"] {
+    background: var(--surface-pressed);
+}
+
+/* No shape: the chat's own surface, feathered out past the controls, so the
+   text under them fades out as it does under a strip. */
+.happy-header-pill[data-appearance="halo"] {
+    background: var(--surface);
+    box-shadow: 0 0 10px 6px var(--surface);
+}
+
+.happy-header-pill[data-appearance="halo"]
+    .happy-viewer-stack[data-compact]
+    :is(.happy-viewer-stack__avatar, .happy-viewer-stack__more) {
+    box-shadow: 0 0 0 1.5px var(--surface);
+}
+
+.happy-header-pill[data-appearance="halo"]
+    .happy-viewer-stack[data-compact]
+    .happy-viewer-stack__dot {
+    border-color: var(--surface);
+}
+
+/* Circles at the pill's control size, so a hover fill is concentric with
+   the pill's ends rather than a rounded square inside them. */
+.happy-header-pill > .happy-button,
+.happy-header-pill > .happy-tooltip > .happy-button,
+.happy-header-pill > .happy-copy-button,
+.happy-header-pill > .happy-tooltip > .happy-copy-button {
+    width: var(--happy-header-pill-control);
+    height: var(--happy-header-pill-control);
+    border-radius: var(--happy-radius-pill);
+}
+
+/* A copy action in a pill is one of its controls: always there. */
+.happy-header-pill > .happy-copy-button,
+.happy-header-pill > .happy-tooltip > .happy-copy-button {
+    color: var(--header-tint-secondary);
+    opacity: 1;
+}
+
+.happy-header-pill > .happy-copy-button:hover,
+.happy-header-pill > .happy-tooltip > .happy-copy-button:hover {
+    background: var(--happy-hover-fill);
+    color: var(--text);
+}
+
+.happy-header-pill > .happy-copy-button[data-copied],
+.happy-header-pill > .happy-tooltip > .happy-copy-button[data-copied] {
+    color: var(--success);
+}

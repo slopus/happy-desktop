@@ -1105,6 +1105,44 @@ export function plainTextHeight(
     return height;
 }
 
+/**
+ * The width literal human text paints at `measure`: its widest line, counting
+ * a free trailing run on the last line where it fits there, as
+ * `markdownBodyWidth` does for paragraphs.
+ */
+export function plainTextBodyWidth(
+    source: string,
+    measure: number,
+    cache: MessageTextLayoutCache = sharedCache,
+    trailingExtraWidth = 0,
+): number | undefined {
+    const text = messagePlainTextNormalize(source);
+    if (text.length === 0) return undefined;
+    const ready = cacheReady(cache);
+    const lines = text.split("\n");
+    if (text.endsWith("\n") && trailingExtraWidth === 0) lines.pop();
+    let widest = 0;
+    let last = 0;
+    for (const line of lines)
+        for (const box of plainLineBoxes(line, measure, ready)) {
+            /* A line's closing spaces hang past its edge and take no width. */
+            last = plainTextWidth(box.replace(/[ \t]+$/u, ""), ready);
+            widest = Math.max(widest, last);
+        }
+    if (trailingExtraWidth > 0)
+        widest = Math.max(
+            widest,
+            trailingRunFits(
+                plainTextWidth(plainLineBoxes(lines.at(-1) ?? "", measure, ready).at(-1)!, ready),
+                trailingExtraWidth,
+                measure,
+            )
+                ? last + trailingExtraWidth
+                : trailingExtraWidth,
+        );
+    return Math.min(measure, widest);
+}
+
 /** Height of one ordinary UI-font run at an explicit type ramp and measure. */
 export function uiTextHeight(
     text: string,

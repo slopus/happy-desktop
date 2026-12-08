@@ -6,6 +6,7 @@ import { ModalOverlay } from "../ModalOverlay";
 import {
     HappyAgentClusterSecretCreateDialog,
     HappyAgentClusterSecretEditDialog,
+    HappyAgentClusterSecretMoveDialog,
 } from "../pages/settings/HappyAgentClusterSecretDialogs";
 import {
     happyAgentClusterSecretDraftFromPrefill,
@@ -45,8 +46,11 @@ export interface GenUiClusterSecretForm {
     readonly temporary?: { readonly expiresIn: number };
     /** The secret a change-mode action names; nothing when the action creates one. */
     readonly secret: HappyAgentClusterSecretRow | undefined;
+    /** Set when the agent asked only to move `secret` to this owner; nothing else changes. */
+    readonly ownerChange?: { readonly owner: HappyAgentClusterSecretOwner };
     create(input: HappyAgentClusterSecretCreateInput): Promise<void>;
     update(version: string, input: HappyAgentClusterSecretUpdateInput): Promise<void>;
+    ownerUpdate(version: string, owner: HappyAgentClusterSecretOwner): Promise<void>;
 }
 
 /** Where a Happy Agent `secret` form is opened and saved, as the application reads it. */
@@ -139,6 +143,36 @@ function ClusterSecretForm(props: {
 }) {
     const { prefill, form, finish } = props;
     const secret = form.secret;
+    if (secret && form.ownerChange) {
+        const owner = form.ownerChange.owner;
+        if (secret.owner === owner)
+            return (
+                <ModalOverlay onDismiss={() => finish(false)}>
+                    <Modal
+                        footer={<Button onClick={() => finish(false)}>Close</Button>}
+                        icon="lock"
+                        onClose={() => finish(false)}
+                        size="small"
+                        title={owner === "team" ? "Already a team secret" : "Already personal"}
+                    >
+                        {secret.name} is already{" "}
+                        {owner === "team" ? "shared with the team" : "yours alone"}.
+                    </Modal>
+                </ModalOverlay>
+            );
+        return (
+            <HappyAgentClusterSecretMoveDialog
+                intro="The agent asked to change only who this secret belongs to."
+                name={secret.name}
+                onClose={() => finish(false)}
+                onMove={async () => {
+                    await form.ownerUpdate(secret.version, owner);
+                    finish(true);
+                }}
+                owner={owner}
+            />
+        );
+    }
     if (secret)
         return (
             <HappyAgentClusterSecretEditDialog

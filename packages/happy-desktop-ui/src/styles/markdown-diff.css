@@ -18,11 +18,15 @@
     text-decoration-color: var(--diff-removed-border);
 }
 
+/* The fence is named on its own: inside the `:is()` its class would lift every
+   block here above the list inset below. */
 .happy-markdown-diff
-    :is(p, h1, h2, h3, h4, h5, h6, ul, ol, .happy-markdown-diff__code):is(
+    :is(p, h1, h2, h3, h4, h5, h6, ul, ol):is(
         [data-markdown-diff="added"],
         [data-markdown-diff="removed"]
-    ) {
+    ),
+.happy-markdown-diff
+    .happy-markdown-diff__code:is([data-markdown-diff="added"], [data-markdown-diff="removed"]) {
     margin-inline: -8px;
     padding-inline: 8px;
     border-radius: 4px;
@@ -206,8 +210,27 @@
 
 /* A link or code span inside a change keeps its own face and takes the
    change's ink, so the change reads first. */
-.happy-markdown-diff :is(ins, del)[data-markdown-diff-inline] .happy-markdown-document__link {
+.happy-markdown-diff
+    :is(ins, del)[data-markdown-diff-inline]
+    :is(.happy-markdown-document__link, code) {
     color: inherit;
+}
+
+/* A code span sits on the change's own wash rather than on its grey chip, so
+   the change reads as one run of colour. */
+.happy-markdown-diff :is(ins, del)[data-markdown-diff-inline] code {
+    background: transparent;
+}
+
+/* In a whole removed block a link or code span takes the removed ink too, and
+   a code span is struck on its own: its chip would paint over the block's line. */
+.happy-markdown-diff [data-markdown-diff="removed"] :is(.happy-markdown-document__link, code) {
+    color: inherit;
+}
+
+.happy-markdown-diff [data-markdown-diff="removed"]:not([data-markdown-diff-moved]) code {
+    text-decoration: line-through;
+    text-decoration-color: var(--diff-removed-border);
 }
 
 /* ---- Notes and folds ----------------------------------------------------- */

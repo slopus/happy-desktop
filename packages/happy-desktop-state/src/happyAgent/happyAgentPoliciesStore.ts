@@ -25,6 +25,24 @@ export interface HappyAgentPolicyObject {
     readonly name: string;
 }
 
+/**
+ * The names a memory policy's rules may pick from: the classes and predicates
+ * the reader may see. Absent until asked for with `memoryNamesLoad`.
+ */
+export type HappyAgentPolicyMemoryNames =
+    | { readonly phase: "loading" }
+    | {
+          readonly phase: "ready";
+          /** Class names, such as `Person`, in name order. */
+          readonly classes: readonly string[];
+          /** Predicate names, such as `crm/salary`, in name order. */
+          readonly predicates: readonly string[];
+      }
+    /** The reader may not read memory: a policy refused it, in these words. */
+    | { readonly phase: "refused"; readonly message: string }
+    /** Memory could not be read here; the rules take typed patterns alone. */
+    | { readonly phase: "unavailable" };
+
 /** A new policy: its targets and mode, its description, and its decision. */
 export interface HappyAgentPolicyCreateInput {
     readonly targets: HappyAgentPolicyTargets;
@@ -64,11 +82,13 @@ export interface HappyAgentPoliciesSnapshot {
      * object whose name is not known is shown by its ID.
      */
     readonly targetNames: ReadonlyMap<string, string>;
+    /** What a memory policy's rules may name, once asked for. */
+    readonly memoryNames?: HappyAgentPolicyMemoryNames;
 }
 
 /**
  * Settings › Policies on Happy Cloud: who may do what with the team's
- * computers, repositories, vaults, plugin installations and secrets.
+ * computers, repositories, vaults, plugin installations, secrets and memory.
  *
  * The list is read while the page is watched, again on every
  * `policies.changed`, and after each change this store makes.
@@ -87,6 +107,13 @@ export interface HappyAgentPoliciesStore {
      * them in the editor. Read once per kind while the page is watched.
      */
     objectsLoad(kind: HappyAgentPolicyKind): void;
+    /**
+     * Reads the class and predicate names the reader may see into
+     * `memoryNames`, for the pickers of a memory policy's rules. Read once
+     * while the page is watched, and again when the policies change, since
+     * they decide what is shown.
+     */
+    memoryNamesLoad(): void;
     /** Creates one policy; rejects with the cluster's own words, which may be several lines. */
     policyCreate(input: HappyAgentPolicyCreateInput): Promise<void>;
     /**
@@ -131,8 +158,11 @@ const NAME_ROUTES: Readonly<
     repository: { path: "v0/repositories", list: "repositories" },
     plugin: { path: "v0/plugins/installations", list: "installations" },
     secret: { path: "v0/cluster/secrets", list: "secrets" },
+    tunnel: { path: "v0/tunnels", list: "tunnels" },
     // A vault is a Surface, which this page does not read; its ID stands.
     vault: undefined,
+    // Memory is one object, all of it, named by the kind alone.
+    memory: undefined,
 };
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -143,6 +173,16 @@ function recordOf(value: unknown): Record<string, unknown> | undefined {
 
 function textOrNull(value: unknown): string | null {
     return typeof value === "string" && value !== "" ? value : null;
+}
+
+/** The names of the definitions one list of the memory graph holds, in name order. */
+function definitionNames(value: unknown): readonly string[] {
+    const names = new Set<string>();
+    for (const entry of Array.isArray(value) ? value : []) {
+        const name = textOrNull(recordOf(entry)?.name);
+        if (name !== null) names.add(name);
+    }
+    return [...names].sort((left, right) => left.localeCompare(right));
 }
 
 function schemaRead(kind: HappyAgentPolicyKind, value: unknown): HappyAgentPolicySchema {
@@ -195,6 +235,10 @@ export function happyAgentPoliciesStoreCreate(
     const schemasReading = new Set<HappyAgentPolicyKind>();
     /** The kinds whose objects have been read; each is read once per watch. */
     const objectsRead = new Set<HappyAgentPolicyKind>();
+    /** Whether the memory names were asked for while the page is watched. */
+    let memoryNamesAsked = false;
+    /** The memory read in flight, so a newer read supersedes an older answer. */
+    let memoryNamesReading: AbortController | undefined;
     const path = (policyId: string): string => `v0/policies/${encodeURIComponent(policyId)}`;
 
     const schedule = (): void => {
@@ -250,6 +294,53 @@ export function happyAgentPoliciesStoreCreate(
                 // A kind that could not be read is asked for again on the next
                 // list read or ask; its IDs stand meanwhile.
                 objectsRead.delete(kind);
+            },
+        );
+    };
+
+    /**
+     * Reads the memory graph for the names of its classes and predicates. The
+     * graph is the one read of memory a member has; its other lists are left.
+     */
+    const memoryNamesRead = (): void => {
+        if (disposed) return;
+        memoryNamesReading?.abort();
+        const active = new AbortController();
+        memoryNamesReading = active;
+        if (store.getState().memoryNames === undefined)
+            store.setState({ memoryNames: { phase: "loading" } }, false);
+        void deps.request("GET", "v0/memory/graph", undefined, undefined, active.signal).then(
+            (answer) => {
+                if (disposed || active.signal.aborted) return;
+                memoryNamesReading = undefined;
+                const graph = recordOf(answer);
+                store.setState(
+                    {
+                        memoryNames: {
+                            phase: "ready",
+                            classes: definitionNames(graph?.classes),
+                            predicates: definitionNames(graph?.predicates),
+                        },
+                    },
+                    false,
+                );
+            },
+            (error: unknown) => {
+                if (disposed || active.signal.aborted) return;
+                memoryNamesReading = undefined;
+                store.setState(
+                    {
+                        memoryNames:
+                            // A policy's refusal is `forbidden`; an uninstalled
+                            // Memory feature is refused with a code of its own.
+                            error instanceof HappyCloudRequestRefusal &&
+                            error.status === 403 &&
+                            error.code === "forbidden"
+                                ? { phase: "refused", message: error.message }
+                                : { phase: "unavailable" },
+                    },
+                    false,
+                );
             },
         );
     };
@@ -330,7 +421,10 @@ export function happyAgentPoliciesStoreCreate(
                 signal: active.signal,
                 events: ["policies.changed"],
             })) {
-                if (input.kind === "update" || input.kind === "bootstrap") load();
+                if (input.kind !== "update" && input.kind !== "bootstrap") continue;
+                load();
+                // The policies decide which classes and predicates are shown.
+                if (memoryNamesAsked) memoryNamesRead();
             }
         })()
             .catch(() => undefined)
@@ -344,6 +438,9 @@ export function happyAgentPoliciesStoreCreate(
         follower = undefined;
         timerCancel();
         objectsRead.clear();
+        memoryNamesAsked = false;
+        memoryNamesReading?.abort();
+        memoryNamesReading = undefined;
     };
 
     /** Runs one change, then reads the list again whatever its outcome. */
@@ -391,6 +488,11 @@ export function happyAgentPoliciesStoreCreate(
             };
         },
         objectsLoad,
+        memoryNamesLoad() {
+            if (disposed || memoryNamesAsked) return;
+            memoryNamesAsked = true;
+            memoryNamesRead();
+        },
         schemaLoad(kind) {
             if (disposed || schemasReading.has(kind) || store.getState().schemas.has(kind)) return;
             schemasReading.add(kind);
@@ -483,6 +585,7 @@ export const happyAgentPoliciesStoreNoop: HappyAgentPoliciesStore = {
     subscribe: () => () => undefined,
     schemaLoad: () => undefined,
     objectsLoad: () => undefined,
+    memoryNamesLoad: () => undefined,
     policyCreate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
     policyUpdate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
     policyEnabledUpdate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),

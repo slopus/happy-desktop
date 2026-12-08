@@ -908,3 +908,70 @@
     justify-content: flex-end;
     gap: 8px;
 }
+
+/* An app's ask to change memory floats over the bottom of the running page, so
+   the page never moves when it comes or goes and keeps running meanwhile. */
+.happy-agent-artifact-viewer__memory {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    display: flex;
+    width: min(560px, calc(100% - 32px));
+    transform: translateX(-50%);
+}
+
+.happy-agent-artifact-viewer__memory > * {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.happy-agent-artifact-viewer__memory-card {
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 12px 12px 16px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-md);
+    background: var(--surface-high);
+    box-shadow: 0 12px 32px var(--shadow-floating);
+}
+
+.happy-agent-artifact-viewer__memory-icon {
+    display: flex;
+    flex: 0 0 auto;
+    color: var(--text-secondary);
+}
+
+.happy-agent-artifact-viewer__memory-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-agent-artifact-viewer__memory-title {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-agent-artifact-viewer__memory-message,
+.happy-agent-artifact-viewer__memory-error {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-artifact-viewer__memory-error {
+    color: var(--status-error);
+}
+
+.happy-agent-artifact-viewer__memory-actions {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: row;
+    gap: 8px;
+}

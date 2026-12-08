@@ -41,6 +41,12 @@ export type TabItem = {
     badge?: number;
     /** False keeps a permanent tab visible when sibling tabs can be closed. */
     closable?: boolean;
+    /**
+     * A permanent tab that says so: a pin stands in the trailing lane, where a
+     * closable tab's close control would. What the tab is doing outranks it.
+     * It also keeps its place: it is never dragged, and no tab is dragged past it.
+     */
+    pinned?: boolean;
     /** An italic, replaceable document preview rather than a permanent tab. */
     preview?: boolean;
     /**
@@ -173,6 +179,17 @@ function tabActivityMark(tab: TabItem, size: 12 | 14) {
                 role="img"
             />
         );
+    if (tab.pinned)
+        return (
+            <span
+                aria-label="Pinned"
+                className="happy-tabs__tab-pinned"
+                data-happy-desktop-ui="tab-pinned"
+                role="img"
+            >
+                <Icon name="pushpin" size={size} />
+            </span>
+        );
     return null;
 }
 export type TabsProps = {
@@ -206,12 +223,12 @@ export type TabsProps = {
     /** Controlled reveal for a tab whose close affordance should stay discoverable. */
     closeRevealedId?: string;
     /**
-     * Commits a drag with the tab ids in their new order. Supplying it makes the
-     * tabs draggable; the component only reports the order it was dragged into
-     * and never reorders `tabs` itself, so the owner stays the one source of
-     * order.
+     * Commits a drag with the tab ids in their new order and the id of the tab
+     * that was dragged. Supplying it makes the tabs draggable; the component
+     * only reports the order it was dragged into and never reorders `tabs`
+     * itself, so the owner stays the one source of order.
      */
-    onReorder?: (ids: readonly string[]) => void;
+    onReorder?: (ids: readonly string[], movedId: string) => void;
     /** Returns the context-menu actions available for one tab. Empty means no menu. */
     tabMenuItems?: (tab: TabItem) => MenuItem[];
     onTabMenuSelect?: (tab: TabItem, actionId: string) => void;
@@ -292,6 +309,9 @@ interface TabDrag {
     readonly to: number;
     readonly deltaX: number;
     readonly widths: readonly number[];
+    /** The first and last slot the tab may land in: the run between pinned tabs. */
+    readonly first: number;
+    readonly last: number;
     /** False until the pointer passes the threshold, so a click still selects. */
     readonly moved: boolean;
     /** Where the pointer is, for the label that follows it out of the strip. */
@@ -324,19 +344,32 @@ const TRANSFER_MENU_PREFIX = "happy-tabs-transfer:";
 function dragTargetIndex(drag: TabDrag, deltaX: number): number {
     let index = drag.from;
     let travel = deltaX;
-    while (travel > 0 && index < drag.widths.length - 1) {
+    while (travel > 0 && index < drag.last) {
         const next = drag.widths[index + 1]!;
         if (travel <= next / 2) break;
         travel -= next;
         index += 1;
     }
-    while (travel < 0 && index > 0) {
+    while (travel < 0 && index > drag.first) {
         const previous = drag.widths[index - 1]!;
         if (-travel <= previous / 2) break;
         travel += previous;
         index -= 1;
     }
     return index;
+}
+
+/**
+ * How far the dragged tab may travel along the strip: up to the far edge of
+ * the first and last slots it may land in, so it never covers a pinned tab.
+ */
+function dragTravel(drag: TabDrag, deltaX: number): number {
+    const span = (from: number, to: number) =>
+        drag.widths.slice(from, to).reduce((sum, width) => sum + width, 0);
+    return Math.min(
+        Math.max(deltaX, -span(drag.first, drag.from)),
+        span(drag.from + 1, drag.last + 1),
+    );
 }
 
 /** The dragged id moved from its old index to its new one. */
@@ -617,25 +650,31 @@ export function Tabs(props: TabsProps) {
         // A strip whose tabs can only be moved to the other side of the window
         // is still a strip whose tabs are dragged: rearranging and moving out
         // are the same gesture, and either one alone is enough to start it.
-        const draggable = local.onReorder !== undefined || movable(local.tabs[index]!);
+        const tab = local.tabs[index]!;
+        const draggable = !tab.pinned && (local.onReorder !== undefined || movable(tab));
         if (!draggable || event.button !== 0) return;
         // A pointer-down on the close control is that control's, not a drag.
         if ((event.target as HTMLElement).closest('[data-happy-desktop-ui="tab-close"]')) return;
         const widths = [...(list.current?.children ?? [])].map(
             (child) => (child as HTMLElement).offsetWidth,
         );
+        let first = index;
+        while (first > 0 && !local.tabs[first - 1]!.pinned) first -= 1;
+        let last = index;
+        while (last < local.tabs.length - 1 && !local.tabs[last + 1]!.pinned) last += 1;
         const captured = event.currentTarget;
         captured.setPointerCapture(event.pointerId);
         // Every place this tab could go lights up as it is picked up, so where
         // a drag is allowed to end is visible before it has gone anywhere.
-        if (movable(local.tabs[index]!))
-            transferZonesArm(targets(local.tabs[index]).map((target) => target.zone));
+        if (movable(tab)) transferZonesArm(targets(tab).map((target) => target.zone));
         dragSet({
             captured,
             carried: false,
             deltaX: 0,
+            first,
             from: index,
-            id: local.tabs[index]!.id,
+            id: tab.id,
+            last,
             moved: false,
             pointerId: event.pointerId,
             pointerX: event.clientX,
@@ -678,13 +717,16 @@ export function Tabs(props: TabsProps) {
         // into a zone: both are the moment the drop's meaning changes.
         if (zone !== current.zone || drop?.index !== current.zoneIndex) haptic("selection");
         // While the tab is being carried the strip stops rearranging itself:
-        // the drag has stopped being about the order it came from.
-        const to = carried ? current.to : dragTargetIndex(current, deltaX);
+        // the drag has stopped being about the order it came from. A tab that
+        // cannot leave, taken outside the strip, puts its neighbours back where
+        // they were: let go there, it goes nowhere.
+        const travel = carried ? deltaX : dragTravel(current, deltaX);
+        const to = carried ? current.to : outside ? current.from : dragTargetIndex(current, travel);
         if (!carried && to !== current.to) haptic("selection");
         dragSet({
             ...current,
             carried,
-            deltaX,
+            deltaX: travel,
             moved: true,
             pointerX: event.clientX,
             pointerY: event.clientY,
@@ -721,6 +763,7 @@ export function Tabs(props: TabsProps) {
                 current.from,
                 current.to,
             ),
+            current.id,
         );
     };
 
@@ -771,7 +814,9 @@ export function Tabs(props: TabsProps) {
                         data-voice-focus={tab.voiceFocus ? "" : undefined}
                         data-happy-desktop-ui="tab"
                         data-preview={tab.preview ? "" : undefined}
-                        data-reorderable={local.onReorder || movable(tab) ? "" : undefined}
+                        data-reorderable={
+                            !tab.pinned && (local.onReorder || movable(tab)) ? "" : undefined
+                        }
                         data-tab-id={tab.id}
                         onClick={() => {
                             if (dragClick.current) {

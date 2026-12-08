@@ -27,7 +27,12 @@ import {
     type ConversationRetrying,
     type ConversationToolCall,
     type HappyAgentTraceViewer,
+    type LinkPreview,
+    type LinkPreviewImageDigest,
+    type LinkPreviewsSnapshot,
 } from "happy-desktop-state";
+import { messageLinkPreviewUrl } from "./messageLinkPreviewUrl";
+import { linkPreviewSignature } from "./linkPreviewLayout";
 import { type ActivityMotion, type ActivityTreatment } from "./AgentActivityRow";
 import { ToolCallsGroupedContext } from "./AgentToolSection";
 import {
@@ -61,7 +66,6 @@ import {
     conversationEntryResumesAfterActivity,
     conversationMessageClosedByStatus,
     conversationMessageGrouped,
-    conversationOwnMessageContinued,
     conversationOwnRun,
     conversationOwnRunContinues,
     conversationTurnStatusAfterActivity,
@@ -310,6 +314,21 @@ export type ConversationViewProps = {
     onEntriesSeen?: (viewer: HappyAgentTraceViewer, entryIds: ReadonlySet<string>) => void;
     /** Opens one transcript image full size; the owner hosts the viewer in `overlay`. */
     onImageOpen?: (messageId: string, attachmentId: string) => void;
+    /**
+     * What is known of the links in people's messages, by link, from the
+     * owner's one subscription to its link previews. A person's message whose
+     * first link has a preview here closes its bubble with that card.
+     */
+    linkPreviews?: LinkPreviewsSnapshot;
+    /** Where a link preview's picture is fetched from, by its digest. */
+    linkPreviewImageSource?: (digest: LinkPreviewImageDigest) => string | undefined;
+    /**
+     * Told the first link of each person's message on screen, so the owner
+     * can ask for its preview; asking again for one it knows is harmless.
+     */
+    onLinkPreviewRequest?: (url: string) => void;
+    /** Opens a picture link's preview full size; the owner hosts the viewer in `overlay`. */
+    onLinkPreviewImageOpen?: (preview: LinkPreview) => void;
     /** Opens or downloads one linked transcript attachment. */
     onAttachmentOpen?: ConversationEntryViewProps["onAttachmentOpen"];
     onMessageAction?: ConversationEntryViewProps["onMessageAction"];
@@ -370,6 +389,9 @@ export type ConversationViewProps = {
     "data-testid"?: string;
     style?: CSSProperties;
 };
+
+/** Rows either side of the screen whose links are asked about ahead of being seen. */
+const LINK_PREVIEW_READ_AHEAD = 20;
 
 /** How many recently opened conversations keep their prepared row layout. */
 const ROW_HEIGHT_CACHE_LIMIT = 4;
@@ -487,7 +509,6 @@ function conversationRowClassName(
     index: number,
     liveStatus: boolean,
     viewerId: string | undefined,
-    people: boolean,
 ): string | undefined {
     const classNames: string[] = [];
     if (
@@ -501,9 +522,6 @@ function conversationRowClassName(
         classNames.push("happy-conversation__continues");
     if (conversationMessageClosedByStatus(entries, index, liveStatus))
         classNames.push("happy-conversation__closing");
-    /* Among people a row's padding already follows its run on both edges. */
-    if (!people && conversationOwnMessageContinued(entries, index, viewerId))
-        classNames.push("happy-conversation__own-continued");
     if (conversationOwnRunContinues(entries, index, viewerId))
         classNames.push("happy-conversation__own-run-continues");
     return classNames.length === 0 ? undefined : classNames.join(" ");
@@ -783,6 +801,19 @@ export function ConversationView(props: ConversationViewProps) {
         const placed = inlineLayouts.hidden.get(entryKey(entry));
         return placed ? { mediaPlaced: placed } : {};
     };
+    /* The link a person's message previews: its first web link. Only what
+       people write gets a card; an agent's links stay links. */
+    const linkPreviewUrlOf = (entry: ConversationEntry | undefined) =>
+        entry?.kind === "message" &&
+        entry.message.sender?.kind === "human" &&
+        entry.message.deleted !== true
+            ? messageLinkPreviewUrl(entry.message.text)
+            : undefined;
+    const linkPreviewOf = (entry: ConversationEntry | undefined) => {
+        const url = props.linkPreviews === undefined ? undefined : linkPreviewUrlOf(entry);
+        const state = url === undefined ? undefined : props.linkPreviews?.get(url);
+        return state?.status === "ready" ? state.preview : undefined;
+    };
     const inlinePages = props.inlinePages;
     const inlineLeads = inlinePages
         ? conversationInlineArtifactLeads(steering.transcript)
@@ -1057,11 +1088,13 @@ export function ConversationView(props: ConversationViewProps) {
                 entry === undefined ? undefined : mediaRuns.get(entryKey(entry)),
             ),
             ...placedOf(entry),
+            ...((preview) => (preview ? { linkPreview: preview } : {}))(linkPreviewOf(entry)),
             ...(entry !== undefined && toolSections.sections.has(entryKey(entry))
                 ? { toolSection: true }
                 : {}),
             ...(questionLine(entry) ? { questionLine: true } : {}),
-            ...(props.people ? { people: props.people } : {}),
+            people: props.people ?? "agent",
+            ...(index === transcript.length && index > 0 ? { underStatus: true } : {}),
             viewerId: props.viewerId,
             width,
         };
@@ -1206,8 +1239,10 @@ export function ConversationView(props: ConversationViewProps) {
                                             ? "message-open"
                                             : "message-closed"
                                         : "";
+                                const card = linkPreviewSignature(linkPreviewOf(entry));
                                 const layouts = inlineLayouts.messages.get(entry.message.id);
-                                if (layouts === undefined) return fold;
+                                if (layouts === undefined)
+                                    return card === "" ? fold : `${fold}|${card}`;
                                 let frames = "";
                                 for (const layout of layouts.layouts.values())
                                     frames += mediaVideoFramesSignature(
@@ -1268,7 +1303,8 @@ export function ConversationView(props: ConversationViewProps) {
                         onStartReached={props.onStartReached}
                         {...(props.onTracesSeen ||
                         props.onEntriesSeen ||
-                        props.onBottomVisibleChange
+                        props.onBottomVisibleChange ||
+                        props.onLinkPreviewRequest
                             ? {
                                   onVisibleRowsChange: (
                                       first: number,
@@ -1277,6 +1313,17 @@ export function ConversationView(props: ConversationViewProps) {
                                   ) => {
                                       traceList.current = element;
                                       props.onBottomVisibleChange?.(last >= listEntries.length - 1);
+                                      const linkPreviewRequest = props.onLinkPreviewRequest;
+                                      /* A screen's worth either side as well, so a card
+                                         is usually there before its row scrolls in. */
+                                      if (linkPreviewRequest)
+                                          for (const entry of listEntries.slice(
+                                              Math.max(0, first - LINK_PREVIEW_READ_AHEAD),
+                                              last + 1 + LINK_PREVIEW_READ_AHEAD,
+                                          )) {
+                                              const url = linkPreviewUrlOf(entry);
+                                              if (url !== undefined) linkPreviewRequest(url);
+                                          }
                                       props.onTracesSeen?.(
                                           traceViewer,
                                           conversationTracesOnScreen(traceSpans, first, last),
@@ -1305,7 +1352,7 @@ export function ConversationView(props: ConversationViewProps) {
                         /* A row among people keeps its whole gap above it and none
                            below, so the list makes up the difference: the newest
                            bubble stands the same 40px above the composer in a
-                           channel as anywhere else. */
+                           channel as an agent's row does in its conversation. */
                         paddingEnd={props.people ? 40 : 24}
                         {...(props.people
                             ? {
@@ -1360,19 +1407,20 @@ export function ConversationView(props: ConversationViewProps) {
                                             index,
                                             index < transcript.length && statusVisible,
                                             props.viewerId,
-                                            props.people !== undefined,
                                         ),
                                         index >= transcript.length,
                                     )}
                                     {...((people) => (people ? { people } : {}))(
                                         conversationMessagePeople(source, index, {
-                                            ...(props.people ? { people: props.people } : {}),
+                                            people: props.people ?? "agent",
+                                            ...(index === transcript.length && index > 0
+                                                ? { underStatus: true }
+                                                : {}),
                                             viewerId: props.viewerId,
                                         }),
                                     )}
-                                    {...(props.people
-                                        ? { separators: "pill" as const, textLayoutGeneration }
-                                        : {})}
+                                    textLayoutGeneration={textLayoutGeneration}
+                                    {...(props.people ? { separators: "pill" as const } : {})}
                                     entry={entry}
                                     grouped={
                                         entry.kind === "message"
@@ -1394,6 +1442,16 @@ export function ConversationView(props: ConversationViewProps) {
                                         ),
                                     )}
                                     onImageOpen={props.onImageOpen}
+                                    {...((preview) =>
+                                        preview
+                                            ? {
+                                                  linkPreview: preview,
+                                                  linkPreviewImageSource:
+                                                      props.linkPreviewImageSource,
+                                                  onLinkPreviewImageOpen:
+                                                      props.onLinkPreviewImageOpen,
+                                              }
+                                            : {})(linkPreviewOf(entry))}
                                     onAttachmentOpen={props.onAttachmentOpen}
                                     onMessageAction={props.onMessageAction}
                                     onRequestAnswer={props.onRequestAnswer}

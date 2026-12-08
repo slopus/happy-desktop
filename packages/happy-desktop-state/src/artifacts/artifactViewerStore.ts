@@ -20,6 +20,13 @@ import {
     happyAgentArtifactPageModeRead,
     type HappyAgentArtifactPageMode,
 } from "./artifactPageMode.js";
+import {
+    happyAgentArtifactMemoryRequestRead,
+    type HappyAgentArtifactMemoryAccessClient,
+    type HappyAgentArtifactMemoryAccessLevel,
+    type HappyAgentArtifactMemoryGrant,
+    type HappyAgentArtifactMemoryRequest,
+} from "./artifactMemoryAccess.js";
 import { happyAgentArtifactAuthors } from "./artifactPeopleStore.js";
 import {
     happyAgentArtifactLinksCreate,
@@ -110,6 +117,8 @@ export type HappyAgentArtifactContent =
           readonly page: HappyAgentArtifactPage;
           /** What the entry declares itself: a scrolling page, or a full-screen app. */
           readonly pageMode: HappyAgentArtifactPageMode;
+          /** What the entry asks to do with memory as its viewer. */
+          readonly memoryRequest: HappyAgentArtifactMemoryRequest;
       }
     /**
      * A version of a live artifact: the address it recorded, reached through
@@ -161,6 +170,31 @@ export type HappyAgentArtifactDeletion =
     | { readonly phase: "pending" }
     | { readonly phase: "failed"; readonly error: UserError };
 
+/**
+ * The reader's consent for the open app to change the team's memory as them.
+ * Reading needs none; an app asks to write in its markup, and the reader is
+ * asked once, inline, without stopping the page.
+ */
+export type HappyAgentArtifactMemoryAccess =
+    /** Nothing to ask or show: no app running here, or no consent on this server. */
+    | { readonly phase: "none" }
+    | { readonly phase: "loading" }
+    | {
+          readonly phase: "ready";
+          /** Whether the page on screen asks to change memory. */
+          readonly requested: boolean;
+          /** What the reader let the app do, or `null` when they never answered or took it back. */
+          readonly grant: HappyAgentArtifactMemoryGrant | null;
+          /**
+           * Whether to ask now: the page asks, the reader has not answered,
+           * and has not just taken their answer back here.
+           */
+          readonly prompt: boolean;
+          readonly saving: boolean;
+          /** Why the last answer did not go through; a policy's or permission's is `forbidden`. */
+          readonly error?: UserError;
+      };
+
 export type HappyAgentArtifactViewerArtifact =
     | { readonly type: "loading" }
     | { readonly type: "ready"; readonly value: HappyAgentArtifact }
@@ -195,6 +229,7 @@ export interface HappyAgentArtifactViewerSnapshot {
     readonly markdownView: HappyAgentArtifactMarkdownView;
     readonly deletion: HappyAgentArtifactDeletion;
     readonly rename: HappyAgentArtifactRename;
+    readonly memoryAccess: HappyAgentArtifactMemoryAccess;
 }
 
 export interface HappyAgentArtifactViewerStore {
@@ -231,6 +266,17 @@ export interface HappyAgentArtifactViewerStore {
      * dialog closes once the daemon confirms.
      */
     renameSubmit(title: string): void;
+    /** Lets the open app change memory as the reader. */
+    memoryAccessAllow(): void;
+    /**
+     * Answers the app's ask with no: it keeps reading as the reader, and is
+     * not asked about again until the reader takes the answer back.
+     */
+    memoryAccessDecline(): void;
+    /** Takes back whatever the reader let the open app do. */
+    memoryAccessRevoke(): void;
+    /** Puts away the reason the last answer did not go through. */
+    memoryAccessErrorDismiss(): void;
     [Symbol.dispose](): void;
 }
 
@@ -265,11 +311,17 @@ export interface HappyAgentArtifactViewerDeps {
     readonly now?: () => number;
     /** The reader opened an artifact: what is new in it is no longer news. */
     readonly artifactOpened?: (artifactId: HappyAgentArtifactId) => void;
+    /**
+     * Where the reader's consent for an app to use memory is kept. Absent
+     * where the server keeps none, and then nothing is asked.
+     */
+    readonly memoryAccess?: HappyAgentArtifactMemoryAccessClient;
 }
 
 const LOADING = { type: "loading" } as const;
 const DELETION_IDLE: HappyAgentArtifactDeletion = { phase: "idle" };
 const RENAME_CLOSED: HappyAgentArtifactRename = { phase: "closed" };
+const MEMORY_ACCESS_NONE: HappyAgentArtifactMemoryAccess = { phase: "none" };
 
 function snapshotEmpty(
     artifactId?: HappyAgentArtifactId,
@@ -287,6 +339,7 @@ function snapshotEmpty(
         markdownView: "document",
         deletion: DELETION_IDLE,
         rename: RENAME_CLOSED,
+        memoryAccess: MEMORY_ACCESS_NONE,
     };
 }
 
@@ -347,12 +400,128 @@ export function happyAgentArtifactViewerStoreCreate(
      */
     let markdownViewSettled = false;
     let disposed = false;
+    /**
+     * What the reader let the open app do with memory: unread, none, or
+     * their grant. Read once the app runs, and again after a gap.
+     */
+    let memoryGrant: HappyAgentArtifactMemoryGrant | null | undefined;
+    let memoryGrantReading = false;
+    /** The server keeps no consent here, or it could not be read this time the artifact opened. */
+    let memoryUnavailable = false;
+    /** The reader answered, or took their answer back, while the artifact is open. */
+    let memoryAnswered = false;
+    let memorySaving = false;
+    let memoryError: UserError | undefined;
     /** How the artifact's picture is addressed; the viewer draws no cover. */
     const links = happyAgentArtifactLinksCreate(deps.client, false);
 
     const publish = (next: Partial<HappyAgentArtifactViewerSnapshot>): void => {
         snapshot = { ...snapshot, ...next };
         for (const listener of listeners) listener();
+    };
+
+    /** Whether the version on screen is a page running as a site, where an app can reach memory. */
+    const appRunning = (): boolean =>
+        snapshot.artifact.type === "ready" &&
+        snapshot.artifact.value.status === "active" &&
+        snapshot.content.type === "html" &&
+        snapshot.content.page.kind === "site";
+
+    /** The consent as the snapshot shows it, from what is held; published only when it changed. */
+    const memoryAccessPublish = (): void => {
+        const content = snapshot.content;
+        let next: HappyAgentArtifactMemoryAccess;
+        if (!deps.memoryAccess || memoryUnavailable || !appRunning()) next = MEMORY_ACCESS_NONE;
+        else if (memoryGrant === undefined) next = { phase: "loading" };
+        else {
+            const requested = content.type === "html" && content.memoryRequest === "write";
+            next = {
+                phase: "ready",
+                requested,
+                grant: memoryGrant,
+                prompt: requested && memoryGrant === null && !memoryAnswered,
+                saving: memorySaving,
+                ...(memoryError ? { error: memoryError } : {}),
+            };
+        }
+        const held = snapshot.memoryAccess;
+        const same =
+            held.phase === next.phase &&
+            (held.phase !== "ready" ||
+                (next.phase === "ready" &&
+                    held.requested === next.requested &&
+                    held.grant === next.grant &&
+                    held.prompt === next.prompt &&
+                    held.saving === next.saving &&
+                    held.error === next.error));
+        if (!same) publish({ memoryAccess: next });
+        if (next.phase === "loading") memoryGrantLoad();
+    };
+
+    /**
+     * Reads what the reader let the open app do. A grant already held stays
+     * on screen while it is read again; one that cannot be read the first
+     * time leaves the app asking nothing.
+     */
+    const memoryGrantLoad = (): void => {
+        const client = deps.memoryAccess;
+        const artifactId = snapshot.artifactId;
+        if (!client || artifactId === undefined || memoryGrantReading || memoryUnavailable) return;
+        memoryGrantReading = true;
+        const signal = opened.signal;
+        void client.grantRead(artifactId, signal).then(
+            (grant) => {
+                if (signal.aborted) return;
+                memoryGrantReading = false;
+                memoryGrant =
+                    memoryGrant !== undefined &&
+                    memoryGrant !== null &&
+                    grant !== null &&
+                    memoryGrant.access === grant.access &&
+                    memoryGrant.grantedAt === grant.grantedAt
+                        ? memoryGrant
+                        : grant;
+                memoryAccessPublish();
+            },
+            () => {
+                if (signal.aborted) return;
+                memoryGrantReading = false;
+                if (memoryGrant === undefined) memoryUnavailable = true;
+                memoryAccessPublish();
+            },
+        );
+    };
+
+    /** Sends one answer about memory, or takes it back; the open artifact's alone. */
+    const memoryAnswer = (answer: HappyAgentArtifactMemoryAccessLevel | "revoke"): void => {
+        const client = deps.memoryAccess;
+        const access = snapshot.memoryAccess;
+        const artifactId = snapshot.artifactId;
+        if (disposed || !client || artifactId === undefined || access.phase !== "ready") return;
+        if (memorySaving) return;
+        const signal = opened.signal;
+        memorySaving = true;
+        memoryError = undefined;
+        memoryAccessPublish();
+        const sent =
+            answer === "revoke"
+                ? client.grantRevoke(artifactId).then(() => null)
+                : client.grantWrite(artifactId, answer);
+        void sent.then(
+            (grant) => {
+                if (signal.aborted) return;
+                memorySaving = false;
+                memoryGrant = grant;
+                memoryAnswered = true;
+                memoryAccessPublish();
+            },
+            (error: unknown) => {
+                if (signal.aborted) return;
+                memorySaving = false;
+                memoryError = happyAgentUserError(error);
+                memoryAccessPublish();
+            },
+        );
     };
 
     const inlineRelease = (): void => {
@@ -476,11 +645,16 @@ export function happyAgentArtifactViewerStoreCreate(
                             happyAgentArtifactPageModeRead,
                             () => "page" as const,
                         );
+                        const memoryRequest = await entryText.then(
+                            happyAgentArtifactMemoryRequestRead,
+                            () => "none" as const,
+                        );
                         return {
                             type: "html",
                             entryPath: version.entry.path,
                             page: { kind: "site", url: opening.url },
                             pageMode,
+                            memoryRequest,
                         };
                     }
                     reason = opening;
@@ -504,6 +678,7 @@ export function happyAgentArtifactViewerStoreCreate(
                     entryPath: version.entry.path,
                     page: { kind: "static", reason, text, assets, omitted },
                     pageMode: happyAgentArtifactPageModeRead(text),
+                    memoryRequest: happyAgentArtifactMemoryRequestRead(text),
                 };
             }
             case "image":
@@ -625,6 +800,7 @@ export function happyAgentArtifactViewerStoreCreate(
                 : markdownViewDefault(artifact, version, content);
             markdownViewSettled = true;
             publish({ content, markdownView });
+            memoryAccessPublish();
         })()
             .catch((error: unknown) => {
                 if (signal.aborted) return;
@@ -692,6 +868,9 @@ export function happyAgentArtifactViewerStoreCreate(
                 )
                     versionsLoad(artifactId);
                 contentLoad();
+                // The reader may have answered elsewhere meanwhile.
+                memoryAccessPublish();
+                if (appRunning()) memoryGrantLoad();
             },
             (error: unknown) => {
                 if (signal.aborted) return;
@@ -828,6 +1007,12 @@ export function happyAgentArtifactViewerStoreCreate(
             versionsCursor = null;
             deletionMutationId = undefined;
             markdownViewSettled = false;
+            memoryGrant = undefined;
+            memoryGrantReading = false;
+            memoryUnavailable = false;
+            memoryAnswered = false;
+            memorySaving = false;
+            memoryError = undefined;
             inlineRelease();
             snapshot = snapshotEmpty(artifactId, version);
             for (const listener of listeners) listener();
@@ -995,6 +1180,20 @@ export function happyAgentArtifactViewerStoreCreate(
                         }
                     },
                 );
+        },
+        memoryAccessAllow() {
+            memoryAnswer("write");
+        },
+        memoryAccessDecline() {
+            memoryAnswer("read");
+        },
+        memoryAccessRevoke() {
+            memoryAnswer("revoke");
+        },
+        memoryAccessErrorDismiss() {
+            if (disposed || memoryError === undefined) return;
+            memoryError = undefined;
+            memoryAccessPublish();
         },
         [Symbol.dispose]() {
             if (disposed) return;

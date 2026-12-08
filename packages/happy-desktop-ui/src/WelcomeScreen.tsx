@@ -107,6 +107,15 @@ export interface WelcomeScreenProps {
         readonly disabled?: boolean;
         onAction(): void;
     };
+    /**
+     * The step before this screen, pinned to the bottom-left corner as every
+     * setup page's Back is, rather than under the actions.
+     */
+    readonly back?: {
+        readonly label: string;
+        readonly disabled?: boolean;
+        onAction(): void;
+    };
     /** Between the deck and the actions, for what a flow reveals there. */
     readonly children?: ReactNode;
     /** A hidden, pointer-only press on the deck's art. */
@@ -190,6 +199,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
         "actions",
         "alternateAction",
         "secondaryAction",
+        "back",
         "children",
         "onArtPress",
         "appearance",
@@ -368,6 +378,20 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                             variant="ghost"
                         />
                     ) : null}
+                </div>
+            ) : null}
+
+            {local.back ? (
+                <div className="happy-welcome-screen__back" data-happy-desktop-ui="welcome-back">
+                    <Button
+                        disabled={local.back.disabled}
+                        icon="arrow-left"
+                        onClick={local.back.onAction}
+                        size="medium"
+                        variant="ghost"
+                    >
+                        {local.back.label}
+                    </Button>
                 </div>
             ) : null}
 

@@ -96,6 +96,7 @@ import type {
     AppHappyAgentReleaseNotesStore,
     AppHappyAgentUpdateStore,
 } from "../agentUpdate";
+import type { AppSidebarAnnouncementStore } from "../sidebarAnnouncement";
 
 /**
  * Everything the local route tree needs that the URL does not address: the
@@ -134,6 +135,11 @@ export interface HappyAgentRouterContext {
      * shell that signs in to Happy Cloud.
      */
     readonly cloudServersShow?: () => void;
+    /**
+     * Save and exit from a Happy Cloud server's setup: out of it, onto the
+     * server last opened that is ready to use. Present with `cloudServersShow`.
+     */
+    readonly cloudSetupExit?: () => void;
     readonly debug?: AppHappyAgentDebugStore;
     /** Live renderer diagnostics, present only in an explicitly debug-launched desktop window. */
     readonly performance?: LivePerformanceStore;
@@ -145,6 +151,8 @@ export interface HappyAgentRouterContext {
     readonly agentReleaseNotes?: AppHappyAgentReleaseNotesStore;
     /** The local Happy Agent's outage, beside `daemon` and only with it. */
     readonly agentOutage?: AppHappyAgentOutageStore;
+    /** News on the sidebar footer's row, on every server's surface. */
+    readonly sidebarAnnouncement?: AppSidebarAnnouncementStore;
     readonly profiler?: AppHappyAgentProfilerStore;
     readonly happyAgents: AppHappyAgentDirectoryStore;
     /** This build's development identity; absent in the packaged product. */
@@ -339,6 +347,7 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
             {...(setup.providers ? { providers: setup.providers } : {})}
             {...(context.externalLinkOpen ? { onExternalOpen: context.externalLinkOpen } : {})}
             {...(context.cloudServersShow ? { onServersShow: context.cloudServersShow } : {})}
+            {...(context.cloudSetupExit ? { onSetupExit: context.cloudSetupExit } : {})}
         >
             {content}
         </HappyAgentOnboardingBoundary>
@@ -792,6 +801,13 @@ const settingsComputerMonitorRoute = createRoute({
     path: "/settings/compute/$computerId/monitor",
 });
 
+/** One Happy Cloud secret, open inside Settings › Secrets, as a tunnel's route links to it. */
+const settingsClusterSecretRoute = createRoute({
+    component: HappyAgentSettingsRoute,
+    getParentRoute: () => rootRoute,
+    path: "/settings/secrets/$secretId",
+});
+
 const routeTree = rootRoute.addChildren([
     indexRoute,
     chatsRootRoute,
@@ -821,6 +837,7 @@ const routeTree = rootRoute.addChildren([
     settingsPluginRoute,
     settingsHandbookItemRoute,
     settingsComputerMonitorRoute,
+    settingsClusterSecretRoute,
     pluginsRoute,
     pluginRoute,
     handbookRoute,
@@ -962,6 +979,9 @@ function HappyAgentWorkspaceLayout() {
             {...(context.daemon ? { daemon: context.daemon } : {})}
             {...(context.agentUpdate ? { agentUpdate: context.agentUpdate } : {})}
             {...(context.agentOutage ? { agentOutage: context.agentOutage } : {})}
+            {...(context.sidebarAnnouncement
+                ? { sidebarAnnouncement: context.sidebarAnnouncement }
+                : {})}
             {...(context.agentReleaseNotes ? { agentReleaseNotes: context.agentReleaseNotes } : {})}
             {...(context.experiments ? { experiments: context.experiments } : {})}
             {...(context.projectsVisibility
@@ -1261,11 +1281,15 @@ function HappyAgentSettingsRoute() {
             onComputerMonitorOpen={(computerId) =>
                 void navigate(settingsComputerMonitorTo(computerId))
             }
+            onClusterSecretOpen={(secretId) =>
+                void navigate({ params: { secretId }, to: "/settings/secrets/$secretId" })
+            }
             happyAgents={context.happyAgents}
             platform={context.platform}
             {...(params.pluginId === undefined ? {} : { pluginId: params.pluginId })}
             {...(params.itemId === undefined ? {} : { handbookItemId: params.itemId })}
             {...(params.computerId === undefined ? {} : { computerMonitorId: params.computerId })}
+            {...(params.secretId === undefined ? {} : { clusterSecretId: params.secretId })}
             section={
                 params.pluginId !== undefined
                     ? "plugins"
@@ -1273,7 +1297,9 @@ function HappyAgentSettingsRoute() {
                       ? "handbook"
                       : params.computerId !== undefined
                         ? "compute"
-                        : (params.section ?? HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY)
+                        : params.secretId !== undefined
+                          ? "secrets"
+                          : (params.section ?? HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY)
             }
             settings={context.settings}
             {...(context.titleShimmer ? { titleShimmer: context.titleShimmer } : {})}

@@ -18,7 +18,10 @@ import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import { happyAgentPolicyStatusField, type HappyAgentPolicyStatus } from "./happyAgentPolicies.js";
-import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 
 /**
@@ -167,10 +170,36 @@ export type HappyAgentClusterGitCredentialPublic = Omit<
     readonly operations: readonly ("read" | "write")[];
 };
 
+/**
+ * Where an endpoint's requests go when a tunnel carries them: the tunnel, and
+ * the upstream the tunnel machine sends them to.
+ */
+export interface HappyAgentClusterEndpointVia {
+    readonly tunnel: {
+        readonly tunnelId: string;
+        readonly upstream: {
+            readonly scheme: "http" | "https";
+            readonly host: string;
+            readonly port: number;
+        };
+        readonly hostHeader?: string;
+    };
+}
+
+/**
+ * An endpoint's public data. A tunnel route may add no credential at all
+ * (`none`) and names its tunnel in `via`; `@slopus/happy-agent-client` does
+ * not carry either yet, so they are read here until it does.
+ */
+export type HappyAgentClusterEndpointPublic = Omit<ClusterEndpointPublic, "algorithm"> & {
+    readonly algorithm: ClusterEndpointPublic["algorithm"] | { readonly kind: "none" };
+    readonly via?: HappyAgentClusterEndpointVia;
+};
+
 /** One catalog secret as metadata. Its value is write-only and never enters this shape. */
 export type HappyAgentClusterSecret = HappyAgentClusterSecretFields &
     (
-        | { readonly type: "endpoint"; readonly public: ClusterEndpointPublic }
+        | { readonly type: "endpoint"; readonly public: HappyAgentClusterEndpointPublic }
         | { readonly type: "ssh_key"; readonly public: ClusterSshKeyPublic }
         | { readonly type: "git_credential"; readonly public: HappyAgentClusterGitCredentialPublic }
         | { readonly type: "environment"; readonly public: ClusterEnvironmentPublic }
@@ -235,6 +264,16 @@ export interface HappyAgentClusterSecretsStore {
      * version it is.
      */
     secretDelete(secretId: string, version: string): Promise<void>;
+    /**
+     * Moves one secret to the team or makes it the reader's own, at `version`,
+     * keeping its values and grants. Rejects with the server's own reason, such
+     * as a missing permission; a stale version adopts the current secret first.
+     */
+    secretOwnerChange(
+        secretId: string,
+        version: string,
+        owner: HappyAgentClusterSecretOwner,
+    ): Promise<void>;
     [Symbol.dispose](): void;
 }
 
@@ -498,8 +537,8 @@ export function happyAgentClusterSecretsStoreCreate(
 
     /** Adopts the current secret a `409` carries and says why nothing changed. */
     const conflictAdopt = (error: HappyAgentApiError): UserError => {
-        const current = error.body?.secret;
-        if (Value.Check(clusterSecretSchema, current)) {
+        const current = happyAgentClusterSecretRead(error.body?.secret);
+        if (current) {
             const secret = happyAgentClusterSecretProject(current);
             // A conflict's secret carries no reach; the shown one stands until the read after it.
             const shown = store.getState().secrets.find((each) => each.id === secret.id);
@@ -585,6 +624,35 @@ export function happyAgentClusterSecretsStoreCreate(
                     throw happyAgentUserError(error);
                 }
             }),
+        secretOwnerChange: (secretId, version, owner) =>
+            mutate(async (signal) => {
+                try {
+                    const answer = await deps.request(
+                        "PATCH",
+                        `v0/cluster/secrets/${encodeURIComponent(secretId)}`,
+                        { owner, mutationId: globalThis.crypto.randomUUID() },
+                        { "if-match": version },
+                        signal,
+                    );
+                    const secret = happyAgentClusterSecretRead(
+                        (answer as { readonly secret?: unknown } | undefined)?.secret,
+                    );
+                    if (secret && !disposed) secretAdopt(happyAgentClusterSecretProject(secret));
+                } catch (error) {
+                    if (error instanceof HappyCloudRequestRefusal && error.status === 409) {
+                        const current = happyAgentClusterSecretRead(
+                            (error.body as { readonly secret?: unknown } | undefined)?.secret,
+                        );
+                        if (current) secretAdopt(happyAgentClusterSecretProject(current));
+                        throw new UserError(CONFLICT_MESSAGE, "conflict", error);
+                    }
+                    if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
+                        secretForget(secretId);
+                        throw new UserError("This secret no longer exists.", "not_found", error);
+                    }
+                    throw happyAgentUserError(error);
+                }
+            }),
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
@@ -594,6 +662,21 @@ export function happyAgentClusterSecretsStoreCreate(
             listeners.clear();
         },
     };
+}
+
+/**
+ * One secret off the wire, or `undefined` when it is not one. The protocol
+ * package requires `reach.workspaces`, which clusters before workspace grants
+ * never send, so a reach without it reads as one with none.
+ */
+export function happyAgentClusterSecretRead(value: unknown): ClusterSecret | undefined {
+    if (typeof value !== "object" || value === null) return undefined;
+    const reach = fieldOf(value, "reach");
+    const read =
+        typeof reach === "object" && reach !== null && fieldOf(reach, "workspaces") === undefined
+            ? { ...value, reach: { ...reach, workspaces: [] } }
+            : value;
+    return Value.Check(clusterSecretSchema, read) ? read : undefined;
 }
 
 /** Copies the metadata field by field, so a value the cluster ever sent would not be kept. */
@@ -620,7 +703,7 @@ export function happyAgentClusterSecretProject(secret: ClusterSecret): HappyAgen
     };
     switch (secret.type) {
         case "endpoint":
-            return { ...fields, type: secret.type, public: secret.public };
+            return { ...fields, type: secret.type, public: endpointPublicProject(secret.public) };
         case "ssh_key":
             return { ...fields, type: secret.type, public: secret.public };
         case "git_credential":
@@ -637,6 +720,45 @@ export function happyAgentClusterSecretProject(secret: ClusterSecret): HappyAgen
         case "environment":
             return { ...fields, type: secret.type, public: secret.public };
     }
+}
+
+function endpointPublicProject(endpoint: ClusterEndpointPublic): HappyAgentClusterEndpointPublic {
+    const wire: object = endpoint;
+    const algorithm = fieldOf(wire, "algorithm");
+    const via = viaRead(fieldOf(wire, "via"));
+    return {
+        targets: endpoint.targets,
+        algorithm:
+            typeof algorithm === "object" &&
+            algorithm !== null &&
+            fieldOf(algorithm, "kind") === "none"
+                ? { kind: "none" }
+                : endpoint.algorithm,
+        ...(via === undefined ? {} : { via }),
+    };
+}
+
+function viaRead(value: unknown): HappyAgentClusterEndpointVia | undefined {
+    if (typeof value !== "object" || value === null) return undefined;
+    const tunnel = fieldOf(value, "tunnel");
+    if (typeof tunnel !== "object" || tunnel === null) return undefined;
+    const tunnelId = fieldOf(tunnel, "tunnelId");
+    const upstream = fieldOf(tunnel, "upstream");
+    if (typeof tunnelId !== "string" || typeof upstream !== "object" || upstream === null)
+        return undefined;
+    const scheme = fieldOf(upstream, "scheme");
+    const host = fieldOf(upstream, "host");
+    const port = fieldOf(upstream, "port");
+    const hostHeader = fieldOf(tunnel, "hostHeader");
+    if ((scheme !== "http" && scheme !== "https") || typeof host !== "string") return undefined;
+    if (typeof port !== "number" || !Number.isInteger(port)) return undefined;
+    return {
+        tunnel: {
+            tunnelId,
+            upstream: { scheme, host, port },
+            ...(typeof hostHeader === "string" ? { hostHeader } : {}),
+        },
+    };
 }
 
 function scopeProject(
@@ -717,5 +839,6 @@ export const happyAgentClusterSecretsStoreNoop: HappyAgentClusterSecretsStore = 
     secretCreate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
     secretUpdate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
     secretDelete: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
+    secretOwnerChange: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
     [Symbol.dispose]: () => undefined,
 };

@@ -3,7 +3,6 @@ import {
     happyAgentTaskLayoutSizeShown,
     type HappyAgentSessionId,
     type HappyAgentTaskLayout,
-    type HappyAgentTaskLayoutPaneName,
     type HappyAgentTaskLayoutSize,
     type HappyAgentTaskLayoutTab,
     type HappyAgentTaskLayoutTabId,
@@ -41,8 +40,6 @@ export interface TaskPane {
 export interface TaskPanes {
     readonly main: TaskPane;
     readonly side?: TaskPane;
-    /** The chat floated over main, by its agent; an `overlay` layout's `agentId`. */
-    readonly floating?: HappyAgentSessionId;
     /** The shared side pane is folded away; false where there is none. */
     readonly sideCollapsed: boolean;
     /** The split's size as drawn; absent where the layout has no split. */
@@ -65,34 +62,7 @@ export function taskPanesOf(
                 sideCollapsed: layout.sideCollapsed,
                 size: happyAgentTaskLayoutSizeShown(layout),
             };
-        case "overlay":
-            return { main: layout.main, floating: layout.agentId, sideCollapsed: false };
     }
-}
-
-/**
- * How a pane's top edge is drawn, from what it holds and never stored: the
- * task's own chat alone runs to the edge with nothing over it; any other lone
- * tab shows its one header row in the band at the top, its name and controls;
- * two or more tabs, shared or this viewer's own, show the strip in that same
- * band, and the front view's controls float one row below it.
- */
-export type TaskPaneChrome = "none" | "lone" | "strip";
-
-/** The chrome a pane of `count` tabs draws, `frontOwnChat` saying its front tab is the task's own chat. */
-export function taskPaneChrome(count: number, frontOwnChat: boolean): TaskPaneChrome {
-    if (count > 1) return "strip";
-    return frontOwnChat ? "none" : "lone";
-}
-
-/** The pane holding `agentId`'s chat, if any. */
-export function taskPanesChatPane(
-    panes: TaskPanes,
-    agentId: HappyAgentSessionId,
-): HappyAgentTaskLayoutPaneName | undefined {
-    const holds = (pane: TaskPane | undefined) =>
-        pane?.tabs.some((tab) => tab.kind === "chat" && tab.agentId === agentId) === true;
-    return holds(panes.main) ? "main" : holds(panes.side) ? "side" : undefined;
 }
 
 /**
@@ -104,15 +74,6 @@ export function taskTabReorderIndex(stripIds: readonly string[], movedStripId: s
     return stripIds
         .slice(0, Math.max(0, stripIds.indexOf(movedStripId)))
         .filter((id) => taskTabIdOf(id) !== undefined).length;
-}
-
-/**
- * Where a shared tab dropped on another pane's strip at `index` lands among
- * that pane's `sharedCount` shared tabs: at the slot it was let go at, or at
- * the end of the shared group when let go among local views.
- */
-export function taskTabDropIndex(index: number | undefined, sharedCount: number): number {
-    return index === undefined ? sharedCount : Math.min(index, sharedCount);
 }
 
 /** A browser tab's name until its page says otherwise: the address's host. */

@@ -19,7 +19,11 @@ import type {
     HtmlPreviewRenderer,
 } from "happy-desktop-ui";
 import { clusterSecretRow } from "./views/AppClusterSecretSettings";
-import { genUiLinkOpen } from "./conversationGenUiHost";
+import {
+    GEN_UI_BILLING_SETTINGS_PAGE,
+    genUiLinkOpen,
+    genUiSettingsPageOpen,
+} from "./conversationGenUiHost";
 
 const INLINE_EMPTY: HappyAgentInlineArtifactsSnapshot = new Map();
 
@@ -155,7 +159,8 @@ export function conversationInlinePagesCreate(input: {
  * the text on the clipboard. The model wrote these actions, so nothing runs
  * that the person could not have done with the same tap. `open` accepts safe HTTPS
  * addresses or in-app settings pages. A `plugin` opens that plugin's page, where the
- * person may install it; the tap installs nothing. A `tool` call is shown as
+ * person may install it; the tap installs nothing. A `billing` opens Billing
+ * settings, and is disabled where this surface has no Billing page. A `tool` call is shown as
  * not supported yet, and so is a `message` where there is no conversation to
  * send it to. `secret` and `cluster_secret` open the artifact's own form, each
  * served on the kind of server that stores it.
@@ -173,6 +178,7 @@ export function genUiInlineHostCreate(input: {
 }): GenUiInlineHost {
     const messageSend = input.messageSend;
     const supported: GenUiAction["type"][] = ["open", "copy"];
+    if (input.settingsLinks?.has(GEN_UI_BILLING_SETTINGS_PAGE)) supported.push("billing");
     if (messageSend) supported.push("message");
     if (input.pluginOpen) supported.push("plugin");
     if (input.secrets) supported.push("secret");
@@ -198,6 +204,9 @@ export function genUiInlineHostCreate(input: {
                     return;
                 case "plugin":
                     input.pluginOpen?.(action.plugin.id);
+                    return;
+                case "billing":
+                    genUiSettingsPageOpen(GEN_UI_BILLING_SETTINGS_PAGE, input.settingsLinks);
                     return;
                 case "tool":
                 case "secret":
@@ -256,11 +265,15 @@ function genUiClusterSecretHostCreate(
                 ...(form.ownersOnly ? { ownersOnly: true } : {}),
                 // The form shows no countdown, so the secret's expiry needs no clock correction.
                 secret: form.secret ? clusterSecretRow(form.secret, 0) : undefined,
+                ...(form.ownerChange ? { ownerChange: form.ownerChange } : {}),
                 create: async (input) => {
                     await form.create(input);
                 },
                 update: async (version, input) => {
                     await form.update(version, input);
+                },
+                ownerUpdate: async (version, owner) => {
+                    await form.ownerUpdate(version, owner);
                 },
             };
         },

@@ -72,6 +72,7 @@ import {
     happyAgentRepositoriesStoreNoop,
     happyAgentPluginsStoreNone,
     happyAgentComputeStoreNoop,
+    happyAgentTunnelsStoreNoop,
     type HappyAgentComputeSnapshot,
     happyAgentOnboardingSettingsStoreNoop,
     happyAgentPaymentsStoreNoop,
@@ -171,6 +172,7 @@ import { HappyAgentVersionProvider } from "../HappyAgentVersionProvider";
 import { AppOnboardingSettings } from "./AppOnboardingSettings";
 import { AppPaymentsSettings } from "./AppPaymentsSettings";
 import { AppComputeSettings } from "./AppComputeSettings";
+import { AppTunnelsSettings } from "./AppTunnelsSettings";
 import { AppTeamsSettings, appTeamsHeading } from "./AppTeamsSettings";
 import { AppPoliciesSettings } from "./AppPoliciesSettings";
 import { AppRepositoriesSettings } from "./AppRepositoriesSettings";
@@ -221,6 +223,9 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
     // The computers agents run on, beside the models they run; Happy Cloud only.
     { group: "Agents", icon: "terminal", id: "compute", label: "Compute", tone: "blue" },
+    // The networks agents reach through happy-tunnel, beside the computers
+    // they run on; Happy Cloud only.
+    { group: "Agents", icon: "link", id: "tunnels", label: "Tunnels", tone: "red" },
     // The code agents work on, beside the computers they work on; Happy Cloud only.
     {
         group: "Agents",
@@ -241,11 +246,13 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // A Happy Cloud server's own setup. Administration and Danger are listed
     // only to its owners; Administration is what each person is asked for when
     // they first join and how long a task everyone left waits before it is
-    // archived, listed only where the server reports either. Payments, the server's credit and card, keeps its own
-    // gate: listed where the server takes payments and the reader may manage
-    // them, owner or not.
+    // archived, listed only where the server reports either. Billing, the
+    // server's credit and optional card, keeps its own gate: listed only where
+    // the server takes payments and the reader holds `payments.manage`, owner
+    // or not. Its ID stays `payments`, which
+    // happy-cluster links as `happy://settings/payments`.
     { group: "Admin", icon: "shield", id: "administration", label: "Administration", tone: "blue" },
-    { group: "Admin", icon: "zap", id: "payments", label: "Payments", tone: "green" },
+    { group: "Admin", icon: "zap", id: "payments", label: "Billing", tone: "green" },
     { group: "Admin", icon: "alert", id: "danger", label: "Danger", tone: "red" },
     // How each project's changes are split into tiers in the Changes listing.
     { group: "Advanced", icon: "file-diff", id: "file-tiers", label: "File tiers", tone: "orange" },
@@ -520,11 +527,12 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     usage: "What each provider account has spent",
     repositories: "The code this server's agents work on",
     policies:
-        "Who may do what with this server's computers, repositories, vaults, plugins and secrets",
+        "Who may do what with this server's computers, repositories, vaults, plugins, secrets and memory",
     compute: "The computers agents run on",
+    tunnels: "The networks agents reach through happy-tunnel",
     administration: "How this server is set up for everyone on it",
     danger: "Deleting this server for everyone",
-    payments: "Credit, the card on file and what agents spend",
+    payments: "Credit, an optional card on file and what agents spend",
 };
 
 /** What a plugin's page inside Plugins is headed with: its name, and its version once known. */
@@ -630,6 +638,10 @@ export interface AppHappyAgentSettingsViewProps {
     onComputerMonitorOpen?(computerId: string): void;
     /** The computer whose system monitor is open inside Compute, when the address names one. */
     computerMonitorId?: string;
+    /** Opens one Happy Cloud secret inside Settings › Secrets, as a tunnel's route links to it. */
+    onClusterSecretOpen?(secretId: string): void;
+    /** The Happy Cloud secret open inside Secrets, when the address names one. */
+    clusterSecretId?: string;
     platform?: "desktop" | "web";
     section: string;
     settings: HappyAgentSettingsStore;
@@ -722,8 +734,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (onboardingSettingsStore ?? happyAgentOnboardingSettingsStoreNoop).get,
         (onboardingSettingsStore ?? happyAgentOnboardingSettingsStoreNoop).get,
     );
-    // Followed while Settings is open: Payments is listed only once the server
-    // has said it takes payments and the reader may manage them.
+    // Followed while Settings is open: Billing is listed only once the server
+    // has said it takes payments and the reader may manage them; a refusal
+    // hides it without an error.
     const paymentsStore = host?.session?.payments?.();
     const payments = useSyncExternalStore(
         (paymentsStore ?? happyAgentPaymentsStoreNoop).subscribe,
@@ -795,6 +808,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const stateOpen = section === "debug";
     const repositoriesStore = host?.session?.repositories?.();
     const computeStore = host?.session?.compute?.();
+    const tunnelsStore = host?.session?.tunnels?.();
     const teamsStore = host?.session?.cloudTeams?.();
     // A category the host cannot serve is left out of the list rather than
     // shown and refused.
@@ -805,6 +819,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             (category.id !== "repositories" || repositoriesStore !== undefined) &&
             (category.id !== "policies" || host?.session?.policies?.() !== undefined) &&
             (category.id !== "compute" || computeStore !== undefined) &&
+            (category.id !== "tunnels" || tunnelsStore !== undefined) &&
             (category.id !== "plugins" || pluginsStore !== undefined) &&
             (category.id !== "teams" || teamsStore !== undefined) &&
             (category.id !== "handbook" || handbookPresent) &&
@@ -965,7 +980,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         section === "repositories" ||
         section === "compute" ||
         section === "secrets" ||
-        section === "plugins";
+        section === "plugins" ||
+        section === "tunnels";
     const policiesShown = policiesWatched ? policiesStore : undefined;
     const policies = useSyncExternalStore(
         (policiesShown ?? happyAgentPoliciesStoreNoop).subscribe,
@@ -986,6 +1002,14 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (computeShown ?? happyAgentComputeStoreNoop).subscribe,
         (computeShown ?? happyAgentComputeStoreNoop).get,
         (computeShown ?? happyAgentComputeStoreNoop).get,
+    );
+    // Tunnels are read, and followed through their events, only while Tunnels
+    // is on screen.
+    const tunnelsShown = section === "tunnels" ? tunnelsStore : undefined;
+    const tunnels = useSyncExternalStore(
+        (tunnelsShown ?? happyAgentTunnelsStoreNoop).subscribe,
+        (tunnelsShown ?? happyAgentTunnelsStoreNoop).get,
+        (tunnelsShown ?? happyAgentTunnelsStoreNoop).get,
     );
     // Teams are read, and followed through their events, only while Teams
     // is on screen.
@@ -1931,7 +1955,11 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         // A desktop sends Stripe's pages to the system browser and
                         // reads again on focus; a browser tab goes there itself and
                         // comes back to this page.
-                        pageOpen={props.externalLinkOpen ?? ((url) => window.location.assign(url))}
+                        target={
+                            props.externalLinkOpen
+                                ? { opens: "outside", open: props.externalLinkOpen }
+                                : { opens: "here", open: (url) => window.location.assign(url) }
+                        }
                         snapshot={payments}
                         store={paymentsStore}
                     />
@@ -1947,6 +1975,19 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             : {})}
                         snapshot={compute}
                         store={computeShown}
+                    />
+                ) : null
+            ) : section === "tunnels" ? (
+                tunnelsShown ? (
+                    <AppTunnelsSettings
+                        onSecretOpen={(secretId) =>
+                            props.onClusterSecretOpen
+                                ? props.onClusterSecretOpen(secretId)
+                                : props.onCategorySelect("secrets")
+                        }
+                        policies={policies}
+                        snapshot={tunnels}
+                        store={tunnelsShown}
                     />
                 ) : null
             ) : section === "teams" ? (
@@ -2044,6 +2085,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 <AppClusterSecretSettings
                     clock={sessionClock}
                     policies={policies}
+                    {...(props.clusterSecretId === undefined
+                        ? {}
+                        : {
+                              openSecretId: props.clusterSecretId,
+                              onSecretClose: () => props.onCategorySelect("secrets"),
+                          })}
                     snapshot={clusterSecrets}
                     store={clusterSecretsStore}
                     {...(unavailable === undefined ? {} : { unavailable })}

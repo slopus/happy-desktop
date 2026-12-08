@@ -13,11 +13,15 @@ export function messageBodyFormat(sender: ConversationAuthor | undefined): Messa
 
 /**
  * The text a plain body paints, shared by the renderer and the row-height
- * model. Normalize line endings as CSS does; preserve every space, tab, and
- * blank line so selecting the message retains the original text.
+ * model. Normalize line endings as CSS does and drop blank lines before the
+ * first line and after the last, which would only pad the bubble; preserve
+ * every other space, tab, and blank line as typed.
  */
 export function messagePlainTextNormalize(text: string): string {
-    return text.replace(/\r\n?/gu, "\n");
+    return text
+        .replace(/\r\n?/gu, "\n")
+        .replace(/^(?:[ \t]*\n)+/u, "")
+        .replace(/(?:\n[ \t]*)+$/u, "");
 }
 
 /** The labels of a compact plain body's fold control, shared with the row-height model. */

@@ -30,6 +30,7 @@ export const HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES: readonly HappyAgentSettingsC
     { group: "Server", icon: "shield", id: "policies", label: "Policies", tone: "purple" },
     { group: "Agents", icon: "globe", id: "providers", label: "Inference", tone: "indigo" },
     { group: "Agents", icon: "terminal", id: "compute", label: "Compute", tone: "blue" },
+    { group: "Agents", icon: "link", id: "tunnels", label: "Tunnels", tone: "red" },
     {
         group: "Agents",
         icon: "repository",
@@ -41,7 +42,7 @@ export const HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES: readonly HappyAgentSettingsC
     { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
     { group: "Agents", icon: "plugin", id: "plugins", label: "Plugins", tone: "orange" },
     { group: "Admin", icon: "shield", id: "administration", label: "Administration", tone: "blue" },
-    { group: "Admin", icon: "zap", id: "payments", label: "Payments", tone: "green" },
+    { group: "Admin", icon: "zap", id: "payments", label: "Billing", tone: "green" },
     { group: "Admin", icon: "alert", id: "danger", label: "Danger", tone: "red" },
 ];
 

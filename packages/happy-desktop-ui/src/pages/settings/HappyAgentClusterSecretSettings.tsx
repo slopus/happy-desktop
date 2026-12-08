@@ -10,6 +10,8 @@ import {
     HappyAgentClusterSecretCreateDialog,
     HappyAgentClusterSecretDeleteDialog,
     HappyAgentClusterSecretEditDialog,
+    HappyAgentClusterSecretMoveDialog,
+    type HappyAgentClusterSecretOwnerMove,
 } from "./HappyAgentClusterSecretDialogs";
 import {
     happyAgentClusterSecretExpirySoon,
@@ -85,7 +87,8 @@ export type HappyAgentClusterSecretDialog =
           readonly valuesShown?: boolean;
       }
     | { readonly kind: "edit"; readonly secretId: string; readonly replacing?: boolean }
-    | { readonly kind: "delete"; readonly secretId: string; readonly version: string };
+    | { readonly kind: "delete"; readonly secretId: string; readonly version: string }
+    | { readonly kind: "move"; readonly secretId: string; readonly version: string };
 
 export interface HappyAgentClusterSecretSettingsProps {
     readonly loading?: boolean;
@@ -97,6 +100,8 @@ export interface HappyAgentClusterSecretSettingsProps {
     /** What expiry countdowns read; one clock ticks every row, and only while one expires. */
     readonly clock: HappyAgentClusterSecretClock;
     readonly initialDialog?: HappyAgentClusterSecretDialog;
+    /** Told when a dialog closes, so a page that opened one by its address can leave it. */
+    onDialogClose?(): void;
     onSecretCreate(input: HappyAgentClusterSecretCreateInput): Promise<void>;
     onSecretUpdate(
         secretId: string,
@@ -104,6 +109,12 @@ export interface HappyAgentClusterSecretSettingsProps {
         input: HappyAgentClusterSecretUpdateInput,
     ): Promise<void>;
     onSecretDelete(secretId: string, version: string): Promise<void>;
+    /** Moves a secret to the team or makes it the reader's own; rejects with the server's reason. */
+    onSecretOwnerChange?(
+        secretId: string,
+        version: string,
+        owner: HappyAgentClusterSecretOwner,
+    ): Promise<void>;
 }
 
 /**
@@ -125,10 +136,14 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
         ...group,
         secrets: props.secrets.filter((secret) => secret.scope === group.scope),
     })).filter((group) => group.secrets.length > 0);
-    const close = () => setDialog(undefined);
+    const close = () => {
+        setDialog(undefined);
+        props.onDialogClose?.();
+    };
     const open = dialog?.kind === "create" ? undefined : dialog;
     const opened = open ? props.secrets.find((secret) => secret.id === open.secretId) : undefined;
     const canCreate = props.owners.length > 0;
+    const move = opened ? happyAgentClusterSecretOwnerMove(opened, props.owners) : undefined;
     const createButton = (
         <Button
             disabled={props.unavailable !== undefined}
@@ -229,6 +244,13 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
                     }
                     onSave={(version, input) => props.onSecretUpdate(opened.id, version, input)}
                     secret={opened}
+                    {...(props.onSecretOwnerChange && move
+                        ? {
+                              ownerMove: move,
+                              onOwnerMoveOpen: (version: string) =>
+                                  setDialog({ kind: "move", secretId: opened.id, version }),
+                          }
+                        : {})}
                     {...(props.unavailable ? { unavailable: props.unavailable } : {})}
                 />
             ) : null}
@@ -238,6 +260,17 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
                     name={opened.name}
                     onClose={() => setDialog({ kind: "edit", secretId: opened.id })}
                     onDelete={() => props.onSecretDelete(opened.id, open.version)}
+                />
+            ) : null}
+            {open?.kind === "move" && opened && move && props.onSecretOwnerChange ? (
+                <HappyAgentClusterSecretMoveDialog
+                    name={opened.name}
+                    onClose={() => setDialog({ kind: "edit", secretId: opened.id })}
+                    onMove={() =>
+                        props.onSecretOwnerChange?.(opened.id, open.version, move.owner) ??
+                        Promise.resolve()
+                    }
+                    owner={move.owner}
                 />
             ) : null}
         </>
@@ -272,7 +305,34 @@ export function happyAgentClusterSecretOwnerText(secret: HappyAgentClusterSecret
         const owner = secret.reach.agents.find((agent) => agent.via === "owner");
         return owner ? agentName(owner) : "An agent";
     }
-    return secret.owner === "me" ? "Only you" : "Server";
+    return secret.owner === "me" ? "Personal" : "Team";
+}
+
+/**
+ * Where a secret may move: a personal one to the team, a team one to the
+ * reader's own. The server decides; this says up front what it would refuse.
+ */
+export function happyAgentClusterSecretOwnerMove(
+    secret: HappyAgentClusterSecretRow,
+    owners: readonly HappyAgentClusterSecretOwner[],
+): HappyAgentClusterSecretOwnerMove | undefined {
+    if (secret.scope === "agent" || secret.owner === "agent") return undefined;
+    if (secret.owner === "me")
+        return owners.includes("team")
+            ? { owner: "team" }
+            : {
+                  owner: "team",
+                  unavailable:
+                      "Your role can’t add team secrets. Ask a server owner for “Manage secrets”.",
+              };
+    if (!secret.access.manage || !owners.includes("team"))
+        return {
+            owner: "me",
+            unavailable: "Only people who manage team secrets can make one personal.",
+        };
+    if (!owners.includes("me"))
+        return { owner: "me", unavailable: "Your role can’t keep personal secrets." };
+    return { owner: "me" };
 }
 
 export function agentName(agent: HappyAgentClusterSecretAgent): string {

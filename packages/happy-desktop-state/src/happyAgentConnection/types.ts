@@ -1,4 +1,3 @@
-import type { TaskLayout } from "./taskLayout.js";
 import type {
     HappyAgentGenUiActionResult,
     HappyAgentGenUiConversationActions,
@@ -818,11 +817,6 @@ export interface BotSubtaskGroup {
     scope?: HappyAgentAgentScope;
     session: GroupSession;
     subtasks: readonly BotSubtaskGroup[];
-    /**
-     * What the subtask's own chat shows beyond itself, shared by everyone on
-     * it; `null` is the plain chat. Absent from a server that keeps no layouts.
-     */
-    layout?: TaskLayout | null;
 }
 
 /**
@@ -889,11 +883,6 @@ export interface TaskGroup {
     /** Active, user-interactive child tasks in the daemon's explicit tree order. */
     subtasks: readonly BotSubtaskGroup[];
     unread: { count: number; attentionCount: number; reason?: string; since?: number };
-    /**
-     * What the task shows beyond its plain chat, shared by everyone on it;
-     * `null` is the plain chat. Absent from a server that keeps no layouts.
-     */
-    layout?: TaskLayout | null;
 }
 
 export interface GroupsState {
@@ -972,9 +961,7 @@ export type MutationAction =
     | "update_pin_group"
     | "set_pin_group_image"
     | "reorder_pin_group"
-    | "delete_pin_group"
-    | "set_task_layout"
-    | "set_agent_layout";
+    | "delete_pin_group";
 
 export interface MutationRejectedDelta {
     action: string;
@@ -1531,21 +1518,6 @@ export interface HappyAgentConnection {
     createTask(name?: string, mode?: CreateTaskMode, draft?: boolean): TaskCreationRequest;
     /** Renames a task for everyone, guarded by its version; ends automatic naming. */
     renameTask(taskId: string, name: string): MutationId;
-    /**
-     * Sets a task's layout for everyone on it, `null` for the plain chat. The
-     * last write wins. Retries reuse one mutation ID and body; the answer's
-     * task is adopted before the promise resolves, and a refusal rejects with
-     * a displayable `UserError`. Only a Happy Cloud server that states a
-     * task's `layout` has this route.
-     */
-    setTaskLayout(taskId: string, layout: TaskLayout | null): Promise<void>;
-    /**
-     * Sets a subtask's own layout for everyone on it, the way `setTaskLayout`
-     * does a task's. The answer's agent is adopted before the promise
-     * resolves. Only a Happy Cloud server that states a subtask's `layout`
-     * has this route; it refuses an agent that is not a subtask.
-     */
-    setAgentLayout(agentId: string, layout: TaskLayout | null): Promise<void>;
     close(): void;
 }
 

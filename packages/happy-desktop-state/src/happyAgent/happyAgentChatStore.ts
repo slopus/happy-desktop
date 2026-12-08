@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import { entriesMerge } from "../conversation/conversationEntries.js";
+import type { ConversationFileEdit } from "../conversation/conversationFileChanges.js";
 import type { Loadable } from "../conversation/loadable.js";
 import {
     conversationMediaOrder,
@@ -463,6 +464,35 @@ function inlineImageNameOf(mediaType: string): string {
  * and the pictures tool calls presented, so stepping through them walks the
  * conversation the way the reader sees it.
  */
+/**
+ * The calls among `elements` that edited files, failed ones left out. The
+ * previous record is kept while no edit has changed, so it stays the same
+ * value from one commit to the next.
+ */
+function fileEditsProject(
+    elements: readonly ChatElement[],
+    previous: readonly ConversationFileEdit[],
+): readonly ConversationFileEdit[] {
+    const edits: ConversationFileEdit[] = [];
+    for (const element of elements) {
+        if (element.kind !== "tool_call" || element.status === "failed") continue;
+        if (element.presentation?.kind !== "file_edit") continue;
+        edits.push({
+            toolName: element.name,
+            arguments: element.arguments,
+            files: element.presentation.files,
+        });
+    }
+    return edits.length === previous.length &&
+        edits.every(
+            (edit, index) =>
+                edit.files === previous[index]!.files &&
+                edit.arguments === previous[index]!.arguments,
+        )
+        ? previous
+        : edits;
+}
+
 function imageGalleryOf(entries: readonly ConversationEntry[]): readonly HappyAgentGalleryImage[] {
     const gallery: HappyAgentGalleryImage[] = [];
     for (const entry of entries) {
@@ -699,6 +729,11 @@ export interface HappyAgentChatSnapshot {
     readonly goal?: HappyAgentGoal;
     readonly subagents: readonly SubagentSummary[];
     readonly backgroundProcesses: readonly HappyAgentBackgroundProcess[];
+    /**
+     * Every call that edited files, in order, folded turns included: what the
+     * conversation changed, which `entries` shows only while a turn is open.
+     */
+    readonly fileEdits: readonly ConversationFileEdit[];
     readonly detachedBackgroundProcessIds: ReadonlySet<number>;
     readonly modelLocked: boolean;
     readonly showReasoning: boolean;
@@ -936,6 +971,7 @@ export function happyAgentChatStoreCreate(
         tasks: [],
         subagents: [],
         backgroundProcesses: [],
+        fileEdits: [],
         detachedBackgroundProcessIds: new Set<number>(),
         showReasoning: false,
         expandedTurnIds: new Set<string>(),
@@ -1205,6 +1241,7 @@ export function happyAgentChatStoreCreate(
         const workingWait = workingWaitProject(connected);
         const retrying = happyAgentRetryingProject(connected?.activity.retrying);
         const openImage = openImageProject(entries, openImageRef);
+        const fileEdits = fileEditsProject(elements, previous.fileEdits);
         const next: HappyAgentChatSnapshot = {
             sessionId,
             connection: connected?.connection ?? "connecting",
@@ -1245,6 +1282,7 @@ export function happyAgentChatStoreCreate(
             ...(goal === undefined ? {} : { goal }),
             subagents,
             backgroundProcesses,
+            fileEdits,
             detachedBackgroundProcessIds,
             modelLocked: connected?.modelLocked ?? false,
             showReasoning,

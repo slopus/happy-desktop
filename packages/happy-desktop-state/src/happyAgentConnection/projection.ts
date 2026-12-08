@@ -1,6 +1,5 @@
 import { agentArchived, agentArchivedAt } from "./agentArchived.js";
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
-import { taskLayoutOf } from "./taskLayout.js";
 import { happyAgentPreviewResultRead } from "../happyAgent/happyAgentPreviewsStore.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
 import { gitSnapshotProject, type GitSnapshotState } from "./gitSnapshotState.js";
@@ -1144,9 +1143,7 @@ function agentSubtasksProject(
         .map((child) => {
             const workspace = workspaceOf(child.workspaceId);
             const scope = scopeProject(child, endpoint);
-            const layout = taskLayoutOf(child);
             return {
-                ...(layout === undefined ? {} : { layout }),
                 workspaceId: child.workspaceId,
                 ...(scope ? { scope } : {}),
                 path:
@@ -1266,8 +1263,6 @@ export function projectTasks(
                 ),
                 unread: unreadOf([task.agent]),
             };
-            const layout = taskLayoutOf(task);
-            if (layout !== undefined) value.layout = layout;
             rows?.set(task, value);
             return value;
         });

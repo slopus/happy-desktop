@@ -21,12 +21,15 @@ const UNAVAILABLE: HappyAgentTargetViewersStore = {
 export function HappyAgentViewersSlot(props: {
     viewers: HappyAgentViewers | undefined;
     target: HappyAgentViewerTarget;
+    /** Smaller faces, for a header pill. */
+    compact?: boolean;
 }) {
     const store = props.viewers?.target(props.target) ?? UNAVAILABLE;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
     if (snapshot.status === "unavailable") return null;
     return (
         <ViewerStack
+            compact={props.compact}
             now={snapshot.now}
             viewers={snapshot.viewers.map((viewer) => ({
                 id: viewer.userId,

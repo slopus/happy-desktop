@@ -9,7 +9,8 @@ place only if it answers a question no other event answers, and anything
 `message_sent` already says is not its own event. Opening a screen is sent
 only as `screen_viewed`, once per arrival, for the catalog's fixed list of
 screens; no other event is about opening, viewing, or navigating, except the
-onboarding steps' own `onboarding_step_viewed` (local setup) and
+onboarding steps' own `onboarding_step_viewed` (local setup, and getting in:
+the welcome, Happy Cloud's sign-in steps, servers, create, and waitlist) and
 `onboarding_gate_viewed` (a server's gates). An event
 describes one action by one person and never carries an aggregate of state
 (how many accounts, agents, members, or tasks there are): those are counted
@@ -228,7 +229,8 @@ stay or go with it:
   `sign_in_completed` and `sign_in_failed` (Happy Cloud's account, once per
   session begun, in the Happy Cloud screen or an invitation's flow, and a
   team server signed in to again; `is_new_account` only from the list the
-  screen reads right after), `cloud_server_created`, `cloud_server_joined`
+  screen reads right after; `sign_in_provider` for Happy Cloud's, when the
+  way it was signed in is known), `cloud_server_created`, `cloud_server_joined`
   (from the account's list, or an invite link, only for a connection new to
   this app), the server's `onboarding_gate_viewed` (once per arrival),
   `_blocked` (each turn to blocked while shown), and `_completed` (once per
@@ -236,10 +238,9 @@ stay or go with it:
   onboarding and Settings › Members), `screen_viewed`, and
   `account_switched` (the rail, once the account picked is open).
 - Not wired: a file or diff that could not be read in the side panel; only
-  the active main tab counts. Of the v7 events: `onboarding_way_chosen` from
-  anywhere but the welcome (the rail's "+" goes straight to Happy Cloud),
-  a team server added for the first time (the Chief of Staff adds them, and
-  the window does not see it as a sign-in), a team server's
+  the active main tab counts. Of the v7 events: a team server added for
+  the first time (the Chief of Staff adds them, and the window does not see
+  it as a sign-in), a team server's
   `is_new_account` (its authentication is not read), `cloud_server_joined`
   by `invite_code` (no code is typed anywhere), the `account_switcher`
   screen (the desktop has a rail, no switcher menu), the `team_invites` and

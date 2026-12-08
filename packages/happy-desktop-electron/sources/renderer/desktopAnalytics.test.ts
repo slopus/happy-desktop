@@ -830,7 +830,7 @@ it("reports one Setup and one Subscriptions while Subscriptions reads the config
     }).toEqual({ results: ["ok"], steps: ["setup", "subscriptions"] });
 });
 
-it("reports which installs only a refreshed PATH found, as the person continues", () => {
+it("reports which installs only a refreshed PATH found, as each check settles", () => {
     const client = clientCreate();
     const analytics = desktopAnalyticsCreate({
         development: false,
@@ -941,7 +941,7 @@ it("attributes each event to the account it happened in, else the one on screen,
     });
     // The welcome shows before any account is on screen.
     acknowledged = false;
-    analytics.wayChosen("happy_cloud");
+    analytics.wayChosen("happy_cloud", "start");
     acknowledged = true;
 
     const identity = ({ properties }: Captured) => ({

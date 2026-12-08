@@ -97,6 +97,7 @@ const ALL_ACTIONS: ReadonlySet<GenUiActionType> = new Set([
     "secret",
     "cluster_secret",
     "plugin",
+    "billing",
 ]);
 
 type Host = {

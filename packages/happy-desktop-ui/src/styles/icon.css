@@ -54,8 +54,12 @@
  * 2x, or moves the cross a whole device pixel: under page zoom it set the cross
  * up to two device pixels above its box's centre. Blink, which the desktop app
  * runs, leaves the cross where its box centres it.
+ *
+ * The Gecko test comes first: written after the WebKit one, the build's
+ * minifier rewrote it to `(appearance: none)`, which Blink supports, and lifted
+ * every cross in the app off its centre.
  */
-@supports (background: -webkit-named-image(i)) or (-moz-appearance: none) {
+@supports (-moz-appearance: none) or (background: -webkit-named-image(i)) {
     .happy-icon[data-name="close"] > .happy-icon__glyph {
         translate: 0 calc(-0.25em / 16);
     }

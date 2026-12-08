@@ -67,16 +67,36 @@
     outline: none;
 }
 
-/* As AppShell's own resize lines: 2px in the selected tone under the pointer. */
-.happy-task-layout__divider:hover,
-.happy-task-layout__divider:focus-visible {
-    background: var(--surface-selected);
-    box-shadow: 1px 0 var(--surface-selected);
+/*
+ * As AppShell's own resize lines: 2px in the selected tone under the pointer,
+ * in the accent while held. One 2px box laid over the hairline and the pixel
+ * after it, never the hairline with a shadow beside it: the browser snaps a
+ * box to device pixels but not a shadow, so at a fractional device scale
+ * (1.5×, or a zoomed window) the two halves met between pixels and the line
+ * showed a seam down its middle that came and went as it moved.
+ */
+.happy-task-layout__divider::before {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 2px;
+    content: "";
 }
 
+.happy-task-layout__divider:hover::before,
+.happy-task-layout__divider:focus-visible::before {
+    background: var(--surface-selected);
+}
+
+/* Held, the line is the accent box alone: no grey hairline under it to show
+   through wherever its edge meets a pixel only in part. */
 .happy-task-layout[data-dragging] > .happy-task-layout__divider {
+    background: transparent;
+}
+
+.happy-task-layout[data-dragging] > .happy-task-layout__divider::before {
     background: var(--radio-active);
-    box-shadow: 1px 0 var(--radio-active);
 }
 
 /*
@@ -117,11 +137,14 @@
 /*
  * The snap points, marked along the layout's top edge for as long as the
  * divider is held: each ratio over a short tick at main's share of the width.
- * An overlay placed by percentage across panes it is no part of.
+ * An overlay placed by percentage across panes it is no part of. It stands
+ * over the divider, so the held line slides under a pill and never across it,
+ * and over the pills of main's controls and corner toggle in the header, which
+ * a snap point's label would otherwise hide behind while it is being sought.
  */
 .happy-task-layout__guides {
     position: absolute;
-    z-index: 5;
+    z-index: 8;
     inset: 0;
     pointer-events: none;
 }
@@ -307,6 +330,50 @@
     --happy-task-layout-controls: 64px;
 }
 
+/* In a pill the controls stand 8px off main's edge: one control is a 32px
+   circle; two are 2px, two 28px buttons 2px apart, 2px. */
+.happy-task-layout[data-header-pill] {
+    --happy-task-layout-toggle-inset: 8px;
+    --happy-task-layout-controls: 40px;
+}
+
+.happy-task-layout[data-header-pill][data-side-toggle][data-add] {
+    --happy-task-layout-controls: 70px;
+}
+
+.happy-task-layout[data-header-pill] > .happy-task-layout__toggle {
+    align-items: flex-start;
+    padding-top: var(--happy-header-pill-top, 4px);
+}
+
+/*
+ * The pill over main's top band beside its corner controls, as far below
+ * the window's top as above a side strip's hairline (header-pill.css). Its trailing edge is the content column's, where the composer below
+ * ends (the column's margin and the dock's 20px trailing padding,
+ * conversation.css), until that would bring it within 8px of the corner
+ * controls; there it stands 8px before them instead. Laid over the pane, so
+ * it takes no room from what main shows.
+ */
+.happy-task-layout__main-controls {
+    /* Over the pane's content, out of its layout, as the corner controls are. */
+    position: absolute;
+    z-index: 7;
+    top: var(--happy-header-pill-top, 4px);
+    right: max(
+        calc(max(0px, (100% - var(--happy-content-measure)) / 2) + 20px),
+        calc(
+            var(--happy-task-layout-controls) + 8px +
+                var(--happy-desktop-app-shell-caption-inset, 0px)
+        )
+    );
+    display: flex;
+    pointer-events: none;
+}
+
+.happy-task-layout__main-controls > * {
+    pointer-events: auto;
+}
+
 /* Main's strip ends before the controls, and its views' headers keep half a
    button clear of them; a folded or absent side pane puts the window's
    caption buttons after them too. */
@@ -356,6 +423,17 @@
 }
 
 .happy-task-layout[data-dragging] > .happy-task-layout__pane {
+    pointer-events: none;
+}
+
+/*
+ * A web page's guest is laid over its pane from outside the layout, and a
+ * release over it goes to the page, not to the divider holding the pointer:
+ * the drag would stay held. It is out of reach for as long as the drag lasts.
+ * `TaskLayout` marks the root itself: a `:root:has()` here had every keystroke
+ * restyle the whole window once a web page had been shown.
+ */
+:root[data-task-layout-dragging] .happy-browser-guest-frame {
     pointer-events: none;
 }
 

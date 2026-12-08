@@ -212,7 +212,7 @@ export const ANALYTICS_BOT_SOURCES = ["sidebar", "voice"] as const;
 /** Where a task was asked for: the sidebar's New task, or a voice call. */
 export const ANALYTICS_TASK_SOURCES = ["sidebar", "voice"] as const;
 
-/** What one Subscriptions card says about its assistant as the person continues. */
+/** What one Subscriptions card says about its assistant once its check settles. */
 export const ANALYTICS_ASSISTANT_STATUSES = [
     "signed_in",
     "not_signed_in",
@@ -222,12 +222,27 @@ export const ANALYTICS_ASSISTANT_STATUSES = [
 export type AnalyticsAssistantStatus = (typeof ANALYTICS_ASSISTANT_STATUSES)[number];
 
 export const ANALYTICS_ASSISTANTS = ["claude", "codex", "grok", "custom"] as const;
-export const ANALYTICS_ONBOARDING_STEPS = [
+/** This computer's own setup, sent only once the welcome is behind it. */
+export const ANALYTICS_LOCAL_SETUP_STEPS = [
     "setup",
+    "sandbox",
     "subscriptions",
     "get_app",
-    "connect_phone",
 ] as const;
+/**
+ * Getting in: the welcome with its ways, and Happy Cloud's screens from
+ * signing in to the account's servers, a new one, or its waitlist.
+ */
+export const ANALYTICS_GETTING_IN_STEPS = [
+    "welcome",
+    "sign_in",
+    "email",
+    "email_code",
+    "servers",
+    "create_server",
+    "waitlist",
+] as const;
+export type AnalyticsGettingInStep = (typeof ANALYTICS_GETTING_IN_STEPS)[number];
 
 /**
  * Why a first-run Setup attempt did not end with Happy Agent connected, by the
@@ -367,9 +382,14 @@ export type AnalyticsSignInErrorCode = (typeof ANALYTICS_SIGN_IN_ERROR_CODES)[nu
 export const ANALYTICS_SIGN_IN_METHODS = ["happy_cloud", "team_server"] as const;
 export type AnalyticsSignInMethod = (typeof ANALYTICS_SIGN_IN_METHODS)[number];
 
+/** The way Happy Cloud's account was signed in: a provider, or a code sent by email. */
+export const ANALYTICS_SIGN_IN_PROVIDERS = ["apple", "google", "github", "email"] as const;
+export type AnalyticsSignInProvider = (typeof ANALYTICS_SIGN_IN_PROVIDERS)[number];
+
 /**
- * Where a sign-in began: the welcome with no account here yet, adding another
- * account, or an account whose session ended signed in again.
+ * Where a sign-in, or a step on the way in, began: the welcome with no account
+ * here yet, adding another account, or an account whose session ended signed
+ * in again.
  */
 export const ANALYTICS_SIGN_IN_SURFACES = ["first_launch", "add_account", "sign_in_again"] as const;
 export type AnalyticsSignInSurface = (typeof ANALYTICS_SIGN_IN_SURFACES)[number];
@@ -450,9 +470,10 @@ export interface AnalyticsEvents {
         /** Every desktop launch is a cold start: the renderer has no background state. */
         readonly is_cold_start: true;
     };
-    readonly onboarding_step_viewed: {
-        readonly step: (typeof ANALYTICS_ONBOARDING_STEPS)[number];
-    };
+    /** An onboarding step came on top, once per arrival. */
+    readonly onboarding_step_viewed:
+        | { readonly step: (typeof ANALYTICS_LOCAL_SETUP_STEPS)[number] }
+        | { readonly step: AnalyticsGettingInStep; readonly surface: AnalyticsSignInSurface };
     readonly onboarding_setup_result: (
         | { readonly result: "ok" }
         | ({
@@ -488,11 +509,11 @@ export interface AnalyticsEvents {
               /** From the walk's first gate on screen here; absent when none showed. */
               readonly duration?: AnalyticsDuration;
           };
-    /** The person continued from the welcome with one of its ways. */
+    /** The person continued from a welcome with one of its ways. */
     readonly onboarding_way_chosen: {
         readonly way: AnalyticsWay;
-        /** The welcome shows only while this window has no account yet. */
-        readonly surface: "first_launch";
+        /** `add_account` for the sidebar's "+", or a welcome shown again with no usable account. */
+        readonly surface: "first_launch" | "add_account";
     };
     /** A sign-in succeeded, and the account is kept on this device. */
     readonly sign_in_completed: {
@@ -503,16 +524,26 @@ export interface AnalyticsEvents {
          */
         readonly is_new_account?: boolean;
         readonly surface: AnalyticsSignInSurface;
+        /** Happy Cloud's, when the way it was signed in is known. */
+        readonly sign_in_provider?: AnalyticsSignInProvider;
     };
     /** A sign-in failed; leaving it sends nothing. */
     readonly sign_in_failed: {
         readonly method: AnalyticsSignInMethod;
         readonly error_code: AnalyticsSignInErrorCode;
+        /** Happy Cloud's, when the way it was signed in is known. */
+        readonly sign_in_provider?: AnalyticsSignInProvider;
     };
     /** Creating a Happy Cloud server was answered, from the request to its answer. */
     readonly cloud_server_created: AnalyticsOutcome & { readonly duration: AnalyticsDuration };
     /** A Happy Cloud server was added to this app, other than by creating it. */
     readonly cloud_server_joined: { readonly via: (typeof ANALYTICS_JOIN_VIAS)[number] };
+    /** The notice that a waitlisted Happy Cloud server let its member in came on screen. */
+    readonly cloud_waitlist_notice_shown: Record<string, never>;
+    /** That notice was pressed, opening the server's setup. */
+    readonly cloud_waitlist_notice_opened: Record<string, never>;
+    /** That notice was dismissed with its close control. */
+    readonly cloud_waitlist_notice_dismissed: Record<string, never>;
     /** A server onboarding gate came on screen, once per arrival. */
     readonly onboarding_gate_viewed: {
         readonly gate: AnalyticsOnboardingGate;
@@ -690,7 +721,10 @@ export const ANALYTICS_EVENT_RULES: {
     readonly [E in AnalyticsEventName]: AnalyticsPropertyRules<AnalyticsEvents[E]>;
 } = {
     app_opened: { is_cold_start: BOOL },
-    onboarding_step_viewed: { step: oneOf(ANALYTICS_ONBOARDING_STEPS) },
+    onboarding_step_viewed: {
+        step: oneOf([...ANALYTICS_LOCAL_SETUP_STEPS, ...ANALYTICS_GETTING_IN_STEPS]),
+        surface: optional(oneOf(ANALYTICS_SIGN_IN_SURFACES)),
+    },
     onboarding_setup_result: {
         result: oneOf(["ok", "failed"]),
         error_code: optional(oneOf(ANALYTICS_SETUP_ERROR_CODES)),
@@ -710,18 +744,26 @@ export const ANALYTICS_EVENT_RULES: {
         lands_on: optional(oneOf(ANALYTICS_LANDINGS)),
         duration: optional(oneOf(ANALYTICS_DURATIONS)),
     },
-    onboarding_way_chosen: { way: oneOf(ANALYTICS_WAYS), surface: oneOf(["first_launch"]) },
+    onboarding_way_chosen: {
+        way: oneOf(ANALYTICS_WAYS),
+        surface: oneOf(["first_launch", "add_account"]),
+    },
     sign_in_completed: {
         method: oneOf(ANALYTICS_SIGN_IN_METHODS),
         is_new_account: optional(BOOL),
         surface: oneOf(ANALYTICS_SIGN_IN_SURFACES),
+        sign_in_provider: optional(oneOf(ANALYTICS_SIGN_IN_PROVIDERS)),
     },
     sign_in_failed: {
         method: oneOf(ANALYTICS_SIGN_IN_METHODS),
         error_code: oneOf(ANALYTICS_SIGN_IN_ERROR_CODES),
+        sign_in_provider: optional(oneOf(ANALYTICS_SIGN_IN_PROVIDERS)),
     },
     cloud_server_created: { ...OUTCOME_RULES, duration: oneOf(ANALYTICS_DURATIONS) },
     cloud_server_joined: { via: oneOf(ANALYTICS_JOIN_VIAS) },
+    cloud_waitlist_notice_shown: {},
+    cloud_waitlist_notice_opened: {},
+    cloud_waitlist_notice_dismissed: {},
     onboarding_gate_viewed: {
         gate: oneOf(ANALYTICS_ONBOARDING_GATES),
         part: oneOf(ANALYTICS_ONBOARDING_PARTS),

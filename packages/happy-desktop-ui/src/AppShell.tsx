@@ -508,47 +508,59 @@ export function AppShell(props: AppShellProps) {
             data-collapsed={sidebarHidden ? "" : undefined}
             data-happy-desktop-ui="app-shell-sidebar-controls"
         >
-            {/* Keep the tooltip anchored to the toggle itself. */}
-            <Tooltip
-                align="start"
-                className="happy-desktop-app-shell__sidebar-tip"
-                label={sidebarToggleLabel}
-                placement="bottom"
-                shortcut={sidebarShortcut ? SIDEBAR_SHORTCUT : undefined}
+            {/* The toggle and the new-work action, which a task's header
+                stands in a pill of their own while the sidebar is folded
+                (app-shell.css); otherwise the group draws nothing. Always
+                there, so the toggle stays one node across the fold. */}
+            <span
+                className="happy-desktop-app-shell__sidebar-pill"
+                data-happy-desktop-ui="app-shell-sidebar-pill"
             >
-                <button
-                    aria-label={sidebarToggleLabel}
-                    aria-keyshortcuts={sidebarShortcut ? SIDEBAR_SHORTCUT.aria : undefined}
-                    aria-pressed={!sidebarHidden}
-                    className="happy-desktop-app-shell__sidebar-toggle"
-                    data-happy-desktop-ui={
-                        sidebarHidden ? "app-shell-reveal-button" : "app-shell-sidebar-collapse"
-                    }
-                    onClick={() => setSidebarCollapsed(!sidebarHidden)}
-                    type="button"
-                >
-                    <Icon name={sidebarHidden ? "sidebar-expand" : "sidebar-collapse"} size={16} />
-                </button>
-            </Tooltip>
-            {local.sidebarCollapsedAction && sidebarCompose ? (
+                {/* Keep the tooltip anchored to the toggle itself. */}
                 <Tooltip
                     align="start"
-                    label={local.sidebarCollapsedAction.label}
+                    className="happy-desktop-app-shell__sidebar-tip"
+                    label={sidebarToggleLabel}
                     placement="bottom"
-                    shortcut={local.sidebarCollapsedAction.shortcut}
+                    shortcut={sidebarShortcut ? SIDEBAR_SHORTCUT : undefined}
                 >
                     <button
-                        aria-label={local.sidebarCollapsedAction.label}
-                        aria-keyshortcuts={local.sidebarCollapsedAction.shortcut?.aria}
-                        className="happy-desktop-app-shell__new-work"
-                        data-happy-desktop-ui="app-shell-collapsed-action"
-                        onClick={local.sidebarCollapsedAction.onClick}
+                        aria-label={sidebarToggleLabel}
+                        aria-keyshortcuts={sidebarShortcut ? SIDEBAR_SHORTCUT.aria : undefined}
+                        aria-pressed={!sidebarHidden}
+                        className="happy-desktop-app-shell__sidebar-toggle"
+                        data-happy-desktop-ui={
+                            sidebarHidden ? "app-shell-reveal-button" : "app-shell-sidebar-collapse"
+                        }
+                        onClick={() => setSidebarCollapsed(!sidebarHidden)}
                         type="button"
                     >
-                        <Icon name="compose" size={16} />
+                        <Icon
+                            name={sidebarHidden ? "sidebar-expand" : "sidebar-collapse"}
+                            size={16}
+                        />
                     </button>
                 </Tooltip>
-            ) : null}
+                {local.sidebarCollapsedAction && sidebarCompose ? (
+                    <Tooltip
+                        align="start"
+                        label={local.sidebarCollapsedAction.label}
+                        placement="bottom"
+                        shortcut={local.sidebarCollapsedAction.shortcut}
+                    >
+                        <button
+                            aria-label={local.sidebarCollapsedAction.label}
+                            aria-keyshortcuts={local.sidebarCollapsedAction.shortcut?.aria}
+                            className="happy-desktop-app-shell__new-work"
+                            data-happy-desktop-ui="app-shell-collapsed-action"
+                            onClick={local.sidebarCollapsedAction.onClick}
+                            type="button"
+                        >
+                            <Icon name="compose" size={16} />
+                        </button>
+                    </Tooltip>
+                ) : null}
+            </span>
             {local.navigationHistory ? (
                 <span
                     className="happy-desktop-app-shell__history"

@@ -111,8 +111,13 @@ export interface HappyAgentPaymentsSnapshot {
     readonly actionError?: UserError;
 }
 
-/** Where a hosted Stripe page is opened: the system browser, or this tab. */
+/**
+ * Where a hosted Stripe page is opened. `outside` is the system browser or
+ * another window, which Stripe sends back to a page that says it is done and
+ * closes itself; `here` is this tab, which Stripe sends back to the web app.
+ */
 export interface HappyAgentPaymentsTarget {
+    readonly opens: "outside" | "here";
     open(url: string): void;
 }
 
@@ -452,14 +457,14 @@ export function happyAgentPaymentsStoreCreate(deps: {
     const redirect = (
         kind: HappyAgentPaymentsRedirect,
         target: HappyAgentPaymentsTarget,
-        ask: () => Promise<unknown>,
+        ask: (returnTo: "app" | "web") => Promise<unknown>,
         done?: () => void,
     ): void => {
         const snapshot = store.getState();
         if (disposed || !snapshot.available || snapshot.redirecting) return;
         const { actionError: _cleared, opened: _left, ...rest } = snapshot;
         store.setState({ ...rest, redirecting: kind }, true);
-        void ask()
+        void ask(target.opens === "here" ? "web" : "app")
             .then((answer) => {
                 const url = textOrNull(recordOf(answer)?.url);
                 if (!url || !url.startsWith("https://"))
@@ -526,10 +531,11 @@ export function happyAgentPaymentsStoreCreate(deps: {
             redirect(
                 "topUp",
                 target,
-                () =>
+                (returnTo) =>
                     deps.request("POST", "v0/payments/top-ups", {
                         amount: { minor: amount, currency: currency() },
                         idempotencyKey: key,
+                        returnTo,
                     }),
                 () => {
                     topUpKey = undefined;
@@ -537,10 +543,14 @@ export function happyAgentPaymentsStoreCreate(deps: {
             );
         },
         methodSetup(target) {
-            redirect("setup", target, () => deps.request("POST", "v0/payments/setup", {}));
+            redirect("setup", target, (returnTo) =>
+                deps.request("POST", "v0/payments/setup", { returnTo }),
+            );
         },
         portalOpen(target) {
-            redirect("portal", target, () => deps.request("POST", "v0/payments/portal", {}));
+            redirect("portal", target, (returnTo) =>
+                deps.request("POST", "v0/payments/portal", { returnTo }),
+            );
         },
         capDraftUpdate(text) {
             set({ capDraft: text });

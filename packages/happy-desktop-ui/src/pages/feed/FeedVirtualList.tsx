@@ -22,6 +22,8 @@ import { Spinner } from "../../Spinner";
 const LIST_INSET = 8;
 /** How close to the end of what is held the reader may scroll before older slots are read. */
 const LOAD_AHEAD = 8;
+/** How many slots beyond the screen stay drawn on either side, as a transcript keeps. */
+const OVERSCAN = 12;
 /** How many slots from the top of the screen are looked at to hold the reader's place. */
 const ANCHOR_SPAN = 24;
 
@@ -99,20 +101,39 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
     const scrollElement = useRef<HTMLDivElement | null>(null);
     // Whether the reader has scrolled into the list, kept from their own
     // scrolling so the slots of the next render already know whether to glide.
-    const [parked, parkedSet] = useState(false);
+    // A list opened where the reader left it opens scrolled into it.
+    const [parked, parkedSet] = useState(() => (props.scrollPosition ?? null) !== null);
     // The list's own width, which a slot's height may follow, such as a
     // picture's at its aspect ratio. Read as the list appears, before it is
-    // painted, and again whenever the column is resized.
-    const [width, widthSet] = useState(0);
+    // painted, and again whenever the column is resized, including while the
+    // list was kept out of sight. `resized` marks a width that changed under
+    // slots already drawn: they take their new places at once rather than
+    // glide there, until the slots themselves next change.
+    const [measured, measuredSet] = useState({ width: 0, resized: false });
+    const width = measured.width;
     // Stable so the observer is made once for the list's element rather than
     // again at every render.
     const listMeasure = useCallback((element: HTMLDivElement | null) => {
         if (element === null) return;
-        widthSet(element.clientWidth);
-        const observer = new ResizeObserver(() => widthSet(element.clientWidth));
+        // Read as it is reported: React may apply the update again later, such
+        // as while the list is out of sight and has no width at all.
+        const read = () => {
+            const next = element.clientWidth;
+            measuredSet((current) =>
+                current.width === next ? current : { width: next, resized: current.width > 0 },
+            );
+        };
+        read();
+        const observer = new ResizeObserver(read);
         observer.observe(element);
         return () => observer.disconnect();
     }, []);
+    // New slots are the list changing on its own, which glides again.
+    const [slotsSeen, slotsSeenSet] = useState(props.slots);
+    if (slotsSeen !== props.slots) {
+        slotsSeenSet(props.slots);
+        if (measured.resized) measuredSet({ width, resized: false });
+    }
     // A slot's height may follow its text, which a webfont arriving lays out
     // again: read so the list lays itself out again then too.
     const fonts = useSyncExternalStore(
@@ -139,7 +160,7 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
         getItemKey: (index) => props.slots[index]?.id ?? index,
         getScrollElement: () => scrollElement.current,
         initialRect: { width: 0, height: 640 },
-        overscan: 6,
+        overscan: OVERSCAN,
         scrollMargin: LIST_INSET,
         onChange: (instance) => loadNear(instance.getVirtualItems().at(-1)?.index),
         useFlushSync: false,
@@ -236,7 +257,9 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
         }
         if (fallback) element.scrollTop += fallback;
     }, [props.slots, heightAt, width, fonts]);
-    const drawn = virtualizer.getVirtualItems();
+    // No slot is drawn before the list's width is known: a slot drawn at no
+    // width would be laid out at heights it never has, and move once it is.
+    const drawn = width > 0 ? virtualizer.getVirtualItems() : [];
     return (
         <ScrollArea
             className="happy-agent-feed__scroll"
@@ -258,7 +281,7 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
                     <div
                         aria-label={props["aria-label"]}
                         className="happy-agent-feed__list"
-                        data-glide={parked ? undefined : ""}
+                        data-glide={parked || measured.resized ? undefined : ""}
                         data-happy-desktop-ui="happy-agent-feed-list"
                         ref={listMeasure}
                         role="list"

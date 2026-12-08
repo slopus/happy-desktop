@@ -1,9 +1,4 @@
-import { Value } from "@sinclair/typebox/value";
-import {
-    clusterSecretSchema,
-    HappyAgentApiError,
-    type HappyAgentClient,
-} from "@slopus/happy-agent-client";
+import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import { UserError } from "../types.js";
 import type { HappyAgentGenUiActionResultsStore } from "./happyAgentGenUiActionResultsStore.js";
@@ -17,6 +12,7 @@ import type {
 import {
     happyAgentClusterSecretOwnersRead,
     happyAgentClusterSecretProject,
+    happyAgentClusterSecretRead,
 } from "./happyAgentClusterSecretsStore.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import { type HappyAgentSecret, happyAgentSecretProject } from "./happyAgentSecretsStore.js";
@@ -58,11 +54,21 @@ export interface HappyAgentGenUiClusterSecretForm {
     readonly temporary: HappyAgentGenUiClusterSecretTemporary | undefined;
     /** The secret a change-mode action names, as it is now; nothing when the action creates one. */
     readonly secret: HappyAgentClusterSecret | undefined;
+    /**
+     * Set when the agent asked only to move `secret` to another owner: the
+     * form changes nothing else, and its values stay as they are.
+     */
+    readonly ownerChange: { readonly owner: HappyAgentClusterSecretOwner } | undefined;
     create(input: HappyAgentClusterSecretCreateInput): Promise<HappyAgentGenUiSecretSaved>;
     /** Changes `secret` at `version`; an omitted field keeps its value. */
     update(
         version: string,
         input: HappyAgentClusterSecretUpdateInput,
+    ): Promise<HappyAgentGenUiSecretSaved>;
+    /** Moves `secret`, at `version`, to `owner`; its values and grants stay. */
+    ownerUpdate(
+        version: string,
+        owner: HappyAgentClusterSecretOwner,
     ): Promise<HappyAgentGenUiSecretSaved>;
 }
 
@@ -81,7 +87,12 @@ const SECRET_REQUEST_FILE = "secret-request.json";
 type SecretRequestTerms =
     | { readonly kind: "ordinary"; readonly grant: boolean }
     | { readonly kind: "ownersOnly" }
-    | { readonly kind: "temporary"; readonly expiresIn: number };
+    | { readonly kind: "temporary"; readonly expiresIn: number }
+    | {
+          readonly kind: "ownerChange";
+          readonly owner: HappyAgentClusterSecretOwner;
+          readonly grant: boolean;
+      };
 
 function secretRequestTermsRead(request: unknown): SecretRequestTerms {
     const body = recordOf(request);
@@ -91,6 +102,17 @@ function secretRequestTermsRead(request: unknown): SecretRequestTerms {
         (body.ownersOnly === undefined || typeof body.ownersOnly === "boolean") &&
         (body.grant === undefined || typeof body.grant === "boolean")
     ) {
+        if (body.change === "owner" && body.ownersOnly !== true && body.scope === undefined) {
+            // `server` is the cluster's name for the team.
+            const owner =
+                body.owner === "team" || body.owner === "server"
+                    ? "team"
+                    : body.owner === "me"
+                      ? "me"
+                      : undefined;
+            if (owner) return { kind: "ownerChange", owner, grant: body.grant !== false };
+        }
+        if (body.change !== undefined) throw new UserError(TERMS_UNREADABLE);
         if (
             body.scope === "agent" &&
             body.ownersOnly !== true &&
@@ -100,12 +122,15 @@ function secretRequestTermsRead(request: unknown): SecretRequestTerms {
         )
             return { kind: "temporary", expiresIn };
         if (body.scope === undefined && expiresIn === undefined) {
-            if (body.ownersOnly === true && body.grant === false) return { kind: "ownersOnly" };
+            // The server never grants an owners-only secret, so `grant` may be left out.
+            if (body.ownersOnly === true && body.grant !== true) return { kind: "ownersOnly" };
             if (body.ownersOnly !== true) return { kind: "ordinary", grant: body.grant !== false };
         }
     }
-    throw new UserError("The agent's secret request couldn’t be read.");
+    throw new UserError(TERMS_UNREADABLE);
 }
+
+const TERMS_UNREADABLE = "The agent's secret request couldn’t be read. Ask it for a new card.";
 
 /**
  * One opening of a Happy Agent `secret` form. Every save from it sends the
@@ -192,9 +217,11 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
             const answer = recordOf(
                 await deps.request("GET", `v0/cluster/secrets/${encodeURIComponent(secretId)}`),
             );
-            const secret = answer?.secret;
-            if (!Value.Check(clusterSecretSchema, secret))
-                throw new UserError("The server's answer was not a secret.");
+            const secret = happyAgentClusterSecretRead(answer?.secret);
+            if (!secret)
+                throw new UserError(
+                    "Happy couldn’t read this secret from the server. Update Happy and try again.",
+                );
             return happyAgentClusterSecretProject(secret);
         } catch (error) {
             if (error instanceof UserError && error.code === "not_found")
@@ -229,7 +256,10 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
             ]);
             const temporary =
                 terms.kind === "temporary" ? { expiresIn: terms.expiresIn } : undefined;
-            const grant = terms.kind === "ordinary" && terms.grant;
+            const grant =
+                (terms.kind === "ordinary" || terms.kind === "ownerChange") && terms.grant;
+            if (terms.kind === "ownerChange" && secret === undefined)
+                throw new UserError("The agent asked to move a secret but didn’t say which.");
             const owners = happyAgentClusterSecretOwnersRead(permissions);
             const id = clickId();
             const messageId = clickId();
@@ -261,6 +291,7 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
                 ...(terms.kind === "ownersOnly" ? { ownersOnly: true } : {}),
                 temporary,
                 secret,
+                ownerChange: terms.kind === "ownerChange" ? { owner: terms.owner } : undefined,
                 create: (input) =>
                     send(
                         temporary
@@ -270,6 +301,7 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
                     ),
                 update: (version, input) =>
                     send({ ...input, version }, input.name ?? secret?.name ?? ""),
+                ownerUpdate: (version, owner) => send({ version, owner }, secret?.name ?? ""),
             };
         },
     };

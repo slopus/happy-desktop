@@ -260,7 +260,7 @@ export {
 } from "./keyboardShortcut";
 export { WindowShortcuts, type WindowShortcutAction } from "./WindowShortcuts";
 export { PeekSheet } from "./PeekSheet";
-export { PeekLinksContext, type PeekLink, type PeekLinks } from "./peekLinks";
+export { PEEK_ENABLED, PeekLinksContext, type PeekLink, type PeekLinks } from "./peekLinks";
 export type { HtmlPreviewFailure, HtmlPreviewProps, HtmlPreviewRenderer } from "./htmlPreview";
 export {
     INLINE_PAGE_CONTENT_GAP,
@@ -419,6 +419,7 @@ export {
     SidebarConnectionAction,
     type SidebarConnectionActionProps,
 } from "./SidebarConnectionAction";
+export { SidebarAnnouncement, type SidebarAnnouncementProps } from "./SidebarAnnouncement";
 export { SidebarErrorNotice, type SidebarErrorNoticeProps } from "./SidebarErrorNotice";
 export {
     SidebarConsoleAction,
@@ -555,6 +556,7 @@ export {
     type TaskPinGroupDialogProps,
 } from "./TaskPinGroupDialog";
 export {
+    HappyAgentActivityHeading,
     HappyAgentActivityPanel,
     type HappyAgentActivityCompute,
     type HappyAgentActivityPanelProps,
@@ -642,6 +644,7 @@ export {
 export { type TabItem, Tabs, type TabsProps, type TabsSize } from "./Tabs";
 export { TabbedPane, type TabbedPaneProps } from "./TabbedPane";
 export { TaskLayout, type TaskLayoutPaneName, type TaskLayoutProps } from "./TaskLayout";
+export { HeaderPill, type HeaderPillAppearance, type HeaderPillProps } from "./HeaderPill";
 export { PaneHeader, type PaneHeaderChrome, type PaneHeaderProps } from "./PaneControls";
 export {
     DeferredPane,
@@ -927,6 +930,16 @@ export {
     type FileAttachmentProps,
     type FileAttachmentVariant,
 } from "./FileAttachment";
+export {
+    LinkPreviewCard,
+    type LinkPreviewCardPreview,
+    type LinkPreviewCardProps,
+} from "./LinkPreviewCard";
+export {
+    linkPreviewCardLayout,
+    type LinkPreviewCardLayout,
+    type LinkPreviewContent,
+} from "./linkPreviewLayout";
 export { ResultCard, type ResultCardProps } from "./ResultCard";
 export {
     ConversationMedia,
@@ -939,6 +952,7 @@ export { type EmojiItem, EmojiPicker, type EmojiPickerProps } from "./EmojiPicke
 export { TerminalPanel, type TerminalPanelProps } from "./TerminalPanel";
 export {
     BrowserPanel,
+    BrowserStartChoices,
     type BrowserClosure,
     type BrowserContentProps,
     type BrowserContentRenderer,
@@ -1089,11 +1103,7 @@ export {
     type HappyAgentFeedListState,
     type HappyAgentFeedSubjectKind,
 } from "./pages/feed/feedPresentation";
-export {
-    HappyAgentFeedPage,
-    type HappyAgentFeedFilter,
-    type HappyAgentFeedPageProps,
-} from "./pages/feed/HappyAgentFeedPage";
+export { HappyAgentFeedPage, type HappyAgentFeedPageProps } from "./pages/feed/HappyAgentFeedPage";
 export type { FeedScrollPosition } from "./pages/feed/FeedVirtualList";
 export { REORDERING_LIST_STATIC, ReorderingList, type ReorderingListProps } from "./ReorderingList";
 export {
@@ -1485,6 +1495,23 @@ export {
     type HappyAgentComputeSystemName,
 } from "./pages/settings/HappyAgentComputeSettings";
 export {
+    HappyAgentTunnelAddDialog,
+    HappyAgentTunnelRemoveDialog,
+    HappyAgentTunnelRenameDialog,
+    HappyAgentTunnelRouteAddDialog,
+    HappyAgentTunnelRouteRemoveDialog,
+    HappyAgentTunnelsSettings,
+    type HappyAgentTunnelAddDialogProps,
+    type HappyAgentTunnelAddStage,
+    type HappyAgentTunnelConfirmDialogProps,
+    type HappyAgentTunnelRenameDialogProps,
+    type HappyAgentTunnelRouteAddDialogProps,
+    type HappyAgentTunnelRouteDraftView,
+    type HappyAgentTunnelRouteRow,
+    type HappyAgentTunnelRow,
+    type HappyAgentTunnelsSettingsProps,
+} from "./pages/settings/HappyAgentTunnelsSettings";
+export {
     HappyAgentCredentialImport,
     type HappyAgentCredentialImportProps,
     type HappyAgentCredentialImportRow,
@@ -1563,7 +1590,10 @@ export {
     HappyAgentClusterSecretCreateDialog,
     HappyAgentClusterSecretDeleteDialog,
     HappyAgentClusterSecretEditDialog,
+    HappyAgentClusterSecretMoveDialog,
     type HappyAgentClusterSecretCreateDialogProps,
+    type HappyAgentClusterSecretMoveDialogProps,
+    type HappyAgentClusterSecretOwnerMove,
     type HappyAgentClusterSecretDeleteDialogProps,
     type HappyAgentClusterSecretEditDialogProps,
 } from "./pages/settings/HappyAgentClusterSecretDialogs";

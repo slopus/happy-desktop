@@ -65,8 +65,6 @@ function open(items: FeedItem[], unread: number) {
         client: client as never,
         sync: sync.source,
         artifactTitles: () => artifactTitles,
-        // These read every entry; Highlights is the default otherwise.
-        filterPersistence: { read: () => "all", write: () => undefined },
     });
     const page = feed.page();
     const count = feed.unread();
@@ -127,7 +125,7 @@ it("says why when the daemon refuses, and reads again on the next visit", async 
     expect(feed.client.markFeedReadAll).toHaveBeenCalledTimes(2);
 });
 
-it("keeps where the reader left the list, and starts another list at its top", async () => {
+it("keeps where the reader left the list", async () => {
     const feed = open([item("b", "0003", 5), item("a", "0002", 5)], 0);
     feed.visit();
     await until(() => feed.page.get().items.length === 2);
@@ -144,7 +142,4 @@ it("keeps where the reader left the list, and starts another list at its top", a
     expect(notified).toBe(1);
     expect(feed.page.get().items).toBe(left.items);
     expect(feed.client.getFeed).toHaveBeenCalledTimes(2);
-
-    feed.page.filterUpdate("highlights");
-    expect(feed.page.get().scrollPosition).toBeNull();
 });

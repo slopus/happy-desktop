@@ -6,6 +6,7 @@ import type {
     HappyAgentTodo,
 } from "happy-desktop-state";
 import { Button } from "../../src/Button";
+import { BrowserStartChoices } from "../../src/BrowserPanel";
 import {
     HappyAgentActivityPanel,
     type HappyAgentActivityCompute,
@@ -233,6 +234,42 @@ export function HappyAgentActivityPanelPage() {
             title="HappyAgentActivityPanel"
         >
             <Specimen
+                detail="320 px pane · what can be started heads a task's Activity, and stands alone in its new tab"
+                label="Task Activity"
+                number="00"
+                stage="surface"
+            >
+                <div style={{ display: "flex", width: 320, height: 420 }}>
+                    <HappyAgentActivityPanel
+                        backgroundProcesses={[]}
+                        now={NOW}
+                        placement="panel"
+                        subagents={subagents.slice(0, 1)}
+                        tasks={[]}
+                        leading={
+                            <BrowserStartChoices
+                                onPageOpen={() => undefined}
+                                tools={[
+                                    {
+                                        id: "document",
+                                        icon: "doc",
+                                        label: "Document",
+                                        onSelect: () => undefined,
+                                    },
+                                    {
+                                        id: "page",
+                                        icon: "globe",
+                                        label: "Web page",
+                                        address: true,
+                                        onSelect: () => undefined,
+                                    },
+                                ]}
+                            />
+                        }
+                    />
+                </div>
+            </Specimen>
+            <Specimen
                 detail="a live fixture: complete and resume its active subagent to inspect stable alignment across reactive updates"
                 label="Dynamic populated"
                 number="01"
@@ -242,7 +279,7 @@ export function HappyAgentActivityPanelPage() {
             </Specimen>
 
             <Specimen
-                detail="finished agents and exited terminals listed as records, newest first, with each terminal's outcome; nothing is folded away"
+                detail="finished agents and exited terminals listed as records, newest first, with each terminal's outcome, folded behind their count"
                 label="Finished records"
                 number="01b"
                 stage="surface"

@@ -28,11 +28,6 @@ export function AppComputeSettings(props: {
 }) {
     const { snapshot, store } = props;
     const add = snapshot.machineAdd;
-    const detail = snapshot.machineDetail;
-    const deletion = snapshot.machineDeletion;
-    const opened = detail
-        ? snapshot.machines.find((machine) => machine.id === detail.machineId)
-        : undefined;
     return (
         <>
             <HappyAgentComputeSettings
@@ -69,40 +64,59 @@ export function AppComputeSettings(props: {
                     stage={addStage(add)}
                 />
             ) : null}
-            {/* The confirmation takes the computer's own dialog's place while it is up. */}
-            {deletion ? (
-                <HappyAgentComputeMachineDeleteDialog
-                    {...(deletion.step === "failed" ? { error: deletion.error.message } : {})}
-                    deleting={deletion.step === "deleting"}
-                    name={deletion.name}
-                    onClose={() => store.machineDeleteClose()}
-                    onDelete={() => store.machineDelete(deletion.machineId)}
-                />
-            ) : detail && opened ? (
-                <HappyAgentComputeMachineDialog
-                    {...(detail.step === "failed" ? { error: detail.error.message } : {})}
-                    {...(snapshot.actionError ? { actionError: snapshot.actionError.message } : {})}
-                    agents={opened.agents.map((agent) => ({
-                        id: agent.agentId,
-                        title: agent.title ?? "An agent you can't open",
-                        removing: snapshot.agentRemovals.has(`${opened.id}/${agent.agentId}`),
-                    }))}
-                    draft={detail.draft}
-                    machine={machineRow(opened, props.policies)}
-                    maxConcurrency={opened.maxConcurrency}
-                    onAgentRemove={(agentId) => store.machineAgentRemove(opened.id, agentId)}
-                    onClose={() => store.machineDetailClose()}
-                    onDelete={() => store.machineDeleteOpen(opened.id)}
-                    onConcurrencyChange={(value) => store.machineConcurrencyUpdate(value)}
-                    onDescriptionChange={(value) => store.machineDescriptionUpdate(value)}
-                    onLimitedChange={(limited) => store.machineLimitedUpdate(limited)}
-                    onNameChange={(value) => store.machineNameUpdate(value)}
-                    onSave={() => store.machineSave()}
-                    saving={detail.step === "saving"}
-                />
-            ) : null}
+            <AppComputeMachineDialogs policies={props.policies} snapshot={snapshot} store={store} />
         </>
     );
+}
+
+/**
+ * A computer's own dialog, and the confirmation that takes its place while
+ * it is up, over whatever opened it: Settings › Compute, or a task's Activity,
+ * where the computer the agent runs on is listed.
+ */
+export function AppComputeMachineDialogs(props: {
+    readonly snapshot: HappyAgentComputeSnapshot;
+    readonly store: HappyAgentComputeStore;
+    /** The server's policies, for the ones covering the computer. */
+    readonly policies: HappyAgentPoliciesSnapshot;
+}) {
+    const { snapshot, store } = props;
+    const detail = snapshot.machineDetail;
+    const deletion = snapshot.machineDeletion;
+    const opened = detail
+        ? snapshot.machines.find((machine) => machine.id === detail.machineId)
+        : undefined;
+    return deletion ? (
+        <HappyAgentComputeMachineDeleteDialog
+            {...(deletion.step === "failed" ? { error: deletion.error.message } : {})}
+            deleting={deletion.step === "deleting"}
+            name={deletion.name}
+            onClose={() => store.machineDeleteClose()}
+            onDelete={() => store.machineDelete(deletion.machineId)}
+        />
+    ) : detail && opened ? (
+        <HappyAgentComputeMachineDialog
+            {...(detail.step === "failed" ? { error: detail.error.message } : {})}
+            {...(snapshot.actionError ? { actionError: snapshot.actionError.message } : {})}
+            agents={opened.agents.map((agent) => ({
+                id: agent.agentId,
+                title: agent.title ?? "An agent you can't open",
+                removing: snapshot.agentRemovals.has(`${opened.id}/${agent.agentId}`),
+            }))}
+            draft={detail.draft}
+            machine={machineRow(opened, props.policies)}
+            maxConcurrency={opened.maxConcurrency}
+            onAgentRemove={(agentId) => store.machineAgentRemove(opened.id, agentId)}
+            onClose={() => store.machineDetailClose()}
+            onDelete={() => store.machineDeleteOpen(opened.id)}
+            onConcurrencyChange={(value) => store.machineConcurrencyUpdate(value)}
+            onDescriptionChange={(value) => store.machineDescriptionUpdate(value)}
+            onLimitedChange={(limited) => store.machineLimitedUpdate(limited)}
+            onNameChange={(value) => store.machineNameUpdate(value)}
+            onSave={() => store.machineSave()}
+            saving={detail.step === "saving"}
+        />
+    ) : null;
 }
 
 function addStage(add: HappyAgentComputeMachineAdd): HappyAgentComputeMachineAddStage {
