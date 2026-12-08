@@ -258,7 +258,7 @@ export {
 } from "./keyboardShortcut";
 export { WindowShortcuts, type WindowShortcutAction } from "./WindowShortcuts";
 export { PeekSheet } from "./PeekSheet";
-export { PeekLinksContext, type PeekLink, type PeekLinks } from "./peekLinks";
+export { PEEK_ENABLED, PeekLinksContext, type PeekLink, type PeekLinks } from "./peekLinks";
 export type { HtmlPreviewFailure, HtmlPreviewProps, HtmlPreviewRenderer } from "./htmlPreview";
 export {
     INLINE_PAGE_CONTENT_GAP,

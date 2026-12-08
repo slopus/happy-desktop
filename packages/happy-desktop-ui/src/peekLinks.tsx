@@ -46,6 +46,14 @@ export interface PeekLinks {
 
 export const PeekLinksContext = createContext<PeekLinks | undefined>(undefined);
 
+/**
+ * The peek is switched off for now (Kirill, 2026-12-07): a plain click opens
+ * the thing for real, and the menu does not offer a peek. Hosts read this too
+ * and answer a "peek" with a real open. Everything a peek is made of stays,
+ * unreachable, until this is true again.
+ */
+export const PEEK_ENABLED: boolean = false;
+
 const PEEK_MENU_PEEK = "peek";
 const PEEK_MENU_SPLIT = "split";
 const PEEK_MENU_MAIN = "main";
@@ -58,10 +66,23 @@ function peekLinkHref(link: PeekLink): string {
     return link.path;
 }
 
-/** The right-click menu's rows: Peek, Open in split, Open as main. */
+/**
+ * The right-click menu's rows: Peek, Open in split, Open as main. With the
+ * peek off there is no Peek row, and the row a plain click stands for says so.
+ */
 function peekMenuItems(split: boolean): MenuItem[] {
     return [
-        { kind: "item", id: PEEK_MENU_PEEK, label: "Peek", icon: "eye", detail: "Click" },
+        ...(PEEK_ENABLED
+            ? [
+                  {
+                      kind: "item",
+                      id: PEEK_MENU_PEEK,
+                      label: "Peek",
+                      icon: "eye",
+                      detail: "Click",
+                  } as const,
+              ]
+            : []),
         ...(split
             ? [
                   {
@@ -69,7 +90,7 @@ function peekMenuItems(split: boolean): MenuItem[] {
                       id: PEEK_MENU_SPLIT,
                       label: "Open in split",
                       icon: "panel-expand",
-                      detail: COMMAND_CLICK,
+                      detail: PEEK_ENABLED ? COMMAND_CLICK : "Click",
                   } as const,
               ]
             : []),
@@ -79,6 +100,7 @@ function peekMenuItems(split: boolean): MenuItem[] {
             label: "Open as main",
             icon: "full-screen",
             // No key: Cmd+O acts on an open peek, not on the link the menu is for.
+            ...(PEEK_ENABLED || split ? {} : { detail: "Click" }),
         },
     ];
 }

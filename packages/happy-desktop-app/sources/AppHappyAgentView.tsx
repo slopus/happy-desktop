@@ -460,6 +460,7 @@ import {
     type WorkFloatyRow,
     Tooltip,
     type WorkspaceLifecyclePhase,
+    PEEK_ENABLED,
     PeekLinksContext,
     PeekSheet,
     type PeekLink,
@@ -10831,7 +10832,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 peekTabShows(taskSideFront, target)
             )
                 placeStore.focusUpdate("side");
-            else placeStore.peekOpen(target);
+            // With the peek off, a plain click opens the thing for real: in the
+            // side pane where it can go there, as main otherwise.
+            else if (!PEEK_ENABLED) {
+                if (peekSplitOffered(target)) peekSplit(target);
+                else peekMain(target);
+            } else placeStore.peekOpen(target);
         },
     };
     // A peek names what it shows in one row, as a pane with one tab does; it
