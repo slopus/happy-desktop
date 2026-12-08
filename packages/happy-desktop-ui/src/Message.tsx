@@ -254,6 +254,12 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     };
     /** Attachment cards (runs, approvals, events) rendered below the body. */
     children?: ReactNode;
+    /**
+     * A `LinkPreviewCard` for the link the body carries, closing the bubble
+     * under its words, and how much it adds to the bubble
+     * (`linkPreviewBlockHeight`): the bubble's time stays after the last word.
+     */
+    linkPreview?: { readonly card: ReactNode; readonly height: number };
     /** Follow-up message: no avatar/author row, time sits in the gutter. */
     compact?: boolean;
     /** Delivery styling that never inserts or removes layout. */
@@ -459,6 +465,7 @@ export function Message(props: MessageProps) {
         "bodyFold",
         "children",
         "className",
+        "linkPreview",
         "compact",
         "contextNote",
         "deliveryState",
@@ -676,14 +683,22 @@ export function Message(props: MessageProps) {
                           ? "open"
                           : undefined
                 }
+                data-link-preview={local.linkPreview ? "" : undefined}
                 style={
                     local.bodyFold?.expanded === false
                         ? ({
                               "--message-preview-height": `${local.bodyFold.previewHeight}px`,
                           } as CSSProperties)
-                        : peerMode && local.peer?.bodyWidth !== undefined
-                          ? { width: `${String(local.peer.bodyWidth)}px` }
-                          : undefined
+                        : {
+                              ...(peerMode && local.peer?.bodyWidth !== undefined
+                                  ? { width: `${String(local.peer.bodyWidth)}px` }
+                                  : {}),
+                              ...(local.linkPreview
+                                  ? ({
+                                        "--happy-message-link-preview-block": `${String(local.linkPreview.height)}px`,
+                                    } as CSSProperties)
+                                  : {}),
+                          }
                 }
                 data-happy-desktop-ui="message-body"
                 ref={body}
@@ -765,6 +780,7 @@ export function Message(props: MessageProps) {
                         role="img"
                     />
                 ) : null}
+                {local.linkPreview?.card}
                 {peerTime}
             </div>
         ) : (

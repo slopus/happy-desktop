@@ -303,6 +303,7 @@ export * from "./pipelines/pipelineStore.js";
 export * from "./pipelines/pipelineRunStore.js";
 export * from "./pipelines/pipelineNodeLogStore.js";
 export * from "./happyAgent/happyAgentPreviewsStore.js";
+export * from "./linkPreviews/linkPreviewsStore.js";
 export * from "./happyAgent/happyAgentDailyUsageStore.js";
 export * from "./happyAgent/happyAgentMembersStore.js";
 export * from "./messaging/messagingTypes.js";

@@ -2,6 +2,7 @@ import { useContext, useState, type CSSProperties, type ReactNode } from "react"
 import { MarkdownLayoutCacheContext } from "./MessageMarkdown";
 import {
     conversationMessageCompactLayout,
+    conversationMessageLinkPreviewLayout,
     conversationMessagePeerBarWidth,
     conversationMessagePeerBodyWidth,
     conversationMessageRecordingOnly,
@@ -20,8 +21,12 @@ import type {
     ConversationMessageAction,
     ConversationErrorAssistance,
     ConversationToolCall,
+    LinkPreview,
+    LinkPreviewImageDigest,
     UserError,
 } from "happy-desktop-state";
+import { LinkPreviewCard } from "./LinkPreviewCard";
+import { linkPreviewBlockHeight } from "./linkPreviewLayout";
 import { messageBodyFormat } from "./messagePlainText";
 import {
     AgentActivityRow,
@@ -156,6 +161,12 @@ export type ConversationEntryViewProps = {
     attachmentUrl?: (fileId: string) => string;
     /** Opens an attached image full size. */
     onImageOpen?: (messageId: string, attachmentId: string) => void;
+    /** The preview of the link this person's message carries, once there is one to draw. */
+    linkPreview?: LinkPreview;
+    /** Where a link preview's picture is fetched from, by its digest. */
+    linkPreviewImageSource?: (digest: LinkPreviewImageDigest) => string | undefined;
+    /** Opens a picture link's preview full size; absent, its card opens the link. */
+    onLinkPreviewImageOpen?: (preview: LinkPreview) => void;
     /** Opens or downloads one linked attachment through the owning product surface. */
     onAttachmentOpen?: (attachment: ConversationLinkedAttachment) => void;
     onMessageAction?: (id: string, action: ConversationMessageAction) => void;
@@ -719,6 +730,25 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                   textCache,
                   props.people,
               );
+    const linkPreview = props.linkPreview;
+    const card =
+        linkPreview === undefined || rowWidth === undefined
+            ? undefined
+            : conversationMessageLinkPreviewLayout(
+                  entry,
+                  props.grouped === true,
+                  {
+                      width: rowWidth,
+                      surface: "conversation",
+                      viewerId: props.viewerId,
+                      references: props.references,
+                      messageExpanded: props.messageExpanded,
+                      linkPreview,
+                  },
+                  textCache,
+                  props.people,
+                  props.textLayoutGeneration,
+              );
     const people = author?.kind === "human" ? props.people : undefined;
     const barWidth =
         people === undefined || rowWidth === undefined
@@ -735,6 +765,8 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                       surface: "conversation",
                       viewerId: props.viewerId,
                       references: props.references,
+                      messageExpanded: props.messageExpanded,
+                      ...(linkPreview ? { linkPreview } : {}),
                   },
                   textCache,
                   people,
@@ -806,6 +838,36 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 initials={initialsOf(author?.displayName)}
                 metaAccessory={traceRow}
                 images={images.length > 0 ? [...images] : undefined}
+                {...(linkPreview && card
+                    ? {
+                          linkPreview: {
+                              card: (
+                                  <LinkPreviewCard
+                                      layout={card}
+                                      linkOpenDefault={props.linkOpenDefault}
+                                      onImageOpen={
+                                          props.onLinkPreviewImageOpen
+                                              ? () => props.onLinkPreviewImageOpen?.(linkPreview)
+                                              : undefined
+                                      }
+                                      onLinkOpen={props.onLinkOpen}
+                                      preview={{
+                                          ...linkPreview,
+                                          image: linkPreview.image && {
+                                              width: linkPreview.image.width,
+                                              height: linkPreview.image.height,
+                                              thumbhash: linkPreview.image.thumbhash,
+                                              url: props.linkPreviewImageSource?.(
+                                                  linkPreview.image.digest,
+                                              ),
+                                          },
+                                      }}
+                                  />
+                              ),
+                              height: linkPreviewBlockHeight(card, people !== undefined),
+                          },
+                      }
+                    : {})}
                 onImageOpen={
                     props.onImageOpen
                         ? (imageId: string) => props.onImageOpen?.(message.id, imageId)

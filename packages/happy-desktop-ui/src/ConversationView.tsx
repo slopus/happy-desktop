@@ -27,7 +27,12 @@ import {
     type ConversationRetrying,
     type ConversationToolCall,
     type HappyAgentTraceViewer,
+    type LinkPreview,
+    type LinkPreviewImageDigest,
+    type LinkPreviewsSnapshot,
 } from "happy-desktop-state";
+import { messageLinkPreviewUrl } from "./messageLinkPreviewUrl";
+import { linkPreviewSignature } from "./linkPreviewLayout";
 import { type ActivityMotion, type ActivityTreatment } from "./AgentActivityRow";
 import { ToolCallsGroupedContext } from "./AgentToolSection";
 import {
@@ -309,6 +314,21 @@ export type ConversationViewProps = {
     onEntriesSeen?: (viewer: HappyAgentTraceViewer, entryIds: ReadonlySet<string>) => void;
     /** Opens one transcript image full size; the owner hosts the viewer in `overlay`. */
     onImageOpen?: (messageId: string, attachmentId: string) => void;
+    /**
+     * What is known of the links in people's messages, by link, from the
+     * owner's one subscription to its link previews. A person's message whose
+     * first link has a preview here closes its bubble with that card.
+     */
+    linkPreviews?: LinkPreviewsSnapshot;
+    /** Where a link preview's picture is fetched from, by its digest. */
+    linkPreviewImageSource?: (digest: LinkPreviewImageDigest) => string | undefined;
+    /**
+     * Told the first link of each person's message on screen, so the owner
+     * can ask for its preview; asking again for one it knows is harmless.
+     */
+    onLinkPreviewRequest?: (url: string) => void;
+    /** Opens a picture link's preview full size; the owner hosts the viewer in `overlay`. */
+    onLinkPreviewImageOpen?: (preview: LinkPreview) => void;
     /** Opens or downloads one linked transcript attachment. */
     onAttachmentOpen?: ConversationEntryViewProps["onAttachmentOpen"];
     onMessageAction?: ConversationEntryViewProps["onMessageAction"];
@@ -369,6 +389,9 @@ export type ConversationViewProps = {
     "data-testid"?: string;
     style?: CSSProperties;
 };
+
+/** Rows either side of the screen whose links are asked about ahead of being seen. */
+const LINK_PREVIEW_READ_AHEAD = 20;
 
 /** How many recently opened conversations keep their prepared row layout. */
 const ROW_HEIGHT_CACHE_LIMIT = 4;
@@ -778,6 +801,19 @@ export function ConversationView(props: ConversationViewProps) {
         const placed = inlineLayouts.hidden.get(entryKey(entry));
         return placed ? { mediaPlaced: placed } : {};
     };
+    /* The link a person's message previews: its first web link. Only what
+       people write gets a card; an agent's links stay links. */
+    const linkPreviewUrlOf = (entry: ConversationEntry | undefined) =>
+        entry?.kind === "message" &&
+        entry.message.sender?.kind === "human" &&
+        entry.message.deleted !== true
+            ? messageLinkPreviewUrl(entry.message.text)
+            : undefined;
+    const linkPreviewOf = (entry: ConversationEntry | undefined) => {
+        const url = props.linkPreviews === undefined ? undefined : linkPreviewUrlOf(entry);
+        const state = url === undefined ? undefined : props.linkPreviews?.get(url);
+        return state?.status === "ready" ? state.preview : undefined;
+    };
     const inlinePages = props.inlinePages;
     const inlineLeads = inlinePages
         ? conversationInlineArtifactLeads(steering.transcript)
@@ -1052,6 +1088,7 @@ export function ConversationView(props: ConversationViewProps) {
                 entry === undefined ? undefined : mediaRuns.get(entryKey(entry)),
             ),
             ...placedOf(entry),
+            ...((preview) => (preview ? { linkPreview: preview } : {}))(linkPreviewOf(entry)),
             ...(entry !== undefined && toolSections.sections.has(entryKey(entry))
                 ? { toolSection: true }
                 : {}),
@@ -1202,8 +1239,10 @@ export function ConversationView(props: ConversationViewProps) {
                                             ? "message-open"
                                             : "message-closed"
                                         : "";
+                                const card = linkPreviewSignature(linkPreviewOf(entry));
                                 const layouts = inlineLayouts.messages.get(entry.message.id);
-                                if (layouts === undefined) return fold;
+                                if (layouts === undefined)
+                                    return card === "" ? fold : `${fold}|${card}`;
                                 let frames = "";
                                 for (const layout of layouts.layouts.values())
                                     frames += mediaVideoFramesSignature(
@@ -1264,7 +1303,8 @@ export function ConversationView(props: ConversationViewProps) {
                         onStartReached={props.onStartReached}
                         {...(props.onTracesSeen ||
                         props.onEntriesSeen ||
-                        props.onBottomVisibleChange
+                        props.onBottomVisibleChange ||
+                        props.onLinkPreviewRequest
                             ? {
                                   onVisibleRowsChange: (
                                       first: number,
@@ -1273,6 +1313,17 @@ export function ConversationView(props: ConversationViewProps) {
                                   ) => {
                                       traceList.current = element;
                                       props.onBottomVisibleChange?.(last >= listEntries.length - 1);
+                                      const linkPreviewRequest = props.onLinkPreviewRequest;
+                                      /* A screen's worth either side as well, so a card
+                                         is usually there before its row scrolls in. */
+                                      if (linkPreviewRequest)
+                                          for (const entry of listEntries.slice(
+                                              Math.max(0, first - LINK_PREVIEW_READ_AHEAD),
+                                              last + 1 + LINK_PREVIEW_READ_AHEAD,
+                                          )) {
+                                              const url = linkPreviewUrlOf(entry);
+                                              if (url !== undefined) linkPreviewRequest(url);
+                                          }
                                       props.onTracesSeen?.(
                                           traceViewer,
                                           conversationTracesOnScreen(traceSpans, first, last),
@@ -1391,6 +1442,16 @@ export function ConversationView(props: ConversationViewProps) {
                                         ),
                                     )}
                                     onImageOpen={props.onImageOpen}
+                                    {...((preview) =>
+                                        preview
+                                            ? {
+                                                  linkPreview: preview,
+                                                  linkPreviewImageSource:
+                                                      props.linkPreviewImageSource,
+                                                  onLinkPreviewImageOpen:
+                                                      props.onLinkPreviewImageOpen,
+                                              }
+                                            : {})(linkPreviewOf(entry))}
                                     onAttachmentOpen={props.onAttachmentOpen}
                                     onMessageAction={props.onMessageAction}
                                     onRequestAnswer={props.onRequestAnswer}

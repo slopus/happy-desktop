@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { imageCopy } from "../imageCopy";
+import { useLinkPreviews } from "../linkPreviews";
 import {
     happyMessagingChannelTitle,
     happyMessagingUnread,
@@ -291,11 +292,13 @@ export function HappyMessagingView(props: {
 }) {
     const { store } = props;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const linkPreviews = useLinkPreviews();
     const { settings, channel } = snapshot;
     const scrollPosition = store.scrollPosition();
     return (
         <>
             <HappyMessagingChannelPage
+                {...linkPreviews}
                 channel={snapshot}
                 focusOnType={!settings}
                 {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
