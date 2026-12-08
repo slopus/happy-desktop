@@ -34,6 +34,11 @@
     padding: 0;
 }
 
+/* Its marks start on the column the listing's headings stand on, 8px in. */
+.happy-work-floaty[data-placement="panel"] .happy-work-floaty__row {
+    padding-left: calc(var(--happy-panel-row-padding) + 8px);
+}
+
 /* The scrollport takes the card's whole width, however short its rows are. */
 .happy-work-floaty > * {
     flex: 1 1 auto;

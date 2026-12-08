@@ -89,6 +89,8 @@ export function DelegatedAgentActivity(props: DelegatedAgentActivityProps) {
         ...(child.totalTokens === undefined ? [] : [`${TOKENS.format(child.totalTokens)} tokens`]),
     ];
     const accessibleLabel = `${props.onSelect ? "Open delegated task" : "Delegated task"} ${label}, ${accessibleFacts.join(", ")}`;
+    // In a panel listing the glyph is drawn at the size of its neighbours' marks.
+    const glyphSize = props.placement === "panel" ? 16 : 12;
     const rowContent = (
         <>
             <span
@@ -100,12 +102,12 @@ export function DelegatedAgentActivity(props: DelegatedAgentActivityProps) {
                     <Spinner
                         frame={props.spinnerFrame}
                         label={`Preparing ${label}`}
-                        size={12}
+                        size={glyphSize}
                         tone="muted"
                         variant="circle"
                     />
                 ) : (
-                    <Icon name="agents" size={12} />
+                    <Icon name="agents" size={glyphSize} />
                 )}
             </span>
             <span className="happy-delegated-agent__content">

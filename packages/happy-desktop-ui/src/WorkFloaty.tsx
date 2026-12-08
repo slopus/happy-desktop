@@ -163,20 +163,28 @@ export function WorkFloaty(props: WorkFloatyProps) {
                                     {props.changes.map((item) => row(item, false))}
                                 </div>
                             ) : null}
-                            {props.artifacts.length > 0 ? (
+                            {/* The older ones stay under the same heading, quieter. */}
+                            {props.artifacts.length + props.history.length > 0 ? (
                                 <div className="happy-work-floaty__group">
                                     <div className="happy-work-floaty__heading">
                                         {props.artifactsHeading}
                                     </div>
                                     {props.artifacts.map((item) => row(item, false))}
+                                    {props.history.map((item) => row(item, true))}
                                 </div>
                             ) : null}
                         </>
                     )}
-                    {working ? (
+                    {props.artifactsHeading === undefined ? (
+                        working ? (
+                            <div className="happy-work-floaty__group">
+                                {props.agents.map((item) => row(item, false))}
+                                {props.history.map((item) => row(item, true))}
+                            </div>
+                        ) : null
+                    ) : props.agents.length > 0 ? (
                         <div className="happy-work-floaty__group">
                             {props.agents.map((item) => row(item, false))}
-                            {props.history.map((item) => row(item, true))}
                         </div>
                     ) : null}
                 </div>,
