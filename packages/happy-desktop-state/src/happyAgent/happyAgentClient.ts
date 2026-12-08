@@ -1372,6 +1372,9 @@ export function happyAgentWorkspaceClientCreate(
                     output: deps.sessionListOutput,
                     surfaceChatGroups: surfaceChatGroups.groups,
                     agentsRead: () => agentTitles?.get(),
+                    // A Happy Cloud task's and subtask's window each keep the
+                    // reader's own layout, on this machine alone.
+                    ...(deps.connection.happyCloud ? { taskLayouts: memory } : {}),
                 });
             }
             return sessionListStore;

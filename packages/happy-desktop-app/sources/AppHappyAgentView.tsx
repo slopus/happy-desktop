@@ -8563,8 +8563,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         openGroup === undefined && props.groupId !== undefined
             ? workspace.list.worktreeCreateFailures.get(props.groupId as HappyAgentWorktreeId)
             : undefined;
-    // A cloud task keeps one layout for everyone on it: shared tabs in a main
-    // pane and an optional side pane, and each of its subtasks keeps its own.
+    // A cloud task's window keeps the reader's own layout, on this machine:
+    // tabs in a main pane and an optional side pane, and each subtask's window
+    // keeps its own.
     // The workspace says whose is drawn: the task's while its own chat is the
     // one open, a subtask's while that subtask's chat is opened on its own. A
     // bot and every local project keep the strip and the panel as they were.
@@ -8717,8 +8718,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             ? taskPanesOf(layoutTask.layout ?? null, taskOwnAgentId)
             : undefined;
     /**
-     * Makes one change to the task's layout, for everyone: drawn here at once
-     * and written shortly after, with quick changes gathered into one write.
+     * Makes one change to the reader's layout of the task's window, drawn
+     * here at once and kept on this machine.
      * The layout is read at the moment of the gesture rather than from this
      * render, so two quick changes build on each other.
      */
@@ -8736,10 +8737,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (owner.kind === "task") props.workspace.taskLayoutUpdate(owner.task.id, next);
         else props.workspace.subtaskLayoutUpdate(taskOwnAgentId, next);
     };
-    // Which tab the side pane shows. The layout's `active` is everyone's; the
-    // panel being open over a shared side pane stands in front of it for this
-    // viewer alone until they choose a shared tab again. Main is the task's
-    // own chat.
+    // Which tab the side pane shows. A view of this window's own, which the
+    // layout does not hold, stands in front of the layout's `active` until a
+    // layout tab is chosen again. Main is the task's own chat.
     const taskSide = panel.taskSide?.owner === taskOwnAgentId ? panel.taskSide : undefined;
     const taskSideLocal =
         taskSide?.front === "local" &&
@@ -8775,7 +8775,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     /** Whether a tab is one of the side pane's shared tabs. */
     const taskSideHas = (tabId: HappyAgentTaskLayoutTabId): boolean =>
         taskPanes?.side?.tabs.some((tab) => tab.id === tabId) === true;
-    /** Brings a side tab to the front, for everyone, and over this viewer's own views. */
+    /** Brings a side tab to the front, over this window's own views. */
     const taskTabSelect = (tabId: HappyAgentTaskLayoutTabId) => {
         if (!taskSideHas(tabId)) return;
         taskLayoutChange((stored, own) =>
@@ -8967,8 +8967,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             : (artifactId: HappyAgentArtifactId, version?: number) =>
                   taskTabOpen({ kind: "artifact", artifactId, version: version ?? null });
     /**
-     * Shows a file of the task's tree as a shared tab in the side pane, for
-     * everyone: the one way a cloud task shows a file. False where this is not
+     * Shows a file of the task's tree as a layout tab in the side pane: the
+     * one way a cloud task shows a file. False where this is not
      * a cloud task, or the file is not one of its tree a tab can name.
      */
     const taskFileShow = (
@@ -9032,9 +9032,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (!taskFileLinkOpen(link)) props.workspace.fileLinkOpen(link, fileTabKind(link.path));
     };
     /**
-     * Folds the side pane away or shows it. Folding closes this viewer's local
-     * views and folds a shared side pane for everyone; showing unfolds the
-     * shared one, or, where the layout has none, opens the task's Files in a
+     * Folds the side pane away or shows it. Folding closes this window's own
+     * views and folds the layout's side pane; showing unfolds the layout's, or, where the layout has none, opens the task's Files in a
      * new side pane.
      */
     const taskSideToggle = (collapsed: boolean) => {
@@ -9384,7 +9383,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     };
     const activeTabCloseRun = () => {
         // In a task's side pane, Cmd-W closes what is in front there: the
-        // shared tab, for everyone, though never the task's own chat; or the
+        // layout's tab, though never the task's own chat; or the
         // view of this viewer's own that is drawn, never one hidden behind it.
         const focused = placeStore.get().focus;
         // With the peek in front, what is in front is the peek: Cmd-W closes
@@ -9411,7 +9410,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             panelViewClose(now.activeViewId);
             return;
         }
-        // A task's shared tab in front of the side pane closes for everyone.
+        // A task's layout tab in front of the side pane closes from the layout.
         // Its own chat in main is the task, and goes the way it always has.
         const sharedFront = focused === "side" && taskSideShown ? taskSideFront : undefined;
         if (
@@ -10814,7 +10813,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                           },
                           sideToggleShortcut: APP_SHORTCUTS.panelToggle,
                       })}
-                // A task's shared side pane is sized for everyone. Otherwise
+                // A task's side pane is sized by the reader's layout. Otherwise
                 // the size this checkout was last left at, or a third where
                 // nobody has sized it; opening a file beside the chat stores
                 // half the room, so it never shrinks back when another tab
@@ -10829,7 +10828,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 }
                 onSizeChange={(size) => {
                     // A snap is a ratio, anywhere else the side's held width,
-                    // which the layout keeps within the server's bounds.
+                    // which the layout keeps within its bounds.
                     if (taskPanes?.size !== undefined)
                         taskLayoutChange((stored, own) =>
                             happyAgentTaskLayoutSizeSet(stored, own, size),

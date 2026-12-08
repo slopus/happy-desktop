@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
-import { taskLayoutRead } from "../happyAgentConnection/taskLayout.js";
 import {
-    happyAgentTaskLayoutProject,
+    happyAgentTaskLayoutParse,
     happyAgentTaskLayoutTabClose,
     happyAgentTaskLayoutTabMove,
     happyAgentTaskLayoutTabOpen,
@@ -12,7 +11,6 @@ import {
 import type { HappyAgentSessionId } from "./happyAgentTypes.js";
 
 const own = "agent-own" as HappyAgentSessionId;
-const subtask = "agent-sub" as HappyAgentSessionId;
 const id = (value: string) => value as HappyAgentTaskLayoutTabId;
 
 /** The task's own chat in main, a document beside it. */
@@ -87,48 +85,11 @@ it("moves a side tab to a slot among the side's tabs", () => {
     });
 });
 
-it("reads a stored overlay as a split, its floated chat a tab of the side pane", () => {
-    const overlay = { kind: "overlay", main: split.side, agentId: subtask };
-    const read = happyAgentTaskLayoutProject(taskLayoutRead(overlay), own);
-    expect(read).toEqual({
-        kind: "split",
-        main: split.main,
-        side: {
-            tabs: [...split.side.tabs, { id: "dockedchat", kind: "chat", agentId: subtask }],
-            active: "doc",
-        },
-        size: null,
-        sideCollapsed: false,
-    });
-    // The same stored layout always reads as the same split.
-    expect(happyAgentTaskLayoutProject(taskLayoutRead(overlay), own)).toEqual(read);
-});
-
-it("reads a main holding more than the own chat as the chat, the rest beside it", () => {
-    const tabs = {
-        kind: "split",
-        main: { tabs: [...split.side.tabs, ...split.main.tabs], active: "doc" },
-        side: { tabs: [{ id: "files", kind: "files", agentId: own }], active: "files" },
-        size: { kind: "ratio", main: 3, side: 1 },
-        sideCollapsed: true,
-    };
-    expect(happyAgentTaskLayoutProject(taskLayoutRead(tabs), own)).toEqual({
-        ...split,
-        side: { tabs: [...split.side.tabs, tabs.side.tabs[0]], active: "doc" },
-        size: tabs.size,
-    });
-    // A main without the own chat gains it, and the plain chat stays the plain chat.
-    expect(
-        happyAgentTaskLayoutProject(taskLayoutRead({ kind: "single", main: split.side }), own),
-    ).toEqual(split);
-    expect(happyAgentTaskLayoutProject(null, own)).toBeNull();
-});
-
 it("refuses a 65th tab rather than dropping anybody's", () => {
     const full: HappyAgentTaskLayout = {
         ...split,
         side: {
-            // With the own chat in main, the server's 64.
+            // With the own chat in main, the 64 a layout keeps.
             tabs: Array.from({ length: 63 }, (_, index) => ({
                 id: id(`f${String(index)}`),
                 kind: "file" as const,
@@ -147,21 +108,23 @@ it("refuses a 65th tab rather than dropping anybody's", () => {
     );
 });
 
-it("reads the server's layout, and refuses a malformed one without throwing", () => {
-    const wire = JSON.parse(JSON.stringify(split)) as unknown;
-    expect(happyAgentTaskLayoutProject(taskLayoutRead(wire), own)).toEqual(split);
-    expect(taskLayoutRead(null)).toBeNull();
+it("reads a kept layout back, and forgets a malformed one without throwing", () => {
+    const stored = JSON.parse(JSON.stringify(split)) as unknown;
+    expect(happyAgentTaskLayoutParse(stored, own)).toEqual(split);
     for (const malformed of [
+        null,
         undefined,
         "split",
         [],
         { kind: "split", main: split.main },
-        { kind: "single", main: { tabs: [], active: "x" } },
-        { kind: "single", main: { tabs: [{ id: "a", kind: "chat" }], active: "a" } },
-        { kind: "single", main: { tabs: [{ id: "a", kind: "files", agentId: own }], active: "b" } },
+        { kind: "single", main: split.main },
+        { ...split, main: split.side },
+        { ...split, side: { tabs: [], active: "x" } },
+        { ...split, side: { tabs: [{ id: "a", kind: "chat" }], active: "a" } },
+        { ...split, side: { tabs: [{ id: "a", kind: "files", agentId: own }], active: "b" } },
         { ...split, size: { kind: "ratio", main: 0, side: 1 } },
         { ...split, sideCollapsed: "no" },
         { kind: "grid", main: split.main },
     ])
-        expect(taskLayoutRead(malformed)).toBeUndefined();
+        expect(happyAgentTaskLayoutParse(malformed, own)).toBeUndefined();
 });

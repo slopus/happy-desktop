@@ -6,6 +6,7 @@ import type {
     HappyAgentSessionId,
 } from "./happyAgentTypes.js";
 import type { HappyAgentBrowserRecent, HappyAgentViewPlacement } from "./happyAgentPanelStore.js";
+import { happyAgentTaskLayoutParse, type HappyAgentTaskLayout } from "./happyAgentTaskLayout.js";
 
 /** One file tab remembered for a group, enough to reopen it as it was left. */
 export interface HappyAgentFileTabMemory {
@@ -132,6 +133,12 @@ export interface HappyAgentGroupTabMemory {
  */
 export const HAPPY_AGENT_GROUP_DRAFT_MAX_LENGTH = 100_000;
 
+/** The reader's layout of one Cloud task's or subtask's window, by its own agent. */
+export interface HappyAgentTaskLayoutMemory {
+    readonly agentId: string;
+    readonly layout: HappyAgentTaskLayout;
+}
+
 /**
  * Everything one Happy Agent's window remembers between runs about where the reader
  * was: each group's open and recently read tabs. Chat read state is durable Happy Agent
@@ -145,6 +152,12 @@ export interface HappyAgentWorkspaceMemoryDocument {
     readonly surfaceChatsShown?: readonly string[];
     /** The Surfaces the reader widened to the whole pane, oldest first. */
     readonly surfacesExpanded?: readonly string[];
+    /**
+     * How the reader left each Cloud task and subtask window that shows more
+     * than its plain chat, least recently changed first. A layout is the
+     * reader's on this machine alone; nothing of it reaches the server.
+     */
+    readonly taskLayouts?: readonly HappyAgentTaskLayoutMemory[];
 }
 
 /**
@@ -201,6 +214,10 @@ export interface HappyAgentWorkspaceMemoryStore {
     /** The Surfaces the reader widened to the whole pane. */
     surfacesExpandedRead(): readonly string[];
     surfacesExpandedWrite(surfaceIds: readonly string[]): void;
+    /** The reader's layout of the window whose own agent is `agentId`; absent is its plain chat. */
+    taskLayoutRead(agentId: HappyAgentSessionId): HappyAgentTaskLayout | undefined;
+    /** Records a window's layout; `null`, the plain chat, forgets it. */
+    taskLayoutWrite(agentId: HappyAgentSessionId, layout: HappyAgentTaskLayout | null): void;
 }
 
 const FILE_KINDS: readonly HappyAgentFileTabKind[] = ["file", "diff", "document", "media"];
@@ -210,6 +227,8 @@ const RECENT_FILE_LIMIT_PER_GROUP = 80;
 /** Surfaces remembered with their chat open, or widened; the oldest is forgotten first. */
 const SURFACE_CHATS_SHOWN_LIMIT = 500;
 const SURFACES_EXPANDED_LIMIT = 500;
+/** Windows whose layout is remembered; the one left longest ago is forgotten first. */
+const TASK_LAYOUTS_LIMIT = 500;
 
 /** The distinct non-empty strings of a stored list, newest `limit` kept. */
 function storedKeysParse(value: unknown, limit: number): readonly string[] {
@@ -461,6 +480,8 @@ export function happyAgentWorkspaceMemoryStoreCreate(
     let recentTabs: readonly HappyAgentRecentTabMemory[] = [];
     let surfaceChatsShown: readonly string[] = [];
     let surfacesExpanded: readonly string[] = [];
+    /** By window, least recently changed first, as `taskLayouts` is kept. */
+    const taskLayouts = new Map<string, HappyAgentTaskLayout>();
     const stored = (() => {
         try {
             return persistence?.read();
@@ -491,6 +512,18 @@ export function happyAgentWorkspaceMemoryStoreCreate(
         }
         surfaceChatsShown = storedKeysParse(document.surfaceChatsShown, SURFACE_CHATS_SHOWN_LIMIT);
         surfacesExpanded = storedKeysParse(document.surfacesExpanded, SURFACES_EXPANDED_LIMIT);
+        for (const entry of Array.isArray(document.taskLayouts)
+            ? document.taskLayouts.slice(-TASK_LAYOUTS_LIMIT)
+            : []) {
+            const agentId = (entry as Partial<HappyAgentTaskLayoutMemory> | null)?.agentId;
+            if (typeof agentId !== "string" || agentId.length === 0) continue;
+            const layout = happyAgentTaskLayoutParse(
+                (entry as { readonly layout?: unknown }).layout,
+                agentId as HappyAgentSessionId,
+            );
+            taskLayouts.delete(agentId);
+            if (layout !== undefined) taskLayouts.set(agentId, layout);
+        }
     }
 
     const flush = (): void => {
@@ -501,6 +534,14 @@ export function happyAgentWorkspaceMemoryStoreCreate(
                 recentTabs,
                 ...(surfaceChatsShown.length === 0 ? {} : { surfaceChatsShown }),
                 ...(surfacesExpanded.length === 0 ? {} : { surfacesExpanded }),
+                ...(taskLayouts.size === 0
+                    ? {}
+                    : {
+                          taskLayouts: [...taskLayouts].map(([agentId, layout]) => ({
+                              agentId,
+                              layout,
+                          })),
+                      }),
             });
         } catch {
             // Storage the host refused still keeps this client's memory alive.
@@ -586,6 +627,19 @@ export function happyAgentWorkspaceMemoryStoreCreate(
         surfacesExpandedRead: () => surfacesExpanded,
         surfacesExpandedWrite(surfaceIds) {
             surfacesExpanded = [...new Set(surfaceIds)].slice(-SURFACES_EXPANDED_LIMIT);
+            flush();
+        },
+        taskLayoutRead: (agentId) => taskLayouts.get(agentId),
+        taskLayoutWrite(agentId, layout) {
+            if (
+                layout === taskLayouts.get(agentId) ||
+                (layout === null && !taskLayouts.has(agentId))
+            )
+                return;
+            taskLayouts.delete(agentId);
+            if (layout !== null) taskLayouts.set(agentId, layout);
+            for (const forgotten of [...taskLayouts.keys()].slice(0, -TASK_LAYOUTS_LIMIT))
+                taskLayouts.delete(forgotten);
             flush();
         },
     };

@@ -1,5 +1,4 @@
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
-import type { TaskLayout } from "../happyAgentConnection/taskLayout.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import type {
     HappyAgentBotSubtask,
@@ -10,12 +9,7 @@ import type {
 
 declare const happyAgentTaskLayoutTabIdBrand: unique symbol;
 
-/**
- * Branded identifier of one tab in a task's layout. The client names a new
- * tab itself (2-96 lowercase letters and digits, starting with a letter,
- * inside the server's 1-64 of `[A-Za-z0-9_-]`), so a retried write carries
- * the same tabs its first attempt did.
- */
+/** Branded identifier of one tab in a task's layout, named when the tab opens. */
 export type HappyAgentTaskLayoutTabId = string & {
     readonly [happyAgentTaskLayoutTabIdBrand]: true;
 };
@@ -76,8 +70,8 @@ export type HappyAgentTaskLayoutSize =
     | { readonly kind: "fixed"; readonly side: number };
 
 /**
- * What a task shows beyond its plain chat, the same for everyone on it. A
- * task without one (`null`) is that chat.
+ * What the reader's window on a task shows beyond its plain chat, kept on
+ * this machine alone. A window without one (`null`) is that chat.
  */
 export type HappyAgentTaskLayout =
     | { readonly kind: "single"; readonly main: HappyAgentTaskLayoutPane }
@@ -93,7 +87,7 @@ export type HappyAgentTaskLayout =
           readonly sideCollapsed: boolean;
       };
 
-/** The server's limits, which a layout this client sends never exceeds. */
+/** The bounds a layout is kept within. */
 const TABS_MAX = 64;
 const RATIO_PART_MAX = 16;
 const FIXED_SIDE_MIN = 120;
@@ -124,71 +118,6 @@ export const HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE: HappyAgentTaskLayoutSize = {
 /** The plain chat's one tab carries this id when it is drawn without a stored layout. */
 const PLAIN_CHAT_TAB = "chat" as HappyAgentTaskLayoutTabId;
 
-/** The id the chat of a stored `overlay` takes as the side pane's tab. */
-const DOCKED_CHAT_TAB = "dockedchat";
-
-/** `base`, or `base` numbered from 2, whichever no tab of `tabs` has yet. */
-function tabIdFree(
-    base: string,
-    tabs: readonly HappyAgentTaskLayoutTab[],
-): HappyAgentTaskLayoutTabId {
-    let id = base;
-    for (let n = 2; tabs.some((tab) => tab.id === id); n++) id = `${base}${String(n)}`;
-    return id as HappyAgentTaskLayoutTabId;
-}
-
-/**
- * The layout as the server stated it, with this client's identifiers, drawn
- * the way this client shows a task: main is the task's own chat alone, and
- * everything else is a tab of the side pane.
- *
- * A stored layout that puts something else in main, or leaves the own chat
- * out of it, which the server's agent tools and older clients still make, is
- * drawn as main's own chat with main's other tabs moved to the side pane ahead
- * of the side's own, in order, and the side shown. What main showed stays in
- * front there. A stored `overlay` reads the same way, its floated chat one
- * more tab of the side. Nothing is written for that; the next change a person
- * makes is made to what is drawn and stores it. Tabs this adds take the same
- * ids every time, so the same stored layout always reads the same.
- */
-export function happyAgentTaskLayoutProject(
-    layout: TaskLayout | null | undefined,
-    ownAgentId: HappyAgentSessionId,
-): HappyAgentTaskLayout | null | undefined {
-    if (layout === null || layout === undefined) return layout;
-    const own = (tab: HappyAgentTaskLayoutTab) => tab.kind === "chat" && tab.agentId === ownAgentId;
-    const main = layout.main as HappyAgentTaskLayoutPane;
-    if (layout.kind !== "overlay" && main.tabs.length === 1 && own(main.tabs[0]!))
-        return layout as HappyAgentTaskLayout;
-    let side: HappyAgentTaskLayoutPane | undefined;
-    if (layout.kind === "split") side = layout.side as HappyAgentTaskLayoutPane;
-    else if (layout.kind === "overlay") {
-        const docked: HappyAgentTaskLayoutTab = {
-            id: tabIdFree(DOCKED_CHAT_TAB, main.tabs),
-            kind: "chat",
-            agentId: layout.agentId as HappyAgentSessionId,
-        };
-        side = { tabs: [docked], active: docked.id };
-    }
-    const tabs = [...main.tabs, ...(side?.tabs ?? [])];
-    const chat = tabs.find(own) ?? {
-        id: tabIdFree(PLAIN_CHAT_TAB, tabs),
-        kind: "chat",
-        agentId: ownAgentId,
-    };
-    const rest = tabs.filter((tab) => tab !== chat);
-    const first = rest[0];
-    if (first === undefined) return null;
-    const front = [main.active, side?.active].find((id) => rest.some((tab) => tab.id === id));
-    return {
-        kind: "split",
-        main: { tabs: [chat], active: chat.id },
-        side: { tabs: rest, active: front ?? first.id },
-        size: layout.kind === "split" ? (layout.size as HappyAgentTaskLayoutSize | null) : null,
-        sideCollapsed: false,
-    };
-}
-
 /**
  * The task or subtask that owns a layout. Both carry the same fields a layout
  * is drawn from: its own agent's conversation, the folder it works in, its
@@ -215,7 +144,7 @@ export function happyAgentTaskLayoutFilePathValid(path: string): boolean {
 
 const tabIdCreate = cuid2Create(Date.now);
 
-/** A fresh tab identifier the server accepts. */
+/** A fresh tab identifier. */
 export function happyAgentTaskLayoutTabIdCreate(): HappyAgentTaskLayoutTabId {
     return tabIdCreate() as HappyAgentTaskLayoutTabId;
 }
@@ -248,7 +177,7 @@ export function happyAgentTaskLayoutSizeShown(
 }
 
 /**
- * What a tab points at, for the server's one-of-each rules: one chat per
+ * What a tab points at, for the one-of-each rules: one chat per
  * agent, one tab per artifact, one Files per agent, one tab per file. A
  * browser page may be open twice.
  */
@@ -290,7 +219,7 @@ function sizeClamp(size: HappyAgentTaskLayoutSize | null): HappyAgentTaskLayoutS
     return size === null ? null : happyAgentTaskLayoutSizeClamp(size);
 }
 
-/** A size within the server's bounds: whole parts of 1-16, or a side of 120-4096px. */
+/** A size within bounds: whole parts of 1-16, or a side of 120-4096px. */
 export function happyAgentTaskLayoutSizeClamp(
     size: HappyAgentTaskLayoutSize,
 ): HappyAgentTaskLayoutSize {
@@ -304,13 +233,11 @@ export function happyAgentTaskLayoutSizeClamp(
 }
 
 /**
- * The layout the server would keep for these panes, so nothing this client
- * sends is refused: one tab per target and a fresh id for a repeated one, no
- * empty pane, an active tab that is in
- * its pane, a size within bounds, and `null` for the plain chat, which is
- * what the server stores for it. A layout over the tab limit keeps every tab:
- * dropping one would close someone's tab for everyone, so it is refused
- * instead (see `happyAgentTaskLayoutTabsOver`).
+ * The layout kept for these panes: one tab per target and a fresh id for a
+ * repeated one, no empty pane, an active tab that is in its pane, a size
+ * within bounds, and `null` for the plain chat. A layout over the tab limit
+ * keeps every tab: dropping one would close a tab the reader opened, so it is
+ * refused instead (see `happyAgentTaskLayoutTabsOver`).
  */
 function layoutMake(
     ownAgentId: HappyAgentSessionId,
@@ -363,14 +290,14 @@ function plainOrSingle(
     return only?.kind === "chat" && only.agentId === ownAgentId ? null : { kind: "single", main };
 }
 
-/** Whether a layout has more tabs than the server keeps, which it refuses. */
+/** Whether a layout has more tabs than one keeps; a change to it is refused. */
 export function happyAgentTaskLayoutTabsOver(layout: HappyAgentTaskLayout | null): boolean {
     if (layout === null) return false;
     const side = layout.kind === "split" ? layout.side.tabs.length : 0;
     return layout.main.tabs.length + side > TABS_MAX;
 }
 
-/** The same layout, cleaned the way the server would keep it; see `layoutMake`. */
+/** The same layout, cleaned the way it is kept; see `layoutMake`. */
 export function happyAgentTaskLayoutNormalise(
     layout: HappyAgentTaskLayout | null,
     ownAgentId: HappyAgentSessionId,
@@ -386,9 +313,106 @@ export function happyAgentTaskLayoutSame(
     return JSON.stringify(left) === JSON.stringify(right);
 }
 
+function recordOf(value: unknown): Record<string, unknown> | undefined {
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : undefined;
+}
+
+function wholeNumber(value: unknown): value is number {
+    return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+function fileView(value: unknown): value is HappyAgentTaskLayoutFileView {
+    return value === "file" || value === "diff" || value === "media" || value === "document";
+}
+
+function tabParse(value: unknown): HappyAgentTaskLayoutTab | undefined {
+    const tab = recordOf(value);
+    if (tab === undefined || typeof tab.id !== "string" || tab.id.length === 0) return undefined;
+    const id = tab.id as HappyAgentTaskLayoutTabId;
+    const agentId =
+        typeof tab.agentId === "string" ? (tab.agentId as HappyAgentSessionId) : undefined;
+    if (tab.kind === "chat" && agentId !== undefined) return { id, kind: "chat", agentId };
+    if (tab.kind === "files" && agentId !== undefined) return { id, kind: "files", agentId };
+    if (
+        tab.kind === "artifact" &&
+        typeof tab.artifactId === "string" &&
+        (tab.version === null || wholeNumber(tab.version))
+    )
+        return {
+            id,
+            kind: "artifact",
+            artifactId: tab.artifactId as HappyAgentArtifactId,
+            version: tab.version,
+        };
+    if (tab.kind === "browser" && agentId !== undefined && typeof tab.url === "string")
+        return { id, kind: "browser", agentId, url: tab.url };
+    if (
+        tab.kind === "file" &&
+        agentId !== undefined &&
+        typeof tab.path === "string" &&
+        happyAgentTaskLayoutFilePathValid(tab.path) &&
+        fileView(tab.view)
+    )
+        return { id, kind: "file", agentId, path: tab.path, view: tab.view };
+    return undefined;
+}
+
+function paneParse(value: unknown): HappyAgentTaskLayoutPane | undefined {
+    const pane = recordOf(value);
+    if (pane === undefined || typeof pane.active !== "string" || !Array.isArray(pane.tabs))
+        return undefined;
+    const tabs: HappyAgentTaskLayoutTab[] = [];
+    for (const entry of pane.tabs) {
+        const tab = tabParse(entry);
+        if (tab === undefined) return undefined;
+        tabs.push(tab);
+    }
+    if (!tabs.some((tab) => tab.id === pane.active)) return undefined;
+    return { tabs, active: pane.active as HappyAgentTaskLayoutTabId };
+}
+
+function sizeParse(value: unknown): HappyAgentTaskLayoutSize | null | undefined {
+    if (value === null) return null;
+    const size = recordOf(value);
+    if (size?.kind === "ratio" && wholeNumber(size.main) && wholeNumber(size.side))
+        return { kind: "ratio", main: size.main, side: size.side };
+    if (size?.kind === "fixed" && wholeNumber(size.side)) return { kind: "fixed", side: size.side };
+    return undefined;
+}
+
 /**
- * A layout without a side pane gaining one with `tab` in front, as the
- * server's `open_task_tab` makes it: main keeps its tabs and the one it shows.
+ * A window's layout as an earlier run kept it, or `undefined` where `value`
+ * is not one this client keeps: a split with `ownAgentId`'s chat alone in
+ * main. The record may come from an older version, so it is read rather than
+ * trusted, and one that is not that shape is forgotten.
+ */
+export function happyAgentTaskLayoutParse(
+    value: unknown,
+    ownAgentId: HappyAgentSessionId,
+): HappyAgentTaskLayout | undefined {
+    const layout = recordOf(value);
+    const main = paneParse(layout?.main);
+    if (layout?.kind !== "split" || main === undefined || typeof layout.sideCollapsed !== "boolean")
+        return undefined;
+    const side = paneParse(layout.side);
+    const size = sizeParse(layout.size);
+    if (side === undefined || size === undefined) return undefined;
+    const kept = layoutMake(ownAgentId, {
+        kind: "split",
+        main,
+        side,
+        size,
+        sideCollapsed: layout.sideCollapsed,
+    });
+    const chat = kept?.main.tabs.length === 1 ? kept.main.tabs[0] : undefined;
+    return kept !== null && chat?.kind === "chat" && chat.agentId === ownAgentId ? kept : undefined;
+}
+
+/**
+ * A layout without a side pane gaining one with `tab` in front: main keeps
+ * its tabs and the one it shows.
  */
 function sideOpened(
     main: HappyAgentTaskLayoutPane,
@@ -404,7 +428,7 @@ function sideOpened(
     });
 }
 
-/** `layout` with `pane` replaced, made again so the result is a layout the server keeps. */
+/** `layout` with `pane` replaced, made again so the result is a layout as it is kept. */
 function paneReplace(
     layout: HappyAgentTaskLayout,
     name: HappyAgentTaskLayoutPaneName,
@@ -497,8 +521,8 @@ export type HappyAgentTaskLayoutTabOpen = HappyAgentTaskLayoutTab extends infer 
  * pane.
  *
  * A file that ends up in front of the side pane of a split nobody has sized
- * gives the split half the room, in the same change, as the server's
- * `open_task_tab` does. Nothing else opened, and no move, ever sizes it.
+ * gives the split half the room, in the same change. Nothing else opened,
+ * and no move, ever sizes it.
  */
 export function happyAgentTaskLayoutTabOpen(
     stored: HappyAgentTaskLayout | null,

@@ -652,8 +652,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         const left = taskSides.get(owner);
         if (shared === null) sharedTaskSides.delete(owner);
         else sharedTaskSides.set(owner, shared);
-        // The current contract has no actor. A new shared selection takes
-        // precedence, but a fold, resize, or echo of the same selection does not.
+        // A new layout selection takes precedence over this window's own views,
+        // but a fold, resize, or the same selection again does not.
         const size = shared?.size ?? left?.size;
         taskSideSet({
             owner,
