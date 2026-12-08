@@ -219,6 +219,8 @@ export type GenUiAction =
     | { readonly type: "secret"; readonly secret: GenUiSecretPrefill }
     | { readonly type: "cluster_secret"; readonly secret: GenUiClusterSecretPrefill }
     | { readonly type: "plugin"; readonly plugin: { readonly id: string } }
+    /** Opens Billing settings; where this person has no Billing, nothing opens. */
+    | { readonly type: "billing" }
     | { readonly type: "handbook_apply"; readonly handbook: GenUiHandbookApproval };
 
 export interface GenUiHandbookApproval {
@@ -238,7 +240,8 @@ export type GenUiActionType = GenUiAction["type"];
  * its health reports `artifactSecretActions`; `plugin` needs `plugins` the same
  * way, and is served in direct Gen UI too, where it only opens the plugin's
  * page. Submitting a plugin set up to the origin agent needs
- * `artifactActionResults` and an artifact version. No host runs `tool` yet.
+ * `artifactActionResults` and an artifact version. `billing` only navigates,
+ * so every host serves it. No host runs `tool` yet.
  */
 export function genUiActionsServed(host: {
     readonly backend: "happyAgent" | "cluster";
@@ -246,7 +249,7 @@ export function genUiActionsServed(host: {
     readonly secretActions: boolean;
     readonly plugins: boolean;
 }): ReadonlySet<GenUiActionType> {
-    const served: GenUiActionType[] = ["open", "copy"];
+    const served: GenUiActionType[] = ["open", "copy", "billing"];
     if (host.plugins) served.push("plugin");
     if (host.origin) served.push("message");
     if (host.origin && host.secretActions)
@@ -551,6 +554,8 @@ function action(value: unknown): GenUiAction | undefined {
             const id = text(record(source.plugin)?.id);
             return id ? { type: "plugin", plugin: { id } } : undefined;
         }
+        case "billing":
+            return { type: "billing" };
         case "handbook_apply": {
             const handbook = record(source.handbook);
             if (!handbook) return undefined;
