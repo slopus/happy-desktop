@@ -479,7 +479,10 @@
    grab, and the lone tab's one header row in it, so a task whose main is a
    document is held by the row its name stands in, not only by the sidebar.
    A lone header gives the band back while a drag shows its pane's strip,
-   whose tabs it would otherwise cover.
+   whose tabs it would otherwise cover. That strip is found as the earlier
+   sibling of the body the header is in, not with `:has()` from the pane: a
+   `:has()` there had every keystroke restyle the whole window once a lone
+   header had been drawn.
 
    The side pane's band is found by what it is, not by its depth: the app
    wraps the pane's own tabbed pane in a drop zone that the blueprint does
@@ -506,7 +509,7 @@
     > .happy-tabbed-pane__body
     .happy-pane-header[data-layout="lone"]:not(
         [data-app-shell-pane="workspace"] .happy-tabbed-pane__body .happy-tabbed-pane__body *,
-        .happy-tabbed-pane:has(> .happy-tabbed-pane__bar[data-transfer-drag]) *
+        .happy-tabbed-pane__bar[data-transfer-drag] ~ .happy-tabbed-pane__body *
     ),
 .happy-desktop-app-shell[data-window-controls]
     .happy-task-layout__pane[data-pane="side"]
@@ -522,7 +525,7 @@
             .happy-tabbed-pane__body
             .happy-tabbed-pane__body
             *,
-        .happy-tabbed-pane:has(> .happy-tabbed-pane__bar[data-transfer-drag]) *
+        .happy-tabbed-pane__bar[data-transfer-drag] ~ .happy-tabbed-pane__body *
     ),
 .happy-desktop-app-shell[data-window-controls] .happy-task-layout__toggle[data-shut] {
     -webkit-app-region: drag;

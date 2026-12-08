@@ -137,6 +137,8 @@ const SNAP_DISTANCE = 12;
 const KEYBOARD_STEP = 16;
 /** The divider's own share of the row. */
 const DIVIDER_WIDTH = 1;
+/** On the page's root while a divider is held. */
+const DRAGGING_ROOT_ATTRIBUTE = "data-task-layout-dragging";
 
 /** Main's width at a ratio, in a layout `total` wide, on the pixel grid. */
 function ratioMainWidth(main: number, side: number, total: number): number {
@@ -284,7 +286,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         total: number;
         left: number;
         size: TaskLayoutSplitSize;
-        /** Stops listening for the window losing focus, which ends the drag too. */
+        /** Stops listening for the window losing focus, which ends the drag too, and clears the root's mark. */
         unlisten: () => void;
     } | null>(null);
     const [dragSize, setDragSize] = useState<TaskLayoutSplitSize>();
@@ -678,14 +680,21 @@ export function TaskLayout(props: TaskLayoutProps) {
                         );
                         // A window that loses focus mid-drag never sees the
                         // release, so losing it lets go where the divider is.
-                        const view = event.currentTarget.ownerDocument.defaultView;
+                        const page = event.currentTarget.ownerDocument;
+                        const view = page.defaultView;
                         const blur = () => dragEnd();
                         view?.addEventListener("blur", blur);
+                        // A web page's guest stands outside the layout, so the
+                        // page's root says a drag is on (task-layout.css).
+                        page.documentElement.toggleAttribute(DRAGGING_ROOT_ATTRIBUTE, true);
                         drag.current = {
                             total: bounds.width,
                             left: bounds.left,
                             size: at,
-                            unlisten: () => view?.removeEventListener("blur", blur),
+                            unlisten: () => {
+                                view?.removeEventListener("blur", blur);
+                                page.documentElement.removeAttribute(DRAGGING_ROOT_ATTRIBUTE);
+                            },
                         };
                         setDragTotal(bounds.width);
                         setDragSize(at);

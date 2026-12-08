@@ -363,8 +363,10 @@
  * A web page's guest is laid over its pane from outside the layout, and a
  * release over it goes to the page, not to the divider holding the pointer:
  * the drag would stay held. It is out of reach for as long as the drag lasts.
+ * `TaskLayout` marks the root itself: a `:root:has()` here had every keystroke
+ * restyle the whole window once a web page had been shown.
  */
-:root:has(.happy-task-layout[data-dragging]) .happy-browser-guest-frame {
+:root[data-task-layout-dragging] .happy-browser-guest-frame {
     pointer-events: none;
 }
 
