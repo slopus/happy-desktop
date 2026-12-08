@@ -156,7 +156,10 @@ function RouteAdd(props: Partial<HappyAgentTunnelRouteAddDialogProps>) {
 }
 
 const COMMAND =
-    "HAPPY_JOIN_TOKEN=eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJ0dW5uZWwifQ.c2ln happy-tunnel join --url https://acme.happy-clusters.com && happy-tunnel run";
+    "curl -fsSL https://acme.happy-clusters.com/tunnel/install.sh | sudo HAPPY_JOIN_URL='https://acme.happy-clusters.com' HAPPY_JOIN_TOKEN='eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJ0dW5uZWwifQ.c2ln' sh";
+
+const WINDOWS_COMMAND =
+    "$env:HAPPY_JOIN_URL='https://acme.happy-clusters.com'; $env:HAPPY_JOIN_TOKEN='eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJ0dW5uZWwifQ.c2ln'; irm https://acme.happy-clusters.com/tunnel/install.ps1 | iex";
 
 export function HappyCloudTunnelsFlowPage() {
     return (
@@ -198,6 +201,7 @@ export function HappyCloudTunnelsFlowPage() {
                         step: "command",
                         name: "Office network",
                         command: COMMAND,
+                        windowsCommand: WINDOWS_COMMAND,
                         expires: "Expires in 1 hour",
                     }}
                 />

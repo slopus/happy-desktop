@@ -122,6 +122,7 @@ function addStage(add: HappyAgentTunnelAdd): HappyAgentTunnelAddStage {
                 step: "command",
                 name: add.name,
                 command: add.join.command,
+                windowsCommand: add.join.windowsCommand,
                 expires: expiresText(add.join.expiresAt),
             };
         case "failed":

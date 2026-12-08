@@ -322,8 +322,10 @@ export type HappyAgentTunnelAddStage =
     | {
           readonly step: "command";
           readonly name: string;
-          /** The full shell line to paste on the tunnel machine. */
+          /** The full shell line to paste on a Linux or macOS tunnel machine. */
           readonly command: string;
+          /** The PowerShell line for a Windows tunnel machine; null when there is none. */
+          readonly windowsCommand: string | null;
           /** Already worded, for example "Expires in 1 hour". */
           readonly expires: string;
       };
@@ -333,6 +335,28 @@ export interface HappyAgentTunnelAddDialogProps {
     onNameChange: (value: string) => void;
     onCreate: () => void;
     onClose: () => void;
+}
+
+function HappyAgentTunnelCommand(props: {
+    readonly label: string;
+    readonly text: string;
+    readonly copyLabel: string;
+}) {
+    return (
+        <Box className="happy-agent-tunnels__command" data-happy-desktop-ui="tunnel-command">
+            <Box className="happy-agent-tunnels__command-head">
+                <span>{props.label}</span>
+                <CopyButton
+                    caption="Copy"
+                    className="happy-agent-tunnels__copy"
+                    copiedCaption="Copied"
+                    label={props.copyLabel}
+                    text={props.text}
+                />
+            </Box>
+            <code className="happy-agent-tunnels__command-text">{props.text}</code>
+        </Box>
+    );
 }
 
 /** Adds a tunnel: an optional name, then the command that installs and joins `happy-tunnel`. */
@@ -365,24 +389,26 @@ export function HappyAgentTunnelAddDialog(props: HappyAgentTunnelAddDialogProps)
                             <p className="happy-agent-tunnels__note">
                                 {`Run this on a machine inside the network the tunnel reaches. It joins ${stage.name === "" ? "the tunnel" : stage.name} to this server and keeps it connected. The command works once. ${stage.expires}.`}
                             </p>
-                            <Box
-                                className="happy-agent-tunnels__command"
-                                data-happy-desktop-ui="tunnel-command"
-                            >
-                                <Box className="happy-agent-tunnels__command-head">
-                                    <span>Command</span>
-                                    <CopyButton
-                                        caption="Copy"
-                                        className="happy-agent-tunnels__copy"
-                                        copiedCaption="Copied"
-                                        label="Copy join command"
+                            {stage.windowsCommand === null ? (
+                                <HappyAgentTunnelCommand
+                                    copyLabel="Copy join command"
+                                    label="Command"
+                                    text={stage.command}
+                                />
+                            ) : (
+                                <>
+                                    <HappyAgentTunnelCommand
+                                        copyLabel="Copy Linux and macOS command"
+                                        label="Linux and macOS"
                                         text={stage.command}
                                     />
-                                </Box>
-                                <code className="happy-agent-tunnels__command-text">
-                                    {stage.command}
-                                </code>
-                            </Box>
+                                    <HappyAgentTunnelCommand
+                                        copyLabel="Copy Windows command"
+                                        label="Windows (PowerShell)"
+                                        text={stage.windowsCommand}
+                                    />
+                                </>
+                            )}
                             <p className="happy-agent-tunnels__note">
                                 The tunnel appears in Settings › Tunnels as soon as it joins. Add
                                 its routes there.

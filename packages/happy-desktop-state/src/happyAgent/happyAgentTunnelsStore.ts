@@ -80,8 +80,10 @@ export interface HappyAgentTunnel {
 
 /** The one-time command a new tunnel machine joins with. */
 export interface HappyAgentTunnelJoin {
-    /** The full shell line to paste on the tunnel machine. */
+    /** The full shell line to paste on a Linux or macOS tunnel machine. */
     readonly command: string;
+    /** The PowerShell line for a Windows tunnel machine; null when the server sent none. */
+    readonly windowsCommand: string | null;
     /** When the token stops working, in milliseconds. */
     readonly expiresAt: number;
 }
@@ -386,9 +388,14 @@ function tunnelsPreserve(
 
 function joinRead(value: unknown): HappyAgentTunnelJoin | undefined {
     const answer = recordOf(value);
-    const command = textOf(answer?.command);
+    const commands = recordOf(answer?.commands);
+    const command = textOf(commands?.unix) ?? textOf(answer?.command);
     if (!answer || !command) return undefined;
-    return { command, expiresAt: numberOrNull(answer.expiresAt) ?? 0 };
+    return {
+        command,
+        windowsCommand: textOf(commands?.windows) ?? null,
+        expiresAt: numberOrNull(answer.expiresAt) ?? 0,
+    };
 }
 
 function nameError(name: string, what: string): UserError | undefined {
