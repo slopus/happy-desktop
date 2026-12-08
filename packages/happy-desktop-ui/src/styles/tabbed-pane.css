@@ -175,12 +175,9 @@
 /* Under a floating strip the veil is in the body's own surface, solid for the
    strip's height and then gone within 24px on the same eased curve the
    floating chat card's history fades by, so what scrolls up does not run into
-   the tabs. A long linear fade read as stacked bands. A Messaging channel
-   keeps its veil with its one tab, faded into its wallpaper's ground
-   (happy-messaging.css). */
+   the tabs. A long linear fade read as stacked bands. */
 .happy-tabbed-pane[data-bar-overlay][data-bar-float]:not([data-bar-hidden])
-    > .happy-tabbed-pane__veil,
-.happy-messaging-pane > .happy-tabbed-pane__veil {
+    > .happy-tabbed-pane__veil {
     background: linear-gradient(
         to bottom,
         var(--surface) calc(100% - 24px),

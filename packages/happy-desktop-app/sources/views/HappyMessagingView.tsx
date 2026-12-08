@@ -263,7 +263,7 @@ export function HappyMessagingPane(props: {
             activeId="channel"
             /* One document needs no strip, as in an agent's pane: the band
                goes, the lane's controls stand over the transcript, and what
-               scrolls up dissolves under the same veil. */
+               scrolls up passes under them with no strip painted. */
             barHidden
             barOverlay
             className="happy-messaging-pane"

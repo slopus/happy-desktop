@@ -107,13 +107,6 @@
     isolation: isolate;
 }
 
-/* The pane's veil, where what scrolls up dissolves under the window's
-   controls exactly as an agent's conversation does, fades into the wallpaper's
-   ground here rather than the page. */
-.happy-messaging-pane > .happy-tabbed-pane__veil {
-    --surface: var(--happy-messaging-background);
-}
-
 .happy-messaging-channel::before {
     position: absolute;
     inset: 0;
