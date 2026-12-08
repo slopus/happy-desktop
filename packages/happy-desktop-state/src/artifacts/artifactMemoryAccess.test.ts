@@ -48,13 +48,11 @@ describe("the reader's grant", () => {
     it("reads the cluster's answer", () => {
         expect(
             happyAgentArtifactMemoryGrantRead({
-                grant: { access: "write", version: 3, grantedAt: 1_700 },
+                grant: { access: "write", grantedAt: 1_700 },
             }),
-        ).toEqual({ access: "write", version: 3, grantedAt: 1_700 });
+        ).toEqual({ access: "write", grantedAt: 1_700 });
         expect(happyAgentArtifactMemoryGrantRead({ grant: null })).toBeNull();
-        expect(
-            happyAgentArtifactMemoryGrantRead({ grant: { access: "admin", version: 1 } }),
-        ).toBeNull();
+        expect(happyAgentArtifactMemoryGrantRead({ grant: { access: "admin" } })).toBeNull();
     });
 
     it("calls only the member's own route, and keeps a refusal's words", async () => {
@@ -72,14 +70,14 @@ describe("the reader's grant", () => {
         });
         const id = "art 1" as HappyAgentArtifactId;
         await expect(client.grantRead(id)).resolves.toBeNull();
-        await expect(client.grantWrite(id, "write", 2)).rejects.toMatchObject({
+        await expect(client.grantWrite(id, "write")).rejects.toMatchObject({
             message: "You may not write content here.",
             code: "forbidden",
         });
         await client.grantRevoke(id);
         expect(sent).toEqual([
             "GET v0/artifacts/art%201/memory-access null",
-            'PUT v0/artifacts/art%201/memory-access {"access":"write","version":2}',
+            'PUT v0/artifacts/art%201/memory-access {"access":"write"}',
             "DELETE v0/artifacts/art%201/memory-access null",
         ]);
     });
@@ -165,11 +163,11 @@ function open(options: {
                 sent.push("read");
                 return grant;
             },
-            grantWrite: async (_id, access, number) => {
-                sent.push(`${access}@${String(number)}`);
+            grantWrite: async (_id, access) => {
+                sent.push(access);
                 if (options.refuse)
                     throw new HappyCloudRequestRefusal("No.", "forbidden", 403, undefined);
-                grant = { access, version: number, grantedAt: 5 };
+                grant = { access, grantedAt: 5 };
                 return grant;
             },
             grantRevoke: async () => {
@@ -193,7 +191,7 @@ async function until(check: () => boolean): Promise<void> {
 }
 
 describe("an app asking to change memory", () => {
-    it("asks a reader who never answered, and records their yes for the version on screen", async () => {
+    it("asks a reader who never answered, and records their yes", async () => {
         const { viewer, sent } = open({ html: ASKS, grant: null });
         await until(() => viewer.get().memoryAccess.phase === "ready");
         expect(viewer.get().memoryAccess).toEqual({
@@ -212,11 +210,11 @@ describe("an app asking to change memory", () => {
         expect(viewer.get().memoryAccess).toEqual({
             phase: "ready",
             requested: true,
-            grant: { access: "write", version: 2, grantedAt: 5 },
+            grant: { access: "write", grantedAt: 5 },
             prompt: false,
             saving: false,
         });
-        expect(sent).toEqual(["read", "write@2"]);
+        expect(sent).toEqual(["read", "write"]);
     });
 
     it("keeps a no as a read-only grant, so it is not asked again", async () => {
@@ -232,13 +230,13 @@ describe("an app asking to change memory", () => {
             grant: { access: "read" },
             prompt: false,
         });
-        expect(sent).toEqual(["read", "read@2"]);
+        expect(sent).toEqual(["read", "read"]);
     });
 
     it("does not ask a reader who already answered", async () => {
         const { viewer } = open({
             html: ASKS,
-            grant: { access: "read", version: 1, grantedAt: 1 },
+            grant: { access: "read", grantedAt: 1 },
         });
         await until(() => viewer.get().memoryAccess.phase === "ready");
         expect(viewer.get().memoryAccess).toMatchObject({ requested: true, prompt: false });
@@ -247,7 +245,7 @@ describe("an app asking to change memory", () => {
     it("takes a grant back without asking again while the app is open", async () => {
         const { viewer, sent } = open({
             html: ASKS,
-            grant: { access: "write", version: 1, grantedAt: 1 },
+            grant: { access: "write", grantedAt: 1 },
         });
         await until(() => viewer.get().memoryAccess.phase === "ready");
         viewer.memoryAccessRevoke();
@@ -280,7 +278,7 @@ describe("an app asking to change memory", () => {
     it("asks nothing of a page that asks nothing, and still shows a grant it holds", async () => {
         const { viewer } = open({
             html: "<p>plain</p>",
-            grant: { access: "write", version: 1, grantedAt: 1 },
+            grant: { access: "write", grantedAt: 1 },
         });
         await until(() => viewer.get().memoryAccess.phase === "ready");
         expect(viewer.get().memoryAccess).toMatchObject({
