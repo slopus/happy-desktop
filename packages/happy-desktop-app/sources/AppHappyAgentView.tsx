@@ -358,6 +358,7 @@ import {
     ModalOverlay,
     ModalOverlayPresence,
     ReviewStream,
+    HappyAgentActivityHeading,
     HappyAgentActivityPanel,
     type HappyAgentActivityCompute,
     type HappyAgentActivityRepository,
@@ -8964,12 +8965,17 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         pane: HappyAgentTaskLayoutPaneName,
         front: HappyAgentTaskLayoutTab,
     ): MenuItem[] => [
-        {
-            kind: "item",
-            id: TASK_TAB_MENU_MOVE,
-            icon: pane === "main" ? "panel-expand" : "panel-collapse",
-            label: pane === "main" ? "Move to the side panel" : "Move to the main content",
-        },
+        // A tab moves out of main, never into it.
+        ...(pane === "main"
+            ? [
+                  {
+                      kind: "item",
+                      id: TASK_TAB_MENU_MOVE,
+                      icon: "panel-expand",
+                      label: "Move to the side panel",
+                  } as const,
+              ]
+            : []),
         ...taskTabMenuItems(front.id).filter(
             (item) => !(item.kind === "item" && item.id === TASK_TAB_MENU_CLOSE_ITEM.id),
         ),
@@ -9279,6 +9285,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         floatyPlaces.length > 0 || floatyOutputs.length > 0 ? (
             <WorkFloaty
                 agents={[]}
+                {...(taskPanes === undefined
+                    ? {}
+                    : { artifactsHeading: <HappyAgentActivityHeading label="Artifacts" /> })}
                 artifacts={floatyOutputs.slice(0, FLOATY_ARTIFACTS)}
                 changes={floatyPlaces.map((place) => place.row)}
                 history={floatyOutputs.slice(FLOATY_ARTIFACTS)}
@@ -10546,7 +10555,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                   ...(taskSideFront === undefined
                       ? {}
                       : { bandMenu: taskPaneBandMenu("side", taskSideFront) }),
-                  transferable: true,
+                  // Tabs are reordered in the side pane and never dragged out of it.
+                  transferable: false,
                   addTools: (() => {
                       const add = (opened: HappyAgentTaskLayoutTabOpen) => {
                           taskStartReplace();
@@ -11368,48 +11378,26 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                 file.kind,
                                             );
                                     }}
-                                    onReorder={(tabIds: readonly string[]) => {
-                                        // A task's shared tab is reordered for everyone
-                                        // among the shared tabs; this viewer's files and
-                                        // tools are reordered among themselves.
-                                        if (taskPanes !== undefined) {
-                                            const moved = sidebarReorderMove(
-                                                mainStripTabs.map((tab) => tab.id),
-                                                tabIds,
-                                            );
-                                            const shared = moved
-                                                ? taskTabIdOf(moved.id)
-                                                : undefined;
-                                            if (moved && shared !== undefined) {
-                                                taskTabMove(
-                                                    shared,
-                                                    "main",
-                                                    taskTabReorderIndex(tabIds, moved.id),
-                                                );
-                                                return;
-                                            }
-                                            const local = (ids: readonly string[]) =>
-                                                ids.filter((id) => taskTabIdOf(id) === undefined);
-                                            const move = sidebarReorderMove(
-                                                local(mainStripTabs.map((tab) => tab.id)),
-                                                local(tabIds),
-                                            );
-                                            if (move)
-                                                props.workspace.tabReorder(move.id, move.afterId);
-                                            return;
-                                        }
-                                        // A detached subagent has no place in the
-                                        // order, so it is taken out of both sides of
-                                        // the comparison rather than dragged into one.
-                                        const orderable = (ids: readonly string[]) =>
-                                            ids.filter((id) => id !== detachedConversationId);
-                                        const move = sidebarReorderMove(
-                                            orderable(groupTabs.map((tab) => tab.id)),
-                                            orderable(tabIds),
-                                        );
-                                        if (!move) return;
-                                        props.workspace.tabReorder(move.id, move.afterId);
-                                    }}
+                                    // A task's main tabs keep the order they opened in.
+                                    {...(taskPanes !== undefined
+                                        ? {}
+                                        : {
+                                              onReorder: (tabIds: readonly string[]) => {
+                                                  // A detached subagent has no place in the
+                                                  // order, so it is taken out of both sides of
+                                                  // the comparison rather than dragged into one.
+                                                  const orderable = (ids: readonly string[]) =>
+                                                      ids.filter(
+                                                          (id) => id !== detachedConversationId,
+                                                      );
+                                                  const move = sidebarReorderMove(
+                                                      orderable(groupTabs.map((tab) => tab.id)),
+                                                      orderable(tabIds),
+                                                  );
+                                                  if (!move) return;
+                                                  props.workspace.tabReorder(move.id, move.afterId);
+                                              },
+                                          })}
                                     onSelect={(tabId) => {
                                         const shared = taskTabIdOf(tabId);
                                         if (shared !== undefined) {
@@ -11492,17 +11480,18 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     // file, so it has nowhere over there to land; and a
                                     // file with text that has not been written back
                                     // keeps its edit rather than its place.
+                                    // A task's main tabs stay where they opened:
+                                    // nothing is dragged out of main or within it.
                                     transferable={(tab) =>
-                                        (taskTabIdOf(tab.id) !== undefined &&
-                                            taskPanes !== undefined) ||
-                                        mainTools.some((entry) => entry.id === tab.id) ||
-                                        groupFileTabs.some(
-                                            (entry) =>
-                                                entry.id === tab.id &&
-                                                entry.kind !== "diff" &&
-                                                entry.draft === undefined &&
-                                                !entry.saving,
-                                        )
+                                        taskPanes === undefined &&
+                                        (mainTools.some((entry) => entry.id === tab.id) ||
+                                            groupFileTabs.some(
+                                                (entry) =>
+                                                    entry.id === tab.id &&
+                                                    entry.kind !== "diff" &&
+                                                    entry.draft === undefined &&
+                                                    !entry.saving,
+                                            ))
                                     }
                                     transferTargets={
                                         taskPanes === undefined
@@ -15240,7 +15229,8 @@ function HappyAgentPanelBody(
     // pane is never empty.
     const activityTab: TabItem = {
         closable: false,
-        icon: "agents",
+        pinned: true,
+        icon: "feed",
         id: "activity",
         label: "Activity",
     };
@@ -15324,10 +15314,12 @@ function HappyAgentPanelBody(
     const strip: TabItem[] = shared
         ? [
               activityTab,
-              ...shared.tabs,
-              ...tabs,
-              ...(shared.startOpen ? [{ closable: true, id: "start", label: "New tab" }] : []),
-          ].map(taskStripItem)
+              ...[
+                  ...shared.tabs,
+                  ...tabs,
+                  ...(shared.startOpen ? [{ closable: true, id: "start", label: "New tab" }] : []),
+              ].map(taskStripItem),
+          ]
         : [activityTab, ...tabs];
     // What can be started: heading a task's Activity, and alone in its new tab.
     const start = shared ? (
@@ -15339,6 +15331,7 @@ function HappyAgentPanelBody(
     ) : undefined;
     const activityLeading = start ? (
         <>
+            <HappyAgentActivityHeading label="New" />
             {start}
             {props.work}
         </>

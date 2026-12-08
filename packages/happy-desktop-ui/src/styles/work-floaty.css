@@ -153,3 +153,8 @@
     border-radius: 4px;
     overflow: hidden;
 }
+
+/* A heading the host sets over a group, on the rows' own inset. */
+.happy-work-floaty__heading {
+    padding: 0 var(--happy-panel-row-padding, 0px) 4px;
+}

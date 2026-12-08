@@ -102,6 +102,7 @@ export type IconName =
     | "book"
     | "folder"
     | "pin"
+    | "pushpin"
     | "unread"
     | "bell-off";
 export type IconProps = {
@@ -309,6 +310,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     folder: { set: "ionicons", name: "folder-outline" },
     // Keeping a task in one of the reader's own groups above Recent.
     pin: { set: "ionicons", name: "pin-outline" },
+    // A tab that stays: the tilted pin, as GitHub draws it.
+    pushpin: { set: "octicons", name: "pin" },
     mobile: { set: "ionicons", name: "phone-portrait-outline" },
     smile: { set: "ionicons", name: "happy-outline" },
     paperclip: { set: "ionicons", name: "attach-outline" },

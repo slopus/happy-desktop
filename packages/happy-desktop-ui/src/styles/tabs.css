@@ -486,3 +486,9 @@
 .happy-tabs[data-close-presentation="overlay"] .happy-tabs__tab-activity {
     inset: 0;
 }
+
+/* A pinned tab's mark: quiet, as the close cross is before it is reached for. */
+.happy-tabs__tab-pinned {
+    display: flex;
+    color: var(--text-tertiary, var(--text-secondary));
+}
