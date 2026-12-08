@@ -10509,6 +10509,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       if (tabId !== undefined) taskTabClose(tabId);
                   },
                   onReorder: (before, after) => {
+                      // Passing only views of this viewer's own leaves the
+                      // shared order as it was, and nothing is written.
+                      const shared = (ids: readonly string[]) =>
+                          ids.filter((id) => taskTabIdOf(id) !== undefined).join("\n");
+                      if (shared(before) === shared(after)) return;
                       const move = sidebarReorderMove(before, after);
                       const tabId = move ? taskTabIdOf(move.id) : undefined;
                       if (move && tabId !== undefined)
@@ -15299,17 +15304,20 @@ function HappyAgentPanelBody(
               ].map(taskStripItem),
           ]
         : [activityTab, ...tabs];
-    // What can be started: heading a task's Activity, and alone in its new tab.
+    // What can be started, under New: heading a task's Activity, and alone in
+    // its new tab.
     const start = shared ? (
-        <BrowserStartChoices
-            onPageOpen={shared.addPage}
-            {...(props.startRefused ? { refused: props.startRefused } : {})}
-            tools={shared.addTools}
-        />
+        <>
+            <HappyAgentActivityHeading label="New" />
+            <BrowserStartChoices
+                onPageOpen={shared.addPage}
+                {...(props.startRefused ? { refused: props.startRefused } : {})}
+                tools={shared.addTools}
+            />
+        </>
     ) : undefined;
     const activityLeading = start ? (
         <>
-            <HappyAgentActivityHeading label="New" />
             {start}
             {props.work}
         </>
