@@ -1102,10 +1102,18 @@ export function conversationMessagePeople(
     const entry = entries[index];
     const stands = conversationPeopleRun(entries, index);
     if (entry?.kind !== "message" || stands === undefined) return undefined;
-    const run = context.underStatus ? { opens: true, closes: stands.closes } : stands;
     const theirs = entry.message.sender?.id !== context.viewerId;
     /* Only in an agent's conversation does a run meet rows that are not bubbles. */
     const beside = context.people === "agent";
+    /* There the reader's own messages are separate things the agent takes one
+       by one, often queued while it works, so each stands as a bubble of its
+       own rather than joining the one before it. */
+    const run =
+        beside && !theirs
+            ? { opens: true, closes: true }
+            : context.underStatus
+              ? { opens: true, closes: stands.closes }
+              : stands;
     const group = context.people === "group";
     const others = (group || beside) && theirs;
     return PEOPLE_ROWS[
