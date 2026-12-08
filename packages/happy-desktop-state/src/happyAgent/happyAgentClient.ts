@@ -257,6 +257,7 @@ import {
     type HappyAgentCloudStore,
 } from "./happyAgentCloudStore.js";
 import { happyAgentTeamsStoreCreate, type HappyAgentTeamsStore } from "./happyAgentTeamsStore.js";
+import { happyAgentArtifactMemoryAccessClientCreate } from "../artifacts/artifactMemoryAccess.js";
 import { happyAgentArtifactsCreate, type HappyAgentArtifacts } from "../artifacts/artifacts.js";
 import {
     happyAgentFeedCreate,
@@ -1383,6 +1384,14 @@ export function happyAgentWorkspaceClientCreate(
                 artifactOpened: (artifactId) => {
                     if (!disposed) feedOf().subjectSeen({ type: "artifact", id: artifactId });
                 },
+                // Memory, and an app's consent to change it, is Happy Cloud's.
+                ...(deps.cloudRequest
+                    ? {
+                          memoryAccess: happyAgentArtifactMemoryAccessClientCreate(
+                              deps.cloudRequest,
+                          ),
+                      }
+                    : {}),
                 team: () => deps.connection.team(),
             });
             return artifacts;

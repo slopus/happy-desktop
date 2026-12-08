@@ -3,6 +3,7 @@ import type {
     HappyAgentPolicy,
     HappyAgentPolicyFormat,
     HappyAgentPolicyKind,
+    HappyAgentPolicyMemoryNames,
     HappyAgentPolicyObject,
     HappyAgentPolicySchema,
 } from "happy-desktop-state";
@@ -59,6 +60,8 @@ export interface HappyAgentPoliciesSettingsProps {
     readonly objects: ReadonlyMap<HappyAgentPolicyKind, readonly HappyAgentPolicyObject[]>;
     /** The names of targeted objects, by ID. */
     readonly names: ReadonlyMap<string, string>;
+    /** The class and predicate names memory shows the reader, once a memory policy is opened. */
+    readonly memoryNames?: HappyAgentPolicyMemoryNames;
     readonly initialDialog?: HappyAgentPolicyDialog;
     /** A refusal to show on first render, as a fixture records the server's words. */
     readonly initialError?: string;
@@ -79,7 +82,8 @@ export interface HappyAgentPoliciesSettingsProps {
 
 /**
  * Settings › Policies on a Happy Cloud server: who may do what with the
- * team's computers, repositories, vaults, plugin installations and secrets.
+ * team's computers, repositories, vaults, plugin installations, secrets and
+ * memory.
  * An owner writes them; everyone else reads them.
  */
 export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProps) {
@@ -171,7 +175,7 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
                     <EmptyState
                         description={
                             props.canChange
-                                ? "Nothing is allowed without an allow policy, so nobody can use this server's computers, repositories, vaults, plugins or secrets. Add an allow policy, such as one for the team members on every object of a kind."
+                                ? "Nothing is allowed without an allow policy, so nobody can use this server's computers, repositories, vaults, plugins, secrets or memory. Add an allow policy, such as one for the team members on every object of a kind."
                                 : "This server has no policies, so nothing is allowed. Ask an owner to add one."
                         }
                         icon="shield"
@@ -258,6 +262,7 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
                     draft={draft}
                     {...(error ? { error } : {})}
                     key={dialog.kind === "edit" ? dialog.policyId : "create"}
+                    {...(props.memoryNames ? { memoryNames: props.memoryNames } : {})}
                     names={props.names}
                     objects={props.objects}
                     onClose={close}
@@ -290,8 +295,8 @@ const KIND_TILE: Readonly<
     Record<
         HappyAgentPolicyKind,
         {
-            readonly icon: "terminal" | "repository" | "vault" | "plugin" | "lock";
-            readonly tone: "blue" | "gray" | "purple" | "orange" | "green";
+            readonly icon: "terminal" | "repository" | "vault" | "plugin" | "lock" | "spark";
+            readonly tone: "blue" | "gray" | "purple" | "orange" | "green" | "teal";
         }
     >
 > = {
@@ -300,6 +305,7 @@ const KIND_TILE: Readonly<
     vault: { icon: "vault", tone: "purple" },
     plugin: { icon: "plugin", tone: "orange" },
     secret: { icon: "lock", tone: "green" },
+    memory: { icon: "spark", tone: "teal" },
 };
 
 function PolicyRow(props: {

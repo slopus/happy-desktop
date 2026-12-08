@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type {
     HappyAgentPolicy,
     HappyAgentPolicyKind,
+    HappyAgentPolicyMemoryNames,
     HappyAgentPolicyObject,
     HappyAgentPolicySchema,
 } from "happy-desktop-state";
@@ -49,6 +50,9 @@ const secretsPolicy: HappyAgentPolicy = {
                 tools: [],
                 toolClasses: [],
                 paths: [],
+                classes: [],
+                entities: [],
+                predicates: [],
                 not: [],
                 message: null,
             },
@@ -82,6 +86,9 @@ const repositoryPolicy: HappyAgentPolicy = {
                 tools: [],
                 toolClasses: [],
                 paths: [],
+                classes: [],
+                entities: [],
+                predicates: [],
                 not: [
                     {
                         teams: ["infra"],
@@ -93,6 +100,9 @@ const repositoryPolicy: HappyAgentPolicy = {
                         tools: [],
                         toolClasses: [],
                         paths: [],
+                        classes: [],
+                        entities: [],
+                        predicates: [],
                     },
                 ],
                 message: "Release branches are protected. Ask a person to push it.",
@@ -132,10 +142,96 @@ const computePolicy: HappyAgentPolicy = {
     updatedAt: CHANGED,
 };
 
+/** A memory rule or exception's empty lists, filled in by what each one names. */
+const NO_CONDITIONS = {
+    users: [],
+    branches: [],
+    repos: [],
+    plugins: [],
+    tools: [],
+    toolClasses: [],
+    paths: [],
+    classes: [],
+    entities: [],
+    predicates: [],
+} as const;
+
+const memoryPolicy: HappyAgentPolicy = {
+    id: "p_memory_salaries",
+    description: "Only Infra sees salaries, and agents keep away from Secret records.",
+    mode: "deny",
+    targets: { kind: "memory", all: true },
+    body: {
+        format: "rules",
+        rules: [
+            {
+                ...NO_CONDITIONS,
+                teams: ["everyone"],
+                actors: "any",
+                actions: ["view"],
+                predicates: ["crm/salary"],
+                not: [{ ...NO_CONDITIONS, teams: ["infra"], actors: "any" }],
+                message: null,
+            },
+            {
+                ...NO_CONDITIONS,
+                teams: ["everyone"],
+                actors: "agents",
+                actions: ["*"],
+                classes: ["Secret"],
+                not: [],
+                message: "Secret records are for people. Ask one.",
+            },
+        ],
+    },
+    enabled: true,
+    version: 2,
+    scope: "access",
+    createdBy: author,
+    updatedBy: author,
+    createdAt: WRITTEN,
+    updatedAt: CHANGED,
+};
+
+const defaultMemoryPolicy: HappyAgentPolicy = {
+    id: "default-memory",
+    description: "Everyone on the team reads and changes memory.",
+    mode: "allow",
+    targets: { kind: "memory", all: true },
+    body: {
+        format: "rules",
+        rules: [
+            {
+                ...NO_CONDITIONS,
+                teams: ["everyone"],
+                actors: "any",
+                actions: ["*"],
+                not: [],
+                message: null,
+            },
+        ],
+    },
+    enabled: true,
+    version: 1,
+    scope: "access",
+    createdBy: null,
+    updatedBy: null,
+    createdAt: WRITTEN,
+    updatedAt: WRITTEN,
+};
+
+const memoryNames = {
+    phase: "ready",
+    classes: ["Account", "Deal", "Person", "Secret"],
+    predicates: ["core/name", "core/role", "crm/email", "crm/salary", "org/works_at"],
+} as const;
+
 const policies: readonly HappyAgentPolicyRow[] = [
     { policy: secretsPolicy, changed: "Changed by Ann · 4 Dec" },
     { policy: repositoryPolicy, changed: "Changed by Ann’s agent · 4 Dec" },
     { policy: computePolicy, changed: "Changed by Ann · 4 Dec" },
+    { policy: memoryPolicy, changed: "Changed by Ann · 4 Dec" },
+    { policy: defaultMemoryPolicy, changed: "1 Dec" },
 ];
 
 const names = new Map<string, string>([
@@ -191,6 +287,31 @@ const schemas = new Map<HappyAgentPolicyKind, HappyAgentPolicySchema>([
         },
     ],
     [
+        "memory",
+        {
+            kind: "memory",
+            actions: [
+                "*",
+                "view",
+                "read",
+                "create",
+                "assert",
+                "link",
+                "unlink",
+                "retract",
+                "disable",
+                "define_class",
+                "update_class",
+                "disable_class",
+                "define_predicate",
+                "update_predicate",
+            ],
+            conditions: ["classes", "entities", "predicates"],
+            teams: ["infra", "support", "everyone"],
+            stub: "",
+        },
+    ],
+    [
         "repository",
         {
             kind: "repository",
@@ -212,12 +333,14 @@ function Page(props: {
     readonly dialog?: HappyAgentPolicyDialog;
     readonly error?: string;
     readonly rows?: readonly HappyAgentPolicyRow[];
+    readonly memoryNames?: HappyAgentPolicyMemoryNames;
 }) {
     return (
         <HappyAgentPoliciesSettings
             canChange={props.canChange ?? true}
             {...(props.dialog ? { initialDialog: props.dialog } : {})}
             {...(props.error ? { initialError: props.error } : {})}
+            memoryNames={props.memoryNames ?? memoryNames}
             names={names}
             objects={objects}
             onKindLoad={noop}
@@ -252,7 +375,7 @@ function Screen(props: { number: string; screen: string; detail: string; childre
                 <HappyAgentSettingsShell
                     activeCategoryId="policies"
                     categories={categories}
-                    description="Who may do what with this server's computers, repositories, vaults, plugins and secrets"
+                    description="Who may do what with this server's computers, repositories, vaults, plugins, secrets and memory"
                     onCategorySelect={noop}
                     onClose={noop}
                     title="Policies"
@@ -269,7 +392,7 @@ export function HappyCloudPoliciesFlowPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Settings › Policies on a Happy Cloud server: every policy with its mode, format, targets and switch; one policy written as rules or as a Python program; what a member who may not change them sees; the server's own validation refusal; deleting one; and the marks an object wears where a policy refuses it or decides when it is used."
+            summary="Settings › Policies on a Happy Cloud server: every policy with its mode, format, targets and switch, memory's among them; one policy written as rules or as a Python program; what a member who may not change them sees; the server's own validation refusal; deleting one; and the marks an object wears where a policy refuses it or decides when it is used."
             title="Happy Cloud policies flow"
             width={WINDOWS[0].width + 96}
         >
@@ -397,6 +520,35 @@ export function HappyCloudPoliciesFlowPage() {
                         draft: happyAgentPolicyDraftOf(repositoryPolicy),
                     }}
                     error={REFUSAL}
+                />
+            </Screen>
+            <Screen
+                detail="a memory policy: all of memory, its rules naming predicates and classes, picked from what memory shows"
+                number="13"
+                screen="13-edit-memory"
+            >
+                <Page
+                    dialog={{
+                        kind: "edit",
+                        policyId: memoryPolicy.id,
+                        draft: happyAgentPolicyDraftOf(memoryPolicy),
+                    }}
+                />
+            </Screen>
+            <Screen
+                detail="a new memory policy while a policy keeps memory from the reader"
+                number="14"
+                screen="14-create-memory-refused"
+            >
+                <Page
+                    dialog={{
+                        kind: "create",
+                        draft: happyAgentPolicyDraftCreate({ kind: "memory", format: "rules" }),
+                    }}
+                    memoryNames={{
+                        phase: "refused",
+                        message: "Contractors do not read memory.",
+                    }}
                 />
             </Screen>
         </ComponentPage>

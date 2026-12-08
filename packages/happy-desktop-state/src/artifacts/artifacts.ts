@@ -54,6 +54,7 @@ import {
     happyAgentInlineArtifactsStoreCreate,
     type HappyAgentInlineArtifactsStore,
 } from "./artifactInlineStore.js";
+import type { HappyAgentArtifactMemoryAccessClient } from "./artifactMemoryAccess.js";
 import {
     happyAgentArtifactViewerStoreCreate,
     type HappyAgentArtifactViewerStore,
@@ -162,6 +163,8 @@ export interface HappyAgentArtifactsDeps {
     ) => Promise<HappyAgentArtifactSiteOpening>;
     /** A viewer opened an artifact. */
     readonly artifactOpened?: (artifactId: HappyAgentArtifactId) => void;
+    /** Where the reader's consent for an app to use memory is kept, on a server that keeps it. */
+    readonly memoryAccess?: HappyAgentArtifactMemoryAccessClient;
     /** The team, for who a mention names. */
     readonly team?: () => HappyAgentTeamRoster;
 }
@@ -209,6 +212,7 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                 ...(deps.documentInline ? { documentInline: deps.documentInline } : {}),
                 ...(deps.siteOpen ? { siteOpen: deps.siteOpen } : {}),
                 ...(deps.artifactOpened ? { artifactOpened: deps.artifactOpened } : {}),
+                ...(deps.memoryAccess ? { memoryAccess: deps.memoryAccess } : {}),
                 authorsSeen: (authors) => peopleOf().request(authors),
             }),
         );

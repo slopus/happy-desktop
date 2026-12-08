@@ -7286,6 +7286,12 @@ function HappyAgentArtifactViewerSurface(props: {
                     () => undefined,
                 );
             }}
+            memoryAccess={{
+                onAllow: store.memoryAccessAllow,
+                onDecline: store.memoryAccessDecline,
+                onRevoke: store.memoryAccessRevoke,
+                onErrorDismiss: store.memoryAccessErrorDismiss,
+            }}
             rename={{
                 onOpen: store.renameOpen,
                 onCancel: store.renameCancel,
@@ -8014,6 +8020,12 @@ function HappyAgentArtifactPanelViewerSurface(props: {
                     () => undefined,
                 );
             }}
+            memoryAccess={{
+                onAllow: store.memoryAccessAllow,
+                onDecline: store.memoryAccessDecline,
+                onRevoke: store.memoryAccessRevoke,
+                onErrorDismiss: store.memoryAccessErrorDismiss,
+            }}
             rename={{
                 onOpen: store.renameOpen,
                 onCancel: store.renameCancel,
@@ -8092,6 +8104,12 @@ function HappyAgentArtifactTabSurface(props: {
                     () => undefined,
                 );
             }}
+            memoryAccess={{
+                onAllow: store.memoryAccessAllow,
+                onDecline: store.memoryAccessDecline,
+                onRevoke: store.memoryAccessRevoke,
+                onErrorDismiss: store.memoryAccessErrorDismiss,
+            }}
             rename={{
                 onOpen: store.renameOpen,
                 onCancel: store.renameCancel,
@@ -8144,6 +8162,7 @@ const VIEWER_OPENING = {
     markdownView: "document",
     deletion: { phase: "idle" },
     rename: { phase: "closed" },
+    memoryAccess: { phase: "none" },
 } as const satisfies import("happy-desktop-state").HappyAgentArtifactViewerSnapshot;
 
 /** The identity of a chat's narrowing, so the list is told only when it changes. */

@@ -21,7 +21,16 @@ export const HAPPY_AGENT_POLICY_KIND_TEXT: Readonly<
     vault: { one: "Vault", many: "Vaults" },
     plugin: { one: "Plugin installation", many: "Plugin installations" },
     secret: { one: "Secret", many: "Secrets" },
+    memory: { one: "Memory", many: "Memory" },
 };
+
+/**
+ * Whether a kind is one object, all of it, rather than objects to pick: a
+ * memory policy always covers the whole of memory.
+ */
+export function happyAgentPolicyKindWhole(kind: HappyAgentPolicyKind): boolean {
+    return kind === "memory";
+}
 
 /** What each mode does, in one line under the choice. */
 export const HAPPY_AGENT_POLICY_MODE_TEXT: Readonly<Record<HappyAgentPolicyMode, string>> = {
@@ -68,6 +77,9 @@ export function happyAgentPolicyClauseEmpty(): HappyAgentPolicyDraftClause {
         tools: [],
         toolClasses: [],
         paths: [],
+        classes: [],
+        entities: [],
+        predicates: [],
     };
 }
 
@@ -152,7 +164,8 @@ export function happyAgentPolicyDraftOf(policy: HappyAgentPolicy): HappyAgentPol
 export function happyAgentPolicyDraftTargets(
     draft: HappyAgentPolicyDraft,
 ): HappyAgentPolicyTargets | undefined {
-    if (draft.allTargets) return { kind: draft.kind, all: true };
+    if (draft.allTargets || happyAgentPolicyKindWhole(draft.kind))
+        return { kind: draft.kind, all: true };
     return draft.targetIds.length === 0
         ? undefined
         : { kind: draft.kind, ids: [...draft.targetIds] };
@@ -178,7 +191,7 @@ export function happyAgentPolicyDraftRefusal(draft: HappyAgentPolicyDraft): stri
     if (description.length > 500) return "A description is at most 500 characters.";
     if (happyAgentPolicyDraftTargets(draft) === undefined)
         return `Pick the ${HAPPY_AGENT_POLICY_KIND_TEXT[draft.kind].many.toLowerCase()} this covers, or cover every one of them.`;
-    if (!draft.allTargets && draft.targetIds.length > 64)
+    if (!draft.allTargets && !happyAgentPolicyKindWhole(draft.kind) && draft.targetIds.length > 64)
         return "A policy covers at most 64 objects. Cover every one of them instead.";
     if (draft.format === "code" && draft.code.trim().length === 0)
         return "Write the program this policy runs.";
@@ -203,6 +216,9 @@ const CLAUSE_LISTS = [
     "tools",
     "toolClasses",
     "paths",
+    "classes",
+    "entities",
+    "predicates",
 ] as const;
 
 /** A rule's or clause's who-and-where fields from raw JSON, or why they cannot be read. */
@@ -232,6 +248,9 @@ function clauseParse(
         tools: lists.tools ?? [],
         toolClasses: lists.toolClasses ?? [],
         paths: lists.paths ?? [],
+        classes: lists.classes ?? [],
+        entities: lists.entities ?? [],
+        predicates: lists.predicates ?? [],
     };
 }
 
@@ -300,7 +319,7 @@ export function happyAgentPolicyTargetsText(
     targets: HappyAgentPolicyTargets,
     names: ReadonlyMap<string, string>,
 ): string {
-    if ("all" in targets)
+    if ("all" in targets || happyAgentPolicyKindWhole(targets.kind))
         return `All ${HAPPY_AGENT_POLICY_KIND_TEXT[targets.kind].many.toLowerCase()}`;
     const listed = targets.ids.slice(0, 3).map((id) => names.get(id) ?? id);
     const rest = targets.ids.length - listed.length;
