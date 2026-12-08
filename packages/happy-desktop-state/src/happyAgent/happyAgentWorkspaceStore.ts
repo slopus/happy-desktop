@@ -10250,20 +10250,15 @@ export function happyAgentWorkspaceStoreCreate(
                           (subtask) => subtask.workspaceId === groupId,
                       )?.conversation.id as HappyAgentSessionId | undefined);
             if (agentId === undefined) return false;
-            const layout = happyAgentTaskLayoutTabOpen(
-                owned.layout ?? null,
-                own,
-                {
-                    kind: "file",
-                    agentId,
-                    path,
-                    // Changes asked for are shown, as the conversation's
-                    // edits where Git keeps none; otherwise the file shows
-                    // its changes where it has some.
-                    view: kind === "diff" ? kind : fileKindResolve(groupId, path, kind),
-                },
-                "side",
-            );
+            const layout = happyAgentTaskLayoutTabOpen(owned.layout ?? null, own, {
+                kind: "file",
+                agentId,
+                path,
+                // Changes asked for are shown, as the conversation's
+                // edits where Git keeps none; otherwise the file shows
+                // its changes where it has some.
+                view: kind === "diff" ? kind : fileKindResolve(groupId, path, kind),
+            });
             if (owner.kind === "task") list.taskLayoutUpdate(owner.task.id, layout);
             else list.subtaskLayoutUpdate(own, layout);
             if (selection !== undefined) taskFileRevealSet(groupId, path, selection);

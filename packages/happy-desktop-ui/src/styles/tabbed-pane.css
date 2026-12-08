@@ -563,6 +563,7 @@
     .happy-tabbed-pane[data-tab-sizing="content"]
         .happy-tabs__tab:is(
             :hover,
+            [data-active],
             [data-close-revealed],
             :focus-visible,
             :has(:focus-visible)

@@ -367,14 +367,19 @@ function elementsReuse<T>(previous: readonly T[], next: readonly T[]): readonly 
 }
 
 function subtasksProject(tasks: BotGroup["subtasks"]): readonly HappyAgentBotSubtask[] {
-    return tasks.map((task) => ({
-        workspaceId: task.workspaceId as HappyAgentWorktreeId,
-        path: task.path,
-        ...(task.scope === undefined ? {} : { scope: task.scope }),
-        conversation: happyAgentConversationSummaryProject(conversationProject(task.session)),
-        subtasks: subtasksProject(task.subtasks),
-        ...(task.layout === undefined ? {} : { layout: happyAgentTaskLayoutProject(task.layout) }),
-    }));
+    return tasks.map((task) => {
+        const conversation = conversationProject(task.session);
+        return {
+            workspaceId: task.workspaceId as HappyAgentWorktreeId,
+            path: task.path,
+            ...(task.scope === undefined ? {} : { scope: task.scope }),
+            conversation: happyAgentConversationSummaryProject(conversation),
+            subtasks: subtasksProject(task.subtasks),
+            ...(task.layout === undefined
+                ? {}
+                : { layout: happyAgentTaskLayoutProject(task.layout, conversation.id) }),
+        };
+    });
 }
 
 /* The connection hands back the very same bot and task groups for the ones nothing changed in. */
@@ -409,12 +414,13 @@ function botProject(bot: BotGroup): HappyAgentBot {
 function taskProject(task: TaskGroup): HappyAgentTask {
     const cached = taskProjections.get(task);
     if (cached !== undefined) return cached;
+    const conversation = conversationProject(task.session);
     const value: HappyAgentTask = {
         id: task.id as HappyAgentTaskId,
         workspaceId: task.workspaceId as HappyAgentWorktreeId,
         name: task.name,
         ...(task.shortName === undefined ? {} : { shortName: task.shortName }),
-        conversation: happyAgentConversationSummaryProject(conversationProject(task.session)),
+        conversation: happyAgentConversationSummaryProject(conversation),
         subtasks: subtasksProject(task.subtasks),
         owner:
             task.owner === null
@@ -434,7 +440,9 @@ function taskProject(task: TaskGroup): HappyAgentTask {
         ...(task.membership === undefined
             ? {}
             : { membership: { orderKey: task.membership.orderKey } }),
-        ...(task.layout === undefined ? {} : { layout: happyAgentTaskLayoutProject(task.layout) }),
+        ...(task.layout === undefined
+            ? {}
+            : { layout: happyAgentTaskLayoutProject(task.layout, conversation.id) }),
     };
     taskProjections.set(task, value);
     return value;

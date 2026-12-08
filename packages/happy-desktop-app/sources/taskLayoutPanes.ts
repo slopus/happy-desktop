@@ -3,7 +3,6 @@ import {
     happyAgentTaskLayoutSizeShown,
     type HappyAgentSessionId,
     type HappyAgentTaskLayout,
-    type HappyAgentTaskLayoutPaneName,
     type HappyAgentTaskLayoutSize,
     type HappyAgentTaskLayoutTab,
     type HappyAgentTaskLayoutTabId,
@@ -67,31 +66,6 @@ export function taskPanesOf(
 }
 
 /**
- * How a pane's top edge is drawn, from what it holds and never stored: the
- * task's own chat alone runs to the edge with nothing over it; any other lone
- * tab shows its one header row in the band at the top, its name and controls;
- * two or more tabs, shared or this viewer's own, show the strip in that same
- * band, and the front view's controls float one row below it.
- */
-export type TaskPaneChrome = "none" | "lone" | "strip";
-
-/** The chrome a pane of `count` tabs draws, `frontOwnChat` saying its front tab is the task's own chat. */
-export function taskPaneChrome(count: number, frontOwnChat: boolean): TaskPaneChrome {
-    if (count > 1) return "strip";
-    return frontOwnChat ? "none" : "lone";
-}
-
-/** The pane holding `agentId`'s chat, if any. */
-export function taskPanesChatPane(
-    panes: TaskPanes,
-    agentId: HappyAgentSessionId,
-): HappyAgentTaskLayoutPaneName | undefined {
-    const holds = (pane: TaskPane | undefined) =>
-        pane?.tabs.some((tab) => tab.kind === "chat" && tab.agentId === agentId) === true;
-    return holds(panes.main) ? "main" : holds(panes.side) ? "side" : undefined;
-}
-
-/**
  * Where a shared tab lands among its pane's shared tabs after the strip was
  * reordered to `stripIds`: its place among the other shared tabs. One dropped
  * among local views therefore lands at the end of the shared group.
@@ -100,15 +74,6 @@ export function taskTabReorderIndex(stripIds: readonly string[], movedStripId: s
     return stripIds
         .slice(0, Math.max(0, stripIds.indexOf(movedStripId)))
         .filter((id) => taskTabIdOf(id) !== undefined).length;
-}
-
-/**
- * Where a shared tab dropped on another pane's strip at `index` lands among
- * that pane's `sharedCount` shared tabs: at the slot it was let go at, or at
- * the end of the shared group when let go among local views.
- */
-export function taskTabDropIndex(index: number | undefined, sharedCount: number): number {
-    return index === undefined ? sharedCount : Math.min(index, sharedCount);
 }
 
 /** A browser tab's name until its page says otherwise: the address's host. */

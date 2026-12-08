@@ -121,38 +121,70 @@ export const HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE: HappyAgentTaskLayoutSize = {
     side: 1,
 };
 
+/** The plain chat's one tab carries this id when it is drawn without a stored layout. */
+const PLAIN_CHAT_TAB = "chat" as HappyAgentTaskLayoutTabId;
+
 /** The id the chat of a stored `overlay` takes as the side pane's tab. */
 const DOCKED_CHAT_TAB = "dockedchat";
 
+/** `base`, or `base` numbered from 2, whichever no tab of `tabs` has yet. */
+function tabIdFree(
+    base: string,
+    tabs: readonly HappyAgentTaskLayoutTab[],
+): HappyAgentTaskLayoutTabId {
+    let id = base;
+    for (let n = 2; tabs.some((tab) => tab.id === id); n++) id = `${base}${String(n)}`;
+    return id as HappyAgentTaskLayoutTabId;
+}
+
 /**
- * The layout as the server stated it, with this client's identifiers. The
- * connection's reader has already refused anything unreadable, so a `single`
- * or a `split` only gains the brands.
+ * The layout as the server stated it, with this client's identifiers, drawn
+ * the way this client shows a task: main is the task's own chat alone, and
+ * everything else is a tab of the side pane.
  *
- * This client does not float a chat over main. A stored `overlay`, which the
- * server still keeps and its agent tools still make, is drawn as the split it
- * stands for: main as it is, and the floated chat as the side pane's one tab.
- * Nothing is written for that; the next change a person makes is made to the
- * split and stores it. The chat's tab takes the same id every time, so the
- * same stored layout always reads as the same split.
+ * A stored layout that puts something else in main, or leaves the own chat
+ * out of it, which the server's agent tools and older clients still make, is
+ * drawn as main's own chat with main's other tabs moved to the side pane ahead
+ * of the side's own, in order, and the side shown. What main showed stays in
+ * front there. A stored `overlay` reads the same way, its floated chat one
+ * more tab of the side. Nothing is written for that; the next change a person
+ * makes is made to what is drawn and stores it. Tabs this adds take the same
+ * ids every time, so the same stored layout always reads the same.
  */
 export function happyAgentTaskLayoutProject(
     layout: TaskLayout | null | undefined,
+    ownAgentId: HappyAgentSessionId,
 ): HappyAgentTaskLayout | null | undefined {
-    if (layout?.kind !== "overlay") return layout as HappyAgentTaskLayout | null | undefined;
+    if (layout === null || layout === undefined) return layout;
+    const own = (tab: HappyAgentTaskLayoutTab) => tab.kind === "chat" && tab.agentId === ownAgentId;
     const main = layout.main as HappyAgentTaskLayoutPane;
-    let id = DOCKED_CHAT_TAB;
-    for (let n = 2; main.tabs.some((tab) => tab.id === id); n++) id = `${DOCKED_CHAT_TAB}${n}`;
-    const chat: HappyAgentTaskLayoutTab = {
-        id: id as HappyAgentTaskLayoutTabId,
+    if (layout.kind !== "overlay" && main.tabs.length === 1 && own(main.tabs[0]!))
+        return layout as HappyAgentTaskLayout;
+    let side: HappyAgentTaskLayoutPane | undefined;
+    if (layout.kind === "split") side = layout.side as HappyAgentTaskLayoutPane;
+    else if (layout.kind === "overlay") {
+        const docked: HappyAgentTaskLayoutTab = {
+            id: tabIdFree(DOCKED_CHAT_TAB, main.tabs),
+            kind: "chat",
+            agentId: layout.agentId as HappyAgentSessionId,
+        };
+        side = { tabs: [docked], active: docked.id };
+    }
+    const tabs = [...main.tabs, ...(side?.tabs ?? [])];
+    const chat = tabs.find(own) ?? {
+        id: tabIdFree(PLAIN_CHAT_TAB, tabs),
         kind: "chat",
-        agentId: layout.agentId as HappyAgentSessionId,
+        agentId: ownAgentId,
     };
+    const rest = tabs.filter((tab) => tab !== chat);
+    const first = rest[0];
+    if (first === undefined) return null;
+    const front = [main.active, side?.active].find((id) => rest.some((tab) => tab.id === id));
     return {
         kind: "split",
-        main,
-        side: { tabs: [chat], active: chat.id },
-        size: null,
+        main: { tabs: [chat], active: chat.id },
+        side: { tabs: rest, active: front ?? first.id },
+        size: layout.kind === "split" ? (layout.size as HappyAgentTaskLayoutSize | null) : null,
         sideCollapsed: false,
     };
 }
@@ -187,9 +219,6 @@ const tabIdCreate = cuid2Create(Date.now);
 export function happyAgentTaskLayoutTabIdCreate(): HappyAgentTaskLayoutTabId {
     return tabIdCreate() as HappyAgentTaskLayoutTabId;
 }
-
-/** The plain chat's one tab carries this id when it is drawn without a stored layout. */
-const PLAIN_CHAT_TAB = "chat" as HappyAgentTaskLayoutTabId;
 
 /** A task's layout to draw: its stored one, or its plain chat as a lone tab in main. */
 export function happyAgentTaskLayoutShown(
@@ -236,10 +265,6 @@ function targetOf(tab: HappyAgentTaskLayoutTab): string | undefined {
         case "browser":
             return undefined;
     }
-}
-
-function panesOf(layout: HappyAgentTaskLayout): readonly HappyAgentTaskLayoutPane[] {
-    return layout.kind === "split" ? [layout.main, layout.side] : [layout.main];
 }
 
 /** Which pane holds a tab, if any. */
@@ -440,65 +465,21 @@ export function happyAgentTaskLayoutTabClose(
 }
 
 /**
- * Moves a tab to `to`, at `index` among that pane's tabs or after the last,
- * and brings it to the front there. Moving to the side of a layout without
- * one opens the side pane with it (see `sideOpened`). Moving within a pane
- * reorders it.
- *
- * A side pane's one tab, not a chat, moved to main as a whole (no `index`)
- * while main holds only the task's own chat trades places with that chat: the
- * document takes the room and the chat stays at hand beside it. Dropped into
- * main's strip at a slot, it is a tab among tabs.
+ * Moves a side tab to `index` among the side pane's tabs, or after the last,
+ * and brings it to the front there.
  */
 export function happyAgentTaskLayoutTabMove(
     stored: HappyAgentTaskLayout | null,
     ownAgentId: HappyAgentSessionId,
     tabId: HappyAgentTaskLayoutTabId,
-    to: HappyAgentTaskLayoutPaneName,
     index?: number,
 ): HappyAgentTaskLayout | null {
-    const layout = happyAgentTaskLayoutShown(stored, ownAgentId);
-    const from = happyAgentTaskLayoutPaneOf(layout, tabId);
-    if (from === undefined) return stored;
-    const tab = panesOf(layout)
-        .flatMap((pane) => pane.tabs)
-        .find((candidate) => candidate.id === tabId)!;
-    const insert = (pane: HappyAgentTaskLayoutPane | undefined): HappyAgentTaskLayoutPane => {
-        const tabs = (pane?.tabs ?? []).filter((candidate) => candidate.id !== tabId);
-        tabs.splice(Math.min(index ?? tabs.length, tabs.length), 0, tab);
-        return { tabs, active: tabId };
-    };
-    const remove = (pane: HappyAgentTaskLayoutPane) => tabRemoved(pane, tabId);
-    if (layout.kind !== "split") {
-        if (to === "main") return paneReplace(layout, "main", insert(layout.main), ownAgentId);
-        return sideOpened(remove(layout.main), tab, ownAgentId);
-    }
-    const mainOnly = layout.main.tabs.length === 1 ? layout.main.tabs[0] : undefined;
-    if (
-        to === "main" &&
-        from === "side" &&
-        index === undefined &&
-        layout.side.tabs.length === 1 &&
-        tab.kind !== "chat" &&
-        mainOnly?.kind === "chat" &&
-        mainOnly.agentId === ownAgentId
-    )
-        return layoutMake(ownAgentId, {
-            ...layout,
-            main: { tabs: [tab], active: tab.id },
-            side: { tabs: [mainOnly], active: mainOnly.id },
-            sideCollapsed: false,
-        });
-    const main =
-        to === "main" ? insert(layout.main) : from === "main" ? remove(layout.main) : layout.main;
-    const side =
-        to === "side" ? insert(layout.side) : from === "side" ? remove(layout.side) : layout.side;
-    return layoutMake(ownAgentId, {
-        ...layout,
-        main,
-        side,
-        sideCollapsed: to === "side" ? false : layout.sideCollapsed,
-    });
+    if (stored?.kind !== "split") return stored;
+    const tab = stored.side.tabs.find((candidate) => candidate.id === tabId);
+    if (tab === undefined) return stored;
+    const tabs = stored.side.tabs.filter((candidate) => candidate.id !== tabId);
+    tabs.splice(Math.min(index ?? tabs.length, tabs.length), 0, tab);
+    return layoutMake(ownAgentId, { ...stored, side: { tabs, active: tabId } });
 }
 
 /** A tab to open, before it has an identifier. */
@@ -509,10 +490,11 @@ export type HappyAgentTaskLayoutTabOpen = HappyAgentTaskLayoutTab extends infer 
     : never;
 
 /**
- * Opens something in `pane`, after the tab in front there, and brings it to
- * the front. What is open already, anywhere in the layout, is brought to the
- * front where it is instead, and a file opened again in another view takes
- * that view. Opening to the side shows the side pane.
+ * Opens something in the side pane, after the tab in front there, and brings
+ * it to the front; main is the task's own chat alone. What is open already,
+ * anywhere in the layout, is brought to the front where it is instead, and a
+ * file opened again in another view takes that view. Opening shows the side
+ * pane.
  *
  * A file that ends up in front of the side pane of a split nobody has sized
  * gives the split half the room, in the same change, as the server's
@@ -522,11 +504,9 @@ export function happyAgentTaskLayoutTabOpen(
     stored: HappyAgentTaskLayout | null,
     ownAgentId: HappyAgentSessionId,
     opened: HappyAgentTaskLayoutTabOpen,
-    pane: HappyAgentTaskLayoutPaneName,
 ): HappyAgentTaskLayout | null {
-    const next = tabOpen(stored, ownAgentId, opened, pane);
-    if (opened.kind !== "file" || pane !== "side" || next?.kind !== "split" || next.size !== null)
-        return next;
+    const next = tabOpen(stored, ownAgentId, opened);
+    if (opened.kind !== "file" || next?.kind !== "split" || next.size !== null) return next;
     const front = next.side.tabs.find((tab) => tab.id === next.side.active);
     return front?.kind === "file" && front.agentId === opened.agentId && front.path === opened.path
         ? { ...next, size: HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE }
@@ -537,7 +517,6 @@ function tabOpen(
     stored: HappyAgentTaskLayout | null,
     ownAgentId: HappyAgentSessionId,
     opened: HappyAgentTaskLayoutTabOpen,
-    pane: HappyAgentTaskLayoutPaneName,
 ): HappyAgentTaskLayout | null {
     const layout = happyAgentTaskLayoutShown(stored, ownAgentId);
     const candidate = {
@@ -565,7 +544,6 @@ function tabOpen(
         tabs.splice(tabs.findIndex((tab) => tab.id === into.active) + 1, 0, candidate);
         return { tabs, active: candidate.id };
     };
-    if (pane === "main") return paneReplace(layout, "main", after(layout.main), ownAgentId);
     if (layout.kind === "split")
         return layoutMake(ownAgentId, {
             ...layout,
@@ -591,21 +569,4 @@ export function happyAgentTaskLayoutSideCollapsedSet(
     sideCollapsed: boolean,
 ): HappyAgentTaskLayout | null {
     return stored?.kind === "split" ? layoutMake(ownAgentId, { ...stored, sideCollapsed }) : stored;
-}
-
-/**
- * Moves `agentId`'s chat out of main to the side pane, in front there, where
- * main keeps something else to show: what main shows takes the room and the
- * chat stays at hand beside it.
- */
-export function happyAgentTaskLayoutChatBeside(
-    stored: HappyAgentTaskLayout | null,
-    ownAgentId: HappyAgentSessionId,
-    agentId: HappyAgentSessionId,
-): HappyAgentTaskLayout | null {
-    const { main } = happyAgentTaskLayoutShown(stored, ownAgentId);
-    const chat = main.tabs.find((tab) => tab.kind === "chat" && tab.agentId === agentId);
-    return chat === undefined || main.tabs.length < 2
-        ? stored
-        : happyAgentTaskLayoutTabMove(stored, ownAgentId, chat.id, "side");
 }
