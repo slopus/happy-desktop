@@ -78,12 +78,6 @@ export type HappyAgentPanelViewMemory =
  */
 export interface HappyAgentPanelMemory {
     readonly open: boolean;
-    /**
-     * The task's shared side pane the panel was open beside, as
-     * `HappyAgentPanelStore.sharedSideApply` names it. A panel left open beside
-     * a shared pane that has since changed is not opened again.
-     */
-    readonly sharedSide?: string;
     readonly browsers: readonly HappyAgentPanelBrowserMemory[];
     readonly active: HappyAgentPanelViewMemory;
     /** Pages the group's browser visited, most recent first. */
@@ -369,7 +363,6 @@ function panelParse(value: unknown): HappyAgentPanelMemory | undefined {
     );
     const panel: HappyAgentPanelMemory = {
         open: record.open === true,
-        ...(typeof record.sharedSide === "string" ? { sharedSide: record.sharedSide } : {}),
         browsers,
         active,
         ...(recent.length === 0 ? {} : { recent }),

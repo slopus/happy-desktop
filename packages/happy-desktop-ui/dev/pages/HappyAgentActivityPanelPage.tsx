@@ -6,6 +6,7 @@ import type {
     HappyAgentTodo,
 } from "happy-desktop-state";
 import { Button } from "../../src/Button";
+import { BrowserStart } from "../../src/BrowserPanel";
 import {
     HappyAgentActivityPanel,
     type HappyAgentActivityCompute,
@@ -232,6 +233,49 @@ export function HappyAgentActivityPanelPage() {
             summary="Happy Agent session activity monitor (`/goal`, `/tasks`, `/agents`, `/ps`): a cloud chat's computer and checkouts head it, live agents and terminals lead, settled agents stay in a collapsed disclosure, and agent rows can open their session. SSE-reactive."
             title="HappyAgentActivityPanel"
         >
+            <Specimen
+                detail="320 px pane · the same creation choices with or without real tabs"
+                label="Cloud pane home"
+                number="00"
+                stage="surface"
+            >
+                <div style={{ display: "flex", width: 320, height: 420 }}>
+                    <HappyAgentActivityPanel
+                        backgroundProcesses={[]}
+                        now={NOW}
+                        placement="panel"
+                        subagents={subagents.slice(0, 1)}
+                        tasks={[]}
+                        leading={
+                            <BrowserStart
+                                onPageOpen={() => undefined}
+                                recent={[]}
+                                tools={[
+                                    {
+                                        id: "document",
+                                        icon: "doc",
+                                        label: "Document",
+                                        onSelect: () => undefined,
+                                    },
+                                    {
+                                        id: "files",
+                                        icon: "files",
+                                        label: "Files",
+                                        onSelect: () => undefined,
+                                    },
+                                    {
+                                        id: "page",
+                                        icon: "globe",
+                                        label: "Web page",
+                                        address: true,
+                                        onSelect: () => undefined,
+                                    },
+                                ]}
+                            />
+                        }
+                    />
+                </div>
+            </Specimen>
             <Specimen
                 detail="a live fixture: complete and resume its active subagent to inspect stable alignment across reactive updates"
                 label="Dynamic populated"

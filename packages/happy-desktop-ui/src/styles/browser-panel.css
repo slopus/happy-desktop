@@ -145,6 +145,11 @@
     background: var(--surface);
 }
 
+.happy-browser-panel__start[data-standalone] {
+    position: static;
+    overflow: visible;
+}
+
 .happy-browser-panel__start-list {
     box-sizing: border-box;
     display: flex;
