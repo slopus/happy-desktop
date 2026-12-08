@@ -41,8 +41,6 @@ export interface TaskPane {
 export interface TaskPanes {
     readonly main: TaskPane;
     readonly side?: TaskPane;
-    /** The chat floated over main, by its agent; an `overlay` layout's `agentId`. */
-    readonly floating?: HappyAgentSessionId;
     /** The shared side pane is folded away; false where there is none. */
     readonly sideCollapsed: boolean;
     /** The split's size as drawn; absent where the layout has no split. */
@@ -65,8 +63,6 @@ export function taskPanesOf(
                 sideCollapsed: layout.sideCollapsed,
                 size: happyAgentTaskLayoutSizeShown(layout),
             };
-        case "overlay":
-            return { main: layout.main, floating: layout.agentId, sideCollapsed: false };
     }
 }
 

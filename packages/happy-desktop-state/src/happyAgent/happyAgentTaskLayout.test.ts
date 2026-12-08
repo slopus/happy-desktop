@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { taskLayoutRead } from "../happyAgentConnection/taskLayout.js";
 import {
-    happyAgentTaskLayoutChatFloat,
+    happyAgentTaskLayoutChatBeside,
     happyAgentTaskLayoutProject,
     happyAgentTaskLayoutTabClose,
     happyAgentTaskLayoutTabMove,
@@ -89,32 +89,42 @@ it("moves a tab into main's strip at a slot, and the emptied side goes", () => {
     });
 });
 
-it("floats the task's own chat over a side pane's lone document moved to main whole", () => {
+it("trades a side pane's lone document moved to main whole with the task's own chat", () => {
     expect(happyAgentTaskLayoutTabMove(split, own, id("doc"), "main")).toEqual({
-        kind: "overlay",
-        main: {
-            tabs: [{ id: "doc", kind: "artifact", artifactId: "art", version: null }],
-            active: "doc",
-        },
-        agentId: own,
+        ...split,
+        main: split.side,
+        side: split.main,
     });
 });
 
-it("keeps no tab of the floated chat in main, and refuses to float the only thing shown", () => {
-    const withSub: HappyAgentTaskLayout = {
-        ...split,
-        main: {
-            tabs: [...split.main.tabs, { id: id("sub"), kind: "chat", agentId: subtask }],
-            active: id("sub"),
+it("reads a stored overlay as a split, its floated chat the side pane's one tab", () => {
+    const overlay = { kind: "overlay", main: split.side, agentId: subtask };
+    const read = happyAgentTaskLayoutProject(taskLayoutRead(overlay));
+    expect(read).toEqual({
+        kind: "split",
+        main: split.side,
+        side: {
+            tabs: [{ id: "dockedchat", kind: "chat", agentId: subtask }],
+            active: "dockedchat",
         },
+        size: null,
+        sideCollapsed: false,
+    });
+    // The same stored layout always reads as the same split.
+    expect(happyAgentTaskLayoutProject(taskLayoutRead(overlay))).toEqual(read);
+});
+
+it("moves the task's chat beside what main shows, and leaves a lone chat where it is", () => {
+    const tabs: HappyAgentTaskLayout = {
+        kind: "single",
+        main: { tabs: [...split.main.tabs, ...split.side.tabs], active: id("doc") },
     };
-    const floated = happyAgentTaskLayoutChatFloat(withSub, own, subtask);
-    expect(floated?.kind).toBe("overlay");
-    if (floated?.kind !== "overlay") return;
-    expect(floated.agentId).toBe(subtask);
-    expect(floated.main.tabs.map((tab) => tab.id)).toEqual(["chat", "doc"]);
-    expect(floated.main.active).toBe("doc");
-    expect(happyAgentTaskLayoutChatFloat(null, own, own)).toBeNull();
+    expect(happyAgentTaskLayoutChatBeside(tabs, own, own)).toEqual({
+        ...split,
+        main: split.side,
+        side: split.main,
+    });
+    expect(happyAgentTaskLayoutChatBeside(null, own, own)).toBeNull();
 });
 
 it("refuses a 65th tab rather than dropping anybody's", () => {
