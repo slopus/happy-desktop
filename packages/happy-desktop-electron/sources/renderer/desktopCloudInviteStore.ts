@@ -200,8 +200,8 @@ export function desktopCloudServerLeft(
 
 /**
  * Hands a link the system opened Happy with, or one pressed inside the
- * window, to what shows it: the Cloud's servers, an invitation, or the server
- * an instance link names. A Cloud link on a shell without Happy Cloud goes
+ * window, to what shows it: the Cloud's servers, one of them by its handle,
+ * an invitation, or the server an instance link names. A Cloud link on a shell without Happy Cloud goes
  * the way of any link this app cannot open. The link is never logged: an
  * invitation's is a secret.
  */
@@ -210,6 +210,11 @@ export function desktopExternalLinkRoute(
     to: {
         /** `happy://cloud/servers`; absent without Happy Cloud. */
         readonly cloudServers?: () => void;
+        /**
+         * `happy://cloud/servers/<name>` or `https://happybases.com/servers/<name>`,
+         * by the server's handle; absent without Happy Cloud.
+         */
+        readonly cloudServer?: (name: string) => void;
         /** An invite link; absent without Happy Cloud. */
         readonly cloudInvite?: (invite: HappyCloudInviteLink) => void;
         /** Every other link, and a Cloud link nothing here can show. */
@@ -218,6 +223,7 @@ export function desktopExternalLinkRoute(
 ): void {
     const link = happyExternalLinkParse(url);
     if (link.kind === "cloudServers" && to.cloudServers) to.cloudServers();
+    else if (link.kind === "cloudServer" && to.cloudServer) to.cloudServer(link.name);
     else if (link.kind === "cloudInvite" && to.cloudInvite) to.cloudInvite(link.invite);
     else to.other(url);
 }

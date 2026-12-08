@@ -36,6 +36,7 @@ import {
     type AppHappyAgentDaemonStore,
     type AppHappyAgentUpdateStore,
     type AppHappyAgentOutageStore,
+    type AppSidebarAnnouncementStore,
     type AppHappyAgentReleaseNotesStore,
     type AppHappyAgentAppVersions,
     type AppHappyAgentUpdate,
@@ -99,6 +100,7 @@ import {
     type HappyAgentWindowStore,
     type HappyAgentModelPreferencePersistence,
     type HappyAgentSessionId,
+    happyCloudServerLinkParse,
 } from "happy-desktop-state";
 import {
     avatarPlaceholderStillUrl,
@@ -143,7 +145,11 @@ import {
     type DesktopUpdateSnapshot,
     type HappyDesktopBridge,
 } from "../shared/desktopContract";
-import { happyCloudServerNameOf } from "../shared/happyCloud";
+import { happyCloudConnectionId, happyCloudServerNameOf } from "../shared/happyCloud";
+import {
+    desktopCloudWaitlistStoreCreate,
+    type DesktopCloudWaitlistStore,
+} from "./desktopCloudWaitlistStore";
 import { desktopStartRequestFromValues, desktopStartupValues } from "./desktopStartupModel";
 import { dockUnreadPublish, happyAgentEntryUnreadCount } from "./dockUnread";
 import { happyAgentListedConversations } from "./happyAgentListed";
@@ -608,6 +614,8 @@ function HappyAgentBoundary(props: {
     windowState: HappyAgentWindowStore;
     /** A Happy Cloud server's: its account's servers, from its setup's first step. */
     cloudServersShow?: () => void;
+    /** News on the sidebar footer's row, such as a server let off Happy Cloud's waitlist. */
+    sidebarAnnouncement?: AppSidebarAnnouncementStore;
 }) {
     const update = props.update;
     return (
@@ -626,6 +634,9 @@ function HappyAgentBoundary(props: {
                 ...(props.agentUpdate ? { agentUpdate: props.agentUpdate } : {}),
                 ...(props.agentReleaseNotes ? { agentReleaseNotes: props.agentReleaseNotes } : {}),
                 ...(props.agentOutage ? { agentOutage: props.agentOutage } : {}),
+                ...(props.sidebarAnnouncement
+                    ? { sidebarAnnouncement: props.sidebarAnnouncement }
+                    : {}),
                 debug: props.debug,
                 ...(props.performance ? { performance: props.performance } : {}),
                 ...(props.consoleWatch ? { consoleWatch: props.consoleWatch } : {}),
@@ -972,6 +983,8 @@ interface DesktopRendererProps {
     agentBroken: DesktopAgentBrokenStore;
     /** The same outage once the window has reached the agent, told beside its work. */
     agentOutage: AppHappyAgentOutageStore;
+    /** Happy Cloud's waitlist, whose news the sidebar tells; absent without Happy Cloud. */
+    cloudWaitlist?: DesktopCloudWaitlistStore;
 }
 
 /**
@@ -1320,6 +1333,9 @@ function DesktopScreens(props: DesktopRendererProps) {
                                         browserContent={props.browserContent}
                                         commandPalette={ui.commandPalette}
                                         connectionOnboarding
+                                        {...(props.cloudWaitlist
+                                            ? { sidebarAnnouncement: props.cloudWaitlist }
+                                            : {})}
                                         {...(props.cloudConnect &&
                                         cloudServerConnectionOf(entry.id) !== undefined
                                             ? {
@@ -1610,6 +1626,7 @@ function DesktopRuntimeContent(
             debug={props.debug}
             {...(props.performance ? { performance: props.performance } : {})}
             {...(props.consoleWatch ? { consoleWatch: props.consoleWatch } : {})}
+            {...(props.cloudWaitlist ? { sidebarAnnouncement: props.cloudWaitlist } : {})}
             profiler={props.profiler}
             browserContent={props.browserContent}
             htmlPreview={props.htmlPreview}
@@ -2230,6 +2247,15 @@ if (mediaPreviewBridge) {
                   }
                 : undefined;
         if (serverHost) appDisposers.push(() => serverHost.sessions[Symbol.dispose]());
+        // Happy Cloud's waitlist as this computer remembers it: a server let
+        // in is told in the sidebar, and pressing the news opens it.
+        const cloudWaitlist =
+            serverHost && desktopBridge.happyCloud
+                ? desktopCloudWaitlistStoreCreate({
+                      storage: localStorage,
+                      open: (connectionId) => cloudServerShow(connectionId),
+                  })
+                : undefined;
         const happyAgents = happyAgentDirectoryStoreCreate(desktopBridge, runtimeStore, {
             cloudHostFor: auth.hostFor,
             ...(cloudWebSession
@@ -2245,6 +2271,7 @@ if (mediaPreviewBridge) {
             // Happy Cloud is offered only on a shell that reaches it itself. The
             // shell decides which builds do: development, Nightly, and previews.
             ...(serverHost && desktopBridge.happyCloud ? { cloud: true } : {}),
+            ...(cloudWaitlist ? { waitlist: cloudWaitlist } : {}),
             attentionFollow(id, source) {
                 preferencesFor(id);
                 const attentionStop = attentionFollow(id, source);
@@ -2353,7 +2380,36 @@ if (mediaPreviewBridge) {
             const entry = happyAgents
                 .get()
                 .happyAgents.find((candidate) => candidate.remoteId === connectionId);
-            if (entry) happyAgents.happyAgentActivate(entry.id);
+            if (!entry) return;
+            // A server opened from the start page's way to Happy Cloud leaves it.
+            if (!welcome.get().welcomeAcknowledged && entry.access === undefined) {
+                desktopBootSkip();
+                welcome.welcomeAcknowledge();
+            }
+            happyAgents.happyAgentActivate(entry.id);
+        };
+        /**
+         * Opens a Happy Cloud server in this app, by its connection ID, as the
+         * sidebar does: one waiting its turn shows its reservation, which asks
+         * it again at once, and any other is selected. One not in this app
+         * shows the account's servers, where it can be joined.
+         */
+        const cloudServerShow = (connectionId: string): void => {
+            const entry = happyAgents
+                .get()
+                .happyAgents.find((candidate) => candidate.remoteId === connectionId);
+            const name = happyCloudServerNameOf(connectionId);
+            if (!entry) {
+                cloudConnect?.serversShow();
+                return;
+            }
+            if (entry.access?.state === "waitlisted" && name !== undefined && cloudConnect) {
+                cloudConnect.connectCancel();
+                cloudConnect.waitlistShow(name);
+                return;
+            }
+            cloudConnect?.connectCancel();
+            cloudServerOpen(connectionId);
         };
         // A start page left for Happy Cloud is acknowledged only once a team
         // is connected; until then Back returns to it.
@@ -2394,6 +2450,21 @@ if (mediaPreviewBridge) {
                                       entry.access?.state === "waitlisted",
                               ),
                       open: cloudServerOpen,
+                      accessRecheck: (connectionId: string) => {
+                          const entry = happyAgents
+                              .get()
+                              .happyAgents.find((candidate) => candidate.remoteId === connectionId);
+                          if (entry) happyAgents.happyAgentAccessRecheck?.(entry.id);
+                      },
+                      letIn: (connectionId: string) =>
+                          happyAgents
+                              .get()
+                              .happyAgents.some(
+                                  (entry) =>
+                                      entry.remoteId === connectionId &&
+                                      entry.access === undefined &&
+                                      entry.signIn === undefined,
+                              ),
                       ...(serverHost
                           ? {
                                 signedIn: (connectionId: string) =>
@@ -2435,6 +2506,30 @@ if (mediaPreviewBridge) {
                       report: (report) => analytics.cloudInviteReport(report),
                   })
                 : undefined;
+        // The waitlist hears which servers are listed and which one's setup is
+        // on screen, and a reservation on show hears its server let it in.
+        if (cloudWaitlist || cloudConnect) {
+            const waitlistFollow = (): void => {
+                const directory = happyAgents.get();
+                const listed = new Set<string>();
+                let opened: string | undefined;
+                for (const entry of directory.happyAgents) {
+                    const connectionId = entry.remoteId;
+                    if (
+                        connectionId === undefined ||
+                        happyCloudServerNameOf(connectionId) === undefined
+                    )
+                        continue;
+                    listed.add(connectionId);
+                    if (entry.id === directory.activeHappyAgentId && entry.access === undefined)
+                        opened = connectionId;
+                }
+                cloudWaitlist?.directoryUpdate(listed, opened);
+                cloudConnect?.waitlistReconcile();
+            };
+            appDisposers.push(happyAgents.subscribe(waitlistFollow));
+            waitlistFollow();
+        }
         if (cloudConnect) {
             // An invite is accepted in the browser; coming back to the window
             // brings its server into the list on show.
@@ -2664,6 +2759,11 @@ if (mediaPreviewBridge) {
         const happyLinkUnsubscribe = desktopBridge.happyLinkOpenSubscribe?.((url) => {
             // An invitation is shown by the app itself, whichever page it was pressed in.
             if (appLinkTake(url, "popup")) return;
+            // A Happy Cloud server's own link opens that server, as from outside.
+            if (cloudConnect && happyCloudServerLinkParse(url) !== undefined) {
+                externalLinkReceive(url);
+                return;
+            }
             if (parseHappyUrl(url)?.instanceId !== undefined) happyLinkInbox.linkReceive(url);
             else happyAgentRouterHappyLinkOpen(activeRouter(), url);
         });
@@ -2675,6 +2775,12 @@ if (mediaPreviewBridge) {
         const externalLinkReceive = (url: string): void =>
             desktopExternalLinkRoute(url, {
                 ...(cloudConnect ? { cloudServers: cloudConnect.serversShow } : {}),
+                ...(cloudConnect
+                    ? {
+                          cloudServer: (name: string) =>
+                              cloudServerShow(happyCloudConnectionId(name)),
+                      }
+                    : {}),
                 ...(cloudInvite ? { cloudInvite: cloudInvite.inviteOpen } : {}),
                 other: happyLinkInbox.linkReceive,
             });
@@ -2872,6 +2978,7 @@ if (mediaPreviewBridge) {
                                     agentReleaseNotes={agentReleaseNotes}
                                     agentBroken={agentBroken}
                                     agentOutage={agentOutage}
+                                    {...(cloudWaitlist ? { cloudWaitlist } : {})}
                                 />
                             </DesktopWindowZoom>
                         </CodeHighlightWorkers>

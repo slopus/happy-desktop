@@ -407,6 +407,7 @@ import {
     Sidebar,
     SidebarFooter,
     SidebarConnectionAction,
+    SidebarAnnouncement,
     SidebarErrorNotice,
     MenuButton,
     SidebarAgentUpdate,
@@ -552,6 +553,7 @@ import type {
     AppHappyAgentUpdateSnapshot,
     AppHappyAgentUpdateStore,
 } from "./agentUpdate";
+import type { AppSidebarAnnouncementStore } from "./sidebarAnnouncement";
 import { agentUpdateCardView, type AgentUpdateCatalog } from "./agentUpdateCardView";
 
 /** The people store of a connection that keeps no artifacts: nobody is named. */
@@ -603,6 +605,13 @@ const agentUpdateStoreNoop: AppHappyAgentUpdateStore = {
 const agentReleaseNotesStoreNoop: AppHappyAgentReleaseNotesStore = {
     get: () => undefined,
     subscribe: () => () => undefined,
+};
+
+const sidebarAnnouncementStoreNoop: AppSidebarAnnouncementStore = {
+    get: () => undefined,
+    subscribe: () => () => undefined,
+    announcementOpen: () => undefined,
+    announcementDismiss: () => undefined,
 };
 
 const agentOutageStoreNoop: AppHappyAgentOutageStore = {
@@ -1240,6 +1249,11 @@ export interface AppHappyAgentViewProps {
      * says so beside its work while everything else keeps working.
      */
     agentOutage?: AppHappyAgentOutageStore;
+    /**
+     * News said once on the footer's row, such as a Happy Cloud server let off
+     * its waitlist. A refused sidebar act, said in the same place, goes first.
+     */
+    sidebarAnnouncement?: AppSidebarAnnouncementStore;
     /** Native page renderer supplied only by the packaged Electron host. */
     browserContent?: BrowserContentRenderer;
     /**
@@ -4443,6 +4457,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // This component stays mounted when the outage clears, so an open card
     // can report Connected until the person dismisses it.
     const mutationFailure = sidebarMutationFailure(directory, props.happyAgents);
+    const announcementStore = props.sidebarAnnouncement ?? sidebarAnnouncementStoreNoop;
+    const announcement = useSyncExternalStore(
+        announcementStore.subscribe,
+        announcementStore.get,
+        announcementStore.get,
+    );
     const sidebarOutage = (
         <SidebarConnectionAction
             location={`Happy Agent on ${updateHost?.label ?? "this computer"}`}
@@ -4660,6 +4680,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         message={mutationFailure?.message}
                         onDismiss={() => mutationFailure?.dismiss()}
                     />
+                    {announcement && !mutationFailure ? (
+                        <SidebarAnnouncement
+                            actionLabel={announcement.actionLabel}
+                            body={announcement.body}
+                            key={announcement.id}
+                            onAction={() => announcementStore.announcementOpen(announcement.id)}
+                            onDismiss={() => announcementStore.announcementDismiss(announcement.id)}
+                            title={announcement.title}
+                        />
+                    ) : null}
                 </>
             }
             devMenu={

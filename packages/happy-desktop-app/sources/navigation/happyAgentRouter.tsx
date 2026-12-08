@@ -96,6 +96,7 @@ import type {
     AppHappyAgentReleaseNotesStore,
     AppHappyAgentUpdateStore,
 } from "../agentUpdate";
+import type { AppSidebarAnnouncementStore } from "../sidebarAnnouncement";
 
 /**
  * Everything the local route tree needs that the URL does not address: the
@@ -145,6 +146,8 @@ export interface HappyAgentRouterContext {
     readonly agentReleaseNotes?: AppHappyAgentReleaseNotesStore;
     /** The local Happy Agent's outage, beside `daemon` and only with it. */
     readonly agentOutage?: AppHappyAgentOutageStore;
+    /** News on the sidebar footer's row, on every server's surface. */
+    readonly sidebarAnnouncement?: AppSidebarAnnouncementStore;
     readonly profiler?: AppHappyAgentProfilerStore;
     readonly happyAgents: AppHappyAgentDirectoryStore;
     /** This build's development identity; absent in the packaged product. */
@@ -970,6 +973,9 @@ function HappyAgentWorkspaceLayout() {
             {...(context.daemon ? { daemon: context.daemon } : {})}
             {...(context.agentUpdate ? { agentUpdate: context.agentUpdate } : {})}
             {...(context.agentOutage ? { agentOutage: context.agentOutage } : {})}
+            {...(context.sidebarAnnouncement
+                ? { sidebarAnnouncement: context.sidebarAnnouncement }
+                : {})}
             {...(context.agentReleaseNotes ? { agentReleaseNotes: context.agentReleaseNotes } : {})}
             {...(context.experiments ? { experiments: context.experiments } : {})}
             {...(context.projectsVisibility

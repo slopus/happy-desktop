@@ -417,6 +417,7 @@ export {
     SidebarConnectionAction,
     type SidebarConnectionActionProps,
 } from "./SidebarConnectionAction";
+export { SidebarAnnouncement, type SidebarAnnouncementProps } from "./SidebarAnnouncement";
 export { SidebarErrorNotice, type SidebarErrorNoticeProps } from "./SidebarErrorNotice";
 export {
     SidebarConsoleAction,

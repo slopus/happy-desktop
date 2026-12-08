@@ -54,6 +54,12 @@ export interface DesktopCloudConnectStore {
      * selected behind it, so closing it leaves the window where it was.
      */
     waitlistShow(name: string): void;
+    /**
+     * Whether servers wait their turn may have changed. A reservation on
+     * show whose server now lets its member in goes by itself, onto that
+     * server, whose setup then resumes; nothing waits on a press.
+     */
+    waitlistReconcile(): void;
     /** The close button, Esc and Cancel. */
     connectCancel(): void;
     /** Try again after a failure: signs in the way last chosen, then lists the servers. */
@@ -157,6 +163,9 @@ const LOGO_WINDOW_MS = 4000;
 
 /** How long after a code is sent before another can be asked for. */
 const RESEND_COOLDOWN_MS = 60_000;
+/** How often a reservation on show asks its server again whether it lets its member in. */
+const WAITLIST_POLL_MS = 5_000;
+
 /** How often the email steps' countdowns are read again. */
 const COUNTDOWN_TICK_MS = 250;
 
@@ -217,6 +226,18 @@ export function desktopCloudConnectStoreCreate(input: {
      * An account whose servers all are lands on its reservation, joined.
      */
     readonly waitlisted?: (connectionId: string) => boolean;
+    /**
+     * Asks a server waiting its turn, by its connection ID, whether it lets its
+     * member in now. Asked at once and every 5 s while its reservation is on
+     * show and the window is visible; the answer arrives as `waitlisted`
+     * changing, told through `waitlistReconcile`.
+     */
+    readonly accessRecheck?: (connectionId: string) => void;
+    /**
+     * Whether a server in this app, by its connection ID, lets its member in:
+     * signed in to, and refusing nothing. A reservation on show for it goes.
+     */
+    readonly letIn?: (connectionId: string) => boolean;
     /** Told what the screen did; nothing waits on it. */
     readonly report?: (report: DesktopCloudConnectReport) => void;
     readonly now?: () => number;
@@ -274,10 +295,32 @@ export function desktopCloudConnectStoreCreate(input: {
     // by email-code sign-in, or read from the account after any other.
     let accountEmail: string | undefined;
 
+    // The server whose reservation is on show, asked again while it is.
+    let waitlistPoll:
+        | { readonly connectionId: string; readonly timer: ReturnType<typeof setInterval> }
+        | undefined;
+    const waitlistFollow = (): void => {
+        const connectionId =
+            view?.kind === "create" && view.waitlist?.joined && happyCloudServerNameValid(view.name)
+                ? happyCloudConnectionId(view.name)
+                : undefined;
+        if (waitlistPoll?.connectionId === connectionId) return;
+        if (waitlistPoll) clearInterval(waitlistPoll.timer);
+        waitlistPoll = undefined;
+        const recheck = input.accessRecheck;
+        if (connectionId === undefined || !recheck) return;
+        const ask = (): void => {
+            if (document.visibilityState === "visible") recheck(connectionId);
+        };
+        waitlistPoll = { connectionId, timer: setInterval(ask, WAITLIST_POLL_MS) };
+        ask();
+    };
+
     // Every screen opened from the start page says so, so it keeps the page's place.
     const set = (next: CloudConnectView | undefined): void => {
         view = next && fromStart ? { ...next, start: true } : next;
         for (const listener of listeners) listener();
+        waitlistFollow();
     };
     const current = (asked: number): boolean => asked === generation && view !== undefined;
 
@@ -747,6 +790,19 @@ export function desktopCloudConnectStoreCreate(input: {
             fromWelcome = false;
             generation += 1;
             set(joinedView(name, false));
+        },
+        waitlistReconcile() {
+            if (view?.kind !== "create" || !view.waitlist?.joined || view.busy) return;
+            if (!happyCloudServerNameValid(view.name)) return;
+            const connectionId = happyCloudConnectionId(view.name);
+            // Only a server in this app that lets its member in is opened.
+            if (input.letIn?.(connectionId) !== true) return;
+            if (!input.open) return;
+            // The screen goes first: opening the server is heard here again.
+            generation += 1;
+            picture?.pictureClear();
+            set(undefined);
+            input.open(connectionId);
         },
         connectCancel() {
             generation += 1;

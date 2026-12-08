@@ -2373,6 +2373,87 @@
     flex: none;
 }
 
+/* News for the reader, on the same card as the footer marks and as wide as
+   the footer row. The whole card presses as its action, except the dismiss
+   control in its corner, a full 36px target. A 1px border and 3px padding put
+   both pressable parts 4px inside the card, so their 6px hover corners run
+   parallel to its 10px ones. */
+.happy-sidebar-announcement {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0;
+    max-width: none;
+    padding: 3px;
+}
+
+.happy-sidebar-announcement__press {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 4px 8px 9px;
+    border: 0;
+    border-radius: var(--happy-hover-radius);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    appearance: none;
+}
+
+.happy-sidebar-announcement__press:hover {
+    background: var(--happy-hover-fill);
+}
+
+.happy-sidebar-announcement__press:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-sidebar-announcement__title {
+    display: block;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+}
+
+.happy-sidebar-announcement__body {
+    display: block;
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+}
+
+.happy-sidebar-announcement__action {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-top: 4px;
+    color: var(--text-link);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.happy-sidebar-announcement__action-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.happy-sidebar-announcement__action > .happy-vector-icon,
+.happy-sidebar-announcement__dismiss {
+    flex: none;
+}
+
 /* What is new, above the panel in the same card. The measured height collapses
    to zero when Install is pressed, so the card shrinks back to the panel's
    own size in one glide; the hairline under the notes is where the panel's top

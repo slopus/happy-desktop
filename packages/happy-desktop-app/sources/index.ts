@@ -35,6 +35,10 @@ export {
     type AppHappyAgentUpdateStore,
 } from "./agentUpdate";
 export {
+    type AppSidebarAnnouncement,
+    type AppSidebarAnnouncementStore,
+} from "./sidebarAnnouncement";
+export {
     type AppHappyAgentDaemonInstall,
     type AppHappyAgentDaemonRestartReason,
     type AppHappyAgentDaemonRestartStep,

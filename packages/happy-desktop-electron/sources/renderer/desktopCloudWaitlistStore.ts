@@ -1,0 +1,119 @@
+import type { AppSidebarAnnouncement, AppSidebarAnnouncementStore } from "happy-desktop-app";
+import { happyCloudServerNameOf } from "../shared/happyCloud";
+import type { HappyAgentDirectoryWaitlist } from "./happyAgentDirectoryStore";
+
+/**
+ * Happy Cloud's waitlist as this computer remembers it, by connection ID: the
+ * servers last heard waiting their turn, and those since let in whose news
+ * the sidebar still has to tell. It outlives a restart, so a server let in
+ * while Happy was closed is told as one, and so does putting the news away.
+ * The news goes once its server's setup is on screen.
+ */
+export interface DesktopCloudWaitlistStore
+    extends AppSidebarAnnouncementStore, HappyAgentDirectoryWaitlist {
+    /**
+     * What the window holds now: the Happy Cloud servers it lists, and the one
+     * on screen with its member let in, whose news is then told.
+     */
+    directoryUpdate(listed: ReadonlySet<string>, opened: string | undefined): void;
+}
+
+type WaitlistState = "waitlisted" | "admitted";
+
+const KEY = "happy.cloud.waitlist.v1";
+
+const TITLE = "You are off the waitlist!";
+const BODY = "Go set up your Cloud instance now";
+
+export function desktopCloudWaitlistStoreCreate(input: {
+    readonly storage: Storage;
+    /** Opens a server already in this app, by its connection ID. */
+    readonly open: (connectionId: string) => void;
+}): DesktopCloudWaitlistStore {
+    const { storage } = input;
+    const read = (): Map<string, WaitlistState> => {
+        try {
+            const parsed: unknown = JSON.parse(storage.getItem(KEY) ?? "{}");
+            if (typeof parsed !== "object" || parsed === null) return new Map();
+            return new Map(
+                Object.entries(parsed).filter(
+                    (entry): entry is [string, WaitlistState] =>
+                        happyCloudServerNameOf(entry[0]) !== undefined &&
+                        (entry[1] === "waitlisted" || entry[1] === "admitted"),
+                ),
+            );
+        } catch {
+            return new Map();
+        }
+    };
+    const servers = read();
+    const listeners = new Set<() => void>();
+    let listed: ReadonlySet<string> = new Set();
+    let opened: string | undefined;
+    let announcement: AppSidebarAnnouncement | undefined;
+
+    /** The first server let in that is still listed, kept as the same object while it stands. */
+    const announcementRead = (): AppSidebarAnnouncement | undefined => {
+        for (const [connectionId, state] of servers) {
+            if (state !== "admitted" || !listed.has(connectionId)) continue;
+            if (announcement?.id === connectionId) return announcement;
+            const name = happyCloudServerNameOf(connectionId);
+            if (name === undefined) continue;
+            return { id: connectionId, title: TITLE, body: BODY, actionLabel: `Set up @${name}` };
+        }
+        return undefined;
+    };
+    const changed = (): void => {
+        try {
+            storage.setItem(KEY, JSON.stringify(Object.fromEntries(servers)));
+        } catch {
+            // Storage full or refused: the waitlist is remembered for this window only.
+        }
+        publish();
+    };
+    const publish = (): void => {
+        const next = announcementRead();
+        if (next === announcement) return;
+        announcement = next;
+        for (const listener of listeners) listener();
+    };
+
+    return {
+        get: () => announcement,
+        subscribe(listener) {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+        announcementOpen(id) {
+            if (servers.get(id) !== "admitted") return;
+            input.open(id);
+        },
+        announcementDismiss(id) {
+            if (!servers.delete(id)) return;
+            changed();
+        },
+        remembered: (connectionId) => servers.get(connectionId) === "waitlisted",
+        waitlisted(connectionId) {
+            if (servers.get(connectionId) === "waitlisted") return;
+            servers.set(connectionId, "waitlisted");
+            changed();
+        },
+        admitted(connectionId) {
+            if (!servers.has(connectionId)) return;
+            // Let in while its setup is already on screen, there is nothing to tell.
+            if (connectionId === opened) servers.delete(connectionId);
+            else servers.set(connectionId, "admitted");
+            changed();
+        },
+        directoryUpdate(nextListed, nextOpened) {
+            listed = nextListed;
+            opened = nextOpened;
+            if (nextOpened !== undefined && servers.get(nextOpened) === "admitted") {
+                servers.delete(nextOpened);
+                changed();
+                return;
+            }
+            publish();
+        },
+    };
+}
