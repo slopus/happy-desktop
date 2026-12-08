@@ -695,6 +695,17 @@
                 },
                 {
                     "object": {
+                        "type": {
+                            "type": {
+                                "const": "billing"
+                            },
+                            "description": "Opens the server's Billing settings. Where the person may not manage billing, nothing opens.",
+                            "required": true
+                        }
+                    }
+                },
+                {
+                    "object": {
                         "type": { "type": { "const": "handbook_apply" }, "required": true },
                         "handbook": {
                             "type": {

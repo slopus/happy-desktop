@@ -22,6 +22,7 @@
                     "cluster-secret",
                     "cluster-ssh-key",
                     "plugin",
+                    "billing",
                     "unknown",
                     "secret-without-variables",
                     "secret-with-value",
@@ -138,6 +139,16 @@
                         "plugin": {
                             "id": "linear"
                         }
+                    },
+                    "variant": "secondary"
+                }
+            },
+            "billing": {
+                "type": "button",
+                "props": {
+                    "label": "Open Billing",
+                    "action": {
+                        "type": "billing"
                     },
                     "variant": "secondary"
                 }
@@ -332,6 +343,14 @@
         },
         {
             "element": "plugin",
+            "enabled": {
+                "happy_agent": true,
+                "happy_agent_without_origin": true,
+                "cluster": true
+            }
+        },
+        {
+            "element": "billing",
             "enabled": {
                 "happy_agent": true,
                 "happy_agent_without_origin": true,
