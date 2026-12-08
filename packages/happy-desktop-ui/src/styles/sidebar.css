@@ -2373,28 +2373,29 @@
     flex: none;
 }
 
-/* News for the reader, on the same card as the footer marks and as wide as
-   the footer row. The whole card presses as its action, except the dismiss
-   control in its corner, a full 36px target. A 1px border and 3px padding put
-   both pressable parts 4px inside the card, so their 6px hover corners run
-   parallel to its 10px ones. */
+/* News for the reader, on the footer marks' anchor and as wide as the footer
+   row, but flat like the surfaces around it: the hairline stays, the shadow
+   goes. The whole card presses as its action except the bare cross in its
+   corner, a plain glyph on a full 36px target. A 1px border and 3px padding
+   put both pressable parts 4px inside the card, so their 6px hover corners
+   run parallel to its 10px ones. */
 .happy-sidebar-announcement {
     flex-direction: row;
     align-items: flex-start;
     gap: 0;
     max-width: none;
     padding: 3px;
+    box-shadow: none;
 }
 
 .happy-sidebar-announcement__press {
     display: flex;
     flex: 1 1 auto;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+    align-items: center;
+    gap: 10px;
     min-width: 0;
     margin: 0;
-    padding: 8px 4px 8px 9px;
+    padding: 8px 4px 8px 8px;
     border: 0;
     border-radius: var(--happy-hover-radius);
     background: transparent;
@@ -2409,9 +2410,28 @@
     background: var(--happy-hover-fill);
 }
 
-.happy-sidebar-announcement__press:focus-visible {
+.happy-sidebar-announcement__press:focus-visible,
+.happy-sidebar-announcement__dismiss:focus-visible {
     outline: 2px solid var(--radio-active);
     outline-offset: -2px;
+}
+
+/* Twice a sidebar row's 20px avatar. */
+.happy-sidebar-announcement__icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+}
+
+.happy-sidebar-announcement__words {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
 }
 
 .happy-sidebar-announcement__title {
@@ -2434,24 +2454,37 @@
 }
 
 .happy-sidebar-announcement__action {
-    display: flex;
-    align-items: center;
-    gap: 4px;
+    display: block;
+    min-width: 0;
     padding-top: 4px;
     color: var(--text-link);
     font-size: 12px;
     font-weight: 600;
     line-height: 16px;
-}
-
-.happy-sidebar-announcement__action-label {
-    min-width: 0;
     overflow-wrap: anywhere;
 }
 
-.happy-sidebar-announcement__action > .happy-vector-icon,
+/* A bare glyph: no fill, ring or disc at rest or on hover, only its ink
+   darkening. The 36px box is the target. */
 .happy-sidebar-announcement__dismiss {
+    display: flex;
     flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--happy-hover-radius);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    appearance: none;
+}
+
+.happy-sidebar-announcement__dismiss:hover {
+    color: var(--text);
 }
 
 /* What is new, above the panel in the same card. The measured height collapses

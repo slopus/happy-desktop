@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AppShell } from "../../src/AppShell";
 import { Button } from "../../src/Button";
 import { Sidebar, type SidebarSection } from "../../src/Sidebar";
+import { LiquidMetalMark } from "../../src/LiquidMetalMark";
 import { SidebarAnnouncement } from "../../src/SidebarAnnouncement";
 import { SidebarFooter } from "../../src/SidebarFooter";
 import { ThemeScope } from "../../src/ThemeScope";
@@ -14,27 +15,28 @@ interface Fixture {
     readonly name: string;
     readonly title: string;
     readonly body: string;
-    readonly actionLabel: string;
+    readonly cloud?: boolean;
+    readonly actionLabel?: string;
 }
 
 const fixtures: readonly Fixture[] = [
     {
         name: "waitlist",
-        title: "You are off the waitlist!",
-        body: "Go set up your Cloud instance now",
-        actionLabel: "Set up @acme-research",
+        title: "@acme-research Happy Cloud server is ready for you",
+        body: "You're off the waitlist. Click to finish setting it up.",
+        cloud: true,
     },
     {
-        name: "short",
+        name: "plain",
         title: "New in Happy",
         body: "Pin tasks to the top of the sidebar.",
         actionLabel: "See how",
     },
     {
         name: "long",
-        title: "You are off the waitlist!",
-        body: "Go set up your Cloud instance now",
-        actionLabel: "Set up @a-very-long-server-handle-for-a-team",
+        title: "@a-very-long-server-handle-for-a-team Happy Cloud server is ready for you",
+        body: "You're off the waitlist. Click to finish setting it up.",
+        cloud: true,
     },
 ];
 
@@ -68,7 +70,12 @@ function AnnouncementSidebar(props: {
                     actions={
                         fixture ? (
                             <SidebarAnnouncement
-                                actionLabel={fixture.actionLabel}
+                                {...(fixture.actionLabel
+                                    ? { actionLabel: fixture.actionLabel }
+                                    : {})}
+                                {...(fixture.cloud
+                                    ? { icon: <LiquidMetalMark moving={false} size={40} /> }
+                                    : {})}
                                 body={fixture.body}
                                 onAction={props.onAction ?? noop}
                                 onDismiss={props.onDismiss ?? noop}
@@ -114,7 +121,7 @@ export function SidebarAnnouncementPage() {
         <ComponentPage
             number={componentNumber}
             title="Sidebar announcement"
-            summary="News for the reader, said once in a card on the sidebar footer's row, where updates are said: a title, a line or two, and an action. The whole card presses as the action; the dismiss control in its corner is a full 36px target."
+            summary="News for the reader, said once in a card on the sidebar footer's row, where updates are said: a mark, a title, and a line or two, on a flat card. The whole card presses as the action; the bare cross in its corner sits on a full 36px target."
         >
             <Specimen
                 label="Press and dismiss"
@@ -126,7 +133,7 @@ export function SidebarAnnouncementPage() {
             </Specimen>
             <Specimen
                 label="Content"
-                detail="The waitlist announcement, a short one, and a long handle that wraps."
+                detail="A server off the waitlist with the Happy Cloud mark, a plain one with an action line, and a long handle that wraps."
                 number="02"
                 stage="surface"
             >

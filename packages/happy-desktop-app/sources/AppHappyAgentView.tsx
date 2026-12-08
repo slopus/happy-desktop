@@ -408,6 +408,7 @@ import {
     SidebarFooter,
     SidebarConnectionAction,
     SidebarAnnouncement,
+    LiquidMetalMark,
     SidebarErrorNotice,
     MenuButton,
     SidebarAgentUpdate,
@@ -4682,8 +4683,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     />
                     {announcement && !mutationFailure ? (
                         <SidebarAnnouncement
-                            actionLabel={announcement.actionLabel}
                             body={announcement.body}
+                            icon={<LiquidMetalMark size={40} />}
                             key={announcement.id}
                             onAction={() => announcementStore.announcementOpen(announcement.id)}
                             onDismiss={() => announcementStore.announcementDismiss(announcement.id)}

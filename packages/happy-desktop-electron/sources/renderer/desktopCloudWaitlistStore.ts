@@ -22,8 +22,7 @@ type WaitlistState = "waitlisted" | "admitted";
 
 const KEY = "happy.cloud.waitlist.v1";
 
-const TITLE = "You are off the waitlist!";
-const BODY = "Go set up your Cloud instance now";
+const BODY = "You're off the waitlist. Click to finish setting it up.";
 
 export function desktopCloudWaitlistStoreCreate(input: {
     readonly storage: Storage;
@@ -59,7 +58,12 @@ export function desktopCloudWaitlistStoreCreate(input: {
             if (announcement?.id === connectionId) return announcement;
             const name = happyCloudServerNameOf(connectionId);
             if (name === undefined) continue;
-            return { id: connectionId, title: TITLE, body: BODY, actionLabel: `Set up @${name}` };
+            return {
+                id: connectionId,
+                kind: "cloudServerReady",
+                title: `@${name} Happy Cloud server is ready for you`,
+                body: BODY,
+            };
         }
         return undefined;
     };

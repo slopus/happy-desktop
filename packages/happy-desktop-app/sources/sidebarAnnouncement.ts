@@ -2,9 +2,10 @@
 export interface AppSidebarAnnouncement {
     /** Stable for as long as the news stands; the actions name it. */
     readonly id: string;
+    /** Which news it is, which picks its mark: a Happy Cloud server's wears the Cloud's. */
+    readonly kind: "cloudServerReady";
     readonly title: string;
     readonly body: string;
-    readonly actionLabel: string;
 }
 
 /**
