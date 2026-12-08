@@ -10830,7 +10830,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         >
             <TaskLayout
                 peek={peekSheet}
-                motionScope={taskOwnAgentId ?? openGroup?.id ?? ""}
+                // Another task or subtask is another workspace: nothing glides
+                // between two of them. The side pane's own state follows the
+                // switch through the panel store, so a size it brings a render
+                // after the switch is still the switch, not a change inside
+                // the workspace: its owner is part of the scope.
+                motionScope={`${taskOwnAgentId ?? openGroup?.id ?? ""}:${panel.taskSide?.owner ?? ""}`}
                 // A chat narrower than this yields to the pane. The activity card
                 // overlays the chat and never changes the width it needs.
                 mainReadableWidth={420}
