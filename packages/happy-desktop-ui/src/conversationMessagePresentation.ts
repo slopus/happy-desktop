@@ -3,6 +3,15 @@ import type { MessageReferences } from "./messageReferences";
 
 export const CONVERSATION_DELETED_MESSAGE = "This message was deleted";
 
+/**
+ * The text a message shows. The message keeps its whitespace as sent; leading
+ * and trailing blank lines and spaces are only dropped when it is drawn, so the
+ * bubble and its measured height hold just the visible text.
+ */
+export function conversationMessageText(message: ConversationMessageProjection): string {
+    return message.text.trim();
+}
+
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
 export function conversationMessageTime(

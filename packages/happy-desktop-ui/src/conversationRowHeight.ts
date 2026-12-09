@@ -15,6 +15,7 @@ import { CONVERSATION_VIDEO_WIDTH, conversationVideoAspect } from "./Conversatio
 import {
     CONVERSATION_DELETED_MESSAGE,
     conversationMessageReferences,
+    conversationMessageText,
     conversationMessageTime,
 } from "./conversationMessagePresentation";
 import { agentBriefLines } from "./agentBrief";
@@ -1041,14 +1042,16 @@ function conversationMessageHeightInput(
     const references = conversationMessageReferences(message, context.references);
     const layouts = context.messageLayouts;
     return {
-        body: message.deleted ? CONVERSATION_DELETED_MESSAGE : (layouts?.text ?? message.text),
+        body: message.deleted
+            ? CONVERSATION_DELETED_MESSAGE
+            : (layouts?.text ?? conversationMessageText(message)),
         bodyFormat: message.bodyFormat ?? messageBodyFormat(message.sender),
         ...(message.sender?.kind === "human" && context.messageExpanded !== undefined
             ? { bodyExpanded: context.messageExpanded }
             : {}),
         bodyVisible:
             message.deleted === true ||
-            (agent ? message.text.trim().length > 0 : message.text.length > 0) ||
+            conversationMessageText(message).length > 0 ||
             message.generationStatus !== undefined ||
             traceCollapsible,
         grouped,
@@ -1260,7 +1263,8 @@ export function conversationMessagePeerBarWidth(
     people: ConversationMessagePeople | undefined,
 ): number | undefined {
     const message = entry.message;
-    if (!people?.named || message.deleted === true || message.text.length > 0) return undefined;
+    if (!people?.named || message.deleted === true || conversationMessageText(message).length > 0)
+        return undefined;
     const measure = Math.max(
         0,
         messageContentMeasure(
@@ -1375,7 +1379,7 @@ export function conversationMessageRecordingOnly(
     entry: Extract<ConversationEntry, { kind: "message" }>,
 ): boolean {
     const message = entry.message;
-    if (message.deleted === true || message.text.length > 0) return false;
+    if (message.deleted === true || conversationMessageText(message).length > 0) return false;
     const last = message.attachments.at(-1);
     return (
         !message.attachments.some(attachmentIsPhoto) &&
@@ -1955,7 +1959,7 @@ export function conversationRowHeight(
         trace.status !== "pending" &&
         trace.status !== "running" &&
         trace.entryCount > 0;
-    const hasBody = agent ? message.text.trim().length > 0 : message.text.length > 0;
+    const hasBody = conversationMessageText(message).length > 0;
     const resumesAfterActivity =
         agent &&
         context.surface === "conversation" &&

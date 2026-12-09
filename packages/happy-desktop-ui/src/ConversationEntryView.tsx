@@ -71,6 +71,7 @@ import type { MenuItem } from "./Menu";
 import {
     CONVERSATION_DELETED_MESSAGE,
     conversationMessageReferences,
+    conversationMessageText,
     conversationMessageTime,
 } from "./conversationMessagePresentation";
 import {
@@ -793,7 +794,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 agent={author?.kind === "agent"}
                 author={author?.displayName ?? "Unknown"}
                 {...(author ? authorAvatar(author) : {})}
-                body={props.messageLayouts?.text ?? message.text}
+                body={props.messageLayouts?.text ?? conversationMessageText(message)}
                 bodyFormat={message.bodyFormat ?? messageBodyFormat(author)}
                 {...(compact
                     ? {
