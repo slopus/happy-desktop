@@ -57,3 +57,18 @@
     justify-content: center;
     min-width: 0;
 }
+
+/* Crowded, the title gives up the centre and starts at the band's leading
+   edge, so a long title reads from where the page's text does and the
+   controls keep the far edge. */
+.happy-panel-header[data-crowded] > .happy-panel-header__start {
+    flex: 0 0 auto;
+}
+
+.happy-panel-header[data-crowded] > .happy-panel-header__start:empty {
+    display: none;
+}
+
+.happy-panel-header[data-crowded] > .happy-panel-header__title {
+    justify-content: flex-start;
+}
