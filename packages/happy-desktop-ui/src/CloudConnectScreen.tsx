@@ -148,8 +148,8 @@ export type CloudConnectView = (
           readonly busy?: boolean;
           readonly error?: string;
           /**
-           * An account on no server reserves its first server's handle and
-           * joins the waitlist instead: "Reserve server handle", without the
+           * An account whose new servers start on the waitlist reserves the
+           * server's handle and joins it instead: "Reserve server handle", without the
            * picture or the setup's bar. `email` is where its turn is told.
            * `accountSwitch` marks a reservation standing in for the account's
            * servers: it offers "Use another account", which is `onBack`.

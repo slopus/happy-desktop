@@ -44,14 +44,17 @@ async function welcomeOpen(store: ReturnType<typeof desktopCloudConnectStoreCrea
     await vi.waitFor(() => expect(store.get()?.kind).toBe("welcome"));
 }
 
-/** An account on no server yet: signing in lands on reserving its first's handle. */
+/**
+ * An account on no server yet: signing in lands on creating its first. Where
+ * the account is not known to start servers on the waitlist, that is plain
+ * creation.
+ */
 const FIRST_SERVER = {
     kind: "create",
     name: "",
     placeholderSeed: expect.any(String),
     availability: "idle",
     back: false,
-    waitlist: {},
 };
 
 async function storeCreate(cloud: DesktopHappyCloud) {
@@ -193,9 +196,7 @@ it("sends a code, signs in with it, and goes on to create an empty account's fir
     store.emailCodeUpdate(" 123456 ");
     store.emailCodeVerify();
     expect(cloud.emailCodeVerify).toHaveBeenCalledWith("steve@example.com", "123456");
-    await vi.waitFor(() =>
-        expect(store.get()).toEqual({ ...FIRST_SERVER, waitlist: { email: "steve@example.com" } }),
-    );
+    await vi.waitFor(() => expect(store.get()).toEqual(FIRST_SERVER));
 });
 
 it("offers Resend after a minute, and Change email keeps the address", async () => {
@@ -328,7 +329,7 @@ it("lands a signed-in account from the start page on creating its first server",
     store.welcomeConnectOpen();
     await vi.waitFor(() => expect(store.get()).toEqual({ ...FIRST_SERVER, start: true }));
     // No empty list behind it: Back signs the account out onto the welcome,
-    // so the next opening starts clean instead of on the reservation.
+    // so the next opening starts clean instead of on this step.
     store.back();
     expect(store.get()).toEqual({ kind: "welcome", start: true });
     expect(cloud.accountSignOut).toHaveBeenCalled();
