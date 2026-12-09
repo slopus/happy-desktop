@@ -4,6 +4,7 @@ import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
 import { Icon, type IconName } from "./Icon";
 import { PaneHeader, type PaneHeaderChrome } from "./PaneControls";
+import { Tooltip } from "./Tooltip";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 import type { InlinePageFit } from "./inlinePageFit";
 import { TextField } from "./TextField";
@@ -134,8 +135,6 @@ export interface BrowserStartTool {
     readonly id: string;
     readonly icon: IconName;
     readonly label: string;
-    /** Takes the reader to the address field, to name the page to open, instead of reporting it. */
-    readonly address?: true;
     onSelect(): void;
 }
 
@@ -173,12 +172,19 @@ export interface BrowserPanelProps {
      */
     inspectable?: boolean;
     /**
-     * What a tab that has not been anywhere yet shows under its address: the
-     * tools it can become, then the pages this browser visited.
+     * Makes a tab that has not been anywhere yet a new tab: a search field over
+     * what it can become — a web page first, then these tools — and the pages
+     * this browser visited. It has no bar until it is a web page.
      */
     start?: {
         readonly tools: readonly BrowserStartTool[];
         readonly recent: readonly BrowserStartPage[];
+        /**
+         * Searches for what was typed into the new tab that is not an address,
+         * the way the window's own search does. Absent, it is searched for on
+         * the web.
+         */
+        readonly onSearch?: (query: string) => void;
         /**
          * What a tool was refused, said under everything the tab offers so
          * nothing it offers moves, until it is dismissed or tried again.
@@ -186,13 +192,30 @@ export interface BrowserPanelProps {
         readonly refused?: BrowserStartRefusal;
     };
     /**
-     * The pane header the browser stands under. A lone tab's header is its one
-     * row, so the toolbar becomes that row: back, forward, reload and the
-     * address taking the free width, then the pane's `⋯` and close. Under a
-     * strip, and without a pane, the toolbar is its own row under the strip:
-     * nothing floats over a page.
+     * Where the page's traffic leaves from, said quietly at the bar's trailing
+     * end: the reader's own profile, or the computer an agent browses from.
      */
-    pane?: PaneHeaderChrome;
+    context?: BrowserContext;
+    /** Opens the page's address in the system's browser. Absent, nothing offers it. */
+    onExternalOpen?(url: string): void;
+    /** Opens the browser's settings. Absent, the bar has no gear. */
+    onSettingsOpen?(): void;
+    /**
+     * A tab that has not been anywhere hands the page it is asked for to its
+     * owner instead of loading it, as a new tab whose page the owner opens
+     * where it belongs. Absent, the tab loads the page itself.
+     */
+    onPageOpen?(url: string): void;
+}
+
+/** Where a browser tab's pages are browsed from, in the reader's words. */
+export interface BrowserContext {
+    /** `local` is the reader's own profile on this device; `computer`, an agent's network. */
+    readonly kind: "local" | "computer";
+    /** "Local", or the computer's name. */
+    readonly label: string;
+    /** What the tag means, said by its tooltip. */
+    readonly description: string;
 }
 
 /** Why a browser tab has no page right now, in the reader's words. */
@@ -233,6 +256,13 @@ interface BrowserFrameHistory {
 }
 
 /**
+ * The browser's bar stands as a pane header under a strip does: one row of
+ * its own, its controls on the row a listing's bar keeps under the strip. It
+ * carries no pane rows or close; the tab in the strip above has those.
+ */
+const BROWSER_BAR_CHROME: PaneHeaderChrome = { layout: "strip" };
+
+/**
  * Browser panel — compact desktop browser chrome around a host-supplied page
  * renderer. The visual component knows no Electron or IPC API: the host receives
  * a narrow controller/events contract, while Blueprint can supply inert content.
@@ -246,7 +276,8 @@ export function BrowserPanel(props: BrowserPanelProps) {
     // Keep the guest's mount source stable. Main-frame navigation is imperative;
     // rewriting `src` after every redirect would restart the page.
     const [source] = useState(props.initialUrl);
-    const [addressAsked, setAddressAsked] = useState(0);
+    // Whether a new tab was made a web page, which brings its bar.
+    const [webPicked, webPickedSet] = useState(false);
     // A tab opened on nothing has nothing to read, so the address is the one
     // thing on it worth typing into, and it takes the caret as the tab opens —
     // the way a browser's new tab hands its omnibox to the reader.
@@ -275,6 +306,10 @@ export function BrowserPanel(props: BrowserPanelProps) {
 
     const load = (url: string) => {
         if (paused) return;
+        if (view.fresh && props.onPageOpen) {
+            props.onPageOpen(url);
+            return;
+        }
         viewSet((current) => ({
             ...current,
             address: url,
@@ -330,68 +365,83 @@ export function BrowserPanel(props: BrowserPanelProps) {
         if (url) load(url);
     };
 
-    const lone = props.pane?.layout === "lone";
-    // A new tab alone in its pane has gone nowhere yet: its one row is the
-    // address, with the start page's choices under it.
-    const starting = lone && props.start !== undefined && view.fresh;
+    // A new tab offers what it can become, and has no bar until it is a page.
+    const starting =
+        props.start !== undefined && view.fresh && !webPicked && props.closed === undefined;
+    const location = view.location;
     const navigation = (
-        <>
-            {starting ? null : (
-                <>
-                    <Button
-                        aria-label="Back"
-                        disabled={paused || !canGoBack}
-                        iconOnly
-                        onClick={() => (framed ? frameStep(-1) : controller?.browserBack())}
-                        size="small"
-                        variant="ghost"
+        <div className="happy-browser-panel__navigation">
+            {props.context ? (
+                <Tooltip align="start" label={props.context.description} placement="bottom">
+                    <span
+                        className="happy-browser-panel__context"
+                        data-happy-desktop-ui="browser-context"
+                        data-kind={props.context.kind}
                     >
-                        <Ionicon name="arrow-back-outline" size={14} />
-                    </Button>
-                    <Button
-                        aria-label="Forward"
-                        disabled={paused || !canGoForward}
-                        iconOnly
-                        onClick={() => (framed ? frameStep(1) : controller?.browserForward())}
-                        size="small"
-                        variant="ghost"
-                    >
-                        <Ionicon name="arrow-forward-outline" size={14} />
-                    </Button>
-                    <Button
-                        aria-label={loading ? "Stop loading" : "Reload"}
-                        disabled={paused}
-                        iconOnly
-                        onClick={() => {
-                            if (framed) {
-                                if (view.loading)
-                                    viewSet((current) => ({ ...current, loading: false }));
-                                else if (frame.index >= 0) {
-                                    frameSet((current) => ({
-                                        ...current,
-                                        reloads: current.reloads + 1,
-                                    }));
-                                    viewSet((current) => ({ ...current, loading: true }));
-                                }
-                            } else if (view.loading) controller?.browserStop();
-                            // A failed navigation may never have committed, so its
-                            // history entry cannot be reloaded — load the address again.
-                            else if (view.failure) retry();
-                            else controller?.browserReload();
-                        }}
-                        size="small"
-                        variant="ghost"
-                    >
-                        <Ionicon name={loading ? "close-outline" : "reload-outline"} size={14} />
-                    </Button>
-                </>
-            )}
+                        <Ionicon
+                            name={
+                                props.context.kind === "local" ? "laptop-outline" : "server-outline"
+                            }
+                            size={12}
+                        />
+                        <span className="happy-browser-panel__context-label">
+                            {props.context.label}
+                        </span>
+                    </span>
+                </Tooltip>
+            ) : null}
+
+            <Button
+                aria-label="Back"
+                disabled={paused || !canGoBack}
+                iconOnly
+                onClick={() => (framed ? frameStep(-1) : controller?.browserBack())}
+                size="small"
+                variant="ghost"
+            >
+                <Ionicon name="arrow-back-outline" size={14} />
+            </Button>
+            <Button
+                aria-label="Forward"
+                disabled={paused || !canGoForward}
+                iconOnly
+                onClick={() => (framed ? frameStep(1) : controller?.browserForward())}
+                size="small"
+                variant="ghost"
+            >
+                <Ionicon name="arrow-forward-outline" size={14} />
+            </Button>
+            <Button
+                aria-label={loading ? "Stop loading" : "Reload"}
+                disabled={paused || view.fresh}
+                iconOnly
+                onClick={() => {
+                    if (framed) {
+                        if (view.loading) viewSet((current) => ({ ...current, loading: false }));
+                        else if (frame.index >= 0) {
+                            frameSet((current) => ({
+                                ...current,
+                                reloads: current.reloads + 1,
+                            }));
+                            viewSet((current) => ({ ...current, loading: true }));
+                        }
+                    } else if (view.loading) controller?.browserStop();
+                    // A failed navigation may never have committed, so its
+                    // history entry cannot be reloaded — load the address again.
+                    else if (view.failure) retry();
+                    else controller?.browserReload();
+                }}
+                size="small"
+                variant="ghost"
+            >
+                <Ionicon name={loading ? "close-outline" : "reload-outline"} size={14} />
+            </Button>
             <TextField
                 aria-label="Address and search"
-                // Asked for from the start page, the field is drawn anew
-                // to take the focus, holding what was typed.
-                autoFocus={blank || addressAsked > 0}
-                key={addressAsked}
+                // A tab opened on nothing has only its address to offer, which
+                // takes the caret as the bar appears, the way a browser's new
+                // tab hands its omnibox to the reader.
+                autoFocus={blank && view.fresh}
                 className="happy-browser-panel__address"
                 fullWidth
                 leadingIcon={view.address.startsWith("https://") ? "lock" : "globe"}
@@ -404,45 +454,71 @@ export function BrowserPanel(props: BrowserPanelProps) {
                 size="small"
                 value={view.address}
             />
+        </div>
+    );
+    const tools = (
+        <>
+            {props.inspectable ? (
+                <Tooltip label="Developer tools" placement="bottom">
+                    <Button
+                        aria-label="Open developer tools"
+                        disabled={paused || !controller?.browserDevToolsOpen}
+                        iconOnly
+                        onClick={() => controller?.browserDevToolsOpen?.()}
+                        size="small"
+                        variant="ghost"
+                    >
+                        <Ionicon name="code-slash-outline" size={14} />
+                    </Button>
+                </Tooltip>
+            ) : null}
+            {props.onExternalOpen ? (
+                <Tooltip align="end" label="Open in your browser" placement="bottom">
+                    <Button
+                        aria-label="Open in your browser"
+                        disabled={location === ""}
+                        iconOnly
+                        onClick={() => props.onExternalOpen?.(location)}
+                        size="small"
+                        variant="ghost"
+                    >
+                        <Ionicon name="open-outline" size={14} />
+                    </Button>
+                </Tooltip>
+            ) : null}
+            {props.onSettingsOpen ? (
+                <Tooltip align="end" label="Browser settings" placement="bottom">
+                    <Button
+                        aria-label="Browser settings"
+                        iconOnly
+                        onClick={() => props.onSettingsOpen?.()}
+                        size="small"
+                        variant="ghost"
+                    >
+                        <Ionicon name="settings-outline" size={14} />
+                    </Button>
+                </Tooltip>
+            ) : null}
         </>
     );
-    const devTools = props.inspectable ? (
-        <Button
-            aria-label="Open developer tools"
-            disabled={paused || !controller?.browserDevToolsOpen}
-            iconOnly
-            onClick={() => controller?.browserDevToolsOpen?.()}
-            size="small"
-            title="Developer tools"
-            variant="ghost"
-        >
-            <Ionicon name="code-slash-outline" size={14} />
-        </Button>
-    ) : null;
     return (
         <section
             className="happy-browser-panel"
             data-unavailable={props.unavailable === undefined ? undefined : ""}
             data-closed={props.closed === undefined ? undefined : ""}
             data-happy-desktop-ui="browser-panel"
-            data-lone={lone ? "" : undefined}
             hidden={!props.active}
         >
-            {lone && props.pane ? (
-                <PaneHeader
-                    chrome={props.pane}
-                    label="Browser"
-                    lead={<div className="happy-browser-panel__navigation">{navigation}</div>}
-                    tools={devTools ?? undefined}
-                />
-            ) : null}
-            {lone ? null : (
-                <div
-                    className="happy-browser-panel__toolbar"
-                    data-happy-desktop-ui="browser-toolbar"
-                >
-                    {navigation}
-                    {devTools}
+            {/* The browser's own bar: the row under the tab, on the metrics a
+                listing's bar has under the same strip. */}
+            {starting ? null : (
+                <div className="happy-browser-panel__bar" data-happy-desktop-ui="browser-toolbar">
+                    <PaneHeader
+                        chrome={BROWSER_BAR_CHROME}
+                        label="Browser"
+                        lead={navigation}
+                        tools={tools}
+                    />
                 </div>
             )}
             {props.unavailable ? (
@@ -535,10 +611,22 @@ export function BrowserPanel(props: BrowserPanelProps) {
                         title={view.address}
                     />
                 ) : null}
-                {props.start && view.fresh && !view.failure && !props.closed ? (
+                {starting && props.start && !view.failure ? (
                     <BrowserStart
-                        onAddressAsk={() => setAddressAsked(addressAsked + 1)}
                         onPageOpen={load}
+                        onSubmit={(typed) => {
+                            const value = typed.trim();
+                            const url = browserAddressUrl(value);
+                            // An address that is the app's own goes to the
+                            // host, as in the bar.
+                            const take = controller?.browserAddressTake;
+                            if (take && (take(value) || (url !== undefined && take(url)))) return;
+                            if (url !== undefined) load(url);
+                            else if (BROWSER_SCHEME.test(value)) return;
+                            else if (props.start?.onSearch) props.start.onSearch(value);
+                            else load(browserSearchUrl(value));
+                        }}
+                        onWebPick={() => webPickedSet(true)}
                         recent={props.start.recent}
                         {...(props.start.refused ? { refused: props.start.refused } : {})}
                         tools={props.start.tools}
@@ -578,119 +666,84 @@ export function BrowserPanel(props: BrowserPanelProps) {
 }
 
 /**
- * What can be started, on its own row: a button each, as a task's Activity
- * tab heads its listing with and its new tab shows alone. The one that asks
- * for an address trades the row for an address field of the row's own height,
- * so nothing under it moves; leaving the field empty brings the buttons back.
+ * A new tab: a search field that also takes an address, then what the tab can
+ * become — a web page, which brings the bar, and the host's tools — then the
+ * pages this browser visited. It sits a little above the middle of the region,
+ * where a reader's eye lands on a blank page, and scrolls when the pane is short.
  */
-export function BrowserStartChoices(props: {
-    tools: readonly BrowserStartTool[];
-    refused?: BrowserStartRefusal;
-    onPageOpen: (url: string) => void;
-}) {
-    const [address, setAddress] = useState<string | null>(null);
-    return (
-        <nav className="happy-browser-panel__choices" data-happy-desktop-ui="browser-start-choices">
-            <div className="happy-browser-panel__choices-row">
-                {address === null ? (
-                    props.tools.map((tool) => (
-                        <Button
-                            className="happy-browser-panel__choice"
-                            icon={tool.icon}
-                            key={tool.id}
-                            onClick={tool.address ? () => setAddress("") : tool.onSelect}
-                            size="small"
-                            variant="secondary"
-                        >
-                            {tool.label}
-                        </Button>
-                    ))
-                ) : (
-                    <TextField
-                        aria-label="Address and search"
-                        autoFocus
-                        className="happy-browser-panel__choice-address"
-                        fullWidth
-                        leadingIcon="globe"
-                        onBlur={() => {
-                            if (address.trim() === "") setAddress(null);
-                        }}
-                        onSubmit={() => {
-                            const url = browserAddressResolve(address);
-                            if (url === undefined) return;
-                            setAddress(null);
-                            props.onPageOpen(url);
-                        }}
-                        onValueChange={setAddress}
-                        placeholder="Search or enter a URL"
-                        size="small"
-                        value={address}
-                    />
-                )}
-            </div>
-            {props.refused ? (
-                <Banner
-                    onDismiss={props.refused.onDismiss}
-                    tone="danger"
-                    title={props.refused.title}
-                >
-                    {props.refused.message}
-                </Banner>
-            ) : null}
-        </nav>
-    );
-}
-
 function BrowserStart(props: {
     tools: readonly BrowserStartTool[];
     recent: readonly BrowserStartPage[];
     refused?: BrowserStartRefusal;
     onPageOpen: (url: string) => void;
-    onAddressAsk: () => void;
+    onSubmit: (typed: string) => void;
+    onWebPick: () => void;
 }) {
+    const [query, querySet] = useState("");
+    const tiles: readonly BrowserStartTool[] = [
+        { id: "page", icon: "globe", label: "Web page", onSelect: props.onWebPick },
+        ...props.tools,
+    ];
     return (
         <nav className="happy-browser-panel__start" data-happy-desktop-ui="browser-start">
-            <div className="happy-browser-panel__start-list">
-                {props.tools.map((tool) => (
-                    <button
-                        className="happy-browser-panel__start-row"
-                        key={tool.id}
-                        onClick={tool.address ? props.onAddressAsk : tool.onSelect}
-                        type="button"
-                    >
-                        <span className="happy-browser-panel__start-icon">
-                            <Icon name={tool.icon} size={16} />
-                        </span>
-                        <span className="happy-browser-panel__start-label">{tool.label}</span>
-                    </button>
-                ))}
-                {props.recent.length > 0 ? (
-                    <>
-                        <h3 className="happy-browser-panel__start-heading">Recent</h3>
-                        {props.recent.map((page) => (
+            <div className="happy-browser-panel__start-column">
+                <TextField
+                    aria-label="Search or enter a URL"
+                    autoFocus
+                    className="happy-browser-panel__start-search"
+                    fullWidth
+                    leadingIcon="search"
+                    onSubmit={() => {
+                        if (query.trim() !== "") props.onSubmit(query);
+                    }}
+                    onValueChange={querySet}
+                    placeholder="Search or enter a URL"
+                    size="large"
+                    value={query}
+                />
+                <section className="happy-browser-panel__start-section">
+                    <h3 className="happy-browser-panel__start-heading">Open</h3>
+                    <div className="happy-browser-panel__start-tiles">
+                        {tiles.map((tool) => (
                             <button
-                                className="happy-browser-panel__start-row"
-                                key={page.url}
-                                onClick={() => props.onPageOpen(page.url)}
-                                title={page.url}
+                                className="happy-browser-panel__start-tile"
+                                data-happy-desktop-ui="browser-start-tile"
+                                key={tool.id}
+                                onClick={tool.onSelect}
                                 type="button"
                             >
-                                <span className="happy-browser-panel__start-icon">
-                                    <Icon name="globe" size={16} />
-                                </span>
+                                <Icon name={tool.icon} size={16} />
                                 <span className="happy-browser-panel__start-label">
-                                    {page.label}
+                                    {tool.label}
                                 </span>
                             </button>
                         ))}
-                    </>
+                    </div>
+                </section>
+                {props.recent.length > 0 ? (
+                    <section className="happy-browser-panel__start-section">
+                        <h3 className="happy-browser-panel__start-heading">Recent</h3>
+                        <div className="happy-browser-panel__start-list">
+                            {props.recent.map((page) => (
+                                <button
+                                    className="happy-browser-panel__start-row"
+                                    key={page.url}
+                                    onClick={() => props.onPageOpen(page.url)}
+                                    title={page.url}
+                                    type="button"
+                                >
+                                    <span className="happy-browser-panel__start-icon">
+                                        <Icon name="globe" size={16} />
+                                    </span>
+                                    <span className="happy-browser-panel__start-label">
+                                        {page.label}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    </section>
                 ) : null}
-            </div>
-            {props.refused ? (
-                <div
-                    className="happy-browser-panel__start-refused"
-                    data-happy-desktop-ui="browser-start-refused"
-                >
+                {props.refused ? (
                     <Banner
                         onDismiss={props.refused.onDismiss}
                         tone="danger"
@@ -698,8 +751,8 @@ function BrowserStart(props: {
                     >
                         {props.refused.message}
                     </Banner>
-                </div>
-            ) : null}
+                ) : null}
+            </div>
         </nav>
     );
 }
@@ -783,6 +836,9 @@ function browserFailureHost(url: string | undefined): string {
     }
 }
 
+/** An address in a scheme of its own (`happy://…`, `file://…`). */
+const BROWSER_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//iu;
+
 /**
  * Chromium-like omnibox resolution: URL/host first, otherwise a web search.
  * An address in another scheme (`happy://…`, `file://…`) is an address this
@@ -792,13 +848,22 @@ function browserFailureHost(url: string | undefined): string {
 function browserAddressResolve(value: string): string | undefined {
     const candidate = value.trim();
     if (!candidate) return undefined;
+    const url = browserAddressUrl(candidate);
+    if (url !== undefined) return url;
+    if (BROWSER_SCHEME.test(candidate)) return undefined;
+    return browserSearchUrl(candidate);
+}
+
+/** The web page an address names, when it names one: a web URL or a host. */
+function browserAddressUrl(candidate: string): string | undefined {
+    if (!candidate) return undefined;
     try {
         const parsed = new URL(candidate);
         if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed.href;
     } catch {
         // A host name or search query has no scheme yet.
     }
-    if (/^[a-z][a-z0-9+.-]*:\/\//iu.test(candidate)) return undefined;
+    if (BROWSER_SCHEME.test(candidate)) return undefined;
     if (!/\s/u.test(candidate) && browserHostLike(candidate)) {
         const local = /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::\d+)?(?:\/|$)/iu.test(
             candidate,
@@ -806,10 +871,15 @@ function browserAddressResolve(value: string): string | undefined {
         try {
             return new URL(`${local ? "http" : "https"}://${candidate}`).href;
         } catch {
-            // Fall through to search for malformed host-like text.
+            // Malformed host-like text is not an address.
         }
     }
-    return `https://www.google.com/search?q=${encodeURIComponent(candidate)}`;
+    return undefined;
+}
+
+/** Words looked up on the web. */
+function browserSearchUrl(query: string): string {
+    return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
 }
 
 function browserHostLike(value: string): boolean {

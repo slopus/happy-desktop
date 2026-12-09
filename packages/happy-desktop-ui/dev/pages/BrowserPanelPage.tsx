@@ -1,9 +1,13 @@
+import type { ReactNode } from "react";
 import {
     BrowserPanel,
     type BrowserContentProps,
     type BrowserContentRenderer,
     type BrowserFailure,
 } from "../../src/BrowserPanel";
+import { Button } from "../../src/Button";
+import { TabbedPane } from "../../src/TabbedPane";
+import type { TabItem } from "../../src/Tabs";
 import { ComponentPage, Specimen } from "../kit";
 import { BrowserGuestFrame, BrowserGuestSlot } from "../../src/BrowserGuestFrame";
 
@@ -148,6 +152,136 @@ export function BrowserPanelPage() {
                 </div>
             </Specimen>
             <Specimen
+                detail="a task's side pane · the page is a tab of the strip · its bar is the row under it · browsed from the task's computer"
+                label="In a task"
+                number="01a"
+                stage="app"
+            >
+                <SidePane tabs={taskTabs}>
+                    <BrowserPanel
+                        active
+                        context={{
+                            kind: "computer",
+                            label: "build-01",
+                            description: "Browsed from build-01, the computer this task runs on.",
+                        }}
+                        initialUrl="http://localhost:5173/settings"
+                        onExternalOpen={() => undefined}
+                        onSettingsOpen={() => undefined}
+                        renderContent={BrowserPreview}
+                    />
+                </SidePane>
+            </Specimen>
+            <Specimen
+                detail="a chat's side pane · the same tab and bar · browsed in the reader's own profile"
+                label="In a chat"
+                number="01b"
+                stage="app"
+            >
+                <SidePane tabs={chatTabs}>
+                    <BrowserPanel
+                        active
+                        context={{
+                            kind: "local",
+                            label: "Local",
+                            description:
+                                "Browsed on this device, in your own profile. Its cookies stay here.",
+                        }}
+                        initialUrl="https://github.com/slopus/happy"
+                        onExternalOpen={() => undefined}
+                        onSettingsOpen={() => undefined}
+                        renderContent={BrowserPreview}
+                    />
+                </SidePane>
+            </Specimen>
+            <Specimen
+                detail="+ opens a new tab · no bar until it is a web page · search the window or enter a URL · what the tab can become, then recent pages"
+                label="New tab in a pane"
+                number="01c"
+                stage="app"
+            >
+                <SidePane tabs={newTabs}>
+                    <BrowserPanel
+                        active
+                        context={{
+                            kind: "computer",
+                            label: "build-01",
+                            description: "Browsed from build-01, the computer this task runs on.",
+                        }}
+                        initialUrl="about:blank"
+                        onExternalOpen={() => undefined}
+                        onPageOpen={() => undefined}
+                        onSettingsOpen={() => undefined}
+                        renderContent={BrowserPreview}
+                        start={{
+                            tools: [
+                                {
+                                    id: "document",
+                                    icon: "doc",
+                                    label: "Document",
+                                    onSelect: () => undefined,
+                                },
+                                {
+                                    id: "files",
+                                    icon: "files",
+                                    label: "Files",
+                                    onSelect: () => undefined,
+                                },
+                            ],
+                            recent: [
+                                { url: "http://localhost:5173/", label: "localhost" },
+                                { url: "https://happy.engineering/", label: "Happy" },
+                            ],
+                            onSearch: () => undefined,
+                        }}
+                    />
+                </SidePane>
+            </Specimen>
+            <Specimen
+                detail="a long computer name in a wide pane · cut off past 200 px"
+                label="Long computer name"
+                number="01d"
+                stage="app"
+            >
+                <SidePane tabs={taskTabs}>
+                    <BrowserPanel
+                        active
+                        context={{
+                            kind: "computer",
+                            label: "kirills-build-server-eu-west-02",
+                            description:
+                                "Browsed from kirills-build-server-eu-west-02, the computer this task runs on.",
+                        }}
+                        initialUrl="http://localhost:5173/settings"
+                        onExternalOpen={() => undefined}
+                        onSettingsOpen={() => undefined}
+                        renderContent={BrowserPreview}
+                    />
+                </SidePane>
+            </Specimen>
+            <Specimen
+                detail="360 px pane · a long computer name gives way only once the address is down to 96 px"
+                label="Narrow"
+                number="01e"
+                stage="app"
+            >
+                <SidePane tabs={taskTabs} width={360}>
+                    <BrowserPanel
+                        active
+                        context={{
+                            kind: "computer",
+                            label: "kirills-build-server-eu-west-02",
+                            description:
+                                "Browsed from kirills-build-server-eu-west-02, the computer this task runs on.",
+                        }}
+                        initialUrl="https://github.com/slopus/happy"
+                        onExternalOpen={() => undefined}
+                        onSettingsOpen={() => undefined}
+                        renderContent={BrowserPreview}
+                    />
+                </SidePane>
+            </Specimen>
+            <Specimen
                 detail="network failure · named host · retry from the error page or the toolbar"
                 label="Site unreachable"
                 number="03"
@@ -230,6 +364,52 @@ export function BrowserPanelPage() {
         </ComponentPage>
     );
 }
+
+/** A side pane's strip over the browser, as the app's panel draws it. */
+function SidePane(props: { tabs: TabItem[]; width?: number; children: ReactNode }) {
+    return (
+        <div style={{ ...frame, width: `${String(props.width ?? 640)}px` }}>
+            <TabbedPane
+                actions={
+                    <Button
+                        aria-label="New tab"
+                        icon="plus"
+                        iconOnly
+                        onClick={() => undefined}
+                        size="small"
+                        variant="ghost"
+                    />
+                }
+                activeId={props.tabs.find((tab) => tab.closable)?.id ?? ""}
+                closeLabel="Close tab"
+                closePresentation="overlay"
+                onClose={() => undefined}
+                onSelect={() => undefined}
+                size="medium"
+                tabSizing="content"
+                tabs={props.tabs}
+            >
+                {props.children}
+            </TabbedPane>
+        </div>
+    );
+}
+
+const taskTabs: TabItem[] = [
+    { id: "activity", label: "Activity", closable: false },
+    { id: "files", label: "Files", closable: false },
+    { id: "page", label: "localhost:5173", closable: true },
+];
+
+const chatTabs: TabItem[] = [
+    { id: "activity", label: "Activity", icon: "pulse", closable: false },
+    { id: "page", label: "github.com", icon: "globe", closable: true },
+];
+
+const newTabs: TabItem[] = [
+    { id: "activity", label: "Activity", closable: false },
+    { id: "start", label: "New tab", closable: true },
+];
 
 const frame = {
     display: "flex",
