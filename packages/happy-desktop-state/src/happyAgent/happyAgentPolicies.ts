@@ -111,7 +111,7 @@ export interface HappyAgentPolicyClause {
     readonly repos: readonly string[];
     readonly plugins: readonly string[];
     readonly tools: readonly string[];
-    /** Tool classes a plugin declares: `read`, `safe`, `destructive`. */
+    /** Tool classes a plugin declares: `read`, `safe`, `destructive`, `paid`. */
     readonly toolClasses: readonly string[];
     readonly paths: readonly string[];
     /** Memory's class names, such as `Person`: a record's classes, or the class a definition is. */

@@ -54,7 +54,7 @@ const CONDITION_TEXT: Readonly<Record<string, { readonly label: string; readonly
         tools: { label: "Tools", hint: "Patterns such as merge*, comma separated" },
         toolClasses: {
             label: "Tool classes",
-            hint: "read, safe or destructive, comma separated; covers tools added later too",
+            hint: "read, safe, destructive or paid, comma separated; covers tools added later too",
         },
         paths: { label: "Paths", hint: "Patterns such as Legal/*, comma separated" },
         classes: {
