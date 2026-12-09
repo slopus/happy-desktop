@@ -160,7 +160,7 @@ export function HappyAgentHandbookSurface(props: {
     /** The Settings shell around it, but for what its header says. */
     readonly shell: Omit<
         HappyAgentSettingsShellProps,
-        "children" | "title" | "description" | "parent" | "trailing"
+        "children" | "title" | "description" | "parent" | "trailing" | "headerInline"
     >;
     /** What the header says on the handbook's home. */
     readonly description: string;
@@ -505,6 +505,7 @@ export function HappyAgentHandbookSurface(props: {
     return (
         <HappyAgentSettingsShell
             {...props.shell}
+            headerInline="editor"
             {...(editor && selected
                 ? {
                       parent: {

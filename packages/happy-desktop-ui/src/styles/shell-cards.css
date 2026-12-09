@@ -58,6 +58,11 @@
     padding-left: calc(var(--happy-app-shell-controls-lane) - var(--happy-shell-card-gap));
 }
 
+/* A sidebar that cannot be resized, as settings' is, draws no rule either. */
+.happy-desktop-app-shell__sidebar::after {
+    display: none;
+}
+
 /* The sidebar's resize lane stays; its line shows only under the pointer. */
 .happy-desktop-app-shell__resize-line {
     background: transparent;

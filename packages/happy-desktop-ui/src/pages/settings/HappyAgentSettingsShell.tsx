@@ -59,6 +59,14 @@ export type HappyAgentSettingsShellProps = {
     /** The category's own controls, at the header's trailing edge. */
     trailing?: ReactNode;
     /**
+     * Which column the header's title and controls stand on: `column`, the
+     * default, the content column every page reads down, and `editor`, the
+     * column a document editor's text stands on, which keeps its block handles'
+     * room from a narrow lane's edge. It is the column of the body below, so the
+     * header's first mark and last control stand over its edges.
+     */
+    headerInline?: "column" | "editor";
+    /**
      * `single` shows one pane at a time, as a phone does: the open category's
      * page, whose header leads back to the list of categories, or that list.
      * `auto`, the default, is `single` on a page narrower than 600px without
@@ -121,6 +129,7 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
         <>
             <PanelHeader
                 className="happy-agent-settings__header"
+                data-inline={props.headerInline ?? "column"}
                 title={
                     props.parent ? (
                         <nav

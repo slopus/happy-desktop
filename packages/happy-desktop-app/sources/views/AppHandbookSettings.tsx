@@ -19,7 +19,7 @@ import { HappyAgentHandbookSurface } from "./HappyAgentHandbookSurface";
 export function AppHandbookSettings(props: {
     readonly shell: Omit<
         HappyAgentSettingsShellProps,
-        "children" | "title" | "description" | "parent" | "trailing"
+        "children" | "title" | "description" | "parent" | "trailing" | "headerInline"
     >;
     readonly description: string;
     readonly handbook: HappyAgentHandbookStore;

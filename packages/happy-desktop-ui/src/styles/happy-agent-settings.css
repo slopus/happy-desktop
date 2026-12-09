@@ -8,7 +8,19 @@
    below it read as one page. */
 .happy-agent-settings__header {
     container: happy-agent-settings-header / inline-size;
-    background: var(--groupped-background);
+    padding-inline: var(--happy-content-inline-start) var(--happy-content-inline-end);
+    background: var(--surface);
+}
+
+/* A document editor's text stands on the content column, but never nearer a
+   narrow lane's edge than the room its block handles take; the header's
+   title and controls stand where the text does. */
+.happy-agent-settings__header[data-inline="editor"] {
+    padding-inline: max(var(--happy-content-inline-start), var(--happy-editor-inset-inline))
+        calc(
+            max(var(--happy-content-inline-start), var(--happy-editor-inset-inline)) +
+                var(--happy-scrollbar-track)
+        );
 }
 
 /* The category's controls. Nothing in the band wraps: the heading
@@ -166,7 +178,7 @@
     flex: 1 1 0%;
     min-height: 0;
     width: 100%;
-    background: var(--groupped-background);
+    background: var(--surface);
 }
 
 /* A page that takes the whole lane: its one child fills the body, unscrolled. */
@@ -193,7 +205,7 @@
     flex: none;
     height: 8px;
     margin-bottom: -8px;
-    background: linear-gradient(to bottom, var(--groupped-background), transparent);
+    background: linear-gradient(to bottom, var(--surface), transparent);
     pointer-events: none;
 }
 
@@ -249,21 +261,19 @@
 }
 
 /*
- * The inset group: one rounded card of rows on the grouped ground. The card's
- * inline padding is the rows' inset, so a row's hairline stops that far short
- * of either edge, as macOS draws its grouped settings. A dark appearance puts
- * the surface only a step above the ground, so a hairline ring states the
- * card's edge in every appearance. It never clips: a row's menus and pickers
- * open out of it.
+ * The inset group: one rounded card of rows a step off the page's surface,
+ * with no ring of its own, as Activity's cards stand. The card's inline
+ * padding is the rows' inset, so a row's hairline stops that far short of
+ * either edge. It never clips: a row's menus and pickers open out of it.
  */
 .happy-agent-settings__group {
+    --happy-agent-settings-card: var(--input-background);
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     padding-inline: 16px;
-    border: 1px solid var(--divider);
     border-radius: var(--happy-radius-md);
-    background: var(--surface);
+    background: var(--happy-agent-settings-card);
 }
 
 /* Rows inside a group are 12px from the card's top and bottom where they meet
@@ -281,7 +291,7 @@
     flex: none;
     height: 1px;
     margin-top: -1px;
-    background: var(--surface);
+    background: var(--happy-agent-settings-card);
     content: "";
 }
 
@@ -2561,7 +2571,7 @@ button.happy-agent-members__row:focus-visible {
     width: 100%;
     height: 100%;
     min-width: 0;
-    background: var(--groupped-background);
+    background: var(--surface);
     color: var(--text);
     font-family: var(--happy-font-ui);
 }

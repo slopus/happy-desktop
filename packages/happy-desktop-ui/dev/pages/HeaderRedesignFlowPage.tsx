@@ -109,6 +109,7 @@ function HandbookInSettings(props: {
             activeCategoryId="handbook"
             body="fill"
             categories={CATEGORIES}
+            headerInline="editor"
             {...(editor
                 ? {
                       parent: {
