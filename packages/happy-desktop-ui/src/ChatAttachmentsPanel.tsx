@@ -1,5 +1,4 @@
 import type { CSSProperties, ReactNode } from "react";
-import { Button } from "./Button";
 import { CompactActivityRow } from "./CompactActivityRow";
 import { MediaImageTile } from "./ConversationMedia";
 import { Icon, type IconName } from "./Icon";
