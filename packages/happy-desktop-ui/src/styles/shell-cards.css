@@ -1,0 +1,107 @@
+/*
+ * The window as cards, not hairlines.
+ *
+ * The sidebar sits on the window's own ground with no card and no edge. What
+ * the workspace shows (one pane, or a task layout's main and side panes) is a
+ * set of rounded cards that stand on that ground 8px apart, each edged by a
+ * faint rim rather than divided from its neighbour by a 1px rule. The focused
+ * pane, main, is the brightest card; the side pane is a shade back.
+ *
+ * Loaded after app-shell.css, tabbed-pane.css and task-layout.css: every rule
+ * here replaces a hairline or a fill those draw.
+ */
+
+.happy-desktop-app-shell {
+    --happy-shell-card-gap: 8px;
+    --happy-shell-card-radius: 10px;
+    background-color: var(--happy-shell-ground);
+}
+
+/* The sidebar and its band are the ground: no fill, no edge. */
+.happy-desktop-app-shell__main,
+.happy-desktop-app-shell__sidebar,
+.happy-desktop-app-shell__sidebar > .happy-sidebar,
+.happy-desktop-app-shell__sidebar-controls,
+.happy-desktop-app-shell[data-sidebar-travel] .happy-desktop-app-shell__workspace {
+    background: transparent;
+}
+
+.happy-desktop-app-shell__sidebar-controls-rule {
+    display: none;
+}
+
+/* The sidebar's resize lane stays; its line shows only under the pointer. */
+.happy-desktop-app-shell__resize-line {
+    background: transparent;
+}
+
+/* The workspace holds its cards off the window's edges by the gap. */
+.happy-desktop-app-shell__workspace {
+    padding: var(--happy-shell-card-gap) var(--happy-shell-card-gap) var(--happy-shell-card-gap) 0;
+}
+
+.happy-desktop-app-shell__sidebar[data-collapsed] ~ .happy-desktop-app-shell__workspace {
+    padding-left: var(--happy-shell-card-gap);
+}
+
+/* No rule along the workspace's left edge: the card's own rim is its edge. */
+.happy-desktop-app-shell[data-sidebar-travel]:not([data-sidebar-collapsed])
+    > .happy-desktop-app-shell__body
+    > .happy-desktop-app-shell__content
+    > .happy-desktop-app-shell__main
+    > .happy-desktop-app-shell__workspace
+    > .happy-tabbed-pane
+    > .happy-tabbed-pane__body,
+.happy-desktop-app-shell[data-sidebar-travel]:not([data-sidebar-collapsed])
+    > .happy-desktop-app-shell__body
+    > .happy-desktop-app-shell__content
+    > .happy-desktop-app-shell__main
+    > .happy-desktop-app-shell__workspace
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane
+    > .happy-tabbed-pane__body {
+    box-shadow: none;
+}
+
+/* A pane is a card: the workspace's lone pane, or each of a task layout's. */
+.happy-desktop-app-shell__workspace > .happy-tabbed-pane,
+.happy-task-layout__pane:not([data-collapsed]):not([data-floating]) {
+    overflow: hidden;
+    border-radius: var(--happy-shell-card-radius);
+    background: var(--happy-shell-card);
+    box-shadow:
+        0 0 0 1px var(--happy-shell-card-rim),
+        var(--happy-shell-card-shadow);
+}
+
+.happy-task-layout__pane[data-pane="side"]:not([data-collapsed]):not([data-floating]) {
+    background: var(--happy-shell-card-side);
+}
+
+/* Inside a card the tab band and body take the card's own fill. */
+.happy-desktop-app-shell__workspace .happy-tabbed-pane__bar,
+.happy-desktop-app-shell[data-navigation-chrome="integrated"]
+    .happy-desktop-app-shell__workspace
+    .happy-tabbed-pane
+    .happy-tabbed-pane__bar,
+.happy-desktop-app-shell__workspace .happy-tabbed-pane__body {
+    background: transparent;
+    box-shadow: none;
+}
+
+/* Between panes, the gap is the divider: the same 8px, with no line in it.
+   Its resize lane and the 2px line under the pointer are unchanged, centred
+   in the gap. */
+.happy-task-layout__divider {
+    width: var(--happy-shell-card-gap);
+    background: transparent;
+}
+
+.happy-task-layout__divider::before {
+    left: calc((var(--happy-shell-card-gap) - 2px) / 2);
+}
+
+.happy-task-layout__divider-lane {
+    left: 0;
+    width: var(--happy-shell-card-gap);
+}

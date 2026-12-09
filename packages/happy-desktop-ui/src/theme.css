@@ -147,6 +147,13 @@
     --overlay-backdrop-soft: rgb(15 15 15 / 0.12);
     --overlay-panel: rgb(0 0 0 / 0.48);
     --groupped-background: #f5f5f5;
+    /* The window as cards (shell-cards.css): the ground the sidebar sits on,
+       the cards standing on it, and their rim. */
+    --happy-shell-ground: #f1f1f2;
+    --happy-shell-card: var(--surface);
+    --happy-shell-card-side: #fafafa;
+    --happy-shell-card-rim: rgb(0 0 0 / 0.08);
+    --happy-shell-card-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
     --groupped-chevron: #49454f;
     --groupped-section-title: #49454f;
     --header-background: #ffffff;
@@ -547,6 +554,11 @@
         --overlay-backdrop-soft: rgb(0 0 0 / 0.4);
         --overlay-panel: rgb(0 0 0 / 0.48);
         --groupped-background: #1e1e1e;
+        --happy-shell-ground: #161616;
+        --happy-shell-card: var(--surface);
+        --happy-shell-card-side: #1d1d1d;
+        --happy-shell-card-rim: rgb(255 255 255 / 0.07);
+        --happy-shell-card-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.6);
         --groupped-chevron: #cac4d0;
         --groupped-section-title: #cac4d0;
         --header-background: #212121;
@@ -809,6 +821,11 @@
     --overlay-backdrop-soft: rgb(0 0 0 / 0.4);
     --overlay-panel: rgb(0 0 0 / 0.48);
     --groupped-background: #1e1e1e;
+    --happy-shell-ground: #161616;
+    --happy-shell-card: var(--surface);
+    --happy-shell-card-side: #1d1d1d;
+    --happy-shell-card-rim: rgb(255 255 255 / 0.07);
+    --happy-shell-card-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.6);
     --groupped-chevron: #cac4d0;
     --groupped-section-title: #cac4d0;
     --header-background: #212121;
@@ -1039,6 +1056,8 @@
     --overlay-backdrop: rgb(0 0 0 / 0.72);
     --overlay-backdrop-soft: rgb(0 0 0 / 0.48);
     --groupped-background: #0b0b0b;
+    --happy-shell-ground: #050505;
+    --happy-shell-card-side: #0f0f0f;
     --groupped-chevron: #8f8f8f;
     --groupped-section-title: #8f8f8f;
     --header-background: #121212;
