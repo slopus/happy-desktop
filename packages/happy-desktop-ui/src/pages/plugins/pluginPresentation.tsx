@@ -192,6 +192,8 @@ export function PluginStorePill(props: {
     readonly size?: "small" | "large";
     /** A featured card's pill stands on its artwork. */
     readonly onArtwork?: boolean;
+    /** Configure on a ready installation: its settings, with nothing waiting on them. */
+    readonly neutral?: boolean;
 }) {
     const size = props.size ?? "small";
     return (
@@ -199,6 +201,7 @@ export function PluginStorePill(props: {
             className="happy-plugin-store-pill"
             data-action={props.action}
             {...(props.onArtwork ? { "data-on-artwork": "" } : {})}
+            {...(props.neutral ? { "data-neutral": "" } : {})}
             disabled={props.disabled === true}
             loading={props.loading === true}
             onClick={(event) => {
@@ -208,7 +211,7 @@ export function PluginStorePill(props: {
             }}
             size={size === "large" ? "medium" : "small"}
             {...(props.title === undefined ? {} : { title: props.title })}
-            variant={size === "large" && props.action !== "open" ? "primary" : "secondary"}
+            variant={size === "large" && props.action === "install" ? "primary" : "secondary"}
         >
             {ACTION_LABEL[props.action]}
         </Button>

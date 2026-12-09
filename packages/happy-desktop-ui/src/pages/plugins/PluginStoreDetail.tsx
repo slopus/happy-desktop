@@ -84,9 +84,11 @@ export function PluginStoreDetail(props: {
                       ? { title: plugin.installRefusal }
                       : {})}
             />
-        ) : state === "needsSetup" && configurable(installation) ? (
+        ) : configurable(installation) ? (
+            // Warm while setup waits on it; neutral once ready, its settings a click away.
             <PluginStorePill
                 action="configure"
+                neutral={state === "ready"}
                 onPress={() => setConfiguring(installation!.id)}
                 size="large"
             />
@@ -95,17 +97,6 @@ export function PluginStoreDetail(props: {
         installation === undefined || !actor
             ? []
             : [
-                  // Ready: its settings stay a step away rather than asking for setup.
-                  ...(state === "ready" && configurable(installation)
-                      ? [
-                            {
-                                kind: "item" as const,
-                                id: "configure",
-                                label: "Configure",
-                                icon: "settings" as const,
-                            },
-                        ]
-                      : []),
                   ...(plugin.multiInstance && props.manage
                       ? [
                             {
@@ -139,6 +130,22 @@ export function PluginStoreDetail(props: {
                         ]
                       : []),
               ];
+    const menuSelect = (id: string) => {
+        if (id === "again") void install.run(() => page.onInstall(plugin.id));
+        if (id === "remove") setConfirmingRemove(true);
+        if (id === "enabled" && page.onEnabledChange)
+            void toggle.run(() => page.onEnabledChange!(installation!.id, !installation!.enabled));
+    };
+    // Never a lone ⋯: with nothing to install or configure, the menu's first act
+    // leads as the page's button, such as Uninstall on a feature plugin.
+    const lifted =
+        mainPill === null
+            ? menuItems.find(
+                  (item): item is Extract<MenuItem, { kind: "item" }> =>
+                      item.kind === "item" && item.toggle !== true,
+              )
+            : undefined;
+    const restItems = lifted ? menuItems.filter((item) => item !== lifted) : menuItems;
     const previews = store.previews.filter((preview) => preview.platform === "desktop");
     const error = install.error ?? remove.error ?? toggle.error;
     return (
@@ -152,25 +159,23 @@ export function PluginStoreDetail(props: {
                         <p className="happy-plugin-store-page__publisher">{store.publisher.name}</p>
                     ) : null}
                     <div className="happy-plugin-store-page__actions">
-                        {mainPill}
-                        {menuItems.length > 0 ? (
+                        {mainPill ??
+                            (lifted ? (
+                                <Button
+                                    className="happy-plugin-store-pill"
+                                    onClick={() => menuSelect(lifted.id)}
+                                    size="medium"
+                                    variant="secondary"
+                                >
+                                    {lifted.label}
+                                </Button>
+                            ) : null)}
+                        {restItems.length > 0 ? (
                             <MenuButton
                                 icon="more"
-                                items={menuItems}
+                                items={restItems}
                                 label={`More for ${plugin.name}`}
-                                onSelect={(id) => {
-                                    if (id === "configure") setConfiguring(installation!.id);
-                                    if (id === "again")
-                                        void install.run(() => page.onInstall(plugin.id));
-                                    if (id === "remove") setConfirmingRemove(true);
-                                    if (id === "enabled" && page.onEnabledChange)
-                                        void toggle.run(() =>
-                                            page.onEnabledChange!(
-                                                installation!.id,
-                                                !installation!.enabled,
-                                            ),
-                                        );
-                                }}
+                                onSelect={menuSelect}
                                 size="medium"
                                 variant="ghost"
                             />

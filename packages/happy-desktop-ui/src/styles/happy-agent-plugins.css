@@ -646,7 +646,7 @@
     min-width: 72px;
 }
 
-.happy-plugin-store-pill[data-action="configure"][data-variant="secondary"] {
+.happy-plugin-store-pill[data-action="configure"]:not([data-neutral]) {
     background: var(--box-warning-background);
     color: var(--box-warning-text);
 }
