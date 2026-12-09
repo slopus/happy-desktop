@@ -291,17 +291,20 @@ export interface HappyAgentDirectoryStore {
      * Keeps a listed Happy Cloud server as one waiting its turn, by its
      * connection ID: it says so in the sidebar and is followed until it lets
      * its member in. Only the connect flow's `keep` calls it. `created` marks
-     * a server this window just made, as on `happyAgentCloudConnect`.
+     * a server this window just made, as on `happyAgentCloudConnect`. `ok`
+     * only once the shell holds its sign-in and this computer remembers it
+     * waiting, where a restart finds both.
      */
     happyAgentCloudKeep?(
         connectionId: string,
         created?: { readonly picture?: HappyAgentAvatarImage },
-    ): void;
+    ): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
     /**
      * The second half of `happyAgentCloudConnect`, for the connect flow: a
      * server that lets its member in is connected, afresh where it was kept
-     * waiting, and the answer waits until its first screen is ready to draw.
-     * It is not selected; the flow's `open` does that.
+     * waiting, and the answer waits until its first screen is ready to draw:
+     * one that does not draw it in time is not `ok`. It is not selected; the
+     * flow's `open` does that.
      */
     happyAgentCloudEnter?(
         connectionId: string,
@@ -319,6 +322,14 @@ export interface HappyAgentDirectoryStore {
 }
 
 const CLOUD_UNKNOWN = { ok: false, message: "That server isn't on Happy Cloud." } as const;
+const CLOUD_NOT_KEPT = {
+    ok: false,
+    message: "Happy couldn't save this server's sign-in on this computer.",
+} as const;
+const CLOUD_NOT_READY = {
+    ok: false,
+    message: "Happy couldn't finish opening this server.",
+} as const;
 
 const PICTURE_FAILED = "Couldn't set the server picture. You can change it later in Settings.";
 
@@ -359,8 +370,11 @@ function waitUntil(
 export interface HappyAgentDirectoryWaitlist {
     /** Whether the server was last heard waiting its turn, in this run or an earlier one. */
     remembered(connectionId: string): boolean;
-    /** The server said it is waiting its turn. */
-    waitlisted(connectionId: string): void;
+    /**
+     * The server said it is waiting its turn. `true` once that is stored
+     * where a restart finds it.
+     */
+    waitlisted(connectionId: string): boolean;
     /** A server that was waiting its turn lets its member in now. */
     admitted(connectionId: string): void;
 }
@@ -2016,24 +2030,32 @@ export function happyAgentDirectoryStoreCreate(
                             },
                             happyAgentCloudAsk: (connectionId: string) =>
                                 cloudAsk(connectionId, Date.now() + CLOUD_SIGNED_IN_WAIT_MS),
-                            happyAgentCloudKeep(
+                            async happyAgentCloudKeep(
                                 connectionId: string,
                                 created?: { readonly picture?: HappyAgentAvatarImage },
                             ) {
                                 const item = cloudItems([connectionId])[0];
-                                if (!item) return;
+                                if (!item) return CLOUD_UNKNOWN;
+                                // The sign-in the shell saved as it issued the
+                                // server's token, which a restart finds where
+                                // sign-ins outlive one.
+                                if (
+                                    deps.serverSessions?.get().sessions.get(connectionId)?.state !==
+                                    "signedIn"
+                                )
+                                    return CLOUD_NOT_KEPT;
                                 if (created) desktopCloudServerCreatedUpdate(item.id, true);
+                                // Remembered as waiting, listed yet or not.
+                                const remembered = deps.waitlist?.waitlisted(connectionId) ?? true;
                                 const remote = remotes.get(item.id);
-                                // Not listed yet, it is still remembered as waiting.
-                                if (!remote) {
-                                    deps.waitlist?.waitlisted(connectionId);
-                                    return;
+                                if (remote) {
+                                    if (created?.picture) {
+                                        remote.picturePending = created.picture;
+                                        pictureFollow(remote);
+                                    }
+                                    accessRefused(remote, "waitlisted");
                                 }
-                                if (created?.picture) {
-                                    remote.picturePending = created.picture;
-                                    pictureFollow(remote);
-                                }
-                                accessRefused(remote, "waitlisted");
+                                return remembered ? { ok: true as const } : CLOUD_NOT_KEPT;
                             },
                             async happyAgentCloudEnter(
                                 connectionId: string,
@@ -2049,8 +2071,15 @@ export function happyAgentDirectoryStoreCreate(
                                     remote.picturePending = created.picture;
                                     pictureFollow(remote);
                                 }
-                                await cloudLand(item.id, Date.now() + CLOUD_SIGNED_IN_WAIT_MS);
-                                return { ok: true };
+                                // Ready only once its first screen is drawn:
+                                // a server that never gets there is Try again,
+                                // not an open that shows nothing.
+                                return (await cloudLand(
+                                    item.id,
+                                    Date.now() + CLOUD_SIGNED_IN_WAIT_MS,
+                                ))
+                                    ? { ok: true as const }
+                                    : CLOUD_NOT_READY;
                             },
                             happyAgentCloudForget: cloudForget,
                         }

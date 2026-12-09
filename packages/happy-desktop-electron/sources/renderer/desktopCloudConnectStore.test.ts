@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { DesktopHappyCloud } from "../shared/desktopContract";
+import type { HappyAgentProfilePhotoCodec } from "happy-desktop-state";
+import type {
+    DesktopHappyCloud,
+    DesktopHappyCloudEmailCodeResult,
+} from "../shared/desktopContract";
 import {
     desktopCloudConnectStoreCreate,
     type DesktopCloudConnectReport,
@@ -10,9 +14,10 @@ import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
 /** A window with no server to connect: the sign-in's own tests never reach one. */
 const NO_SERVERS: DesktopCloudConnectServers = {
     ask: async () => ({ ok: false, message: "No server." }),
-    keep: () => undefined,
+    keep: async () => ({ ok: false, message: "No server." }),
     enter: async () => ({ ok: false, message: "No server." }),
     open: () => undefined,
+    forget: () => undefined,
 };
 
 /*
@@ -421,8 +426,22 @@ const SIGN_IN_REQUIRED = { ok: false, code: "sign_in_required", message: "Sign i
  * A shell and a window for the flow. `home`: the shell answers
  * `GET /v1/servers` whole (`homeRead`), as one made after this flow will;
  * otherwise it is asked for the servers and the account side by side.
+ *
+ * The shell behaves as the real one does, whose host process this window
+ * cannot change: issuing a server's token ends whichever account's session it
+ * holds by then and saves the server's connection (`tokenIssued`); create
+ * reports anything but a `201`, a repeat's `200` included, as a failure; and
+ * the waitlist setting comes only with the list.
  */
-function world(options: { readonly home?: boolean } = {}) {
+function world(
+    options: {
+        readonly home?: boolean;
+        readonly availability?: DesktopHappyCloud["availability"];
+        readonly email?: boolean;
+        readonly photoCodec?: HappyAgentProfilePhotoCodec;
+        readonly placeholderStillUrl?: (seed: string) => string;
+    } = {},
+) {
     vi.useFakeTimers();
     const list = held<[], Result<"serversList">>();
     const account = held<[], Result<"accountRead">>();
@@ -434,13 +453,32 @@ function world(options: { readonly home?: boolean } = {}) {
         Parameters<DesktopCloudConnectServers["enter"]>,
         Awaited<ReturnType<DesktopCloudConnectServers["enter"]>>
     >();
-    const finish = held<[string], { ok: true; value: null }>();
+    const finish = held<
+        [string],
+        { ok: true; value: null } | { ok: false; code: string; message: string }
+    >();
+    const begun: (string | undefined)[] = [];
+    const signOut = held<[], undefined>();
+    const emailStart = held<[string], DesktopHappyCloudEmailCodeResult>();
+    const emailVerify = held<[string, string], DesktopHappyCloudEmailCodeResult>();
     /** The connections the shell holds a live sign-in for, and the ones in this app. */
     const session = new Set<string>();
     const app = new Set<string>();
-    const keep = vi.fn<DesktopCloudConnectServers["keep"]>();
+    /** Whose session the shell holds: who signed in last, until it ends. */
+    const holder: { current: string | undefined } = { current: undefined };
+    const keep = vi.fn<DesktopCloudConnectServers["keep"]>(async () => ({ ok: true }));
     const open = vi.fn<DesktopCloudConnectServers["open"]>();
-    const accountSignOut = vi.fn(async () => undefined);
+    const forget = vi.fn<DesktopCloudConnectServers["forget"]>();
+    const serverRemove = vi.fn(async (name: string) => {
+        session.delete(`cloud-${name}`);
+        app.delete(`cloud-${name}`);
+    });
+    /** The account's sign-out, answered at once unless the test holds it. */
+    let signOutHeld = false;
+    const accountSignOut = vi.fn(async () => {
+        holder.current = undefined;
+        if (signOutHeld) await signOut.fn();
+    });
     const reports: DesktopCloudConnectReport[] = [];
     const stored = new Map<string, string>();
     const memory = desktopCloudSignInMemoryCreate({
@@ -452,13 +490,17 @@ function world(options: { readonly home?: boolean } = {}) {
         serversList: list.fn,
         accountRead: account.fn,
         ...(options.home ? { homeRead: home.fn } : {}),
-        availability: async () => ({ ok: true, value: { available: true } }),
+        availability:
+            options.availability ?? (async () => ({ ok: true, value: { available: true } })),
         serverCreate: create.fn,
         serverJoin: vi.fn(),
         serverConnect: token.fn,
         imageRead: vi.fn(async () => undefined),
-        serverRemove: vi.fn(),
+        serverRemove,
         accountSignOut,
+        ...(options.email
+            ? { emailCodeStart: emailStart.fn, emailCodeVerify: emailVerify.fn }
+            : {}),
         passwordSignIn: vi.fn(),
         credentialScan: vi.fn(async () => []),
         credentialImport: vi.fn(async () => ({ ok: true as const, value: [] })),
@@ -468,7 +510,8 @@ function world(options: { readonly home?: boolean } = {}) {
     const store = desktopCloudConnectStoreCreate({
         cloud,
         bridge: {
-            serverSignInBegin: async () => {
+            serverSignInBegin: async (_account, way) => {
+                begun.push(way);
                 attempts += 1;
                 return {
                     ok: true,
@@ -478,8 +521,12 @@ function world(options: { readonly home?: boolean } = {}) {
             serverSignInFinish: finish.fn,
             serverSignInCancel: async () => undefined,
         },
-        servers: { ask: ask.fn, keep, enter: enter.fn, open },
+        servers: { ask: ask.fn, keep, enter: enter.fn, open, forget },
         memory,
+        ...(options.photoCodec ? { photoCodec: options.photoCodec } : {}),
+        ...(options.placeholderStillUrl
+            ? { placeholderStillUrl: options.placeholderStillUrl }
+            : {}),
         inApp: (connectionId) => app.has(connectionId),
         signedIn: (connectionId) => session.has(connectionId),
         report: (report) => reports.push(report),
@@ -498,11 +545,28 @@ function world(options: { readonly home?: boolean } = {}) {
         ask,
         enter,
         finish,
+        begun,
+        signOut,
+        emailStart,
+        emailVerify,
         session,
         app,
+        holder,
         keep,
         open,
+        forget,
+        serverRemove,
         accountSignOut,
+        /** From now on, the account's sign-out waits for the test to answer it. */
+        signOutHold() {
+            signOutHeld = true;
+        },
+        /** The browser's sign-in finishes as `who`: the shell holds that session now. */
+        async signInFinished(who: string) {
+            take(finish).answer({ ok: true, value: null });
+            holder.current = who;
+            await settle();
+        },
         reports,
         memory,
         drawn,
@@ -522,10 +586,15 @@ function world(options: { readonly home?: boolean } = {}) {
             store.createNameUpdate(name);
             await vi.advanceTimersByTimeAsync(800);
         },
-        /** The shell issues the server's token and holds its sign-in from then on. */
+        /**
+         * The shell issues the server's token, as the real one does: it ends
+         * whichever account's session it holds now, and saves the server's
+         * connection, whose sign-in it holds from then on.
+         */
         async tokenIssued(server: typeof ACME) {
             const call = take(token);
             expect(call.args).toEqual([server.id]);
+            holder.current = undefined;
             session.add(`cloud-${server.name}`);
             app.add(`cloud-${server.name}`);
             call.answer({ ok: true, value: `cloud-${server.name}` });
@@ -918,9 +987,10 @@ it("keeps the remembered sign-in right through an account switch, whatever the a
     expect(w.store.get()).toEqual(FIRST_SERVER);
     // The label is the list the flow took, with the way that list was signed in.
     expect(w.memory.get()).toEqual({ email: "second@example.com", method: "google" });
-    // Each sign-in is told once: the first's list did answer, with a server.
+    // Each sign-in is told once. The first's list answered, but nobody saw
+    // it, so whether that account is new is not told.
     expect(w.reports).toEqual([
-        { kind: "signInCompleted", surface: "add_account", newAccount: false, provider: "github" },
+        { kind: "signInCompleted", surface: "add_account", provider: "github" },
         { kind: "signInCompleted", surface: "add_account", newAccount: true, provider: "google" },
     ]);
     // A reservation made now says the second account's email, never the first's.
@@ -951,8 +1021,10 @@ it("goes Back while connecting, and the answers that arrive late keep nothing an
         account: STEVE,
     });
     await w.tokenIssued(ACME);
-    take(w.ask).answer({ ok: true, access: "waitlisted" });
-    await settle();
+    // Nobody waits for it: the server is asked nothing, and the connection
+    // the shell saved for it is removed again.
+    expect(w.ask.count()).toBe(0);
+    expect(w.serverRemove.mock.calls).toEqual([["acme"]]);
     expect(w.keep).not.toHaveBeenCalled();
     expect(w.enter.count()).toBe(0);
     // Back while the device signs in, too.
@@ -1098,10 +1170,13 @@ it("answers every effect once: a time limit and a promise that rejects are failu
     await vi.advanceTimersByTimeAsync(3_000);
     expect(w.store.get()).toEqual(FIRST_SERVER);
     await w.named("acme");
-    // The create rejects: the form says so, with the name still in it.
+    // The create rejects: the account's list, read once, has no such
+    // server, so the form says so, with the name still in it.
     w.store.serverCreate();
     await settle();
     take(w.create).reject(new Error("The bridge is gone."));
+    await settle();
+    take(w.list).answer({ ok: true, value: [] });
     await settle();
     expect(w.store.get()).toEqual({
         ...FORM,
@@ -1169,6 +1244,9 @@ it("says why a name was refused in the accounts service's words, and that a wait
         message: "Happy Cloud isn't reachable right now.",
     });
     await settle();
+    // Not a refusal: the account's list is read once, and has no such server.
+    take(w.list).answer({ ok: true, value: [] });
+    await settle();
     expect(w.store.get()).toMatchObject({
         waitlist: STEVE,
         error: "Couldn’t join the waitlist, so @acme isn’t reserved yet. Try again.",
@@ -1232,4 +1310,579 @@ it("draws the list and who is signed in together, and never fails a load for the
     take(silent.account).answer({ ok: true, value: { ...STEVE, serverWaitlist: true } });
     await settle();
     expect(silent.store.get()).toEqual(FIRST_SERVER);
+});
+
+/*
+ * The connect flow model's second version: a waitlisted server's sign-in is
+ * saved before You're on the waitlist shows (`keep` answers), Use another
+ * account works while the list loads or can't be read, and the name check
+ * that finds the session over goes to the sign-in (`sessionEnded`).
+ */
+
+/** A promise the test settles when it chooses. */
+function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((settle) => {
+        resolve = settle;
+    });
+    return { promise, resolve };
+}
+
+it("shows You're on the waitlist only once the sign-in is saved, and a save that fails is Try again", async () => {
+    const w = world();
+    await w.opened([ACME, GUILD], { ...STEVE, serverWaitlist: true });
+    const saving = deferred<{ ok: false; message: string }>();
+    w.keep.mockImplementationOnce(() => saving.promise);
+    w.store.serverPick("s1");
+    await settle();
+    await w.tokenIssued(ACME);
+    take(w.ask).answer({ ok: true, access: "waitlisted" });
+    await settle();
+    expect(w.keep.mock.calls).toEqual([["cloud-acme", undefined]]);
+    // Still Connecting, on its row, while the sign-in is saved.
+    expect(w.store.get()).toMatchObject({ kind: "servers", joining: "s1" });
+    saving.resolve({ ok: false, message: "Happy couldn't save this server's sign-in." });
+    await settle();
+    // Never the waitlist: Try again.
+    expect(w.store.get()).toEqual({
+        kind: "failed",
+        message: "Happy couldn't save this server's sign-in.",
+    });
+    // Nobody was told it was joined.
+    expect(w.reports).toEqual([]);
+    w.store.connectConfirm();
+    await settle();
+    // The sign-in is held: no second token.
+    expect(w.token.count()).toBe(1);
+    take(w.ask).answer({ ok: true, access: "waitlisted" });
+    await settle();
+    expect(w.keep).toHaveBeenCalledTimes(2);
+    expect(w.store.get()).toMatchObject({ kind: "create", waitlist: { joined: true } });
+    expect(w.reports).toEqual([{ kind: "serverJoined", connectionId: "cloud-acme" }]);
+});
+
+/*
+ * Finding 1: the shell ends whichever account's session it holds as it
+ * issues a server's token. A token for an account left must not end the
+ * next one's, and the connection it saved for an ask nobody waits for any
+ * more is removed again.
+ */
+
+it("holds the next sign-in until a token still on its way arrives, and removes the connection it saved", async () => {
+    const w = world();
+    await w.opened([ACME, GUILD]);
+    w.holder.current = "first@example.com";
+    // The first account presses Join; its token is slow.
+    w.store.serverPick("s1");
+    await settle();
+    expect(w.token.count()).toBe(1);
+    // Back, Use another account, and the second account chooses Google.
+    w.store.back();
+    w.store.back();
+    expect(w.store.get()).toEqual({ kind: "welcome" });
+    // The list Back read again, for the account left.
+    await settle();
+    take(w.list);
+    take(w.account);
+    w.store.signInStart("google");
+    await vi.advanceTimersByTimeAsync(1_000);
+    // The browser is not opened while the first account's token is on its way.
+    expect(w.begun).toEqual([]);
+    expect(w.store.get()).toEqual({ kind: "signingIn" });
+    // The token arrives: the shell ends the session it holds, and saves the server.
+    await w.tokenIssued(ACME);
+    expect(w.begun).toEqual(["google"]);
+    await w.signInFinished("second@example.com");
+    // The second account's session is still its own.
+    expect(w.holder.current).toBe("second@example.com");
+    // The first account's server was not in this app before: removed again,
+    // never asked, never shown as joined.
+    expect(w.serverRemove.mock.calls).toEqual([["acme"]]);
+    expect(w.forget.mock.calls).toEqual([["cloud-acme"]]);
+    expect(w.app.has("cloud-acme")).toBe(false);
+    expect(w.ask.count()).toBe(0);
+    take(w.list).answer({ ok: true, value: [GUILD] });
+    take(w.account).answer({ ok: true, value: { email: "second@example.com" } });
+    await settle();
+    expect(w.store.get()).toEqual({
+        kind: "servers",
+        servers: { status: "ready", servers: [GUILD_ROW] },
+        account: { email: "second@example.com" },
+    });
+    expect(w.reports.filter((report) => report.kind === "serverJoined")).toEqual([]);
+});
+
+it("holds the next sign-in for a token no longer than ten seconds, and leaves a server kept before alone", async () => {
+    const w = world();
+    // In this app already, its sign-in ended: asking it needs a token.
+    w.app.add("cloud-acme");
+    await w.opened([ACME]);
+    w.store.serverPick("s1");
+    await settle();
+    w.store.back();
+    w.store.back();
+    w.store.signInStart("github");
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(w.begun).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    // Nobody is held for ever.
+    expect(w.begun).toEqual(["github"]);
+    // The token arrives at last: the server was kept before, so it stays.
+    await w.tokenIssued(ACME);
+    expect(w.serverRemove).not.toHaveBeenCalled();
+    expect(w.forget).not.toHaveBeenCalled();
+});
+
+/*
+ * Finding 2: a name check that finds the session ended is the sign-in, not
+ * a name refused, and no name check is "checking" for ever.
+ */
+
+it("goes to the sign-in when the name check finds the session ended, and stops checking at its limit", async () => {
+    const ended = world({ availability: async () => SIGN_IN_REQUIRED });
+    await ended.opened([]);
+    await ended.named("acme");
+    expect(ended.store.get()).toEqual({ kind: "welcome" });
+    expect(ended.accountSignOut).toHaveBeenCalledTimes(1);
+    expect(ended.store.surface()).toBe("sign_in_again");
+    // A check that never answers.
+    const silent = world({ availability: () => new Promise(() => undefined) });
+    await silent.opened([]);
+    await silent.named("acme");
+    expect(silent.store.get()).toMatchObject({ name: "acme", availability: "checking" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(silent.store.get()).toMatchObject({
+        name: "acme",
+        availability: "idle",
+        error: "Happy Cloud didn't answer in time. Try again.",
+    });
+    // Reserving says so in its own way.
+    const reserving = world({ availability: () => new Promise(() => undefined) });
+    await reserving.opened([], { ...STEVE, serverWaitlist: true });
+    await reserving.named("acme");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(reserving.store.get()).toMatchObject({ name: "acme", availability: "unreachable" });
+});
+
+/*
+ * Finding 3: a create whose answer was lost, and the repeat the server
+ * answers `200`, which the shell reports as a failure, are found in the
+ * account's list and connected.
+ */
+
+it("finds a create whose answer was lost in the account's list, and connects it from the form", async () => {
+    const w = world();
+    await w.opened([GUILD]);
+    w.store.createOpen();
+    await w.named("acme");
+    w.store.serverCreate();
+    await settle();
+    // The create went through; its answer didn't reach the window in time.
+    take(w.create).answer({ ok: false, code: "timed_out", message: "Timed out." });
+    await settle();
+    // Read once: not listed yet.
+    take(w.list).answer({ ok: true, value: [GUILD] });
+    await settle();
+    expect(w.store.get()).toMatchObject({ kind: "create", name: "acme", error: "Timed out." });
+    // Create again: the server answers the repeat with `200` and the server it
+    // made, which the shell reports as a failure without a code.
+    w.store.serverCreate();
+    await settle();
+    take(w.create).answer({
+        ok: false,
+        code: "failed",
+        message: "The server couldn't be created.",
+    });
+    await settle();
+    take(w.list).answer({ ok: true, value: [GUILD, ACME] });
+    await settle();
+    // Made: connected from the form, as any server made there.
+    await w.tokenIssued(ACME);
+    expect(w.store.get()).toMatchObject({ kind: "create", name: "acme", busy: true });
+    take(w.ask).answer({ ok: true, access: "active" });
+    await settle();
+    take(w.enter).answer({ ok: true });
+    await settle();
+    expect(w.open.mock.calls).toEqual([["cloud-acme"]]);
+    expect(w.create.count()).toBe(2);
+    // A name refused is not looked for.
+    const taken = world();
+    await taken.opened([]);
+    await taken.named("acme");
+    taken.store.serverCreate();
+    await settle();
+    take(taken.create).answer({ ok: false, code: "taken", message: "That name is taken." });
+    await settle();
+    expect(taken.list.count()).toBe(1);
+    expect(taken.store.get()).toMatchObject({ error: "That name is taken." });
+});
+
+/*
+ * Finding 4: a sign-in whose session is refused at once returns to the step
+ * it came from, as it was; Try again signs in the way the person was using.
+ */
+
+it("returns an email sign-in refused at once to the code step, address and code intact", async () => {
+    const w = world({ email: true });
+    w.store.connectOpen();
+    await settle();
+    take(w.list).answer(SIGN_IN_REQUIRED);
+    take(w.account).answer(SIGN_IN_REQUIRED);
+    await settle();
+    // GitHub first, then the person changes their mind for email.
+    w.store.signInStart("github");
+    await settle();
+    w.store.back();
+    expect(w.store.get()).toEqual({ kind: "welcome", emailSignIn: true });
+    w.store.emailOpen();
+    w.store.emailUpdate("steve@example.com");
+    w.store.emailCodeSend();
+    await settle();
+    take(w.emailStart).answer({ ok: true });
+    await settle();
+    w.store.emailCodeUpdate("123456");
+    w.store.emailCodeVerify();
+    await settle();
+    const verified = take(w.emailVerify);
+    expect(verified.args).toEqual(["steve@example.com", "123456"]);
+    // Verified, but the first list read says the session is not taken.
+    verified.answer({ ok: true });
+    await settle();
+    take(w.list).answer(SIGN_IN_REQUIRED);
+    take(w.account).answer(SIGN_IN_REQUIRED);
+    await settle();
+    expect(w.store.get()).toEqual({
+        kind: "emailCode",
+        email: "steve@example.com",
+        code: "123456",
+        resendIn: 60,
+        error: "Signing in didn't work.",
+    });
+    // Try again is the same code, by email, never the browser.
+    w.store.emailCodeVerify();
+    await settle();
+    expect(take(w.emailVerify).args).toEqual(["steve@example.com", "123456"]);
+    expect(w.begun).toEqual(["github"]);
+});
+
+it("signs in again the way that was refused: Try again after Google is Google", async () => {
+    const w = world();
+    w.store.connectOpen();
+    await settle();
+    take(w.list).answer(SIGN_IN_REQUIRED);
+    take(w.account).answer(SIGN_IN_REQUIRED);
+    await settle();
+    w.store.signInStart("google");
+    await settle();
+    await w.signInFinished("steve@example.com");
+    take(w.list).answer(SIGN_IN_REQUIRED);
+    take(w.account).answer(SIGN_IN_REQUIRED);
+    await settle();
+    expect(w.store.get()).toEqual({ kind: "failed", message: "Signing in didn't work." });
+    w.store.connectConfirm();
+    await settle();
+    expect(w.begun).toEqual(["google", "google"]);
+});
+
+/*
+ * Finding 5: an answer nobody waits for changes nothing the person can see:
+ * a row's name, the server Join uses, whether an account is new.
+ */
+
+it("changes no row and no server Join uses from a list nobody waits for", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    // Read again as the window comes back; + is pressed before it answers.
+    w.store.serversRefresh();
+    await settle();
+    const stale = { first: take(w.list), account: take(w.account) };
+    w.store.createOpen();
+    w.store.back();
+    await settle();
+    // The list read nobody waits for answers with another server by the same name.
+    stale.first.answer({
+        ok: true,
+        value: [{ id: "s9", name: "acme", displayName: "Someone else's", url: "https://x" }],
+    });
+    stale.account.answer({ ok: true, value: STEVE });
+    await settle();
+    expect(w.store.get()).toEqual({
+        kind: "servers",
+        servers: { status: "ready", servers: [ACME_ROW] },
+        account: STEVE,
+    });
+    // Join is for the server the person sees.
+    w.store.serverPick("s1");
+    await settle();
+    expect(take(w.token).args).toEqual(["s1"]);
+});
+
+/*
+ * Finding 6: the sign-out every sign-in waits on, and the email steps, have
+ * limits.
+ */
+
+it("waits for a sign-out no longer than five seconds, and an email step no longer than thirty", async () => {
+    const w = world();
+    w.signOutHold();
+    await w.opened([ACME]);
+    // Use another account; the shell never says the session ended.
+    w.store.back();
+    w.store.signInStart("github");
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(w.begun).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(w.begun).toEqual(["github"]);
+    // Email: a code sent that is never answered, then one checked that is never answered.
+    const e = world({ email: true });
+    e.store.connectOpen();
+    await settle();
+    take(e.list).answer(SIGN_IN_REQUIRED);
+    take(e.account).answer(SIGN_IN_REQUIRED);
+    await settle();
+    e.store.emailOpen();
+    e.store.emailUpdate("steve@example.com");
+    e.store.emailCodeSend();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(e.store.get()).toEqual({
+        kind: "email",
+        email: "steve@example.com",
+        error: "Happy Cloud didn't answer in time. Try again.",
+    });
+    // The send that timed out answers nobody.
+    take(e.emailStart);
+    e.store.emailCodeSend();
+    await settle();
+    take(e.emailStart).answer({ ok: true });
+    await settle();
+    e.store.emailCodeUpdate("123456");
+    e.store.emailCodeVerify();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(e.store.get()).toMatchObject({
+        kind: "emailCode",
+        code: "123456",
+        error: "Happy Cloud didn't answer in time. Try again.",
+    });
+    // Not busy any more: the code can be checked again.
+    expect(e.store.get()).toMatchObject({ busy: undefined });
+    // The late word that it worked changes nothing.
+    take(e.emailVerify).answer({ ok: true });
+    await settle();
+    expect(e.store.get()).toMatchObject({ kind: "emailCode" });
+});
+
+/*
+ * Finding 7, the connect flow's side: a server that did not land answers
+ * `enter` with a failure, and nothing opens (the directory's side is in
+ * `happyAgentDirectoryAccess.test.ts`).
+ */
+
+it("opens nothing when the server didn't land, and Try again asks it again", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    w.store.serverPick("s1");
+    await settle();
+    await w.tokenIssued(ACME);
+    take(w.ask).answer({ ok: true, access: "active" });
+    await settle();
+    take(w.enter).answer({ ok: false, message: "Happy couldn't finish opening this server." });
+    await settle();
+    expect(w.store.get()).toEqual({
+        kind: "failed",
+        message: "Happy couldn't finish opening this server.",
+    });
+    expect(w.open).not.toHaveBeenCalled();
+    w.store.connectConfirm();
+    await settle();
+    expect(w.ask.count()).toBe(2);
+    expect(w.token.count()).toBe(1);
+});
+
+/*
+ * Finding 8: the picture chosen on the create step goes with the
+ * reservation, so the server is given it when it lets its member in.
+ */
+
+/** A PNG's header, `size` pixels square: enough for the picture checks to read. */
+function png(size: number): Blob {
+    const bytes = new Uint8Array(33);
+    const view = new DataView(bytes.buffer);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    view.setUint32(8, 13);
+    bytes.set([0x49, 0x48, 0x44, 0x52], 12);
+    view.setUint32(16, size);
+    view.setUint32(20, size);
+    return new Blob([bytes], { type: "image/png" });
+}
+
+/** Which of the test's pictures an image is, by its width. */
+const pictureSize = (created: { readonly picture?: { readonly data: ArrayBuffer } } | undefined) =>
+    created?.picture ? new DataView(created.picture.data).getUint32(16) : undefined;
+
+it("keeps the chosen picture with a plain create that comes back waitlisted, and gives it once let in", async () => {
+    const placeholder = Buffer.from(await png(2).arrayBuffer()).toString("base64");
+    const w = world({
+        // A picture chosen is cropped to a 1-pixel square; the placeholder is 2.
+        photoCodec: {
+            open: async () => ({
+                imageUrl: "blob:source",
+                width: 64,
+                height: 64,
+                crop: async () => png(1),
+                close: () => undefined,
+            }),
+        },
+        placeholderStillUrl: () => `data:image/png;base64,${placeholder}`,
+    });
+    await w.opened([]);
+    const picture = w.store.picture!;
+    await picture.pictureChoose(png(64));
+    await picture.pictureCropConfirm({ x: 0, y: 0, size: 64 });
+    expect(picture.get().picked).toBeDefined();
+    await w.named("acme");
+    w.store.serverCreate();
+    await settle();
+    take(w.create).answer({ ok: true, value: ACME });
+    await settle();
+    await w.tokenIssued(ACME);
+    take(w.ask).answer({ ok: true, access: "waitlisted" });
+    await settle();
+    // Kept with the picture chosen.
+    expect(w.keep).toHaveBeenCalledTimes(1);
+    expect(pictureSize(w.keep.mock.calls[0][1])).toBe(1);
+    expect(w.store.get()).toMatchObject({ kind: "create", waitlist: { joined: true } });
+    // The form, and the picture store with it, are gone; let in, the
+    // server is still given the picture chosen, not the placeholder.
+    expect(picture.get().picked).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(5_000);
+    take(w.ask).answer({ ok: true, access: "active" });
+    await settle();
+    const entering = take(w.enter);
+    expect(pictureSize(entering.args[1])).toBe(1);
+});
+
+/*
+ * Finding 9: while an invitation covers the flow's screen, answers and ticks
+ * wait; and the account's servers on show are read again now and then.
+ */
+
+it("holds answers and ticks while an invitation covers the screen, and gives them once it is gone", async () => {
+    const w = world();
+    w.session.add("cloud-acme");
+    w.app.add("cloud-acme");
+    await w.opened([ACME]);
+    w.store.serverPick("s1");
+    await settle();
+    take(w.ask).answer({ ok: true, access: "waitlisted" });
+    await settle();
+    expect(w.store.get()).toMatchObject({ kind: "create", waitlist: { joined: true } });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(w.ask.count()).toBe(2);
+    // An invitation is drawn over the reservation; the server lets the member in.
+    w.store.coveredUpdate(true);
+    take(w.ask).answer({ ok: true, access: "active" });
+    await settle();
+    // Nothing moves under it: no sign-in, and no more asking.
+    expect(w.enter.count()).toBe(0);
+    expect(w.store.get()).toMatchObject({ kind: "create", waitlist: { joined: true } });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(w.ask.count()).toBe(2);
+    // On top again: the answer that came meanwhile.
+    w.store.coveredUpdate(false);
+    await settle();
+    expect(w.enter.count()).toBe(1);
+    take(w.enter).answer({ ok: true });
+    await settle();
+    expect(w.open.mock.calls).toEqual([["cloud-acme"]]);
+});
+
+it("reads the account's servers on show again every twenty seconds, but not while covered", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(w.list.count()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(w.list.count()).toBe(2);
+    // Someone added this account to another server.
+    take(w.list).answer({ ok: true, value: [ACME, GUILD] });
+    take(w.account).answer({ ok: true, value: STEVE });
+    await settle();
+    expect(w.store.get()).toMatchObject({
+        servers: { status: "ready", servers: [ACME_ROW, GUILD_ROW] },
+    });
+    w.store.coveredUpdate(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(w.list.count()).toBe(2);
+    w.store.coveredUpdate(false);
+    expect(w.list.count()).toBe(2);
+    await settle();
+    // One read for the ticks held.
+    expect(w.list.count()).toBe(3);
+});
+
+/*
+ * Finding 10: a create is told as the person saw it, once: a timeout as a
+ * timeout, a late success not at all, a create left with Back not at all.
+ */
+
+it("tells a create that timed out as timed out, once, and nothing for one nobody waits for", async () => {
+    const w = world();
+    await w.opened([]);
+    await w.named("acme");
+    w.store.serverCreate();
+    await settle();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(w.reports).toEqual([
+        { kind: "serverCreated", result: { ok: false, code: "timed_out" }, durationMs: 30_000 },
+    ]);
+    // It succeeds after the form said it failed: nothing more is told.
+    take(w.create).answer({ ok: true, value: ACME });
+    await settle();
+    // Created again and left with Back before the answer: nothing told either.
+    w.store.serverCreate();
+    w.store.back();
+    await settle();
+    take(w.create).answer({ ok: true, value: ACME });
+    await settle();
+    expect(w.reports).toHaveLength(1);
+});
+
+/*
+ * Finding 11: a list that couldn't be read offers Try again and Use another
+ * account, and both work; so does Use another account while it loads.
+ */
+
+it("offers Try again and Use another account when the list can't be read, and while it loads", async () => {
+    const w = world();
+    w.store.connectOpen();
+    await settle();
+    take(w.list).answer({ ok: false, code: "remote_unavailable", message: "Offline." });
+    take(w.account).answer({ ok: true, value: STEVE });
+    await settle();
+    expect(w.store.get()).toEqual({
+        kind: "servers",
+        servers: { status: "error", message: "Offline." },
+    });
+    w.store.serversRetry();
+    expect(w.store.get()).toEqual({ kind: "servers", servers: { status: "loading" } });
+    // Use another account while it loads.
+    w.store.back();
+    expect(w.store.get()).toEqual({ kind: "welcome" });
+    expect(w.accountSignOut).toHaveBeenCalledTimes(1);
+    // And from the list that can't be read.
+    w.store.signInStart("github");
+    await settle();
+    await w.signInFinished("other@example.com");
+    // The list the account left answers late: it changes nothing.
+    take(w.list).answer({ ok: true, value: [ACME] });
+    take(w.account).answer({ ok: true, value: STEVE });
+    await settle();
+    expect(w.store.get()).toEqual({ kind: "servers", servers: { status: "loading" } });
+    take(w.list).answer({ ok: false, code: "remote_unavailable", message: "Offline." });
+    take(w.account).answer({ ok: true, value: STEVE });
+    await settle();
+    expect(w.store.get()).toMatchObject({ servers: { status: "error" } });
+    w.store.back();
+    expect(w.store.get()).toEqual({ kind: "welcome" });
+    expect(w.accountSignOut).toHaveBeenCalledTimes(2);
 });

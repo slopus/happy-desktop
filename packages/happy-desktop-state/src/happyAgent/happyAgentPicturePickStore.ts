@@ -127,7 +127,8 @@ export function happyAgentPicturePickStoreCreate(deps: {
         pictureClear() {
             cropClose();
             pickedClear();
-            store.setState(IDLE);
+            // Replaced, not merged: the picture let go is no longer `picked`.
+            store.setState(IDLE, true);
         },
         async pictureTake() {
             return picked ? await happyAgentProfilePhotoRead(picked.image) : undefined;

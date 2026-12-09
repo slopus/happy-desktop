@@ -2504,11 +2504,17 @@ if (mediaPreviewBridge) {
             };
         // Happy Cloud's connect flow. Where it goes is the shared model's to
         // say; the directory only does what the flow's effects ask of a server.
-        const { happyAgentCloudAsk, happyAgentCloudKeep, happyAgentCloudEnter } = happyAgents;
+        const {
+            happyAgentCloudAsk,
+            happyAgentCloudKeep,
+            happyAgentCloudEnter,
+            happyAgentCloudForget,
+        } = happyAgents;
         const cloudConnect =
             happyAgentCloudAsk &&
             happyAgentCloudKeep &&
             happyAgentCloudEnter &&
+            happyAgentCloudForget &&
             desktopBridge.happyCloud
                 ? desktopCloudConnectStoreCreate({
                       cloud: desktopBridge.happyCloud,
@@ -2522,6 +2528,7 @@ if (mediaPreviewBridge) {
                           keep: happyAgentCloudKeep,
                           enter: happyAgentCloudEnter,
                           open: cloudServerOpen,
+                          forget: happyAgentCloudForget,
                       },
                       ...(serverHost
                           ? {
@@ -2564,6 +2571,14 @@ if (mediaPreviewBridge) {
                       report: (report) => analytics.cloudInviteReport(report),
                   })
                 : undefined;
+        if (cloudConnect && cloudInvite) {
+            // An invitation drawn over the Cloud's own screen holds what that
+            // screen would do until it is gone.
+            const coveredFollow = (): void =>
+                cloudConnect.coveredUpdate(cloudInvite.get() !== undefined);
+            appDisposers.push(cloudInvite.subscribe(coveredFollow));
+            coveredFollow();
+        }
         if (cloudConnect) {
             // An invite is accepted in the browser; coming back to the window
             // brings its server into the list on show, and has a reservation

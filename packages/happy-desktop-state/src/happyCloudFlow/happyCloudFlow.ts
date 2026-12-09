@@ -23,7 +23,8 @@
  * - Tickets are never reused, so an old answer never matches a new wait.
  * - What is saved or opened comes only from the step. `keep` (a waitlisted
  *   server saved on the device) and `open` are effects of the step that took
- *   the answer; the network code never does either on its own.
+ *   the answer; the network code never does either on its own. You're on the
+ *   waitlist shows only once `keep` has answered that the sign-in is stored.
  * - Nothing is derived twice. Whether the name form reserves or creates is
  *   `home.waitlist` of the list just read (`happyCloudFlowForm`), and where
  *   Back goes is whether that list has a server (`leave`). Neither is stored
@@ -122,6 +123,13 @@ export type HappyCloudFlowScreen =
           readonly server: HappyCloudFlowServer;
           readonly ticket: HappyCloudFlowTicket;
       }
+    /** Connecting: on the waitlist, the sign-in being saved on the device. */
+    | {
+          readonly kind: "keeping";
+          readonly home: HappyCloudFlowHome | undefined;
+          readonly server: HappyCloudFlowServer;
+          readonly ticket: HappyCloudFlowTicket;
+      }
     /** Connecting didn't go through: Try again. */
     | {
           readonly kind: "failed";
@@ -157,7 +165,10 @@ export type HappyCloudFlowResult =
           readonly access: HappyCloudFlowAccess;
           readonly pass: HappyCloudFlowPass;
       }
-    /** The device is signed in to the server, the connection saved. */
+    /**
+     * The device is signed in to the server and the connection saved (`enter`),
+     * or the waitlisted server's sign-in is saved (`keep`).
+     */
     | { readonly type: "ready" }
     | { readonly type: "failed" }
     /** The account's session ended. */
@@ -180,6 +191,11 @@ export type HappyCloudFlowEvent =
     | { readonly type: "submitted"; readonly name: HappyCloudFlowName }
     /** Use another account. */
     | { readonly type: "anotherAccount" }
+    /**
+     * The account's session was found ended by something outside the flow's
+     * own effects: the name check as the person types.
+     */
+    | { readonly type: "sessionEnded" }
     /** Time to ask again: the screen appeared, its timer fired, the app came back. */
     | { readonly type: "tick" }
     | {
@@ -210,11 +226,15 @@ export type HappyCloudFlowEffect =
           readonly pass: HappyCloudFlowPass;
           readonly ticket: HappyCloudFlowTicket;
       }
-    /** Save the server on the device, waitlisted, with the pass. Local, at once. */
+    /**
+     * Save the server on the device, waitlisted, with the pass: `ready` once it
+     * is stored where a restart finds it, `failed` when it couldn't be.
+     */
     | {
           readonly type: "keep";
           readonly server: HappyCloudFlowServer;
           readonly pass: HappyCloudFlowPass;
+          readonly ticket: HappyCloudFlowTicket;
       }
     /** Open the server and end the flow. */
     | { readonly type: "open"; readonly server: HappyCloudFlowServer }
@@ -231,6 +251,7 @@ export function happyCloudFlowEffectTicket(
         case "create":
         case "ask":
         case "enter":
+        case "keep":
             return effect.ticket;
         default:
             return undefined;
@@ -254,6 +275,7 @@ export function happyCloudFlowWaits(
         case "creating":
         case "connecting":
         case "entering":
+        case "keeping":
             return screen.ticket;
         case "list":
             return screen.reload;
@@ -304,6 +326,14 @@ const enter =
     (server: HappyCloudFlowServer, pass: HappyCloudFlowPass) =>
     (ticket: HappyCloudFlowTicket): HappyCloudFlowEffect => ({
         type: "enter",
+        server,
+        pass,
+        ticket,
+    });
+const keep =
+    (server: HappyCloudFlowServer, pass: HappyCloudFlowPass) =>
+    (ticket: HappyCloudFlowTicket): HappyCloudFlowEffect => ({
+        type: "keep",
         server,
         pass,
         ticket,
@@ -361,9 +391,11 @@ function answered(flow: HappyCloudFlow, result: HappyCloudFlowResult): HappyClou
                     enter(server, result.pass),
                 );
             if (result.type === "admitted" && result.access === "waitlisted")
-                return go(flow, { kind: "reserved", home, server, asking: undefined }, [
-                    { type: "keep", server, pass: result.pass },
-                ]);
+                return issue(
+                    flow,
+                    (ticket) => ({ kind: "keeping", home, server, ticket }),
+                    keep(server, result.pass),
+                );
             if (result.type === "admitted" && result.access === "banned")
                 return go(flow, { kind: "banned", home, server });
             return go(flow, { kind: "failed", home, server });
@@ -372,6 +404,13 @@ function answered(flow: HappyCloudFlow, result: HappyCloudFlowResult): HappyClou
             const { home, server } = screen;
             if (result.type === "ready")
                 return go(flow, { kind: "entered", server }, [{ type: "open", server }]);
+            return go(flow, { kind: "failed", home, server });
+        }
+        // Saved: only now is it You're on the waitlist.
+        case "keeping": {
+            const { home, server } = screen;
+            if (result.type === "ready")
+                return go(flow, { kind: "reserved", home, server, asking: undefined });
             return go(flow, { kind: "failed", home, server });
         }
         case "reserved": {
@@ -453,6 +492,7 @@ export function happyCloudFlowStep(
                     return go(flow, { kind: "naming", home: screen.home, problem: undefined });
                 case "connecting":
                 case "entering":
+                case "keeping":
                 case "failed":
                 case "reserved":
                 case "banned":
@@ -512,8 +552,31 @@ export function happyCloudFlowStep(
             }
         case "anotherAccount":
             switch (screen.kind) {
+                case "loading":
+                case "loadFailed":
                 case "list":
                     return go(flow, { kind: "signedOut" }, [{ type: "signOut" }]);
+                default:
+                    return [flow, []];
+            }
+        case "sessionEnded":
+            switch (screen.kind) {
+                case "loading":
+                case "loadFailed":
+                case "list":
+                case "naming":
+                case "creating":
+                    return go(flow, { kind: "signedOut" }, [{ type: "signOut" }]);
+                // A kept server's own screen has no account under it.
+                case "connecting":
+                case "entering":
+                case "keeping":
+                case "failed":
+                case "reserved":
+                case "banned":
+                    return screen.home !== undefined
+                        ? go(flow, { kind: "signedOut" }, [{ type: "signOut" }])
+                        : [flow, []];
                 default:
                     return [flow, []];
             }

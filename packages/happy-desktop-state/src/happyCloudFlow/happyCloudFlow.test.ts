@@ -14,12 +14,12 @@ import {
 
 /*
  * `happyCloudFlowStep` replayed against every trace the Lean model wrote: the
- * 25 named scenarios and the 200 random traces of `cloud_flow.json`. After
+ * 30 named scenarios and the 200 random traces of `cloud_flow.json`. After
  * every event the effects and the whole flow must be the model's, exactly.
  *
  * `cloud_flow.json` is a byte-for-byte copy of
  * `packages/happy-cloud-flow/vectors/cloud_flow.json` in the `happy`
- * repository, taken at commit 86f36287dfd2a1dc326cab5db9d4d2f9e060ff03
+ * repository, taken at commit b04869827171dd4b5bf30a22f6d614abd6485e96
  * (2026-12-09). It MUST be copied again, and `VECTORS_SHA256` below updated,
  * whenever the model changes; it is never edited here, and the formatter
  * leaves it alone (`.oxfmtrc.json`). A client that disagrees with the vectors
@@ -29,7 +29,7 @@ import {
  * server 17 is "s17", name 7 is "n7", pass 40 is "p40".
  */
 
-const VECTORS_SHA256 = "aae656eeb147a2ceb16b465e1f53504a8d0251f56aab2ca2ea27ef52464a3735";
+const VECTORS_SHA256 = "a7d4e39e945fe5e65f53876207f08a10196c73c0096193a88ed5212760079b28";
 
 type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };
 type JsonObject = { readonly [key: string]: Json };
@@ -110,6 +110,7 @@ function eventRead(value: JsonObject): HappyCloudFlowEvent {
         case "retry":
         case "createTapped":
         case "anotherAccount":
+        case "sessionEnded":
         case "tick":
             return { type: value.type };
         default:
@@ -156,6 +157,7 @@ function screenWrite(screen: HappyCloudFlowScreen): Json {
             };
         case "connecting":
         case "entering":
+        case "keeping":
             return {
                 screen: screen.kind,
                 home: homeOptionWrite(screen.home),
@@ -206,6 +208,7 @@ function effectWrite(effect: HappyCloudFlowEffect): Json {
                 type: "keep",
                 server: numberOf(effect.server, "s"),
                 pass: numberOf(effect.pass, "p"),
+                ticket: effect.ticket,
             };
         case "open":
             return { type: "open", server: numberOf(effect.server, "s") };
@@ -232,7 +235,7 @@ it("replays the vectors the model wrote, unchanged since they were copied", asyn
     expect(Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("")).toBe(
         VECTORS_SHA256,
     );
-    expect(vectors.scenarios).toHaveLength(25);
+    expect(vectors.scenarios).toHaveLength(30);
     expect(vectors.random).toHaveLength(200);
     for (const trace of vectors.random) expect(trace).toHaveLength(50);
 });
@@ -271,10 +274,13 @@ it("carries the account with the list wherever the list goes, and never reads it
         ticket: 2,
         result: { type: "admitted", access: "waitlisted", pass: "cloud-acme" },
     });
-    expect(send({ type: "back" })).toEqual([{ type: "load", ticket: 3 }]);
+    // Saved: You're on the waitlist, under the same account.
+    send({ type: "answer", ticket: 3, result: { type: "ready" } });
+    expect(flow.screen).toMatchObject({ kind: "reserved", home: { account } });
+    expect(send({ type: "back" })).toEqual([{ type: "load", ticket: 4 }]);
     expect(flow.screen).toEqual({
         kind: "list",
         home: { waitlist: true, servers: ["acme"], account },
-        reload: 3,
+        reload: 4,
     });
 });

@@ -58,6 +58,8 @@ export function desktopCloudWaitlistStoreCreate(input: {
         }
     };
     const servers = read();
+    // Whether the last write was stored, so what is held now outlives a restart.
+    let stored = true;
     const listeners = new Set<() => void>();
     let listed: ReadonlySet<string> = new Set();
     let opened: string | undefined;
@@ -82,8 +84,10 @@ export function desktopCloudWaitlistStoreCreate(input: {
     const changed = (): void => {
         try {
             storage.setItem(KEY, JSON.stringify(Object.fromEntries(servers)));
+            stored = true;
         } catch {
             // Storage full or refused: the waitlist is remembered for this window only.
+            stored = false;
         }
         publish();
     };
@@ -113,9 +117,10 @@ export function desktopCloudWaitlistStoreCreate(input: {
         },
         remembered: (connectionId) => servers.get(connectionId) === "waitlisted",
         waitlisted(connectionId) {
-            if (servers.get(connectionId) === "waitlisted") return;
+            if (servers.get(connectionId) === "waitlisted" && stored) return true;
             servers.set(connectionId, "waitlisted");
             changed();
+            return stored;
         },
         admitted(connectionId) {
             if (!servers.has(connectionId)) return;

@@ -122,7 +122,7 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function directory() {
+function directory(cloud: Partial<HappyAgentDirectoryDeps> = {}) {
     const runtime: DesktopRuntimeStore = {
         get: () => ({
             phase: "ready",
@@ -154,6 +154,7 @@ function directory() {
             groupForget: () => undefined,
             subtasksForget: () => undefined,
             modelPreferencePersistence: () => quiet({ read: () => undefined }),
+            ...cloud,
         } as unknown as HappyAgentDirectoryDeps,
     );
     const unsubscribe = store.subscribe(() => undefined);
@@ -317,4 +318,72 @@ it("connects afresh once the server lets its member in", async () => {
     expect(connections()).toHaveLength(2);
     expect(connections()[1]?.disposed).toBe(false);
     unsubscribe();
+});
+
+/*
+ * The connect flow's `enter` answers once the server's first screen is drawn
+ * (a step of its setup, the workspace, its sign-in or its waitlist). One that
+ * never gets there in time is not ready: the flow says Try again rather than
+ * opening a server that shows nothing, or leaving a first launch on Welcome.
+ */
+it("answers a Happy Cloud server's enter only once it lands, and fails one that never does", async () => {
+    access = "active";
+    const sessions = {
+        get: () => ({
+            loaded: true,
+            sessions: new Map([
+                ["cloud-happy3", { connectionId: "cloud-happy3", state: "signedIn" as const }],
+            ]),
+        }),
+        subscribe: () => () => undefined,
+        [Symbol.dispose]: () => undefined,
+    };
+    const { store, connection, unsubscribe } = directory({
+        cloud: true,
+        servers: quiet(),
+        serverSessions: sessions,
+    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+        const stalled = store.happyAgentCloudEnter!("cloud-happy3");
+        await vi.advanceTimersByTimeAsync(14_999);
+        let answered: unknown;
+        void stalled.then((value) => (answered = value));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(answered).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(await stalled).toEqual({
+            ok: false,
+            message: "Happy couldn't finish opening this server.",
+        });
+        // Its workspace is drawn this time: ready.
+        const landing = store.happyAgentCloudEnter!("cloud-happy3");
+        connection().session = {
+            workspace: {
+                get: () => ({
+                    list: {
+                        projects: { type: "ready", value: [] },
+                        bots: [],
+                        botsCreating: [],
+                        subtaskFailures: new Map(),
+                        botFailures: new Map(),
+                        tasks: [],
+                        taskFailures: new Map(),
+                    },
+                    projectAdd: { status: "idle" },
+                }),
+                subscribe: () => () => undefined,
+            },
+            taskRepositories: () => undefined,
+            connection: {
+                get: () => ({ attempt: 0, connection: "connected", daemon: "ready" }),
+                subscribe: () => () => undefined,
+            },
+        };
+        connection().deps.changed();
+        expect(await landing).toEqual({ ok: true });
+    } finally {
+        vi.useRealTimers();
+        unsubscribe();
+    }
 });
