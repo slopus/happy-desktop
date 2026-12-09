@@ -5,6 +5,8 @@ import { MediaImageTile } from "./ConversationMedia";
 import { Icon, type IconName } from "./Icon";
 import { localAgoTime, type LocalTimeZone } from "./localTime";
 import { ScrollArea } from "./Scrollbar";
+import { TabbedPane } from "./TabbedPane";
+import type { TabItem } from "./Tabs";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
 
 /** What leads an attachment's row: its own picture, or its kind's glyph. */
@@ -42,6 +44,9 @@ export interface ChatAttachmentsPanelProps {
     readonly style?: CSSProperties;
 }
 
+/** The column's one tab, named and marked as the side pane's Activity is. */
+const CHAT_ATTACHMENTS_TAB: TabItem = { id: "activity", icon: "feed", label: "Activity" };
+
 function previewOf(preview: ChatAttachmentPreview) {
     if (preview.type === "icon") return <Icon name={preview.icon} size={16} />;
     return (
@@ -63,8 +68,9 @@ function previewOf(preview: ChatAttachmentPreview) {
 /**
  * C-393 ChatAttachmentsPanel — everything a chat has sent that opens again:
  * artifacts, attached files and pictures, and what tool calls presented. One
- * flat list, newest first, under a header naming it, in a narrow column
- * beside the side pane. Its rows are the Activity tab's rows, a preview in
+ * flat list, newest first, under a strip with one Activity tab laid out as
+ * the side pane's own, in a narrow column beside it; the tab's close control
+ * closes the column. Its rows are the Activity tab's rows, a preview in
  * place of their mark, and the open one wears the listing's selected fill.
  *
  * It renders what it is handed and reports each act upward.
@@ -72,82 +78,78 @@ function previewOf(preview: ChatAttachmentPreview) {
 export function ChatAttachmentsPanel(props: ChatAttachmentsPanelProps) {
     return (
         <aside
-            aria-label="Attachments"
+            aria-label="Activity"
             className={["happy-chat-attachments", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="chat-attachments"
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            <header className="happy-chat-attachments__header">
-                <h2 className="happy-chat-attachments__title">Attachments</h2>
-                {props.rows.length > 0 ? (
-                    <span className="happy-agent-activity__count">{props.rows.length}</span>
-                ) : null}
-                {props.onClose ? (
-                    <span className="happy-chat-attachments__close">
-                        <Button
-                            aria-label="Close attachments"
-                            icon="close"
-                            iconOnly
-                            onClick={props.onClose}
-                            size="small"
-                            variant="ghost"
-                        />
-                    </span>
-                ) : null}
-            </header>
-            <ScrollArea
-                axes="both"
-                className="happy-agent-activity-panel-scroll"
-                data-happy-desktop-ui="chat-attachments-scroll"
-                viewportClassName="happy-agent-activity-panel-scroll__viewport"
+            {/* The side pane's own strip, with its one Activity tab: the same
+                height, tab, and close control the pane beside it wears. */}
+            <TabbedPane
+                activeId={CHAT_ATTACHMENTS_TAB.id}
+                closeLabel="Close"
+                closePresentation="overlay"
+                {...(props.onClose ? { onClose: props.onClose } : {})}
+                onSelect={() => undefined}
+                overflowFade
+                size="medium"
+                tabSizing="content"
+                tabs={[{ ...CHAT_ATTACHMENTS_TAB, closable: props.onClose !== undefined }]}
             >
-                <div className="happy-agent-activity-panel-scroll__content">
-                    <section
-                        className="happy-agent-activity"
-                        data-happy-desktop-ui="chat-attachments-list"
-                        data-placement="panel"
-                    >
-                        {props.rows.length === 0 ? (
-                            <p className="happy-agent-activity__empty">
-                                Nothing has been sent in this chat yet.
-                            </p>
-                        ) : (
-                            <ul className="happy-agent-activity__list">
-                                {props.rows.map((row) => {
-                                    const when =
-                                        row.at === undefined
-                                            ? undefined
-                                            : localAgoTime(row.at, props.now, props.zone);
-                                    const meta = [
-                                        row.kind,
-                                        ...(when === undefined ? [] : [when]),
-                                        ...(row.detail === undefined ? [] : [row.detail]),
-                                    ];
-                                    return (
-                                        <li
-                                            className="happy-chat-attachments__item"
-                                            data-happy-desktop-ui="chat-attachment"
-                                            key={row.id}
-                                        >
-                                            <CompactActivityRow
-                                                accessibleLabel={`${row.kind} ${row.title}`}
-                                                arguments={[row.title]}
-                                                icon="paperclip"
-                                                meta={meta}
-                                                onClick={() => props.onRowOpen(row.id)}
-                                                placement="panel"
-                                                preview={previewOf(row.preview)}
-                                                selected={row.id === props.selectedId}
-                                            />
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        )}
-                    </section>
-                </div>
-            </ScrollArea>
+                <ScrollArea
+                    axes="both"
+                    className="happy-agent-activity-panel-scroll"
+                    data-happy-desktop-ui="chat-attachments-scroll"
+                    viewportClassName="happy-agent-activity-panel-scroll__viewport"
+                >
+                    <div className="happy-agent-activity-panel-scroll__content">
+                        <section
+                            className="happy-agent-activity"
+                            data-happy-desktop-ui="chat-attachments-list"
+                            data-placement="panel"
+                        >
+                            {props.rows.length === 0 ? (
+                                <p className="happy-agent-activity__empty">
+                                    Nothing has been sent in this chat yet.
+                                </p>
+                            ) : (
+                                <ul className="happy-agent-activity__list">
+                                    {props.rows.map((row) => {
+                                        const when =
+                                            row.at === undefined
+                                                ? undefined
+                                                : localAgoTime(row.at, props.now, props.zone);
+                                        const meta = [
+                                            row.kind,
+                                            ...(when === undefined ? [] : [when]),
+                                            ...(row.detail === undefined ? [] : [row.detail]),
+                                        ];
+                                        return (
+                                            <li
+                                                className="happy-chat-attachments__item"
+                                                data-happy-desktop-ui="chat-attachment"
+                                                key={row.id}
+                                            >
+                                                <CompactActivityRow
+                                                    accessibleLabel={`${row.kind} ${row.title}`}
+                                                    arguments={[row.title]}
+                                                    icon="paperclip"
+                                                    meta={meta}
+                                                    onClick={() => props.onRowOpen(row.id)}
+                                                    placement="panel"
+                                                    preview={previewOf(row.preview)}
+                                                    selected={row.id === props.selectedId}
+                                                />
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                        </section>
+                    </div>
+                </ScrollArea>
+            </TabbedPane>
         </aside>
     );
 }

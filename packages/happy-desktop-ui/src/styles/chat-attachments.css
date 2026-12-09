@@ -1,7 +1,6 @@
 /*
  * The attachments sidebar: a narrow column beside the side pane, listing what
- * the chat sent in the Activity tab's own rows. Its header stands as tall as
- * the pane's tab strip beside it, on the same hairline.
+ * the chat sent in the Activity tab's own rows, under the pane's own strip.
  */
 .happy-chat-attachments {
     box-sizing: border-box;
@@ -17,30 +16,6 @@
     color: var(--text);
     font-family: var(--happy-font-ui);
     font-synthesis: none;
-}
-
-.happy-chat-attachments__header {
-    box-sizing: border-box;
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 8px;
-    height: 40px;
-    padding: 0 6px 0 calc(var(--happy-panel-inset) + var(--happy-panel-row-padding));
-    box-shadow: inset 0 -1px var(--divider);
-}
-
-.happy-chat-attachments__title {
-    margin: 0;
-    color: var(--text);
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 20px;
-}
-
-.happy-chat-attachments__close {
-    display: flex;
-    margin-left: auto;
 }
 
 .happy-chat-attachments__item {
@@ -101,10 +76,6 @@
 .happy-chat-attachments-beside[data-open] > .happy-chat-attachments-beside__main {
     --happy-pane-header-end-lane: 0px;
     --happy-scrollbar-end-inset: 0px;
-}
-
-.happy-chat-attachments-beside .happy-chat-attachments__header {
-    padding-right: max(6px, var(--happy-pane-header-end-lane, 0px));
 }
 
 /* What it is and when it came stay whole; only the last fact gives way. */
