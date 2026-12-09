@@ -316,6 +316,34 @@ export function desktopCloudConnectStoreCreate(input: {
     // The address the account signed in with, where this window was given it:
     // by email-code sign-in, or read from the account after any other.
     let accountEmail: string | undefined;
+    // Whether a server the account creates starts on the waitlist, as
+    // `GET /v1/me` said. Unknown, it does not: creating never waits on it.
+    let serverWaitlist = false;
+    // That read, once per sign-in and per opening; a failed one is asked
+    // again. Each is counted, so one forgotten meanwhile changes nothing.
+    let accountAsked: Promise<void> | undefined;
+    let accountGeneration = 0;
+    const accountLearn = (): Promise<void> => {
+        if (accountAsked) return accountAsked;
+        const asked = accountGeneration;
+        accountAsked = (async () => {
+            const answer = await cloud.accountRead?.().catch(() => undefined);
+            if (asked !== accountGeneration) return;
+            if (!answer?.ok) {
+                accountAsked = undefined;
+                return;
+            }
+            accountEmail ??= answer.value.email;
+            serverWaitlist = answer.value.serverWaitlist === true;
+        })();
+        return accountAsked;
+    };
+    /** Another account, or another look at this one: what `/v1/me` said goes. */
+    const accountForget = (): void => {
+        accountGeneration += 1;
+        accountAsked = undefined;
+        serverWaitlist = false;
+    };
 
     // The server whose reservation is on show, asked again while it is.
     let waitlistPoll:
@@ -389,8 +417,9 @@ export function desktopCloudConnectStoreCreate(input: {
         }
     };
     /**
-     * The create step: every new server, the account's first or not,
-     * reserves its handle and joins the waitlist there.
+     * The create step, the same for the account's first server and for "+":
+     * while the account's new servers start on the waitlist, it reserves the
+     * handle and joins it; otherwise it is Create your server, straight in.
      */
     const createView = (): CloudConnectView => {
         picture?.pictureClear();
@@ -402,7 +431,7 @@ export function desktopCloudConnectStoreCreate(input: {
             placeholderSeed: crypto.randomUUID(),
             availability: "idle",
             back: servers.length > 0,
-            waitlist: email === undefined ? {} : { email },
+            ...(serverWaitlist ? { waitlist: email === undefined ? {} : { email } } : {}),
         };
     };
     /** A server's reservation as it stood when it was made: joined, its handle settled. */
@@ -438,7 +467,9 @@ export function desktopCloudConnectStoreCreate(input: {
     };
 
     const list = async (asked: number): Promise<"signInRequired" | "listed" | "done"> => {
-        const answer = await cloud.serversList();
+        // The account read alongside, so create opens as the account's new
+        // servers start: on the waitlist or not.
+        const [answer] = await Promise.all([cloud.serversList(), accountLearn()]);
         if (!current(asked)) return "done";
         if (!answer.ok && answer.code === "sign_in_required") return "signInRequired";
         if (!answer.ok) {
@@ -485,10 +516,7 @@ export function desktopCloudConnectStoreCreate(input: {
      * it unless it is already known, and the way, where that is known.
      */
     const signedInRemember = async (method?: CloudConnectSignInMethod): Promise<void> => {
-        if (accountEmail === undefined) {
-            const answer = await cloud.accountRead?.().catch(() => undefined);
-            if (answer?.ok) accountEmail = answer.value.email;
-        }
+        await accountLearn();
         memory?.remember({
             ...(accountEmail === undefined ? {} : { email: accountEmail }),
             ...(method ? { method } : {}),
@@ -517,6 +545,7 @@ export function desktopCloudConnectStoreCreate(input: {
         }
         attemptId = begun.value.attemptId;
         accountEmail = undefined;
+        accountForget();
         set({ kind: "signingIn" });
         const finished = await bridge.serverSignInFinish(begun.value.attemptId);
         attemptId = undefined;
@@ -638,12 +667,19 @@ export function desktopCloudConnectStoreCreate(input: {
         // the sidebar behind the screen, and the screen stays on the
         // reservation until it is closed. Opening the server shows the same
         // page. Let in, the screen goes onto its setup.
-        if (
-            view?.kind === "create" &&
-            view.waitlist &&
-            input.waitlisted?.(happyCloudConnectionId(server.name))
-        ) {
-            set({ ...view, busy: undefined, waitlist: { ...view.waitlist, joined: true } });
+        // Created as Create your server, it may wait its turn all the same,
+        // as when the account's word was stale: it turns to the same joined
+        // reservation, signed in and asked again until it is let in.
+        if (view?.kind === "create" && input.waitlisted?.(happyCloudConnectionId(server.name))) {
+            const email = accountEmail ?? memory?.get()?.email;
+            set({
+                ...view,
+                busy: undefined,
+                waitlist: {
+                    ...(view.waitlist ?? (email === undefined ? {} : { email })),
+                    joined: true,
+                },
+            });
             return;
         }
         generation += 1;
@@ -786,6 +822,7 @@ export function desktopCloudConnectStoreCreate(input: {
         servers = [];
         joins = new Map();
         accountEmail = undefined;
+        accountForget();
         const leaving = cloud
             .accountSignOut()
             .catch(() => undefined)
@@ -806,6 +843,7 @@ export function desktopCloudConnectStoreCreate(input: {
         images.clear();
         servers = [];
         joins = new Map();
+        accountForget();
         set({ kind: "servers", servers: { status: "loading" }, joins });
         void (async () => {
             await signedOut;
@@ -979,7 +1017,16 @@ export function desktopCloudConnectStoreCreate(input: {
         },
         createOpen() {
             if (view?.kind !== "servers") return;
-            set(createView());
+            if (view.servers.status !== "loading") {
+                set(createView());
+                return;
+            }
+            // Pressed while the servers load: create opens once the account
+            // has said whether its new servers start on the waitlist.
+            const asked = generation;
+            void accountLearn().then(() => {
+                if (current(asked) && view?.kind === "servers") set(createView());
+            });
         },
         back() {
             // Leaving the browser sign-in, the email step, or a failure lands
@@ -1094,12 +1141,11 @@ export function desktopCloudConnectStoreCreate(input: {
                     if (!current(asked)) return;
                     if (!answer.ok) refused(answer);
                     else {
-                        // Reserved: Reserve stays busy while the server is
-                        // signed in to behind the screen and says whether it
-                        // lets its member in; `connect` then moves the step
-                        // once, to joined or onto the server.
-                        if (view?.kind === "create" && view.waitlist)
-                            servers = [...servers, answer.value];
+                        // Made: Create or Reserve stays busy while the
+                        // server is signed in to behind the screen and says
+                        // whether it lets its member in; `connect` then moves
+                        // the step once, to joined or onto the server.
+                        if (view?.kind === "create") servers = [...servers, answer.value];
                         void connect(answer.value, placeholderSeed);
                     }
                 });
@@ -1138,6 +1184,7 @@ export function desktopCloudConnectStoreCreate(input: {
                         return;
                     }
                     accountEmail = undefined;
+                    accountForget();
                     if ((await signedInList(asked)) === "signInRequired") {
                         if (current(asked))
                             set(welcome({ login, password: "", error: "Signing in didn't work." }));
@@ -1200,6 +1247,7 @@ export function desktopCloudConnectStoreCreate(input: {
                     }
                     countdownStop();
                     accountEmail = email;
+                    accountForget();
                     void signedInRemember("email");
                     if ((await signedInList(asked, "email")) === "signInRequired" && current(asked))
                         emailSet({

@@ -158,6 +158,12 @@ export function desktopHappyCloudSignInProviderIs(
 export interface DesktopHappyCloudAccount {
     readonly email: string;
     readonly name?: string;
+    /**
+     * `server_waitlist`: a server this account creates now starts on Happy
+     * Cloud's waitlist. Absent, as from a shell from before it could say,
+     * it does not, and creating goes straight into the new server.
+     */
+    readonly serverWaitlist?: boolean;
 }
 
 export interface DesktopHappyCloud {
