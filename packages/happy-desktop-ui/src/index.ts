@@ -1687,7 +1687,7 @@ export {
     type GenUiSecretForm,
     type GenUiSecretHost,
 } from "./genUi/GenUiArtifact";
-export type { GenUiInlineHost } from "./pages/artifacts/ArtifactInlineContent";
+export type { GenUiInlineHost } from "./pages/artifacts/genUiInlineHost";
 export { messageSettingsPageFromHref } from "./messageReferences";
 export { GenUiMessage, type GenUiMessageHost } from "./genUi/GenUiMessage";
 export {

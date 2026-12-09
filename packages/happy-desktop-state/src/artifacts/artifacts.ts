@@ -381,11 +381,7 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
         },
         inline() {
             return (inline ??= inert(
-                happyAgentInlineArtifactsStoreCreate({
-                    client: deps.client,
-                    sync: deps.sync,
-                    ...(deps.siteOpen ? { siteOpen: deps.siteOpen } : {}),
-                }),
+                happyAgentInlineArtifactsStoreCreate({ client: deps.client, sync: deps.sync }),
             ));
         },
         people() {

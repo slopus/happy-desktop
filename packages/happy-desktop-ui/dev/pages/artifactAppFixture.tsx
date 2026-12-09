@@ -217,7 +217,6 @@ export const arcadeInline: HappyAgentInlineArtifactsSnapshot = new Map([
             status: "active",
             artifactType: "html",
             latestVersion: 1,
-            display: null,
             pageMode: "app",
         },
     ],

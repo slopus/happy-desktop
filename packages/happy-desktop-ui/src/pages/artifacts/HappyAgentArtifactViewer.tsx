@@ -60,7 +60,7 @@ import {
 } from "./artifactPresentation";
 import { ArtifactHeader } from "./ArtifactHeader";
 import { ArtifactLivePage, type ArtifactLiveRenderer } from "./ArtifactLivePage";
-import { genUiArtifactHost, type GenUiInlineHost } from "./ArtifactInlineContent";
+import { genUiArtifactHost, type GenUiInlineHost } from "./genUiInlineHost";
 import { HappyAgentArtifactHtmlFrame } from "./HappyAgentArtifactHtmlFrame";
 import type { MessageReferences } from "../../messageReferences";
 import type { FileLinkOpenHandler } from "../../fileReference";

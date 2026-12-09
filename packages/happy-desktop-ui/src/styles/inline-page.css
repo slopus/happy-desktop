@@ -139,17 +139,3 @@ button.happy-inline-page__opener:focus-visible {
     font-size: 13px;
     line-height: 24px;
 }
-
-/* Content other than a page fills its frame; what it measures is its own
-   height, inside. */
-.happy-artifact-inline-content {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.happy-artifact-inline-content__measure {
-    flex: none;
-    width: 100%;
-    min-width: 0;
-}
