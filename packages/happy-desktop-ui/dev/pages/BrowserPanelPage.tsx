@@ -163,7 +163,7 @@ export function BrowserPanelPage() {
                         context={{
                             kind: "computer",
                             label: "build-01",
-                            description: "Browsed from build-01, the computer this task runs on.",
+                            description: `Browsed through build-01, this agent's computer. The agent has a browser session of its own: its sign-ins aren't shared with other agents or your local pages, and its traffic goes out through that computer, so it reaches what runs there.`,
                         }}
                         initialUrl="http://localhost:5173/settings"
                         onExternalOpen={() => undefined}
@@ -185,7 +185,7 @@ export function BrowserPanelPage() {
                             kind: "local",
                             label: "Local",
                             description:
-                                "Browsed on this device, in your own profile. Its cookies stay here.",
+                                "Browsed on this device, in your own profile. Pages share sign-ins with each other, and can't reach what runs on your agents' computers.",
                         }}
                         initialUrl="https://github.com/slopus/happy"
                         onExternalOpen={() => undefined}
@@ -206,7 +206,7 @@ export function BrowserPanelPage() {
                         context={{
                             kind: "computer",
                             label: "build-01",
-                            description: "Browsed from build-01, the computer this task runs on.",
+                            description: `Browsed through build-01, this agent's computer. The agent has a browser session of its own: its sign-ins aren't shared with other agents or your local pages, and its traffic goes out through that computer, so it reaches what runs there.`,
                         }}
                         initialUrl="about:blank"
                         onExternalOpen={() => undefined}
@@ -238,7 +238,7 @@ export function BrowserPanelPage() {
                 </SidePane>
             </Specimen>
             <Specimen
-                detail="a long computer name in a wide pane · cut off past 200 px"
+                detail="a long computer name · at most 40% of the bar"
                 label="Long computer name"
                 number="01d"
                 stage="app"
@@ -249,8 +249,7 @@ export function BrowserPanelPage() {
                         context={{
                             kind: "computer",
                             label: "kirills-build-server-eu-west-02",
-                            description:
-                                "Browsed from kirills-build-server-eu-west-02, the computer this task runs on.",
+                            description: `Browsed through kirills-build-server-eu-west-02, this agent's computer. The agent has a browser session of its own: its sign-ins aren't shared with other agents or your local pages, and its traffic goes out through that computer, so it reaches what runs there.`,
                         }}
                         initialUrl="http://localhost:5173/settings"
                         onExternalOpen={() => undefined}
@@ -271,8 +270,7 @@ export function BrowserPanelPage() {
                         context={{
                             kind: "computer",
                             label: "kirills-build-server-eu-west-02",
-                            description:
-                                "Browsed from kirills-build-server-eu-west-02, the computer this task runs on.",
+                            description: `Browsed through kirills-build-server-eu-west-02, this agent's computer. The agent has a browser session of its own: its sign-ins aren't shared with other agents or your local pages, and its traffic goes out through that computer, so it reaches what runs there.`,
                         }}
                         initialUrl="https://github.com/slopus/happy"
                         onExternalOpen={() => undefined}

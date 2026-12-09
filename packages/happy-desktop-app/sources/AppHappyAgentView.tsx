@@ -16326,7 +16326,7 @@ function browserComputerContextOf(
     return {
         kind: "computer",
         label,
-        description: `Browsed from ${label}, the computer this agent runs on.`,
+        description: `Browsed through ${label}, this agent's computer. The agent has a browser session of its own: its sign-ins aren't shared with other agents or your local pages, and its traffic goes out through that computer, so it reaches what runs there.`,
     };
 }
 

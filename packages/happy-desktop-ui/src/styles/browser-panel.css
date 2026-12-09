@@ -24,6 +24,7 @@
     height: 40px;
     border-bottom: 1px solid var(--divider);
     background: var(--surface);
+    container-type: inline-size;
 }
 
 /* Back, forward and reload, then the address taking all the width the
@@ -44,9 +45,8 @@
 }
 
 /* Where the page is browsed from: quiet words, not a control, leading the
-   row. A long computer name is cut off past 200px, and in a tight row it
-   gives way only once the address is down to its least; the tooltip names
-   it whole. */
+   row. It takes at most 40% of the bar, and in a tight row gives way only
+   once the address is down to its least; the tooltip names it whole. */
 .happy-browser-panel__context {
     box-sizing: border-box;
     display: inline-flex;
@@ -54,7 +54,7 @@
     align-items: center;
     gap: 4px;
     min-width: 0;
-    max-width: 200px;
+    max-width: 40cqw;
     height: 28px;
     margin-right: 2px;
     color: var(--text-secondary);
