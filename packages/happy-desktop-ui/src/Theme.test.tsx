@@ -36,7 +36,9 @@ it("follows Happy's light and dark system palettes through shared component toke
     expect(
         view.$('[data-testid="light-shell"]').computedStyles(["background-color", "color"]),
     ).toEqual({
-        "background-color": "rgb(255, 255, 255)",
+        // The shell paints the window's ground (#f1f1f2) the panes stand on as
+        // cards; the cards themselves take --surface.
+        "background-color": "rgb(241, 241, 242)",
         // AppShell follows Happy's header tint rather than the generic text
         // role: #18171C is the exact light desktop-shell ink source value.
         color: "rgb(0, 0, 0)",
@@ -44,7 +46,7 @@ it("follows Happy's light and dark system palettes through shared component toke
     expect(
         view.$('[data-testid="dark-shell"]').computedStyles(["background-color", "color"]),
     ).toEqual({
-        "background-color": "rgb(33, 33, 33)",
+        "background-color": "rgb(22, 22, 22)",
         color: "rgb(255, 255, 255)",
     });
     expect(

@@ -26,8 +26,36 @@
     background: transparent;
 }
 
+/* The band's hairline is not drawn, but its box stays: it is where the band's
+   controls end and the tabs after them start. */
 .happy-desktop-app-shell__sidebar-controls-rule {
-    display: none;
+    background: transparent;
+}
+
+/* The band stands in the cards, the gap below the window's top, so the
+   sidebar's header and the controls over it stand the same gap down, level
+   with the tabs beside them. */
+.happy-desktop-app-shell[data-sidebar-travel] .happy-desktop-app-shell__sidebar-controls {
+    top: var(--happy-shell-card-gap);
+}
+
+.happy-desktop-app-shell__sidebar[data-travel] {
+    padding-top: var(--happy-shell-card-gap);
+}
+
+.happy-desktop-app-shell__sidebar[data-travel] > .happy-desktop-app-shell__resize-handle {
+    top: calc(var(--happy-integrated-band-height) + var(--happy-shell-card-gap));
+}
+
+/* Folded, the card itself starts the gap in from the window's edge, so its
+   tabs start that much less into it to stay past the controls' lane. */
+.happy-desktop-app-shell[data-sidebar-travel][data-sidebar-collapsed]
+    > .happy-desktop-app-shell__body
+    .happy-desktop-app-shell__main
+    [data-app-shell-pane="workspace"]
+    > .happy-tabbed-pane
+    > .happy-tabbed-pane__bar {
+    padding-left: calc(var(--happy-app-shell-controls-lane) - var(--happy-shell-card-gap));
 }
 
 /* The sidebar's resize lane stays; its line shows only under the pointer. */

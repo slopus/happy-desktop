@@ -127,7 +127,11 @@ it("contains a Sidebar within the width owned by the resizable shell", async () 
     expect(contentSidebar.width).toBe(shellSidebar.width);
     // `Bounds` carries only the origin and size, so the trailing edge is derived.
     expect(contentSidebar.x + contentSidebar.width).toBe(shellSidebar.x + shellSidebar.width);
-    expect(sidebarContent.computedStyle("background-color")).toBe("rgb(245, 245, 245)");
+    // The sidebar has no fill of its own: it sits on the window's ground.
+    expect(sidebarContent.computedStyle("background-color")).toBe("rgba(0, 0, 0, 0)");
+    expect(view.$('[data-testid="shell"]').computedStyle("background-color")).toBe(
+        "rgb(241, 241, 242)",
+    );
 });
 
 it("resizes the sidebar by pointer drag and clamps to its min/max bounds", async () => {
@@ -156,9 +160,14 @@ it("resizes the sidebar by pointer drag and clamps to its min/max bounds", async
     const handle = () => view.$('[data-happy-desktop-ui="app-shell-resize-handle"]');
     const line = () => view.$('[data-happy-desktop-ui="app-shell-resize-line"]');
     expect(sidebar().bounds().width).toBe(288);
-    expect(sidebar().computedStyle("background-color")).toBe("rgb(30, 30, 30)");
+    // The sidebar sits on the dark ground with no fill, and its resize line
+    // shows only under the pointer.
+    expect(sidebar().computedStyle("background-color")).toBe("rgba(0, 0, 0, 0)");
+    expect(view.$('[data-testid="shell"]').computedStyle("background-color")).toBe(
+        "rgb(22, 22, 22)",
+    );
     expect(line().computedStyles(["background-color", "width"])).toEqual({
-        "background-color": "rgb(41, 41, 41)",
+        "background-color": "rgba(0, 0, 0, 0)",
         width: "1px",
     });
     expect(sidebar().bounds().x + sidebar().bounds().width).toBe(line().bounds().x);
