@@ -1284,10 +1284,18 @@ function happyAgentConnectGroupProject(
             entries[statusIndex] = { ...status, agentTrace: { ...turnTrace, quiet: true } };
         return entries;
     }
+    /* Folded, an artifact a call showed stays as the turn's result: its card
+       alone, while the call that made it is one of the steps folded away. */
+    const result = (entry: ConversationEntry): ConversationEntry =>
+        entry.kind === "agentActivity" &&
+        entry.activity.kind === "tool" &&
+        entry.activity.tool.presentation?.type === "artifact"
+            ? { ...entry, shownAlone: true }
+            : entry;
     const lead = entries[collapsedLeadIndex];
-    if (!lead) return visibleCollapsed;
+    if (!lead) return visibleCollapsed.map(result);
     const tracedLead = anchored(entryTraceWith(lead, turnTrace));
-    return visibleCollapsed.map((entry) => (entry === lead ? tracedLead : entry));
+    return visibleCollapsed.map((entry) => result(entry === lead ? tracedLead : entry));
 }
 
 function messageProject(input: {

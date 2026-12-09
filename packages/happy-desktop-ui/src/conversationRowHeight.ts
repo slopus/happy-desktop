@@ -770,7 +770,7 @@ function mediaPlacedSignature(placed: ReadonlySet<number> | undefined): string {
 /** What of an inline page a row's height reads, as part of its cache key. */
 function inlinePageSignature(inlinePage: InlinePageGeometry | undefined): string {
     if (inlinePage === undefined) return "";
-    return `${inlinePage.placement}/${inlinePage.preview ? "p" : ""}/${String(inlinePage.height ?? 0)}`;
+    return `${inlinePage.placement}/${inlinePage.preview ? "p" : ""}${inlinePage.alone ? "a" : ""}/${String(inlinePage.height ?? 0)}`;
 }
 
 /** Which of the three author treatments a message row takes. */
@@ -1758,8 +1758,9 @@ export function conversationRowHeight(
                                     cache?.text,
                                 )
                               : entry.activity.kind === "tool" &&
-                                  entry.activity.tool.presentation?.type === "gen_ui" &&
-                                  context.inlinePage !== undefined
+                                  ((entry.activity.tool.presentation?.type === "gen_ui" &&
+                                      context.inlinePage !== undefined) ||
+                                      context.inlinePage?.alone === true)
                                 ? ACTIVITY_HEIGHT.tool -
                                   ACTIVITY_LINE_HEIGHT +
                                   inlinePageHeight(context.inlinePage)

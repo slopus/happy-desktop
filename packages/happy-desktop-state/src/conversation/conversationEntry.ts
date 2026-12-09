@@ -716,6 +716,12 @@ export interface ConversationActivityEntry {
      * hides.
      */
     readonly agentTrace?: AgentTurnTraceSummary;
+    /**
+     * Kept as what its turn produced while the turn's steps are folded away:
+     * an artifact a call showed, drawn alone as the reply's content. The call
+     * itself is one of the folded steps, and is drawn as one once they open.
+     */
+    readonly shownAlone?: true;
 }
 
 /**

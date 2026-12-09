@@ -36,6 +36,11 @@ export interface InlinePageGeometry {
     readonly statusLine?: boolean;
     /** Whether a card leads with a picture. */
     readonly preview?: boolean;
+    /**
+     * Drawn alone as the reply's content, without the line naming the call:
+     * the call itself is a step of the turn's folded work.
+     */
+    readonly alone?: boolean;
 }
 
 /** The title line an inline page sits under: one control row. */
@@ -44,19 +49,27 @@ export const INLINE_PAGE_STATUS_HEIGHT = 24;
 /** What any content may report, so a runaway one cannot make the transcript unusable. */
 export const INLINE_PAGE_MAX_HEIGHT = 24_000;
 
-/** An artifact card's picture box, whatever the picture's shape. Mirrored in `artifact-card.css`. */
-export const ARTIFACT_CARD_PREVIEW_HEIGHT = 200;
-/** An artifact card's line of glyph, title, and status. Mirrored in `artifact-card.css`. */
-const ARTIFACT_CARD_LINE_HEIGHT = 44;
+/**
+ * An artifact card's picture box: 16:9 at the card's widest, whatever the
+ * picture's shape. Mirrored in `artifact-card.css`.
+ */
+export const ARTIFACT_CARD_COVER_HEIGHT = 270;
+/** The 16:9 slot a card without a picture leads with: the Artifacts list's own. */
+export const ARTIFACT_CARD_SLOT = { width: 80, height: 45 } as const;
+/** A card's title and meta under its picture: 10px, a 20px title, 2px, a 16px meta line, 10px. */
+const ARTIFACT_CARD_TEXT_HEIGHT = 58;
+/** A card without a picture: the list's row, its slot and 8px above and below. */
+const ARTIFACT_CARD_ROW_HEIGHT = ARTIFACT_CARD_SLOT.height + 16;
 /** The card's hairline, above and below. */
 const ARTIFACT_CARD_BORDER = 1;
 
-/** An artifact card's whole height: fixed, so it is reserved before its picture arrives. */
+/** An artifact card's whole height: fixed by its shape, so it is reserved before its picture arrives. */
 export function artifactCardHeight(preview: boolean): number {
     return (
         2 * ARTIFACT_CARD_BORDER +
-        (preview ? ARTIFACT_CARD_PREVIEW_HEIGHT : 0) +
-        ARTIFACT_CARD_LINE_HEIGHT
+        (preview
+            ? ARTIFACT_CARD_COVER_HEIGHT + ARTIFACT_CARD_TEXT_HEIGHT
+            : ARTIFACT_CARD_ROW_HEIGHT)
     );
 }
 

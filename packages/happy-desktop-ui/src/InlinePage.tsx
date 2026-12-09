@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "./Button";
 import {
     ConversationArtifactCard,
-    type ConversationArtifactCardPreview,
+    type ConversationArtifactCardProps,
 } from "./ConversationArtifactCard";
 import {
     INLINE_PAGE_MAX_HEIGHT,
@@ -27,8 +27,8 @@ export interface InlinePageProps {
      * a height.
      */
     readonly page?: { readonly key: string; readonly render: InlinePageRender };
-    /** A card's picture, where `geometry` says it leads with one. */
-    readonly preview?: ConversationArtifactCardPreview;
+    /** The artifact's card, where `geometry` places one. */
+    readonly card?: ConversationArtifactCardProps;
     /** A note after the controls: that it was deleted, or which version it shows. */
     readonly status?: string;
     /** Full detail for a compact status, available on hover and to assistive technology. */
@@ -65,21 +65,8 @@ type Shown = { readonly key: string; readonly render: InlinePageRender };
  * its height is known and nothing below it is ever overlapped.
  */
 export function InlinePage(props: InlinePageProps) {
-    if (props.geometry.placement === "card")
-        return (
-            <ConversationArtifactCard
-                glyph={props.glyph}
-                {...(props.onOpenSide ? { onOpen: props.onOpenSide } : {})}
-                {...(props.openAriaLabel === undefined
-                    ? {}
-                    : { openAriaLabel: props.openAriaLabel })}
-                {...(props.peekLink ? { peekLink: props.peekLink } : {})}
-                {...(props.geometry.preview && props.preview ? { preview: props.preview } : {})}
-                {...(props.status ? { status: props.status } : {})}
-                {...(props["data-testid"] ? { "data-testid": props["data-testid"] } : {})}
-                title={props.title}
-            />
-        );
+    if (props.geometry.placement === "card" && props.card)
+        return <ConversationArtifactCard {...props.card} />;
     return <InlinePageLine {...props} />;
 }
 

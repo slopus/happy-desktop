@@ -1,4 +1,5 @@
 import { Fragment, useState, type CSSProperties } from "react";
+import { happyAgentArtifactTypeLabel } from "happy-desktop-state";
 import type {
     ConversationActivity,
     ConversationActivityPresentation,
@@ -945,7 +946,9 @@ function AgentToolActivity(props: {
     const singleLine = props.singleLine ?? false;
     /* A card the agent showed is the reply's own content, not a step of the
        work: drawn alone, with no line naming the call above it. */
-    const contentOnly = presentation?.type === "gen_ui" && props.inlinePage !== undefined;
+    const contentOnly =
+        (presentation?.type === "gen_ui" && props.inlinePage !== undefined) ||
+        props.inlinePage?.geometry.alone === true;
     const running = tool.status === "running";
     /* A call that holds the turn open without working — a scheduled wait, a
        question for the reader — keeps its still glyph while it runs. */
@@ -1694,17 +1697,23 @@ function ArtifactTitleRow(props: {
         view === undefined || (view.type === "link" && view.reading === true)
             ? presentation.title || "Untitled artifact"
             : view.label;
+    const glyph = <ArtifactTypeGlyph size={18} type={presentation.artifactType} />;
     return (
         <InlinePage
+            card={{
+                title,
+                glyph,
+                meta: [happyAgentArtifactTypeLabel(presentation.artifactType)],
+                ...(references !== undefined && view?.type === "link"
+                    ? {
+                          onOpen: () => references.open(reference),
+                          peekLink: { kind: "reference", reference } as const,
+                      }
+                    : {}),
+            }}
             geometry={CARD_PLAIN}
-            glyph={<ArtifactTypeGlyph size={16} type={presentation.artifactType} />}
+            glyph={glyph}
             onHeightChange={ignoreHeight}
-            {...(references !== undefined && view?.type === "link"
-                ? {
-                      onOpenSide: () => references.open(reference),
-                      peekLink: { kind: "reference", reference } as const,
-                  }
-                : {})}
             title={title}
         />
     );
