@@ -38,7 +38,10 @@ export function HappyAgentBrowserSettings(props: HappyAgentBrowserSettingsProps)
         );
     };
     return (
-        <HappyAgentSettingsSection rows="cards">
+        <HappyAgentSettingsSection
+            description="Links you open from Happy use your own profile. Each agent's browser gets a separate one, so agents never see your sign-ins."
+            rows="cards"
+        >
             {error ? (
                 <Banner tone="danger" title="Not cleared">
                     {error}
