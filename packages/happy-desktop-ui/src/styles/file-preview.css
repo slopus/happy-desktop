@@ -80,16 +80,6 @@
     margin-left: auto;
 }
 
-.happy-file-preview__updating {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--text-secondary);
-    font-size: 12px;
-    font-weight: 500;
-    white-space: nowrap;
-}
-
 /* ---- Body ------------------------------------------------------------- */
 
 .happy-file-preview__body {

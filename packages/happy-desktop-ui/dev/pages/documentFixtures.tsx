@@ -42,8 +42,8 @@ export interface DocumentWindow {
 
 /**
  * Two windows on one document, as two people see it: every change made in
- * either arrives in the other, and each sees the other's caret. A change shows
- * "Saving…" in the window it was made in until it has had a moment to arrive.
+ * either arrives in the other, and each sees the other's caret. A change is
+ * "saving" in the window it was made in until it has had a moment to arrive.
  */
 export function useDocumentPair(
     markdown: string,

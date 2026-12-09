@@ -375,26 +375,6 @@ export function ChangedFileDiffPage() {
             </Specimen>
 
             <Specimen
-                detail="A read still in flight says so without taking the file away"
-                label="Updating"
-                number="08"
-                stage="surface"
-            >
-                {frame(
-                    <ChangedFileDiff
-                        appearance="light"
-                        loading
-                        mode="file"
-                        newContent={newContent}
-                        oldContent={oldContent}
-                        path="master-plans/03-file-viewer.md"
-                        preview={preview("master-plans/03-file-viewer.md", newContent)}
-                    />,
-                    300,
-                )}
-            </Specimen>
-
-            <Specimen
                 detail="The same pane on the dark face — the preview and the diff draw in one appearance"
                 label="Dark"
                 number="09"

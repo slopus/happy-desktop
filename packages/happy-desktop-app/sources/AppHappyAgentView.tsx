@@ -11838,7 +11838,6 @@ function HappyAgentFileBody(props: {
                     {...(props.mediaWindow ? { mediaWindow: props.mediaWindow } : {})}
                     key={file.id}
                     path={file.path}
-                    revalidating={file.revalidating}
                 />
             </>,
         );
@@ -11852,8 +11851,8 @@ function HappyAgentFileBody(props: {
         const diffUnavailable = file.document.value.diffUnavailable;
         const dirty = file.draft !== undefined && file.draft !== content;
         const text = file.draft ?? content;
-        const status =
-            props.writeRefusal ?? props.saveRefusal ?? (file.saving ? "Saving…" : undefined);
+        // Saving says nothing; only a refusal is worth a word.
+        const status = props.writeRefusal ?? props.saveRefusal;
         const markdownCacheKey =
             file.draft === undefined
                 ? markdownHighlightCacheKey(file.path, file.document.value.hash)
@@ -11980,7 +11979,6 @@ function HappyAgentFileBody(props: {
                     appearance={props.appearance}
                     documentKey={fileDocumentKey(file.id, file.document.value)}
                     key={`${file.id}:${file.kind}`}
-                    loading={file.revalidating}
                     mode={props.mode}
                     {...(newCacheKey === undefined ? {} : { newCacheKey })}
                     newContent={current}
@@ -12275,7 +12273,6 @@ function HappyAgentFilePreview(props: {
     document: HappyAgentFileTabSnapshot["document"];
     mediaWindow?: MediaWindowOpener;
     path: string;
-    revalidating: boolean;
 }) {
     const document = props.document;
     if (document.type === "error")
@@ -12311,7 +12308,6 @@ function HappyAgentFilePreview(props: {
             onDownload={() => fileDownload(props.path, { type: "url", url: value.url })}
             path={props.path}
             size={fileSizeFormat(value.size)}
-            updating={props.revalidating}
         />
     );
 }

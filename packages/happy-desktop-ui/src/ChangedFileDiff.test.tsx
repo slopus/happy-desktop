@@ -13,7 +13,6 @@ it("renders HEAD and working-tree text through Pierre Diffs in the active appear
                 <ChangedFileDiff
                     appearance="dark"
                     data-testid="diff"
-                    loading
                     newContent={"export const answer = 43;\nexport const ready = true;\n"}
                     oldContent={"export const answer = 42;\n"}
                     path="src/answer.ts"
@@ -28,10 +27,6 @@ it("renders HEAD and working-tree text through Pierre Diffs in the active appear
     expect(root.element.tagName).toBe("SECTION");
     expect(root.element.getAttribute("aria-label")).toBe("Changes in src/answer.ts");
     expect(root.bounds().height).toBe(360);
-    expect(
-        root.element.querySelector('[data-happy-desktop-ui="changed-file-diff-updating"]')
-            ?.textContent,
-    ).toBe("Updating…");
 
     const renderer = root.element.querySelector("diffs-container") as HTMLElement | null;
     expect(renderer).not.toBeNull();

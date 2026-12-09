@@ -560,7 +560,7 @@ function SeveralEditors() {
                 <HappyAgentHandbookPage {...PAGE} editor={editorFor(steve)} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="The same draft in Kirill's window, a moment later: his change is still on its way."
+                detail="The same draft in Kirill's window, a moment later: his change is still on its way, and saving says nothing."
                 label="Several editors, Kirill's window"
                 number="02b"
                 screen="02b-several-editors-kirill-1280x792"

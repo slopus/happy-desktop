@@ -121,3 +121,78 @@
     min-width: 0;
     min-height: 0;
 }
+
+/*
+ * In a task whose header controls stand in pills (TaskLayout's
+ * `controlsAppearance`), a header floated over a view under a strip stands
+ * its controls in one too, drawn as HeaderPill draws one (header-pill.css has
+ * its geometry), so they read over whatever the view shows under them.
+ */
+.happy-task-layout[data-header-pill]
+    .happy-pane-header[data-layout="strip"]
+    > .happy-pane-header__tools {
+    box-sizing: border-box;
+    gap: var(--happy-header-pill-inset);
+    height: var(--happy-header-pill-size);
+    padding: var(--happy-header-pill-inset);
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface-pressed);
+}
+
+.happy-task-layout[data-header-pill="halo"]
+    .happy-pane-header[data-layout="strip"]
+    > .happy-pane-header__tools {
+    background: var(--surface);
+    box-shadow: 0 0 10px 6px var(--surface);
+}
+
+/* The pill stands as far below the strip's hairline as it stands in from
+   the pane's trailing edge, or from the content column's trailing edge where
+   the view reads down one: the row is the pill and that distance above and
+   below it. */
+.happy-task-layout[data-header-pill] .happy-pane-header[data-layout="strip"] {
+    --happy-pane-header-pill-edge: round(8px, var(--happy-device-pixel, 1px));
+    height: calc(var(--happy-header-pill-size) + 2 * var(--happy-pane-header-pill-edge));
+    padding-right: calc(
+        max((100% - var(--happy-pane-header-measure)) / 2, var(--happy-pane-header-end-lane, 0px)) +
+            var(--happy-pane-header-pill-edge)
+    );
+}
+
+/* Circles at the pill's control size, so a hover fill is concentric with the
+   pill's ends. */
+.happy-task-layout[data-header-pill]
+    .happy-pane-header[data-layout="strip"]
+    > .happy-pane-header__tools
+    > :is(.happy-button, .happy-copy-button),
+.happy-task-layout[data-header-pill]
+    .happy-pane-header[data-layout="strip"]
+    > .happy-pane-header__tools
+    > :is(.happy-tooltip, .happy-menu-button)
+    > :is(.happy-button, .happy-copy-button) {
+    width: var(--happy-header-pill-control);
+    height: var(--happy-header-pill-control);
+    border-radius: var(--happy-radius-pill);
+}
+
+/* One control, an empty viewer stack not counting: a circle, the control its
+   whole face. */
+.happy-task-layout[data-header-pill]
+    .happy-pane-header[data-layout="strip"]
+    > .happy-pane-header__tools:not(:has(> :not([data-empty]) ~ :not([data-empty]))) {
+    width: var(--happy-header-pill-size);
+    padding: 0;
+}
+
+.happy-task-layout[data-header-pill]
+    .happy-pane-header[data-layout="strip"]
+    > .happy-pane-header__tools:not(:has(> :not([data-empty]) ~ :not([data-empty])))
+    > :is(.happy-button, .happy-copy-button),
+.happy-task-layout[data-header-pill]
+    .happy-pane-header[data-layout="strip"]
+    > .happy-pane-header__tools:not(:has(> :not([data-empty]) ~ :not([data-empty])))
+    > :is(.happy-tooltip, .happy-menu-button)
+    > :is(.happy-button, .happy-copy-button) {
+    width: var(--happy-header-pill-size);
+    height: var(--happy-header-pill-size);
+}

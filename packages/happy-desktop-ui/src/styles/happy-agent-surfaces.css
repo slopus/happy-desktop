@@ -461,23 +461,33 @@
 }
 
 .happy-agent-document-surface__save {
-    color: var(--text-secondary);
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    height: var(--happy-header-pill-size, 32px);
+    padding: 0 14px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface-pressed);
+    color: var(--text);
     font-size: 12px;
+    font-weight: 500;
     line-height: 16px;
     white-space: nowrap;
 }
 
-/* The page has no band of its own to say it in, so it sits at the page's top
-   corner, over the margin, and moves nothing as it comes and goes. */
+/* Only when what is written cannot reach the server: a pill at the top of
+   the page, in the row of the pane's own pills and as far from the top as they
+   stand, laid over the text so it moves nothing as it comes and goes. */
 .happy-agent-document-surface {
     position: relative;
 }
 
 .happy-agent-document-surface > .happy-agent-document-surface__save {
     position: absolute;
-    top: 8px;
-    right: 16px;
+    top: round(8px, var(--happy-device-pixel, 1px));
+    left: 50%;
     z-index: 1;
+    transform: translateX(-50%);
 }
 
 /* One quiet line on the text's own edges, above the text it is about. */

@@ -108,12 +108,6 @@ export interface HappyAgentHandbookEditorProps {
 
 export type HappyAgentHandbookEditorView = "diff" | "plain";
 
-const SYNC_LABELS = {
-    saved: "Saved",
-    saving: "Saving…",
-    offline: "Offline · kept here until the connection is back",
-} as const satisfies Record<HappyAgentHandbookDraftSync, string>;
-
 const SECURITY_DESCRIPTIONS = {
     open: "The Auto reviewer follows it when it decides whether an agent's action is allowed.",
     private: "Private pages can't be security documents.",
@@ -125,8 +119,9 @@ const SECURITY_DESCRIPTIONS = {
  * typed in place; whether it is always in agents' context, and whether the
  * Auto reviewer follows it as a security document, above the body in both
  * Diff and Plain; then its draft, written by everyone at once with each
- * person's caret. There is no Save: the header says only whether what was
- * written here has reached the server, and when it last changed.
+ * person's caret. There is no Save, and saving says nothing: the header says
+ * when it last changed, and a pill only when what was written here cannot
+ * reach the server.
  *
  * Nothing here changes what agents follow. The header says whether the draft
  * is applied, and Apply opens the review that publishes it. Without
@@ -339,11 +334,17 @@ export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorP
                     value={props.view ?? "plain"}
                 />
             ) : null}
-            {props.content.kind === "live" ? (
+            {props.content.kind === "live" && props.content.sync === "offline" ? (
+                <span
+                    className="happy-handbook-editor__offline"
+                    data-testid="happy-handbook-sync"
+                    role="status"
+                >
+                    Offline · kept here until the connection is back
+                </span>
+            ) : props.content.kind === "live" && props.editedLabel !== undefined ? (
                 <span className="happy-handbook-editor__edited" data-testid="happy-handbook-sync">
-                    {props.content.sync === "saved" && props.editedLabel !== undefined
-                        ? props.editedLabel
-                        : SYNC_LABELS[props.content.sync]}
+                    {props.editedLabel}
                 </span>
             ) : null}
             <MenuButton

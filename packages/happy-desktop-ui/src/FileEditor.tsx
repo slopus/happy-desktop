@@ -57,7 +57,7 @@ export type FileEditorProps = {
      * that was opened in order to be written, opens on its source instead.
      */
     initialFace?: "rendered" | "source";
-    /** Compact trailing status, used for saving or an unavailable persistence path. */
+    /** Compact trailing status: what went wrong, such as a refused save. Never progress. */
     status?: string;
     /** Git lists the file as created: a "New" mark in the header says so. */
     created?: boolean;

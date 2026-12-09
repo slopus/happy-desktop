@@ -47,7 +47,6 @@ export type ChangedFileDiffProps = {
     appearance: "dark" | "light";
     className?: string;
     "data-testid"?: string;
-    loading?: boolean;
     newContent: string;
     oldContent: string;
     oldPath?: string;
@@ -398,15 +397,6 @@ export function ChangedFileDiff(props: ChangedFileDiffProps) {
                     value={mode}
                 />
                 <span className="happy-changed-file-diff__bar-end">
-                    {props.loading || props.saving ? (
-                        <span
-                            aria-live="polite"
-                            className="happy-changed-file-diff__updating"
-                            data-happy-desktop-ui="changed-file-diff-updating"
-                        >
-                            {props.saving ? "Saving…" : "Updating…"}
-                        </span>
-                    ) : null}
                     {/* Only where there is a diff drawn to walk. Preview has no
                         rows, and the editor is being typed in rather than read
                         through. */}

@@ -64,8 +64,6 @@ export type FilePreviewProps = {
     cacheKey?: string;
     /** Human-readable size, shown beside the name. */
     size?: string;
-    /** Keeps ready content visible while its authoritative revision revalidates. */
-    updating?: boolean;
     /**
      * Intrinsic pixel size of an image or a recording's frames, shown beside its
      * size. Absent lets the file state its own once it decodes, which is the
@@ -254,7 +252,6 @@ export function FilePreview(props: FilePreviewProps) {
         "content",
         "cacheKey",
         "size",
-        "updating",
         "dimensions",
         "actions",
         "onDownload",
@@ -366,16 +363,6 @@ export function FilePreview(props: FilePreviewProps) {
                     </span>
                 ) : null}
                 <span className="happy-file-preview__actions">
-                    {local.updating ? (
-                        <span
-                            aria-live="polite"
-                            className="happy-file-preview__updating"
-                            data-happy-desktop-ui="file-preview-updating"
-                        >
-                            <Spinner size={12} tone="muted" />
-                            Updating…
-                        </span>
-                    ) : null}
                     {(kind === "markdown" || local.rendered !== undefined) &&
                     local.content.type === "text" ? (
                         <SegmentedControl

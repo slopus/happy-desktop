@@ -740,6 +740,24 @@
     white-space: nowrap;
 }
 
+/* Only when the draft cannot reach the server: a pill where the edited time
+   stands. */
+.happy-handbook-editor__offline {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface-pressed);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
 /* In a narrow header it steps aside so the page's title keeps its room. */
 @container happy-agent-settings-header (max-width: 639px) {
     .happy-handbook-editor__edited {

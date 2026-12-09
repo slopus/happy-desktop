@@ -65,11 +65,6 @@ export interface HappyAgentDocumentSurfacePageProps {
     style?: CSSProperties;
 }
 
-const SYNC_LABELS = {
-    saving: "Saving…",
-    offline: "Offline",
-} as const satisfies Record<Exclude<HappyAgentDocumentSync, "saved">, string>;
-
 /**
  * HappyAgentDocumentSurfacePage — one shared document, as a document
  * artifact's content under the artifact viewer's header: the document itself
@@ -79,25 +74,24 @@ const SYNC_LABELS = {
  * code are drawn as they will read, and `/` turns a line into one. Everyone in
  * the document writes in it at once, each with their own caret, and changes
  * merge as they arrive, so nothing is ever saved over anyone. There is no
- * Save: the page's top corner says only when something written here is still
- * on its way.
+ * Save, and saving says nothing: only when what is written here cannot reach
+ * the server does a pill at the page's top say so.
  *
  * A Happy Agent from before shared editing keeps its documents as Markdown,
  * which the page shows to read, saying that writing in it needs a newer one.
  */
 export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePageProps) {
     const content = props.content;
-    const sync = content.kind === "live" && content.sync !== "saved" ? content.sync : undefined;
-    const saving =
-        sync === undefined ? undefined : (
+    const offline =
+        content.kind === "live" && content.sync === "offline" ? (
             <span
                 className="happy-agent-document-surface__save"
-                data-state={sync}
                 data-testid="happy-agent-document-save"
+                role="status"
             >
-                {SYNC_LABELS[sync]}
+                Offline · kept here until the connection is back
             </span>
-        );
+        ) : undefined;
     const body = () => {
         switch (content.kind) {
             case "loading":
@@ -178,7 +172,7 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            {saving}
+            {offline}
             {body()}
         </div>
     );

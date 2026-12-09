@@ -988,7 +988,7 @@ export function HappyAgentSurfacesBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="Live. Two windows on one document, as Steve and Ada see it: write in either and it arrives in the other at once, with the writer's caret and name. Changes to the same line merge; nothing is saved over anyone. The window a change was made in says Saving… until it has arrived."
+                detail="Live. Two windows on one document, as Steve and Ada see it: write in either and it arrives in the other at once, with the writer's caret and name. Changes to the same line merge; nothing is saved over anyone. Saving says nothing."
                 label="Document, two people writing"
                 number="08b"
                 screen="08b-document-pair-1100x760"
@@ -1017,7 +1017,7 @@ export function HappyAgentSurfacesBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="The connection is gone: writing goes on, and reaches everyone once it is back."
+                detail="The connection is gone: writing goes on, a pill at the page's top says so, and it reaches everyone once it is back."
                 label="Document, offline"
                 number="08c2"
                 screen="08c2-document-offline-720x640"
