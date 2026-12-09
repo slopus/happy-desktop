@@ -1981,6 +1981,17 @@ void app
             applicable: process.platform === "win32" && managedDaemon,
             environment: launchEnvironment,
             selectedBinary: () => daemonController.selectedBinary(),
+            skipped: () => desktopConfigStore.get().windowsSandbox === "skipped",
+            // Going on without the sandbox is Full access only: new
+            // conversations start there, and Auto is no longer offered.
+            skipSave: () => {
+                const current = desktopConfigStore.get();
+                return desktopConfigStore.update(current, {
+                    ...current,
+                    defaultPermissionMode: "full_access",
+                    windowsSandbox: "skipped",
+                });
+            },
         });
         daemonController = await DesktopDaemonController.create({
             channel:
@@ -2774,6 +2785,12 @@ void app
             if (event.senderFrame !== event.sender.mainFrame)
                 throw new Error("Only the desktop window can set up the sandbox.");
             return onboarding.sandboxSetup();
+        });
+        ipcMain.handle(desktopIpc.onboardingSandboxSkip, (event) => {
+            onboardingSenderRequire(event.sender);
+            if (event.senderFrame !== event.sender.mainFrame)
+                throw new Error("Only the desktop window can skip the sandbox.");
+            return onboarding.sandboxSkip();
         });
         ipcMain.handle(desktopIpc.runtimeStart, (_event, request: unknown) =>
             runtime.start(desktopStartRequestValidate(request)),

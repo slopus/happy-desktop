@@ -54,6 +54,7 @@ function sandboxFake(initial: WindowsSandboxSnapshot) {
         for (const listener of listeners) listener(next);
     };
     const setup = vi.fn(async () => set({ state: "settingUp" }));
+    const skip = vi.fn(async () => set({ state: "skipped" }));
     const sandbox: LocalOnboardingWindowsSandbox = {
         get: () => snapshot,
         subscribe(listener) {
@@ -61,6 +62,7 @@ function sandboxFake(initial: WindowsSandboxSnapshot) {
             return () => listeners.delete(listener);
         },
         setup,
+        skip,
     };
     return { sandbox, set, setup };
 }

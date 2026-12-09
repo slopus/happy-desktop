@@ -121,13 +121,18 @@ export function happyAgentMenusDerive(
         }),
     );
 
-    const permissionModeOptions: HappyAgentPermissionModeOption[] = PERMISSION_MODES.map(
-        (mode) => ({
-            mode,
-            label: happyAgentPermissionLabel(mode),
-            current: mode === selection.permissionMode,
-        }),
-    );
+    // A mode this machine does not allow is not offered; a conversation already
+    // on it keeps it in the list, the way a hidden model stays where it is used.
+    const permissionModeOptions: HappyAgentPermissionModeOption[] = PERMISSION_MODES.filter(
+        (mode) =>
+            catalog.permissionModes === undefined ||
+            catalog.permissionModes.includes(mode) ||
+            mode === selection.permissionMode,
+    ).map((mode) => ({
+        mode,
+        label: happyAgentPermissionLabel(mode),
+        current: mode === selection.permissionMode,
+    }));
 
     const serviceTierOptions: HappyAgentServiceTierOption[] = (
         selectedProvider?.disabledReason === undefined

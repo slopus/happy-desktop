@@ -16,6 +16,11 @@ export interface WindowsSandboxSetupProps {
     readonly identity?: ReactNode;
     /** Starts explicit setup, or an explicit retry after the previous attempt ended. */
     onContinue(): void;
+    /**
+     * Goes on without the sandbox, for Full access only, where Windows'
+     * administrator permission is not available. Not offered when absent.
+     */
+    onSkip?(): void;
 }
 
 /**
@@ -36,6 +41,15 @@ export function windowsSandboxSetupPage(props: WindowsSandboxSetupProps): SetupP
             onSelect: props.onContinue,
         },
         backdrop: { appearance: props.appearance, kind: "sky" },
+        ...(props.onSkip
+            ? {
+                  secondary: {
+                      disabled: waiting,
+                      label: "Skip and use Full access only",
+                      onSelect: props.onSkip,
+                  },
+              }
+            : {}),
         className: "happy-windows-sandbox",
         copy: "Happy’s sandbox lets agents work with fewer interruptions. Auto review helps catch unintended actions when they request access beyond it.",
         "data-testid": "windows-sandbox-setup",

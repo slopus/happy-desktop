@@ -307,6 +307,11 @@ export interface DesktopConfig {
     readonly scrollbarVisibility: DesktopScrollbarVisibility;
     readonly titleShimmerEnabled?: boolean;
     readonly version: 1;
+    /**
+     * The person went on without the Windows sandbox. Nothing asks Windows to
+     * set it up, and agents on this machine's Happy Agent run with Full access only.
+     */
+    readonly windowsSandbox?: "skipped";
 }
 
 export type DesktopStartRequest = { mode: "local" };
@@ -790,7 +795,8 @@ export type LocalOnboardingStage =
      * Windows' sandbox still needs setting up, and only the person can start
      * it: setup opens Windows' administrator prompt. Comes after Subscriptions,
      * for first runs and returning machines alike, because agents cannot run
-     * commands until it is done.
+     * commands in Auto until it is done. The person may skip it instead, for
+     * Full access only.
      */
     | "sandbox"
     /**
@@ -1393,6 +1399,11 @@ export interface HappyDesktopBridge {
      * the sandbox step's button calls this; the outcome arrives in the snapshot.
      */
     onboardingSandboxSetup(): Promise<void>;
+    /**
+     * Goes on without the Windows sandbox: Windows is never asked, and agents
+     * on this machine run with Full access only. Absent on hosts that predate it.
+     */
+    onboardingSandboxSkip?(): Promise<void>;
     runtimeGet(): Promise<DesktopRuntimeSnapshot>;
     runtimeReset(): Promise<void>;
     runtimeRetry(): Promise<void>;
@@ -1527,6 +1538,7 @@ export const desktopIpc = {
     onboardingAssistantsContinue: "happy:onboarding:assistants-continue",
     onboardingStepBack: "happy:onboarding:step-back",
     onboardingSandboxSetup: "happy:onboarding:sandbox-setup",
+    onboardingSandboxSkip: "happy:onboarding:sandbox-skip",
     onboardingChanged: "happy:onboarding:changed",
     onboardingGet: "happy:onboarding:get",
     onboardingProjectChoose: "happy:onboarding:project-choose",

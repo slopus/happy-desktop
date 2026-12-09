@@ -253,6 +253,8 @@ export interface LocalOnboardingScreenProps {
     onAssistantsContinue(): void;
     /** Starts Windows sandbox setup, or retries it after an unfinished attempt. */
     onSandboxSetup?(): void;
+    /** Goes on without the Windows sandbox, for Full access only. Not offered when absent. */
+    onSandboxSkip?(): void;
     onConnectRetry(): void;
     /** Installs the update a newer-data refusal is waiting for. */
     onAgentUpdate?(): void;
@@ -629,6 +631,7 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                     state: view.state,
                     ...(frame.steps ? { steps: frame.steps } : {}),
                     onContinue: () => props.onSandboxSetup?.(),
+                    ...(props.onSandboxSkip ? { onSkip: props.onSandboxSkip } : {}),
                 })}
             />
         );

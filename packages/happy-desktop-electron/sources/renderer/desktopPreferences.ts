@@ -199,6 +199,11 @@ function preferenceDocument(config: DesktopConfig): HappyAgentModelPreferenceDoc
             ? { lastPickedProviderId: config.lastPickedModel.providerId }
             : {}),
         defaultPermissionMode: happyAgentPermissionModeRead(config.defaultPermissionMode),
+        // Without the Windows sandbox, Auto has nothing to run restricted
+        // commands in: this machine's Happy Agent offers Full access only.
+        ...(config.windowsSandbox === "skipped"
+            ? { permissionModes: ["full_access"] as const }
+            : {}),
         preferences,
     };
 }
@@ -262,6 +267,7 @@ function configFromPreferenceDocument(
             ? {}
             : { titleShimmerEnabled: current.titleShimmerEnabled }),
         version: 1,
+        ...(current.windowsSandbox === undefined ? {} : { windowsSandbox: current.windowsSandbox }),
     };
 }
 

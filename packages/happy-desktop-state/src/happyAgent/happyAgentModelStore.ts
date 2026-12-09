@@ -68,6 +68,11 @@ export interface HappyAgentModelPreferenceDocument {
     /** Access mode configured for a new session, independent of its model. */
     readonly defaultPermissionMode?: HappyAgentPermissionMode;
     /**
+     * The access modes this machine allows on this Happy Agent; every mode when
+     * absent. Set by the machine, not chosen in a picker.
+     */
+    readonly permissionModes?: readonly HappyAgentPermissionMode[];
+    /**
      * The provider most recently picked in any model picker or started a new
      * session on. A new session starts on it whenever it serves the default
      * model; sessions that already exist keep their own.
@@ -220,6 +225,15 @@ export function happyAgentModelStoreCreate(
         if (writingPreferences) return;
         document = options.preferencePersistence?.read() ?? { preferences: {} };
         preferences = document.preferences;
+        // The modes this machine allows are part of the catalog every picker reads.
+        if (
+            configured &&
+            snapshot.type === "ready" &&
+            !deepEqual(snapshot.catalog.permissionModes, document.permissionModes)
+        ) {
+            catalogAdopt(configured);
+            return;
+        }
         defaultsPublish();
     };
 
@@ -259,16 +273,20 @@ export function happyAgentModelStoreCreate(
         configuredCatalog: HappyAgentModelCatalog,
     ): HappyAgentModelStoreReadySnapshot => {
         configured = configuredCatalog;
+        const narrowed: HappyAgentModelCatalog =
+            document.permissionModes === undefined
+                ? configuredCatalog
+                : { ...configuredCatalog, permissionModes: document.permissionModes };
         const catalog = connections
-            ? happyAgentCloudConnectionsCatalogProject(configuredCatalog, connections)
+            ? happyAgentCloudConnectionsCatalogProject(narrowed, connections)
             : cloud
               ? {
-                    ...configuredCatalog,
-                    providers: configuredCatalog.providers.filter(
+                    ...narrowed,
+                    providers: narrowed.providers.filter(
                         (provider) => !happyAgentCloudOperatorProvider(provider.id),
                     ),
                 }
-              : configuredCatalog;
+              : narrowed;
         if (snapshot.type === "ready" && deepEqual(snapshot.catalog, catalog)) return snapshot;
         const defaultSelection = defaultSelectionResolve(catalog, document, cloud);
         const ready: HappyAgentModelStoreReadySnapshot = {
@@ -548,7 +566,10 @@ function defaultSelectionResolve(
     // Happy Cloud picks the route for this member. Neither the last-used model
     // nor the first picker row is a substitute for the server's answer.
     if (cloud) {
-        const permissionMode = document.defaultPermissionMode ?? "auto";
+        const permissionMode = permissionModeAllowed(
+            catalog,
+            document.defaultPermissionMode ?? "auto",
+        );
         if (happyAgentCloudOperatorProvider(catalog.defaultProviderId))
             return { providerId: "", modelId: "", permissionMode };
         return {
@@ -559,7 +580,10 @@ function defaultSelectionResolve(
         };
     }
     const catalogDefault = happyAgentSessionSelectionDefault(catalog);
-    const permissionMode = document.defaultPermissionMode ?? catalogDefault.permissionMode;
+    const permissionMode = permissionModeAllowed(
+        catalog,
+        document.defaultPermissionMode ?? catalogDefault.permissionMode,
+    );
     for (const modelId of [document.defaultModelId, catalogDefault.modelId]) {
         if (modelId === undefined) continue;
         const serving = catalog.providers.filter(
@@ -594,6 +618,15 @@ function defaultSelectionResolve(
         ...(effort !== undefined ? { effort } : {}),
         permissionMode,
     };
+}
+
+/** The mode itself when the catalog offers it, else the first mode it does offer. */
+function permissionModeAllowed(
+    catalog: HappyAgentModelCatalog,
+    mode: HappyAgentPermissionMode,
+): HappyAgentPermissionMode {
+    const allowed = catalog.permissionModes;
+    return allowed === undefined || allowed.includes(mode) ? mode : (allowed[0] ?? mode);
 }
 
 function preferenceSelection(

@@ -32,6 +32,8 @@ function sandbox(run: WindowsSandboxCommandRun, applicable = true) {
         environment: ENVIRONMENT,
         run,
         selectedBinary: async () => AGENT,
+        skipped: () => false,
+        skipSave: async () => undefined,
     });
 }
 
@@ -117,6 +119,8 @@ describe("Windows sandbox consent", () => {
             environment: ENVIRONMENT,
             run,
             selectedBinary: async () => undefined,
+            skipped: () => false,
+            skipSave: async () => undefined,
         });
         await subject.check();
         expect(subject.get()).toEqual({ state: "noAgent" });
@@ -135,6 +139,8 @@ describe("Windows sandbox consent", () => {
             environment: { ...ENVIRONMENT, HAPPY_WINDOWS_SANDBOX_NO_PROVISION: "1" },
             run,
             selectedBinary: async () => AGENT,
+            skipped: () => false,
+            skipSave: async () => undefined,
         });
         await subject.check();
         const first = subject.setup();
@@ -214,6 +220,8 @@ describe("Windows sandbox consent", () => {
             environment: ENVIRONMENT,
             run,
             selectedBinary: async () => selected,
+            skipped: () => false,
+            skipSave: async () => undefined,
         });
         await subject.check();
         expect(subject.get()).toEqual({ state: "ready" });

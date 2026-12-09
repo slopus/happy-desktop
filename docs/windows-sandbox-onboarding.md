@@ -78,9 +78,18 @@ Onboarding may reach a connected daemon without the sandbox, because provisionin
 is lazy, but restricted command execution still fails closed. Proceeding past
 onboarding would therefore not establish a working sandbox.
 
-The page offers no skip: without setup, restricted agent commands cannot work.
-Cancellation and failure share the calm “Sandbox setup didn’t finish.” line
-and an explicit “Try again” action.
+Without setup, restricted agent commands cannot work, so the page's secondary
+action is “Skip and use Full access only”, for machines where Windows'
+administrator permission is not available. It reaches `onboardingSandboxSkip`,
+which writes `windowsSandbox: "skipped"` and `defaultPermissionMode:
+"full_access"` to the desktop config. `WindowsSandbox` then reports `skipped`:
+setup no longer holds on the step, the daemon keeps
+`HAPPY_WINDOWS_SANDBOX_NO_PROVISION=1` so Windows is never asked, and the local
+Happy Agent's preference document carries `permissionModes: ["full_access"]`,
+so pickers stop offering Auto. Removing `windowsSandbox` from
+`~/.happy/desktop/config.json` brings the step back. Cancellation and failure
+share the calm “Sandbox setup didn’t finish.” line and an explicit “Try again”
+action.
 The benefit copy stays visible while the Windows prompt is open or setup needs
 another attempt. It explains autonomous work and automatic checks in plain words.
 

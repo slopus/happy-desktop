@@ -789,6 +789,7 @@ function DesktopOnboardingGate(props: {
             showSteps
             onAssistantsContinue={() => props.store.assistantsContinue()}
             onSandboxSetup={() => props.store.sandboxSetup()}
+            {...(props.store.sandboxSkip ? { onSandboxSkip: props.store.sandboxSkip } : {})}
             {...(snapshot.onboarding.sandboxStep ? { sandboxStep: true } : {})}
             onConnectRetry={() => props.store.connectRetry()}
             onAgentUpdate={() => props.store.agentUpdate()}

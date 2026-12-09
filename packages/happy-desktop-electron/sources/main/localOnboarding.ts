@@ -194,6 +194,7 @@ export interface LocalOnboardingWindowsSandbox {
     get(): WindowsSandboxSnapshot;
     subscribe(listener: (snapshot: WindowsSandboxSnapshot) => void): () => void;
     setup(): Promise<void>;
+    skip(): Promise<void>;
 }
 
 /** The downloaded-daemon state first-run setup follows without owning it. */
@@ -465,6 +466,17 @@ export class LocalOnboarding implements Disposable {
         const sandbox = this.options.sandbox;
         if (!sandbox) throw new Error("This machine has no Windows sandbox to set up.");
         return sandbox.setup();
+    }
+
+    /**
+     * Goes on without the Windows sandbox, from the sandbox step's other
+     * button: Windows is never asked, and agents here run with Full access only.
+     */
+    sandboxSkip(): Promise<void> {
+        this.stageRequire("sandbox");
+        const sandbox = this.options.sandbox;
+        if (!sandbox) throw new Error("This machine has no Windows sandbox to skip.");
+        return sandbox.skip();
     }
 
     /** Finishes the desktop decisions without discovering or registering a project. */
@@ -1225,6 +1237,7 @@ export class LocalOnboarding implements Disposable {
             case "noAgent":
             case "unsupported":
             case "ready":
+            case "skipped":
                 return undefined;
             // Opening the workspace before the Agent has said would show it to
             // someone who may be about to be asked for Windows' permission.

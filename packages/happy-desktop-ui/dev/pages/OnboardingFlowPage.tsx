@@ -564,13 +564,22 @@ const screens: readonly {
     ...(["before", "waiting", "unfinished"] as const).map((state) => ({
         id: `windows-sandbox-${state}`,
         label: `Sandbox · Windows · ${state}`,
-        render: () => <WindowsSandboxSetup appearance="dark" state={state} onContinue={noop} />,
+        render: () => (
+            <WindowsSandboxSetup appearance="dark" state={state} onContinue={noop} onSkip={noop} />
+        ),
     })),
     {
         appearance: "light",
         id: "windows-sandbox-before-light",
         label: "Sandbox · Windows · light appearance",
-        render: () => <WindowsSandboxSetup appearance="light" state="before" onContinue={noop} />,
+        render: () => (
+            <WindowsSandboxSetup
+                appearance="light"
+                state="before"
+                onContinue={noop}
+                onSkip={noop}
+            />
+        ),
     },
     {
         id: "connect-code-loading",

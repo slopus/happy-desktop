@@ -177,6 +177,11 @@ export interface LocalOnboardingStore {
     accountAddClose(): void;
     /** Starts Windows sandbox setup; Windows' administrator prompt opens from here. */
     sandboxSetup(): void;
+    /**
+     * Goes on without the Windows sandbox, for Full access only. Absent when
+     * the desktop host predates it.
+     */
+    readonly sandboxSkip?: () => void;
     happyMobileConnect(): void;
     happyMobileSkip(): void;
     /** The direct connector whose code the mobile steps offer. */
@@ -1631,6 +1636,14 @@ export function localOnboardingStoreCreate(
         sandboxSetup() {
             attempt(bridge.onboardingSandboxSetup(), "Happy could not start sandbox setup.");
         },
+        ...(bridge.onboardingSandboxSkip
+            ? {
+                  sandboxSkip: () => {
+                      const skip = bridge.onboardingSandboxSkip;
+                      if (skip) attempt(skip(), "Happy could not skip sandbox setup.");
+                  },
+              }
+            : {}),
         happyMobileConnect() {
             happyMobileStore?.happyMobileConnect();
         },

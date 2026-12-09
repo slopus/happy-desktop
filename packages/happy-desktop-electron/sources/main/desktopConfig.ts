@@ -33,6 +33,7 @@ const CONFIG_FIELDS = [
     "scrollbarVisibility",
     "titleShimmerEnabled",
     "version",
+    "windowsSandbox",
 ] as const satisfies readonly (keyof DesktopConfig)[];
 const EXPECTED: Record<keyof DesktopConfig, string> = {
     appearance: '"system", "light", "dark", "midnight", or "custom"',
@@ -50,6 +51,7 @@ const EXPECTED: Record<keyof DesktopConfig, string> = {
     scrollbarVisibility: '"always" or "automatic"',
     titleShimmerEnabled: "a boolean",
     version: "1",
+    windowsSandbox: '"skipped"',
 };
 
 export const desktopConfigEmpty: DesktopConfig = {
@@ -340,6 +342,12 @@ export function desktopConfigParse(
             undefined,
         ),
         version: field("version", (value) => (value === 1 ? (1 as const) : undefined), 1, 1),
+        windowsSandbox: field(
+            "windowsSandbox",
+            (value) => (value === "skipped" ? ("skipped" as const) : undefined),
+            previous.windowsSandbox,
+            undefined,
+        ),
     };
     return { config, issues, mergeable: true };
 }

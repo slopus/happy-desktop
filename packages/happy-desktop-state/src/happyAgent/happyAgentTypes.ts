@@ -397,6 +397,12 @@ export interface HappyAgentModelCatalog {
     readonly defaultEffort?: HappyAgentThinkingLevel;
     readonly models: readonly HappyAgentModel[];
     readonly providers: readonly HappyAgentModelProvider[];
+    /**
+     * The access modes this connection offers, when this machine narrows them;
+     * every mode when absent. A Windows machine whose sandbox was skipped
+     * offers Full access only.
+     */
+    readonly permissionModes?: readonly HappyAgentPermissionMode[];
 }
 
 /**

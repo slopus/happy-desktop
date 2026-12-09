@@ -34,7 +34,12 @@ export type WindowsSandboxSnapshot =
           readonly previousAttempt?: "cancelled" | "failed";
       }
     /** Setup the person started is running; Windows' prompt may be open. */
-    | { readonly state: "settingUp" };
+    | { readonly state: "settingUp" }
+    /**
+     * The person went on without it. Windows is never asked, and agents run
+     * with Full access only.
+     */
+    | { readonly state: "skipped" };
 
 /** Runs the Agent executable and resolves with its stdout; rejects on any failed exit. */
 export type WindowsSandboxCommandRun = (
@@ -49,6 +54,10 @@ export interface WindowsSandboxOptions {
     /** The environment Happy launches its daemon with. */
     readonly environment: NodeJS.ProcessEnv;
     selectedBinary(): Promise<HappyAgentBinary | undefined>;
+    /** Whether the person already chose to go on without the sandbox. */
+    skipped(): boolean;
+    /** Remembers that choice, and that agents here run with Full access only. */
+    skipSave(): Promise<void>;
     readonly run?: WindowsSandboxCommandRun;
 }
 
@@ -96,6 +105,11 @@ export class WindowsSandbox {
      */
     check(): Promise<void> {
         if (!this.options.applicable) return Promise.resolve();
+        if (this.options.skipped()) {
+            if (this.snapshotValue.state !== "skipped" && !this.settingUp)
+                this.publish({ state: "skipped" });
+            return Promise.resolve();
+        }
         this.checking ??= (async () => {
             try {
                 const binary = await this.options.selectedBinary().catch(() => undefined);
@@ -135,6 +149,7 @@ export class WindowsSandbox {
             case "ready":
             case "required":
             case "settingUp":
+            case "skipped":
                 return { ...this.options.environment, [NO_PROVISION]: "1" };
         }
     }
@@ -165,6 +180,18 @@ export class WindowsSandbox {
             }
         })();
         return this.settingUp;
+    }
+
+    /**
+     * Goes on without the sandbox, from the step's other button. Only a sandbox
+     * that still needs setting up can be skipped, never one being set up.
+     */
+    async skip(): Promise<void> {
+        if (this.snapshotValue.state !== "required" || this.settingUp)
+            throw new Error("The Windows sandbox cannot be skipped now.");
+        await this.options.skipSave();
+        this.epoch += 1;
+        this.publish({ state: "skipped" });
     }
 
     private async statusRead(executable: string): Promise<WindowsSandboxSnapshot> {
