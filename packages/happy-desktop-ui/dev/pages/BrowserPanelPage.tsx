@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
     BrowserPanel,
     type BrowserContentProps,
@@ -238,32 +238,29 @@ export function BrowserPanelPage() {
                 </SidePane>
             </Specimen>
             <Specimen
-                detail="a page alone in its pane · named in the pane's band with ⋯ and close · the same bar under it"
-                label="Lone tab"
+                detail="a long computer name in a wide pane · cut off past 200 px"
+                label="Long computer name"
                 number="01d"
                 stage="app"
             >
-                <div style={lone}>
+                <SidePane tabs={taskTabs}>
                     <BrowserPanel
                         active
                         context={{
                             kind: "computer",
-                            label: "build-01",
-                            description: "Browsed from build-01, the computer this task runs on.",
+                            label: "kirills-build-server-eu-west-02",
+                            description:
+                                "Browsed from kirills-build-server-eu-west-02, the computer this task runs on.",
                         }}
                         initialUrl="http://localhost:5173/settings"
                         onExternalOpen={() => undefined}
-                        pane={{
-                            layout: "lone",
-                            menu: [{ kind: "item", id: "move", label: "Move to the other pane" }],
-                            onClose: () => undefined,
-                        }}
+                        onSettingsOpen={() => undefined}
                         renderContent={BrowserPreview}
                     />
-                </div>
+                </SidePane>
             </Specimen>
             <Specimen
-                detail="360 px pane · a long computer name is cut off past 120 px, the address keeps the width"
+                detail="360 px pane · a long computer name gives way only once the address is down to 96 px"
                 label="Narrow"
                 number="01e"
                 stage="app"
@@ -413,18 +410,6 @@ const newTabs: TabItem[] = [
     { id: "activity", label: "Activity", closable: false },
     { id: "start", label: "New tab", closable: true },
 ];
-
-/** A pane whose band, above the view, holds a lone tab's title row. */
-const lone = {
-    display: "flex",
-    flexDirection: "column" as const,
-    boxSizing: "border-box" as const,
-    height: "520px",
-    width: "640px",
-    paddingTop: "40px",
-    background: "var(--surface)",
-    "--happy-main-inset-top": "40px",
-} as CSSProperties;
 
 const frame = {
     display: "flex",

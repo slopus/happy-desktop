@@ -192,14 +192,6 @@ export interface BrowserPanelProps {
         readonly refused?: BrowserStartRefusal;
     };
     /**
-     * The pane header the browser stands under. A lone tab's header is its
-     * title row, naming the page, with the pane's `⋯` and close; under a strip
-     * the tab names it. Either way the browser's own bar is the row under that:
-     * back, forward, reload, the address taking the free width, then the
-     * page's tools. Nothing floats over a page.
-     */
-    pane?: PaneHeaderChrome;
-    /**
      * Where the page's traffic leaves from, said quietly at the bar's trailing
      * end: the reader's own profile, or the computer an agent browses from.
      */
@@ -249,8 +241,6 @@ interface BrowserViewState {
     readonly loading: boolean;
     /** Whether the tab has not navigated anywhere yet, so it is still a new tab. */
     readonly fresh: boolean;
-    /** The page's own title, which a lone tab's title row names it by. */
-    readonly title: string;
 }
 
 /**
@@ -268,7 +258,7 @@ interface BrowserFrameHistory {
 /**
  * The browser's bar stands as a pane header under a strip does: one row of
  * its own, its controls on the row a listing's bar keeps under the strip. It
- * carries no pane rows or close; the tab, or a lone tab's title row, has those.
+ * carries no pane rows or close; the tab in the strip above has those.
  */
 const BROWSER_BAR_CHROME: PaneHeaderChrome = { layout: "strip" };
 
@@ -300,7 +290,6 @@ export function BrowserPanel(props: BrowserPanelProps) {
         canGoForward: false,
         loading: !blank,
         fresh: blank,
-        title: "",
     });
     const [frame, frameSet] = useState<BrowserFrameHistory>({
         entries: blank ? [] : [props.initialUrl],
@@ -376,12 +365,9 @@ export function BrowserPanel(props: BrowserPanelProps) {
         if (url) load(url);
     };
 
-    const lone = props.pane?.layout === "lone";
     // A new tab offers what it can become, and has no bar until it is a page.
     const starting =
         props.start !== undefined && view.fresh && !webPicked && props.closed === undefined;
-    // What the page is: its own title, else its host, else what a new tab is.
-    const name = view.title || browserFailureHost(view.location || undefined);
     const location = view.location;
     const navigation = (
         <div className="happy-browser-panel__navigation">
@@ -521,19 +507,8 @@ export function BrowserPanel(props: BrowserPanelProps) {
             data-unavailable={props.unavailable === undefined ? undefined : ""}
             data-closed={props.closed === undefined ? undefined : ""}
             data-happy-desktop-ui="browser-panel"
-            data-lone={lone ? "" : undefined}
             hidden={!props.active}
         >
-            {/* A tab alone in its pane is named in the pane's band, with the
-                pane's ⋯ and close, as any lone tab is; under a strip the tab
-                names it. */}
-            {lone && props.pane ? (
-                <PaneHeader
-                    chrome={props.pane}
-                    label="Browser tab"
-                    title={view.fresh ? "New tab" : name}
-                />
-            ) : null}
             {/* The browser's own bar: the row under the tab, on the metrics a
                 listing's bar has under the same strip. */}
             {starting ? null : (
@@ -612,7 +587,6 @@ export function BrowserPanel(props: BrowserPanelProps) {
                             props.onLocationChange?.(url);
                         },
                         browserTitleChanged(title) {
-                            viewSet((current) => ({ ...current, title }));
                             props.onTitleChange?.(title);
                         },
                         browserFailed(failure) {

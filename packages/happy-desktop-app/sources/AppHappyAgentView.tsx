@@ -10425,7 +10425,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         agentId={tab.agentId}
                         {...(browserComputer === undefined ? {} : { context: browserComputer })}
                         onExternalOpen={props.onExternalLinkOpen}
-                        pane={chrome}
                         browserConnectionId={props.browserConnectionId}
                         {...(props.browserContent ? { browserContent: props.browserContent } : {})}
                         {...(availability.online
@@ -15968,8 +15967,6 @@ function HappyAgentTaskBrowserView(props: {
     readonly browserContent?: BrowserContentRenderer;
     readonly browserConnectionId: string | null;
     readonly unavailable?: string;
-    /** The header the tab's pane gives it: a lone tab's title row. */
-    readonly pane: PaneHeaderChrome;
     /** Where the agent browses from, which the page's bar names. */
     readonly context?: BrowserContext;
     readonly onExternalOpen: (url: string) => void;
@@ -15981,7 +15978,6 @@ function HappyAgentTaskBrowserView(props: {
             {...(props.context === undefined ? {} : { context: props.context })}
             initialUrl={props.url}
             onExternalOpen={props.onExternalOpen}
-            pane={props.pane}
             {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
             renderContent={
                 browserContent

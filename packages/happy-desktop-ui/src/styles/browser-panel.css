@@ -26,11 +26,6 @@
     background: var(--surface);
 }
 
-/* A lone tab's title row is placed from the panel, in the band above it. */
-.happy-browser-panel[data-lone] {
-    position: relative;
-}
-
 /* Back, forward and reload, then the address taking all the width the
    page's tools leave. */
 .happy-browser-panel__navigation {
@@ -44,13 +39,14 @@
 .happy-browser-panel__address {
     flex: 1 1 0%;
     /* Room to read a host: a tight row shortens the computer's name first. */
-    min-width: 120px;
+    min-width: 96px;
     margin-left: 6px;
 }
 
 /* Where the page is browsed from: quiet words, not a control, leading the
-   row. A long computer name is cut off past 120px, so the address keeps the
-   width; the tooltip names it whole. */
+   row. A long computer name is cut off past 200px, and in a tight row it
+   gives way only once the address is down to its least; the tooltip names
+   it whole. */
 .happy-browser-panel__context {
     box-sizing: border-box;
     display: inline-flex;
@@ -58,10 +54,9 @@
     align-items: center;
     gap: 4px;
     min-width: 0;
-    max-width: 120px;
+    max-width: 200px;
     height: 28px;
-    margin-right: 6px;
-    padding: 0 6px 0 0;
+    margin-right: 2px;
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 16px;
