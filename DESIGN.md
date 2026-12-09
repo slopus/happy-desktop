@@ -29,7 +29,7 @@ move anything.
   or marks rows move nothing. A render that changes no order moves no box.
 
 The sidebar enforces this with a seeded chaos test,
-`packages/happy-desktop-ui/src/Sidebar.chaos.test.tsx`, in Chromium, Firefox and
+`packages/happy-desktop-ui/src/Sidebar.chaos.test.tsx`, in Chromium and
 WebKit. It drags random rows, sections, separators, Search and Create at random
 speeds, delivers replies late, twice, out of order, refused or not at all,
 injects name batches mid-drag and after the drop, and checks every element's
@@ -407,8 +407,8 @@ inner flex wrapper and put the spacing there.
 Rendering tests for every scroll surface must prove at 2× device scale that the
 scrollport matches its allocated parent region, has zero computed margin and
 padding, and keeps the painted focus indicator of the first, last, widest, and
-narrowest representative interactive children visible in Chromium, Firefox,
-and WebKit.
+narrowest representative interactive children visible in Chromium and
+WebKit.
 
 A fixed header above a scrollport draws no hairline. Once content scrolls under
 it, a short fade in the surface's own tone marks the edge instead.
@@ -551,7 +551,7 @@ its smaller side) is exempt from the nested-radius rule wherever it sits,
 because its curve never runs parallel to the container's corner.
 
 The shared `happy-desktop-ui` renderer audits this contract after every test render in
-Chromium, Firefox, and WebKit. Component fixtures must expose rounded visual
+Chromium and WebKit. Component fixtures must expose rounded visual
 parts with `data-happy-desktop-ui` so nested geometry is included automatically. A
 test must fail when a nested curve uses an independently selected radius or
 asymmetric horizontal and vertical insets, even if a screenshot looks close.
@@ -596,7 +596,7 @@ explicitly sized containers. Tests query rendered parts with the shared
 jquery-style `$()` helper and assert the values returned by the renderer. Do not
 mount several unrelated components into one test renderer.
 
-Run every render independently in Chromium, Firefox, and WebKit. The three
+Run every render independently in Chromium and WebKit. Both
 browsers must agree on the component's contract; a result is not correct merely
 because one engine looks acceptable.
 
@@ -621,7 +621,7 @@ hide different layout values.
 
 Wait for bundled fonts and assets before measuring. Do not rely on platform
 fonts or synthetic font weights. Every browser context and every screenshot
-must use `devicePixelRatio === 2`. Save the Chromium, Firefox, and WebKit Retina
+must use `devicePixelRatio === 2`. Save the Chromium and WebKit Retina
 PNG for a component beside its test file so differences can be reviewed without
 rerunning the app.
 
@@ -639,7 +639,7 @@ For any element with painted content:
 4. calculate the alpha-weighted optical center of the remaining pixels;
 5. compare that center with the intended component center at backing-pixel
    precision;
-6. correct the asset or component and repeat in all three browsers.
+6. correct the asset or component and repeat in both browsers.
 
 Text must have zero optical baseline drift between supported browsers. Assert
 both the line metrics and painted centroid. Prefer a bundled font, explicit line
@@ -661,7 +661,7 @@ alpha-weighted optical-center value. A visible-pixel bounding edge is necessaril
 backing-pixel grid, but its discrete value must be asserted exactly; that quantization must not be
 reused as a looser tolerance for the continuous alpha-weighted centroid. Prefer integer component
 geometry, then sweep any font size, variation, or correction in increments no larger than `0.05px`
-in all three browsers. Do not assume a fractional transform changes the raster by its declared
+in both browsers. Do not assume a fractional transform changes the raster by its declared
 amount: tests must measure the response, including snapping or antialiasing changes.
 
 ### Testing text by character class
@@ -899,7 +899,7 @@ instead.
 
 Prove a font-icon integration with real ink (non-zero visible pixels, which also
 proves the font actually loaded) and the correct box geometry in the container
-that uses it, across Chromium, Firefox, and WebKit. Where a component or `Icon`
+that uses it, across Chromium and WebKit. Where a component or `Icon`
 itself promises a keyline, assert it: the visible ink box against the keyline
 table, the ink box centred in its slot to within 0.25px (offset by its declared
 `opticalOffset`, if any), and the stroke weight

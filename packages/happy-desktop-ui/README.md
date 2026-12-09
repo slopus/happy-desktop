@@ -58,7 +58,7 @@ the adapter disposes the old subscription and installs one subscription on the r
 
 ## Dimension tests
 
-Dimension tests run in Chromium, Firefox, and WebKit rather than a simulated DOM. Each component
+Dimension tests run in Chromium and WebKit rather than a simulated DOM. Each component
 test creates one renderer and uses it to render that component's cases into independently sized
 surfaces. `$()` searches across those surfaces, and `bounds()` returns an element's coordinates
 relative to its surface plus its rendered width and height.

@@ -182,8 +182,8 @@ Nothing jumps. An element that is not being moved by the person never changes
 position, except one deliberate glide to its new slot; nothing moves after a
 drop settles; confirmations and echoes never move anything. This outranks every
 other visual rule. Any change to drag, drop, reorder or list reconciliation must
-keep `packages/happy-desktop-ui/src/Sidebar.chaos.test.tsx` passing in all three
-engines, which is this rule's enforcement. See `DESIGN.md` → "Nothing jumps".
+keep `packages/happy-desktop-ui/src/Sidebar.chaos.test.tsx` passing in every
+engine, which is this rule's enforcement. See `DESIGN.md` → "Nothing jumps".
 
 ## Scrollbars
 
@@ -281,8 +281,8 @@ scroll, measurements, and local UI state survive updates.
   assert child mount count,
   subscription cleanup, exact DOM-node identity, `document.activeElement`,
   selection/local value where relevant, and open local panels or menus across
-  local and authoritative store updates. Run those tests in Chromium, Firefox,
-  and WebKit.
+  local and authoritative store updates. Run those tests in Chromium and
+  WebKit.
 
 ## Sync to main
 

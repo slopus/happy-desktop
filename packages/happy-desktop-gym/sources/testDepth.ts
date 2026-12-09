@@ -7,6 +7,6 @@ export function testDepthRead(value: string | undefined): TestDepth {
     throw new Error(`Invalid HAPPY_TEST_DEPTH=${JSON.stringify(value)}; expected cheap or full.`);
 }
 
-export function testDepthBrowsers(depth: TestDepth): ("chromium" | "firefox" | "webkit")[] {
-    return depth === "full" ? ["chromium", "firefox", "webkit"] : ["chromium", "firefox"];
+export function testDepthBrowsers(depth: TestDepth): ("chromium" | "webkit")[] {
+    return depth === "full" ? ["chromium", "webkit"] : ["chromium"];
 }

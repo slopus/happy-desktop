@@ -8,7 +8,7 @@ import "./styles/icon.css";
 import { Button } from "./Button";
 import { createRenderer } from "./testing";
 import { Toolbar } from "./Toolbar";
-type Engine = "chromium" | "firefox" | "webkit";
+type Engine = "chromium" | "webkit";
 const engine = () => server.browser as Engine;
 /*
  * Per-engine ink lifts declared in styles/toolbar.css (see the correction
@@ -18,12 +18,10 @@ const engine = () => server.browser as Engine;
  */
 const titleOpticalY: Record<Engine, string> = {
     chromium: "-1px",
-    firefox: "-1.5px",
     webkit: "-0.5px",
 };
 const subtitleOpticalY: Record<Engine, string> = {
     chromium: "-1px",
-    firefox: "-1.5px",
     webkit: "-0.5px",
 };
 /* Dark surface the toolbar is contracted against. Fills the padded render

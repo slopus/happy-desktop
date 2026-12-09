@@ -5,7 +5,7 @@ import "./styles/switch.css";
 import { Switch, type SwitchSize } from "./Switch";
 import { createRenderer } from "./testing";
 
-type Engine = "chromium" | "firefox" | "webkit";
+type Engine = "chromium" | "webkit";
 
 const engine = () => server.browser as Engine;
 
@@ -360,7 +360,7 @@ it("holds Switch label typography, layout, and disabled state", async () => {
     expect(Math.abs(drift.dy), `dis-on thumb centroid y (${drift.dy})`).toBeLessThanOrEqual(0.4);
 
     // Guard: engine tag resolves so per-engine failures are attributable.
-    expect(["chromium", "firefox", "webkit"]).toContain(engine());
+    expect(["chromium", "webkit"]).toContain(engine());
 
     await view.screenshot("Switch.labeled.test");
 }, 120_000);

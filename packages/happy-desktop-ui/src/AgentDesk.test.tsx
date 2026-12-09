@@ -9,7 +9,7 @@ import "./styles/agent-desk.css";
 import { AgentDesk, type DeskListItem, type DeskRun } from "./AgentDesk";
 import { createRenderer } from "./testing";
 
-type Engine = "chromium" | "firefox" | "webkit";
+type Engine = "chromium" | "webkit";
 type View = ReturnType<typeof createRenderer>;
 
 const engine = () => server.browser as Engine;
@@ -438,10 +438,6 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
     if (engine() === "chromium") {
         expect(runTitlePart.computedStyle("margin-top")).toBe("0px");
         expect(runTitlePart.computedStyle("translate")).toContain("-0.5px");
-    } else if (engine() === "firefox") {
-        expect(runTitlePart.computedStyle("margin-top")).toBe("-1px");
-        expect(runTitlePart.computedStyle("translate")).toBe("none");
-        expect(rowTitlePart.computedStyle("margin-top")).toBe("-1px");
     } else {
         expect(runTitlePart.computedStyle("margin-top")).toBe("-0.75px");
         expect(rowTitlePart.computedStyle("margin-top")).toBe("-0.5px");

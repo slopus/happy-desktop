@@ -131,7 +131,7 @@ it(
                 expect(Math.abs(bx), `${id} visible-bounds x ${bx}`).toBeLessThanOrEqual(0.75);
                 expect(Math.abs(by), `${id} visible-bounds y ${by}`).toBeLessThanOrEqual(0.75);
                 if (content.initials === "O") {
-                    const engine = server.browser as "chromium" | "firefox" | "webkit";
+                    const engine = server.browser as "chromium" | "webkit";
                     const expected = (
                         server.platform === "linux"
                             ? {
@@ -140,12 +140,6 @@ it(
                                       sm: { x: -0.061, y: -0.028 },
                                       md: { x: 0.194, y: 0.28 },
                                       lg: { x: 0.012, y: 0.081 },
-                                  },
-                                  firefox: {
-                                      xs: { x: 0.021, y: 0.25 },
-                                      sm: { x: 0.062, y: 0.001 },
-                                      md: { x: -0.031, y: -0.004 },
-                                      lg: { x: 0.008, y: 0.249 },
                                   },
                                   webkit: {
                                       xs: { x: 0.021, y: 0.204 },
@@ -156,12 +150,6 @@ it(
                               }
                             : {
                                   chromium: {
-                                      xs: { x: 0.027, y: 0.227 },
-                                      sm: { x: 0.072, y: -0.067 },
-                                      md: { x: -0.023, y: 0.23 },
-                                      lg: { x: 0.011, y: 0.028 },
-                                  },
-                                  firefox: {
                                       xs: { x: 0.027, y: 0.227 },
                                       sm: { x: 0.072, y: -0.067 },
                                       md: { x: -0.023, y: 0.23 },

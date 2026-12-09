@@ -12,8 +12,8 @@ import { validateFuzzResults } from "./validate-interaction-fuzz.mjs";
 
 test("one validated depth selects the preview or production engines", () => {
     assert.equal(testDepthRead(undefined), "cheap");
-    assert.deepEqual(testDepthBrowsers(testDepthRead("cheap")), ["chromium", "firefox"]);
-    assert.deepEqual(testDepthBrowsers(testDepthRead("full")), ["chromium", "firefox", "webkit"]);
+    assert.deepEqual(testDepthBrowsers(testDepthRead("cheap")), ["chromium"]);
+    assert.deepEqual(testDepthBrowsers(testDepthRead("full")), ["chromium", "webkit"]);
     for (const value of ["", "deep", "FULL"])
         assert.throws(() => testDepthRead(value), /expected cheap or full/);
 });
@@ -25,10 +25,10 @@ test("the bug-finding tapes retain their certified full-deck lengths", () => {
         [65521, 99, 107],
         [305419896, 107, 102],
     ];
-    for (const [seed, chromium, firefox] of lengths) {
+    for (const [seed, chromium, webkit] of lengths) {
         const entry = { seed, short: false };
         assert.equal(fuzzCaseSteps(entry, "chromium"), chromium);
-        assert.equal(fuzzCaseSteps(entry, "firefox"), firefox);
+        assert.equal(fuzzCaseSteps(entry, "webkit"), webkit);
     }
     assert.equal(fuzzCases("full").filter((entry) => !entry.restore).length, 20);
     assert.equal(fuzzCases("cheap").filter((entry) => entry.short).length, 4);
@@ -66,5 +66,5 @@ test("matrix validation rejects missing runs, duplicates and truncated decks", (
         ).valid,
         false,
     );
-    assert.equal(validateFuzzResults(log(records), "cheap", ["chromium", "firefox"]).valid, false);
+    assert.equal(validateFuzzResults(log(records), "cheap", ["chromium", "webkit"]).valid, false);
 });

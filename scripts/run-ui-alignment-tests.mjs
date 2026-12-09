@@ -24,7 +24,7 @@ function assertBrowserLaunchAllowed() {
 
     // Playwright's browsers must register with macOS launchd and WindowServer.
     // A process launched under Seatbelt passes that sandbox to every child, and
-    // the denied Mach registrations make Chromium, Firefox, and WebKit abort.
+    // the denied Mach registrations make Chromium and WebKit abort.
     // macOS then presents each abort as an "application quit unexpectedly"
     // dialog. Applying a harmless nested profile succeeds outside Seatbelt and
     // is rejected inside it, so use that as a no-browser preflight.
@@ -39,7 +39,7 @@ function assertBrowserLaunchAllowed() {
 
     console.error(`Refusing to launch Playwright browsers from inside a macOS sandbox.
 
-Chromium, Firefox, and WebKit need Mach service access that an inherited
+Chromium and WebKit need Mach service access that an inherited
 sandbox denies. Launching them here would make the browser processes abort and
 macOS display native crash dialogs.
 

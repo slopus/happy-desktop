@@ -39,8 +39,7 @@ const uiFont = () =>
     server.browser === "webkit" && server.platform !== "darwin"
         ? "happy Figtree, system-ui, sans-serif"
         : '"happy Figtree", system-ui, sans-serif';
-/* The Gecko textarea correction (translateY(-0.5px)) moves the painted box. */
-const textareaY = () => (server.browser === "firefox" ? 40.5 : 41);
+const textareaY = () => 41;
 const mentions: Mentionable[] = [
     {
         description: "Ships code end to end",
@@ -1054,11 +1053,7 @@ it("holds ContextChips and MentionPicker geometry and colors", async () => {
         fileChip,
         `${fileChip} [data-happy-desktop-ui="context-chips-text"]`,
     );
-    expect(
-        Math.abs(
-            textDrift.dy - (server.browser === "firefox" && server.platform === "darwin" ? 1 : 0.5),
-        ),
-    ).toBeLessThanOrEqual(0.4);
+    expect(Math.abs(textDrift.dy - 0.5)).toBeLessThanOrEqual(0.4);
     // A shifted text box can overlap the chip border in the pixel capture.
     // Hide only the border while measuring so the centroid contains text ink.
     const chipElement = view.$(fileChip).element as HTMLElement;
@@ -1072,12 +1067,7 @@ it("holds ContextChips and MentionPicker geometry and colors", async () => {
     );
     chipElement.style.borderColor = previousBorderColor;
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    expect(
-        Math.abs(
-            detailDrift.dy -
-                (server.browser === "firefox" && server.platform === "darwin" ? 1.4 : 0.9),
-        ),
-    ).toBeLessThanOrEqual(0.4);
+    expect(Math.abs(detailDrift.dy - 0.9)).toBeLessThanOrEqual(0.4);
     // Label and detail share one baseline: with x-height-only strings the ink
     // bottom is the softened baseline — both must sit at 16px of the 24px chip
     // in every engine (raw Blink painted the 11px detail a full pixel high).
@@ -1092,9 +1082,8 @@ it("holds ContextChips and MentionPicker geometry and colors", async () => {
         baselineChip,
         `${baselineChip} [data-happy-desktop-ui="context-chips-detail"]`,
     );
-    // macOS Firefox paints both baselines at 16.5px; the other measured
-    // engine/platform pairs paint both at 16px. Their separation remains strict.
-    const baseline = server.browser === "firefox" && server.platform === "darwin" ? 16.5 : 16;
+    // Every measured engine/platform pair paints both at 16px. Their separation remains strict.
+    const baseline = 16;
     expect(Math.abs(baselineText.bottom - baseline)).toBeLessThanOrEqual(0.3);
     expect(Math.abs(baselineDetail.bottom - baseline)).toBeLessThanOrEqual(0.3);
     expect(Math.abs(baselineText.bottom - baselineDetail.bottom)).toBeLessThanOrEqual(0.25);

@@ -6,7 +6,7 @@ import "./styles/agent-trace-row.css";
 import { AgentTraceRow } from "./AgentTraceRow";
 import { createRenderer } from "./testing";
 
-type Engine = "chromium" | "firefox" | "webkit";
+type Engine = "chromium" | "webkit";
 type View = ReturnType<typeof createRenderer>;
 
 const engine = () => server.browser as Engine;
@@ -98,7 +98,7 @@ it("holds AgentTraceRow geometry, states, icon mapping, and click behavior", asy
             >
                 <AgentTraceRow
                     data-testid="tr-narrow"
-                    detail="vitest run src/AgentTracePanel.test.tsx --browser.name=firefox"
+                    detail="vitest run src/AgentTracePanel.test.tsx --browser.name=webkit"
                     entryCount={23}
                     kind="terminal"
                     status="running"

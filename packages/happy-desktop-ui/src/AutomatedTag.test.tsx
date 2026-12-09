@@ -8,7 +8,7 @@ import { createRenderer, type RenderedElement } from "./testing";
  * border), so it carries NO per-engine centroid correction. Its only optical
  * contract is that the 12px chip glyph and the mono caption share one row. This
  * test measures the alpha-weighted ink centroid of the icon and the label in
- * Chromium, Firefox, and WebKit at 2x and asserts they sit on the same band
+ * Chromium and WebKit at 2x and asserts they sit on the same band
  * with no translate applied — proving the flex + line-box centering is enough.
  *
  * Fixtures sit at integer page coordinates carrying the `ink` class (transparent

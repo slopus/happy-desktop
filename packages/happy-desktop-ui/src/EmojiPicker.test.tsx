@@ -14,14 +14,14 @@ const CUSTOM_IMAGE =
     "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Crect%20width='24'%20height='24'%20fill='%238b7cf7'/%3E%3C/svg%3E";
 
 /* textMetrics().font.family strips quotes; a raw computed style keeps them on
- * Chromium/Firefox but not WebKit (see Button.test.tsx). */
+ * Chromium but not WebKit (see Button.test.tsx). */
 const MONO = "happy Mono, ui-monospace, monospace";
 const figtreeComputed =
     server.browser === "webkit" && server.platform !== "darwin"
         ? "happy Figtree, system-ui, sans-serif"
         : '"happy Figtree", system-ui, sans-serif';
 
-type Engine = "chromium" | "firefox" | "webkit";
+type Engine = "chromium" | "webkit";
 type Renderer = ReturnType<typeof createRenderer>;
 
 const engine = server.browser as Engine;
@@ -35,7 +35,6 @@ const engine = server.browser as Engine;
  */
 const emojiCorrection: Record<Engine, { x: string; y: string }> = {
     chromium: { x: "1.5px", y: "0px" },
-    firefox: { x: "2px", y: "1px" },
     webkit: { x: "0px", y: "-0.5px" },
 };
 

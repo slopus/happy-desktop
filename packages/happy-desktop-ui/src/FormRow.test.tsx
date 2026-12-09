@@ -9,7 +9,7 @@ import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { FormRow } from "./FormRow";
 import { createRenderer } from "./testing";
-type Engine = "chromium" | "firefox" | "webkit";
+type Engine = "chromium" | "webkit";
 /* Fixed text colors so every engine reports the same rgb(). */
 const TEXT = "rgb(0, 0, 0)"; // --text  #000000
 const MUTED = "rgb(73, 69, 79)"; // --text-secondary #8e8e93

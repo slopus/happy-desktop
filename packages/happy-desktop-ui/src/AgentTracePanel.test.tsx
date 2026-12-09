@@ -11,7 +11,7 @@ import "./styles/agent-trace-panel.css";
 import { AgentTracePanel, type AgentTracePanelEntry } from "./AgentTracePanel";
 import { createRenderer } from "./testing";
 
-type Engine = "chromium" | "firefox" | "webkit";
+type Engine = "chromium" | "webkit";
 type View = ReturnType<typeof createRenderer>;
 
 const engine = () => server.browser as Engine;

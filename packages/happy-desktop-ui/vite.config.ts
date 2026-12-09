@@ -49,7 +49,7 @@ export default defineConfig({
         setupFiles: ["./src/testing/browserSetup.ts"],
         exclude: testExclude,
         // Optical tests take several black/white Retina captures per fixture.
-        // Three browsers run concurrently, so the 15s Vitest default is too
+        // Several browsers run concurrently, so the 15s Vitest default is too
         // tight under ordinary desktop contention even when every assertion
         // is healthy.
         testTimeout: 30_000,
@@ -61,7 +61,7 @@ export default defineConfig({
          * measured against this file's own timeout, the slowest optical test stretched
          * from 6.2s to 48.1s, so whichever test lost the scheduler that run either blew
          * the timeout or lost an ordinary render race, and a different one failed every
-         * time. Size each pool so all three engines together ask for about three
+         * time. Size each pool so all engines together ask for about three
          * quarters of the machine, and keep Vitest's own ceiling of 12 per pool: past
          * that the single node process driving all three chokes, which is what the cap
          * in its source is for. Bounding it this way is also strictly faster in wall
@@ -96,18 +96,7 @@ export default defineConfig({
                     }),
                 },
             ],
-            provider: playwright({
-                launchOptions: {
-                    /* Firefox honours HTTP_PROXY/ALL_PROXY from the environment,
-                     * so on a machine behind a local proxy it cannot reach the
-                     * Vitest server on loopback and every session times out.
-                     * Chromium and WebKit ignore those variables under
-                     * Playwright; pin Firefox to a direct connection so all
-                     * three behave the same wherever the suite runs. */
-                    firefoxUserPrefs: { "network.proxy.type": 0 },
-                },
-                contextOptions,
-            }),
+            provider: playwright({ contextOptions }),
             ui: false,
             /* Element captures clip to the viewport; keep it larger than any
              * test surface so screenshots and pixel measurements never truncate. */

@@ -60,9 +60,8 @@ async function frames() {
  * with does. CSS `zoom` is not
  * that in Chromium: it lays text out at the zoomed font size, whose hinted
  * advances do not scale, so lines near a wrap boundary break differently from
- * any model. Chromium therefore zooms here the way the app does. Firefox's
- * ancestor CSS zoom changes native scroll units, so it covers width changes
- * at scale 1; page zoom is covered in Chromium.
+ * any model. Chromium therefore zooms here the way the app does. Other
+ * engines cover width changes at scale 1; page zoom is covered in Chromium.
  */
 const pageZoom = server.browser === "chromium";
 async function pageZoomSet(baseScale: number, zoom: number) {

@@ -6,7 +6,6 @@ import type {
     ConversationMessageEntry,
 } from "happy-desktop-state";
 import { expect, it } from "vitest";
-import { server } from "vitest/browser";
 import "./styles.css";
 import { ConversationEntryView } from "./ConversationEntryView";
 import {
@@ -674,280 +673,255 @@ function expectModeledRowsMatchPaint(container: Element, count: number, label: s
     }
 }
 
-it.skipIf(server.browser === "firefox")(
-    "keeps the completion boundary exact while a streamed turn settles",
-    async () => {
-        const view = createRenderer();
-        let entriesUpdate!: (entries: readonly ConversationEntry[]) => void;
-        function CompletionHarness() {
-            const [entries, setEntries] = useState<readonly ConversationEntry[]>([
-                completionStreaming,
-            ]);
-            entriesUpdate = setEntries;
-            return (
-                <GeometrySpecimen
-                    entries={entries}
-                    name="live-completion-boundary"
-                    targetIndex={0}
-                    width={360}
-                />
-            );
-        }
+it("keeps the completion boundary exact while a streamed turn settles", async () => {
+    const view = createRenderer();
+    let entriesUpdate!: (entries: readonly ConversationEntry[]) => void;
+    function CompletionHarness() {
+        const [entries, setEntries] = useState<readonly ConversationEntry[]>([completionStreaming]);
+        entriesUpdate = setEntries;
+        return (
+            <GeometrySpecimen
+                entries={entries}
+                name="live-completion-boundary"
+                targetIndex={0}
+                width={360}
+            />
+        );
+    }
 
-        view.render(CompletionHarness, { width: 360, height: 440 });
-        await view.ready();
-        await document.fonts.ready;
-        await nextLayout();
+    view.render(CompletionHarness, { width: 360, height: 440 });
+    await view.ready();
+    await document.fonts.ready;
+    await nextLayout();
 
-        const container = view.$('[data-testid="live-completion-boundary-container"]').element;
-        flushSync(() => entriesUpdate([completionLeading]));
-        expectVisibleRowsMatchPaint(container, "final agent message");
-        await settled();
-        expectModeledRowsMatchPaint(container, 1, "settled final agent message");
+    const container = view.$('[data-testid="live-completion-boundary-container"]').element;
+    flushSync(() => entriesUpdate([completionLeading]));
+    expectVisibleRowsMatchPaint(container, "final agent message");
+    await settled();
+    expectModeledRowsMatchPaint(container, 1, "settled final agent message");
 
-        flushSync(() => entriesUpdate([completionLeading, completionStatus]));
-        expectVisibleRowsMatchPaint(container, "settled completion");
-        await nextFrame();
-        expectVisibleRowsMatchPaint(container, "first painted completion frame");
-        await settled();
-        expectModeledRowsMatchPaint(container, 2, "settled completion rows");
+    flushSync(() => entriesUpdate([completionLeading, completionStatus]));
+    expectVisibleRowsMatchPaint(container, "settled completion");
+    await nextFrame();
+    expectVisibleRowsMatchPaint(container, "first painted completion frame");
+    await settled();
+    expectModeledRowsMatchPaint(container, 2, "settled completion rows");
 
-        flushSync(() => entriesUpdate([agentPrelude, completionWithTrace, completionStatus]));
-        expectVisibleRowsMatchPaint(container, "grouped traced completion");
-        await nextFrame();
-        expectVisibleRowsMatchPaint(container, "first painted traced-completion frame");
-        await settled();
-        expectModeledRowsMatchPaint(container, 3, "settled traced completion");
-    },
-);
+    flushSync(() => entriesUpdate([agentPrelude, completionWithTrace, completionStatus]));
+    expectVisibleRowsMatchPaint(container, "grouped traced completion");
+    await nextFrame();
+    expectVisibleRowsMatchPaint(container, "first painted traced-completion frame");
+    await settled();
+    expectModeledRowsMatchPaint(container, 3, "settled traced completion");
+});
 
-it.skipIf(server.browser === "firefox")(
-    "keeps modeled rich-message and output-row heights exact at every container width",
-    async () => {
-        const view = createRenderer();
-        let widthUpdate!: (width: number) => void;
-        function GeometryHarness() {
-            const [width, setWidth] = useState(1500);
-            widthUpdate = setWidth;
-            return (
-                <div
-                    style={{
-                        background: "#f5f5f5",
-                        display: "flex",
-                        flexDirection: "column",
-                        width: "100%",
-                    }}
-                >
-                    {specimens.map((specimen) => (
-                        <GeometrySpecimen {...specimen} key={specimen.name} width={width} />
-                    ))}
-                </div>
-            );
-        }
+it("keeps modeled rich-message and output-row heights exact at every container width", async () => {
+    const view = createRenderer();
+    let widthUpdate!: (width: number) => void;
+    function GeometryHarness() {
+        const [width, setWidth] = useState(1500);
+        widthUpdate = setWidth;
+        return (
+            <div
+                style={{
+                    background: "#f5f5f5",
+                    display: "flex",
+                    flexDirection: "column",
+                    width: "100%",
+                }}
+            >
+                {specimens.map((specimen) => (
+                    <GeometrySpecimen {...specimen} key={specimen.name} width={width} />
+                ))}
+            </div>
+        );
+    }
 
-        view.render(GeometryHarness, { width: 1500, height: specimens.length * 440 });
-        await view.ready();
-        await document.fonts.ready;
-        await nextLayout();
+    view.render(GeometryHarness, { width: 1500, height: specimens.length * 440 });
+    await view.ready();
+    await document.fonts.ready;
+    await nextLayout();
 
-        for (const specimen of specimens.filter((candidate) =>
-            candidate.name.startsWith("rich-"),
-        )) {
-            const target = view.$(`[data-testid="${specimen.name}"]`).element;
-            expect(target.querySelectorAll("table"), `${specimen.name} GFM table`).toHaveLength(1);
-            expect(target.querySelectorAll("pre"), `${specimen.name} code blocks`).toHaveLength(3);
-            expect(
-                target.querySelectorAll("p > code, li code, blockquote code, h1 code"),
-                `${specimen.name} inline code`,
-            ).not.toHaveLength(0);
-            const flowingCode = [...target.querySelectorAll<HTMLElement>("p > code")].find(
-                (element) => element.textContent?.startsWith("Nothing carries over between calls"),
-            );
-            expect(flowingCode, `${specimen.name} long inline code`).not.toBeUndefined();
-            expect(
-                getComputedStyle(flowingCode!).display,
-                `${specimen.name} long code stays inline`,
-            ).toBe("inline");
-            expect(
-                flowingCode!.getClientRects().length,
-                `${specimen.name} long inline code wraps with its paragraph`,
-            ).toBeGreaterThan(1);
-            expect(
-                target.querySelectorAll('input[type="checkbox"]'),
-                `${specimen.name} task list`,
-            ).toHaveLength(2);
-            expect(
-                target.querySelectorAll("blockquote > p"),
-                `${specimen.name} quote blocks`,
-            ).toHaveLength(2);
-            expect(target.querySelectorAll("li > ul"), `${specimen.name} nested list`).toHaveLength(
-                1,
-            );
-            expect(target.querySelectorAll("br"), `${specimen.name} hard break`).toHaveLength(1);
-            expect(target.querySelectorAll("hr"), `${specimen.name} thematic break`).toHaveLength(
-                1,
-            );
-            expect(
-                target.querySelectorAll("[data-footnotes]"),
-                `${specimen.name} footnotes`,
-            ).toHaveLength(1);
-            expect(
-                target.querySelectorAll("[data-footnote-ref]"),
-                `${specimen.name} footnote references`,
-            ).toHaveLength(2);
-            expect(
-                target.querySelectorAll("[data-footnote-backref]"),
-                `${specimen.name} footnote backreferences`,
-            ).toHaveLength(2);
-            expect(target.querySelector("b"), `${specimen.name} raw HTML remains inert`).toBeNull();
-            expect(target.textContent, `${specimen.name} raw HTML text`).toContain("raw tags");
-            const tableScrollport = target.querySelector<HTMLElement>(
-                ".happy-message__table-scroll-viewport",
-            );
-            const codeScrollports = [
-                ...target.querySelectorAll<HTMLElement>(".happy-message__code-block-viewport"),
-            ];
-            expect(tableScrollport, `${specimen.name} table scrollport`).not.toBeNull();
-            expect(
-                tableScrollport!.scrollWidth,
-                `${specimen.name} wide table wraps its prose column instead of scrolling`,
-            ).toBe(tableScrollport!.clientWidth);
-            expect(
-                Math.max(
-                    ...[...target.querySelectorAll("tr")].map(
-                        (row) => row.getBoundingClientRect().height,
-                    ),
+    for (const specimen of specimens.filter((candidate) => candidate.name.startsWith("rich-"))) {
+        const target = view.$(`[data-testid="${specimen.name}"]`).element;
+        expect(target.querySelectorAll("table"), `${specimen.name} GFM table`).toHaveLength(1);
+        expect(target.querySelectorAll("pre"), `${specimen.name} code blocks`).toHaveLength(3);
+        expect(
+            target.querySelectorAll("p > code, li code, blockquote code, h1 code"),
+            `${specimen.name} inline code`,
+        ).not.toHaveLength(0);
+        const flowingCode = [...target.querySelectorAll<HTMLElement>("p > code")].find((element) =>
+            element.textContent?.startsWith("Nothing carries over between calls"),
+        );
+        expect(flowingCode, `${specimen.name} long inline code`).not.toBeUndefined();
+        expect(
+            getComputedStyle(flowingCode!).display,
+            `${specimen.name} long code stays inline`,
+        ).toBe("inline");
+        expect(
+            flowingCode!.getClientRects().length,
+            `${specimen.name} long inline code wraps with its paragraph`,
+        ).toBeGreaterThan(1);
+        expect(
+            target.querySelectorAll('input[type="checkbox"]'),
+            `${specimen.name} task list`,
+        ).toHaveLength(2);
+        expect(
+            target.querySelectorAll("blockquote > p"),
+            `${specimen.name} quote blocks`,
+        ).toHaveLength(2);
+        expect(target.querySelectorAll("li > ul"), `${specimen.name} nested list`).toHaveLength(1);
+        expect(target.querySelectorAll("br"), `${specimen.name} hard break`).toHaveLength(1);
+        expect(target.querySelectorAll("hr"), `${specimen.name} thematic break`).toHaveLength(1);
+        expect(
+            target.querySelectorAll("[data-footnotes]"),
+            `${specimen.name} footnotes`,
+        ).toHaveLength(1);
+        expect(
+            target.querySelectorAll("[data-footnote-ref]"),
+            `${specimen.name} footnote references`,
+        ).toHaveLength(2);
+        expect(
+            target.querySelectorAll("[data-footnote-backref]"),
+            `${specimen.name} footnote backreferences`,
+        ).toHaveLength(2);
+        expect(target.querySelector("b"), `${specimen.name} raw HTML remains inert`).toBeNull();
+        expect(target.textContent, `${specimen.name} raw HTML text`).toContain("raw tags");
+        const tableScrollport = target.querySelector<HTMLElement>(
+            ".happy-message__table-scroll-viewport",
+        );
+        const codeScrollports = [
+            ...target.querySelectorAll<HTMLElement>(".happy-message__code-block-viewport"),
+        ];
+        expect(tableScrollport, `${specimen.name} table scrollport`).not.toBeNull();
+        expect(
+            tableScrollport!.scrollWidth,
+            `${specimen.name} wide table wraps its prose column instead of scrolling`,
+        ).toBe(tableScrollport!.clientWidth);
+        expect(
+            Math.max(
+                ...[...target.querySelectorAll("tr")].map(
+                    (row) => row.getBoundingClientRect().height,
                 ),
-                `${specimen.name} wide table row wraps`,
-            ).toBeGreaterThan(40);
+            ),
+            `${specimen.name} wide table row wraps`,
+        ).toBeGreaterThan(40);
+        expect(
+            codeScrollports.some((scrollport) => scrollport.scrollWidth > scrollport.clientWidth),
+            `${specimen.name} long code horizontally overflows`,
+        ).toBe(true);
+    }
+
+    for (const specimen of specimens.filter((candidate) => candidate.name === "nested-link-list")) {
+        const target = view.$(`[data-testid="${specimen.name}"]`).element;
+        const nestedLists = [...target.querySelectorAll<HTMLElement>("li > ul")];
+        expect(nestedLists, `${specimen.name} nested lists`).toHaveLength(3);
+        for (const [index, nested] of nestedLists.entries()) {
             expect(
-                codeScrollports.some(
-                    (scrollport) => scrollport.scrollWidth > scrollport.clientWidth,
-                ),
-                `${specimen.name} long code horizontally overflows`,
-            ).toBe(true);
+                nested.previousElementSibling?.tagName.toLowerCase(),
+                `${specimen.name} nested list ${String(index)} follows an inline element`,
+            ).toBe("a");
+            expect(
+                Number.parseFloat(getComputedStyle(nested).marginTop),
+                `${specimen.name} nested list ${String(index)} paints the child-block gap`,
+            ).toBe(6);
         }
+    }
 
-        for (const specimen of specimens.filter(
-            (candidate) => candidate.name === "nested-link-list",
-        )) {
-            const target = view.$(`[data-testid="${specimen.name}"]`).element;
-            const nestedLists = [...target.querySelectorAll<HTMLElement>("li > ul")];
-            expect(nestedLists, `${specimen.name} nested lists`).toHaveLength(3);
-            for (const [index, nested] of nestedLists.entries()) {
-                expect(
-                    nested.previousElementSibling?.tagName.toLowerCase(),
-                    `${specimen.name} nested list ${String(index)} follows an inline element`,
-                ).toBe("a");
-                expect(
-                    Number.parseFloat(getComputedStyle(nested).marginTop),
-                    `${specimen.name} nested list ${String(index)} paints the child-block gap`,
-                ).toBe(6);
-            }
-        }
-
-        // The list mounts offscreen overscan rows one per idle callback. Wait
-        // for those rows before measuring every entry and its successor.
-        await settled();
-        for (let width = 1500; width >= 200; width -= 1) {
-            flushSync(() => widthUpdate(width));
-            await nextFrame();
-            for (const specimen of specimens) {
-                const container = view.$(`[data-testid="${specimen.name}-container"]`).element;
-                const scrollport = container.querySelector<HTMLElement>(
-                    "[data-scrollbar-viewport]",
+    // The list mounts offscreen overscan rows one per idle callback. Wait
+    // for those rows before measuring every entry and its successor.
+    await settled();
+    for (let width = 1500; width >= 200; width -= 1) {
+        flushSync(() => widthUpdate(width));
+        await nextFrame();
+        for (const specimen of specimens) {
+            const container = view.$(`[data-testid="${specimen.name}-container"]`).element;
+            const scrollport = container.querySelector<HTMLElement>("[data-scrollbar-viewport]");
+            expect(scrollport, `${specimen.name} scrollport`).not.toBeNull();
+            for (let index = 0; index < specimen.entries.length; index += 1) {
+                const row = container.querySelector<HTMLElement>(
+                    `.happy-message-list__virtual-row[data-index="${String(index)}"]`,
                 );
-                expect(scrollport, `${specimen.name} scrollport`).not.toBeNull();
-                for (let index = 0; index < specimen.entries.length; index += 1) {
-                    const row = container.querySelector<HTMLElement>(
-                        `.happy-message-list__virtual-row[data-index="${String(index)}"]`,
-                    );
-                    const next = container.querySelector<HTMLElement>(
-                        `.happy-message-list__virtual-row[data-index="${String(index + 1)}"]`,
-                    );
-                    expect(
-                        row,
-                        `${specimen.name} row ${String(index)} at ${String(width)}px`,
-                    ).not.toBeNull();
-                    expect(
-                        next,
-                        `${specimen.name} successor ${String(index)} at ${String(width)}px`,
-                    ).not.toBeNull();
-                    const rowBounds = row!.getBoundingClientRect();
-                    const modeledHeight = next!.getBoundingClientRect().top - rowBounds.top;
-                    expect(
-                        Math.abs(rowBounds.height - modeledHeight),
-                        `${specimen.name} row ${String(index)} at ${String(width)}px: painted ${String(rowBounds.height)}px, modeled ${String(modeledHeight)}px`,
-                    ).toBeLessThanOrEqual(GEOMETRY_TOLERANCE);
-                    expect(
-                        rowBounds.width,
-                        `${specimen.name} row ${String(index)} effective width at ${String(width)}px`,
-                    ).toBe(Math.min(scrollport!.clientWidth, 880));
-                }
+                const next = container.querySelector<HTMLElement>(
+                    `.happy-message-list__virtual-row[data-index="${String(index + 1)}"]`,
+                );
+                expect(
+                    row,
+                    `${specimen.name} row ${String(index)} at ${String(width)}px`,
+                ).not.toBeNull();
+                expect(
+                    next,
+                    `${specimen.name} successor ${String(index)} at ${String(width)}px`,
+                ).not.toBeNull();
+                const rowBounds = row!.getBoundingClientRect();
+                const modeledHeight = next!.getBoundingClientRect().top - rowBounds.top;
+                expect(
+                    Math.abs(rowBounds.height - modeledHeight),
+                    `${specimen.name} row ${String(index)} at ${String(width)}px: painted ${String(rowBounds.height)}px, modeled ${String(modeledHeight)}px`,
+                ).toBeLessThanOrEqual(GEOMETRY_TOLERANCE);
+                expect(
+                    rowBounds.width,
+                    `${specimen.name} row ${String(index)} effective width at ${String(width)}px`,
+                ).toBe(Math.min(scrollport!.clientWidth, 880));
             }
         }
-    },
-    // The 1,301-width sweep checks every specimen after idle mounting.
-    180_000,
-);
+    }
+}, // The 1,301-width sweep checks every specimen after idle mounting.
+180_000);
 
-it.skipIf(server.browser === "firefox")(
-    "keeps modeled heights exact for real chat messages at conversation widths",
-    async () => {
-        /* Conversation measure is 880. Narrower widths still share that
+it("keeps modeled heights exact for real chat messages at conversation widths", async () => {
+    /* Conversation measure is 880. Narrower widths still share that
            Markdown body; 400px is omitted here because a classic scrollbar
            in the 440px tester changes clientWidth enough to add wraps that
            the outer `width={400}` style does not. */
-        const widths = [880, 720, 560] as const;
-        const view = createRenderer();
-        let widthUpdate!: (width: number) => void;
-        function RealChatHarness() {
-            const [width, setWidth] = useState(880);
-            widthUpdate = setWidth;
-            return (
-                <div
-                    style={{
-                        background: "#f5f5f5",
-                        display: "flex",
-                        flexDirection: "column",
-                        width: "100%",
-                    }}
-                >
-                    {realChatSpecimens.map((specimen) => (
-                        <GeometrySpecimen {...specimen} key={specimen.name} width={width} />
-                    ))}
-                </div>
+    const widths = [880, 720, 560] as const;
+    const view = createRenderer();
+    let widthUpdate!: (width: number) => void;
+    function RealChatHarness() {
+        const [width, setWidth] = useState(880);
+        widthUpdate = setWidth;
+        return (
+            <div
+                style={{
+                    background: "#f5f5f5",
+                    display: "flex",
+                    flexDirection: "column",
+                    width: "100%",
+                }}
+            >
+                {realChatSpecimens.map((specimen) => (
+                    <GeometrySpecimen {...specimen} key={specimen.name} width={width} />
+                ))}
+            </div>
+        );
+    }
+
+    view.render(RealChatHarness, {
+        width: 880,
+        height: realChatSpecimens.length * 440,
+    });
+    await view.ready();
+    await document.fonts.ready;
+    await nextLayout();
+
+    const previewTarget = view.$('[data-testid="preview-channels-agent"]').element;
+    const nestedLists = [...previewTarget.querySelectorAll<HTMLElement>("li > ul")];
+    expect(nestedLists.length, "preview-channels nested lists").toBe(10);
+    expect(
+        nestedLists.filter((nested) => nested.previousElementSibling?.tagName === "A").length,
+        "preview-channels nested lists after a link",
+    ).toBe(10);
+
+    for (const width of widths) {
+        flushSync(() => widthUpdate(width));
+        await nextFrame();
+        for (const specimen of realChatSpecimens) {
+            const container = view.$(`[data-testid="${specimen.name}-container"]`).element;
+            expectModeledRowsMatchPaint(
+                container,
+                specimen.entries.length,
+                `${specimen.name} at ${String(width)}px`,
             );
         }
-
-        view.render(RealChatHarness, {
-            width: 880,
-            height: realChatSpecimens.length * 440,
-        });
-        await view.ready();
-        await document.fonts.ready;
-        await nextLayout();
-
-        const previewTarget = view.$('[data-testid="preview-channels-agent"]').element;
-        const nestedLists = [...previewTarget.querySelectorAll<HTMLElement>("li > ul")];
-        expect(nestedLists.length, "preview-channels nested lists").toBe(10);
-        expect(
-            nestedLists.filter((nested) => nested.previousElementSibling?.tagName === "A").length,
-            "preview-channels nested lists after a link",
-        ).toBe(10);
-
-        for (const width of widths) {
-            flushSync(() => widthUpdate(width));
-            await nextFrame();
-            for (const specimen of realChatSpecimens) {
-                const container = view.$(`[data-testid="${specimen.name}-container"]`).element;
-                expectModeledRowsMatchPaint(
-                    container,
-                    specimen.entries.length,
-                    `${specimen.name} at ${String(width)}px`,
-                );
-            }
-        }
-    },
-    30_000,
-);
+    }
+}, 30_000);

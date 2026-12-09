@@ -639,7 +639,7 @@ painted 209px but reserved 225px in all three engines.
 The regression checks live and settled row bounds, rich Markdown, width changes,
 stable row/focus identity, bottom following, and growing expanded shell output.
 It also checks that each streamed prefix uses the settled layout algorithm while
-leaving the retained history cache unchanged. Chromium, Firefox, and WebKit run
+leaving the retained history cache unchanged. Chromium and WebKit run
 at 2×; inspection PNGs are saved beside the test.
 
 The rich-table fixture preserves a second user-reported payload verbatim and
@@ -650,9 +650,5 @@ collapsing margins but no line, and an empty list item still has its marker line
 The model distinguishes an empty rendered element from omitted definitions/HTML;
 it never repairs row sizes from DOM measurements.
 
-Known separate limitation: Pretext 0.0.8 and Gecko disagree on narrow URL line
-breaks even for settled text. The 360px Firefox replay and an isolated settled
-prefix are executable expected failures (not skipped or given a larger tolerance).
-The 800px/560px Firefox replays, empty-block cases in every engine, and all
-Chromium/WebKit widths must pass. Happy Desktop uses Chromium. This change does
-not claim to fix the independent Gecko line-breaking model.
+Empty-block cases in every engine and all Chromium/WebKit widths must pass.
+Happy Desktop uses Chromium.

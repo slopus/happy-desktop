@@ -5,7 +5,7 @@ setup_commands = ["pnpm install --frozen-lockfile"]
 allowed_domains = ["registry.npmjs.org", "nodejs.org"]
 allowed_ports = [443]
 # The happy-desktop-ui rendering suite is a real browser suite: Vitest starts a
-# loopback server on an ephemeral port and Chromium, Firefox, and WebKit
+# loopback server on an ephemeral port and Chromium and WebKit
 # connect back to it. Without this the suite dies on EPERM before a single
 # test runs.
 allow_local_binding = true

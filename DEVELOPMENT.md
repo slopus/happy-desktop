@@ -99,7 +99,7 @@ pnpm test         # every package's suite — see the warning below
 ```
 
 `pnpm test` includes the `happy-desktop-ui` and `happy-desktop-gym` rendering
-suites, which drive real Chromium, Firefox, and WebKit and take many minutes.
+suites, which drive real Chromium and WebKit and take many minutes.
 Prefer targeting the package — or the single test file — you actually changed.
 
 ## Targeted package commands

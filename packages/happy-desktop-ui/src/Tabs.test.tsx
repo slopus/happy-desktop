@@ -9,7 +9,7 @@ import "./styles/badge.css";
 import { type TabItem, Tabs, type TabsSize } from "./Tabs";
 import { createRenderer } from "./testing";
 
-type Engine = "chromium" | "firefox" | "webkit";
+type Engine = "chromium" | "webkit";
 const engine = () => server.browser as Engine;
 
 /*

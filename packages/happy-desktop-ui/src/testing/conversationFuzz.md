@@ -15,13 +15,13 @@ Both depths use the real chat/workspace stores, retained conversation views,
 deterministic transport callbacks and the same DOM geometry oracle. The four
 named regression tapes always run in full. Cheap adds four pinned generated seeds
 with ten shuffled action groups each; dependencies such as Stop/dequeue/stream
-stay together. Full runs the certified twenty seeds in each of Chromium, Firefox
+stay together. Full runs the certified twenty seeds in each of Chromium
 and WebKit. Focused regression tests run at both depths. The retained hidden-width
 warm/cold tape variants use Chromium because their step numbers refer to its zoom
 deck; the pending native resize warm/cold cases run in every engine.
 
 After the normal full run, the runner repeats the original concurrent stress
-schedule twenty times: Firefox seeds 1/1021/32749/214013 and Chromium seed65521.
+schedule twenty times: Chromium seed 65521.
 An explicit `--project` limits this schedule to selected engines. Unrelated test
 files and watch mode do not start stress. Each round validates its complete seed
 and action counts, stops on the first failure, and preserves logs/results in the

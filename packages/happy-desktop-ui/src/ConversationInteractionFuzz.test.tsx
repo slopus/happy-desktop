@@ -502,7 +502,7 @@ function harnessCreate(count = 65, namespace = "") {
         async resize(h: number, w: number, z: number) {
             if (!pageZoom && z !== 1)
                 throw new Error(
-                    "Firefox CSS zoom changes native scroll units; zoom is covered with Chromium page zoom",
+                    "CSS zoom changes native scroll units; zoom is covered with Chromium page zoom",
                 );
             if (pageZoom && zoom !== z) await deviceScale(baseScale * z);
             height = h;

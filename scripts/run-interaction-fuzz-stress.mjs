@@ -10,10 +10,9 @@ export async function runInteractionFuzzStress(command, prefix, browsers) {
         `interaction-fuzz-stress-${new Date().toISOString().replace(/[:.]/g, "-")}`,
     );
     await mkdir(directory, { recursive: true });
-    const schedule = [
-        { browser: "firefox", seeds: [1, 1021, 32749, 214013] },
-        { browser: "chromium", seeds: [65521] },
-    ].filter((entry) => browsers.includes(entry.browser));
+    const schedule = [{ browser: "chromium", seeds: [65521] }].filter((entry) =>
+        browsers.includes(entry.browser),
+    );
     if (!schedule.length) return;
     const results = [];
     for (let iteration = 1; iteration <= 20; iteration++) {

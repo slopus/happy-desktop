@@ -6,7 +6,7 @@ import { server } from "vitest/browser";
 import { StatTile } from "./StatTile";
 import { createRenderer, type RenderedElement } from "./testing";
 
-type Engine = "chromium" | "firefox" | "webkit";
+type Engine = "chromium" | "webkit";
 const engine = () => server.browser as Engine;
 
 /*

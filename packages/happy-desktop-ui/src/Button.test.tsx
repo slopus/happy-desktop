@@ -7,7 +7,7 @@ import "./styles/spinner.css";
 import { Button, type ButtonSize, type ButtonVariant } from "./Button";
 import { createRenderer } from "./testing";
 
-type Engine = "chromium" | "firefox" | "webkit";
+type Engine = "chromium" | "webkit";
 
 const engine = () => server.browser as Engine;
 
@@ -20,7 +20,6 @@ const engine = () => server.browser as Engine;
  */
 const labelOffsets: Record<Engine, Record<ButtonSize, string>> = {
     chromium: { small: "-0.5px", medium: "0px", large: "0px" },
-    firefox: { small: "-1px", medium: "-0.5px", large: "-1px" },
     webkit: { small: "-0.5px", medium: "0px", large: "0px" },
 };
 
