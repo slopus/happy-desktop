@@ -1,24 +1,33 @@
-import type { ReactNode } from "react";
-import { Icon } from "./Icon";
-import { ARTIFACT_CARD_PREVIEW_HEIGHT, artifactCardHeight } from "./inlinePageFit";
-import { mediaPictureArrived, mediaPictureHeld } from "./mediaPicture";
+import { Fragment, type ReactNode } from "react";
+import { MediaImageTile } from "./ConversationMedia";
+import {
+    ARTIFACT_CARD_COVER_HEIGHT,
+    ARTIFACT_CARD_SLOT,
+    artifactCardHeight,
+} from "./inlinePageFit";
 import { useMessageListDisclosureAnchor } from "./messageListDisclosureAnchor";
 import { usePeekLink, type PeekLink } from "./peekLinks";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
 
-/** The picture a card leads with: where its bytes are, and its ThumbHash until they land. */
+/** The picture a card leads with: where its bytes are, its ThumbHash until they land, and how it sits. */
 export interface ConversationArtifactCardPreview {
     readonly url: string;
     readonly thumbhash: string | null;
+    /** `cover` fills the box, cropped; `contain` stands whole in it, as a square cover does. */
+    readonly fit: "cover" | "contain";
 }
 
 export interface ConversationArtifactCardProps {
     readonly title: string;
-    /** The artifact's type glyph, or what stands for it, such as an app's. */
+    /** The artifact's type glyph, or what stands for it, such as an app's; drawn where it has no picture. */
     readonly glyph: ReactNode;
-    /** A note after the title: that it was deleted, or which version it opens. */
-    readonly status?: string;
-    /** Its cover or its own picture; absent, the card is its title line alone. */
+    /** Its latest version, as the Artifacts list shows it. */
+    readonly version?: number;
+    /** What it is and where it stands, in order: its type, then that it is an app or which version it opens. */
+    readonly meta: readonly string[];
+    /** Deleted or unavailable: its title is struck through and it opens nothing. */
+    readonly gone?: boolean;
+    /** Its cover or its own picture; absent, the card leads with its glyph's slot. */
     readonly preview?: ConversationArtifactCardPreview;
     /** Opens the artifact beside the conversation; absent, the card opens nothing. */
     onOpen?(): void;
@@ -32,62 +41,95 @@ export interface ConversationArtifactCardProps {
 }
 
 /**
- * An artifact in a reply: a card with its picture across the top, when it has
- * one, over a line of its type's glyph, its title, and its status. The whole
- * card opens it beside the conversation; nothing is ever drawn of the artifact
- * itself in the reply, and there is nothing to expand.
+ * An artifact in a reply, as the Artifacts list draws one: its title set
+ * heavy beside its version, and under it what it is. With a picture, the
+ * picture runs across the top of the card in a 16:9 box — a wide cover
+ * cropped to it, a square one whole in its middle; without one, the card is
+ * the list's row, led by the list's 16:9 slot holding its type's glyph. The
+ * whole card opens it beside the conversation; nothing of the artifact itself
+ * is drawn in the reply, and there is nothing to expand.
  *
- * Its height is fixed by whether it has a picture (`artifactCardHeight`), so
- * the transcript reserves it before a byte of the picture arrives: the picture
- * fills its box, cropped to it, and fades in over its ThumbHash.
+ * Its height is fixed by its shape (`artifactCardHeight`), so the transcript
+ * reserves it before a byte of the picture arrives.
  */
 export function ConversationArtifactCard(props: ConversationArtifactCardProps) {
     const preview = props.preview;
     const disclosureAnchor = useMessageListDisclosureAnchor();
     const peek = usePeekLink(props.onOpen ? props.peekLink : undefined);
     const onOpen = props.onOpen;
-    const placeholder = preview?.thumbhash ? thumbhashDataUrl(preview.thumbhash) : undefined;
-    const content = (
-        <>
-            {preview ? (
-                <span
-                    className="happy-artifact-card__preview"
-                    data-happy-desktop-ui="artifact-card-preview"
-                    style={{
-                        height: `${String(ARTIFACT_CARD_PREVIEW_HEIGHT)}px`,
-                        ...(placeholder ? { backgroundImage: `url(${placeholder})` } : {}),
-                    }}
-                >
-                    <img
-                        alt=""
-                        draggable={false}
-                        loading="lazy"
-                        onLoad={mediaPictureArrived}
-                        ref={mediaPictureHeld}
-                        src={preview.url}
-                    />
-                </span>
-            ) : null}
-            <span className="happy-artifact-card__line" data-happy-desktop-ui="artifact-card-line">
-                <span aria-hidden="true" className="happy-artifact-card__glyph">
-                    {props.glyph}
-                </span>
+    const placeholderUrl =
+        preview === undefined || preview.thumbhash === null
+            ? undefined
+            : thumbhashDataUrl(preview.thumbhash);
+    const text = (
+        <span className="happy-artifact-card__text">
+            <span className="happy-artifact-card__headline">
                 <span className="happy-artifact-card__title">{props.title}</span>
-                {props.status ? (
-                    <span className="happy-artifact-card__status">{props.status}</span>
-                ) : null}
-                {onOpen ? (
-                    <span aria-hidden="true" className="happy-artifact-card__open">
-                        <Icon name="open-external" size={16} />
+                {props.version === undefined ? null : (
+                    <span
+                        className="happy-artifact-card__version"
+                        title={`Version ${String(props.version)}`}
+                    >
+                        v{props.version}
                     </span>
-                ) : null}
+                )}
             </span>
+            <span className="happy-artifact-card__meta">
+                {props.meta.map((part, index) => (
+                    // A fixed sequence of facts, never reordered.
+                    <Fragment key={index}>
+                        {index > 0 ? (
+                            <span aria-hidden="true" className="happy-artifact-card__meta-dot">
+                                ·
+                            </span>
+                        ) : null}
+                        <span className="happy-artifact-card__meta-part">{part}</span>
+                    </Fragment>
+                ))}
+            </span>
+        </span>
+    );
+    const content = preview ? (
+        <>
+            <span
+                aria-hidden="true"
+                className="happy-artifact-card__cover"
+                data-happy-desktop-ui="artifact-card-cover"
+                style={{ height: `${String(ARTIFACT_CARD_COVER_HEIGHT)}px` }}
+            >
+                <MediaImageTile
+                    alt=""
+                    className="happy-artifact-card__picture"
+                    fit={preview.fit}
+                    {...(placeholderUrl === undefined ? {} : { placeholderUrl })}
+                    still
+                    style={{ width: "100%", height: "100%" }}
+                    url={preview.url}
+                />
+            </span>
+            {text}
         </>
+    ) : (
+        <span className="happy-artifact-card__row">
+            <span
+                aria-hidden="true"
+                className="happy-artifact-card__slot"
+                data-happy-desktop-ui="artifact-card-slot"
+                style={{
+                    width: `${String(ARTIFACT_CARD_SLOT.width)}px`,
+                    height: `${String(ARTIFACT_CARD_SLOT.height)}px`,
+                }}
+            >
+                {props.glyph}
+            </span>
+            {text}
+        </span>
     );
     const shared = {
         className: "happy-artifact-card",
         "data-happy-desktop-ui": "artifact-card",
         "data-preview": preview ? "" : undefined,
+        "data-gone": props.gone ? "" : undefined,
         "data-testid": props["data-testid"],
         style: { height: `${String(artifactCardHeight(preview !== undefined))}px` },
     } as const;

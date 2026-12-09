@@ -1,3 +1,4 @@
+import { happyAgentArtifactTypeLabel } from "happy-desktop-state";
 import type {
     ConversationEntry,
     HappyAgentArtifactId,
@@ -111,11 +112,15 @@ export function conversationInlinePage(
         const gone = held?.type === "missing" || artifact?.status === "deleted";
         const type = artifact?.artifactType ?? presentation.artifactType;
         const live = artifact?.live;
-        // An app fills its own surface beside the conversation, so its title
+        // An app fills its own surface beside the conversation, so its card
         // says it is one.
         const app = type === "html" && live === undefined && artifact?.pageMode === "app";
         const thumbnail = gone ? null : (artifact?.thumbnail ?? null);
-        const geometry: InlinePageGeometry = { placement: "card", preview: thumbnail !== null };
+        const geometry: InlinePageGeometry = {
+            placement: "card",
+            preview: thumbnail !== null,
+            ...(entry.shownAlone ? { alone: true } : {}),
+        };
         const title = artifact?.title || presentation.title || "Untitled artifact";
         // A call that recorded one version names it, and opens that version,
         // once it is no longer the latest; a call that follows the artifact
@@ -132,45 +137,61 @@ export function conversationInlinePage(
                 ? "Unavailable"
                 : "Deleted"
             : app
-              ? recorded === undefined
-                  ? "App"
-                  : `App · Version ${String(recorded)}`
-              : recorded === undefined
-                ? undefined
-                : `Version ${String(recorded)}`;
+              ? "App"
+              : undefined;
+        const meta = [
+            happyAgentArtifactTypeLabel(type),
+            ...(status === undefined ? [] : [status]),
+            ...(recorded === undefined ? [] : [`Opens version ${String(recorded)}`]),
+        ];
         const openSide = gone ? undefined : () => pages.artifactOpen(artifactId, recorded);
+        const glyph = live ? (
+            <Icon name="globe" size={18} />
+        ) : app ? (
+            <Icon name="full-screen" size={18} />
+        ) : (
+            <ArtifactTypeGlyph size={18} type={type} />
+        );
         return {
             geometry,
             props: {
                 title,
-                glyph: live ? (
-                    <Icon name="globe" size={16} />
-                ) : app ? (
-                    <Icon name="full-screen" size={16} />
-                ) : (
-                    <ArtifactTypeGlyph size={16} type={type} />
-                ),
+                glyph,
                 geometry,
-                ...(thumbnail === null
-                    ? {}
-                    : { preview: { url: thumbnail.url, thumbhash: thumbnail.thumbhash } }),
-                ...(status ? { status } : {}),
-                ...(openSide
-                    ? {
-                          onOpenSide: openSide,
-                          peekLink: {
-                              kind: "reference",
-                              reference: {
-                                  kind: "artifact",
-                                  id: artifactId,
-                                  ...(recorded === undefined ? {} : { version: recorded }),
+                card: {
+                    title,
+                    glyph,
+                    meta,
+                    ...(latest === undefined ? {} : { version: latest }),
+                    ...(gone ? { gone: true } : {}),
+                    ...(thumbnail === null
+                        ? {}
+                        : {
+                              preview: {
+                                  url: thumbnail.url,
+                                  thumbhash: thumbnail.thumbhash,
+                                  fit:
+                                      thumbnail.kind === "cover" && thumbnail.aspect === "square"
+                                          ? "contain"
+                                          : "cover",
                               },
-                          } as const,
-                      }
-                    : {}),
-                ...(app ? { openLabel: "Open" } : {}),
+                          }),
+                    ...(openSide
+                        ? {
+                              onOpen: openSide,
+                              peekLink: {
+                                  kind: "reference",
+                                  reference: {
+                                      kind: "artifact",
+                                      id: artifactId,
+                                      ...(recorded === undefined ? {} : { version: recorded }),
+                                  },
+                              } as const,
+                          }
+                        : {}),
+                    "data-testid": "conversation-inline-artifact",
+                },
                 onHeightChange: (next) => local.heightSet(rowKey, next),
-                "data-testid": "conversation-inline-artifact",
             },
         };
     }

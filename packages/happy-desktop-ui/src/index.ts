@@ -267,7 +267,7 @@ export { PeekSheet } from "./PeekSheet";
 export { PEEK_ENABLED, PeekLinksContext, type PeekLink, type PeekLinks } from "./peekLinks";
 export type { HtmlPreviewFailure, HtmlPreviewProps, HtmlPreviewRenderer } from "./htmlPreview";
 export {
-    ARTIFACT_CARD_PREVIEW_HEIGHT,
+    ARTIFACT_CARD_COVER_HEIGHT,
     artifactCardHeight,
     INLINE_PAGE_MAX_HEIGHT,
     INLINE_PAGE_TITLE_HEIGHT,

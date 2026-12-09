@@ -132,6 +132,8 @@ const artifactEntry: ConversationEntry = {
     kind: "agentActivity",
     id: "genui-create",
     sequence: "genui-create",
+    // The turn is folded: the card is its result, alone.
+    shownAlone: true,
     activity: {
         kind: "tool",
         tool: {
@@ -426,7 +428,7 @@ export function GenUiArtifactDesktopPage() {
             width={WINDOW.width + 96}
         >
             <FullScreenSpecimen
-                detail="In a reply a Gen UI artifact is its card, which opens it beside the chat; it is never drawn in the reply."
+                detail="In a folded reply a Gen UI artifact is its card alone, which opens it beside the chat; the call that made it is one of the folded steps."
                 label="Chat · Gen UI artifact"
                 number="01"
                 screen="01-genui-chat-1440x1000"
