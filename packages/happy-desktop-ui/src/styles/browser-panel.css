@@ -24,7 +24,6 @@
     height: 40px;
     border-bottom: 1px solid var(--divider);
     background: var(--surface);
-    container-type: inline-size;
 }
 
 /* A lone tab's title row is placed from the panel, in the band above it. */
@@ -44,20 +43,25 @@
 
 .happy-browser-panel__address {
     flex: 1 1 0%;
-    min-width: 0;
+    /* Room to read a host: a tight row shortens the computer's name first. */
+    min-width: 120px;
     margin-left: 6px;
 }
 
-/* Where the page is browsed from: quiet words, not a control. */
+/* Where the page is browsed from: quiet words, not a control, leading the
+   row. A long computer name is cut off past 120px, so the address keeps the
+   width; the tooltip names it whole. */
 .happy-browser-panel__context {
     box-sizing: border-box;
     display: inline-flex;
-    flex: none;
+    flex: 0 1 auto;
     align-items: center;
     gap: 4px;
-    max-width: 140px;
+    min-width: 0;
+    max-width: 120px;
     height: 28px;
-    padding: 0 6px;
+    margin-right: 6px;
+    padding: 0 6px 0 0;
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 16px;
@@ -65,17 +69,15 @@
     cursor: default;
 }
 
+.happy-browser-panel__context .happy-icon,
+.happy-browser-panel__context > :first-child {
+    flex: none;
+}
+
 .happy-browser-panel__context-label {
     overflow: hidden;
     min-width: 0;
     text-overflow: ellipsis;
-}
-
-/* A narrow pane keeps the address; the context keeps only its mark. */
-@container (max-width: 420px) {
-    .happy-browser-panel__context-label {
-        display: none;
-    }
 }
 
 .happy-browser-panel__unavailable {

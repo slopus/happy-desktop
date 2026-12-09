@@ -286,7 +286,6 @@ export function BrowserPanel(props: BrowserPanelProps) {
     // Keep the guest's mount source stable. Main-frame navigation is imperative;
     // rewriting `src` after every redirect would restart the page.
     const [source] = useState(props.initialUrl);
-    const [copied, copiedSet] = useState(false);
     // Whether a new tab was made a web page, which brings its bar.
     const [webPicked, webPickedSet] = useState(false);
     // A tab opened on nothing has nothing to read, so the address is the one
@@ -386,6 +385,26 @@ export function BrowserPanel(props: BrowserPanelProps) {
     const location = view.location;
     const navigation = (
         <div className="happy-browser-panel__navigation">
+            {props.context ? (
+                <Tooltip align="start" label={props.context.description} placement="bottom">
+                    <span
+                        className="happy-browser-panel__context"
+                        data-happy-desktop-ui="browser-context"
+                        data-kind={props.context.kind}
+                    >
+                        <Ionicon
+                            name={
+                                props.context.kind === "local" ? "laptop-outline" : "server-outline"
+                            }
+                            size={12}
+                        />
+                        <span className="happy-browser-panel__context-label">
+                            {props.context.label}
+                        </span>
+                    </span>
+                </Tooltip>
+            ) : null}
+
             <Button
                 aria-label="Back"
                 disabled={paused || !canGoBack}
@@ -453,25 +472,6 @@ export function BrowserPanel(props: BrowserPanelProps) {
     );
     const tools = (
         <>
-            {props.context ? (
-                <Tooltip align="end" label={props.context.description} placement="bottom">
-                    <span
-                        className="happy-browser-panel__context"
-                        data-happy-desktop-ui="browser-context"
-                        data-kind={props.context.kind}
-                    >
-                        <Ionicon
-                            name={
-                                props.context.kind === "local" ? "laptop-outline" : "server-outline"
-                            }
-                            size={12}
-                        />
-                        <span className="happy-browser-panel__context-label">
-                            {props.context.label}
-                        </span>
-                    </span>
-                </Tooltip>
-            ) : null}
             {props.inspectable ? (
                 <Tooltip label="Developer tools" placement="bottom">
                     <Button
@@ -486,27 +486,6 @@ export function BrowserPanel(props: BrowserPanelProps) {
                     </Button>
                 </Tooltip>
             ) : null}
-            <Tooltip label={copied ? "Copied" : "Copy address"} placement="bottom">
-                <Button
-                    aria-label={copied ? "Copied" : "Copy address"}
-                    disabled={location === ""}
-                    icon={copied ? "check" : "copy"}
-                    iconOnly
-                    onClick={() => {
-                        // The clipboard is the browser's to refuse; the
-                        // button only says so once it took the address.
-                        navigator.clipboard.writeText(location).then(
-                            () => {
-                                copiedSet(true);
-                                setTimeout(() => copiedSet(false), 1_600);
-                            },
-                            () => undefined,
-                        );
-                    }}
-                    size="small"
-                    variant="ghost"
-                />
-            </Tooltip>
             {props.onExternalOpen ? (
                 <Tooltip align="end" label="Open in your browser" placement="bottom">
                     <Button

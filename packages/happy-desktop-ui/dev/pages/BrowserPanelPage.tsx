@@ -263,18 +263,19 @@ export function BrowserPanelPage() {
                 </div>
             </Specimen>
             <Specimen
-                detail="360 px pane · the context keeps its mark, the address keeps the width"
+                detail="360 px pane · a long computer name is cut off past 120 px, the address keeps the width"
                 label="Narrow"
                 number="01e"
                 stage="app"
             >
-                <SidePane tabs={chatTabs} width={360}>
+                <SidePane tabs={taskTabs} width={360}>
                     <BrowserPanel
                         active
                         context={{
-                            kind: "local",
-                            label: "Local",
-                            description: "Browsed on this device, in your own profile.",
+                            kind: "computer",
+                            label: "kirills-build-server-eu-west-02",
+                            description:
+                                "Browsed from kirills-build-server-eu-west-02, the computer this task runs on.",
                         }}
                         initialUrl="https://github.com/slopus/happy"
                         onExternalOpen={() => undefined}
