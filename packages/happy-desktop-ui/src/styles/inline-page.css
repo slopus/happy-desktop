@@ -1,7 +1,7 @@
 /*
- * An artifact in a reply. Every box here is the one `inlinePageHeight`
- * reserves: a 28px title line, then an 8px gap and the content's measured
- * height when it is expanded.
+ * What a call shows in a reply. Every box here is the one `inlinePageHeight`
+ * reserves: a 28px title line, or the call's direct content at its measured
+ * height. An artifact's card is `artifact-card.css`.
  */
 
 .happy-inline-page {
@@ -13,8 +13,7 @@
 }
 
 /* The title reads as part of the reply: no background, border, or colour of
-   its own. The controls follow it and never move when the page under them
-   collapses or expands. */
+   its own. The controls follow it. */
 .happy-inline-page__title-line {
     display: flex;
     align-items: center;
@@ -97,8 +96,8 @@ button.happy-inline-page__opener:focus-visible {
     color: var(--text-secondary);
 }
 
-/* The page sits on the chat's own surface: no frame, no background unless its
-   author named one, and never a scrollport. */
+/* Direct content sits on the chat's own surface: no frame, no background, and
+   never a scrollport. */
 .happy-inline-page__content {
     position: relative;
     box-sizing: border-box;

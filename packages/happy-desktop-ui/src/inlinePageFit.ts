@@ -20,35 +20,49 @@ export type InlinePageRender = (fit: InlinePageFit) => ReactNode;
 
 /** Where an inline page sits in a transcript. */
 export type InlinePagePlacement =
-    /** At its full height in the reply, under its title. */
-    | "inline"
     /** Direct message content, measured inline without an artifact title or controls. */
     | "content"
+    /** An artifact's card, which opens it beside the conversation. */
+    | "card"
     /** As its title only, which opens it beside the conversation. */
     | "title";
 
 /** The geometry an inline page gives its transcript row; `conversationRowHeight` reads it. */
 export interface InlinePageGeometry {
     readonly placement: InlinePagePlacement;
-    readonly collapsed: boolean;
-    /** The last height its page reported, or absent before the first. */
+    /** The last height its content reported, or absent before the first. */
     readonly height?: number;
     /** Reserves a separate status line so live messages never shift the open controls. */
     readonly statusLine?: boolean;
+    /** Whether a card leads with a picture. */
+    readonly preview?: boolean;
 }
 
 /** The title line an inline page sits under: one control row. */
 export const INLINE_PAGE_TITLE_HEIGHT = 28;
 export const INLINE_PAGE_STATUS_HEIGHT = 24;
-/** Between the title line and the page under it. */
-export const INLINE_PAGE_CONTENT_GAP = 8;
-/** What any page may report, so a runaway page cannot make the transcript unusable. */
+/** What any content may report, so a runaway one cannot make the transcript unusable. */
 export const INLINE_PAGE_MAX_HEIGHT = 24_000;
+
+/** An artifact card's picture box, whatever the picture's shape. Mirrored in `artifact-card.css`. */
+export const ARTIFACT_CARD_PREVIEW_HEIGHT = 200;
+/** An artifact card's line of glyph, title, and status. Mirrored in `artifact-card.css`. */
+const ARTIFACT_CARD_LINE_HEIGHT = 44;
+/** The card's hairline, above and below. */
+const ARTIFACT_CARD_BORDER = 1;
+
+/** An artifact card's whole height: fixed, so it is reserved before its picture arrives. */
+export function artifactCardHeight(preview: boolean): number {
+    return (
+        2 * ARTIFACT_CARD_BORDER +
+        (preview ? ARTIFACT_CARD_PREVIEW_HEIGHT : 0) +
+        ARTIFACT_CARD_LINE_HEIGHT
+    );
+}
 
 /** The height an inline page adds beneath its call's line, excluding the gap above it. */
 export function inlinePageHeight(geometry: InlinePageGeometry): number {
     if (geometry.placement === "content") return geometry.height ?? 0;
-    const header = INLINE_PAGE_TITLE_HEIGHT + (geometry.statusLine ? INLINE_PAGE_STATUS_HEIGHT : 0);
-    if (geometry.placement === "title" || geometry.collapsed || !geometry.height) return header;
-    return header + INLINE_PAGE_CONTENT_GAP + geometry.height;
+    if (geometry.placement === "card") return artifactCardHeight(geometry.preview === true);
+    return INLINE_PAGE_TITLE_HEIGHT + (geometry.statusLine ? INLINE_PAGE_STATUS_HEIGHT : 0);
 }

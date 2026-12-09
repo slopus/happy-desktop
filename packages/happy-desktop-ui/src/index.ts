@@ -268,7 +268,8 @@ export { PeekSheet } from "./PeekSheet";
 export { PEEK_ENABLED, PeekLinksContext, type PeekLink, type PeekLinks } from "./peekLinks";
 export type { HtmlPreviewFailure, HtmlPreviewProps, HtmlPreviewRenderer } from "./htmlPreview";
 export {
-    INLINE_PAGE_CONTENT_GAP,
+    ARTIFACT_CARD_PREVIEW_HEIGHT,
+    artifactCardHeight,
     INLINE_PAGE_MAX_HEIGHT,
     INLINE_PAGE_TITLE_HEIGHT,
     inlinePageHeight,
@@ -290,6 +291,11 @@ export {
     type ArtifactPagePlacement,
 } from "./artifactPageHost";
 export { InlinePage, type InlinePageProps } from "./InlinePage";
+export {
+    ConversationArtifactCard,
+    type ConversationArtifactCardPreview,
+    type ConversationArtifactCardProps,
+} from "./ConversationArtifactCard";
 export type { ConversationInlinePages } from "./conversationInlinePages";
 export type { MediaWindowOpener, MediaWindowRequest } from "./mediaWindow";
 export { HtmlPreviewFrame, type HtmlPreviewFrameProps } from "./HtmlPreviewFrame";

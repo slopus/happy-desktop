@@ -1,5 +1,6 @@
 import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import {
     HAPPY_AGENT_ARTIFACT_EVENT_TYPES,
@@ -10,12 +11,17 @@ import {
     type HappyAgentArtifactPageMode,
 } from "./artifactPageMode.js";
 import {
+    happyAgentArtifactCoverProject,
+    happyAgentArtifactLinksCreate,
+    happyAgentArtifactThumbnailProject,
+    happyAgentArtifactThumbnailSame,
     happyAgentArtifactTypeProject,
     happyAgentArtifactVersionProject,
 } from "./artifactProject.js";
 import type {
     HappyAgentArtifactId,
     HappyAgentArtifactLive,
+    HappyAgentArtifactThumbnail,
     HappyAgentArtifactType,
 } from "./artifactTypes.js";
 
@@ -34,6 +40,11 @@ export type HappyAgentInlineArtifact =
           readonly pageMode?: HappyAgentArtifactPageMode;
           /** Present for a live artifact, whose page is this address instead of its files. */
           readonly live?: HappyAgentArtifactLive;
+          /**
+           * The picture its card leads with: its cover, else an image or
+           * video's own preview; `null` for none, and the card is its title.
+           */
+          readonly thumbnail: HappyAgentArtifactThumbnail | null;
       }
     /** No artifact has this id here, or this reader cannot see it. */
     | { readonly type: "missing" };
@@ -50,8 +61,10 @@ export type HappyAgentInlineArtifactsSnapshot = ReadonlyMap<
  * A call that creates an artifact, or takes one up to edit, asks the chat to
  * follow it: the agent writes the artifact's files after that call, so every
  * version that matters comes later. This reads each such artifact once and
- * keeps its latest version, title, and what an HTML artifact declares itself
- * current from the `artifact.*` events.
+ * keeps its latest version, title, picture, and what an HTML artifact declares
+ * itself current from the `artifact.*` events. An update's event does not
+ * carry the new version's cover or preview, so an artifact that may have one
+ * is read again for it.
  *
  * `request` only records what is wanted and starts reads; it never publishes in
  * its own call, so a surface may ask while it renders. Reads run only while the
@@ -68,7 +81,12 @@ export interface HappyAgentInlineArtifactsStore {
 export interface HappyAgentInlineArtifactsDeps {
     readonly client: Pick<
         HappyAgentClient,
-        "getArtifact" | "getArtifactVersion" | "getArtifactFile"
+        | "getArtifact"
+        | "getArtifactVersion"
+        | "getArtifactFile"
+        | "artifactFileUrl"
+        | "artifactPreviewUrl"
+        | "endpoint"
     >;
     readonly sync: HappyAgentSync;
 }
@@ -90,7 +108,8 @@ function readyEqual(left: Ready, right: Ready): boolean {
         left.latestVersion === right.latestVersion &&
         left.pageMode === right.pageMode &&
         left.live?.url === right.live?.url &&
-        left.live?.networkId === right.live?.networkId
+        left.live?.networkId === right.live?.networkId &&
+        happyAgentArtifactThumbnailSame(left.thumbnail, right.thumbnail)
     );
 }
 
@@ -103,6 +122,14 @@ export function happyAgentInlineArtifactsStoreCreate(
     let snapshot = EMPTY;
     const wanted = new Set<HappyAgentArtifactId>();
     const reading = new Set<HappyAgentArtifactId>();
+    /** Artifacts changed while being read, read once more when that read ends. */
+    const stale = new Set<HappyAgentArtifactId>();
+    /** How an artifact's pictures are addressed; covers where the daemon has them. */
+    const links = () =>
+        happyAgentArtifactLinksCreate(
+            deps.client,
+            happyAgentHealthCapability(deps.sync.health(), "artifactCovers"),
+        );
     /**
      * What each HTML version's entry declares, as `<id>:<version>`. A version
      * never changes, so each is read once; one that could not be read is
@@ -182,7 +209,10 @@ export function happyAgentInlineArtifactsStoreCreate(
         );
     };
     const artifactRead = (artifactId: HappyAgentArtifactId, signal: AbortSignal): void => {
-        if (reading.has(artifactId)) return;
+        if (reading.has(artifactId)) {
+            stale.add(artifactId);
+            return;
+        }
         reading.add(artifactId);
         void happyAgentSyncRead(
             signal,
@@ -212,6 +242,10 @@ export function happyAgentInlineArtifactsStoreCreate(
                     return;
                 }
                 const { artifact, pageMode } = read;
+                const pictures = links();
+                const cover = pictures.covers
+                    ? happyAgentArtifactCoverProject(artifact, pictures)
+                    : null;
                 artifactSet(artifactId, {
                     type: "ready",
                     title: artifact.title,
@@ -220,11 +254,15 @@ export function happyAgentInlineArtifactsStoreCreate(
                     latestVersion: artifact.latestVersion,
                     ...(artifact.live ? { live: artifact.live } : {}),
                     ...(pageMode === undefined ? {} : { pageMode }),
+                    thumbnail: happyAgentArtifactThumbnailProject(artifact, cover, pictures),
                 });
                 pageModeEnsure(artifactId, signal);
             })
             .catch(() => undefined)
-            .finally(() => reading.delete(artifactId));
+            .finally(() => {
+                reading.delete(artifactId);
+                if (stale.delete(artifactId) && !signal.aborted) artifactRead(artifactId, signal);
+            });
     };
     const reconcile = (signal: AbortSignal): void => {
         for (const artifactId of wanted) artifactRead(artifactId, signal);
@@ -277,8 +315,18 @@ export function happyAgentInlineArtifactsStoreCreate(
                     ...(held.pageMode === undefined || live !== undefined
                         ? {}
                         : { pageMode: held.pageMode }),
+                    // The picture held stays until the new version's is read.
+                    thumbnail: held.thumbnail,
                 });
                 pageModeEnsure(event.artifactId, active.signal);
+                if (
+                    event.type === "updated" &&
+                    (links().covers ||
+                        held.artifactType === "image" ||
+                        held.artifactType === "image_series" ||
+                        held.artifactType === "video")
+                )
+                    artifactRead(event.artifactId, active.signal);
             }
         })()
             .catch(() => undefined)
@@ -292,6 +340,7 @@ export function happyAgentInlineArtifactsStoreCreate(
         following?.abort();
         following = undefined;
         reading.clear();
+        stale.clear();
         if (retry) clearTimeout(retry);
         retry = undefined;
     };

@@ -66,7 +66,7 @@ export function AgentActivityRowPage() {
                         { status: "Could not open preview", disabled: false },
                     ].map((state, index) => (
                         <InlinePage
-                            geometry={{ placement: "title", collapsed: true, statusLine: true }}
+                            geometry={{ placement: "title", statusLine: true }}
                             glyph={<Icon name="globe" size={16} />}
                             key={index}
                             onHeightChange={() => undefined}

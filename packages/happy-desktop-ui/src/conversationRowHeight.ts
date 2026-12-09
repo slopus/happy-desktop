@@ -69,6 +69,7 @@ import {
     type MessageBodyFormat,
 } from "./messagePlainText";
 import {
+    artifactCardHeight,
     INLINE_PAGE_TITLE_HEIGHT,
     inlinePageHeight,
     type InlinePageGeometry,
@@ -738,9 +739,10 @@ function toolBodyHeight(
         if (visible.items.length === 0) return 0;
         return TOOL_MEDIA_GAP + conversationMediaHeight(visible.items, measure, visible.layout);
     }
-    // Without the transcript's own artifacts, a call's artifact is its title.
-    if (presentation?.type === "artifact" || presentation?.type === "page")
-        return TOOL_MEDIA_GAP + INLINE_PAGE_TITLE_HEIGHT;
+    // Without the transcript's own artifacts, a call's artifact is its card
+    // without a picture, and a page is its title.
+    if (presentation?.type === "artifact") return TOOL_MEDIA_GAP + artifactCardHeight(false);
+    if (presentation?.type === "page") return TOOL_MEDIA_GAP + INLINE_PAGE_TITLE_HEIGHT;
     return 0;
 }
 
@@ -768,7 +770,7 @@ function mediaPlacedSignature(placed: ReadonlySet<number> | undefined): string {
 /** What of an inline page a row's height reads, as part of its cache key. */
 function inlinePageSignature(inlinePage: InlinePageGeometry | undefined): string {
     if (inlinePage === undefined) return "";
-    return `${inlinePage.placement}/${inlinePage.collapsed ? "c" : "o"}/${String(inlinePage.height ?? 0)}`;
+    return `${inlinePage.placement}/${inlinePage.preview ? "p" : ""}/${String(inlinePage.height ?? 0)}`;
 }
 
 /** Which of the three author treatments a message row takes. */

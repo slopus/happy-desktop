@@ -47,10 +47,10 @@ export interface ConversationInlinePageLocal {
 
 /**
  * The row a transcript shows for a call's artifact or web page, or `undefined`
- * for any other call. Every artifact is the same row, whatever its type, its
- * display preference, and however often the conversation names it: only its
- * title, which opens it beside the conversation. An artifact is never drawn
- * in the reply itself.
+ * for any other call. Every artifact is the same card, whatever its type, its
+ * display preference, and however often the conversation names it: its
+ * picture when it has one, over its title, and the whole card opens it beside
+ * the conversation. An artifact is never drawn in the reply itself.
  */
 export function conversationInlinePage(
     entry: ConversationEntry,
@@ -82,7 +82,6 @@ export function conversationInlinePage(
                       : undefined;
         const geometry: InlinePageGeometry = {
             placement: "title",
-            collapsed: true,
             statusLine: true,
         };
         return {
@@ -115,7 +114,8 @@ export function conversationInlinePage(
         // An app fills its own surface beside the conversation, so its title
         // says it is one.
         const app = type === "html" && live === undefined && artifact?.pageMode === "app";
-        const geometry: InlinePageGeometry = { placement: "title", collapsed: true };
+        const thumbnail = gone ? null : (artifact?.thumbnail ?? null);
+        const geometry: InlinePageGeometry = { placement: "card", preview: thumbnail !== null };
         const title = artifact?.title || presentation.title || "Untitled artifact";
         // A call that recorded one version names it, and opens that version,
         // once it is no longer the latest; a call that follows the artifact
@@ -151,6 +151,9 @@ export function conversationInlinePage(
                     <ArtifactTypeGlyph size={16} type={type} />
                 ),
                 geometry,
+                ...(thumbnail === null
+                    ? {}
+                    : { preview: { url: thumbnail.url, thumbhash: thumbnail.thumbhash } }),
                 ...(status ? { status } : {}),
                 ...(openSide
                     ? {
@@ -176,7 +179,7 @@ export function conversationInlinePage(
         // has no rule for where the page may connect, which a live artifact's
         // has. It keeps its title, and the reader may open it beside the chat.
         const url = presentation.url;
-        const geometry: InlinePageGeometry = { placement: "title", collapsed: true };
+        const geometry: InlinePageGeometry = { placement: "title" };
         return {
             geometry,
             props: {

@@ -1663,13 +1663,16 @@ function AgentToolActivity(props: {
 }
 
 /** A row that is only its title: nothing under it to expand or measure. */
-const TITLE_ONLY: InlinePageGeometry = { placement: "title", collapsed: true };
+const TITLE_ONLY: InlinePageGeometry = { placement: "title" };
 const ignoreHeight = (): void => undefined;
+
+/** An artifact's card with no picture: the transcript has none to show for it. */
+const CARD_PLAIN: InlinePageGeometry = { placement: "card", preview: false };
 
 /**
  * The artifact a call published, where the transcript has no artifacts of its
- * own to show inline: the same row as every other artifact in a reply, at its
- * title, which opens it the way a reference to it in a message does. It reads
+ * own to show: the same card as every other artifact in a reply, without a
+ * picture, which opens it the way a reference to it in a message does. It reads
  * the live title through the same references, keeping the title the call
  * published while that is still being read; an artifact the reader cannot open
  * stays a plain title.
@@ -1693,7 +1696,7 @@ function ArtifactTitleRow(props: {
             : view.label;
     return (
         <InlinePage
-            geometry={TITLE_ONLY}
+            geometry={CARD_PLAIN}
             glyph={<ArtifactTypeGlyph size={16} type={presentation.artifactType} />}
             onHeightChange={ignoreHeight}
             {...(references !== undefined && view?.type === "link"

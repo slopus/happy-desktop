@@ -1,7 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "./Button";
 import {
-    INLINE_PAGE_CONTENT_GAP,
+    ConversationArtifactCard,
+    type ConversationArtifactCardPreview,
+} from "./ConversationArtifactCard";
+import {
     INLINE_PAGE_MAX_HEIGHT,
     type InlinePageFit,
     type InlinePageGeometry,
@@ -18,19 +21,18 @@ export interface InlinePageProps {
     readonly glyph: ReactNode;
     readonly geometry: InlinePageGeometry;
     /**
-     * The page to draw. A new `key` is another page — a new version of an
-     * artifact — which is measured in a frame of its own, unseen, while the
-     * page before it stays on screen, and replaces it only once it has a height.
+     * The content to draw where `geometry` places it as content. A new `key`
+     * is other content, which is measured in a frame of its own, unseen, while
+     * the content before it stays on screen, and replaces it only once it has
+     * a height.
      */
     readonly page?: { readonly key: string; readonly render: InlinePageRender };
-    /** The canvas behind the page, when its author named one; otherwise the chat shows through. */
-    readonly background?: string;
+    /** A card's picture, where `geometry` says it leads with one. */
+    readonly preview?: ConversationArtifactCardPreview;
     /** A note after the controls: that it was deleted, or which version it shows. */
     readonly status?: string;
     /** Full detail for a compact status, available on hover and to assistive technology. */
     readonly statusDescription?: string;
-    /** Present where the page can be expanded inline: the reader toggled it. */
-    onCollapsedChange?(collapsed: boolean): void;
     /** Opens the page beside the conversation; the title opens it too. */
     onOpenSide?(): void;
     /**
@@ -39,10 +41,7 @@ export interface InlinePageProps {
      * else it can open. `onOpenSide` stays what opening it without one does.
      */
     readonly peekLink?: PeekLink;
-    /**
-     * Words for the open control, beside its glyph, where opening is the only
-     * thing to do with the row: an app, which is never laid into the reply.
-     */
+    /** Words for the open control of a title row, beside its glyph. */
     readonly openLabel?: string;
     /** Keeps the open controls mounted while an asynchronous action is unavailable. */
     readonly openDisabled?: boolean;
@@ -56,28 +55,43 @@ export interface InlinePageProps {
 type Shown = { readonly key: string; readonly render: InlinePageRender };
 
 /**
- * An artifact in a reply: its type's glyph and its title as one line of the
- * reply, with no background, border, or header of its own, and the artifact
- * under it at its full height on the chat's own surface when it is expanded.
- * Every artifact a reply shows is this one row, whichever way it starts: the
- * title opens it beside the conversation, and the chevron after it lays it
- * into the reply or folds it back to its title. The controls never move when
- * the content collapses or expands under them.
+ * What a call shows in a reply, beside its own line: an artifact's card, a
+ * page's or preview's title, which opens it beside the conversation, or the
+ * call's direct content at its full height.
  *
- * Its height is the transcript's: the row reserves `geometry`, and the page
- * reports what it measures through `onHeightChange`. A page is first drawn in
- * an invisible frame at the exact width it is shown at, so nothing appears
- * until its height is known and nothing below it is ever overlapped.
+ * Its height is the transcript's: the row reserves `geometry`. Direct content
+ * reports what it measures through `onHeightChange`, and is first drawn in an
+ * invisible frame at the exact width it is shown at, so nothing appears until
+ * its height is known and nothing below it is ever overlapped.
  */
 export function InlinePage(props: InlinePageProps) {
+    if (props.geometry.placement === "card")
+        return (
+            <ConversationArtifactCard
+                glyph={props.glyph}
+                {...(props.onOpenSide ? { onOpen: props.onOpenSide } : {})}
+                {...(props.openAriaLabel === undefined
+                    ? {}
+                    : { openAriaLabel: props.openAriaLabel })}
+                {...(props.peekLink ? { peekLink: props.peekLink } : {})}
+                {...(props.geometry.preview && props.preview ? { preview: props.preview } : {})}
+                {...(props.status ? { status: props.status } : {})}
+                {...(props["data-testid"] ? { "data-testid": props["data-testid"] } : {})}
+                title={props.title}
+            />
+        );
+    return <InlinePageLine {...props} />;
+}
+
+function InlinePageLine(props: InlinePageProps) {
     const { geometry } = props;
     const [shown, setShown] = useState<Shown | undefined>(undefined);
     const [failure, setFailure] = useState<{ key: string; message: string } | undefined>(undefined);
     const page = props.page;
     const pending = page !== undefined && page.key !== shown?.key ? page : undefined;
-    const open = geometry.placement !== "title" && !geometry.collapsed;
-    /* Collapsing, expanding, or opening beside the chat is a reading action:
-       the list holds still, so the controls stay under the pointer. */
+    const open = geometry.placement === "content";
+    /* Opening beside the chat is a reading action: the list holds still, so
+       the controls stay under the pointer. */
     const disclosureAnchor = useMessageListDisclosureAnchor();
     const fitFor = (frame: Shown): InlinePageFit => ({
         heightChanged(raw) {
@@ -99,12 +113,7 @@ export function InlinePage(props: InlinePageProps) {
     });
     const failed = failure !== undefined && failure.key === shown?.key ? failure : undefined;
     const height = geometry.height ?? 0;
-    const onCollapsedChange = props.onCollapsedChange;
-    const toggle =
-        geometry.placement === "inline" && onCollapsedChange
-            ? () => onCollapsedChange(!geometry.collapsed)
-            : undefined;
-    const opener = props.onOpenSide ?? toggle;
+    const opener = props.onOpenSide;
     const peek = usePeekLink(props.onOpenSide ? props.peekLink : undefined);
     const label = (
         <>
@@ -117,7 +126,6 @@ export function InlinePage(props: InlinePageProps) {
     return (
         <div
             className="happy-inline-page"
-            data-collapsed={geometry.collapsed ? "" : undefined}
             data-happy-desktop-ui="inline-page"
             data-placement={geometry.placement}
             data-testid={props["data-testid"]}
@@ -130,9 +138,7 @@ export function InlinePage(props: InlinePageProps) {
                     {opener ? (
                         <button
                             aria-label={
-                                props.onOpenSide
-                                    ? (props.openAriaLabel ?? `Open ${props.title} beside the chat`)
-                                    : `${geometry.collapsed ? "Expand" : "Collapse"} ${props.title}`
+                                props.openAriaLabel ?? `Open ${props.title} beside the chat`
                             }
                             className="happy-inline-page__opener"
                             disabled={props.openDisabled}
@@ -150,25 +156,6 @@ export function InlinePage(props: InlinePageProps) {
                     ) : (
                         <span className="happy-inline-page__opener">{label}</span>
                     )}
-                    {toggle ? (
-                        <Button
-                            aria-expanded={!geometry.collapsed}
-                            aria-label={
-                                geometry.collapsed
-                                    ? `Expand ${props.title}`
-                                    : `Collapse ${props.title}`
-                            }
-                            data-happy-desktop-ui="inline-page-toggle"
-                            icon={geometry.collapsed ? "chevron-right" : "chevron-down"}
-                            iconOnly
-                            onClick={(event) => {
-                                disclosureAnchor?.(event.currentTarget);
-                                toggle();
-                            }}
-                            size="small"
-                            variant="ghost"
-                        />
-                    ) : null}
                     {props.onOpenSide ? (
                         <Button
                             aria-label={
@@ -213,11 +200,6 @@ export function InlinePage(props: InlinePageProps) {
                     data-happy-desktop-ui="inline-page-content"
                     style={{
                         height,
-                        marginTop:
-                            height > 0 && geometry.placement !== "content"
-                                ? INLINE_PAGE_CONTENT_GAP
-                                : 0,
-                        ...(props.background ? { background: props.background } : {}),
                     }}
                 >
                     {[
@@ -230,10 +212,7 @@ export function InlinePage(props: InlinePageProps) {
                             key={frame.key}
                             style={measuring ? { height: Math.max(1, height) } : undefined}
                         >
-                            {(geometry.placement === "content" && frame.key === page?.key
-                                ? page
-                                : frame
-                            ).render(fitFor(frame))}
+                            {(frame.key === page?.key ? page : frame).render(fitFor(frame))}
                         </div>
                     ))}
                     {failed ? (

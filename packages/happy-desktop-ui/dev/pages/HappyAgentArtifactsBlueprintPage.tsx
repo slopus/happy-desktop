@@ -1168,7 +1168,7 @@ export function HappyAgentArtifactsBlueprintPage() {
             </FullScreenSpecimen>
 
             <Specimen
-                detail="In a reply, an app is never run: its title row says App and offers Open, which opens it beside the chat. No frame, no background, the same 28px title line every artifact has."
+                detail="In a reply, an app is never run: its card says App, and opens it beside the chat, the same card every artifact has."
                 label="Inline · app"
                 number="26"
                 stage="surface"
@@ -1379,7 +1379,7 @@ export function HappyAgentArtifactsBlueprintPage() {
 
 /**
  * The game's call in a reply, drawn through the same decision the transcript
- * makes: an app is its title, which opens it, and never a running page.
+ * makes: an app is its card, which opens it, and never a running page.
  */
 function ArcadeInlineRow() {
     const page = conversationInlinePage(
