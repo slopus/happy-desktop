@@ -10510,7 +10510,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 return (
                     <HappyAgentTaskBrowserView
                         agentId={tab.agentId}
-                        {...(browserComputer === undefined ? {} : { context: browserComputer })}
+                        // Only the open conversation's computer is known here:
+                        // another agent's page, such as a subtask's, is not
+                        // labelled with it.
+                        {...(browserComputer === undefined ||
+                        conversation.type !== "ready" ||
+                        conversation.value.conversationId !== tab.agentId
+                            ? {}
+                            : { context: browserComputer })}
                         onExternalOpen={props.onExternalLinkOpen}
                         browserConnectionId={props.browserConnectionId}
                         {...(props.browserContent ? { browserContent: props.browserContent } : {})}
@@ -16237,13 +16244,18 @@ function happyAgentToolTabBody(
                                     ? // The person's own profile: on no
                                       // network, so nothing to bind, and no
                                       // compute to refuse it. A page it
-                                      // opens stays in it, beside it.
+                                      // opens stays in it, beside it, even
+                                      // at a loopback address.
                                       context.browserContent!({
                                           ...browserProps,
                                           retention: { id: tab.id, owner: context.browsersLive },
                                           target: { local: true },
                                           browserPopupRequested: (url) =>
-                                              context.store.browserLinkAdd(url),
+                                              context.store.browserLocalPopupAdd(
+                                                  url,
+                                                  tab.workspaceId,
+                                                  tab.agentId,
+                                              ),
                                       })
                                     : context.browserContent!({
                                           ...browserProps,

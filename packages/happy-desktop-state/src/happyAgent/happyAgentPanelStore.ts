@@ -392,6 +392,16 @@ export interface HappyAgentPanelStore {
         networkId: HappyAgentBrowserNetworkId,
     ): void;
     /**
+     * Adds a page a page in the person's own profile opened. It stays in that
+     * profile, in the opener's group, even at a loopback address: only a link
+     * Happy itself offered may name the agent's machine.
+     */
+    browserLocalPopupAdd(
+        url: string,
+        groupId: HappyAgentGroupId,
+        agentId: HappyAgentSessionId,
+    ): void;
+    /**
      * Binds a browser tab to the network its agent's Happy Agent named. A tab
      * is bound once; a tab already bound keeps its network.
      */
@@ -1046,6 +1056,32 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         return true;
     };
 
+    /** A page another page opened, added where its opener is, in its profile. */
+    const popupAdd = (
+        url: string,
+        group: HappyAgentGroupId,
+        agent: HappyAgentSessionId,
+        network: HappyAgentBrowserNetworkId | undefined,
+        local: boolean,
+    ): void => {
+        if (group === groupId) {
+            if (!browserTabAdd(group, agent, network, url, undefined, undefined, local)) return;
+            localShow();
+            remember();
+            recompute();
+            return;
+        }
+        // Read the group's own pages back first, so writing this one down
+        // does not replace what that group remembered.
+        const selected = activeViewId;
+        groupRestore(group);
+        const added = browserTabAdd(group, agent, network, url, undefined, undefined, local);
+        activeViewId = selected;
+        if (!added) return;
+        chromeByGroup.set(group, { ...chromeByGroup.get(group), open: true });
+        remember(group);
+    };
+
     /**
      * Reads one group's remembered arrangement back, once, the first time it is
      * addressed. Its pages return where they were left; its terminals do not,
@@ -1536,22 +1572,11 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         },
         browserPopupAdd(url, group, agent, network) {
             if (disposed) return;
-            if (group === groupId) {
-                if (!browserTabAdd(group, agent, network, url)) return;
-                localShow();
-                remember();
-                recompute();
-                return;
-            }
-            // Read the group's own pages back first, so writing this one down
-            // does not replace what that group remembered.
-            const selected = activeViewId;
-            groupRestore(group);
-            const added = browserTabAdd(group, agent, network, url);
-            activeViewId = selected;
-            if (!added) return;
-            chromeByGroup.set(group, { ...chromeByGroup.get(group), open: true });
-            remember(group);
+            popupAdd(url, group, agent, network, false);
+        },
+        browserLocalPopupAdd(url, group, agent) {
+            if (disposed) return;
+            popupAdd(url, group, agent, undefined, true);
         },
         artifactBrowserOpen(artifactId, live, label) {
             if (disposed || !groupId || !conversationId) return false;
@@ -1604,9 +1629,15 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             }
             if (update.title !== undefined) tab.title = update.title.trim() || undefined;
             tab.label = tab.title ? tab.title.slice(0, 80) : browserLabel(tab.url ?? "about:blank");
-            // A live artifact's page is reached only through its own proxy, so
-            // it is never offered again as a page of the workspace's browser.
-            if (tab.artifactId === undefined && tab.url !== undefined && tab.url !== "about:blank")
+            // A live artifact's page is reached only through its own proxy, and
+            // a local page only in the person's own profile, so neither is
+            // offered again as a page of the agent's browser.
+            if (
+                tab.artifactId === undefined &&
+                !tab.local &&
+                tab.url !== undefined &&
+                tab.url !== "about:blank"
+            )
                 recentRemember(tab.groupId, tab.url, tab.label);
             remember(tab.groupId);
             recompute();

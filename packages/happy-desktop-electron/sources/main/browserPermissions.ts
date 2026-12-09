@@ -105,6 +105,31 @@ export class BrowserPermissionStore {
         this.operation = operation.catch(() => undefined);
         return operation;
     }
+
+    /** Forgets every decision, saved and in memory, so each site asks again. */
+    clear(): Promise<void> {
+        const clear = async () => {
+            if (this.path)
+                await unlink(this.path).catch((error: unknown) => {
+                    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+                });
+            this.decisions.clear();
+        };
+        const operation = this.operation.then(clear);
+        this.operation = operation.catch(() => undefined);
+        return operation;
+    }
+}
+
+/** Each installed session's store, so clearing its data forgets its decisions too. */
+const stores = new WeakMap<object, Promise<BrowserPermissionStore>>();
+
+/** Forgets a session's website permission decisions, saved and in memory. */
+export async function browserPermissionsClear(
+    session: Pick<Session, "storagePath">,
+): Promise<void> {
+    const store = await (stores.get(session) ?? BrowserPermissionStore.open(session.storagePath));
+    await store.clear();
 }
 
 type RequestHandler = NonNullable<Parameters<Session["setPermissionRequestHandler"]>[0]>;
@@ -126,7 +151,9 @@ export async function browserPermissionsInstall(
     prompt: BrowserPermissionPrompt,
     report: (error: unknown) => void,
 ): Promise<void> {
-    const store = await BrowserPermissionStore.open(session.storagePath);
+    const opened = BrowserPermissionStore.open(session.storagePath);
+    stores.set(session, opened);
+    const store = await opened;
     // Serialize overlapping media requests in the same origin pair, rechecking
     // saved decisions after the first answer. Unrelated sites remain independent.
     const pending = new Map<string, Promise<void>>();

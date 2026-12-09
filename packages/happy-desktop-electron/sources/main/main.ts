@@ -34,7 +34,7 @@ import { ServerSessionError, serverSessionsCreate } from "./serverSessions";
 import { happyCloudCreate } from "./happyCloud";
 import { happyCloudVaultCreate } from "./happyCloudVault";
 import { happyCloudServerNameOf } from "../shared/happyCloud";
-import { browserPermissionsInstall } from "./browserPermissions";
+import { browserPermissionsClear, browserPermissionsInstall } from "./browserPermissions";
 import { desktopInstanceMenuTargets } from "./applicationMenu";
 import {
     desktopWindowTarget,
@@ -900,8 +900,9 @@ function browserLocalProfileOpen(): Promise<string> {
 }
 
 /**
- * Forgets every cookie, sign-in and stored page of the person's own profile.
- * Pages open in it load again, so they show what the sites now see.
+ * Forgets every cookie, sign-in, stored page and website permission of the
+ * person's own profile. Pages open in it load again, so they show what the
+ * sites now see.
  */
 function browserLocalDataClear(): Promise<void> {
     return browserProxySerial(async () => {
@@ -911,6 +912,7 @@ function browserLocalDataClear(): Promise<void> {
         await browserSession.clearStorageData();
         await browserSession.clearAuthCache();
         await browserSession.clearCache();
+        await browserPermissionsClear(browserSession);
         for (const guest of browserProxies.get(HappyAgentBrowser.localPartition)?.guests() ?? [])
             guest.reload();
     });
