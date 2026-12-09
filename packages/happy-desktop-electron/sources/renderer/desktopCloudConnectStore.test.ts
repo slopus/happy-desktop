@@ -2612,6 +2612,45 @@ it("reads the servers again for an account it cannot tell is the same", async ()
     expect(w.accountSignOut).not.toHaveBeenCalled();
 });
 
+it("never lets a read of who signed in before a sign-out decide for a sign-in after it", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    w.store.coveredUpdate(true);
+    w.store.accountChanged("signedIn");
+    // "Use another account", and someone signs in again, before the first read answers.
+    w.store.accountChanged("signedOut");
+    w.store.accountChanged("signedIn");
+    // The first read: the session before the sign-out's, the same account.
+    take(w.account).answer({ ok: true, value: STEVE });
+    w.store.coveredUpdate(false);
+    await settle();
+    expect(w.store.get()).toEqual({ kind: "servers", servers: { status: "loading" } });
+    // Who signed in after it: another account, whose servers are read.
+    take(w.account).answer({ ok: true, value: { email: "rae@example.com" } });
+    await settle();
+    expect(w.list.count()).toBe(2);
+});
+
+it("shows nothing of the account before while it reads who an invitation signed in, once the invitation closes", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    w.store.coveredUpdate(true);
+    w.store.accountChanged("signedIn");
+    // The invitation closes before who signed in is known.
+    w.store.coveredUpdate(false);
+    await settle();
+    expect(w.store.get()).toEqual({ kind: "servers", servers: { status: "loading" } });
+    // Nothing of the list before can be pressed meanwhile.
+    w.store.serverPick("s1");
+    w.store.createOpen();
+    await settle();
+    expect(w.token.count()).toBe(0);
+    // The same account: its list is back as it was.
+    take(w.account).answer({ ok: true, value: STEVE });
+    await settle();
+    expect(w.store.get()).toMatchObject({ kind: "servers", servers: { status: "ready" } });
+});
+
 it("follows a sign-out under an invitation even when a read of who signed in before it says the same account", async () => {
     const w = world();
     await w.opened([ACME]);
@@ -2630,10 +2669,14 @@ it("asks a token again after a server's Sign in again renewed the account's sess
     await w.opened([ACME]);
     w.store.serverPick("s1");
     await settle();
-    // Another server's "Sign in again" signs the account in meanwhile, and
-    // the shell ends that session again as it issues that server's sign-in.
-    w.store.accountRenewed();
+    // Another server's "Sign in again" signs the same account in meanwhile,
+    // and the shell ends that session again as it issues that server's.
+    const exchange = w.store.accountExchange();
+    take(w.account).answer({ ok: true, value: STEVE });
+    await exchange.read;
     take(w.token).answer(SIGN_IN_REQUIRED);
+    await settle();
+    exchange.end();
     await settle();
     expect(w.accountSignOut).not.toHaveBeenCalled();
     expect(w.token.count()).toBe(2);

@@ -198,13 +198,15 @@ import { desktopModelPreferencesCreate } from "./desktopModelPreferences";
 import { desktopCloudAuthRouterCreate, type DesktopCloudAuthEvent } from "./desktopCloudAuthRouter";
 import {
     desktopCloudConnectStoreCreate,
+    type DesktopCloudAccountExchange,
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
 import { desktopCloudSelectionAdopt } from "./desktopCloudSelectionAdopt";
 import { desktopCloudServerSignInCreate } from "./desktopCloudServerSignIn";
 import {
+    desktopCloudServerOpenerCreate,
+    desktopCloudServerRemove,
     desktopCloudSignedInAgain,
-    desktopRemoteShownAsItself,
     desktopRemoteUsable,
     desktopReservationShown,
 } from "./desktopCloudServerShown";
@@ -1284,13 +1286,8 @@ function DesktopScreens(props: DesktopRendererProps) {
                     const cloud = props.bridge.happyCloud;
                     const connectionId = cloudServerConnectionOf(id);
                     if (!cloud || connectionId === undefined) return;
-                    if (actionId === CLOUD_REMOVE_ACTION) {
-                        const name = happyCloudServerNameOf(connectionId);
-                        if (name === undefined) return;
-                        void cloud.serverRemove(name).then(() => {
-                            props.happyAgents.happyAgentCloudForget?.(connectionId);
-                        });
-                    }
+                    if (actionId === CLOUD_REMOVE_ACTION)
+                        desktopCloudServerRemove(cloud, props.happyAgents, connectionId);
                 }}
                 onReorder={props.happyAgents.happyAgentReorder}
                 reordering={directory.reordering}
@@ -2277,13 +2274,10 @@ if (mediaPreviewBridge) {
                               },
                               desktopBridge.happyCloud,
                               // A server's "Sign in again" signs the account in:
-                              // an expiry the connect flow heard before ends
-                              // nobody, and an account left signed in is
-                              // followed as any sign-in.
-                              {
-                                  renewed: () => cloudConnect?.accountRenewed(),
-                                  signedIn: () => cloudConnect?.accountChanged("signedIn"),
-                              },
+                              // the connect flow is held until it knows who,
+                              // and until the server's own sign-in is issued.
+                              (): DesktopCloudAccountExchange | undefined =>
+                                  cloudConnect?.accountExchange(),
                           ),
                       ),
                       sessions: serverSessionsStoreCreate({
@@ -2437,42 +2431,17 @@ if (mediaPreviewBridge) {
             happyAgents.get().happyAgents.some((entry) => entry.remoteId === connectionId);
         // How long the window may take to hear that a server's sign-in ended.
         const CLOUD_SERVER_LEFT_WAIT_MS = 5_000;
-        const cloudServerOpen = (connectionId: string): void => {
-            const entry = happyAgents
-                .get()
-                .happyAgents.find((candidate) => candidate.remoteId === connectionId);
-            if (!entry) return;
-            // A server opened from the start page's way to Happy Cloud leaves
-            // it, as does one shown for its sign-in to be made again.
-            if (!welcome.get().welcomeAcknowledged && desktopRemoteShownAsItself(entry)) {
+        const cloudServerOpener = desktopCloudServerOpenerCreate({
+            directory: happyAgents,
+            connect: () => cloudConnect,
+            startLeave: () => {
+                if (welcome.get().welcomeAcknowledged) return;
                 desktopBootSkip();
                 welcome.welcomeAcknowledge();
-            }
-            happyAgents.happyAgentActivate(entry.id);
-        };
-        /**
-         * Opens a Happy Cloud server in this app, by its connection ID, as the
-         * sidebar does: one waiting its turn shows its reservation, which asks
-         * it again at once, and any other is selected. One not in this app
-         * shows the account's servers, where it can be joined.
-         */
-        const cloudServerShow = (connectionId: string): void => {
-            const entry = happyAgents
-                .get()
-                .happyAgents.find((candidate) => candidate.remoteId === connectionId);
-            const name = happyCloudServerNameOf(connectionId);
-            if (!entry) {
-                cloudConnect?.serversShow();
-                return;
-            }
-            if (desktopReservationShown(entry) && name !== undefined && cloudConnect) {
-                cloudConnect.connectCancel();
-                cloudConnect.waitlistShow(name);
-                return;
-            }
-            cloudConnect?.connectCancel();
-            cloudServerOpen(connectionId);
-        };
+            },
+        });
+        const cloudServerOpen = cloudServerOpener.open;
+        const cloudServerShow = cloudServerOpener.show;
         // The servers opened in this window, most recent last: Save and exit
         // from a server's setup goes back to the last one ready to use.
         let openedHistory: readonly string[] = [];
@@ -2558,6 +2527,14 @@ if (mediaPreviewBridge) {
                       photoCodec: { open: imageCropOpen },
                       placeholderStillUrl: avatarPlaceholderStillUrl,
                       inApp: cloudServerInApp,
+                      selected: (connectionId) => {
+                          const shown = happyAgents.get();
+                          return (
+                              shown.happyAgents.find(
+                                  (entry) => entry.id === shown.activeHappyAgentId,
+                              )?.remoteId === connectionId
+                          );
+                      },
                       servers: {
                           ask: happyAgentCloudAsk,
                           keep: happyAgentCloudKeep,

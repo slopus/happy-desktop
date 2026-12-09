@@ -1028,6 +1028,26 @@ export function happyAgentDirectoryStoreCreate(
         publish();
     };
 
+    /**
+     * The shell's word says the server is signed in to: whatever its own
+     * sign-in last said, wanted or failed, it is over, and the connection's
+     * own retry brings the server in. False, and nothing changed, otherwise.
+     */
+    const signInHeld = (remote: LocalHappyAgent): boolean => {
+        const remoteId = remote.entry.remoteId;
+        if (
+            remoteId === undefined ||
+            deps.serverSessions?.get().sessions.get(remoteId)?.state !== "signedIn"
+        )
+            return false;
+        const { signIn: _signIn, ...entry } = remote.entry;
+        remote.entry = entry.session
+            ? { ...entry, ...connectionRead(remote, entry.session.connection.get()) }
+            : { ...entry, status: "connecting", message: "Connecting to this Happy Agent." };
+        publish();
+        return true;
+    };
+
     /** Resolves with why the sign-in did not finish, or nothing once it has. */
     const signIn = (remote: LocalHappyAgent, source: ServerSource): Promise<string | undefined> => {
         if (!remote.entry.signIn) return Promise.resolve(undefined);
@@ -1077,8 +1097,11 @@ export function happyAgentDirectoryStoreCreate(
                     const failure = happyAgentUserError(error);
                     const message = failure.message;
                     // Shown while this sign-in is still the remote's, so its
-                    // Try again replaces "Signing in…"; only then let go.
-                    phase({ phase: "failed", message });
+                    // Try again replaces "Signing in…"; only then let go. A
+                    // server the shell says is signed in to all the same, by
+                    // another way meanwhile, has nothing to try again.
+                    if (!remote.entry.signIn || !signInHeld(remote))
+                        phase({ phase: "failed", message });
                     remote.signInAbort = undefined;
                     deps.signInEnded?.(remote.entry.id, { ok: false, code: failure.code });
                     return message;
@@ -1096,6 +1119,8 @@ export function happyAgentDirectoryStoreCreate(
         if (!controller || remote.entry.signIn?.phase !== "browser") return;
         remote.signInAbort = undefined;
         controller.abort();
+        // Signed in to meanwhile, by another way: nothing is wanted.
+        if (signInHeld(remote)) return;
         const remoteId = remote.entry.remoteId;
         const first =
             remoteId !== undefined &&
@@ -1160,12 +1185,11 @@ export function happyAgentDirectoryStoreCreate(
                 );
                 continue;
             }
-            if (remote.entry.signIn?.phase !== "required") continue;
-            const { signIn: _signIn, ...entry } = remote.entry;
-            remote.entry = entry.session
-                ? { ...entry, ...connectionRead(remote, entry.session.connection.get()) }
-                : { ...entry, status: "connecting", message: "Connecting to this Happy Agent." };
-            publish();
+            // Wanted, or a sign-in that failed while another way signed
+            // in: over. One in the browser goes on, and ends as it ends.
+            const phase = remote.entry.signIn?.phase;
+            if (phase !== "required" && phase !== "failed") continue;
+            signInHeld(remote);
         }
     };
 
@@ -2073,6 +2097,11 @@ export function happyAgentDirectoryStoreCreate(
                                     ?.signInsKept()
                                     .catch(() => false);
                                 if (outlives !== true) return CLOUD_SIGN_INS_NOT_KEPT;
+                                // Whether its sign-in still holds is the
+                                // shell's word read now: the window's copy
+                                // may be behind it.
+                                if (deps.serverSessions && !(await deps.serverSessions.refresh()))
+                                    return CLOUD_NOT_KEPT;
                                 // Every read is done. The writes run, from the
                                 // check that the sign-in still holds to the
                                 // last, with nothing waiting between them,

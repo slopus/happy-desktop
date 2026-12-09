@@ -1,5 +1,11 @@
+import type { DesktopHappyCloud } from "../shared/desktopContract";
 import { happyCloudServerNameOf } from "../shared/happyCloud";
-import { LOCAL_HAPPY_AGENT_ID, type HappyAgentDirectorySnapshot } from "./happyAgentDirectoryStore";
+import type { DesktopCloudConnectStore } from "./desktopCloudConnectStore";
+import {
+    LOCAL_HAPPY_AGENT_ID,
+    type HappyAgentDirectorySnapshot,
+    type HappyAgentDirectoryStore,
+} from "./happyAgentDirectoryStore";
 
 type DirectoryEntry = HappyAgentDirectorySnapshot["happyAgents"][number];
 
@@ -58,4 +64,78 @@ export function desktopCloudSignedInAgain(
         entry.access?.state === "waitlisted" ||
         (entry.access === undefined && to.remembered?.(connectionId) === true);
     if (waiting) to.waitlistShow(name);
+}
+
+/**
+ * How this window opens a Happy Cloud server already in it, by connection ID.
+ *
+ * - `open` selects it, as the rail does. One opened from the start page's
+ *   way to Happy Cloud leaves the start page (`startLeave`), as does one shown
+ *   for its sign-in to be made again.
+ * - `show` is the way in from outside the rail (a server's link, the
+ *   waitlist's news): one waiting its turn shows its reservation, which asks
+ *   it again at once, and any other is selected, over whatever the connect
+ *   flow had on screen. One not in this app shows the account's servers,
+ *   where it can be joined.
+ */
+export function desktopCloudServerOpenerCreate(input: {
+    readonly directory: Pick<HappyAgentDirectoryStore, "get" | "happyAgentActivate">;
+    /** The connect flow, once there is one. */
+    readonly connect: () =>
+        | Pick<
+              DesktopCloudConnectStore,
+              "connectCancel" | "waitlistShow" | "serversShow" | "connectionAdopt"
+          >
+        | undefined;
+    /** Leaves the start page for a server that is something to work in. */
+    readonly startLeave?: () => void;
+}): { open(connectionId: string): void; show(connectionId: string): void } {
+    const { directory } = input;
+    const entryOf = (connectionId: string) =>
+        directory.get().happyAgents.find((candidate) => candidate.remoteId === connectionId);
+    const open = (connectionId: string): void => {
+        const entry = entryOf(connectionId);
+        if (!entry) return;
+        if (desktopRemoteShownAsItself(entry)) input.startLeave?.();
+        directory.happyAgentActivate(entry.id);
+    };
+    return {
+        open,
+        show(connectionId) {
+            const connect = input.connect();
+            const entry = entryOf(connectionId);
+            const name = happyCloudServerNameOf(connectionId);
+            if (!entry) {
+                connect?.serversShow();
+                return;
+            }
+            // The server shown is the person's before the flow goes: nothing
+            // the flow saved to ask it is removed as the flow is dismissed.
+            connect?.connectionAdopt(connectionId);
+            if (desktopReservationShown(entry) && name !== undefined && connect) {
+                connect.connectCancel();
+                connect.waitlistShow(name);
+                return;
+            }
+            connect?.connectCancel();
+            open(connectionId);
+        },
+    };
+}
+
+/**
+ * The rail's Remove from Happy on a Happy Cloud server: the shell revokes its
+ * sign-in and takes it off this app's list, and the window stops listing it.
+ */
+export function desktopCloudServerRemove(
+    cloud: Pick<DesktopHappyCloud, "serverRemove">,
+    directory: Pick<HappyAgentDirectoryStore, "happyAgentCloudForget">,
+    connectionId: string,
+): void {
+    const name = happyCloudServerNameOf(connectionId);
+    if (name === undefined) return;
+    void cloud.serverRemove(name).then(
+        () => directory.happyAgentCloudForget?.(connectionId),
+        () => undefined,
+    );
 }

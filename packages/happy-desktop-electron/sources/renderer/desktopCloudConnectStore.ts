@@ -143,12 +143,15 @@ export interface DesktopCloudConnectStore {
      */
     accountChanged(change: "signedIn" | "signedOut"): void;
     /**
-     * The account was signed in for a server's own sign-in, and the shell
-     * ended its session again as it issued the server's: whatever the
-     * session before said ended is not the new one's, and is asked again;
-     * every screen stays.
+     * A server's own sign-in signed the account in, and is about to have the
+     * shell issue the server's, which ends that session again. The flow is
+     * held from now until `end`, and nothing of the account it showed is
+     * live: `read` settles once who signed in is known. The same account
+     * again keeps its screens, and what its session before said ended is
+     * asked again; another, or one that cannot be read, is followed as any
+     * change of account.
      */
-    accountRenewed(): void;
+    accountExchange(): DesktopCloudAccountExchange;
     /**
      * A server, by connection ID, was signed in to again from its own "Sign
      * in again": a reservation that found its sign-in ended before then asks
@@ -315,6 +318,11 @@ const KEEP_LIMIT_MS = 10_000;
  * for the session to end goes on.
  */
 const AVAILABILITY_LIMIT_MS = 10_000;
+/**
+ * How long a server's own sign-in may hold the flow while its token is
+ * issued; past this the flow follows the account as another's.
+ */
+const EXCHANGE_LIMIT_MS = 30_000;
 const EMAIL_LIMIT_MS = 30_000;
 const SIGN_OUT_LIMIT_MS = 5_000;
 /**
@@ -351,6 +359,14 @@ const SIGN_IN_REQUIRED = "sign_in_required";
  * whether it is free are said only once the person stops, not per keystroke.
  */
 const AVAILABILITY_DELAY_MS = 800;
+
+/** A server's own sign-in under way through the account, as the flow holds it. */
+export interface DesktopCloudAccountExchange {
+    /** Settles once who signed in is known, or past its limit. */
+    readonly read: Promise<void>;
+    /** The server's sign-in was issued, or not: the flow goes on. */
+    end(): void;
+}
 
 /**
  * What one of the flow's effects answered, with the shell's words where it
@@ -510,6 +526,8 @@ export function desktopCloudConnectStoreCreate(input: {
     readonly placeholderStillUrl?: (seed: string) => string;
     /** Whether a server, by its connection ID, is already in this app. */
     readonly inApp?: (connectionId: string) => boolean;
+    /** Whether a server, by its connection ID, is the one on show: never removed. */
+    readonly selected?: (connectionId: string) => boolean;
     /**
      * The shell's word on each server's own sign-in, by connection ID.
      * Asking a server signed in to needs no new token from the account; one
@@ -618,6 +636,9 @@ export function desktopCloudConnectStoreCreate(input: {
     // where the next ask decides. Made before the token is asked for, so an
     // invitation that takes the server on meanwhile ends it for good.
     const saved = new Map<string, { asks: number; connectionId?: string }>();
+    // The removals of saved connections queued and not yet asked of the
+    // shell, by server: one taken on meanwhile is called off.
+    const removals = new Map<string, object>();
     let availabilityTimer: ReturnType<typeof setTimeout> | undefined;
     // The name typed last, by edit, and the edit whose check is out.
     let nameEdit = 0;
@@ -630,7 +651,13 @@ export function desktopCloudConnectStoreCreate(input: {
     // is so.
     let covered = false;
     let coverShown = false;
-    let accountReading = 0;
+    // The read of who is signed in after a sign-in under the flow, while it
+    // is out: each its own, so a read from before a later change of account
+    // never decides for it.
+    let identityRead: object | undefined;
+    // A server's own sign-in signing the account in, until the server's is
+    // issued or not: the flow is held as while covered.
+    const exchanges = new Set<object>();
     // The account the flow acts as, as the list it last took said it.
     let actingAs: string | undefined;
     // How many times each server, by connection ID, was signed in to again
@@ -638,6 +665,9 @@ export function desktopCloudConnectStoreCreate(input: {
     const serverSignIns = new Map<string, number>();
     // The account's sign-ins as of the last call each ticket made to the shell.
     const callSignIns = new Map<number, number>();
+    // Each waiting ticket's time limit, which stands still while its work
+    // waits for the screen to be on top.
+    const limits = new Map<number, { pause(): void; resume(): void }>();
     // How many times the account was signed in since the flow began: a call
     // refused under one session is asked again under the next.
     let signIns = 0;
@@ -806,9 +836,27 @@ export function desktopCloudConnectStoreCreate(input: {
         }
     };
 
+    /** Whether the account's list is under a screen: a kept server's own is the one that has none. */
+    const listUnder = (screen: HappyCloudFlowScreen): boolean =>
+        screen.kind === "loading" ||
+        screen.kind === "loadFailed" ||
+        ("home" in screen && screen.home !== undefined);
+    /**
+     * Who is signed in is not yet known, and nothing is drawn over the flow:
+     * no screen of the account it showed is drawn, and nothing on one can be
+     * pressed. They are kept, and come back if it is the same account.
+     */
+    const accountUnknown = (): boolean =>
+        !coverShown && (identityRead !== undefined || exchanges.size > 0) && listUnder(flow.screen);
+    // Whether the screen drawn last was the one for an account not yet known.
+    let unknownDrawn = false;
+
     /** Draws the flow as it stands. Every screen opened from the start page keeps the page's place. */
     const publish = (): void => {
-        const next = project(flow.screen);
+        unknownDrawn = accountUnknown();
+        const next: CloudConnectView | undefined = unknownDrawn
+            ? { kind: "servers", servers: { status: "loading" } }
+            : project(flow.screen);
         view = next && fromStart ? { ...next, start: true } : next;
         for (const listener of listeners) listener();
         imagesRead();
@@ -886,6 +934,10 @@ export function desktopCloudConnectStoreCreate(input: {
      */
     const homeLoad = async (): Promise<Answer> => {
         await signedOutSettled();
+        // Read across a sign-in or a sign-out, its halves may be two
+        // sessions': it is read again.
+        const readIn = session;
+        const stale = (): boolean => session !== readIn;
         const refused = (answer: { readonly code: string; readonly message: string }): Answer =>
             answer.code === SIGN_IN_REQUIRED
                 ? { result: EXPIRED }
@@ -911,6 +963,7 @@ export function desktopCloudConnectStoreCreate(input: {
                 },
             },
             taken: serversKnown(servers),
+            stale,
         });
         if (cloud.homeRead) {
             const answer = await cloud.homeRead();
@@ -919,7 +972,6 @@ export function desktopCloudConnectStoreCreate(input: {
             return home(servers, account, serverWaitlist === true);
         }
         const began = now();
-        const readIn = session;
         const account = accountRead();
         const listed = await cloud.serversList();
         if (!listed.ok) return refused(listed);
@@ -1026,10 +1078,19 @@ export function desktopCloudConnectStoreCreate(input: {
         const { connectionId } = record;
         if (connectionId === undefined) return;
         fresh.delete(server);
-        void Promise.resolve()
-            .then(() => cloud.serverRemove(server))
-            .catch(() => undefined)
-            .then(() => input.servers.forget(connectionId));
+        // Queued, not yet asked: the server opened or taken on meanwhile
+        // keeps it, as of the turn the host is asked in.
+        const removal = {};
+        removals.set(server, removal);
+        void Promise.resolve().then(() => {
+            if (removals.get(server) !== removal) return;
+            removals.delete(server);
+            if (input.selected?.(connectionId) === true) return;
+            return Promise.resolve()
+                .then(() => cloud.serverRemove(server))
+                .catch(() => undefined)
+                .then(() => input.servers.forget(connectionId));
+        });
     };
 
     /**
@@ -1076,6 +1137,7 @@ export function desktopCloudConnectStoreCreate(input: {
     const sessionSettled = (
         connectionId: string,
         kept: boolean,
+        anew = false,
     ): Promise<DesktopCloudServerSession> => {
         const { sessions } = input;
         if (!sessions) return Promise.resolve("signedOut");
@@ -1088,7 +1150,7 @@ export function desktopCloudConnectStoreCreate(input: {
         const now = state();
         const fresh =
             sessions.refresh !== undefined &&
-            (!sessions.get().loaded || (kept && now === "signedOut"));
+            (!sessions.get().loaded || ((kept || anew) && now === "signedOut"));
         if (now === "signedIn" || (now === "signedOut" && !fresh)) return Promise.resolve(now);
         return new Promise((resolve) => {
             let reading = fresh;
@@ -1106,7 +1168,9 @@ export function desktopCloudConnectStoreCreate(input: {
                 reading = false;
                 const answer = state();
                 if (answer === "restoring") return;
-                done(read || answer !== "signedOut" ? answer : "restoring");
+                // Unread, a kept server's sign-in may yet be restored, and
+                // a new one's may have been made by another window meanwhile.
+                done(read || answer !== "signedOut" || !(kept || anew) ? answer : "restoring");
             });
         });
     };
@@ -1130,9 +1194,16 @@ export function desktopCloudConnectStoreCreate(input: {
         const answer = await (async (): Promise<Answer> => {
             // Kept or open before this ask: its connection is not the flow's
             // to remove. One an earlier ask saved and nothing took is still new.
+            // A server this app does not have yet is asked for a token only
+            // once the shell's word, read afresh, says so too: another
+            // window may have signed in to it meanwhile.
+            const state = await sessionSettled(pass, kept, input.inApp?.(pass) !== true);
             const before = input.inApp?.(pass) === true && !saved.has(server);
-            const state = await sessionSettled(pass, kept);
-            if (state === "restoring") return { result: FAILED, words: SERVER_SIGN_IN_RESTORING };
+            if (state === "restoring")
+                return {
+                    result: FAILED,
+                    words: input.inApp?.(pass) === true ? SERVER_SIGN_IN_RESTORING : UNREACHABLE,
+                };
             if (state === "signedOut") {
                 if (kept) return keptSignInEnded(pass, signedInBefore);
                 const listed = known.get(server);
@@ -1345,7 +1416,13 @@ export function desktopCloudConnectStoreCreate(input: {
         call: () => T,
     ): Promise<{ readonly made: T } | undefined> => {
         // One the flow stopped waiting for waits for nothing, covered or not.
-        while (covered && happyCloudFlowWaits(flow.screen) === ticket) await uncovered();
+        // Waiting for the screen to be on top is not the shell being slow:
+        // its time limit stands still meanwhile.
+        while (covered && happyCloudFlowWaits(flow.screen) === ticket) {
+            limits.get(ticket)?.pause();
+            await uncovered();
+        }
+        limits.get(ticket)?.resume();
         if (!wanted(ticket)()) return undefined;
         callSignIns.set(ticket, signIns);
         return { made: call() };
@@ -1359,12 +1436,7 @@ export function desktopCloudConnectStoreCreate(input: {
      * kept server's own screen, which no list is under, stays.
      */
     const accountFollow = (): void => {
-        const screen = flow.screen;
-        const listUnder =
-            screen.kind === "loading" ||
-            screen.kind === "loadFailed" ||
-            ("home" in screen && screen.home !== undefined);
-        if (!listUnder) return;
+        if (!listUnder(flow.screen)) return;
         label = undefined;
         known.clear();
         images.clear();
@@ -1388,49 +1460,79 @@ export function desktopCloudConnectStoreCreate(input: {
      * Runs an effect that answers later: exactly one `answer` for its ticket,
      * whatever happens. The shell's answer, `failed` when its promise
      * rejects, or `failed` at the time limit (`timedOut` with it), whichever
-     * comes first; anything after that is let go here.
+     * comes first; anything after that is let go here. An answer that came in
+     * time is latched, with the sign-in it was asked under: whatever it then
+     * waits for, an invitation over the flow or who signed in, it is no
+     * longer late. Asked again, the limit starts again.
      */
     const ticketed = (
         ticket: number,
         limitMs: number,
         work: () => Promise<Answer>,
         timedOut?: () => void,
-        sessionBound = false,
     ): void => {
         let waiting = true;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        // When the limit runs out, and what is left of it while it stands still.
+        let deadline = 0;
+        let left: number | undefined;
+        let latched = false;
+        const limitArm = (ms: number): void => {
+            clearTimeout(timer);
+            deadline = now() + ms;
+            timer = setTimeout(
+                () =>
+                    answer({
+                        result: FAILED,
+                        words: TIMED_OUT,
+                        ...(timedOut ? { taken: timedOut } : {}),
+                    }),
+                ms,
+            );
+        };
+        limits.set(ticket, {
+            pause() {
+                if (!waiting || latched || left !== undefined) return;
+                clearTimeout(timer);
+                left = Math.max(0, deadline - now());
+            },
+            resume() {
+                if (!waiting || latched || left === undefined) return;
+                const ms = left;
+                left = undefined;
+                limitArm(ms);
+            },
+        });
         const answer = (answered: Answer): void => {
             if (!waiting) {
                 answered.dropped?.();
                 return;
             }
             waiting = false;
+            limits.delete(ticket);
             clearTimeout(timer);
             callSignIns.delete(ticket);
             answerGive(ticket, answered);
             if (covered) uncoveredWake();
         };
-        const timer = setTimeout(
-            () =>
-                answer({
-                    result: FAILED,
-                    words: TIMED_OUT,
-                    ...(timedOut ? { taken: timedOut } : {}),
-                }),
-            limitMs,
-        );
         // A call refused because the session it was sent under was replaced
-        // is asked again under the new one, inside the same limit: it made
-        // nothing. So is a read of the account's home (`sessionBound`), whose
-        // halves may be of two sessions. Whether the session was replaced is
-        // known once nothing covers the flow, which is when another account's
-        // sign-in has taken its screens down.
+        // is asked again under the new one: it made nothing. Whether the
+        // session was replaced is known once nothing covers the flow, which
+        // is when another account's sign-in has taken its screens down. An
+        // answer already out of date (`stale`) is asked again at once.
         const heard = async (answered: Answer): Promise<void> => {
-            const replaced = sessionBound || answered.result.type === "expired";
-            const awaited = (): boolean => waiting && happyCloudFlowWaits(flow.screen) === ticket;
-            if (replaced) while (covered && awaited()) await uncovered();
+            if (!waiting) {
+                answered.dropped?.();
+                return;
+            }
+            latched = true;
+            clearTimeout(timer);
             // As of the last call it made, which may have waited to be made.
             const at = callSignIns.get(ticket) ?? asked;
-            if (awaited() && (answered.stale?.() || (replaced && signIns !== at))) {
+            const expired = answered.result.type === "expired";
+            const awaited = (): boolean => waiting && happyCloudFlowWaits(flow.screen) === ticket;
+            if (expired) while (covered && awaited()) await uncovered();
+            if (awaited() && (answered.stale?.() || (expired && signIns !== at))) {
                 answered.dropped?.();
                 attempt();
                 return;
@@ -1441,6 +1543,9 @@ export function desktopCloudConnectStoreCreate(input: {
         const attempt = (): void => {
             asked = signIns;
             callSignIns.delete(ticket);
+            latched = false;
+            left = undefined;
+            limitArm(limitMs);
             void Promise.resolve()
                 .then(work)
                 .then(heard, () => answer({ result: FAILED, words: UNREACHABLE }));
@@ -1451,7 +1556,7 @@ export function desktopCloudConnectStoreCreate(input: {
     const run = (effect: HappyCloudFlowEffect): void => {
         switch (effect.type) {
             case "load":
-                ticketed(effect.ticket, LOAD_LIMIT_MS, homeLoad, undefined, true);
+                ticketed(effect.ticket, LOAD_LIMIT_MS, homeLoad);
                 return;
             case "create": {
                 const startedAt = now();
@@ -1932,6 +2037,7 @@ export function desktopCloudConnectStoreCreate(input: {
                 if (signInView?.kind === "failed") browserSignIn({ way: failedWay });
                 return;
             }
+            if (accountUnknown()) return;
             send({ type: "retry" });
         },
         signInStart(method) {
@@ -1941,11 +2047,12 @@ export function desktopCloudConnectStoreCreate(input: {
         },
         serverPick(id) {
             const screen = flow.screen;
-            if (screen.kind !== "list") return;
+            if (screen.kind !== "list" || accountUnknown()) return;
             const server = screen.home.servers.find((name) => serverView(name).id === id);
             if (server !== undefined) send({ type: "serverTapped", server });
         },
         serversRetry() {
+            if (accountUnknown()) return;
             send({ type: "retry" });
         },
         serversRefresh() {
@@ -1957,6 +2064,7 @@ export function desktopCloudConnectStoreCreate(input: {
             else tick();
         },
         createOpen() {
+            if (accountUnknown()) return;
             send({ type: "createTapped" });
         },
         back() {
@@ -1989,7 +2097,7 @@ export function desktopCloudConnectStoreCreate(input: {
             });
         },
         createNameUpdate(raw) {
-            if (flow.screen.kind !== "naming" || !form) return;
+            if (flow.screen.kind !== "naming" || !form || accountUnknown()) return;
             const name = raw.trim().toLowerCase();
             if (availabilityTimer) clearTimeout(availabilityTimer);
             availabilityTimer = undefined;
@@ -2066,6 +2174,7 @@ export function desktopCloudConnectStoreCreate(input: {
         },
         serverCreate() {
             if (flow.screen.kind !== "naming" || form?.availability !== "available") return;
+            if (accountUnknown()) return;
             send({ type: "submitted", name: form.name });
         },
         logoPress() {
@@ -2183,15 +2292,10 @@ export function desktopCloudConnectStoreCreate(input: {
             session += 1;
             // Whatever ended before is the session before's: asked again.
             if (change === "signedIn") signIns += 1;
-            const screen = flow.screen;
-            const listUnder =
-                screen.kind === "loading" ||
-                screen.kind === "loadFailed" ||
-                ("home" in screen && screen.home !== undefined);
             // Left, or no list under the flow: nothing to read again for.
-            if (change === "signedOut" || !listUnder || actingAs === undefined) {
+            if (change === "signedOut" || !listUnder(flow.screen) || actingAs === undefined) {
                 // A read of who signed in before it says nothing now.
-                accountReading = 0;
+                identityRead = undefined;
                 accountHeld = true;
                 coverFollow();
                 return;
@@ -2199,27 +2303,52 @@ export function desktopCloudConnectStoreCreate(input: {
             // Signed in: the same account's screens stay, another's are put
             // up again for it. Until it is known which, the flow hears nothing.
             const was = actingAs;
-            const reading = ++accountReading;
+            const read = {};
+            identityRead = read;
             coverFollow();
             void within(accountWho(), AVAILABILITY_LIMIT_MS, undefined).then((who) => {
-                if (reading !== accountReading) return;
-                accountReading = 0;
+                if (identityRead !== read) return;
+                identityRead = undefined;
                 // The same account again: its screens stay, a sign-out
                 // just before it included.
                 accountHeld = who === undefined || who !== was;
                 coverFollow();
             });
         },
-        accountRenewed() {
+        accountExchange() {
             session += 1;
             signIns += 1;
+            // A read of who signed in before this sign-in says nothing of it.
+            identityRead = undefined;
+            const exchange = {};
+            exchanges.add(exchange);
+            const was = actingAs;
+            coverFollow();
+            const end = (): void => {
+                if (!exchanges.delete(exchange)) return;
+                clearTimeout(limit);
+                coverFollow();
+            };
+            // Held past its limit: let go, as another account's.
+            const limit = setTimeout(() => {
+                if (!exchanges.has(exchange)) return;
+                accountHeld = true;
+                end();
+            }, EXCHANGE_LIMIT_MS);
+            const read = within(accountWho(), AVAILABILITY_LIMIT_MS, undefined).then((who) => {
+                if (!exchanges.has(exchange)) return;
+                if (who === undefined || who !== was) accountHeld = true;
+            });
+            return { read, end };
         },
         serverSignedIn(connectionId) {
             serverSignIns.set(connectionId, (serverSignIns.get(connectionId) ?? 0) + 1);
         },
         connectionAdopt(connectionId) {
             const server = happyCloudServerNameOf(connectionId);
-            if (server !== undefined) saved.delete(server);
+            if (server === undefined) return;
+            saved.delete(server);
+            removals.delete(server);
         },
     };
     /**
@@ -2227,8 +2356,13 @@ export function desktopCloudConnectStoreCreate(input: {
      * signed in is read, and gives it what was held once neither is so.
      */
     function coverFollow(): void {
-        const uncovering = covered && !(coverShown || accountReading > 0);
-        covered = coverShown || accountReading > 0;
+        coverFollowing();
+        if (accountUnknown() !== unknownDrawn) publish();
+    }
+    function coverFollowing(): void {
+        const holding = coverShown || identityRead !== undefined || exchanges.size > 0;
+        const uncovering = covered && !holding;
+        covered = holding;
         if (covered) return;
         if (!uncovering) {
             // Uncovered all along: a change of account is followed at once.
