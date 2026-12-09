@@ -877,6 +877,7 @@
 }
 
 .happy-message[data-own] .happy-message__link,
+.happy-message[data-own] .happy-message__md-link,
 .happy-message[data-own] .happy-message__body--markdown a {
     color: var(--user-message-text);
     text-decoration: underline;
