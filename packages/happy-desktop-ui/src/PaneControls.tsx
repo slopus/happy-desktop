@@ -162,9 +162,9 @@ export type PaneHeaderProps = {
  * second tab arriving moves only the controls, down one row, and nothing of
  * the view under them.
  *
- * The controls end on the content column's trailing edge where the view reads
- * down a column narrower than the pane, and otherwise half a button clear of
- * whatever stands at the pane's trailing end (`--happy-pane-header-end-lane`).
+ * Lone, its name is centred across the row. The controls end half a button
+ * clear of whatever stands at the pane's trailing end
+ * (`--happy-pane-header-end-lane`), or of the edge itself.
  * Only the controls take the pointer: the rest of the row is the pane's band,
  * which can carry the tab.
  */

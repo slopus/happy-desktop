@@ -20,8 +20,6 @@
     /* Where the name starts: the pane's leading inset, kept in one place so
        it can be moved to the content column's leading edge. */
     --happy-pane-header-lead-inset: 12px;
-    /* The column the view reads down, whose trailing edge the controls end on. */
-    --happy-pane-header-measure: var(--happy-content-measure);
     /* Half a small button: the least the controls keep from whatever stands
        at the pane's trailing end, or from the edge itself. */
     --happy-pane-header-gap: 14px;
@@ -35,10 +33,7 @@
     align-items: center;
     gap: 8px;
     height: var(--happy-tabbed-pane-bar-height, 40px);
-    padding-right: max(
-        (100% - var(--happy-pane-header-measure)) / 2,
-        var(--happy-pane-header-end-lane, 0px) + var(--happy-pane-header-gap)
-    );
+    padding-right: calc(var(--happy-pane-header-end-lane, 0px) + var(--happy-pane-header-gap));
     padding-left: var(--happy-pane-header-lead-inset);
     /* Only the controls take the pointer; the rest is the pane's band. */
     pointer-events: none;
@@ -76,6 +71,27 @@
     gap: 2px;
     margin-left: auto;
     pointer-events: auto;
+}
+
+/* Lone, the row names the view: its name is centred across the row and the
+   controls end on its far edge. The two edge lanes split the free width
+   evenly, so only controls wider than their half push the name off centre. */
+.happy-pane-header[data-layout="lone"]::before {
+    content: "";
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.happy-pane-header[data-layout="lone"] > .happy-pane-header__lead {
+    flex: 0 1 auto;
+    justify-content: center;
+}
+
+.happy-pane-header[data-layout="lone"] > .happy-pane-header__tools {
+    flex: 1 1 0%;
+    justify-content: flex-end;
+    min-width: max-content;
+    margin-left: 0;
 }
 
 /* Who else is here takes no room in the row while there is nobody to show,

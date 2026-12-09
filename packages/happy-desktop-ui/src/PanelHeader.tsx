@@ -1,7 +1,7 @@
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from "react";
 
-export type PanelHeaderProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
+export type PanelHeaderProps = Omit<HTMLAttributes<HTMLElement>, "style" | "title"> & {
     /**
      * What the band carries. It is optional because the band's first job is
      * structural: it is what puts the panel's own content on the same baseline as
@@ -12,6 +12,14 @@ export type PanelHeaderProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
     edgeControl?: boolean;
     ref?: Ref<HTMLElement>;
     style?: CSSProperties;
+    /**
+     * What the band is named, centred across it. With a title the band has
+     * three lanes: `children` at the leading edge, the title in the middle and
+     * `trailing` at the far trailing edge.
+     */
+    title?: ReactNode;
+    /** Controls at the far trailing edge of a titled band. */
+    trailing?: ReactNode;
 };
 
 /**
@@ -31,16 +39,28 @@ export function PanelHeader(props: PanelHeaderProps) {
         "className",
         "edgeControl",
         "style",
+        "title",
+        "trailing",
     ]);
+    const titled = local.title !== undefined;
     return (
         <header
             {...rest}
             className={["happy-panel-header", local.className].filter(Boolean).join(" ")}
             data-edge-control={local.edgeControl ? "" : undefined}
             data-happy-desktop-ui="panel-header"
+            data-titled={titled ? "" : undefined}
             style={local.style}
         >
-            {local.children}
+            {titled ? (
+                <>
+                    <div className="happy-panel-header__start">{local.children}</div>
+                    <div className="happy-panel-header__title">{local.title}</div>
+                    <div className="happy-panel-header__end">{local.trailing}</div>
+                </>
+            ) : (
+                local.children
+            )}
         </header>
     );
 }

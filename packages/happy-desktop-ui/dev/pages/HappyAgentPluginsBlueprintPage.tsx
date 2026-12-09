@@ -352,7 +352,6 @@ const customOnly: HappyAgentPluginsSnapshot = {
 const settle = (): Promise<void> => Promise.resolve();
 
 const detailHandlers = {
-    onBack: () => undefined,
     onConfigure: async (_id: string, _method: string, values: ReadonlyMap<string, string>) =>
         values.get("token") === "bad"
             ? {

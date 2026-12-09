@@ -64,25 +64,16 @@
    The band itself is the shared PanelHeader, so its height, inset, and drag
    contract are a chat header's. These rules only lay out what it carries. */
 
-/* Measured so a narrow band can drop who made the Surface. Its name and its
-   controls stand on the edges of the page's text: the column the page states,
-   centred in the band, less how far into it the text starts. A page that states
-   none is on the content column every page of the main lane shares; one drawn
-   across the whole pane states `100%`. */
+/* Measured so a narrow band can drop who made the Surface. Its name is
+   centred in the band and its controls end on the band's far edge. */
 .happy-agent-surface-header {
-    --happy-agent-surface-header-inline: calc(
-        max(0px, (100% - var(--happy-agent-surface-column, var(--happy-content-measure))) / 2) +
-            var(--happy-agent-surface-column-inset, var(--happy-content-gutter))
-    );
     container-type: inline-size;
-    padding-inline: var(--happy-agent-surface-header-inline);
 }
 
-/* The name and who made it share one lane, which takes the band's free space
-   and pushes the faces to its far edge. */
+/* The name and who made it share one lane, centred in the band. */
 .happy-agent-surface-header__lead {
     display: flex;
-    flex: 1 1 0%;
+    flex: 0 1 auto;
     align-items: center;
     gap: 8px;
     min-width: 0;

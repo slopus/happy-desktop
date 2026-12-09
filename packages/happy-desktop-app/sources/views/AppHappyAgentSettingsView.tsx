@@ -1899,7 +1899,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         policies={policies}
                         onExternalLinkOpen={props.externalLinkOpen ?? openExternalLink}
                         onPluginOpen={(pluginId) => props.onPluginOpen?.(pluginId)}
-                        onPluginsOpen={() => props.onCategorySelect("plugins")}
                         {...(pluginOpen === undefined ? {} : { pluginId: pluginOpen })}
                         {...(genUiActionResults ? { genUiActionResults } : {})}
                         store={pluginsShown}

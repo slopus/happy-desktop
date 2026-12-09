@@ -42,7 +42,6 @@ export function HappyAgentPipelinesSurface(props: {
     /** Names the agents this window knows; others are "An agent". */
     readonly workspace: HappyAgentWorkspaceStore;
     onPipelineOpen(pipelineId: string): void;
-    onPipelinesOpen(): void;
     onRunOpen(runId: string): void;
     /** The pointer rests on a run's row; reads the run ahead of its open. */
     onRunIntent?(runId: string): void;
@@ -107,7 +106,6 @@ export function HappyAgentPipelinesSurface(props: {
         <HappyAgentPipelineSurface
             labels={labels}
             now={now}
-            onBack={props.onPipelinesOpen}
             onRunOpen={props.onRunOpen}
             {...(props.onRunIntent ? { onRunIntent: props.onRunIntent } : {})}
             store={props.pipeline}
@@ -119,7 +117,6 @@ function HappyAgentPipelineSurface(props: {
     readonly store: PipelineStore;
     readonly labels: PipelineLabels;
     readonly now: number;
-    onBack(): void;
     onRunOpen(runId: string): void;
     onRunIntent?(runId: string): void;
 }) {
@@ -129,7 +126,6 @@ function HappyAgentPipelineSurface(props: {
         <HappyAgentPipelinePage
             labels={props.labels}
             now={props.now}
-            onBack={props.onBack}
             onNodeSelect={store.nodeSelect}
             onRunOpen={props.onRunOpen}
             {...(props.onRunIntent ? { onRunIntent: props.onRunIntent } : {})}
@@ -155,7 +151,6 @@ function HappyAgentPipelineRunSurface(props: {
 }) {
     const store = props.store;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
-    const pipelineId = snapshot.run?.pipelineId;
     const logNodeId =
         snapshot.run === null ? null : pipelineRunNodeShown(snapshot.run, snapshot.nodeSelected);
     // The shown node's log, which changes store as the shown node changes.
@@ -173,9 +168,6 @@ function HappyAgentPipelineRunSurface(props: {
                 : {})}
             now={props.now}
             onAbort={store.runAbort}
-            {...(pipelineId === undefined
-                ? {}
-                : { onBack: () => props.onPipelineOpen(pipelineId) })}
             onNodeSelect={store.nodeSelect}
             onPipelineOpen={props.onPipelineOpen}
             onRunOpen={props.onRunOpen}

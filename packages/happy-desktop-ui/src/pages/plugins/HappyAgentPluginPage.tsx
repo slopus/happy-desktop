@@ -16,7 +16,6 @@ import { SecretValueField } from "../../SecretValueField";
 import { SegmentedControl } from "../../SegmentedControl";
 import { Switch } from "../../Switch";
 import { TextField } from "../../TextField";
-import { Ionicon } from "../../vectorIcons/VectorIcon";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 import {
     HappyAgentPolicyBadge,
@@ -45,7 +44,6 @@ export interface HappyAgentPluginPageProps {
      * ID. An installation no policy covers is absent.
      */
     policies?: ReadonlyMap<string, HappyAgentPolicyNotice>;
-    onBack?: () => void;
     /** Installs the plugin; rejects with the reason to show. */
     onInstall: (pluginId: string) => Promise<unknown>;
     onRemove: (installationId: string) => Promise<unknown>;
@@ -100,18 +98,6 @@ export function HappyAgentPluginPage(props: HappyAgentPluginPageProps) {
         !feature &&
         props.onDefaultToolsChange !== undefined &&
         installations.some((installation) => installation.available && installation.defaultTools);
-    const back = props.onBack ? (
-        <Button
-            aria-label="Back"
-            iconOnly
-            onClick={props.onBack}
-            size="small"
-            title="Back"
-            variant="ghost"
-        >
-            <Ionicon name="arrow-back" size={14} />
-        </Button>
-    ) : undefined;
     const name = plugin?.name ?? installations[0]?.name ?? props.pluginId;
     const content = (
         <div className="happy-agent-plugins__content">
@@ -240,7 +226,6 @@ export function HappyAgentPluginPage(props: HappyAgentPluginPageProps) {
         <div {...rootProps}>
             <ArtifactHeader
                 className="happy-agent-plugins__header"
-                {...(back ? { leading: back } : {})}
                 {...(plugin ? { subtitle: `Version ${plugin.version}` } : {})}
                 title={name}
             />

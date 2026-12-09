@@ -5765,7 +5765,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     clock={session.clock}
                     {...(session.pipelineNodeLog ? { nodeLog: session.pipelineNodeLog } : {})}
                     onPipelineOpen={(pipelineId) => props.onPipelineOpen?.(active.id, pipelineId)}
-                    onPipelinesOpen={() => props.onPipelinesOpen?.(active.id)}
                     onRunOpen={(runId) => props.onPipelineRunOpen?.(active.id, runId)}
                     {...(session.pipelineRunPreload
                         ? { onRunIntent: session.pipelineRunPreload }

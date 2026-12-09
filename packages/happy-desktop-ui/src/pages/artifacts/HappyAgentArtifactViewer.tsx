@@ -281,19 +281,6 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                           : memoryActions.onAllow(),
               }
             : undefined;
-    const back = props.onBack ? (
-        <Button
-            aria-label="Back"
-            className="happy-agent-artifact-header__back"
-            iconOnly
-            onClick={props.onBack}
-            size="small"
-            title="Back"
-            variant="ghost"
-        >
-            <Ionicon name="arrow-back" size={14} />
-        </Button>
-    ) : undefined;
     const artifactMark = artifact ? (
         <Avatar
             {...props.labels.face(artifact.createdBy)}
@@ -410,7 +397,6 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                         <ArtifactHeader
                             className="happy-agent-artifact-viewer__header"
                             {...(props.tab ? { compact: true } : {})}
-                            {...(back ? { leading: back } : {})}
                             mark={artifactMark}
                             subtitle={`${app ? "App" : happyAgentArtifactTypeLabel(artifact.type)} · ${props.labels.author(artifact.createdBy)}`}
                             title={artifact.title || "Untitled"}
@@ -561,7 +547,6 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                         <ArtifactHeader
                             className="happy-agent-artifact-viewer__header"
                             {...(props.tab ? { compact: true } : {})}
-                            {...(back ? { leading: back } : {})}
                             title="Artifact"
                         />
                     )}

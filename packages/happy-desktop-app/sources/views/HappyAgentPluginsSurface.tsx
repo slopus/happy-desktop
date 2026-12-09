@@ -36,7 +36,6 @@ export function HappyAgentPluginsSurface(props: {
     /** Told while a plugin's page shows, so a Gen UI tap submits its setup. */
     readonly genUiActionResults?: HappyAgentGenUiActionResultsStore;
     onPluginOpen(pluginId: string): void;
-    onPluginsOpen(): void;
     /** Sends the person's browser to a provider's sign-in. */
     onExternalLinkOpen(url: string): void;
     /** Drawn inside Settings, which supplies the header and the scrolling. */
@@ -59,7 +58,6 @@ export function HappyAgentPluginsSurface(props: {
     return (
         <HappyAgentPluginPage
             {...(props.embedded ? { embedded: true } : {})}
-            onBack={props.onPluginsOpen}
             onConfigure={async (installationId, methodId, values) => {
                 try {
                     await store.installationConfigure(installationId, methodId, values);

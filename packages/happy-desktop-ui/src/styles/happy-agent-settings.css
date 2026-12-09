@@ -8,19 +8,7 @@
    below it read as one page. */
 .happy-agent-settings__header {
     container: happy-agent-settings-header / inline-size;
-    padding-inline: var(--happy-content-inline-start) var(--happy-content-inline-end);
     background: var(--groupped-background);
-}
-
-/* A document editor's text stands on the content column, but never nearer a
-   narrow lane's edge than the room its block handles take; the header's
-   title and controls stand where the text does. */
-.happy-agent-settings__header[data-inline="editor"] {
-    padding-inline: max(var(--happy-content-inline-start), var(--happy-editor-inset-inline))
-        calc(
-            max(var(--happy-content-inline-start), var(--happy-editor-inset-inline)) +
-                var(--happy-scrollbar-track)
-        );
 }
 
 /* The category's controls. Nothing in the band wraps: the heading
@@ -39,7 +27,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    flex: 1 1 0%;
+    flex: 0 1 auto;
     gap: 0 8px;
     min-width: 0;
     height: 20px;

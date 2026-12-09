@@ -4,8 +4,6 @@ import { PanelHeader } from "../../PanelHeader";
 export interface ArtifactHeaderProps {
     /** Names the band for the shell's header lane rules. */
     className: string;
-    /** An edge-docked control before the title, such as Back. */
-    leading?: ReactNode;
     title: string;
     /** What stands for the surface beside its title, such as an artifact's picture. */
     mark?: ReactNode;
@@ -21,7 +19,9 @@ export interface ArtifactHeaderProps {
 }
 
 /**
- * The header band of an artifacts surface.
+ * The header band of an artifacts surface: its name centred across the band and
+ * its controls at the far trailing edge. There is no Back here; the window's own
+ * back and forward controls are always on screen.
  *
  * It is the window's shared header band (`PanelHeader`) rather than a surface
  * toolbar of its own, so it is exactly as tall as a chat's header — 56px, and
@@ -33,35 +33,30 @@ export interface ArtifactHeaderProps {
  * row, and a second band as tall as it would only push the artifact down.
  */
 export function ArtifactHeader(props: ArtifactHeaderProps) {
-    const content = (
-        <>
-            {props.leading}
-            <div className="happy-agent-artifact-header__heading">
-                {props.mark ? (
-                    <span className="happy-agent-artifact-header__mark-slot">{props.mark}</span>
-                ) : null}
-                <h1 className="happy-agent-artifact-header__title">{props.title}</h1>
-                {props.subtitle ? (
-                    <span className="happy-agent-artifact-header__subtitle">{props.subtitle}</span>
-                ) : null}
-            </div>
-            {props.trailing ? (
-                <div className="happy-agent-artifact-header__trailing">{props.trailing}</div>
+    const heading = (
+        <div className="happy-agent-artifact-header__heading">
+            {props.mark ? (
+                <span className="happy-agent-artifact-header__mark-slot">{props.mark}</span>
             ) : null}
-        </>
+            <h1 className="happy-agent-artifact-header__title">{props.title}</h1>
+            {props.subtitle ? (
+                <span className="happy-agent-artifact-header__subtitle">{props.subtitle}</span>
+            ) : null}
+        </div>
     );
+    const trailing = props.trailing ? (
+        <div className="happy-agent-artifact-header__trailing">{props.trailing}</div>
+    ) : null;
     if (props.compact)
         return (
             <div
                 className={["happy-agent-artifact-header--compact", props.className].join(" ")}
                 data-happy-desktop-ui="artifact-header-compact"
             >
-                {content}
+                <div className="happy-panel-header__start" />
+                <div className="happy-panel-header__title">{heading}</div>
+                <div className="happy-panel-header__end">{trailing}</div>
             </div>
         );
-    return (
-        <PanelHeader className={props.className} edgeControl={props.leading !== undefined}>
-            {content}
-        </PanelHeader>
-    );
+    return <PanelHeader className={props.className} title={heading} trailing={trailing} />;
 }

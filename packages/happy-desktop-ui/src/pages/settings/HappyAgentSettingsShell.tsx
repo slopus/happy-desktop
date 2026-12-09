@@ -59,14 +59,6 @@ export type HappyAgentSettingsShellProps = {
     /** The category's own controls, at the header's trailing edge. */
     trailing?: ReactNode;
     /**
-     * Which column the header's title and controls stand on: `column`, the
-     * default, the content column every page reads down, and `editor`, the
-     * column a document editor's text stands on, which keeps its block handles'
-     * room from a narrow lane's edge. It is the column of the body below, so the
-     * header's first mark and last control stand over its edges.
-     */
-    headerInline?: "column" | "editor";
-    /**
      * `single` shows one pane at a time, as a phone does: the open category's
      * page, whose header leads back to the list of categories, or that list.
      * `auto`, the default, is `single` on a page narrower than 600px without
@@ -129,7 +121,76 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
         <>
             <PanelHeader
                 className="happy-agent-settings__header"
-                data-inline={props.headerInline ?? "column"}
+                title={
+                    props.parent ? (
+                        <nav
+                            aria-label="Breadcrumb"
+                            className="happy-agent-settings__heading"
+                            data-crumb=""
+                        >
+                            {tile}
+                            <button
+                                className="happy-agent-settings__crumb"
+                                data-happy-desktop-ui="happy-agent-settings-crumb"
+                                onClick={props.parent.onOpen}
+                                type="button"
+                            >
+                                {props.parent.label}
+                            </button>
+                            {(props.parent.path ?? []).map((step, index) => (
+                                // Two folders on one path may share a name; their place tells them apart.
+                                <span
+                                    className="happy-agent-settings__crumb-step"
+                                    key={`${String(index)}-${step.label}`}
+                                >
+                                    <Icon
+                                        className="happy-agent-settings__crumb-separator"
+                                        name="chevron-right"
+                                        size={12}
+                                    />
+                                    {step.icon ? <Icon name={step.icon} size={12} /> : null}
+                                    {step.label}
+                                </span>
+                            ))}
+                            <Icon
+                                className="happy-agent-settings__crumb-separator"
+                                name="chevron-right"
+                                size={12}
+                            />
+                            <span
+                                aria-current="page"
+                                className="happy-agent-settings__heading-title"
+                                data-happy-desktop-ui="happy-agent-settings-heading-title"
+                                title={props.title}
+                            >
+                                {props.title}
+                            </span>
+                        </nav>
+                    ) : (
+                        <Box className="happy-agent-settings__heading">
+                            {back ? null : tile}
+                            <span
+                                className="happy-agent-settings__heading-title"
+                                data-happy-desktop-ui="happy-agent-settings-heading-title"
+                            >
+                                {props.title}
+                            </span>
+                            {props.description ? (
+                                <span
+                                    className="happy-agent-settings__heading-description"
+                                    data-happy-desktop-ui="happy-agent-settings-heading-description"
+                                >
+                                    {props.description}
+                                </span>
+                            ) : null}
+                        </Box>
+                    )
+                }
+                trailing={
+                    props.trailing ? (
+                        <Box className="happy-agent-settings__trailing">{props.trailing}</Box>
+                    ) : undefined
+                }
                 // Esc leaves settings wherever focus is, once whatever is open
                 // over the page has had the key.
                 ref={(element) => {
@@ -158,72 +219,6 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
                     >
                         <Icon name="chevron-right" size={16} />
                     </button>
-                ) : null}
-                {props.parent ? (
-                    <nav
-                        aria-label="Breadcrumb"
-                        className="happy-agent-settings__heading"
-                        data-crumb=""
-                    >
-                        {tile}
-                        <button
-                            className="happy-agent-settings__crumb"
-                            data-happy-desktop-ui="happy-agent-settings-crumb"
-                            onClick={props.parent.onOpen}
-                            type="button"
-                        >
-                            {props.parent.label}
-                        </button>
-                        {(props.parent.path ?? []).map((step, index) => (
-                            // Two folders on one path may share a name; their place tells them apart.
-                            <span
-                                className="happy-agent-settings__crumb-step"
-                                key={`${String(index)}-${step.label}`}
-                            >
-                                <Icon
-                                    className="happy-agent-settings__crumb-separator"
-                                    name="chevron-right"
-                                    size={12}
-                                />
-                                {step.icon ? <Icon name={step.icon} size={12} /> : null}
-                                {step.label}
-                            </span>
-                        ))}
-                        <Icon
-                            className="happy-agent-settings__crumb-separator"
-                            name="chevron-right"
-                            size={12}
-                        />
-                        <span
-                            aria-current="page"
-                            className="happy-agent-settings__heading-title"
-                            data-happy-desktop-ui="happy-agent-settings-heading-title"
-                            title={props.title}
-                        >
-                            {props.title}
-                        </span>
-                    </nav>
-                ) : (
-                    <Box className="happy-agent-settings__heading">
-                        {back ? null : tile}
-                        <span
-                            className="happy-agent-settings__heading-title"
-                            data-happy-desktop-ui="happy-agent-settings-heading-title"
-                        >
-                            {props.title}
-                        </span>
-                        {props.description ? (
-                            <span
-                                className="happy-agent-settings__heading-description"
-                                data-happy-desktop-ui="happy-agent-settings-heading-description"
-                            >
-                                {props.description}
-                            </span>
-                        ) : null}
-                    </Box>
-                )}
-                {props.trailing ? (
-                    <Box className="happy-agent-settings__trailing">{props.trailing}</Box>
                 ) : null}
             </PanelHeader>
             {props.body === "fill" ? (

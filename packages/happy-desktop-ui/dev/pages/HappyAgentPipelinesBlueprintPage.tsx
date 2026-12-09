@@ -1264,7 +1264,6 @@ const noop = (): void => undefined;
 const page = {
     labels,
     now: NOW,
-    onBack: noop,
     onNodeSelect: noop,
     onRunOpen: noop,
     onRunsMore: noop,
@@ -1281,7 +1280,6 @@ const runPage = {
     labels,
     now: NOW,
     onAbort: noop,
-    onBack: noop,
     onNodeSelect: noop,
     onPipelineOpen: noop,
     onRunOpen: noop,

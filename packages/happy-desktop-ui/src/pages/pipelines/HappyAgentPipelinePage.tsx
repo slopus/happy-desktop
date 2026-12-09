@@ -4,7 +4,6 @@ import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { ScrollArea } from "../../Scrollbar";
-import { Ionicon } from "../../vectorIcons/VectorIcon";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 import { PipelineGraph, PipelineGraphLegend } from "./PipelineGraph";
 import {
@@ -21,7 +20,6 @@ import { PipelineRunsList } from "./PipelineRunsList";
 export interface HappyAgentPipelinePageProps {
     readonly pipeline: PipelineSnapshot;
     readonly labels: PipelineLabels;
-    readonly onBack?: () => void;
     /** Shows one version's graph; null shows the latest. */
     readonly onVersionSelect: (number: number | null) => void;
     readonly onNodeSelect: (nodeId: string | null) => void;
@@ -56,18 +54,6 @@ export function HappyAgentPipelinePage(props: HappyAgentPipelinePageProps) {
     const load = shown === null ? undefined : snapshot.definitions.get(shown);
     const definition = load?.state === "loaded" ? load.definition : undefined;
     const node = definition?.nodes.find((entry) => entry.id === snapshot.nodeSelected);
-    const back = props.onBack ? (
-        <Button
-            aria-label="Back"
-            iconOnly
-            onClick={props.onBack}
-            size="small"
-            title="Back"
-            variant="ghost"
-        >
-            <Ionicon name="arrow-back" size={14} />
-        </Button>
-    ) : undefined;
     return (
         <div
             className={["happy-pipeline-page", props.className].filter(Boolean).join(" ")}
@@ -77,7 +63,6 @@ export function HappyAgentPipelinePage(props: HappyAgentPipelinePageProps) {
         >
             <ArtifactHeader
                 className="happy-pipeline-page__header"
-                {...(back ? { leading: back } : {})}
                 {...(pipeline
                     ? {
                           subtitle: [

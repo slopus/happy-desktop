@@ -26,10 +26,6 @@
     font-synthesis: none;
 }
 
-.happy-pipelines__header {
-    padding-inline: var(--happy-content-inline);
-}
-
 .happy-pipelines__banner {
     flex: none;
     padding: 0 16px 8px;

@@ -85,7 +85,6 @@ function pluginsOpen(installed: boolean, pluginId?: string) {
         <HappyAgentPluginsSurface
             onExternalLinkOpen={() => undefined}
             onPluginOpen={() => undefined}
-            onPluginsOpen={() => undefined}
             {...(pluginId === undefined ? {} : { pluginId })}
             store={store}
         />,

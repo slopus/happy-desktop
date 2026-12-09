@@ -31,3 +31,29 @@
     padding-right: 12px;
     padding-left: 12px;
 }
+
+/* A titled band centres its name across the whole band, whatever stands at
+   either edge: the two edge lanes split the free width evenly, and only an
+   edge lane wider than its half pushes the name off centre. The trailing lane
+   ends on the band's far edge. */
+.happy-panel-header__start,
+.happy-panel-header__end {
+    display: flex;
+    flex: 1 1 0%;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.happy-panel-header__end {
+    justify-content: flex-end;
+    min-width: max-content;
+}
+
+.happy-panel-header__title {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+}

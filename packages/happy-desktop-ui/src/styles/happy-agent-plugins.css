@@ -20,10 +20,6 @@
     font-synthesis: none;
 }
 
-.happy-agent-plugins__header {
-    padding-inline: var(--happy-content-inline);
-}
-
 .happy-agent-plugins__scroll {
     flex: 1 1 auto;
     min-height: 0;

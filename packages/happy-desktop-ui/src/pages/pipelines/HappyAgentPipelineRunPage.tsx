@@ -10,7 +10,6 @@ import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { ScrollArea } from "../../Scrollbar";
-import { Ionicon } from "../../vectorIcons/VectorIcon";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 import { PipelineGraphLegend } from "./PipelineGraph";
 import { PipelineDetailSection, PipelineFacts, PipelineNodeHeading } from "./PipelineNodeDetail";
@@ -40,7 +39,6 @@ export interface HappyAgentPipelineRunPageProps {
     readonly labels: PipelineLabels;
     /** Now, for how long running work has taken so far. */
     readonly now: number;
-    readonly onBack?: () => void;
     readonly onNodeSelect: (nodeId: string | null) => void;
     readonly onAbort: () => void;
     /** Opens another run: a child, or the parent that started this one. */
@@ -71,18 +69,6 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
     const shownDefinition = definition?.nodes.find((entry) => entry.id === shownId);
     const abortable = run !== null && pipelineRunAbortable(run.state);
     const childRunIds = run === null ? [] : pipelineRunChildIds(run);
-    const back = props.onBack ? (
-        <Button
-            aria-label="Back"
-            iconOnly
-            onClick={props.onBack}
-            size="small"
-            title="Back"
-            variant="ghost"
-        >
-            <Ionicon name="arrow-back" size={14} />
-        </Button>
-    ) : undefined;
     const shownKind = shown?.kind ?? shownDefinition?.kind;
     return (
         <div
@@ -93,7 +79,6 @@ export function HappyAgentPipelineRunPage(props: HappyAgentPipelineRunPageProps)
         >
             <ArtifactHeader
                 className="happy-pipeline-page__header"
-                {...(back ? { leading: back } : {})}
                 {...(run ? { subtitle: `Run of version ${String(run.version)}` } : {})}
                 title={
                     run

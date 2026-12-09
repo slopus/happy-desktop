@@ -766,36 +766,12 @@
     --happy-pane-header-lead-inset: calc(var(--happy-desktop-app-shell-chrome-inset) + 44px + 12px);
 }
 
-/* A page's header keeps its title over the content column, unless that would
-   put it under the lights. */
+/* A titled header's centred name never slides under the lights and the
+   window's own controls beside them; under a tab strip the viewer's header is
+   a toolbar, which the lights never reach. */
 .happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
-    :is(.happy-agent-artifacts__header, .happy-agent-plugins__header, .happy-agent-feed__header) {
-    padding-left: max(
-        calc(var(--happy-desktop-app-shell-chrome-inset) + 44px),
-        var(--happy-content-inline)
-    );
-}
-
-/* The viewer's header keeps its title over the page's column, unless that
-   would put it under the lights; under a tab strip it is a toolbar, which the
-   lights never reach. */
-.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
-    .happy-panel-header.happy-agent-artifact-viewer__header,
-.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
-    .happy-panel-header.happy-agent-artifact-viewer__header[data-edge-control] {
-    padding-left: max(
-        calc(var(--happy-desktop-app-shell-chrome-inset) + 44px),
-        var(--happy-content-inline)
-    );
-}
-
-/* A Surface's header keeps its name over the page's text, unless that would
-   put it under the lights. */
-.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed] .happy-agent-surface-header {
-    padding-left: max(
-        calc(var(--happy-desktop-app-shell-chrome-inset) + 44px),
-        var(--happy-agent-surface-header-inline)
-    );
+    .happy-panel-header[data-titled] {
+    padding-left: calc(var(--happy-desktop-app-shell-chrome-inset) + 44px);
 }
 
 /* And on the surface that takes the whole window. A `fill` overlay covers the
