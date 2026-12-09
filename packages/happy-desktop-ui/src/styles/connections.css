@@ -11,7 +11,7 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    background: var(--surface);
+    background: var(--happy-shell-ground);
 }
 .happy-connections__rail {
     position: relative;
@@ -20,9 +20,9 @@
     flex: 0 0 var(--happy-connections-rail-width);
     min-height: 0;
     box-sizing: border-box;
-    /* The sidebar's own tone: rail and sidebar are one column split by a
-       hairline, and the title band above them reads as one unbroken strip. */
-    background: var(--groupped-background);
+    /* The window's ground, as the sidebar beside it is: rail and sidebar are
+       one column with no rule between them. */
+    background: var(--happy-shell-ground);
 }
 .happy-connections__rail[data-window-controls] {
     /* Matches the hidden title bar the macOS traffic lights are centred in, at
@@ -296,4 +296,9 @@
 }
 .happy-connections__add:hover {
     background: var(--surface-ripple);
+}
+
+/* No hairline between the rail and the sidebar: both stand on the ground. */
+.happy-connections__rail::after {
+    display: none;
 }

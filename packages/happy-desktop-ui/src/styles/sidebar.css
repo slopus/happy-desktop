@@ -268,8 +268,8 @@
     top: 0;
     right: 0;
     left: 0;
-    height: 1px;
-    background: var(--divider);
+    height: 12px;
+    background: linear-gradient(to bottom, var(--shadow-activity-card), transparent);
     opacity: 0;
     pointer-events: none;
 }
@@ -326,7 +326,6 @@
 .happy-sidebar[data-actions-divider] .happy-sidebar__actions {
     gap: 2px;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--divider);
 }
 
 .happy-sidebar[data-actions-divider] .happy-sidebar__compose + .happy-sidebar__actions {
@@ -1113,7 +1112,7 @@
     min-width: 0;
     height: 1px;
     margin: 0 var(--happy-hover-radius);
-    background: var(--divider);
+    background: transparent;
 }
 
 .happy-sidebar__item:focus-visible {

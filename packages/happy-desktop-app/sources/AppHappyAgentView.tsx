@@ -4880,17 +4880,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       },
                   }
                 : {})}
-            // A Surface is made from the sidebar's own heading, beside the
-            // control that hides it, where there is one to make.
-            {...(createMenu.length > 0
+            // A Surface is made from a quiet row closing the top section, not
+            // from the window's navigation band, where there is one to make.
+            {...(createMenu.length > 0 && active?.status === "connected"
                 ? {
-                      headerAction: {
-                          disabled: active?.status !== "connected",
-                          icon: "plus" as const,
+                      createRow: {
+                          afterSectionId: happyAgentSurfacesSectionId(active.id),
+                          items: createMenu,
                           label: "New…",
-                          menu: createMenu,
+                          onSelect: surfaceCreateSelect,
                       },
-                      onHeaderMenuSelect: surfaceCreateSelect,
                   }
                 : {})}
             numberShortcuts

@@ -1067,7 +1067,7 @@
 .happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
     > .happy-desktop-app-shell__history {
-    display: none;
+    align-self: center;
 }
 
 .happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
@@ -1081,14 +1081,6 @@
     height: var(--happy-header-pill-size);
     padding: var(--happy-header-pill-inset);
     border-radius: var(--happy-radius-pill);
-    background: var(--surface-pressed);
-}
-
-.happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill="halo"])
-    > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
-    > .happy-desktop-app-shell__sidebar-pill {
-    background: var(--surface);
-    box-shadow: 0 0 10px 6px var(--surface);
 }
 
 .happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
