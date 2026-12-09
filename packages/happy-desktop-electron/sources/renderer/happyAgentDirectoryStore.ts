@@ -274,74 +274,28 @@ export interface HappyAgentDirectoryStore {
         | { readonly ok: false; readonly message: string }
     >;
     /**
-     * The first half of `happyAgentCloudConnect`, for the connect flow, which
-     * alone decides what follows it: lists a Happy Cloud server the shell
-     * holds a sign-in for, by its connection ID, waits to hear it signed in,
-     * and asks the server whether it lets its member in. Nothing is selected
-     * and no answer is kept: `access` is the server's word, `undefined` when
-     * it could not be asked.
+     * The connect flow's `ask`, `keep` and `enter` for a Happy Cloud server
+     * the shell holds a sign-in for, by connection ID; nothing is selected.
+     * `ask` lists it and says whether it lets its member in. `keep` marks it
+     * waiting its turn, `ok` once that and its sign-in outlive a restart.
+     * `enter` connects it, `ok` once its first screen is ready to draw.
+     * `created` marks a server this window just made.
      */
-    happyAgentCloudAsk?(
-        connectionId: string,
-    ): Promise<
-        | { readonly ok: true; readonly access: ServerAccess | undefined }
-        | { readonly ok: false; readonly message: string }
-    >;
-    /**
-     * Keeps a listed Happy Cloud server as one waiting its turn, by its
-     * connection ID: it says so in the sidebar and is followed until it lets
-     * its member in. Only the connect flow's `keep` calls it. `created` marks
-     * a server this window just made, as on `happyAgentCloudConnect`. `ok`
-     * only once the shell holds its sign-in and this computer remembers it
-     * waiting, where a restart finds both. Everything is read first; the
-     * writes, with the check that the sign-in still holds, are handed to
-     * `write`, which runs them whenever whoever asked still wants them and
-     * settles `false` without running them once they do not.
-     */
-    happyAgentCloudKeep?(
-        connectionId: string,
-        created?: { readonly picture?: HappyAgentAvatarImage },
-        write?: (writes: () => void) => Promise<boolean>,
-    ): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
-    /**
-     * The second half of `happyAgentCloudConnect`, for the connect flow: a
-     * server that lets its member in is connected, afresh where it was kept
-     * waiting, and the answer waits until its first screen is ready to draw:
-     * one that does not draw it in time is not `ok`. It is not selected; the
-     * flow's `open` does that.
-     */
-    happyAgentCloudEnter?(
-        connectionId: string,
-        created?: { readonly picture?: HappyAgentAvatarImage },
-    ): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+    happyAgentCloudAsk?(connectionId: string): Promise<CloudAsked>;
+    happyAgentCloudKeep?(connectionId: string, created?: CloudCreated): Promise<CloudDone>;
+    happyAgentCloudEnter?(connectionId: string, created?: CloudCreated): Promise<CloudDone>;
     /** Stops listing a Happy Cloud server the shell removed. */
     happyAgentCloudForget?(connectionId: string): void;
-    /**
-     * Asks a Happy Cloud server waiting its turn, by its Happy Agent ID,
-     * whether it lets its member in now, quietly: nothing on screen changes
-     * until it answers, and only an answer changes it. Any other server is
-     * left alone.
-     */
-    happyAgentAccessRecheck?(id: string): void;
 }
 
-const CLOUD_UNKNOWN = { ok: false, message: "That server isn't on Happy Cloud." } as const;
-const CLOUD_NOT_KEPT = {
-    ok: false,
-    message: "Happy couldn't save this server's sign-in on this computer.",
-} as const;
-/** A keep where the operating system can't encrypt sign-ins: none outlives a restart. */
-const CLOUD_SIGN_INS_NOT_KEPT = {
-    ok: false,
-    message:
-        "This computer can't store your Happy Cloud sign-in securely, so Happy can't hold your place on the waitlist after it closes.",
-} as const;
-/** A keep whoever asked no longer waits for: nothing is written. */
-const CLOUD_NOT_WANTED = { ok: false, message: "Keeping this server was stopped." } as const;
-const CLOUD_NOT_READY = {
-    ok: false,
-    message: "Happy couldn't finish opening this server.",
-} as const;
+type CloudDone = { readonly ok: true } | { readonly ok: false; readonly message: string };
+type CloudAsked =
+    | { readonly ok: true; readonly access: ServerAccess | undefined }
+    | Extract<CloudDone, { ok: false }>;
+type CloudCreated = { readonly picture?: HappyAgentAvatarImage };
+const cloudFailed = (message: string) => ({ ok: false, message }) as const;
+const CLOUD_UNKNOWN = cloudFailed("That server isn't on Happy Cloud.");
+const CLOUD_NOT_KEPT = cloudFailed("Happy couldn't save this server's sign-in on this computer.");
 
 const PICTURE_FAILED = "Couldn't set the server picture. You can change it later in Settings.";
 
@@ -541,8 +495,6 @@ interface LocalHappyAgent {
     accessRead?: () => Promise<ServerAccessAnswer>;
     /** Stops asking a refusing server again. */
     accessFollowStop?: () => void;
-    /** Asks a refusing server again now, while it is followed. */
-    accessAsk?: () => void;
     /**
      * A failure of a Happy Cloud server's connection, asked about at
      * `GET /v0/server/access` before it is shown: `asking` until the server
@@ -901,9 +853,7 @@ export function happyAgentDirectoryStoreCreate(
             window.removeEventListener("focus", ask);
             window.removeEventListener("visibilitychange", shown);
             remote.accessFollowStop = undefined;
-            remote.accessAsk = undefined;
         };
-        remote.accessAsk = ask;
     };
 
     /** Closes a refusing server's connection, still following whether it lets its member in. */
@@ -1033,26 +983,6 @@ export function happyAgentDirectoryStoreCreate(
         publish();
     };
 
-    /**
-     * The shell's word says the server is signed in to: whatever its own
-     * sign-in last said, wanted or failed, it is over, and the connection's
-     * own retry brings the server in. False, and nothing changed, otherwise.
-     */
-    const signInHeld = (remote: LocalHappyAgent): boolean => {
-        const remoteId = remote.entry.remoteId;
-        if (
-            remoteId === undefined ||
-            deps.serverSessions?.get().sessions.get(remoteId)?.state !== "signedIn"
-        )
-            return false;
-        const { signIn: _signIn, ...entry } = remote.entry;
-        remote.entry = entry.session
-            ? { ...entry, ...connectionRead(remote, entry.session.connection.get()) }
-            : { ...entry, status: "connecting", message: "Connecting to this Happy Agent." };
-        publish();
-        return true;
-    };
-
     /** Resolves with why the sign-in did not finish, or nothing once it has. */
     const signIn = (remote: LocalHappyAgent, source: ServerSource): Promise<string | undefined> => {
         if (!remote.entry.signIn) return Promise.resolve(undefined);
@@ -1102,11 +1032,8 @@ export function happyAgentDirectoryStoreCreate(
                     const failure = happyAgentUserError(error);
                     const message = failure.message;
                     // Shown while this sign-in is still the remote's, so its
-                    // Try again replaces "Signing in…"; only then let go. A
-                    // server the shell says is signed in to all the same, by
-                    // another way meanwhile, has nothing to try again.
-                    if (!remote.entry.signIn || !signInHeld(remote))
-                        phase({ phase: "failed", message });
+                    // Try again replaces "Signing in…"; only then let go.
+                    phase({ phase: "failed", message });
                     remote.signInAbort = undefined;
                     deps.signInEnded?.(remote.entry.id, { ok: false, code: failure.code });
                     return message;
@@ -1124,8 +1051,6 @@ export function happyAgentDirectoryStoreCreate(
         if (!controller || remote.entry.signIn?.phase !== "browser") return;
         remote.signInAbort = undefined;
         controller.abort();
-        // Signed in to meanwhile, by another way: nothing is wanted.
-        if (signInHeld(remote)) return;
         const remoteId = remote.entry.remoteId;
         const first =
             remoteId !== undefined &&
@@ -1190,11 +1115,12 @@ export function happyAgentDirectoryStoreCreate(
                 );
                 continue;
             }
-            // Wanted, or a sign-in that failed while another way signed
-            // in: over. One in the browser goes on, and ends as it ends.
-            const phase = remote.entry.signIn?.phase;
-            if (phase !== "required" && phase !== "failed") continue;
-            signInHeld(remote);
+            if (remote.entry.signIn?.phase !== "required") continue;
+            const { signIn: _signIn, ...entry } = remote.entry;
+            remote.entry = entry.session
+                ? { ...entry, ...connectionRead(remote, entry.session.connection.get()) }
+                : { ...entry, status: "connecting", message: "Connecting to this Happy Agent." };
+            publish();
         }
     };
 
@@ -1304,13 +1230,7 @@ export function happyAgentDirectoryStoreCreate(
      * `deadline` to hear it signed in, and asks the server whether it lets
      * its member in. Nothing is selected and no answer is kept.
      */
-    const cloudAsk = async (
-        connectionId: string,
-        deadline: number,
-    ): Promise<
-        | { readonly ok: true; readonly access: ServerAccess | undefined }
-        | { readonly ok: false; readonly message: string }
-    > => {
+    const cloudAsk = async (connectionId: string, deadline: number): Promise<CloudAsked> => {
         const item = cloudItems([connectionId])[0];
         const sessions = deps.serverSessions;
         if (!item || !sessions) return CLOUD_UNKNOWN;
@@ -1345,6 +1265,17 @@ export function happyAgentDirectoryStoreCreate(
                 return () => publishWaiters.delete(listener);
             },
         );
+
+    /** A server this window just made: its creator's setup follows, with its picture. */
+    const cloudCreatedGive = (id: string, created: CloudCreated | undefined) => {
+        const remote = remotes.get(id);
+        if (created) desktopCloudServerCreatedUpdate(id, true);
+        if (remote && created?.picture) {
+            remote.picturePending = created.picture;
+            pictureFollow(remote);
+        }
+        return remote;
+    };
 
     function cloudForget(connectionId: string): void {
         const wanted = new Set(cloudWanted);
@@ -1975,9 +1906,6 @@ export function happyAgentDirectoryStoreCreate(
         happyAgentActivate(id) {
             roster?.connectionSelect(id);
         },
-        happyAgentAccessRecheck(id) {
-            remotes.get(id)?.accessAsk?.();
-        },
         pictureFailureDismiss(id) {
             const remote = remotes.get(id);
             if (remote?.entry.pictureFailure === undefined) return;
@@ -2091,83 +2019,46 @@ export function happyAgentDirectoryStoreCreate(
                                 cloudAsk(connectionId, Date.now() + CLOUD_SIGNED_IN_WAIT_MS),
                             async happyAgentCloudKeep(
                                 connectionId: string,
-                                created?: { readonly picture?: HappyAgentAvatarImage },
-                                write?: (writes: () => void) => Promise<boolean>,
+                                created?: CloudCreated,
                             ) {
                                 const item = cloudItems([connectionId])[0];
                                 if (!item) return CLOUD_UNKNOWN;
-                                // The sign-in the shell saved as it issued the
-                                // server's token, which a restart finds only
-                                // where sign-ins outlive one. Where they do
-                                // not (no keyring the shell can use), the
-                                // shell still says signed in, from memory:
-                                // that is not kept, and nothing is written.
-                                const outlives = await bridge.happyCloud
-                                    ?.signInsKept()
-                                    .catch(() => false);
-                                if (outlives !== true) return CLOUD_SIGN_INS_NOT_KEPT;
-                                // Whether its sign-in still holds is the
-                                // shell's word read now: the window's copy
-                                // may be behind it.
-                                if (deps.serverSessions && !(await deps.serverSessions.refresh()))
+                                // Where the operating system can't encrypt
+                                // sign-ins, none outlives a restart.
+                                if (
+                                    (await bridge.happyCloud?.signInsKept().catch(() => false)) !==
+                                    true
+                                )
+                                    return cloudFailed(
+                                        "This computer can't store your Happy Cloud sign-in securely, so Happy can't hold your place on the waitlist after it closes.",
+                                    );
+                                if (
+                                    deps.serverSessions?.get().sessions.get(connectionId)?.state !==
+                                    "signedIn"
+                                )
                                     return CLOUD_NOT_KEPT;
-                                // Every read is done. The writes run, from the
-                                // check that the sign-in still holds to the
-                                // last, with nothing waiting between them,
-                                // whenever whoever asked still wants them.
-                                let kept:
-                                    | { readonly ok: true }
-                                    | { readonly ok: false; readonly message: string } =
-                                    CLOUD_NOT_WANTED;
-                                const writes = (): void => {
-                                    if (
-                                        deps.serverSessions?.get().sessions.get(connectionId)
-                                            ?.state !== "signedIn"
-                                    ) {
-                                        kept = CLOUD_NOT_KEPT;
-                                        return;
-                                    }
-                                    if (created) desktopCloudServerCreatedUpdate(item.id, true);
-                                    // Remembered as waiting, listed yet or not.
-                                    const remembered =
-                                        deps.waitlist?.waitlisted(connectionId) ?? true;
-                                    const remote = remotes.get(item.id);
-                                    if (remote) {
-                                        if (created?.picture) {
-                                            remote.picturePending = created.picture;
-                                            pictureFollow(remote);
-                                        }
-                                        accessRefused(remote, "waitlisted");
-                                    }
-                                    kept = remembered ? { ok: true as const } : CLOUD_NOT_KEPT;
-                                };
-                                if (!write) writes();
-                                else if (!(await write(writes))) return CLOUD_NOT_WANTED;
-                                return kept;
+                                // Remembered as waiting, listed yet or not.
+                                const remembered = deps.waitlist?.waitlisted(connectionId) ?? true;
+                                const remote = cloudCreatedGive(item.id, created);
+                                if (remote) accessRefused(remote, "waitlisted");
+                                return remembered ? { ok: true as const } : CLOUD_NOT_KEPT;
                             },
                             async happyAgentCloudEnter(
                                 connectionId: string,
-                                created?: { readonly picture?: HappyAgentAvatarImage },
+                                created?: CloudCreated,
                             ) {
                                 const item = cloudItems([connectionId])[0];
                                 if (!item) return CLOUD_UNKNOWN;
-                                if (created) desktopCloudServerCreatedUpdate(item.id, true);
-                                const remote = remotes.get(item.id);
+                                const remote = cloudCreatedGive(item.id, created);
                                 // Kept waiting its turn until now: it connects afresh.
                                 if (remote?.entry.access) accessAdmitted(remote);
-                                if (created?.picture && remote) {
-                                    remote.picturePending = created.picture;
-                                    pictureFollow(remote);
-                                }
-                                // Ready only once its first screen is drawn:
-                                // a server that never gets there is Try again,
-                                // not an open that shows nothing.
+                                // A server that never draws its first screen is Try again.
                                 return (await cloudLand(
                                     item.id,
                                     Date.now() + CLOUD_SIGNED_IN_WAIT_MS,
                                 ))
                                     ? { ok: true as const }
-                                    : CLOUD_NOT_READY;
+                                    : cloudFailed("Happy couldn't finish opening this server.");
                             },
                             happyAgentCloudForget: cloudForget,
                         }

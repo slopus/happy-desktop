@@ -772,13 +772,10 @@ it("hands an invite link from a page the app shows to the window in the app's ow
 });
 
 it("waits for the window to hear that a server's sign-in ended", async () => {
-    let state: "signedIn" | "restoring" | "signedOut" = "signedIn";
+    let signedIn = true;
     const listeners = new Set<() => void>();
     const sessions = {
-        get: () => ({
-            loaded: true,
-            sessions: new Map([["cloud-acme", { connectionId: "cloud-acme", state }]]),
-        }),
+        signedIn: () => signedIn,
         subscribe(listener: () => void) {
             listeners.add(listener);
             return () => void listeners.delete(listener);
@@ -787,21 +784,14 @@ it("waits for the window to hear that a server's sign-in ended", async () => {
     const leaving = desktopCloudServerLeft(sessions, "cloud-acme", 1_000);
     // A change that is not this server's sign-in ending is not it.
     for (const listener of listeners) listener();
-    // Being restored is not ended either.
-    state = "restoring";
-    for (const listener of listeners) listener();
-    let left: boolean | undefined;
-    void leaving.then((value) => (left = value));
-    await Promise.resolve();
-    expect(left).toBeUndefined();
-    state = "signedOut";
+    signedIn = false;
     for (const listener of listeners) listener();
     expect(await leaving).toBe(true);
     expect(listeners.size).toBe(0);
     // Already signed out: nothing to wait for.
     expect(await desktopCloudServerLeft(sessions, "cloud-acme", 1_000)).toBe(true);
     // Never heard: it says so rather than waiting for ever.
-    state = "restoring";
+    signedIn = true;
     expect(await desktopCloudServerLeft(sessions, "cloud-acme", 10)).toBe(false);
     expect(listeners.size).toBe(0);
 });
