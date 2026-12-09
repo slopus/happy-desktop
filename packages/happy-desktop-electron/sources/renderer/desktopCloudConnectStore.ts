@@ -15,6 +15,7 @@ import {
     type HappyCloudFlowResult,
     type HappyCloudFlowScreen,
     type ServerAccess,
+    type ServerSessionsStore,
 } from "happy-desktop-state";
 import type {
     CloudConnectAvailability,
@@ -27,7 +28,6 @@ import type {
     DesktopHappyCloudAccount,
     HappyDesktopBridge,
 } from "../shared/desktopContract";
-import type { DesktopCloudKeptBy } from "./desktopCloudKeptBy";
 import type { DesktopCloudSignInMemory } from "./desktopCloudSignInMemory";
 import {
     HAPPY_CLOUD_ACCOUNT_ID,
@@ -132,15 +132,17 @@ export interface DesktopCloudConnectStore {
     /**
      * The account the shell holds changed outside the flow: an invitation
      * signed one in or out. What was asked as the account before is never
-     * given to the flow as the current one's: a screen that shows that
-     * account's servers reads them again, as whoever is signed in now, and
-     * its session ending ends nobody else's. Held while covered, like answers.
+     * given to the flow as the current one's: every screen with that
+     * account's list under it, a server's from that list included, is put up
+     * again and reads the servers as whoever is signed in now, and what was
+     * held for it is let go. Only a kept server's own screen stays. Held
+     * while covered, like answers.
      */
     accountChanged(): void;
     /**
      * Something other than the flow, an invitation, signs this app in to a
-     * server, by its connection ID: no answer the flow no longer waits for
-     * may remove that server's connection any more.
+     * server, by its connection ID: no ask of the flow's from before, its
+     * token on its way or not, may remove that server's connection any more.
      */
     connectionAdopt(connectionId: string): void;
 }
@@ -211,11 +213,14 @@ export interface DesktopCloudConnectServers {
      * `keep`: the server is kept in this app as one waiting its turn, with
      * the picture it is given once it lets its member in. `ok` only once its
      * sign-in and its place on the waitlist are stored where a restart finds
-     * them. `created` marks a server the name form just made.
+     * them. `created` marks a server the name form just made. `wanted` is
+     * asked after every read, right before the first write: once it answers
+     * no, nothing is written.
      */
     keep(
         connectionId: string,
-        created?: { readonly picture?: HappyAgentAvatarImage },
+        created: { readonly picture?: HappyAgentAvatarImage } | undefined,
+        wanted: () => boolean,
     ): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
     /**
      * `enter`: the server, which lets its member in, is connected, and the
@@ -232,12 +237,17 @@ export interface DesktopCloudConnectServers {
     /** Stops listing a server whose connection the shell removed. */
     forget(connectionId: string): void;
     /**
-     * A server waiting its turn whose own sign-in ended and could not be
-     * renewed as the account it was kept by: shown as any server whose
-     * sign-in ended, where the person signs in to it again.
+     * A server waiting its turn whose own sign-in ended: shown as any server
+     * whose sign-in ended, where the person signs in to it again.
      */
     signInShow?(connectionId: string): void;
 }
+
+/**
+ * The shell's word on a server's own sign-in: `restoring` while one kept from
+ * an earlier run is being refreshed, which becomes one of the other two.
+ */
+export type DesktopCloudServerSession = "signedIn" | "restoring" | "signedOut";
 
 /**
  * A bundled asset's bytes. The bundler inlines a small one as a `data:` URL,
@@ -316,6 +326,7 @@ const TIMED_OUT_ANSWER = { ok: false, code: "timed_out", message: TIMED_OUT } as
 const CREATE_FAILED = "The server couldn't be created.";
 const SIGN_IN_FAILED = "Signing in didn't work.";
 const SERVER_SIGN_IN_ENDED = "Your sign-in to this server ended.";
+const SERVER_SIGN_IN_RESTORING = "Happy is still signing in to this server. Try again.";
 const SIGN_IN_REQUIRED = "sign_in_required";
 
 /**
@@ -428,16 +439,22 @@ const windowFocused = (): boolean =>
  *   from `load` (`homeLoad`), inside the list they arrived with.
  * - An answer nobody waits for changes nothing the person can see: what it
  *   carries (the servers' names and pictures, the email, the remembered
- *   sign-in, what analytics hears) is written only once the step took it,
- *   and a server's connection its work saved is removed again, unless a
- *   later attempt or an invitation took it on (`owners`).
+ *   sign-in, what analytics hears) is written only once the step took it.
+ *   A server's connection the flow's asks saved is removed again once the
+ *   last of them is answered, unless an answer the flow took or an
+ *   invitation took it on (`saved`).
+ * - A write or a call to the shell made for a ticket comes right after the
+ *   check that the flow still waits for it with nothing over it, with no
+ *   wait between the two (`wanted`).
  * - While an invitation covers the flow's screen, answers, ticks, the name
  *   check's word and a keep's write are held until the screen is on top
- *   again (`coveredUpdate`). What was asked as an account the invitation
- *   replaced never ends the current one's session (`accountChanged`).
+ *   again (`coveredUpdate`). Once the account changed under it, every screen
+ *   with a list under it is put up again for the account there now, and
+ *   what was held for the old one is let go (`accountChanged`).
  * - `expired` is the session of the account the flow acts as. A kept
- *   server's own screen has none under it: its ended sign-in is renewed only
- *   as the account it was kept by (`keptBy`), else shown as ended.
+ *   server's own screen has none under it, and never asks the account for a
+ *   token: its ended sign-in is shown as ended, where the person signs in to
+ *   it again, and one still being restored is waited for.
  *
  * Outside the model, around it: the sign-in itself (the welcome's ways, the
  * browser, the emailed code, a test account), which shows while the flow is
@@ -465,11 +482,6 @@ export function desktopCloudConnectStoreCreate(input: {
      * welcome. Absent, nothing is remembered.
      */
     readonly memory?: DesktopCloudSignInMemory;
-    /**
-     * Which account each server was kept or opened as. Absent, a server
-     * waiting its turn whose sign-in ended is never signed in to again here.
-     */
-    readonly keptBy?: DesktopCloudKeptBy;
     /** Decodes and crops the picture the create step is given. */
     readonly photoCodec?: HappyAgentProfilePhotoCodec;
     /**
@@ -480,10 +492,11 @@ export function desktopCloudConnectStoreCreate(input: {
     /** Whether a server, by its connection ID, is already in this app. */
     readonly inApp?: (connectionId: string) => boolean;
     /**
-     * Whether this app holds a live sign-in to a server, by its connection
-     * ID. Asking such a server needs no new token from the account.
+     * The shell's word on each server's own sign-in, by connection ID.
+     * Asking a server signed in to needs no new token from the account; one
+     * still being restored is waited for. Absent, no server is signed in.
      */
-    readonly signedIn?: (connectionId: string) => boolean;
+    readonly sessions?: Pick<ServerSessionsStore, "get" | "subscribe">;
     /** Told what the screen did; nothing waits on it. */
     readonly report?: (report: DesktopCloudConnectReport) => void;
     /**
@@ -577,32 +590,26 @@ export function desktopCloudConnectStoreCreate(input: {
     // a sign-out, and a token issued each start another. Reads that belong
     // together are of one session or say nothing of it.
     let session = 0;
-    // The asks under way, by server: a connection one of them uses is not
-    // removed for another's sake.
-    const asking = new Map<string, number>();
-    // The attempt that may remove a server's connection this flow saved, by
-    // server: the ask that saved it, or a later one that took it on. Once the
-    // flow takes an answer with it, or an invitation signs in to the server,
-    // none may: an older attempt's late answer never undoes a later one's.
-    const owners = new Map<string, object>();
-    // Which account the flow acts as, as far as this window knows: an
-    // invitation that signs one in or out under it starts another. What was
-    // asked as an earlier one is never given to the flow as the current one's.
-    let account = 0;
+    // The connections this flow's asks are about to save or saved, by server,
+    // for servers that were not in this app: made here, and not yet taken on
+    // by an answer the flow took or by an invitation (which delete the
+    // record). `asks` counts the asks for it not yet answered; once the last
+    // is, the connection is removed, unless the screen on show still uses it,
+    // where the next ask decides. Made before the token is asked for, so an
+    // invitation that takes the server on meanwhile ends it for good.
+    const saved = new Map<string, { asks: number; connectionId?: string }>();
     let availabilityTimer: ReturnType<typeof setTimeout> | undefined;
+    // The name typed last, by edit, and the edit whose check is out.
+    let nameEdit = 0;
+    let nameAsking: number | undefined;
     let pollTimer: ReturnType<typeof setInterval> | undefined;
     let polled: HappyCloudFlowScreen["kind"] | undefined;
     // An invitation is drawn over the flow's screen: answers wait in `held`,
     // a tick in `tickHeld`, the name check's word in `nameHeld`, a change of
-    // account in `accountHeld`, and a waitlisted server's keep in
-    // `uncoveredWaits`, until it is gone.
+    // account in `accountHeld`, and writes in `uncoveredWaits`, until it is
+    // gone.
     let covered = false;
-    const held: {
-        readonly ticket: number;
-        readonly answer: Answer;
-        /** The account it was asked as. */
-        readonly account: number;
-    }[] = [];
+    const held: { readonly ticket: number; readonly answer: Answer }[] = [];
     let tickHeld = false;
     let nameHeld: (() => void) | undefined;
     let accountHeld = false;
@@ -919,8 +926,9 @@ export function desktopCloudConnectStoreCreate(input: {
      * same ticket. What is told is what the person saw: only once the flow
      * took the answer (or, at the limit, `ticketed` tells the timeout).
      */
-    const serverMake = async (name: string, startedAt: number): Promise<Answer> => {
+    const serverMake = async (name: string, ticket: number, startedAt: number): Promise<Answer> => {
         await signedOutSettled();
+        if (!(await wantedAfterCover(ticket))) return { result: FAILED };
         const answer = await cloud
             .serverCreate(name)
             .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }));
@@ -950,20 +958,21 @@ export function desktopCloudConnectStoreCreate(input: {
     };
 
     /**
-     * A server's connection the shell saved for an ask nobody waits for any
-     * more is removed again: it was not in this app before the flow asked, and
-     * is not shown as joined. Only the attempt that owns it removes it: once a
-     * later attempt took it on, the flow took an answer with it, or an
-     * invitation signed in to the server, it is never removed, whenever this
-     * answer comes and whatever the flow shows by then. One another ask, or
-     * the screen on show, still uses is left alone too.
+     * One of a saved connection's asks is answered, taken or not. Once none
+     * is left, the connection is removed again, unless the screen on show
+     * still uses it (Try again asks with it, and decides then): nothing
+     * took it on. An answer the flow took with it, or an invitation that
+     * signed in to the server, deleted the record already; an older ask's
+     * late answer then finds none, and undoes nothing a later one did.
      */
-    const connectionAbandon = (server: string, connectionId: string, attempt: object): void => {
-        if (owners.get(server) !== attempt) return;
-        if ((asking.get(server) ?? 0) > 0) return;
+    const savedSettle = (server: string, record: { asks: number; connectionId?: string }): void => {
+        record.asks -= 1;
+        if (record.asks > 0 || saved.get(server) !== record) return;
         const screen = flow.screen;
         if ("server" in screen && screen.server === server) return;
-        owners.delete(server);
+        saved.delete(server);
+        const { connectionId } = record;
+        if (connectionId === undefined) return;
         fresh.delete(server);
         void Promise.resolve()
             .then(() => cloud.serverRemove(server))
@@ -972,39 +981,11 @@ export function desktopCloudConnectStoreCreate(input: {
     };
 
     /**
-     * A server waiting its turn, on its own screen with no account's list
-     * under it, whose sign-in ended: as the account signed in now lists it,
-     * but only while that account is the one it was kept by. `undefined`
-     * otherwise, and whenever the account cannot be read.
-     */
-    const keptListed = async (
-        server: string,
-        connectionId: string,
-    ): Promise<HappyCloudServer | undefined> => {
-        const keeper = input.keptBy?.get(connectionId);
-        if (keeper === undefined) return undefined;
-        await signedOutSettled();
-        const read = cloud.homeRead
-            ? await cloud
-                  .homeRead()
-                  .then((answer) =>
-                      answer.ok
-                          ? { servers: answer.value.servers, email: answer.value.account?.email }
-                          : undefined,
-                  )
-            : await Promise.all([cloud.serversList(), accountRead()]).then(([listed, about]) =>
-                  listed.ok ? { servers: listed.value, email: about?.email } : undefined,
-              );
-        if (read?.email === undefined || read.email.toLowerCase() !== keeper.toLowerCase())
-            return undefined;
-        return read.servers.find((entry) => entry.name === server);
-    };
-
-    /**
-     * A server waiting its turn whose sign-in ended and is not renewed here:
-     * never a session ended, which would sign out an account the server may
-     * not be kept by. Once the flow takes it, the reservation gives way to the
-     * server itself, shown as any server whose sign-in ended.
+     * A server waiting its turn whose own sign-in ended: never a session
+     * ended, which would sign out an account the server may not be kept by,
+     * and never a token asked of whichever account is signed in. Once the
+     * flow takes it, the reservation gives way to the server itself, shown
+     * as any server whose sign-in ended.
      */
     const keptSignInEnded = (connectionId: string): Answer => ({
         result: FAILED,
@@ -1024,52 +1005,88 @@ export function desktopCloudConnectStoreCreate(input: {
     });
 
     /**
+     * The shell's word on a server's own sign-in, once it is not being
+     * restored, or `restoring` still at the ask's limit.
+     */
+    const sessionSettled = (connectionId: string): Promise<DesktopCloudServerSession> => {
+        const { sessions } = input;
+        if (!sessions) return Promise.resolve("signedOut");
+        // Until the shell first answers, any sign-in it kept may still be restored.
+        const state = (): DesktopCloudServerSession => {
+            const known = sessions.get();
+            if (!known.loaded) return "restoring";
+            return known.sessions.get(connectionId)?.state ?? "signedOut";
+        };
+        if (state() !== "restoring") return Promise.resolve(state());
+        return new Promise((resolve) => {
+            let unsubscribe = (): void => undefined;
+            const done = (): void => {
+                clearTimeout(timer);
+                unsubscribe();
+                resolve(state());
+            };
+            const timer = setTimeout(done, ASK_LIMIT_MS);
+            unsubscribe = sessions.subscribe(() => {
+                if (state() !== "restoring") done();
+            });
+        });
+    };
+
+    /**
      * `ask`: a token for the server, then the server's own answer. The pass
      * is the server's connection in this app, whose sign-in the shell holds.
      * A server the app is signed in to already needs no new token, so asking
-     * a reservation again never spends the account's session. An ask nobody
-     * waits for once its token arrives goes no further. `kept`: asked from a
-     * kept server's own screen, which no account's session is under.
+     * a reservation again never spends the account's session; one whose
+     * sign-in is being restored is waited for. An ask nobody waits for goes
+     * no further. `kept`: asked from a kept server's own screen, which no
+     * account's session is under.
      */
     const serverAsk = async (server: string, ticket: number, kept: boolean): Promise<Answer> => {
         if (!happyCloudServerNameValid(server)) return { result: FAILED };
-        asking.set(server, (asking.get(server) ?? 0) + 1);
-        const attempt = {};
         let pass = happyCloudConnectionId(server);
+        // A connection the flow saved and has not settled is this ask's too.
+        let record = saved.get(server);
+        if (record) record.asks += 1;
         const answer = await (async (): Promise<Answer> => {
-            // Kept or open before this ask: its connection is not this ask's to remove.
+            // Kept or open before this ask: its connection is not the flow's to remove.
             const before = input.inApp?.(pass) === true;
-            if (input.signedIn?.(pass) !== true) {
-                const listed = kept
-                    ? await keptListed(server, pass).catch(() => undefined)
-                    : known.get(server);
+            const state = await sessionSettled(pass);
+            if (state === "restoring") return { result: FAILED, words: SERVER_SIGN_IN_RESTORING };
+            if (state === "signedOut") {
+                if (kept) return keptSignInEnded(pass);
+                const listed = known.get(server);
                 if (!listed)
-                    return kept
-                        ? keptSignInEnded(pass)
-                        : { result: FAILED, words: "Sign in to Happy Cloud to open this server." };
+                    return { result: FAILED, words: "Sign in to Happy Cloud to open this server." };
                 await signedOutSettled();
+                if (!(await wantedAfterCover(ticket))) return { result: FAILED };
+                // Before the token is asked for: what it saves is the flow's
+                // to remove until something takes it on.
+                if (!record) {
+                    record = saved.get(server);
+                    if (record) record.asks += 1;
+                    else if (!before) {
+                        record = { asks: 1 };
+                        saved.set(server, record);
+                    }
+                }
                 const connecting = cloud.serverConnect(listed.id);
                 connects.add(connecting);
                 const added = await connecting
                     .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }))
                     .finally(() => connects.delete(connecting));
-                if (!added.ok) {
-                    if (kept) return keptSignInEnded(pass);
+                if (!added.ok)
                     return added.code === SIGN_IN_REQUIRED
                         ? { result: EXPIRED }
                         : { result: FAILED, words: added.message };
-                }
                 // The shell ended the account's session as it issued the token.
                 session += 1;
                 pass = added.value;
-                // New to this app: this attempt's to remove, and joined once
-                // it is kept or opened, by this ask or one that tries again.
-                if (!before) {
-                    owners.set(server, attempt);
-                    fresh.add(server);
-                } else if (owners.has(server)) owners.set(server, attempt);
-                if (happyCloudFlowWaits(flow.screen) !== ticket) return { result: FAILED };
-            } else if (owners.has(server)) owners.set(server, attempt);
+                if (record) record.connectionId = pass;
+                // New to this app: joined once it is kept or opened, by this
+                // ask or one that tries again.
+                if (!before) fresh.add(server);
+            }
+            if (!(await wantedAfterCover(ticket))) return { result: FAILED };
             const asked = await input.servers
                 .ask(pass)
                 .catch(() => ({ ok: false as const, message: UNREACHABLE }));
@@ -1077,19 +1094,24 @@ export function desktopCloudConnectStoreCreate(input: {
             if (asked.access === undefined) return { result: FAILED, words: UNREACHABLE };
             return {
                 result: { type: "admitted", access: asked.access, pass },
-                // The flow goes on with it: no attempt removes it any more.
+                // The flow goes on with it: nothing removes it any more.
                 taken: () => {
-                    owners.delete(server);
+                    saved.delete(server);
                     if (!before) fresh.add(server);
                 },
             };
-        })().finally(() => {
-            const left = (asking.get(server) ?? 1) - 1;
-            if (left > 0) asking.set(server, left);
-            else asking.delete(server);
-        });
-        const connectionId = pass;
-        return { ...answer, dropped: () => connectionAbandon(server, connectionId, attempt) };
+        })().catch((): Answer => ({ result: FAILED, words: UNREACHABLE }));
+        const settled = (): void => {
+            if (record) savedSettle(server, record);
+        };
+        return {
+            ...answer,
+            taken: () => {
+                answer.taken?.();
+                settled();
+            },
+            dropped: settled,
+        };
     };
 
     /** The picture a server this flow made is given: the one it was kept with, else the form's. */
@@ -1106,20 +1128,14 @@ export function desktopCloudConnectStoreCreate(input: {
     /**
      * `keep`: the server kept waiting its turn, with the picture it is given
      * once it lets its member in. `ready` only once its sign-in and its place
-     * on the waitlist are stored where a restart finds them.
+     * on the waitlist are stored where a restart finds them. Every read comes
+     * first; the shell writes only while the flow still waits for it with
+     * nothing over it.
      */
-    const serverKeep = async (
-        server: string,
-        pass: string,
-        ticket: number,
-        keeper: string | undefined,
-    ): Promise<Answer> => {
+    const serverKeep = async (server: string, pass: string, ticket: number): Promise<Answer> => {
         const created = await madePicture(server);
-        // Nothing is written under an invitation, nor for a keep the flow no
-        // longer waits for: it was dismissed or timed out meanwhile.
-        await uncovered();
-        if (happyCloudFlowWaits(flow.screen) !== ticket) return { result: FAILED };
-        const kept = await input.servers.keep(pass, created);
+        if (!(await wantedAfterCover(ticket))) return { result: FAILED };
+        const kept = await input.servers.keep(pass, created, wanted(ticket));
         if (!kept.ok) return { result: FAILED, words: kept.message };
         return {
             result: READY,
@@ -1127,24 +1143,22 @@ export function desktopCloudConnectStoreCreate(input: {
                 // The form is gone by the time the server lets its member in.
                 if (made?.server === server && created?.picture)
                     made = { ...made, picture: created.picture };
-                if (keeper !== undefined) input.keptBy?.set(pass, keeper);
                 joinedReport(server);
             },
         };
     };
 
-    /** `enter`: with the pass of the answer that let the account in, and no second token. */
-    const serverEnter = async (
-        server: string,
-        pass: string,
-        keeper: string | undefined,
-    ): Promise<Answer> => {
-        const entered = await input.servers.enter(pass, await madePicture(server));
+    /**
+     * `enter`: with the pass of the answer that let the account in, and no
+     * second token. Connected only while the flow still waits for it with
+     * nothing over it.
+     */
+    const serverEnter = async (server: string, pass: string, ticket: number): Promise<Answer> => {
+        const created = await madePicture(server);
+        if (!(await wantedAfterCover(ticket))) return { result: FAILED };
+        const entered = await input.servers.enter(pass, created);
         if (!entered.ok) return { result: FAILED, words: entered.message };
-        return {
-            result: READY,
-            ...(keeper === undefined ? {} : { taken: () => input.keptBy?.set(pass, keeper) }),
-        };
+        return { result: READY };
     };
 
     /** A server new to this app, joined from its row rather than made here, is told once. */
@@ -1182,46 +1196,50 @@ export function desktopCloudConnectStoreCreate(input: {
      * flow's screen. What the answer carries is written only if the step
      * takes it; one it does not take is let go.
      */
-    const answerGive = (ticket: number, answer: Answer, askedAs: number): void => {
+    const answerGive = (ticket: number, answer: Answer): void => {
         if (covered) {
-            held.push({ ticket, answer, account: askedAs });
+            held.push({ ticket, answer });
             return;
         }
-        answerHear(ticket, answer, askedAs);
+        answerHear(ticket, answer);
     };
 
-    /**
-     * Gives the flow an answer. One asked as an account since left never says
-     * the current account's session ended: it is a failure.
-     */
-    const answerHear = (ticket: number, answer: Answer, askedAs: number): void => {
-        const heard: Answer =
-            askedAs === account || answer.result.type !== "expired"
-                ? answer
-                : { result: FAILED, ...(answer.dropped ? { dropped: answer.dropped } : {}) };
-        send({ type: "answer", ticket, result: heard.result }, heard);
+    const answerHear = (ticket: number, answer: Answer): void => {
+        send({ type: "answer", ticket, result: answer.result }, answer);
     };
 
     /** Settles once no invitation covers the flow's screen. */
     const uncovered = (): Promise<void> =>
         covered ? new Promise((resume) => uncoveredWaits.add(resume)) : Promise.resolve();
 
+    /** Whether the flow still waits for `ticket` with nothing over it. */
+    const wanted = (ticket: number) => (): boolean =>
+        !covered && happyCloudFlowWaits(flow.screen) === ticket;
+
     /**
-     * The account changed under the flow. A screen that shows the account's
-     * servers, or is reading them, is taken down and put up again as one
-     * move, reading them as whoever is signed in now. A server's own screen
-     * stays: what it asks of the server is the server's, not the account's.
+     * Once nothing covers the flow's screen, whether it still waits for
+     * `ticket`. A write or a call to the shell made for the ticket follows it
+     * with no wait between.
+     */
+    const wantedAfterCover = async (ticket: number): Promise<boolean> => {
+        await uncovered();
+        return wanted(ticket)();
+    };
+
+    /**
+     * The account changed under the flow. Every screen with the account's
+     * list under it, a server's from that list included, is taken down and
+     * put up again as one move, reading the servers as whoever is signed in
+     * now: what was asked as the account before is let go with it. Only a
+     * kept server's own screen, which no list is under, stays.
      */
     const accountFollow = (): void => {
-        const { kind } = flow.screen;
-        if (
-            kind !== "loading" &&
-            kind !== "loadFailed" &&
-            kind !== "list" &&
-            kind !== "naming" &&
-            kind !== "creating"
-        )
-            return;
+        const screen = flow.screen;
+        const listUnder =
+            screen.kind === "loading" ||
+            screen.kind === "loadFailed" ||
+            ("home" in screen && screen.home !== undefined);
+        if (!listUnder) return;
         label = undefined;
         known.clear();
         images.clear();
@@ -1254,7 +1272,6 @@ export function desktopCloudConnectStoreCreate(input: {
         timedOut?: () => void,
     ): void => {
         let waiting = true;
-        const askedAs = account;
         const answer = (answered: Answer): void => {
             if (!waiting) {
                 answered.dropped?.();
@@ -1262,7 +1279,7 @@ export function desktopCloudConnectStoreCreate(input: {
             }
             waiting = false;
             clearTimeout(timer);
-            answerGive(ticket, answered, askedAs);
+            answerGive(ticket, answered);
         };
         const timer = setTimeout(
             () =>
@@ -1278,10 +1295,6 @@ export function desktopCloudConnectStoreCreate(input: {
             .then(answer, () => answer({ result: FAILED, words: UNREACHABLE }));
     };
 
-    /** The account a server is kept or opened as: whose list the screen has, where it says. */
-    const keeperOf = (screen: HappyCloudFlowScreen): string | undefined =>
-        "home" in screen ? screen.home?.account?.email : undefined;
-
     const run = (effect: HappyCloudFlowEffect): void => {
         switch (effect.type) {
             case "load":
@@ -1292,7 +1305,7 @@ export function desktopCloudConnectStoreCreate(input: {
                 ticketed(
                     effect.ticket,
                     CREATE_LIMIT_MS,
-                    () => serverMake(effect.name, startedAt),
+                    () => serverMake(effect.name, effect.ticket, startedAt),
                     () =>
                         report({
                             kind: "serverCreated",
@@ -1310,20 +1323,16 @@ export function desktopCloudConnectStoreCreate(input: {
                 );
                 return;
             }
-            case "enter": {
-                const keeper = keeperOf(flow.screen);
+            case "enter":
                 ticketed(effect.ticket, ENTER_LIMIT_MS, () =>
-                    serverEnter(effect.server, effect.pass, keeper),
+                    serverEnter(effect.server, effect.pass, effect.ticket),
                 );
                 return;
-            }
-            case "keep": {
-                const keeper = keeperOf(flow.screen);
+            case "keep":
                 ticketed(effect.ticket, KEEP_LIMIT_MS, () =>
-                    serverKeep(effect.server, effect.pass, effect.ticket, keeper),
+                    serverKeep(effect.server, effect.pass, effect.ticket),
                 );
                 return;
-            }
             case "open":
                 joinedReport(effect.server);
                 input.servers.open(happyCloudConnectionId(effect.server));
@@ -1721,7 +1730,7 @@ export function desktopCloudConnectStoreCreate(input: {
         send({ type: "opened", account: true });
     };
 
-    return {
+    const store: DesktopCloudConnectStore = {
         ...(picture ? { picture } : {}),
         get: () => view,
         subscribe(listener) {
@@ -1815,6 +1824,9 @@ export function desktopCloudConnectStoreCreate(input: {
             if (flow.screen.kind !== "naming" || !form) return;
             const name = raw.trim().toLowerCase();
             if (availabilityTimer) clearTimeout(availabilityTimer);
+            availabilityTimer = undefined;
+            // Each edit is its own check: an earlier one's word is never this one's.
+            const edit = ++nameEdit;
             const valid = happyCloudServerNameValid(name);
             const availability: CloudConnectAvailability =
                 name !== "" && valid ? "checking" : "idle";
@@ -1831,6 +1843,7 @@ export function desktopCloudConnectStoreCreate(input: {
                     ? form
                     : undefined;
             availabilityTimer = setTimeout(() => {
+                availabilityTimer = undefined;
                 const shown = checked();
                 if (!shown) return;
                 if (!valid) {
@@ -1839,7 +1852,7 @@ export function desktopCloudConnectStoreCreate(input: {
                     return;
                 }
                 // Never "checking" for ever: past its limit, Happy Cloud didn't answer.
-                const askedAs = account;
+                nameAsking = edit;
                 void within(
                     cloud
                         .availability(name)
@@ -1847,12 +1860,17 @@ export function desktopCloudConnectStoreCreate(input: {
                     AVAILABILITY_LIMIT_MS,
                     TIMED_OUT_ANSWER,
                 ).then((answer) => {
+                    if (nameAsking === edit) nameAsking = undefined;
+                    // A name edited since: this word is for no name on show,
+                    // and never takes the place of one held for the current.
+                    if (edit !== nameEdit) return;
                     // Heard as an answer is: held under an invitation, and
-                    // nothing at all once the account it was asked as is left.
+                    // nothing at all once its form is gone (the account
+                    // changed under it, or the person left it).
                     const heard = (): void => {
                         const shown = checked();
                         const screen = flow.screen;
-                        if (askedAs !== account || !shown || screen.kind !== "naming") return;
+                        if (!shown || screen.kind !== "naming") return;
                         // The account's session is over: its sign-in, not a name refused.
                         if (!answer.ok && answer.code === SIGN_IN_REQUIRED) {
                             send({ type: "sessionEnded" });
@@ -1993,18 +2011,26 @@ export function desktopCloudConnectStoreCreate(input: {
             covered = next;
             if (covered) return;
             // On top again: the account it changed to, what arrived
-            // meanwhile in order, the name check's word, a keep's write, then
-            // one tick.
+            // meanwhile in order, the name check's word, a write, then one
+            // tick.
             const replay = held.splice(0);
             if (accountHeld) {
                 accountHeld = false;
                 accountFollow();
             }
-            for (const { ticket, answer, account: askedAs } of replay)
-                answerHear(ticket, answer, askedAs);
+            for (const { ticket, answer } of replay) answerHear(ticket, answer);
             const name = nameHeld;
             nameHeld = undefined;
             name?.();
+            // A name still checking with no check out and none to come is
+            // checked again: it never stays "checking" with nothing asked.
+            if (
+                flow.screen.kind === "naming" &&
+                form?.availability === "checking" &&
+                nameAsking === undefined &&
+                availabilityTimer === undefined
+            )
+                store.createNameUpdate(form.name);
             const resumed = [...uncoveredWaits];
             uncoveredWaits.clear();
             for (const resume of resumed) resume();
@@ -2014,14 +2040,14 @@ export function desktopCloudConnectStoreCreate(input: {
             }
         },
         accountChanged() {
-            account += 1;
             session += 1;
             if (covered) accountHeld = true;
             else accountFollow();
         },
         connectionAdopt(connectionId) {
             const server = happyCloudServerNameOf(connectionId);
-            if (server !== undefined) owners.delete(server);
+            if (server !== undefined) saved.delete(server);
         },
     };
+    return store;
 }

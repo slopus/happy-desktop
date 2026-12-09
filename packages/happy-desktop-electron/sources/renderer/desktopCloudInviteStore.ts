@@ -4,6 +4,7 @@ import {
     happyExternalLinkParse,
     type HappyCloudInviteLink,
     type HappyCloudInviteStore,
+    type ServerSessionsStore,
 } from "happy-desktop-state";
 import type { DesktopHappyCloud, HappyDesktopBridge } from "../shared/desktopContract";
 import { HAPPY_CLOUD_ACCOUNT_ID, happyCloudConnectionId } from "../shared/happyCloud";
@@ -191,18 +192,20 @@ export function desktopCloudInviteStoreCreate(input: {
  * Waits for the window to hear that a server's sign-in ended. The shell ends
  * it and says only that sign-ins changed; the window then reads them, and
  * whatever follows a sign-in ending (the connection closing, what was kept
- * under it being erased) runs as it does. `signedIn` reads the window's own
- * copy. Answers `false` when `timeoutMs` passes first.
+ * under it being erased) runs as it does. `sessions` is the window's own
+ * copy, where a sign-in still being restored has not ended either. Answers
+ * `false` when `timeoutMs` passes first.
  */
 export function desktopCloudServerLeft(
-    sessions: {
-        signedIn(connectionId: string): boolean;
-        subscribe(listener: () => void): () => void;
-    },
+    sessions: Pick<ServerSessionsStore, "get" | "subscribe">,
     connectionId: string,
     timeoutMs: number,
 ): Promise<boolean> {
-    if (!sessions.signedIn(connectionId)) return Promise.resolve(true);
+    const held = (): boolean => {
+        const state = sessions.get().sessions.get(connectionId)?.state;
+        return state === "signedIn" || state === "restoring";
+    };
+    if (!held()) return Promise.resolve(true);
     return new Promise((resolve) => {
         let unsubscribe = (): void => undefined;
         const done = (left: boolean): void => {
@@ -212,7 +215,7 @@ export function desktopCloudServerLeft(
         };
         const timer = setTimeout(() => done(false), timeoutMs);
         unsubscribe = sessions.subscribe(() => {
-            if (!sessions.signedIn(connectionId)) done(true);
+            if (!held()) done(true);
         });
     });
 }

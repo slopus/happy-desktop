@@ -278,9 +278,11 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
     // the server again until it lets them in.
     const access = entry?.access;
     // A server that wants a sign-in before its first workspace has nothing to
-    // show but the way in, so the window says that rather than waiting.
+    // show but the way in, so the window says that rather than waiting. A
+    // sign-in that ended comes before a waitlist or a ban: without it the
+    // server can't be asked again, nor say it lets its member in.
     const content =
-        entry && access ? (
+        entry && access && !signInEmpty ? (
             <CloudServerAccessScreen
                 access={access.state}
                 appearance={appearance.mode}

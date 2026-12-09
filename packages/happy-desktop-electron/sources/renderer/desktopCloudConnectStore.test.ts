@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { HappyAgentProfilePhotoCodec } from "happy-desktop-state";
+import type { HappyAgentProfilePhotoCodec, ServerSession } from "happy-desktop-state";
 import type {
     DesktopHappyCloud,
     DesktopHappyCloudEmailCodeResult,
@@ -440,8 +440,6 @@ function world(
         readonly email?: boolean;
         readonly photoCodec?: HappyAgentProfilePhotoCodec;
         readonly placeholderStillUrl?: (seed: string) => string;
-        /** Which account each server was kept or opened as, by connection ID. */
-        readonly keptBy?: Map<string, string>;
     } = {},
 ) {
     vi.useFakeTimers();
@@ -463,16 +461,39 @@ function world(
     const signOut = held<[], undefined>();
     const emailStart = held<[string], DesktopHappyCloudEmailCodeResult>();
     const emailVerify = held<[string, string], DesktopHappyCloudEmailCodeResult>();
-    /** The connections the shell holds a live sign-in for, and the ones in this app. */
+    /**
+     * The connections the shell holds a live sign-in for, those whose sign-in
+     * kept from an earlier run it is still restoring, and the ones in this app.
+     */
     const session = new Set<string>();
+    const restoring = new Set<string>();
     const app = new Set<string>();
+    const sessionListeners = new Set<() => void>();
+    const sessions = {
+        get: () => ({
+            loaded: true,
+            sessions: new Map<string, ServerSession>([
+                ...[...session].map((id): [string, ServerSession] => [
+                    id,
+                    { connectionId: id, state: "signedIn" },
+                ]),
+                ...[...restoring].map((id): [string, ServerSession] => [
+                    id,
+                    { connectionId: id, state: "restoring" },
+                ]),
+            ]),
+        }),
+        subscribe(listener: () => void) {
+            sessionListeners.add(listener);
+            return () => void sessionListeners.delete(listener);
+        },
+    };
     /** Whose session the shell holds: who signed in last, until it ends. */
     const holder: { current: string | undefined } = { current: undefined };
     const keep = vi.fn<DesktopCloudConnectServers["keep"]>(async () => ({ ok: true }));
     const open = vi.fn<DesktopCloudConnectServers["open"]>();
     const forget = vi.fn<DesktopCloudConnectServers["forget"]>();
     const signInShow = vi.fn<NonNullable<DesktopCloudConnectServers["signInShow"]>>();
-    const keptBy = options.keptBy ?? new Map<string, string>();
     const serverRemove = vi.fn(async (name: string) => {
         session.delete(`cloud-${name}`);
         app.delete(`cloud-${name}`);
@@ -527,16 +548,12 @@ function world(
         },
         servers: { ask: ask.fn, keep, enter: enter.fn, open, forget, signInShow },
         memory,
-        keptBy: {
-            get: (connectionId) => keptBy.get(connectionId),
-            set: (connectionId, email) => void keptBy.set(connectionId, email),
-        },
         ...(options.photoCodec ? { photoCodec: options.photoCodec } : {}),
         ...(options.placeholderStillUrl
             ? { placeholderStillUrl: options.placeholderStillUrl }
             : {}),
         inApp: (connectionId) => app.has(connectionId),
-        signedIn: (connectionId) => session.has(connectionId),
+        sessions,
         report: (report) => reports.push(report),
     });
     /** Every screen drawn, in order. */
@@ -558,13 +575,18 @@ function world(
         emailStart,
         emailVerify,
         session,
+        restoring,
+        /** The shell says its sign-ins changed. */
+        sessionsChanged() {
+            for (const listener of sessionListeners) listener();
+        },
+        sessionListeners,
         app,
         holder,
         keep,
         open,
         forget,
         signInShow,
-        keptBy,
         serverRemove,
         accountSignOut,
         /** From now on, the account's sign-out waits for the test to answer it. */
@@ -676,7 +698,7 @@ it("reserves an account's first server while new servers start on the waitlist, 
     take(w.ask).answer({ ok: true, access: "waitlisted" });
     await settle();
     // Kept in the step that took the server's answer, and not opened.
-    expect(w.keep.mock.calls).toEqual([["cloud-acme", {}]]);
+    expect(w.keep.mock.calls).toEqual([["cloud-acme", {}, expect.any(Function)]]);
     expect(w.open).not.toHaveBeenCalled();
     expect(w.enter.count()).toBe(0);
     expect(w.store.get()).toEqual({
@@ -755,7 +777,7 @@ it("keeps a plain create that comes back waitlisted, asks it again every five se
     // The form shown never decides: the server's answer does.
     take(w.ask).answer({ ok: true, access: "waitlisted" });
     await settle();
-    expect(w.keep.mock.calls).toEqual([["cloud-acme", {}]]);
+    expect(w.keep.mock.calls).toEqual([["cloud-acme", {}, expect.any(Function)]]);
     expect(w.store.get()).toMatchObject({
         kind: "create",
         name: "acme",
@@ -1060,9 +1082,15 @@ it("goes Back while creating: the name is the person's again, and what the creat
     await w.named("acme-two");
     w.store.serverCreate();
     expect(w.store.get()).toMatchObject({ kind: "create", busy: true });
+    // Back before the create is sent: it is never sent.
     w.store.back();
     expect(w.store.get()).toEqual({ ...FORM, name: "acme-two", back: true });
     await settle();
+    expect(w.create.count()).toBe(0);
+    // Back once it is out: what it answers changes nothing.
+    w.store.serverCreate();
+    await settle();
+    w.store.back();
     take(w.create).answer({ ok: true, value: { ...GUILD, name: "acme-two" } });
     await settle();
     expect(w.store.get()).toEqual({ ...FORM, name: "acme-two", back: true });
@@ -1146,7 +1174,7 @@ it("shows a ban met on the account's own reservation, whose Back is its servers"
     await w.tokenIssued(ACME);
     take(w.ask).answer({ ok: true, access: "waitlisted" });
     await settle();
-    expect(w.keep.mock.calls).toEqual([["cloud-acme", undefined]]);
+    expect(w.keep.mock.calls).toEqual([["cloud-acme", undefined, expect.any(Function)]]);
     // Joined from its row, a server new to this app.
     expect(w.reports).toEqual([{ kind: "serverJoined", connectionId: "cloud-acme" }]);
     await vi.advanceTimersByTimeAsync(5_000);
@@ -1348,7 +1376,7 @@ it("shows You're on the waitlist only once the sign-in is saved, and a save that
     await w.tokenIssued(ACME);
     take(w.ask).answer({ ok: true, access: "waitlisted" });
     await settle();
-    expect(w.keep.mock.calls).toEqual([["cloud-acme", undefined]]);
+    expect(w.keep.mock.calls).toEqual([["cloud-acme", undefined, expect.any(Function)]]);
     // Still Connecting, on its row, while the sign-in is saved.
     expect(w.store.get()).toMatchObject({ kind: "servers", joining: "s1" });
     saving.resolve({ ok: false, message: "Happy couldn't save this server's sign-in." });
@@ -1850,8 +1878,8 @@ it("tells a create that timed out as timed out, once, and nothing for one nobody
     await settle();
     // Created again and left with Back before the answer: nothing told either.
     w.store.serverCreate();
-    w.store.back();
     await settle();
+    w.store.back();
     take(w.create).answer({ ok: true, value: ACME });
     await settle();
     expect(w.reports).toHaveLength(1);
@@ -1983,7 +2011,7 @@ it("drops an expiry held for the account an invitation replaced, and reads the s
     expect(w.accountSignOut).not.toHaveBeenCalled();
 });
 
-it("turns an expiry held for a server's screen into a failure once the account changed under it", async () => {
+it("puts a server's screen from the list up again as the account there now, and an old expiry signs nobody out", async () => {
     const w = world();
     await w.opened([ACME]);
     w.store.serverPick("s1");
@@ -1995,12 +2023,9 @@ it("turns an expiry held for a server's screen into a failure once the account c
     w.store.accountChanged();
     w.store.coveredUpdate(false);
     await settle();
-    // The server's screen stays, as a failure to Try again: nobody is signed out.
+    // Nobody is signed out, and the servers are read as the account there now.
     expect(w.accountSignOut).not.toHaveBeenCalled();
-    expect(w.store.get()).toEqual({
-        kind: "failed",
-        message: "Happy Cloud isn't reachable right now.",
-    });
+    expect(w.store.get()).toEqual({ kind: "servers", servers: { status: "loading" } });
 });
 
 it("holds the name check's word while covered, and drops it once the account changed", async () => {
@@ -2142,61 +2167,305 @@ it("times a create found by the list after it, not before", async () => {
 
 /*
  * `expired` is the session of the account the flow acts as. A kept server's
- * own screen has no account under it: its sign-in that ended is renewed only
- * as the account it was kept by, and is otherwise shown as ended, never a
- * reason to sign anybody out.
+ * own screen has no account under it: its ended sign-in is never renewed
+ * through whichever account is signed in, and never a reason to sign anybody
+ * out. It is shown as ended, where the person signs in to it again; one still
+ * being restored has not ended, and is waited for.
  */
 
-it("never signs out another account for a kept server whose sign-in ended, and shows it as ended", async () => {
-    const w = world({ keptBy: new Map([["cloud-acme", "a@example.com"]]) });
-    // Account B lists the server in this window; the server's own sign-in ended.
+it("never asks the account for a kept server whose own sign-in ended, and shows it as ended", async () => {
+    const w = world();
     await w.opened([ACME], { email: "b@example.com" });
     w.store.connectCancel();
     w.app.add("cloud-acme");
+    const listed = w.list.count();
     w.store.waitlistShow("acme");
     await settle();
-    take(w.list).answer({ ok: true, value: [ACME] });
-    take(w.account).answer({ ok: true, value: { email: "b@example.com" } });
-    await settle();
-    // Not B's to renew: no token, nobody signed out, and the reservation gives way.
+    // No account is read, no token asked for, nobody signed out.
+    expect(w.list.count()).toBe(listed);
     expect(w.token.count()).toBe(0);
     expect(w.accountSignOut).not.toHaveBeenCalled();
+    // The reservation gives way to the server itself, signed out.
     expect(w.store.get()).toBeUndefined();
     expect(w.signInShow.mock.calls).toEqual([["cloud-acme"]]);
 });
 
-it("renews a kept server's ended sign-in quietly as the account it was kept by", async () => {
-    const w = world({ keptBy: new Map([["cloud-acme", STEVE.email]]) });
-    w.app.add("cloud-acme");
-    w.store.waitlistShow("acme");
+it("waits for a kept server's sign-in still being restored, and offers a sign-in only once it ended", async () => {
+    // Restored: the reservation stays up, and is asked once it is.
+    const restored = world();
+    restored.app.add("cloud-acme");
+    restored.restoring.add("cloud-acme");
+    restored.store.waitlistShow("acme");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(restored.store.get()).toMatchObject({ kind: "create", waitlist: { joined: true } });
+    expect(restored.ask.count()).toBe(0);
+    expect(restored.signInShow).not.toHaveBeenCalled();
+    restored.restoring.delete("cloud-acme");
+    restored.session.add("cloud-acme");
+    restored.sessionsChanged();
     await settle();
-    take(w.list).answer({ ok: true, value: [ACME] });
-    take(w.account).answer({ ok: true, value: STEVE });
+    take(restored.ask).answer({ ok: true, access: "waitlisted" });
     await settle();
-    await w.tokenIssued(ACME);
-    take(w.ask).answer({ ok: true, access: "waitlisted" });
+    expect(restored.store.get()).toMatchObject({ kind: "create", waitlist: { joined: true } });
+    expect(restored.token.count()).toBe(0);
+    expect(restored.signInShow).not.toHaveBeenCalled();
+    expect(restored.sessionListeners.size).toBe(0);
+    // Refused once restored: only then is the sign-in offered.
+    const ended = world();
+    ended.app.add("cloud-acme");
+    ended.restoring.add("cloud-acme");
+    ended.store.waitlistShow("acme");
     await settle();
-    expect(w.store.get()).toMatchObject({ kind: "create", waitlist: { joined: true } });
-    // Its session refused as the next ask renews it: a failure, never a sign-out.
-    w.session.delete("cloud-acme");
+    expect(ended.signInShow).not.toHaveBeenCalled();
+    ended.restoring.delete("cloud-acme");
+    ended.sessionsChanged();
+    await settle();
+    expect(ended.store.get()).toBeUndefined();
+    expect(ended.signInShow.mock.calls).toEqual([["cloud-acme"]]);
+    expect(ended.token.count()).toBe(0);
+    // Still restoring at the ask's limit: not answered, so the reservation
+    // stays and asks again on its next tick, never offering a sign-in.
+    const slow = world();
+    slow.app.add("cloud-acme");
+    slow.restoring.add("cloud-acme");
+    slow.store.waitlistShow("acme");
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(slow.store.get()).toMatchObject({ kind: "create", waitlist: { joined: true } });
+    expect(slow.sessionListeners.size).toBe(0);
     await vi.advanceTimersByTimeAsync(5_000);
-    take(w.list).answer({ ok: true, value: [ACME] });
-    take(w.account).answer({ ok: true, value: STEVE });
-    await settle();
-    take(w.token).answer(SIGN_IN_REQUIRED);
-    await settle();
-    expect(w.accountSignOut).not.toHaveBeenCalled();
-    expect(w.store.get()).toBeUndefined();
-    expect(w.signInShow.mock.calls).toEqual([["cloud-acme"]]);
+    expect(slow.sessionListeners.size).toBe(1);
+    expect(slow.signInShow).not.toHaveBeenCalled();
+    expect(slow.token.count()).toBe(0);
+    // From a server's Try again rather than its reservation, the same limit is a failure.
+    const retried = world();
+    await retried.opened([ACME]);
+    retried.app.add("cloud-acme");
+    retried.restoring.add("cloud-acme");
+    retried.store.serverPick("s1");
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(retried.store.get()).toMatchObject({ kind: "failed" });
+    expect(retried.token.count()).toBe(0);
 });
 
-it("remembers which account kept a server, once the keep is taken", async () => {
+/*
+ * Review round 3.
+ */
+
+it("never removes a server an invitation adopted while the flow's token for it was still on its way", async () => {
     const w = world();
-    await w.opened([ACME], { ...STEVE, serverWaitlist: true });
+    await w.opened([ACME]);
+    w.store.serverPick("s1");
+    await settle();
+    expect(w.token.count()).toBe(1);
+    // An invitation joins the same server, adopts it, and the flow gives way.
+    w.store.coveredUpdate(true);
+    w.store.connectionAdopt("cloud-acme");
+    w.store.connectCancel();
+    // Only now does the flow's own token come back.
+    await w.tokenIssued(ACME);
+    w.store.coveredUpdate(false);
+    await settle();
+    expect(w.serverRemove).not.toHaveBeenCalled();
+    expect(w.forget).not.toHaveBeenCalled();
+    expect(w.app.has("cloud-acme")).toBe(true);
+});
+
+it("removes a connection two abandoned asks saved once the last of them is answered, whichever answers first", async () => {
+    for (const order of ["retryFirst", "firstFirst"] as const) {
+        const w = world();
+        await w.opened([ACME]);
+        w.store.serverPick("s1");
+        await settle();
+        // The first ask saves the server's sign-in, then times out waiting for it.
+        await w.tokenIssued(ACME);
+        const first = take(w.ask);
+        await vi.advanceTimersByTimeAsync(45_000);
+        expect(w.store.get()).toEqual({ kind: "failed", message: TIMED_OUT });
+        // Try again, then Cancel.
+        w.store.connectConfirm();
+        await settle();
+        const retry = take(w.ask);
+        w.store.connectCancel();
+        const answers = order === "retryFirst" ? [retry, first] : ([first, retry] as const);
+        answers[0].answer({ ok: true, access: "active" });
+        await settle();
+        expect(w.serverRemove, order).not.toHaveBeenCalled();
+        answers[1].answer({ ok: true, access: "active" });
+        await settle();
+        expect(w.serverRemove.mock.calls, order).toEqual([["acme"]]);
+        expect(w.forget.mock.calls, order).toEqual([["cloud-acme"]]);
+        expect(w.enter.count(), order).toBe(0);
+        expect(w.open, order).not.toHaveBeenCalled();
+    }
+});
+
+it("leaves a server's admission for the account an invitation replaced unopened, and lists the new account's servers", async () => {
+    const w = world();
+    await w.opened([ACME]);
     w.store.serverPick("s1");
     await settle();
     await w.tokenIssued(ACME);
+    // Under an invitation the server lets the first account in.
+    w.store.coveredUpdate(true);
+    take(w.ask).answer({ ok: true, access: "active" });
+    await settle();
+    // Inside it, another account signs in; it closes without entering its server.
+    w.store.accountChanged();
+    w.store.coveredUpdate(false);
+    await settle();
+    expect(w.enter.count()).toBe(0);
+    expect(w.open).not.toHaveBeenCalled();
+    expect(w.store.get()).toEqual({ kind: "servers", servers: { status: "loading" } });
+    take(w.list).answer({ ok: true, value: [GUILD] });
+    take(w.account).answer({ ok: true, value: { email: "b@example.com" } });
+    await settle();
+    expect(w.store.get()).toEqual({
+        kind: "servers",
+        servers: { status: "ready", servers: [GUILD_ROW] },
+        account: { email: "b@example.com" },
+    });
+    // The first account's server, joined here for nobody now, is removed again.
+    expect(w.serverRemove.mock.calls).toEqual([["acme"]]);
+    expect(w.open).not.toHaveBeenCalled();
+});
+
+it("keeps a kept server's own screen up through an account change", async () => {
+    const w = world();
+    w.app.add("cloud-acme");
+    w.session.add("cloud-acme");
+    w.store.waitlistShow("acme");
+    await settle();
+    w.store.coveredUpdate(true);
+    w.store.accountChanged();
     take(w.ask).answer({ ok: true, access: "waitlisted" });
     await settle();
-    expect(w.keptBy.get("cloud-acme")).toBe(STEVE.email);
+    w.store.coveredUpdate(false);
+    await settle();
+    expect(w.store.get()).toMatchObject({ kind: "create", waitlist: { joined: true } });
+    expect(w.list.count()).toBe(0);
+});
+
+it("asks the shell for nothing for a ticket under an invitation, and nothing for one it no longer waits for", async () => {
+    const w = world();
+    await w.opened([]);
+    await w.named("acme");
+    // Covered as Create is pressed: the create waits for the screen to be on top.
+    w.store.serverCreate();
+    w.store.coveredUpdate(true);
+    await settle();
+    expect(w.create.count()).toBe(0);
+    w.store.coveredUpdate(false);
+    await settle();
+    expect(w.create.count()).toBe(1);
+    take(w.create).answer({ ok: true, value: ACME });
+    await settle();
+    // The same for the token, and once the flow is closed under the
+    // invitation, it is never asked for.
+    expect(w.token.count()).toBe(1);
+    const tokenCovered = world();
+    await tokenCovered.opened([ACME]);
+    tokenCovered.store.coveredUpdate(true);
+    tokenCovered.store.serverPick("s1");
+    await settle();
+    tokenCovered.store.connectCancel();
+    tokenCovered.store.coveredUpdate(false);
+    await settle();
+    expect(tokenCovered.token.count()).toBe(0);
+    expect(tokenCovered.accountSignOut).not.toHaveBeenCalled();
+});
+
+it("enters a server only while the flow still waits for it with nothing over it", async () => {
+    // The placeholder's bytes, read as the server the form made is entered.
+    let image = deferred<Response>();
+    vi.stubGlobal("fetch", () => image.promise);
+    const codec: HappyAgentProfilePhotoCodec = {
+        open: async () => {
+            throw new Error("No picture is chosen here.");
+        },
+    };
+    const stillUrl = () => "https://assets.example/still.png";
+    const letIn = async (w: ReturnType<typeof world>) => {
+        await w.opened([]);
+        await w.named("acme");
+        w.store.serverCreate();
+        await settle();
+        take(w.create).answer({ ok: true, value: ACME });
+        await settle();
+        await w.tokenIssued(ACME);
+        take(w.ask).answer({ ok: true, access: "active" });
+        await settle();
+    };
+    try {
+        // Closed while the picture is read: nothing is entered.
+        const closed = world({ photoCodec: codec, placeholderStillUrl: stillUrl });
+        await letIn(closed);
+        closed.store.connectCancel();
+        image.resolve(new Response(null, { status: 404 }));
+        await settle();
+        expect(closed.enter.count()).toBe(0);
+        // Covered while it is read: entered once the invitation is gone.
+        image = deferred<Response>();
+        const covered = world({ photoCodec: codec, placeholderStillUrl: stillUrl });
+        await letIn(covered);
+        covered.store.coveredUpdate(true);
+        image.resolve(new Response(null, { status: 404 }));
+        await settle();
+        expect(covered.enter.count()).toBe(0);
+        covered.store.coveredUpdate(false);
+        await settle();
+        expect(covered.enter.count()).toBe(1);
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});
+
+it("never leaves the name typed last checking: an older check's word never takes its place", async () => {
+    const check = held<[string], Awaited<ReturnType<DesktopHappyCloud["availability"]>>>();
+    const w = world({ availability: check.fn });
+    await w.opened([]);
+    await w.named("alpha");
+    await w.named("bravo");
+    expect(check.waiting.map((call) => call.args[0])).toEqual(["alpha", "bravo"]);
+    w.store.coveredUpdate(true);
+    const [alpha, bravo] = [take(check), take(check)];
+    // The current name answers first, the older one after.
+    bravo.answer({ ok: true, value: { available: true } });
+    await settle();
+    alpha.answer({ ok: true, value: { available: false, reason: "taken" } });
+    await settle();
+    w.store.coveredUpdate(false);
+    expect(w.store.get()).toMatchObject({
+        kind: "create",
+        name: "bravo",
+        availability: "available",
+    });
+    w.store.serverCreate();
+    await settle();
+    expect(w.create.waiting.map((call) => call.args[0])).toEqual(["bravo"]);
+});
+
+it("ends with the name typed last checked, whatever order the checks under an invitation answer in", async () => {
+    const check = held<[string], Awaited<ReturnType<DesktopHappyCloud["availability"]>>>();
+    const w = world({ availability: check.fn });
+    await w.opened([]);
+    await w.named("alpha");
+    await w.named("bravo");
+    w.store.coveredUpdate(true);
+    const [alpha, bravo] = [take(check), take(check)];
+    bravo.answer({ ok: true, value: { available: true } });
+    await settle();
+    alpha.answer({ ok: true, value: { available: false, reason: "taken" } });
+    await settle();
+    w.store.coveredUpdate(false);
+    // Whatever was held, the name is never left checking with nothing asked:
+    // it is checked again if it has to be, and its own word ends it.
+    await vi.advanceTimersByTimeAsync(800);
+    for (const call of check.waiting.splice(0))
+        call.answer({ ok: true, value: { available: true } });
+    await settle();
+    expect(w.store.get()).toMatchObject({
+        kind: "create",
+        name: "bravo",
+        availability: "available",
+    });
 });

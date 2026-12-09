@@ -201,7 +201,12 @@ import {
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
 import { desktopCloudServerSignInCreate } from "./desktopCloudServerSignIn";
-import { desktopCloudKeptByCreate } from "./desktopCloudKeptBy";
+import {
+    desktopCloudSignedInAgain,
+    desktopRemoteShownAsItself,
+    desktopRemoteUsable,
+    desktopReservationShown,
+} from "./desktopCloudServerShown";
 import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
 import {
     desktopCloudInviteStoreCreate,
@@ -866,28 +871,6 @@ function desktopLocalSetupShown(snapshot: LocalOnboardingViewSnapshot): boolean 
  */
 function desktopLocalSetUp(snapshot: DesktopRuntimeSnapshot | undefined): boolean {
     return snapshot?.phase !== "off";
-}
-
-/**
- * Whether a server other than this computer lets its member in. One whose
- * access is not known yet counts, so nothing offers the welcome for a moment
- * on launch; only a waitlist or a ban takes a server out.
- */
-function desktopRemoteUsable(directory: HappyAgentDirectorySnapshot): boolean {
-    return directory.happyAgents.some(
-        (entry) => entry.id !== LOCAL_HAPPY_AGENT_ID && entry.access === undefined,
-    );
-}
-
-/**
- * Whether a server is shown as its reservation rather than itself: it waits
- * its turn, and its sign-in has not ended. One whose sign-in ended is shown
- * as any such server, where the person signs in to it again.
- */
-function desktopReservationShown(
-    entry: HappyAgentDirectorySnapshot["happyAgents"][number] | undefined,
-): boolean {
-    return entry?.access?.state === "waitlisted" && entry.signIn === undefined;
 }
 
 /** Whether any server in this app is waiting its turn on Happy Cloud's waitlist. */
@@ -2345,7 +2328,15 @@ if (mediaPreviewBridge) {
             mobilePairingObserve: (happyAgentId) =>
                 analytics.mobilePairingObserve(happyAgentId, mobilePairingMethod),
             cloudObserve: (happyAgentId) => analytics.cloudObserve(happyAgentId),
-            signInEnded: (happyAgentId, result) => analytics.signInEnded(happyAgentId, result),
+            signInEnded: (happyAgentId, result) => {
+                analytics.signInEnded(happyAgentId, result);
+                // Signed in to again, a server waiting its turn is back on its reservation.
+                if (result.ok && cloudConnect)
+                    desktopCloudSignedInAgain(happyAgents.get(), happyAgentId, {
+                        ...(cloudWaitlist ? { remembered: cloudWaitlist.remembered } : {}),
+                        waitlistShow: cloudConnect.waitlistShow,
+                    });
+            },
             subtasksForget: (happyAgentId, removed, open) =>
                 happyAgentRouterSubtasksForget(
                     connectionUis.get(happyAgentId)?.router ?? happyAgentRouter,
@@ -2420,8 +2411,9 @@ if (mediaPreviewBridge) {
                 .get()
                 .happyAgents.find((candidate) => candidate.remoteId === connectionId);
             if (!entry) return;
-            // A server opened from the start page's way to Happy Cloud leaves it.
-            if (!welcome.get().welcomeAcknowledged && entry.access === undefined) {
+            // A server opened from the start page's way to Happy Cloud leaves
+            // it, as does one shown for its sign-in to be made again.
+            if (!welcome.get().welcomeAcknowledged && desktopRemoteShownAsItself(entry)) {
                 desktopBootSkip();
                 welcome.welcomeAcknowledge();
             }
@@ -2532,7 +2524,6 @@ if (mediaPreviewBridge) {
                       cloud: desktopBridge.happyCloud,
                       bridge: desktopBridge,
                       memory: desktopCloudSignInMemoryCreate(window.localStorage),
-                      keptBy: desktopCloudKeptByCreate(window.localStorage),
                       photoCodec: { open: imageCropOpen },
                       placeholderStillUrl: avatarPlaceholderStillUrl,
                       inApp: cloudServerInApp,
@@ -2542,23 +2533,11 @@ if (mediaPreviewBridge) {
                           enter: happyAgentCloudEnter,
                           open: cloudServerOpen,
                           forget: happyAgentCloudForget,
-                          // Its reservation gave way: the server itself, with its "Sign in again".
-                          signInShow: (connectionId) => {
-                              const entry = happyAgents
-                                  .get()
-                                  .happyAgents.find(
-                                      (candidate) => candidate.remoteId === connectionId,
-                                  );
-                              if (entry) happyAgents.happyAgentActivate(entry.id);
-                          },
+                          // Its reservation gave way: the server itself, with
+                          // its "Sign in again", through the start page too.
+                          signInShow: cloudServerOpen,
                       },
-                      ...(serverHost
-                          ? {
-                                signedIn: (connectionId: string) =>
-                                    serverHost.sessions.get().sessions.get(connectionId)?.state ===
-                                    "signedIn",
-                            }
-                          : {}),
+                      ...(serverHost ? { sessions: serverHost.sessions } : {}),
                       report: (report) => analytics.cloudConnectReport(report),
                       firstLaunch: () => !welcome.get().welcomeAcknowledged,
                   })
@@ -2578,12 +2557,7 @@ if (mediaPreviewBridge) {
                           cloudInviteConnect(connectionId, undefined, wanted),
                       left: (connectionId) =>
                           desktopCloudServerLeft(
-                              {
-                                  signedIn: (id) =>
-                                      serverHost.sessions.get().sessions.get(id)?.state ===
-                                      "signedIn",
-                                  subscribe: serverHost.sessions.subscribe,
-                              },
+                              serverHost.sessions,
                               connectionId,
                               CLOUD_SERVER_LEFT_WAIT_MS,
                           ),

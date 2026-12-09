@@ -293,11 +293,14 @@ export interface HappyAgentDirectoryStore {
      * its member in. Only the connect flow's `keep` calls it. `created` marks
      * a server this window just made, as on `happyAgentCloudConnect`. `ok`
      * only once the shell holds its sign-in and this computer remembers it
-     * waiting, where a restart finds both.
+     * waiting, where a restart finds both. Everything is read first; `wanted`
+     * is asked after that, right before the first write, and once it answers
+     * no nothing is written.
      */
     happyAgentCloudKeep?(
         connectionId: string,
         created?: { readonly picture?: HappyAgentAvatarImage },
+        wanted?: () => boolean,
     ): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
     /**
      * The second half of `happyAgentCloudConnect`, for the connect flow: a
@@ -332,6 +335,8 @@ const CLOUD_SIGN_INS_NOT_KEPT = {
     message:
         "This computer can't store your Happy Cloud sign-in securely, so Happy can't hold your place on the waitlist after it closes.",
 } as const;
+/** A keep whoever asked no longer waits for: nothing is written. */
+const CLOUD_NOT_WANTED = { ok: false, message: "Keeping this server was stopped." } as const;
 const CLOUD_NOT_READY = {
     ok: false,
     message: "Happy couldn't finish opening this server.",
@@ -2039,6 +2044,7 @@ export function happyAgentDirectoryStoreCreate(
                             async happyAgentCloudKeep(
                                 connectionId: string,
                                 created?: { readonly picture?: HappyAgentAvatarImage },
+                                wanted?: () => boolean,
                             ) {
                                 const item = cloudItems([connectionId])[0];
                                 if (!item) return CLOUD_UNKNOWN;
@@ -2048,15 +2054,19 @@ export function happyAgentDirectoryStoreCreate(
                                 // not (no keyring the shell can use), the
                                 // shell still says signed in, from memory:
                                 // that is not kept, and nothing is written.
+                                const outlives = await bridge.happyCloud
+                                    ?.signInsKept()
+                                    .catch(() => false);
+                                if (outlives !== true) return CLOUD_SIGN_INS_NOT_KEPT;
+                                // Every read is done: from here to the last
+                                // write nothing waits. Whoever asked may have
+                                // moved on, or the sign-in ended, meanwhile.
+                                if (wanted && !wanted()) return CLOUD_NOT_WANTED;
                                 if (
                                     deps.serverSessions?.get().sessions.get(connectionId)?.state !==
                                     "signedIn"
                                 )
                                     return CLOUD_NOT_KEPT;
-                                const outlives = await bridge.happyCloud
-                                    ?.signInsKept()
-                                    .catch(() => false);
-                                if (outlives !== true) return CLOUD_SIGN_INS_NOT_KEPT;
                                 if (created) desktopCloudServerCreatedUpdate(item.id, true);
                                 // Remembered as waiting, listed yet or not.
                                 const remembered = deps.waitlist?.waitlisted(connectionId) ?? true;

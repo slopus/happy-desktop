@@ -18,7 +18,10 @@ import {
  * rather than waiting on a splash for a connection that cannot come.
  */
 
-async function serverOpen(signIn: AppHappyAgentSignIn) {
+async function serverOpen(
+    signIn: AppHappyAgentSignIn,
+    access?: NonNullable<AppHappyAgentDirectorySnapshot["happyAgents"][number]["access"]>,
+) {
     const signedIn: string[] = [];
     const cancelled: string[] = [];
     const snapshot: AppHappyAgentDirectorySnapshot = {
@@ -32,6 +35,7 @@ async function serverOpen(signIn: AppHappyAgentSignIn) {
                 message: "Sign in to this server to use it.",
                 serverUrl: "https://happy.example.com/",
                 signIn,
+                ...(access ? { access } : {}),
                 projects: [],
                 bots: [],
                 projectsStatus: "loading",
@@ -80,4 +84,14 @@ it("offers a new sign-in once one ended, and its cancelling while the browser is
     fireEvent.click(browsing.view.getByRole("button", { name: "Cancel" }));
     expect(browsing.cancelled).toEqual(["connection:team"]);
     expect(browsing.signedIn).toEqual([]);
+});
+
+it("offers a sign-in that ended before a waitlist, which can't be asked again without it", async () => {
+    const { view, signedIn } = await serverOpen(
+        { phase: "required", reason: "ended" },
+        { state: "waitlisted" },
+    );
+    expect(view.queryByTestId("cloud-server-waitlisted")).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Sign in again" }));
+    expect(signedIn).toEqual(["connection:team"]);
 });

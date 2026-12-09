@@ -49,7 +49,14 @@ vi.mock("./happyAgentConnection", () => ({
     },
 }));
 import { HappyAgentApiError } from "happy-desktop-state";
-import type { HappyDesktopBridge } from "../shared/desktopContract";
+import type { DesktopHappyCloud, HappyDesktopBridge } from "../shared/desktopContract";
+import { desktopCloudConnectStoreCreate } from "./desktopCloudConnectStore";
+import {
+    desktopCloudSignedInAgain,
+    desktopRemoteShownAsItself,
+    desktopRemoteUsable,
+    desktopReservationShown,
+} from "./desktopCloudServerShown";
 import {
     happyAgentDirectoryStoreCreate,
     type HappyAgentDirectoryDeps,
@@ -438,4 +445,190 @@ it("keeps a Happy Cloud server waiting its turn only where its sign-in outlives 
     expect(await encrypted.store.happyAgentCloudKeep!("cloud-happy3")).toEqual({ ok: true });
     expect(waitlisted).toHaveBeenCalledWith("cloud-happy3");
     encrypted.unsubscribe();
+});
+
+/*
+ * The connect flow over the real directory: what the flow's effects write
+ * is written by the directory, so these hold both to the contract together.
+ */
+
+/** The shell's word on the server's sign-in, which a test changes and announces. */
+function sessionsCreate(initial: "signedIn" | "restoring" | "signedOut") {
+    let state = initial;
+    const listeners = new Set<() => void>();
+    return {
+        get: () => ({
+            loaded: true,
+            sessions: new Map([
+                [
+                    "cloud-happy3",
+                    {
+                        connectionId: "cloud-happy3",
+                        state,
+                        ...(state === "signedOut"
+                            ? { message: "Your sign-in to this server ended." }
+                            : {}),
+                    },
+                ],
+            ]),
+        }),
+        subscribe(listener: () => void) {
+            listeners.add(listener);
+            return () => void listeners.delete(listener);
+        },
+        [Symbol.dispose]: () => undefined,
+        set(next: typeof state) {
+            state = next;
+            for (const listener of listeners) listener();
+        },
+    };
+}
+
+const HAPPY3 = { id: "s3", name: "happy3", displayName: "Happy 3", url: "https://happy3.example" };
+
+/** The account's side of the shell, for the connect flow: it lists the one server. */
+function cloudCreate(): DesktopHappyCloud {
+    return quiet<DesktopHappyCloud>({
+        homeRead: async () => ({
+            ok: true,
+            value: { servers: [HAPPY3], account: { email: "a@example.com" } },
+        }),
+        imageRead: async () => undefined,
+        accountSignOut: async () => undefined,
+        serverRemove: async () => undefined,
+    });
+}
+
+function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((settle) => {
+        resolve = settle;
+    });
+    return { promise, resolve };
+}
+
+it("writes nothing for a keep the flow stopped waiting for while the shell said whether sign-ins outlive a restart", async () => {
+    for (const how of ["dismissed", "covered", "timedOut", "signedOut"] as const) {
+        vi.useFakeTimers({
+            toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+        });
+        try {
+            const sessions = sessionsCreate("signedIn");
+            const outlives = deferred<boolean>();
+            const signInsKept = vi.fn(() => outlives.promise);
+            const waitlisted = vi.fn((_connectionId: string) => true);
+            const created = vi.fn();
+            const dir = directory(
+                {
+                    cloud: true,
+                    servers: quiet(),
+                    serverSessions: sessions,
+                    waitlist: { remembered: () => false, waitlisted, admitted: () => undefined },
+                },
+                { happyCloud: quiet({ signInsKept }) },
+            );
+            const flow = desktopCloudConnectStoreCreate({
+                cloud: cloudCreate(),
+                bridge: {},
+                servers: {
+                    ask: async () => ({ ok: true, access: "waitlisted" }),
+                    keep: (connectionId, made, wanted) => {
+                        if (made) created();
+                        return dir.store.happyAgentCloudKeep!(connectionId, made, wanted);
+                    },
+                    enter: async () => ({ ok: true }),
+                    open: () => undefined,
+                    forget: () => undefined,
+                },
+                inApp: () => true,
+                sessions,
+            });
+            flow.connectOpen();
+            await vi.advanceTimersByTimeAsync(0);
+            flow.serverPick("s3");
+            await vi.advanceTimersByTimeAsync(0);
+            // The keep is out, waiting for the shell's word on sign-ins.
+            expect(signInsKept, how).toHaveBeenCalledTimes(1);
+            if (how === "dismissed") flow.connectCancel();
+            if (how === "covered") flow.coveredUpdate(true);
+            if (how === "timedOut") await vi.advanceTimersByTimeAsync(10_000);
+            if (how === "signedOut") sessions.set("signedOut");
+            outlives.resolve(true);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(waitlisted, how).not.toHaveBeenCalled();
+            expect(dir.server().access, how).toBeUndefined();
+            if (how !== "signedOut") expect(dir.server().signIn, how).toBeUndefined();
+            dir.unsubscribe();
+        } finally {
+            vi.useRealTimers();
+        }
+    }
+});
+
+it("brings a waitlisted server whose sign-in ended back to its reservation through Sign in again", async () => {
+    const sessions = sessionsCreate("signedIn");
+    let flow: ReturnType<typeof desktopCloudConnectStoreCreate> | undefined;
+    const signInShow = vi.fn<(connectionId: string) => void>();
+    const open = vi.fn<(connectionId: string) => void>();
+    const dir = directory({
+        cloud: true,
+        servers: quiet({
+            // The account signs in in the browser, and the shell holds the
+            // server's sign-in again.
+            serverSignIn: async () => {
+                sessions.set("signedIn");
+            },
+        }),
+        serverSessions: sessions,
+        signInEnded: (id: string, result: { readonly ok: boolean }) => {
+            if (result.ok && flow)
+                desktopCloudSignedInAgain(dir.store.get(), id, {
+                    waitlistShow: flow.waitlistShow,
+                });
+        },
+    });
+    flow = desktopCloudConnectStoreCreate({
+        cloud: cloudCreate(),
+        bridge: {},
+        servers: {
+            ask: dir.store.happyAgentCloudAsk!,
+            keep: dir.store.happyAgentCloudKeep!,
+            enter: async () => ({ ok: true }),
+            open,
+            forget: () => undefined,
+            signInShow,
+        },
+        inApp: () => true,
+        sessions,
+    });
+    // Kept waiting its turn, then its own sign-in ends.
+    await dir
+        .connection()
+        .client.getDesktopBootstrap()
+        .catch(() => undefined);
+    expect(dir.server().access).toEqual({ state: "waitlisted" });
+    sessions.set("signedOut");
+    await settled();
+    expect(dir.server().signIn).toEqual({ phase: "required", reason: "ended" });
+    // Something to work in, shown as itself with its way back in, not as its reservation.
+    expect(desktopRemoteUsable(dir.store.get())).toBe(true);
+    expect(desktopRemoteShownAsItself(dir.server())).toBe(true);
+    expect(desktopReservationShown(dir.server())).toBe(false);
+    // Picked from the sidebar's waitlist: its reservation gives way to it, signed out.
+    flow.waitlistShow("happy3");
+    await settled();
+    expect(flow.get()).toBeUndefined();
+    expect(signInShow.mock.calls).toEqual([["cloud-happy3"]]);
+    // Sign in again: back on its reservation, which asks the server at once.
+    dir.store.happyAgentSignIn!(SERVER);
+    await settled();
+    expect(dir.server().signIn).toBeUndefined();
+    await vi.waitFor(() =>
+        expect(flow.get()).toMatchObject({ kind: "create", waitlist: { joined: true } }),
+    );
+    // Let in: the reservation goes onto the server.
+    access = "active";
+    flow.serversRefresh();
+    await vi.waitFor(() => expect(open.mock.calls).toEqual([["cloud-happy3"]]));
+    dir.unsubscribe();
 });
