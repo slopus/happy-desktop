@@ -67,7 +67,11 @@ export interface HappyAgentPoliciesSnapshot {
     readonly error?: UserError;
     /** Every policy the reader may see, newest change first. */
     readonly policies: readonly HappyAgentPolicy[];
-    /** Whether the reader may create, change and delete policies. */
+    /**
+     * Whether the reader may change some policy, as the `policy` kind's rules
+     * decide: an owner in person always, anyone else as those rules let them.
+     * A change they may not make is refused with the server's own words.
+     */
     readonly canChange: boolean;
     /** What each kind lets a policy say, for the kinds asked for with `schemaLoad`. */
     readonly schemas: ReadonlyMap<HappyAgentPolicyKind, HappyAgentPolicySchema>;
@@ -88,7 +92,8 @@ export interface HappyAgentPoliciesSnapshot {
 
 /**
  * Settings › Policies on Happy Cloud: who may do what with the team's
- * computers, repositories, vaults, plugin installations, secrets and memory.
+ * computers, repositories, vaults, plugin installations, secrets, tunnels,
+ * memory, tasks and bots, and who may change the policies themselves.
  *
  * The list is read while the page is watched, again on every
  * `policies.changed`, and after each change this store makes.
@@ -151,18 +156,29 @@ const EMPTY: HappyAgentPoliciesSnapshot = {
 };
 
 /** Where the names of a kind's objects are read, and what each entry is named by. */
-const NAME_ROUTES: Readonly<
-    Record<HappyAgentPolicyKind, { readonly path: string; readonly list: string } | undefined>
-> = {
-    compute: { path: "v0/computers", list: "computers" },
-    repository: { path: "v0/repositories", list: "repositories" },
-    plugin: { path: "v0/plugins/installations", list: "installations" },
-    secret: { path: "v0/cluster/secrets", list: "secrets" },
-    tunnel: { path: "v0/tunnels", list: "tunnels" },
+interface NameRoute {
+    readonly path: string;
+    readonly list: string;
+}
+
+/** Where each kind's objects are listed; a kind read from several routes lists them together. */
+const NAME_ROUTES: Readonly<Record<HappyAgentPolicyKind, readonly NameRoute[]>> = {
+    compute: [{ path: "v0/computers", list: "computers" }],
+    repository: [{ path: "v0/repositories", list: "repositories" }],
+    plugin: [{ path: "v0/plugins/installations", list: "installations" }],
+    secret: [{ path: "v0/cluster/secrets", list: "secrets" }],
+    tunnel: [{ path: "v0/tunnels", list: "tunnels" }],
+    // A task and a bot are both agents, named by their IDs in one namespace.
+    agent: [
+        { path: "v0/tasks", list: "tasks" },
+        { path: "v0/bots", list: "bots" },
+    ],
     // A vault is a Surface, which this page does not read; its ID stands.
-    vault: undefined,
+    vault: [],
     // Memory is one object, all of it, named by the kind alone.
-    memory: undefined,
+    memory: [],
+    // The policies are one object too, the server's policies.
+    policy: [],
 };
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -259,16 +275,21 @@ export function happyAgentPoliciesStoreCreate(
      * them in the editor. A kind with no listing here keeps its IDs.
      */
     const objectsLoad = (kind: HappyAgentPolicyKind): void => {
-        const route = NAME_ROUTES[kind];
-        if (disposed || !route || objectsRead.has(kind)) return;
+        const routes = NAME_ROUTES[kind];
+        if (disposed || routes.length === 0 || objectsRead.has(kind)) return;
         objectsRead.add(kind);
-        void deps.request("GET", route.path).then(
-            (answer) => {
+        void Promise.all(
+            routes.map((route) =>
+                deps.request("GET", route.path).then((answer) => {
+                    const entries = recordOf(answer)?.[route.list];
+                    return Array.isArray(entries) ? entries : [];
+                }),
+            ),
+        ).then(
+            (lists) => {
                 if (disposed) return;
-                const entries = recordOf(answer)?.[route.list];
-                if (!Array.isArray(entries)) return;
                 const read: HappyAgentPolicyObject[] = [];
-                for (const entry of entries) {
+                for (const entry of lists.flat()) {
                     const object = recordOf(entry);
                     const id = textOrNull(object?.id);
                     if (id === null || !object) continue;

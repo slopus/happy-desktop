@@ -3,8 +3,8 @@
  * listings carry beside the objects a policy covers.
  *
  * A policy grants or refuses what people and agents may do with the team's
- * computers, repositories, vaults, plugin installations, secrets, tunnels and
- * memory. The cluster owns the whole contract: the kinds, the actions and
+ * computers, repositories, vaults, plugin installations, secrets, tunnels,
+ * memory, tasks and bots, and who may change the policies themselves. The cluster owns the whole contract: the kinds, the actions and
  * conditions of each kind, and the status of one object, so nothing here is
  * inferred from the shape of an answer.
  */
@@ -12,7 +12,9 @@
 /**
  * The object kinds a policy covers. `memory` is the server's memory: one
  * object, whose ID is always `memory`, so its policies cover all of it and
- * their rules name what inside it they are about.
+ * their rules name what inside it they are about. `agent` is a task or a bot,
+ * by its ID. `policy` is the server's policies themselves, one object too:
+ * its allow rules say who changes which kinds of policies.
  */
 export type HappyAgentPolicyKind =
     | "compute"
@@ -21,7 +23,9 @@ export type HappyAgentPolicyKind =
     | "plugin"
     | "secret"
     | "tunnel"
-    | "memory";
+    | "memory"
+    | "agent"
+    | "policy";
 
 export const HAPPY_AGENT_POLICY_KINDS: readonly HappyAgentPolicyKind[] = [
     "compute",
@@ -31,10 +35,42 @@ export const HAPPY_AGENT_POLICY_KINDS: readonly HappyAgentPolicyKind[] = [
     "secret",
     "tunnel",
     "memory",
+    "agent",
+    "policy",
 ];
 
 /** The one object of the `memory` kind. */
 export const HAPPY_AGENT_POLICY_MEMORY_ID = "memory";
+
+/** The types of agent an `agent` rule's `types` names: fixed words, not patterns. */
+export type HappyAgentPolicyAgentType = "task" | "bot";
+
+export const HAPPY_AGENT_POLICY_AGENT_TYPES: readonly HappyAgentPolicyAgentType[] = ["task", "bot"];
+
+/**
+ * Whose an agent is to whoever acts, as an `agent` rule's `owner` names it:
+ * theirs, someone else's, or no one's (a shared bot, a task whose owner left).
+ */
+export type HappyAgentPolicyAgentOwner = "self" | "others" | "none";
+
+export const HAPPY_AGENT_POLICY_AGENT_OWNERS: readonly HappyAgentPolicyAgentOwner[] = [
+    "self",
+    "others",
+    "none",
+];
+
+/**
+ * Whether a kind's policies are written as rules alone: the cluster refuses a
+ * code policy for a task or bot, or for who changes policies.
+ */
+export function happyAgentPolicyKindRulesOnly(kind: HappyAgentPolicyKind): boolean {
+    return kind === "agent" || kind === "policy";
+}
+
+/** Whether a kind's policies only grant: who changes policies is said by allow rules alone. */
+export function happyAgentPolicyKindAllowOnly(kind: HappyAgentPolicyKind): boolean {
+    return kind === "policy";
+}
 
 /**
  * `allow` grants what it covers: nothing is allowed unless an allow policy
@@ -84,6 +120,12 @@ export interface HappyAgentPolicyClause {
     readonly entities: readonly string[];
     /** Memory's predicate names, such as `crm/salary`: a field, link or link field, or a definition. */
     readonly predicates: readonly string[];
+    /** An agent's types, `task` or `bot`: words, not patterns. */
+    readonly types: readonly string[];
+    /** Whose an agent is to whoever acts, `self`, `others` or `none`: words, not patterns. */
+    readonly owner: readonly string[];
+    /** The kinds of object whose policies change, for who changes policies. */
+    readonly kinds: readonly string[];
 }
 
 /**
@@ -210,6 +252,9 @@ function clauseRead(clause: Record<string, unknown>): HappyAgentPolicyClause {
         classes: textsOf(clause.classes),
         entities: textsOf(clause.entities),
         predicates: textsOf(clause.predicates),
+        types: textsOf(clause.types),
+        owner: textsOf(clause.owner),
+        kinds: textsOf(clause.kinds),
     };
 }
 
@@ -242,6 +287,9 @@ function clauseJson(clause: HappyAgentPolicyClause): Record<string, unknown> {
         ...(clause.classes.length > 0 ? { classes: clause.classes } : {}),
         ...(clause.entities.length > 0 ? { entities: clause.entities } : {}),
         ...(clause.predicates.length > 0 ? { predicates: clause.predicates } : {}),
+        ...(clause.types.length > 0 ? { types: clause.types } : {}),
+        ...(clause.owner.length > 0 ? { owner: clause.owner } : {}),
+        ...(clause.kinds.length > 0 ? { kinds: clause.kinds } : {}),
     };
 }
 

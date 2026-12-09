@@ -41,6 +41,7 @@ import {
 import {
     HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL,
     HAPPY_AGENT_GROUP_UNLISTED_REFUSAL,
+    HAPPY_AGENT_BOT_DISABLED_REFUSAL,
     HAPPY_AGENT_TASK_ARCHIVED_REFUSAL,
     HAPPY_AGENT_SURFACE_CHAT_OTHER_REFUSAL,
     HAPPY_AGENT_GROUP_UNREAD_REFUSAL,
@@ -2964,6 +2965,7 @@ export function happyAgentSessionListStoreCreate(
             if (worktree !== undefined) return happyAgentWorktreeWriteRefusal(worktree);
             const project = catalog.projects.find((entry) => entry.id === groupId);
             if (project !== undefined) return happyAgentProjectWriteRefusal(project);
+            if (botDisabled(catalog, groupId)) return HAPPY_AGENT_BOT_DISABLED_REFUSAL;
             if (
                 catalog.bots.some((bot) => bot.workspaceId === groupId) ||
                 taskWorkspaceListed(groupId) ||
@@ -3027,6 +3029,9 @@ export function happyAgentSessionListStoreCreate(
             // is making, so there is no interval where it can take a chat but
             // not a change: the same sentence answers both questions.
             if (project !== undefined) return happyAgentProjectWriteRefusal(project);
+            // A bot the server's policies took from the reader keeps its
+            // conversation to read, and takes nothing new.
+            if (botDisabled(catalog, groupId)) return HAPPY_AGENT_BOT_DISABLED_REFUSAL;
             // A bot's workspace exists from the moment the bot does — the daemon
             // makes the two together — so there is no phase in which it is being
             // prepared and nothing to refuse. It answers both questions the same
@@ -4072,6 +4077,11 @@ export function happyAgentSessionListStoreCreate(
 }
 
 /** The address of a session: its group, then itself. */
+/** Whether a group is the workspace of a bot the server's policies took from the reader. */
+function botDisabled(catalog: HappyAgentProjectCatalog, groupId: HappyAgentGroupId): boolean {
+    return catalog.bots.some((bot) => bot.workspaceId === groupId && bot.disabledAt !== undefined);
+}
+
 function sessionLocationOf(
     session:
         | {

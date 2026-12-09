@@ -174,6 +174,9 @@ describe("reading the policies", () => {
                     classes: [],
                     entities: [],
                     predicates: [],
+                    types: [],
+                    owner: [],
+                    kinds: [],
                     not: [],
                     message: null,
                 },
@@ -285,6 +288,9 @@ describe("writing a policy", () => {
                         classes: [],
                         entities: [],
                         predicates: [],
+                        types: [],
+                        owner: [],
+                        kinds: [],
                         not: [],
                         message: "Ask a person.",
                     },
@@ -559,6 +565,153 @@ describe("memory policies", () => {
                 classes: ["Person", "Secret"],
                 predicates: [],
             }),
+        );
+    });
+});
+
+const defaultAgent = {
+    id: "default-agent",
+    description: "Everyone works with every task, their own bots and the shared ones.",
+    mode: "allow",
+    format: "rules",
+    rules: {
+        rules: [
+            { teams: ["members"], types: ["task"], actions: ["*"] },
+            { teams: ["members"], types: ["bot"], owner: ["self", "none"], actions: ["*"] },
+        ],
+    },
+    targets: { kind: "agent", all: true },
+    enabled: true,
+    version: 1,
+    scope: "access",
+    createdBy: null,
+    updatedBy: null,
+    createdAt: 1_764_000_000_000,
+    updatedAt: 1_764_000_000_000,
+};
+
+const policyAgents = {
+    id: "default-policy-agents",
+    description: "An owner's Chief of Staff changes every policy but who changes policies.",
+    mode: "allow",
+    format: "rules",
+    rules: {
+        rules: [
+            {
+                teams: ["owners"],
+                actors: "chief_of_staff",
+                actions: ["*"],
+                not: [{ kinds: ["policy"] }],
+            },
+        ],
+    },
+    targets: { kind: "policy", all: true },
+    enabled: true,
+    version: 1,
+    scope: "access",
+    createdBy: null,
+    updatedBy: null,
+    createdAt: 1_764_000_000_000,
+    updatedAt: 1_764_000_000_000,
+};
+
+describe("task and bot policies, and who changes policies", () => {
+    it("reads an agent policy's types and whose its agents are", async () => {
+        const { store } = await loaded([defaultAgent]);
+        const policy = store.get().policies[0];
+        expect(policy?.targets).toEqual({ kind: "agent", all: true });
+        if (policy?.body.format !== "rules") throw new Error("expected rules");
+        expect(policy.body.rules[0]?.types).toEqual(["task"]);
+        expect(policy.body.rules[0]?.owner).toEqual([]);
+        expect(policy.body.rules[1]?.types).toEqual(["bot"]);
+        expect(policy.body.rules[1]?.owner).toEqual(["self", "none"]);
+    });
+
+    it("reads the kinds a policy about changing policies names, in its exceptions too", async () => {
+        const { store } = await loaded([policyAgents]);
+        const policy = store.get().policies[0];
+        expect(policy?.targets).toEqual({ kind: "policy", all: true });
+        if (policy?.body.format !== "rules") throw new Error("expected rules");
+        expect(policy.body.rules[0]?.actors).toBe("chief_of_staff");
+        expect(policy.body.rules[0]?.not[0]?.kinds).toEqual(["policy"]);
+    });
+
+    it("sends them back as the cluster takes them", async () => {
+        const { store, sent } = await loaded([defaultAgent, policyAgents]);
+        for (const policy of store.get().policies) {
+            if (policy.body.format !== "rules") throw new Error("expected rules");
+            await store.policyUpdate(policy.id, policy.version, {
+                targets: policy.targets,
+                mode: policy.mode,
+                description: policy.description,
+                body: policy.body,
+            });
+        }
+        const puts = sent.filter((request) => request.method === "PUT");
+        expect(puts.map((request) => request.body)).toEqual([
+            {
+                targets: { kind: "agent", all: true },
+                mode: "allow",
+                description: defaultAgent.description,
+                rules: defaultAgent.rules,
+                version: 1,
+            },
+            {
+                targets: { kind: "policy", all: true },
+                mode: "allow",
+                description: policyAgents.description,
+                rules: policyAgents.rules,
+                version: 1,
+            },
+        ]);
+    });
+
+    it("offers tasks and bots together as an agent policy's objects", async () => {
+        const { store, sent } = await loaded([], {
+            routes: {
+                "GET v0/tasks": { tasks: [{ id: "t_launch", name: "Launch" }] },
+                "GET v0/bots": { bots: [{ id: "b_support", name: "Support" }] },
+            },
+        });
+        store.objectsLoad("agent");
+        await vi.waitFor(() => expect(store.get().objects.has("agent")).toBe(true));
+        expect(store.get().objects.get("agent")).toEqual([
+            { id: "t_launch", name: "Launch" },
+            { id: "b_support", name: "Support" },
+        ]);
+        expect(store.get().targetNames.get("b_support")).toBe("Support");
+        expect(sent.filter((request) => request.method === "GET").map((r) => r.path)).toEqual([
+            "v0/policies",
+            "v0/tasks",
+            "v0/bots",
+        ]);
+    });
+
+    it("reads nothing for who changes policies, which is one object", async () => {
+        const { store, sent } = await loaded([]);
+        store.objectsLoad("policy");
+        await Promise.resolve();
+        expect(sent.map((request) => request.path)).toEqual(["v0/policies"]);
+        expect(store.get().objects.has("policy")).toBe(false);
+    });
+
+    it("lets a member the policy rules allow change them, as the server says", async () => {
+        const { store } = await loaded([defaultAgent], { canChange: true });
+        expect(store.get().canChange).toBe(true);
+    });
+
+    it("shows a change the policy rules refuse in the server's words", async () => {
+        const refusal = new HappyCloudRequestRefusal(
+            "The server's policies do not let you change the policies of computers.",
+            "forbidden",
+            403,
+            undefined,
+        );
+        const { store } = await loaded([defaultAgent], {
+            routes: { "PUT v0/policies/default-agent/enabled": refusal },
+        });
+        await expect(store.policyEnabledUpdate("default-agent", 1, false)).rejects.toThrow(
+            "The server's policies do not let you change the policies of computers.",
         );
     });
 });

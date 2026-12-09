@@ -13,7 +13,7 @@ import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
 import { IconTile } from "../../IconTile";
-import { SegmentedControl } from "../../SegmentedControl";
+import { Select } from "../../Select";
 import { Spinner } from "../../Spinner";
 import { Switch } from "../../Switch";
 import {
@@ -52,7 +52,10 @@ export interface HappyAgentPoliciesSettingsProps {
     readonly loading?: boolean;
     readonly error?: string;
     readonly policies: readonly HappyAgentPolicyRow[];
-    /** Whether the reader may create, change and delete policies. */
+    /**
+     * Whether the reader may change some policy, as the server's `policy`
+     * rules decide. A change those rules refuse is shown in the server's words.
+     */
     readonly canChange: boolean;
     /** What each kind lets a policy say, for the kinds asked for. */
     readonly schemas: ReadonlyMap<HappyAgentPolicyKind, HappyAgentPolicySchema>;
@@ -82,9 +85,10 @@ export interface HappyAgentPoliciesSettingsProps {
 
 /**
  * Settings › Policies on a Happy Cloud server: who may do what with the
- * team's computers, repositories, vaults, plugin installations, secrets and
- * memory.
- * An owner writes them; everyone else reads them.
+ * team's computers, repositories, vaults, plugin installations, secrets,
+ * tunnels, memory, tasks and bots, and who may change the policies.
+ * Whoever the `policy` rules let change them writes them (`canChange`);
+ * everyone else reads them.
  */
 export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProps) {
     const [filter, setFilter] = useState<HappyAgentPolicyFilter>(props.initialFilter ?? "all");
@@ -175,7 +179,7 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
                     <EmptyState
                         description={
                             props.canChange
-                                ? "Nothing is allowed without an allow policy, so nobody can use this server's computers, repositories, vaults, plugins, secrets or memory. Add an allow policy, such as one for the team members on every object of a kind."
+                                ? "Nothing is allowed without an allow policy, so nobody can use this server's computers, repositories, vaults, plugins, secrets, memory, tasks or bots. Add an allow policy, such as one for the team members on every object of a kind."
                                 : "This server has no policies, so nothing is allowed. Ask an owner to add one."
                         }
                         icon="shield"
@@ -196,17 +200,18 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
                 >
                     {kinds.length > 1 ? (
                         <Box className="happy-agent-policies__filter">
-                            <SegmentedControl
+                            {/* A select rather than segments: nine kinds do not fit a row. */}
+                            <Select
                                 aria-label="Which kind of policies are listed"
-                                onChange={(value) =>
+                                onValueChange={(value) =>
                                     setFilter(
                                         HAPPY_AGENT_POLICY_KIND_OPTIONS.find(
                                             (kind) => kind === value,
                                         ) ?? "all",
                                     )
                                 }
-                                segments={[
-                                    { value: "all", label: "All" },
+                                options={[
+                                    { value: "all", label: "All kinds" },
                                     ...kinds.map((kind) => ({
                                         value: kind,
                                         label: HAPPY_AGENT_POLICY_KIND_TEXT[kind].many,
@@ -214,6 +219,7 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
                                 ]}
                                 size="small"
                                 value={filter}
+                                width={240}
                             />
                         </Box>
                     ) : null}
@@ -302,8 +308,18 @@ const KIND_TILE: Readonly<
                 | "plugin"
                 | "lock"
                 | "link"
-                | "spark";
-            readonly tone: "blue" | "gray" | "purple" | "orange" | "green" | "red" | "teal";
+                | "spark"
+                | "agents"
+                | "shield";
+            readonly tone:
+                | "blue"
+                | "gray"
+                | "purple"
+                | "orange"
+                | "green"
+                | "red"
+                | "teal"
+                | "indigo";
         }
     >
 > = {
@@ -314,6 +330,8 @@ const KIND_TILE: Readonly<
     secret: { icon: "lock", tone: "green" },
     tunnel: { icon: "link", tone: "red" },
     memory: { icon: "spark", tone: "teal" },
+    agent: { icon: "agents", tone: "indigo" },
+    policy: { icon: "shield", tone: "gray" },
 };
 
 function PolicyRow(props: {

@@ -1,11 +1,19 @@
 import type { ReactNode } from "react";
-import type {
-    HappyAgentPolicy,
-    HappyAgentPolicyKind,
-    HappyAgentPolicyMemoryNames,
-    HappyAgentPolicyObject,
-    HappyAgentPolicySchema,
+import {
+    agentAuthor as botAuthor,
+    HAPPY_AGENT_BOT_DISABLED_REFUSAL,
+    happyAgentOwnerAuthor,
+    type ComposerSnapshot,
+    type ConversationAuthor,
+    type ConversationEntry,
+    type HappyAgentPolicy,
+    type HappyAgentPolicyKind,
+    type HappyAgentPolicyMemoryNames,
+    type HappyAgentPolicyObject,
+    type HappyAgentPolicySchema,
 } from "happy-desktop-state";
+import { ConversationDock } from "../../src/ConversationDock";
+import { ConversationView } from "../../src/ConversationView";
 import {
     happyAgentPolicyDraftCreate,
     happyAgentPolicyDraftOf,
@@ -53,6 +61,9 @@ const secretsPolicy: HappyAgentPolicy = {
                 classes: [],
                 entities: [],
                 predicates: [],
+                types: [],
+                owner: [],
+                kinds: [],
                 not: [],
                 message: null,
             },
@@ -89,6 +100,9 @@ const repositoryPolicy: HappyAgentPolicy = {
                 classes: [],
                 entities: [],
                 predicates: [],
+                types: [],
+                owner: [],
+                kinds: [],
                 not: [
                     {
                         teams: ["infra"],
@@ -103,6 +117,9 @@ const repositoryPolicy: HappyAgentPolicy = {
                         classes: [],
                         entities: [],
                         predicates: [],
+                        types: [],
+                        owner: [],
+                        kinds: [],
                     },
                 ],
                 message: "Release branches are protected. Ask a person to push it.",
@@ -154,6 +171,9 @@ const NO_CONDITIONS = {
     classes: [],
     entities: [],
     predicates: [],
+    types: [],
+    owner: [],
+    kinds: [],
 } as const;
 
 const memoryPolicy: HappyAgentPolicy = {
@@ -220,6 +240,107 @@ const defaultMemoryPolicy: HappyAgentPolicy = {
     updatedAt: WRITTEN,
 };
 
+const agentPolicy: HappyAgentPolicy = {
+    id: "p_agents_contractors",
+    description: "Contractors see their own tasks only, and no bot.",
+    mode: "deny",
+    targets: { kind: "agent", all: true },
+    body: {
+        format: "rules",
+        rules: [
+            {
+                ...NO_CONDITIONS,
+                teams: ["contractors"],
+                actors: "any",
+                actions: ["read"],
+                types: ["task"],
+                owner: ["others", "none"],
+                not: [],
+                message: "Ask the task's owner to add you.",
+            },
+            {
+                ...NO_CONDITIONS,
+                teams: ["contractors"],
+                actors: "any",
+                actions: ["*"],
+                types: ["bot"],
+                not: [],
+                message: null,
+            },
+        ],
+    },
+    enabled: true,
+    version: 1,
+    scope: "access",
+    createdBy: author,
+    updatedBy: author,
+    createdAt: WRITTEN,
+    updatedAt: CHANGED,
+};
+
+const policyPeoplePolicy: HappyAgentPolicy = {
+    id: "default-policy-people",
+    description: "Owners change every policy themselves; Infra changes task and bot policies.",
+    mode: "allow",
+    targets: { kind: "policy", all: true },
+    body: {
+        format: "rules",
+        rules: [
+            {
+                ...NO_CONDITIONS,
+                teams: ["owners"],
+                actors: "people",
+                actions: ["*"],
+                not: [],
+                message: null,
+            },
+            {
+                ...NO_CONDITIONS,
+                teams: ["infra"],
+                actors: "people",
+                actions: ["*"],
+                kinds: ["agent"],
+                not: [],
+                message: null,
+            },
+        ],
+    },
+    enabled: true,
+    version: 2,
+    scope: "access",
+    createdBy: null,
+    updatedBy: author,
+    createdAt: WRITTEN,
+    updatedAt: CHANGED,
+};
+
+const policyAgentsPolicy: HappyAgentPolicy = {
+    id: "default-policy-agents",
+    description: "An owner's Chief of Staff changes every policy but who changes policies.",
+    mode: "allow",
+    targets: { kind: "policy", all: true },
+    body: {
+        format: "rules",
+        rules: [
+            {
+                ...NO_CONDITIONS,
+                teams: ["owners"],
+                actors: "chief_of_staff",
+                actions: ["*"],
+                not: [{ ...NO_CONDITIONS, teams: [], actors: "any", kinds: ["policy"] }],
+                message: null,
+            },
+        ],
+    },
+    enabled: true,
+    version: 1,
+    scope: "access",
+    createdBy: null,
+    updatedBy: null,
+    createdAt: WRITTEN,
+    updatedAt: WRITTEN,
+};
+
 const memoryNames = {
     phase: "ready",
     classes: ["Account", "Deal", "Person", "Secret"],
@@ -232,6 +353,9 @@ const policies: readonly HappyAgentPolicyRow[] = [
     { policy: computePolicy, changed: "Changed by Ann · 4 Dec" },
     { policy: memoryPolicy, changed: "Changed by Ann · 4 Dec" },
     { policy: defaultMemoryPolicy, changed: "1 Dec" },
+    { policy: agentPolicy, changed: "Changed by Ann · 4 Dec" },
+    { policy: policyPeoplePolicy, changed: "Changed by Ann · 4 Dec" },
+    { policy: policyAgentsPolicy, changed: "1 Dec" },
 ];
 
 const names = new Map<string, string>([
@@ -241,6 +365,14 @@ const names = new Map<string, string>([
 ]);
 
 const objects = new Map<HappyAgentPolicyKind, readonly HappyAgentPolicyObject[]>([
+    [
+        "agent",
+        [
+            { id: "t_q3launch", name: "Q3 launch checklist" },
+            { id: "b_support", name: "Support" },
+            { id: "b_chief", name: "Chief of Staff" },
+        ],
+    ],
     [
         "compute",
         [
@@ -259,6 +391,26 @@ const objects = new Map<HappyAgentPolicyKind, readonly HappyAgentPolicyObject[]>
 ]);
 
 const schemas = new Map<HappyAgentPolicyKind, HappyAgentPolicySchema>([
+    [
+        "agent",
+        {
+            kind: "agent",
+            actions: ["*", "read", "write"],
+            conditions: ["types", "owner"],
+            teams: ["owners", "members", "infra", "contractors"],
+            stub: "",
+        },
+    ],
+    [
+        "policy",
+        {
+            kind: "policy",
+            actions: ["*", "create", "update", "enable", "disable", "delete"],
+            conditions: ["kinds"],
+            teams: ["owners", "members", "infra", "contractors"],
+            stub: "",
+        },
+    ],
     [
         "tunnel",
         {
@@ -333,6 +485,55 @@ const schemas = new Map<HappyAgentPolicyKind, HappyAgentPolicySchema>([
     ],
 ]);
 
+/** One message of the conversation with a bot the policies took from the reader. */
+function botMessage(id: string, sender: ConversationAuthor, text: string): ConversationEntry {
+    return {
+        kind: "message",
+        source: "server",
+        delivery: "sent",
+        message: {
+            id,
+            chatId: "bot-disabled",
+            sequence: id,
+            changePts: id,
+            sender,
+            text,
+            ...(sender.kind === "agent" ? { generationStatus: "complete" as const } : {}),
+            attachments: [],
+            reactions: [],
+            createdAt: "2026-12-04T16:12:00.000Z",
+        },
+    };
+}
+
+const BOT_HISTORY: readonly ConversationEntry[] = [
+    botMessage(
+        "m1",
+        happyAgentOwnerAuthor,
+        "Which customers wrote in about the export bug this week?",
+    ),
+    botMessage(
+        "m2",
+        botAuthor,
+        "Three did: Northwind, Acme and Globex. Northwind's export fails on files over 2 GB; the other two hit the same timeout. I've drafted a reply for each.",
+    ),
+];
+
+const LOCKED_COMPOSER: ComposerSnapshot = {
+    scopeId: "bot-disabled",
+    text: "",
+    attachments: [],
+    revision: 0,
+    submission: { status: "idle" },
+    focused: false,
+    capabilities: { shellMode: false, commands: [], mentions: true },
+    mentionCandidates: [],
+    agentUserIds: [],
+};
+
+const CHANGE_REFUSAL =
+    "The server's policies do not let you change the policies of computers. An owner can allow it in Settings › Policies.";
+
 const REFUSAL = `The rules were refused:
   rules[0].actions: "merge" is not an action of a repository policy
   rules[0].branches: a pattern may not be empty`;
@@ -385,7 +586,7 @@ function Screen(props: { number: string; screen: string; detail: string; childre
                 <HappyAgentSettingsShell
                     activeCategoryId="policies"
                     categories={categories}
-                    description="Who may do what with this server's computers, repositories, vaults, plugins, secrets and memory"
+                    description="Who may do what with this server's computers, repositories, vaults, plugins, secrets, memory, tasks and bots"
                     onCategorySelect={noop}
                     onClose={noop}
                     title="Policies"
@@ -561,6 +762,87 @@ export function HappyCloudPoliciesFlowPage() {
                     }}
                 />
             </Screen>
+            <Screen
+                detail="a task and bot policy: its rules name the types and whose they are"
+                number="15"
+                screen="15-edit-agent"
+            >
+                <Page
+                    dialog={{
+                        kind: "edit",
+                        policyId: agentPolicy.id,
+                        draft: happyAgentPolicyDraftOf(agentPolicy),
+                    }}
+                />
+            </Screen>
+            <Screen
+                detail="who changes policies: allow rules over every policy, naming the kinds they cover"
+                number="16"
+                screen="16-edit-policy-changers"
+            >
+                <Page
+                    dialog={{
+                        kind: "edit",
+                        policyId: policyAgentsPolicy.id,
+                        draft: happyAgentPolicyDraftOf(policyAgentsPolicy),
+                    }}
+                />
+            </Screen>
+            <Screen
+                detail="a new policy about who changes policies: allow and rules only"
+                number="17"
+                screen="17-create-policy-changers"
+            >
+                <Page
+                    dialog={{
+                        kind: "create",
+                        draft: happyAgentPolicyDraftCreate({ kind: "policy", format: "rules" }),
+                    }}
+                />
+            </Screen>
+            <Screen
+                detail="a member the policies let change some policies, refused one change in the server's words"
+                number="18"
+                screen="18-change-refused"
+            >
+                <Page error={CHANGE_REFUSAL} />
+            </Screen>
+            <FullScreenSpecimen
+                detail="a conversation with a bot the policies took from the reader: its history stays, and it takes nothing new"
+                label="Bot conversation, disabled by policy"
+                number="19"
+                screen="19-bot-disabled"
+                window={WINDOWS[0]}
+            >
+                <div
+                    style={{
+                        display: "flex",
+                        flex: "1 1 auto",
+                        minHeight: 0,
+                        background: "var(--surface)",
+                    }}
+                >
+                    <ConversationView
+                        agentAuthor={botAuthor}
+                        conversationId="bot-disabled"
+                        dock={
+                            <ConversationDock
+                                composer={LOCKED_COMPOSER}
+                                composerPlaceholder={HAPPY_AGENT_BOT_DISABLED_REFUSAL}
+                                disabled
+                                onComposerSend={noop}
+                                onComposerValueChange={noop}
+                                running={false}
+                            />
+                        }
+                        entries={BOT_HISTORY}
+                        onRequestAnswer={noop}
+                        running={false}
+                        style={{ flex: "1 1 auto", minWidth: 0 }}
+                        viewerId={happyAgentOwnerAuthor.id}
+                    />
+                </div>
+            </FullScreenSpecimen>
         </ComponentPage>
     );
 }

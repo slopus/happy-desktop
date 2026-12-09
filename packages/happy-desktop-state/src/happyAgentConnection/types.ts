@@ -799,6 +799,8 @@ export interface BotGroup {
     editable?: boolean;
     instructions?: string;
     revision?: number;
+    /** When the server's policies took the reader's conversation with it; absent while usable. */
+    disabledAt?: number;
     orderKey: string;
     path: string;
     /** Present when the bot has a picture; the bytes are fetched separately. */

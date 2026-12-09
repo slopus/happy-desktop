@@ -1,11 +1,18 @@
 import { useState } from "react";
-import type {
-    HappyAgentPolicy,
-    HappyAgentPolicyClause,
-    HappyAgentPolicyKind,
-    HappyAgentPolicyMemoryNames,
-    HappyAgentPolicyObject,
-    HappyAgentPolicySchema,
+import {
+    HAPPY_AGENT_POLICY_AGENT_OWNERS,
+    HAPPY_AGENT_POLICY_AGENT_TYPES,
+    HAPPY_AGENT_POLICY_KINDS,
+    happyAgentPolicyKindAllowOnly,
+    happyAgentPolicyKindRulesOnly,
+    type HappyAgentPolicy,
+    type HappyAgentPolicyAgentOwner,
+    type HappyAgentPolicyAgentType,
+    type HappyAgentPolicyClause,
+    type HappyAgentPolicyKind,
+    type HappyAgentPolicyMemoryNames,
+    type HappyAgentPolicyObject,
+    type HappyAgentPolicySchema,
 } from "happy-desktop-state";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -22,6 +29,7 @@ import { TextField } from "../../TextField";
 import { HappyAgentPolicyTags } from "./HappyAgentPolicyNotices";
 import {
     happyAgentPolicyClauseEmpty,
+    happyAgentPolicyDraftKindChange,
     happyAgentPolicyDraftRefusal,
     happyAgentPolicyKindWhole,
     happyAgentPolicyPatterns,
@@ -62,6 +70,58 @@ const CONDITION_TEXT: Readonly<Record<string, { readonly label: string; readonly
             hint: "Predicate names such as crm/salary or crm/*, comma separated: that field or link on every record, and its definition",
         },
     };
+
+const AGENT_TYPE_TEXT: Readonly<Record<HappyAgentPolicyAgentType, string>> = {
+    task: "Tasks",
+    bot: "Bots",
+};
+
+const AGENT_OWNER_TEXT: Readonly<Record<HappyAgentPolicyAgentOwner, string>> = {
+    self: "Their own",
+    others: "Someone else’s",
+    none: "No one’s",
+};
+
+/**
+ * The conditions whose values are fixed words rather than patterns, offered
+ * as chips: an agent's types and whose it is, and the kinds of policies a
+ * rule about changing policies covers.
+ */
+const CONDITION_WORDS: Readonly<
+    Record<
+        string,
+        {
+            readonly label: string;
+            readonly hint: string;
+            readonly words: readonly { readonly value: string; readonly label: string }[];
+        }
+    >
+> = {
+    types: {
+        label: "Types",
+        hint: "None picked covers both",
+        words: HAPPY_AGENT_POLICY_AGENT_TYPES.map((type) => ({
+            value: type,
+            label: AGENT_TYPE_TEXT[type],
+        })),
+    },
+    owner: {
+        label: "Whose",
+        hint: "Whose the task or bot is to whoever acts; a shared bot is no one’s. None picked covers all",
+        words: HAPPY_AGENT_POLICY_AGENT_OWNERS.map((owner) => ({
+            value: owner,
+            label: AGENT_OWNER_TEXT[owner],
+        })),
+    },
+    kinds: {
+        label: "Kinds of policies",
+        hint: "None picked covers the policies of every kind",
+        words: HAPPY_AGENT_POLICY_KINDS.map((kind) => ({
+            value: kind,
+            label: HAPPY_AGENT_POLICY_KIND_TEXT[kind].many,
+        })),
+    },
+};
 
 /** The conditions whose names the reader may pick from memory, and what the picker says. */
 const MEMORY_PICKERS: Readonly<Record<string, { readonly add: string; readonly none: string }>> = {
@@ -127,6 +187,12 @@ function ClauseFields(props: {
                 return clause.entities;
             case "predicates":
                 return clause.predicates;
+            case "types":
+                return clause.types;
+            case "owner":
+                return clause.owner;
+            case "kinds":
+                return clause.kinds;
             default:
                 return [];
         }
@@ -159,6 +225,15 @@ function ClauseFields(props: {
                 return;
             case "predicates":
                 change({ predicates: patterns });
+                return;
+            case "types":
+                change({ types: patterns });
+                return;
+            case "owner":
+                change({ owner: patterns });
+                return;
+            case "kinds":
+                change({ kinds: patterns });
                 return;
         }
     };
@@ -242,6 +317,37 @@ function ClauseFields(props: {
                 value={clause.users.join(", ")}
             />
             {(schema?.conditions ?? []).map((condition) => {
+                const words = CONDITION_WORDS[condition];
+                if (words !== undefined) {
+                    const chosen = conditionValue(condition);
+                    // A word this client does not know stays shown, picked, so
+                    // saving keeps it.
+                    const unknown = chosen.filter(
+                        (value) => !words.words.some((word) => word.value === value),
+                    );
+                    return (
+                        <Box className="happy-agent-policies__field" key={condition}>
+                            <span className="happy-agent-policies__label">{words.label}</span>
+                            <Box className="happy-agent-policies__chips">
+                                {[
+                                    ...words.words,
+                                    ...unknown.map((value) => ({ value, label: value })),
+                                ].map((word) => (
+                                    <Chip
+                                        disabled={props.disabled}
+                                        key={word.value}
+                                        label={word.label}
+                                        onToggle={() =>
+                                            conditionChange(condition, toggled(chosen, word.value))
+                                        }
+                                        selected={chosen.includes(word.value)}
+                                    />
+                                ))}
+                            </Box>
+                            <span className="happy-agent-policies__meta">{words.hint}</span>
+                        </Box>
+                    );
+                }
                 const picker = memoryNames ? MEMORY_PICKERS[condition] : undefined;
                 const names = pickable(condition);
                 const field = (
@@ -305,6 +411,12 @@ function RuleEditor(props: {
     const { rule, schema } = props;
     const change = (part: Partial<HappyAgentPolicyDraftRule>): void =>
         props.onChange({ ...rule, ...part });
+    // `*` is every action of the kind, those added later too; the schema
+    // names the kind's own actions, and the default policies name `*`.
+    const actions =
+        (schema?.actions ?? []).length === 0
+            ? []
+            : ["*", ...(schema?.actions ?? []).filter((action) => action !== "*")];
     const clauseChange = (key: string, part: Partial<HappyAgentPolicyClause>): void =>
         change({
             not: rule.not.map((clause) => (clause.key === key ? { ...clause, ...part } : clause)),
@@ -329,7 +441,7 @@ function RuleEditor(props: {
             <Box className="happy-agent-policies__field">
                 <span className="happy-agent-policies__label">Actions</span>
                 <Box className="happy-agent-policies__chips">
-                    {(schema?.actions ?? []).map((action) => (
+                    {actions.map((action) => (
                         <Chip
                             disabled={props.disabled}
                             key={action}
@@ -436,8 +548,9 @@ function TargetsField(props: {
             <Box className="happy-agent-policies__field">
                 <span className="happy-agent-policies__label">Covers</span>
                 <span className="happy-agent-policies__meta">
-                    All of memory. Its rules name the classes, entities and predicates they are
-                    about.
+                    {draft.kind === "policy"
+                        ? "All of the server’s policies. Owners in person can always change them."
+                        : "All of memory. Its rules name the classes, entities and predicates they are about."}
                 </span>
             </Box>
         );
@@ -613,7 +726,10 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                         const kind = HAPPY_AGENT_POLICY_KIND_OPTIONS.find(
                                             (candidate) => candidate === value,
                                         );
-                                        if (kind) props.onDraftChange({ kind, targetIds: [] });
+                                        if (kind)
+                                            props.onDraftChange(
+                                                happyAgentPolicyDraftKindChange(draft, kind),
+                                            );
                                     }}
                                     options={HAPPY_AGENT_POLICY_KIND_OPTIONS.map((kind) => ({
                                         value: kind,
@@ -624,20 +740,26 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                             )}
                             <Box className="happy-agent-policies__field">
                                 <span className="happy-agent-policies__label">Mode</span>
-                                <SegmentedControl
-                                    aria-label="Mode"
-                                    disabled={props.saving}
-                                    onChange={(value) =>
-                                        props.onDraftChange({
-                                            mode: value === "allow" ? "allow" : "deny",
-                                        })
-                                    }
-                                    segments={[
-                                        { value: "deny", label: "Deny" },
-                                        { value: "allow", label: "Allow" },
-                                    ]}
-                                    value={draft.mode}
-                                />
+                                {happyAgentPolicyKindAllowOnly(draft.kind) ? (
+                                    <span className="happy-agent-policies__meta">
+                                        Allow · who changes policies is said by allow policies alone
+                                    </span>
+                                ) : (
+                                    <SegmentedControl
+                                        aria-label="Mode"
+                                        disabled={props.saving}
+                                        onChange={(value) =>
+                                            props.onDraftChange({
+                                                mode: value === "allow" ? "allow" : "deny",
+                                            })
+                                        }
+                                        segments={[
+                                            { value: "deny", label: "Deny" },
+                                            { value: "allow", label: "Allow" },
+                                        ]}
+                                        value={draft.mode}
+                                    />
+                                )}
                                 <span className="happy-agent-policies__meta">
                                     {HAPPY_AGENT_POLICY_MODE_TEXT[draft.mode]}
                                 </span>
@@ -647,6 +769,10 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                 {existing ? (
                                     <span className="happy-agent-policies__meta">
                                         {`${draft.format === "code" ? "Code" : "Rules"} · fixed when the policy was created`}
+                                    </span>
+                                ) : happyAgentPolicyKindRulesOnly(draft.kind) ? (
+                                    <span className="happy-agent-policies__meta">
+                                        Rules · policies of this kind are written as rules
                                     </span>
                                 ) : (
                                     <SegmentedControl

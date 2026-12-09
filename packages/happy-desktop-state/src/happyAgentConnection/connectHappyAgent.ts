@@ -57,7 +57,7 @@ import {
     type AgentMessageFollowed,
 } from "./agentMessageFollow.js";
 import { happyAgentServiceTierToWire } from "../happyAgentServiceTier.js";
-import { updateBotRequestOf } from "./clusterBot.js";
+import { botAccessChangedRead, updateBotRequestOf, type ClusterBot } from "./clusterBot.js";
 import { ChatStore } from "./ChatStore.js";
 import { userProfilesCreate, type UserProfile } from "./userProfiles.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
@@ -3140,6 +3140,18 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const cloudEvent = event as unknown as { readonly type: string; readonly payload: unknown };
         if (cloudEvent.type === "repository.updated") {
             repositoryUpdated(cloudEvent.payload);
+            return;
+        }
+        // The agent policies took the reader's conversation with a bot from
+        // them, or gave it back: it stays listed and readable, and takes
+        // nothing new while disabled.
+        if (happyCloud && cloudEvent.type === "bot.access.changed") {
+            const access = botAccessChangedRead(cloudEvent.payload);
+            const held = access === undefined ? undefined : botOf(access.botId);
+            if (access === undefined || held === undefined) return;
+            const bot: ClusterBot = { ...held, disabledAt: access.disabledAt };
+            groupsStore.setState((state) => ({ bots: replaceResource(state.bots, bot) }));
+            publishGroups();
             return;
         }
         // An event announces a revision; the authenticated snapshot confirms it.

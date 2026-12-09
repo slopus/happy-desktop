@@ -64,6 +64,13 @@ export const HAPPY_AGENT_TASK_ARCHIVED_REFUSAL =
 /** Why an archived agent read by id takes nothing new; its conversation stays readable. */
 export const HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL =
     "This agent is archived. Its conversation stays here to read.";
+/**
+ * Why a conversation with a bot the server's agent policies took from the
+ * reader takes nothing new; it stays to read, and opens again when a policy
+ * gives the bot back.
+ */
+export const HAPPY_AGENT_BOT_DISABLED_REFUSAL =
+    "The server’s policies no longer let you use this bot. Its conversation stays here to read.";
 /** Why a Surface chat's workspace refuses anything but that chat's own conversation. */
 export const HAPPY_AGENT_SURFACE_CHAT_OTHER_REFUSAL =
     "A shared chat’s folder holds only that chat’s conversation.";

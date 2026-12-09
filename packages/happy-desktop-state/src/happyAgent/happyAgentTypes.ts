@@ -100,6 +100,12 @@ export interface HappyAgentBot {
     readonly instructions?: string;
     /** The number of the definition Happy Cloud runs a personal bot with. */
     readonly revision?: number;
+    /**
+     * When the server's agent policies took the reader's conversation with
+     * this bot from them (epoch milliseconds). The conversation stays to read
+     * and takes nothing new until a policy gives the bot back. Happy Cloud only.
+     */
+    readonly disabledAt?: number;
     /** Fractional index the host sorts the bot catalog by. */
     readonly orderKey: string;
     readonly path: string;

@@ -1,5 +1,7 @@
 import {
     HAPPY_AGENT_POLICY_KINDS,
+    happyAgentPolicyKindAllowOnly,
+    happyAgentPolicyKindRulesOnly,
     type HappyAgentPolicy,
     happyAgentPolicyRuleJson,
     type HappyAgentPolicyActors,
@@ -23,14 +25,34 @@ export const HAPPY_AGENT_POLICY_KIND_TEXT: Readonly<
     secret: { one: "Secret", many: "Secrets" },
     tunnel: { one: "Tunnel", many: "Tunnels" },
     memory: { one: "Memory", many: "Memory" },
+    agent: { one: "Task or bot", many: "Tasks and bots" },
+    policy: { one: "Who changes policies", many: "Who changes policies" },
 };
 
 /**
  * Whether a kind is one object, all of it, rather than objects to pick: a
- * memory policy always covers the whole of memory.
+ * memory policy always covers the whole of memory, and a policy about who
+ * changes policies covers all of the server's policies.
  */
 export function happyAgentPolicyKindWhole(kind: HappyAgentPolicyKind): boolean {
-    return kind === "memory";
+    return kind === "memory" || kind === "policy";
+}
+
+/**
+ * What a draft becomes on taking a kind: a kind written as rules alone takes
+ * the rules format, and one that only grants takes allow.
+ */
+export function happyAgentPolicyDraftKindChange(
+    draft: HappyAgentPolicyDraft,
+    kind: HappyAgentPolicyKind,
+): HappyAgentPolicyDraft {
+    return {
+        ...draft,
+        kind,
+        targetIds: [],
+        ...(happyAgentPolicyKindRulesOnly(kind) ? { format: "rules" as const } : {}),
+        ...(happyAgentPolicyKindAllowOnly(kind) ? { mode: "allow" as const } : {}),
+    };
 }
 
 /** What each mode does, in one line under the choice. */
@@ -81,6 +103,9 @@ export function happyAgentPolicyClauseEmpty(): HappyAgentPolicyDraftClause {
         classes: [],
         entities: [],
         predicates: [],
+        types: [],
+        owner: [],
+        kinds: [],
     };
 }
 
@@ -131,8 +156,8 @@ export function happyAgentPolicyDraftCreate(options: {
 }): HappyAgentPolicyDraft {
     return {
         kind: options.kind,
-        mode: options.mode ?? "deny",
-        format: options.format,
+        mode: happyAgentPolicyKindAllowOnly(options.kind) ? "allow" : (options.mode ?? "deny"),
+        format: happyAgentPolicyKindRulesOnly(options.kind) ? "rules" : options.format,
         description: "",
         allTargets: (options.targetIds ?? []).length === 0,
         targetIds: options.targetIds ?? [],
@@ -194,6 +219,10 @@ export function happyAgentPolicyDraftRefusal(draft: HappyAgentPolicyDraft): stri
         return `Pick the ${HAPPY_AGENT_POLICY_KIND_TEXT[draft.kind].many.toLowerCase()} this covers, or cover every one of them.`;
     if (!draft.allTargets && !happyAgentPolicyKindWhole(draft.kind) && draft.targetIds.length > 64)
         return "A policy covers at most 64 objects. Cover every one of them instead.";
+    if (draft.format === "code" && happyAgentPolicyKindRulesOnly(draft.kind))
+        return "Policies of this kind are written as rules.";
+    if (draft.mode === "deny" && happyAgentPolicyKindAllowOnly(draft.kind))
+        return "Who changes policies is said by allow policies alone.";
     if (draft.format === "code" && draft.code.trim().length === 0)
         return "Write the program this policy runs.";
     if (draft.format === "rules" && happyAgentPolicyDraftBody(draft) === undefined)
@@ -220,6 +249,9 @@ const CLAUSE_LISTS = [
     "classes",
     "entities",
     "predicates",
+    "types",
+    "owner",
+    "kinds",
 ] as const;
 
 /** A rule's or clause's who-and-where fields from raw JSON, or why they cannot be read. */
@@ -252,6 +284,9 @@ function clauseParse(
         classes: lists.classes ?? [],
         entities: lists.entities ?? [],
         predicates: lists.predicates ?? [],
+        types: lists.types ?? [],
+        owner: lists.owner ?? [],
+        kinds: lists.kinds ?? [],
     };
 }
 
@@ -320,6 +355,7 @@ export function happyAgentPolicyTargetsText(
     targets: HappyAgentPolicyTargets,
     names: ReadonlyMap<string, string>,
 ): string {
+    if (targets.kind === "policy") return "All policies";
     if ("all" in targets || happyAgentPolicyKindWhole(targets.kind))
         return `All ${HAPPY_AGENT_POLICY_KIND_TEXT[targets.kind].many.toLowerCase()}`;
     const listed = targets.ids.slice(0, 3).map((id) => names.get(id) ?? id);

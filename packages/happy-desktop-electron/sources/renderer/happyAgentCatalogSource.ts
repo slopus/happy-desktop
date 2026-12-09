@@ -398,6 +398,7 @@ function botProject(bot: BotGroup): HappyAgentBot {
         ...(bot.editable === undefined ? {} : { editable: bot.editable }),
         ...(bot.instructions === undefined ? {} : { instructions: bot.instructions }),
         ...(bot.revision === undefined ? {} : { revision: bot.revision }),
+        ...(bot.disabledAt === undefined ? {} : { disabledAt: bot.disabledAt }),
         orderKey: bot.orderKey,
         path: bot.path,
         displayPath: bot.path,
