@@ -126,14 +126,18 @@ export function desktopCloudServerOpenerCreate(input: {
 /**
  * The rail's Remove from Happy on a Happy Cloud server: the shell revokes its
  * sign-in and takes it off this app's list, and the window stops listing it.
+ * Whatever the connect flow saved to ask it is no longer the flow's to
+ * remove (`adopt`): a later sign-in to it is someone else's.
  */
 export function desktopCloudServerRemove(
     cloud: Pick<DesktopHappyCloud, "serverRemove">,
     directory: Pick<HappyAgentDirectoryStore, "happyAgentCloudForget">,
     connectionId: string,
+    adopt?: (connectionId: string) => void,
 ): void {
     const name = happyCloudServerNameOf(connectionId);
     if (name === undefined) return;
+    adopt?.(connectionId);
     void cloud.serverRemove(name).then(
         () => directory.happyAgentCloudForget?.(connectionId),
         () => undefined,

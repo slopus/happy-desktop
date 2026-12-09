@@ -330,6 +330,11 @@ const CLOUD_NOT_KEPT = {
     ok: false,
     message: "Happy couldn't save this server's sign-in on this computer.",
 } as const;
+/** A keep whose sign-in could not be read in time: nothing is said of it. */
+const CLOUD_NOT_READ = {
+    ok: false,
+    message: "Happy couldn't check this server's sign-in on this computer.",
+} as const;
 /** A keep where the operating system can't encrypt sign-ins: none outlives a restart. */
 const CLOUD_SIGN_INS_NOT_KEPT = {
     ok: false,
@@ -352,6 +357,28 @@ const PICTURE_FAILED = "Couldn't set the server picture. You can change it later
 const CLOUD_SIGNED_IN_WAIT_MS = 15_000;
 
 /** Resolves true once `check` holds, rechecked on each notification, or false at `deadline`. */
+/**
+ * Settles `true` once a read of the shell's sign-ins begun now or later is
+ * the snapshot. A read that fails is not an answer: the store reads again on
+ * its own, and the first that answers is waited for, until `deadline`.
+ */
+async function sessionsReadAfresh(
+    sessions: Pick<ServerSessionsStore, "subscribe" | "refresh">,
+    deadline: number,
+): Promise<boolean> {
+    // Every read the store takes from here on began after this was asked.
+    let read = false;
+    const unsubscribe = sessions.subscribe(() => {
+        read = true;
+    });
+    try {
+        if (await sessions.refresh()) return true;
+        return read || (await waitUntil(deadline, () => read, sessions.subscribe));
+    } finally {
+        unsubscribe();
+    }
+}
+
 function waitUntil(
     deadline: number,
     check: () => boolean,
@@ -2099,9 +2126,16 @@ export function happyAgentDirectoryStoreCreate(
                                 if (outlives !== true) return CLOUD_SIGN_INS_NOT_KEPT;
                                 // Whether its sign-in still holds is the
                                 // shell's word read now: the window's copy
-                                // may be behind it.
-                                if (deps.serverSessions && !(await deps.serverSessions.refresh()))
-                                    return CLOUD_NOT_KEPT;
+                                // may be behind it. A read that could not be
+                                // made says nothing: the store reads again.
+                                if (
+                                    deps.serverSessions &&
+                                    !(await sessionsReadAfresh(
+                                        deps.serverSessions,
+                                        Date.now() + CLOUD_SIGNED_IN_WAIT_MS,
+                                    ))
+                                )
+                                    return CLOUD_NOT_READ;
                                 // Every read is done. The writes run, from the
                                 // check that the sign-in still holds to the
                                 // last, with nothing waiting between them,

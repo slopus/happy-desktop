@@ -462,6 +462,8 @@ function deferred<T>() {
 
 const FAILED = { ok: false as const, code: "unreachable", message: "Happy Cloud isn't reachable." };
 const SIGN_IN_REQUIRED = { ok: false as const, code: "sign_in_required", message: "Sign in." };
+/** Where this computer keeps the servers waiting their turn. */
+const WAITLIST_KEY = "happy.cloud.waitlist.v1";
 
 /** What a scripted run can reach: the stores, the host, and its calls. */
 interface Harness {
@@ -523,6 +525,12 @@ interface World {
     readonly sessionChanged: Map<string, number>;
     /** Whether each server's sign-in, when it last held, was saved where a restart finds it. */
     readonly sessionKept: Map<string, boolean>;
+    /** When another window last signed each server in, in `moment`s. */
+    readonly otherWindowAt: Map<string, number>;
+    /** Whether this machine's owner was welcomed before the window opened. */
+    welcomed: boolean;
+    /** Told each time the flow checks whether a server is selected. */
+    selectedAsked?: (connectionId: string) => void;
 }
 
 interface Plan {
@@ -585,6 +593,8 @@ async function run(
         signInsUntold: new Set(),
         sessionChanged: new Map(),
         sessionKept: new Map(),
+        otherWindowAt: new Map(),
+        welcomed: true,
     };
     /** The order in which the host did things, finer than the fake clock. */
     let moment = 0;
@@ -630,6 +640,8 @@ async function run(
         world.notices += 1;
     };
     let callIds = 0;
+    /** Servers the flow's name form made at the host. */
+    const flowMade = new Set<string>();
     /** A call held until the test executes it and delivers its answer. */
     const hold = <T>(
         label: string,
@@ -668,6 +680,7 @@ async function run(
                 `      + ${by} ${label}${call.ticket === undefined ? "" : ` for ${String(call.ticket)}`}`,
             );
         callMade(call);
+        limitTrack();
         return promise;
     };
     const answers = (label: string, value: unknown, ok = true): Outcome => ({
@@ -717,7 +730,10 @@ async function run(
         serversList: () =>
             hold("serversList", by, (call) => [
                 ...bound(call, SIGN_IN_REQUIRED, (account) => [
-                    answers("answers", { ok: true, value: listed(account) }),
+                    {
+                        label: "answers",
+                        run: () => ({ ok: true, value: { ok: true, value: listed(account) } }),
+                    },
                 ]),
                 answers("fails", FAILED, false),
             ]),
@@ -726,14 +742,20 @@ async function run(
                   homeRead: () =>
                       hold("homeRead", by, (call) => [
                           ...bound(call, SIGN_IN_REQUIRED, (account) => [
-                              answers("answers", {
-                                  ok: true,
-                                  value: {
-                                      servers: listed(account),
-                                      account: { email: account },
-                                      serverWaitlist: world.waitlist.get(account) === true,
-                                  },
-                              }),
+                              {
+                                  label: "answers",
+                                  run: () => ({
+                                      ok: true,
+                                      value: {
+                                          ok: true,
+                                          value: {
+                                              servers: listed(account),
+                                              account: { email: account },
+                                              serverWaitlist: world.waitlist.get(account) === true,
+                                          },
+                                      },
+                                  }),
+                              },
                           ]),
                           answers("fails", FAILED, false),
                       ]),
@@ -742,13 +764,19 @@ async function run(
                   accountRead: () =>
                       hold("accountRead", by, (call) => [
                           ...bound(call, SIGN_IN_REQUIRED, (account) => [
-                              answers("answers", {
-                                  ok: true,
-                                  value: {
-                                      email: account,
-                                      serverWaitlist: world.waitlist.get(account) === true,
-                                  },
-                              }),
+                              {
+                                  label: "answers",
+                                  run: () => ({
+                                      ok: true,
+                                      value: {
+                                          ok: true,
+                                          value: {
+                                              email: account,
+                                              serverWaitlist: world.waitlist.get(account) === true,
+                                          },
+                                      },
+                                  }),
+                              },
                           ]),
                           answers("fails", FAILED, false),
                       ]),
@@ -789,6 +817,7 @@ async function run(
                             if (serverNamed(name)) return undefined;
                             writtenAs(call, account);
                             world.serversMade += 1;
+                            if (by === "flow") flowMade.add(name);
                             return serverAdd(name, [
                                 [account, world.waitlist.get(account) ? "waitlisted" : "active"],
                             ]);
@@ -881,22 +910,28 @@ async function run(
                                 // Signed in at the host since the window last
                                 // read it afresh: the flow takes it for its own,
                                 // which only the host can tell apart.
-                                if (by === "flow" && !before && prior !== undefined) {
-                                    // A race only the host can close: signed in
-                                    // after the newest read of its sign-ins the
-                                    // window heard, itself read since the ask began.
+                                if (by === "flow" && !before && prior?.state === "signedIn") {
+                                    // A race only the host can close: another
+                                    // window signed it in after the newest read of
+                                    // its sign-ins the window heard, itself read
+                                    // since the ask began.
                                     const issued = ticketOf(call)?.issued ?? 0;
                                     if (
-                                        prior.state === "signedIn" &&
-                                        (priorAt < knownAt || knownAt < issued)
-                                    )
+                                        world.otherWindowAt.get(connectionId) === priorAt &&
+                                        priorAt > knownAt &&
+                                        knownAt >= issued
+                                    ) {
+                                        model.hostGiven.set(connectionId, priorAt);
+                                        // A connection made anew: whatever took up one before has not taken this.
+                                        model.takenUp.delete(connectionId);
+                                    } else
                                         violated(
                                             `${connectionId} was asked for as new, signed in at the host before the newest read of its sign-ins since the ask began`,
                                         );
-                                    else model.hostGiven.add(connectionId);
                                 }
-                                if (by === "flow" && !before && prior === undefined) {
+                                if (by === "flow" && !before && prior?.state !== "signedIn") {
                                     model.made.add(connectionId);
+                                    model.hostGiven.delete(connectionId);
                                     model.removed.delete(connectionId);
                                     model.takenUp.delete(connectionId);
                                 }
@@ -1135,21 +1170,40 @@ async function run(
         },
     });
 
+    /** What the host held of each server's sign-in as each read of them was taken, by call. */
+    const sessionsTaken = new Map<
+        number,
+        ReadonlyMap<string, { state: ServerSession["state"]; account?: Email; kept?: boolean }>
+    >();
     /** The host's word on every server's sign-in, a snapshot taken as it executes. */
     const sessionListeners = new Set<() => void>();
     const sessionsHost = {
         get: () =>
-            hold<readonly ServerSession[]>("sessionsRead", "sessions", () => [
-                answers(
-                    "answers",
-                    [...world.sessions].map(([connectionId, session]) => ({
-                        connectionId,
-                        state: session.state,
-                        ...(session.state === "signedOut"
-                            ? { message: "Your sign-in to this server ended." }
-                            : {}),
-                    })),
-                ),
+            hold<readonly ServerSession[]>("sessionsRead", "sessions", (call) => [
+                {
+                    label: "answers",
+                    run: () => {
+                        sessionsTaken.set(
+                            call.id,
+                            new Map(
+                                [...world.sessions].map(([connectionId, session]) => [
+                                    connectionId,
+                                    { ...session },
+                                ]),
+                            ),
+                        );
+                        return {
+                            ok: true,
+                            value: [...world.sessions].map(([connectionId, session]) => ({
+                                connectionId,
+                                state: session.state,
+                                ...(session.state === "signedOut"
+                                    ? { message: "Your sign-in to this server ended." }
+                                    : {}),
+                            })),
+                        };
+                    },
+                },
             ]),
         subscribe(listener: () => void) {
             sessionListeners.add(listener);
@@ -1219,6 +1273,11 @@ async function run(
             settledAt?: number;
             /** Answered by a connection landing: still answered only while it stays. */
             landed?: { readonly disposed: boolean };
+            /**
+             * How long after it was given out it answered: at most what it
+             * spent of its limit, so an answer this early was in time.
+             */
+            spent?: number;
         };
         /** Whose credential its last list read went with. */
         listReadAs?: Email;
@@ -1226,18 +1285,27 @@ async function run(
         kept?: boolean;
         /** The host's moment when it was issued. */
         issued: number;
-        /** How long the flow had been covered, held for a server's sign-in, and told of account changes, as of its limit starting. */
-        coveredAt: number;
-        exchangedAt: number;
+        /** How many changes of account the window had been told of when it was given out. */
         noticesAt: number;
+        /**
+         * How long its work was held, not counted against its limit: the
+         * flow covered (or held for a server's sign-in) with none of its
+         * calls out. Covered time while a call is out counts.
+         */
+        heldMs: number;
+        holdingSince?: number;
+        /** One of its own calls answered with a failure. */
+        callFailed?: boolean;
+        /** A read of this computer's sign-ins failed while it waited. */
+        sessionsFailed?: boolean;
+        /** For an enter: when its call was made. */
+        enterAt?: number;
         /** Its call answered while something covered the flow. */
         answeredCovered?: boolean;
         /** A call that answers it was made. */
         finalMade?: boolean;
         /** A call of its own was refused for want of a sign-in: what it makes next asks again. */
         refused?: boolean;
-        /** When a call for it was last made again, under a new sign-in. */
-        retriedAt?: number;
         /** For an enter: how many connections had been opened when it was asked. */
         enterFrom?: number;
     }
@@ -1250,15 +1318,17 @@ async function run(
         signedOutUnder: false,
         /** The account the window last heard was signed in. */
         heardAs: undefined as Email | undefined,
-        /** The host's sign-ins as the window last read them: the newest read's call and the moment it was taken. */
-        captured: { call: 0, moment: 0 },
+        /** The host's sign-ins as the window last read them: the newest read's call, the moment it was taken, and what it held. */
+        captured: {
+            call: 0,
+            moment: 0,
+            sessions: new Map() as ReadonlyMap<
+                string,
+                { state: ServerSession["state"]; account?: Email; kept?: boolean }
+            >,
+        },
         /** The newest read of the host's sign-ins asked for. */
         sessionsAsked: 0,
-        /** How long something covered the flow, all told, and since when it does now. */
-        coveredMs: 0,
-        coveredSince: undefined as number | undefined,
-        exchangedMs: 0,
-        exchangedSince: undefined as number | undefined,
         /** When the newest read of the host's sign-ins failed, with none since. */
         sessionsFailedAt: undefined as number | undefined,
         /** Servers whose sign-in again the person cancelled. */
@@ -1300,12 +1370,23 @@ async function run(
         signInsTold: 0,
         /** A sign-in again that finished on a waitlisted server the person is on. */
         signedInAgain: undefined as string | undefined,
-        /** Connections the host already held, given to the flow's token as if new. */
-        hostGiven: new Set<string>(),
+        /** Connections another window had just signed in, given to the flow's token as if new, by the moment of that sign-in. */
+        hostGiven: new Map<string, number>(),
         /** When this window was last told each server, by connection ID, was signed in to again from its own screen. */
         serverTold: new Map<string, number>(),
         /** Whether the move being made may open the flow's screen. */
         opening: false,
+        /** A control the person is pressing now, and whose list the screen it is on showed. */
+        press: undefined as
+            | { readonly label: string; readonly account: Email | undefined }
+            | undefined,
+        /** The name the form on show last showed, and the one it showed before it was hidden. */
+        formSeen: undefined as string | undefined,
+        formHidden: undefined as string | undefined,
+        /** The form's name as the flow left it for an account change. */
+        followFrom: undefined as string | undefined,
+        /** A ticket the flow took `failed` for, until the screen says why. */
+        failedTaken: undefined as number | undefined,
         /** The flow's opens, and how many selections the directory had made by then. */
         opens: [] as {
             readonly connectionId: string;
@@ -1314,9 +1395,39 @@ async function run(
             shown?: string;
         }[],
     };
+    /** Servers an invitation took up. */
+    const inviteAdopted = new Set<string>();
     /** Every server the directory really selected, in order. */
     const selections: string[] = [];
 
+    /**
+     * Whether a ticket's work is held, its limit standing still: something
+     * covers the flow, or a server's sign-in holds it, and none of its own
+     * calls is out.
+     */
+    const holding = (id: number): boolean =>
+        (covered() || model.exchanging > 0) &&
+        !world.calls.some(
+            (call) => call.ticket === id && (call.by === "flow" || call.by === "directory"),
+        );
+    /** Brings every waiting ticket's held time up to now, then notes whether it is held from now. */
+    function limitTrack(): void {
+        const now = Date.now();
+        for (const [id, ticket] of model.tickets) {
+            if (ticket.answers > 0) continue;
+            if (ticket.holdingSince !== undefined) ticket.heldMs += now - ticket.holdingSince;
+            ticket.holdingSince = holding(id) ? now : undefined;
+        }
+    }
+    /** How much of its one limit a ticket has spent by now. */
+    function spentOf(ticket: Ticket): number {
+        const held =
+            ticket.heldMs +
+            (ticket.holdingSince === undefined ? 0 : Date.now() - ticket.holdingSince) +
+            // Who signed in is read after each change of account, up to its own limit.
+            (model.accountNotices - ticket.noticesAt) * IDENTITY_LIMIT_MS;
+        return Date.now() - ticket.at - held;
+    }
     const ticketOf = (call: Call): Ticket | undefined =>
         call.ticket === undefined ? undefined : model.tickets.get(call.ticket);
     /** The call that, answered well, answers each effect. */
@@ -1362,13 +1473,7 @@ async function run(
         ) {
             const final = finalFor(ticket.effect.type, call.label);
             // Asked again under a new sign-in, or read again as out of
-            // date: its limit starts again.
-            if ((final && ticket.finalMade === true) || ticket.refused === true) {
-                ticket.retriedAt = Date.now();
-                ticket.coveredAt = coveredTotal();
-                ticket.exchangedAt = exchangedTotal();
-                ticket.noticesAt = model.accountNotices;
-            }
+            // date: the same limit, never started over.
             ticket.refused = false;
             if (final) ticket.finalMade = true;
             ticket.last = { call: call.id, label: call.label, final };
@@ -1382,11 +1487,18 @@ async function run(
         const answered = call.executed!.answered;
         // The sessions store keeps only its newest read; an older one it drops.
         if (call.label === "sessionsRead" && answered.ok && call.id === model.sessionsAsked) {
-            model.captured = { call: call.id, moment: call.executed!.moment };
+            model.captured = {
+                call: call.id,
+                moment: call.executed!.moment,
+                sessions: sessionsTaken.get(call.id) ?? new Map(),
+            };
             model.sessionsFailedAt = undefined;
         }
-        if (call.label === "sessionsRead" && !answered.ok && call.id === model.sessionsAsked)
+        if (call.label === "sessionsRead" && !answered.ok && call.id === model.sessionsAsked) {
             model.sessionsFailedAt = Date.now();
+            for (const waiting of model.tickets.values())
+                if (waiting.answers === 0) waiting.sessionsFailed = true;
+        }
         const ticket = ticketOf(call);
         if (
             ticket &&
@@ -1394,9 +1506,12 @@ async function run(
             (answered.value as { code?: string } | undefined)?.code === SIGN_IN_REQUIRED.code
         )
             ticket.refused = true;
+        if (ticket && !answered.ok && (call.by === "flow" || call.by === "directory"))
+            ticket.callFailed = true;
         if (ticket?.last?.call === call.id) {
             ticket.last.ok = answered.ok;
             ticket.last.settledAt = Date.now();
+            ticket.last.spent = Date.now() - ticket.at;
             if (covered()) ticket.answeredCovered = true;
         }
         if (
@@ -1410,10 +1525,13 @@ async function run(
         // Who the account is, read since the window was told it changed.
         if (
             (call.by === "flow" || call.by === "server") &&
+            call.ticket === undefined &&
             (call.label === "accountRead" || call.label === "homeRead") &&
             call.notices === model.accountNotices &&
             answered.ok &&
-            call.as !== undefined
+            call.as !== undefined &&
+            // Past its limit the window has gone on without it.
+            Date.now() - call.at < IDENTITY_LIMIT_MS
         ) {
             model.knownAs = call.as.account;
             if (holder() !== undefined && call.as.gen !== world.cred?.gen)
@@ -1470,9 +1588,10 @@ async function run(
                     last.ok === true &&
                     last.landed?.disposed !== true &&
                     last.settledAt !== undefined &&
-                    last.settledAt <
-                        Math.max(ticket.at, ticket.retriedAt ?? 0) +
-                            (last.landed ? LANDING_LIMIT_MS : LIMITS[ticket.effect.type])
+                    last.spent !== undefined &&
+                    last.spent < LIMITS[ticket.effect.type] &&
+                    (!last.landed ||
+                        last.settledAt < (ticket.enterAt ?? ticket.at) + LANDING_LIMIT_MS)
                 )
                     violated(
                         `ticket ${String(event.ticket)} (${ticket.effect.type}) failed though its ${last.label} answered in time`,
@@ -1550,9 +1669,8 @@ async function run(
                 signIns: world.signIns,
                 heard: world.heard,
                 issued: moment,
-                coveredAt: coveredTotal(),
-                exchangedAt: exchangedTotal(),
                 noticesAt: model.accountNotices,
+                heldMs: 0,
             });
             // The driver's work for it, and every call it makes, from here on.
             als.enterWith({ ticket: effect.ticket });
@@ -1563,6 +1681,36 @@ async function run(
                     connectionId: happyCloudConnectionId(effect.server),
                     selections: selections.length,
                 });
+        // The flow taken down and put up again for an account change: the
+        // form's name goes only for another account, never the same.
+        const followFrom = model.followFrom;
+        model.followFrom = undefined;
+        if (
+            event.type === "dismissed" &&
+            (before.screen.kind === "naming" || before.screen.kind === "creating")
+        )
+            model.followFrom = model.formHidden ?? model.formSeen;
+        if (
+            event.type === "opened" &&
+            before.screen.kind === "closed" &&
+            followFrom !== undefined &&
+            followFrom !== "" &&
+            model.account !== undefined &&
+            model.knownAs === model.account &&
+            holder() === model.account
+        )
+            violated(
+                `the name ${followFrom} typed as ${model.account} was thrown away when ${model.account} signed in again`,
+            );
+        if (
+            taken &&
+            event.type === "answer" &&
+            event.result.type === "failed" &&
+            (before.screen.kind === "connecting" ||
+                before.screen.kind === "keeping" ||
+                before.screen.kind === "reserved")
+        )
+            model.failedTaken = event.ticket;
         model.last = { before: before.screen, event, after: next.screen, effects, taken };
         reach(`screen ${next.screen.kind}`);
         if (taken && event.type === "answer")
@@ -1575,6 +1723,7 @@ async function run(
                 `      · ${event.type}${event.type === "answer" ? ` ${String(event.ticket)} ${event.result.type}${taken ? "" : " (not taken)"}` : ""}: ${before.screen.kind} → ${next.screen.kind}${effects.length ? ` [${effects.map((effect) => effect.type + ("ticket" in effect ? ` ${String(effect.ticket)}` : "")).join(", ")}]` : ""}`,
             );
         model.screen = next.screen;
+        limitTrack();
     };
 
     /** The window is told the account was signed in, outside the flow. */
@@ -1638,7 +1787,6 @@ async function run(
         if (last !== undefined) {
             if (last === world.heard)
                 violated(`${kind} for ${String(server)} was made twice for one ticket`);
-            ticket.retriedAt = Date.now();
         }
         ticket.calls.set(kind, world.heard);
         ticket.heard = world.heard;
@@ -1647,13 +1795,15 @@ async function run(
     /** The flow removes a connection it made: never one in use, and only once. */
     function removalCheck(name: string): void {
         const connectionId = happyCloudConnectionId(name);
-        // The host gave the flow one it already held: only the host can tell.
-        if (model.hostGiven.delete(connectionId)) {
-            hostGiven += 1;
-            model.removed.add(connectionId);
-            model.made.delete(connectionId);
-            return;
+        if (!model.made.has(connectionId)) {
+            // Another window's sign-in, given to the flow's token as its own
+            // after this window's last read: only the host can tell.
+            if (model.hostGiven.has(connectionId)) {
+                model.hostGiven.delete(connectionId);
+                hostGiven += 1;
+            } else violated(`${connectionId} was removed though the flow's token did not make it`);
         }
+        model.hostGiven.delete(connectionId);
         const entry = directory
             .get()
             .happyAgents.find((candidate) => candidate.remoteId === connectionId);
@@ -1681,9 +1831,24 @@ async function run(
         if (!model.last?.effects.some((effect) => effect.type === "signOut"))
             violated("the account was signed out without the flow's signOut");
         const event = model.last?.event;
-        // The person's own "Use another account" leaves whoever is signed in.
-        if (event?.type === "back" || event?.type === "anotherAccount") return;
         const now = holder();
+        // The person's own "Use another account", or a first server's Back,
+        // offered by the screen on show, for the account it showed.
+        const pressed = model.press;
+        if (event?.type === "back" || event?.type === "anotherAccount") {
+            if (!pressed) violated(`the account was signed out by a ${event.type} nobody pressed`);
+            else if (now === undefined || now === pressed.account) return;
+            // The host signed in someone its caller was not told of yet:
+            // its sign-out ends whichever session it holds.
+            else if (world.cred !== undefined && world.signInsUntold.has(world.cred.gen)) {
+                hostRaces += 1;
+                return;
+            } else
+                violated(
+                    `"${pressed.label}" on ${String(pressed.account)}'s screen signed out ${now}`,
+                );
+            return;
+        }
         if (now === undefined) return;
         const ticket = event?.type === "answer" ? model.tickets.get(event.ticket) : undefined;
         // Signed in again after the session the flow found ended, and the
@@ -1726,6 +1891,8 @@ async function run(
     else {
         world.homeRead = rng() % 2 === 0;
         world.keyring = rng() % 5 !== 0;
+        // Now and then a first launch: the welcome covers the app.
+        world.welcomed = rng() % 3 !== 0;
         world.waitlist.set(A, rng() % 2 === 0);
         world.waitlist.set(B, rng() % 2 === 0);
         // Now and then an account with no servers at all: the name form first.
@@ -1797,7 +1964,7 @@ async function run(
                 // held until the server's own sign-in is issued or not.
                 heardSignIn();
                 model.exchanging += 1;
-                if (model.exchangedSince === undefined) model.exchangedSince = Date.now();
+                limitTrack();
                 const exchange = connect.accountExchange();
                 let ended = false;
                 return {
@@ -1805,10 +1972,7 @@ async function run(
                     end: () => {
                         if (!ended) model.exchanging -= 1;
                         ended = true;
-                        if (model.exchanging === 0 && model.exchangedSince !== undefined) {
-                            model.exchangedMs += Date.now() - model.exchangedSince;
-                            model.exchangedSince = undefined;
-                        }
+                        limitTrack();
                         exchange.end();
                     },
                 };
@@ -1882,9 +2046,19 @@ async function run(
             else asking.set(connectionId, left);
         });
     };
+    // The first-run welcome, which a server to work in leaves, as the renderer has it.
+    const welcome = mods.state.welcomeStoreCreate();
+    if (world.welcomed) welcome.welcomeAcknowledge();
+    /** Whether the welcome covers the app: never welcomed, or nothing to work in (no Happy here). */
+    const welcomeShown = (): boolean =>
+        !welcome.get().welcomeAcknowledged || !mods.shown.desktopRemoteUsable(directory.get());
     const opener = mods.shown.desktopCloudServerOpenerCreate({
         directory,
         connect: () => connect,
+        startLeave: () => {
+            if (welcome.get().welcomeAcknowledged) return;
+            welcome.welcomeAcknowledge();
+        },
     });
     const reports: DesktopCloudConnectReport[] = [];
     const flowBridge = signInFor("flow");
@@ -1894,6 +2068,7 @@ async function run(
         memory: mods.memory.desktopCloudSignInMemoryCreate(localStorageFake),
         inApp,
         selected: (connectionId) => {
+            world.selectedAsked?.(connectionId);
             const shown = directory.get();
             return (
                 shown.happyAgents.find((entry) => entry.id === shown.activeHappyAgentId)
@@ -1920,7 +2095,32 @@ async function run(
                     gate(() => {
                         const ticket = als.getStore()?.ticket;
                         flowCall("keep", name, { ticket });
+                        const stored = new Map(storage);
                         writes();
+                        // Storage holds exactly what it did, with this server
+                        // waiting its turn and, made here, marked so: nothing else.
+                        const waitlistOf = (text: string | undefined): Record<string, string> =>
+                            JSON.parse(text ?? "{}") as Record<string, string>;
+                        const before = waitlistOf(stored.get(WAITLIST_KEY));
+                        const expected = { ...before, [connectionId]: "waitlisted" };
+                        const written = waitlistOf(storage.get(WAITLIST_KEY));
+                        const order = (records: Record<string, string>) =>
+                            JSON.stringify(Object.entries(records).sort());
+                        // Kept, or, its sign-in not holding, nothing written.
+                        if (order(written) !== order(expected) && order(written) !== order(before))
+                            violated(
+                                `a keep of ${connectionId} left the waitlist stored as ${order(written)}, not ${order(expected)}`,
+                            );
+                        for (const key of new Set([...stored.keys(), ...storage.keys()]))
+                            if (
+                                key !== WAITLIST_KEY &&
+                                stored.get(key) !== storage.get(key) &&
+                                !(
+                                    created !== undefined &&
+                                    key === `happy.cloud.created.v1:connection:${connectionId}`
+                                )
+                            )
+                                violated(`a keep of ${connectionId} wrote ${key}`);
                         const session = world.sessions.get(connectionId);
                         const reopened = mods.waitlist.desktopCloudWaitlistStoreCreate({
                             storage: localStorageFake,
@@ -1930,11 +2130,13 @@ async function run(
                         // Its sign-in ended at the host after the newest
                         // read the window took since the keep was asked:
                         // stored as it stood, ended later.
+                        const captured = model.captured.sessions.get(connectionId);
                         const endedSince =
                             record !== undefined &&
                             model.captured.moment > record.issued &&
                             (world.sessionChanged.get(connectionId) ?? 0) > model.captured.moment &&
-                            world.sessionKept.get(connectionId) === true;
+                            captured?.state === "signedIn" &&
+                            captured.kept === true;
                         const kept =
                             ((session?.state === "signedIn" && session.kept === true) ||
                                 endedSince) &&
@@ -1946,8 +2148,14 @@ async function run(
                                 call: -1,
                                 label: "keep's write",
                                 final: true,
-                                ok: kept,
+                                // Stored, as the window's newest read of the
+                                // host's sign-ins could say: one signed in at
+                                // the host since only the host can tell.
+                                ok:
+                                    kept &&
+                                    sessions.get().sessions.get(connectionId)?.state === "signedIn",
                                 settledAt: Date.now(),
+                                spent: Date.now() - record.at,
                             };
                         }
                     });
@@ -1957,7 +2165,10 @@ async function run(
                 const ticket = als.getStore()?.ticket;
                 flowCall("enter", happyCloudServerNameOf(connectionId), { ticket });
                 const record = ticket === undefined ? undefined : model.tickets.get(ticket);
-                if (record) record.enterFrom = hooks.connections.length;
+                if (record) {
+                    record.enterFrom = hooks.connections.length;
+                    record.enterAt = Date.now();
+                }
                 return directory.happyAgentCloudEnter!(connectionId, created);
             },
             open: (connectionId) => {
@@ -1966,6 +2177,8 @@ async function run(
                     name !== undefined &&
                     model.made.has(connectionId) &&
                     !model.created.has(name) &&
+                    // Joined by an invitation, which tells its own join.
+                    !inviteAdopted.has(connectionId) &&
                     (model.joined.get(connectionId) ?? 0) === 0
                 )
                     violated(`${connectionId} was joined and opened but never told as joined`);
@@ -1974,10 +2187,18 @@ async function run(
                     .reverse()
                     .find((candidate) => candidate.connectionId === connectionId);
                 const shown = directory.get();
-                if (opened)
-                    opened.shown = shown.happyAgents.find(
-                        (entry) => entry.id === shown.activeHappyAgentId,
-                    )?.remoteId;
+                const active = shown.happyAgents.find(
+                    (entry) => entry.id === shown.activeHappyAgentId,
+                );
+                if (opened) opened.shown = active?.remoteId;
+                // Opened as itself, the server is what the window shows: not
+                // the first-run welcome over it.
+                if (
+                    active?.remoteId === connectionId &&
+                    mods.shown.desktopRemoteShownAsItself(active) &&
+                    welcomeShown()
+                )
+                    violated(`the flow opened ${connectionId} and the welcome still covers it`);
             },
             forget: (connectionId) => directory.happyAgentCloudForget!(connectionId),
             signInShow: (connectionId) => opener.open(connectionId),
@@ -2009,12 +2230,68 @@ async function run(
     });
     // The driver ran what its step handed out: the code after it works for no ticket.
     const connectStop = connect.subscribe(() => als.enterWith(undefined));
+    /** Words a failure says when a read of this computer's own sign-ins could not be made. */
+    const LOCAL_READ_WORDS = new Set([
+        "Happy Cloud isn't reachable right now.",
+        "Happy is still signing in to this server. Try again.",
+        "Happy couldn't save this server's sign-in on this computer.",
+    ]);
+    const viewFollow = (): void => {
+        // Drawn: the flow was not taken down and put up again as one move.
+        model.followFrom = undefined;
+        const shown = connect.get();
+        const screen = model.screen;
+        // A failure from a read of this computer's sign-ins that could not
+        // be made, inside the limit: a read that failed is no answer.
+        const failedTicket = model.failedTaken;
+        model.failedTaken = undefined;
+        const ticket = failedTicket === undefined ? undefined : model.tickets.get(failedTicket);
+        if (ticket && shown?.kind === "failed" && "server" in ticket.effect) {
+            const connectionId = happyCloudConnectionId(ticket.effect.server);
+            // A keep said not kept with no write made: only a read could say so.
+            const local =
+                LOCAL_READ_WORDS.has(shown.message) &&
+                ticket.sessionsFailed === true &&
+                (shown.message !== "Happy couldn't save this server's sign-in on this computer." ||
+                    (ticket.kept === undefined &&
+                        world.sessions.get(connectionId)?.state === "signedIn"));
+            if (local && !ticket.callFailed && spentOf(ticket) < LIMITS[ticket.effect.type])
+                violated(
+                    `ticket ${String(failedTicket)} (${ticket.effect.type}) failed on a read of this computer's sign-ins that could not be made: ${shown.message}`,
+                );
+        }
+        // The name typed into the form, hidden while who signed in is read,
+        // is there again once it is known.
+        if (screen.kind !== "naming" && screen.kind !== "creating") {
+            model.formSeen = undefined;
+            model.formHidden = undefined;
+            return;
+        }
+        if (shown?.kind === "create" && shown.waitlist?.joined !== true) {
+            if (model.formHidden !== undefined && shown.name !== model.formHidden)
+                violated(
+                    `the name ${model.formHidden} typed before the account signed in again shows as "${shown.name}"`,
+                );
+            model.formHidden = undefined;
+            model.formSeen = shown.name;
+        } else if (shown?.kind === "servers" && shown.accountUnknown)
+            model.formHidden ??= model.formSeen;
+    };
+    const viewStop = connect.subscribe(viewFollow);
     const invite = mods.invite.desktopCloudInviteStoreCreate({
         cloud: cloudFor("invite"),
         bridge: signInFor("invite"),
         inApp,
-        connect: (connectionId, wanted) =>
-            directory.happyAgentCloudConnect!(connectionId, undefined, wanted),
+        connect: async (connectionId, wanted) => {
+            const connected = await directory.happyAgentCloudConnect!(
+                connectionId,
+                undefined,
+                wanted,
+            );
+            // As the renderer has it: a server selected leaves the welcome.
+            if (connected.ok && connected.selected !== false) welcome.welcomeAcknowledge();
+            return connected;
+        },
         left: (connectionId) => mods.invite.desktopCloudServerLeft(sessions, connectionId, 5_000),
         entered: () => {
             lastEntered = true;
@@ -2029,28 +2306,15 @@ async function run(
         },
         adopt: (connectionId) => {
             model.takenUp.add(connectionId);
+            inviteAdopted.add(connectionId);
             connect.connectionAdopt(connectionId);
         },
     });
     const adoptStop = mods.adopt.desktopCloudSelectionAdopt(directory, connect.connectionAdopt);
     const coveredFollow = (): void => {
-        // How long something has covered the flow, all told: a ticket's
-        // work waiting for it is not late.
-        const now = covered();
-        if (now && model.coveredSince === undefined) model.coveredSince = Date.now();
-        if (!now && model.coveredSince !== undefined) {
-            model.coveredMs += Date.now() - model.coveredSince;
-            model.coveredSince = undefined;
-        }
-        connect.coveredUpdate(now);
+        limitTrack();
+        connect.coveredUpdate(covered());
     };
-    /** How long a server's sign-in has held the flow, all told, by now. */
-    const exchangedTotal = (): number =>
-        model.exchangedMs +
-        (model.exchangedSince === undefined ? 0 : Date.now() - model.exchangedSince);
-    /** How long something has covered the flow, all told, by now. */
-    const coveredTotal = (): number =>
-        model.coveredMs + (model.coveredSince === undefined ? 0 : Date.now() - model.coveredSince);
     const inviteStop = invite.subscribe(coveredFollow);
     coveredFollow();
 
@@ -2074,6 +2338,16 @@ async function run(
         const waits = happyCloudFlowWaits(model.screen);
         return waits === undefined ? [] : world.calls.filter((call) => call.ticket === waits);
     };
+    /**
+     * Servers another window can sign in to: not signed in now, and not one
+     * this window's name form made, which no other window has heard of.
+     */
+    const otherWindowServers = (): CloudServer[] =>
+        world.servers.filter(
+            (server) =>
+                world.sessions.get(happyCloudConnectionId(server.name))?.state !== "signedIn" &&
+                !flowMade.has(server.name),
+        );
     const possible = (kind: MoveKind): boolean => {
         const shown = view();
         const shownInvite = invite.get();
@@ -2167,11 +2441,7 @@ async function run(
             case "land":
                 return hooks.connections.some((record) => !record.disposed);
             case "otherWindow":
-                return world.servers.some(
-                    (server) =>
-                        world.sessions.get(happyCloudConnectionId(server.name))?.state !==
-                        "signedIn",
-                );
+                return otherWindowServers().length > 0;
             case "serverSessionEnd":
                 return [...world.sessions.values()].some((session) => session.state === "signedIn");
             case "restored":
@@ -2290,6 +2560,7 @@ async function run(
     /** The host's answer to a call reaches its caller. */
     const deliver = (call: Call): void => {
         world.calls.splice(world.calls.indexOf(call), 1);
+        limitTrack();
         callDelivered(call);
         call.deliver(call.executed!.answered);
     };
@@ -2309,7 +2580,7 @@ async function run(
     const settleOne = (r: number, o: number): string => {
         const call = pick(world.calls, r);
         const before = call.executed;
-        execute(call, outcomeOf(call, o));
+        if (!before) execute(call, outcomeOf(call, o));
         // Who holds the account could not be read: the flow cannot tell a
         // renewal from a replacement, and replaces.
         if (call.by === "flow" && (call.label === "accountRead" || call.label === "homeRead"))
@@ -2319,7 +2590,7 @@ async function run(
     };
     /** Every call settled the way it was asked to go, for the healthy end. */
     const settleWell = (call: Call): string => {
-        execute(call, call.outcomes()[0]!);
+        if (!call.executed) execute(call, call.outcomes()[0]!);
         deliver(call);
         return `${call.by} ${call.label} ${call.executed!.label}`;
     };
@@ -2393,6 +2664,7 @@ async function run(
                 final: true,
                 ok: true,
                 settledAt: Date.now(),
+                spent: Date.now() - ticket.at,
                 landed: record,
             };
         }
@@ -2429,6 +2701,64 @@ async function run(
         return "email: nothing";
     };
 
+    /**
+     * The control a screen's Back offers, as the screen says it, and where
+     * pressing it must lead; none on the neutral view, which offers nothing
+     * until who signed in is known.
+     */
+    const backOffered = (
+        shown: CloudConnectView | undefined,
+    ): { label: string; leads: readonly HappyCloudFlowScreen["kind"][] } | undefined => {
+        if (!shown) return undefined;
+        switch (shown.kind) {
+            case "servers":
+                if (shown.accountUnknown) return undefined;
+                return shown.joining !== undefined
+                    ? { label: "Back", leads: ["list"] }
+                    : { label: "Use another account", leads: ["signedOut"] };
+            case "create":
+                if (shown.waitlist?.joined) return { label: "Back", leads: ["list", "closed"] };
+                if (shown.busy) return { label: "Back", leads: ["naming", "list"] };
+                return shown.back
+                    ? { label: "Back", leads: ["list"] }
+                    : { label: "Back, signing out", leads: ["signedOut"] };
+            case "failed":
+                return model.screen.kind === "signedOut"
+                    ? { label: "Back", leads: ["signedOut"] }
+                    : { label: "Back", leads: ["list", "signedOut", "closed"] };
+            case "banned":
+                return { label: "Back", leads: ["list", "signedOut", "closed"] };
+            default:
+                return { label: "Back", leads: ["signedOut", "closed"] };
+        }
+    };
+    /**
+     * A control the shown screen offers, pressed: its label is recorded with
+     * what pressing it did, which must be what its screen says.
+     */
+    const press = (
+        shown: CloudConnectView | undefined,
+        label: string,
+        leads: readonly HappyCloudFlowScreen["kind"][],
+        act: () => void,
+    ): string => {
+        // Whose screen it is: its list's account, or, loading the list
+        // after a sign-in, whoever signed in.
+        const screen = model.screen;
+        model.press = {
+            label,
+            account: "home" in screen && screen.home !== undefined ? model.listAs : holder(),
+        };
+        try {
+            act();
+        } finally {
+            model.press = undefined;
+        }
+        const did = model.screen.kind;
+        if (!leads.includes(did))
+            violated(`"${label}" on ${String(shown?.kind)} did ${did}, not ${leads.join(" or ")}`);
+        return `"${label}" → ${did}`;
+    };
     const apply = async (move: Move): Promise<string> => {
         const [r1, r2, r3] = move.r;
         const shown = view();
@@ -2451,26 +2781,40 @@ async function run(
             case "email":
                 return emailStep(r1);
             case "cancel":
-                connect.connectCancel();
-                return "connectCancel";
+                return press(shown, "Close", ["closed"], connect.connectCancel);
             case "confirm":
-                connect.connectConfirm();
-                return "connectConfirm";
-            case "back":
-                connect.back();
-                return "back";
+                return press(
+                    shown,
+                    "Try again",
+                    model.screen.kind === "signedOut" ? ["signedOut"] : ["connecting"],
+                    connect.connectConfirm,
+                );
+            case "back": {
+                const offered = backOffered(shown);
+                if (!offered) return "back: nothing offered";
+                return press(shown, offered.label, offered.leads, connect.back);
+            }
             case "pick": {
-                if (shown?.kind !== "servers" || shown.servers.status !== "ready")
-                    return "pick: none";
+                if (
+                    shown?.kind !== "servers" ||
+                    shown.servers.status !== "ready" ||
+                    shown.joining !== undefined
+                )
+                    return "pick: none offered";
                 const server =
                     shown.servers.servers[r1 % Math.max(1, shown.servers.servers.length)];
                 if (!server) return "pick: none";
-                connect.serverPick(server.id);
-                return `serverPick ${server.name}`;
+                return press(
+                    shown,
+                    `${server.inApp ? "Open" : "Join"} ${server.name}`,
+                    ["connecting"],
+                    () => connect.serverPick(server.id),
+                );
             }
             case "createOpen":
-                connect.createOpen();
-                return "createOpen";
+                if (shown?.kind !== "servers" || shown.joining !== undefined)
+                    return "createOpen: not offered";
+                return press(shown, "Create your own", ["naming"], connect.createOpen);
             case "name": {
                 const edits = 1 + (r2 % 3);
                 const typed: string[] = [];
@@ -2487,11 +2831,21 @@ async function run(
                 return `createNameUpdate ${typed.join(" → ")}`;
             }
             case "submit":
-                connect.serverCreate();
-                return "serverCreate";
+                if (
+                    shown?.kind !== "create" ||
+                    shown.busy === true ||
+                    shown.waitlist?.joined === true ||
+                    shown.availability !== "available"
+                )
+                    return "serverCreate: not offered";
+                return press(
+                    shown,
+                    shown.waitlist ? "Reserve" : "Create",
+                    ["creating"],
+                    connect.serverCreate,
+                );
             case "retry":
-                connect.serversRetry();
-                return "serversRetry";
+                return press(shown, "Try again", ["loading"], connect.serversRetry);
             case "focus":
                 connect.serversRefresh();
                 window.dispatchEvent(new Event("focus"));
@@ -2518,7 +2872,14 @@ async function run(
             }
             case "railRemove": {
                 const entry = pick(entries(), r1);
-                mods.shown.desktopCloudServerRemove(cloudFor("rail"), directory, entry.remoteId!);
+                // The person's to remove, as it goes or not: no longer the flow's.
+                model.takenUp.add(entry.remoteId!);
+                mods.shown.desktopCloudServerRemove(
+                    cloudFor("rail"),
+                    directory,
+                    entry.remoteId!,
+                    connect.connectionAdopt,
+                );
                 reach("the rail removes a server");
                 return `rail: Remove ${entry.id} from Happy`;
             }
@@ -2754,14 +3115,7 @@ async function run(
             case "otherWindow": {
                 // Another window signs a server in: the host's word changes
                 // with nothing done here.
-                const server = pick(
-                    world.servers.filter(
-                        (candidate) =>
-                            world.sessions.get(happyCloudConnectionId(candidate.name))?.state !==
-                            "signedIn",
-                    ),
-                    r1,
-                );
+                const server = pick(otherWindowServers(), r1);
                 const members = [...server.members.keys()];
                 const account = members.length === 0 ? A : pick(members, r2);
                 sessionSet(happyCloudConnectionId(server.name), {
@@ -2769,6 +3123,10 @@ async function run(
                     account,
                     kept: world.keyring,
                 });
+                world.otherWindowAt.set(
+                    happyCloudConnectionId(server.name),
+                    world.sessionChanged.get(happyCloudConnectionId(server.name))!,
+                );
                 sessionChanged();
                 reach("another window signs a server in");
                 return `another window signs @${server.name} in as ${account}`;
@@ -2829,19 +3187,13 @@ async function run(
         if (waits === undefined) return;
         const ticket = model.tickets.get(waits);
         if (!ticket) return;
+        // One limit for one ticket, asked again or not: time its work was
+        // held under a cover before a call, or while who signed in was read,
+        // is not counted against it.
         const limit = LIMITS[ticket.effect.type];
-        const from = Math.max(ticket.at, ticket.retriedAt ?? 0);
-        // Time its work waited for the screen to be on top, or for who
-        // signed in to be known, is not counted against it.
-        const held =
-            coveredTotal() -
-            ticket.coveredAt +
-            exchangedTotal() -
-            ticket.exchangedAt +
-            (model.accountNotices > ticket.noticesAt ? IDENTITY_LIMIT_MS : 0);
-        if (Date.now() > from + limit + held + 50)
+        if (spentOf(ticket) > limit + 50)
             violated(
-                `${model.screen.kind} waited ${String(Date.now() - from)} ms for ${ticket.effect.type}, past its limit`,
+                `${model.screen.kind} waited ${String(Date.now() - ticket.at)} ms for ${ticket.effect.type}, ${String(spentOf(ticket))} ms of it counted, past its limit`,
             );
     };
 
@@ -2862,6 +3214,61 @@ async function run(
             violated(
                 `${String(model.listAs)}'s ${shown.kind === "servers" ? "servers" : "name form"} shown live after the account changed to ${String(model.knownAs ?? holder() ?? "nobody")}, not yet known to be the same`,
             );
+    };
+
+    /**
+     * What the screen projects is the account whose list is under it, as the
+     * host recorded the credential that list was read with: on every
+     * uncovered list, name form and reservation, the email shown is that
+     * account's, and the rows shown are the list's, each a server that
+     * account is on. A list on show is drawn as a list, and the neutral view
+     * stands only while who signed in is not known to be the same.
+     */
+    const projectionCheck = (): void => {
+        if (covered()) return;
+        const shown = view();
+        const screen = model.screen;
+        if (!shown || !("home" in screen) || screen.home === undefined) return;
+        if (shown.kind === "servers" && shown.accountUnknown) {
+            if (
+                model.knownAs !== undefined &&
+                model.knownAs === model.account &&
+                model.knownAs === holder()
+            )
+                violated(
+                    `${screen.kind} is hidden behind the neutral view though ${model.knownAs} is known to be the account it showed`,
+                );
+            return;
+        }
+        const as = model.listAs;
+        const email =
+            shown.kind === "servers"
+                ? shown.account?.email
+                : shown.kind === "create"
+                  ? shown.waitlist?.email
+                  : undefined;
+        if (as !== undefined && email !== undefined && email !== as)
+            violated(
+                `${email} is shown on ${as}'s ${shown.kind === "servers" ? "servers" : "name form"}`,
+            );
+        const drawnAsList =
+            screen.kind === "list" ||
+            (shown.kind === "servers" && shown.servers.status === "ready");
+        if (!drawnAsList) return;
+        if (shown.kind !== "servers" || shown.servers.status !== "ready") {
+            violated(
+                `a list of ${String(as)}'s servers is drawn as ${shown.kind}${shown.kind === "servers" ? ` ${shown.servers.status}` : ""}`,
+            );
+            return;
+        }
+        const rows = shown.servers.servers.map((server) => server.name);
+        if (rows.join() !== screen.home.servers.join())
+            violated(`the list shows ${rows.join()} for a list of ${screen.home.servers.join()}`);
+        for (const name of rows) {
+            const server = serverNamed(name);
+            if (as !== undefined && !server?.members.has(as) && !model.created.has(name))
+                violated(`${as}'s list shows ${name}, which ${as} is not on`);
+        }
     };
 
     /** A sign-in the host's word says holds is never shown as failed or wanted. */
@@ -2927,7 +3334,11 @@ async function run(
                 entry !== undefined &&
                 directory.get().activeHappyAgentId === entry.id &&
                 (entry.access === undefined || entry.signIn !== undefined);
-            if (!onIt && !opened)
+            // The flow over it went on to the account's own sign-in: its
+            // session ended, and the person signs in again first.
+            const signingIn = model.screen.kind === "signedOut" && holder() === undefined;
+            // Or the person removed it from Happy meanwhile.
+            if (!onIt && !opened && !signingIn && inApp(again))
                 violated(
                     `a sign-in again on ${again} ended on neither its reservation nor the server`,
                 );
@@ -3070,9 +3481,49 @@ async function run(
                 violated(
                     `ticket ${String(ticket)} (${record.effect.type}) was answered ${String(record.answers)} times`,
                 );
+        if (happyCloudFlowWaits(model.screen) !== undefined && model.screen.kind !== "list")
+            violated(`the flow still waits on ${model.screen.kind} with everything answered`);
+        /** Who the server would let in now, by its own sign-in or the account's. */
+        const memberOf = (name: string, kept: boolean): Email | undefined => {
+            const session = world.sessions.get(happyCloudConnectionId(name));
+            if (session?.state === "signedIn") return session.account;
+            // A kept server's own screen never asks the account for a token.
+            return kept ? undefined : world.cred?.account;
+        };
+        // On a screen to try again from, the person does, with everything
+        // healthy: the server opens or its reservation shows.
+        const retried = model.screen;
+        if (retried.kind === "loadFailed") {
+            log.push("the person presses Try again");
+            connect.serversRetry();
+            await healthy(LIMITS.load + IDENTITY_LIMIT_MS, () => model.screen.kind !== "loading");
+            if (model.screen.kind === "loadFailed")
+                violated("the servers could not be read again with everything healthy");
+        }
+        if (retried.kind === "failed" && view()?.kind === "failed") {
+            const server = serverNamed(retried.server);
+            const account = memberOf(retried.server, retried.home === undefined);
+            const access = account === undefined ? undefined : server?.members.get(account);
+            // Nowhere to hold a place on the waitlist: let in first.
+            if (access === "waitlisted" && !world.keyring && account !== undefined)
+                server!.members.set(account, "active");
+            log.push("the person presses Try again");
+            connect.connectConfirm();
+            await healthy(
+                LIMITS.ask + LIMITS.enter + LANDING_LIMIT_MS,
+                () => happyCloudFlowWaits(model.screen) === undefined,
+            );
+            const after = model.screen;
+            const reached =
+                (after.kind === "entered" && after.server === retried.server) ||
+                (after.kind === "reserved" && after.server === retried.server) ||
+                (after.kind === "banned" && access === "banned");
+            if (access !== undefined && !reached)
+                violated(
+                    `Try again on ${retried.server}, which lets ${String(account)} in as ${access}, ended on ${after.kind}`,
+                );
+        }
         const screen = model.screen;
-        if (happyCloudFlowWaits(screen) !== undefined && screen.kind !== "list")
-            violated(`the flow still waits on ${screen.kind} with everything answered`);
         // A waiting member is let in: the reservation goes onto the server.
         if (screen.kind === "reserved") {
             const connectionId = happyCloudConnectionId(screen.server);
@@ -3145,6 +3596,7 @@ async function run(
             limitCheck();
             liveCheck();
             signInCheck();
+            projectionCheck();
         }
         const failedView = view();
         if (
@@ -3169,6 +3621,7 @@ async function run(
             limitCheck();
             liveCheck();
             signInCheck();
+            projectionCheck();
             if (violations.length > 0) throw new Violation(violations.join("\n"));
         },
         connect,
@@ -3262,6 +3715,7 @@ async function run(
         selectionStop();
         adoptStop();
         connectStop();
+        viewStop();
         directoryStop();
         world.calls.length = 0;
         vi.clearAllTimers();
@@ -3740,6 +4194,287 @@ describe("the bugs the ordering test found", () => {
     );
 });
 
+describe("the bugs the review found in round 6", () => {
+    /** An account on no server yet: its first server is made on the name form. */
+    const firstServer =
+        (waitlisted: boolean) =>
+        (world: World, add: (name: string, members: [Email, ServerAccess][]) => void): void => {
+            world.homeRead = true;
+            world.keyring = true;
+            world.waitlist.set(A, waitlisted);
+            world.waitlist.set(B, false);
+            add("alpha", [[B, "active"]]);
+            signedInAs(world, A);
+        };
+    /** The first server, `delta`, named and sent: its token is the next thing asked. */
+    const deltaMade = async (h: Harness): Promise<void> => {
+        await h.settleAll();
+        await h.move("open");
+        await h.settle("homeRead", { by: "flow" });
+        expect(h.screen().kind).toBe("naming");
+        h.connect.createNameUpdate("delta");
+        await h.time(800);
+        await h.settle("availability", { by: "flow" });
+        await h.move("submit");
+        await h.settle("serverCreate", { by: "flow" });
+        expect(h.screen().kind).toBe("connecting");
+    };
+    /** A read of this computer's sign-ins fails, and the store's own retry answers. */
+    const sessionsReadFailsThenRecovers = async (h: Harness): Promise<void> => {
+        await h.settle("sessionsRead", { outcome: "rejects" });
+        await h.time(500);
+        await h.settle("sessionsRead");
+    };
+
+    sequence("bug 1: a new person's first server is joined though a read of its sign-ins failed", {
+        setup: firstServer(false),
+        async script(h) {
+            await deltaMade(h);
+            // A server this window just made needs no fresh read; one made
+            // anyway that fails is no answer.
+            if (h.held("sessionsRead")) await sessionsReadFailsThenRecovers(h);
+            h.check();
+            expect(h.screen().kind).toBe("connecting");
+            await h.settle("serverConnect", { by: "flow" });
+            await h.notice();
+            await h.settle("sessionsRead");
+            await h.settle("access cloud-delta");
+            expect(h.screen().kind).toBe("entering");
+            await h.land("cloud-delta");
+            expect(h.screen().kind).toBe("entered");
+        },
+    });
+
+    sequence("bug 1: a server joined from the list waits past a read of its sign-ins that failed", {
+        setup: (world, add) => {
+            serversUsual(world, add);
+            signedInAs(world, A);
+        },
+        async script(h) {
+            await h.settleAll();
+            await h.move("open");
+            await h.settle("homeRead", { by: "flow" });
+            await h.move("pick");
+            await sessionsReadFailsThenRecovers(h);
+            h.check();
+            expect(h.screen().kind).toBe("connecting");
+            expect(h.held("serverConnect", "flow")).toBe(true);
+        },
+    });
+
+    sequence(
+        "bug 1: a first server kept waiting its turn waits past a read of its sign-ins that failed",
+        {
+            setup: firstServer(true),
+            async script(h) {
+                await deltaMade(h);
+                if (h.held("sessionsRead")) await h.settle("sessionsRead");
+                await h.settle("serverConnect", { by: "flow" });
+                await h.notice();
+                await h.settle("sessionsRead");
+                await h.settle("access cloud-delta");
+                expect(h.screen().kind).toBe("keeping");
+                await h.settle("signInsKept");
+                await sessionsReadFailsThenRecovers(h);
+                h.check();
+                expect(h.screen().kind).toBe("reserved");
+                expect(h.view()).toMatchObject({ kind: "create", waitlist: { joined: true } });
+            },
+        },
+    );
+
+    sequence("bug 2: the same account's typed name stays through a slow server sign-in", {
+        setup: (world, add) => {
+            serversUsual(world, add);
+            world.sessions.set("cloud-alpha", { state: "signedOut", account: A, kept: true });
+            signedInAs(world, A);
+        },
+        async script(h) {
+            await h.settleAll();
+            await h.move("open");
+            await h.settle("homeRead", { by: "flow" });
+            await h.move("createOpen");
+            h.connect.createNameUpdate("delta");
+            await h.time(800);
+            await h.settle("availability", { by: "flow" });
+            // alpha's own Sign in again signs the account in: the same email.
+            await h.move("signInAgain");
+            await h.settle("signInBegin", { by: "server" });
+            await h.settle("signInFinish", { by: "server", outcome: `signs in as ${A}` });
+            await h.settle("homeRead", { by: "flow" });
+            // Known the same: the form is back at once.
+            expect(h.view()).toMatchObject({ kind: "create", name: "delta" });
+            await h.settle("serversList", { by: "server" });
+            // The server's token is slow, past the hold's limit.
+            await h.time(31_000);
+            h.check();
+            expect(h.screen().kind).toBe("naming");
+            expect(h.view()).toMatchObject({ kind: "create", name: "delta" });
+            await h.settle("serverConnect", { by: "server" });
+            h.check();
+        },
+    });
+
+    /** The account signs in again as `A` under an invitation, the flow's calls out. */
+    const sameAgainUnderInvitation = async (h: Harness): Promise<void> => {
+        h.world.cred = undefined;
+        h.world.invites.set("same1", "golf");
+        h.invite.inviteOpen({ kind: "invite", token: "same1" });
+        await h.settle("serversList", { by: "invite" });
+        await h.settle("invitePreview", { by: "invite" });
+        h.invite.inviteSignIn();
+        await h.flush();
+        await h.settle("signInBegin", { by: "invite", outcome: "opens" });
+        await h.settle("signInFinish", { by: "invite", outcome: `signs in as ${A}` });
+    };
+    const invitationGone = async (h: Harness): Promise<void> => {
+        if (h.held("inviteAccept", "invite"))
+            await h.settle("inviteAccept", { by: "invite", outcome: "fails" });
+        h.invite.inviteClose();
+        const leaving = h.invite.get();
+        if (leaving?.kind === "leaving") h.invite.inviteLeft(leaving.invitation);
+        await h.flush();
+    };
+
+    sequence("bug 3: an ask asked again after the same account signed in spends one limit", {
+        setup: (world, add) => {
+            serversUsual(world, add);
+            signedInAs(world, A);
+        },
+        async script(h) {
+            await h.settleAll();
+            await h.move("open");
+            await h.settle("homeRead", { by: "flow" });
+            await h.move("pick");
+            await h.settle("sessionsRead");
+            expect(h.held("serverConnect", "flow")).toBe(true);
+            await h.time(44_000);
+            await sameAgainUnderInvitation(h);
+            await h.settle("homeRead", { by: "flow" });
+            await invitationGone(h);
+            // Refused at second 44: its session was replaced. Asked again,
+            // with what is left of the one limit.
+            await h.settle("serverConnect", {
+                by: "flow",
+                outcome: "refused: its credential was replaced",
+            });
+            await h.time(40_000);
+            h.check();
+            expect(h.screen().kind).toBe("failed");
+        },
+    });
+
+    sequence("an ask held under a cover before its token goes on when the cover goes", {
+        setup: (world, add) => {
+            serversUsual(world, add);
+            signedInAs(world, A);
+        },
+        async script(h) {
+            await h.settleAll();
+            await h.move("open");
+            await h.settle("homeRead", { by: "flow" });
+            await h.move("pick");
+            h.sheet(true);
+            await h.settle("sessionsRead");
+            // Held before its token: the person's time, not the ask's.
+            await h.time(120_000);
+            expect(h.held("serverConnect", "flow")).toBe(false);
+            h.sheet(false);
+            await h.flush();
+            h.check();
+            expect(h.screen().kind).toBe("connecting");
+            await h.settle("serverConnect", { by: "flow" });
+            expect(h.screen().kind).toBe("connecting");
+        },
+    });
+
+    sequence("bug 4: an ask never removes a sign-in this window learned another window made", {
+        setup: (world, add) => {
+            serversUsual(world, add);
+            signedInAs(world, A);
+        },
+        async script(h) {
+            await h.settleAll();
+            await h.move("open");
+            await h.settle("homeRead", { by: "flow" });
+            await h.move("pick");
+            // Covered as its first read answers: its token waits for the screen.
+            h.sheet(true);
+            await h.settle("sessionsRead");
+            // Another window signs alpha in; this window hears and reads it.
+            await h.move("otherWindow", [0, 0, 0]);
+            await h.notice();
+            await h.settle("sessionsRead");
+            h.sheet(false);
+            await h.flush();
+            // Already signed in: no token is asked for it.
+            expect(h.held("serverConnect", "flow")).toBe(false);
+            await h.move("cancel");
+            await h.settleAll();
+            h.check();
+            expect(h.world.sessions.get("cloud-alpha")?.state).toBe("signedIn");
+        },
+    });
+
+    sequence("bug 5: a clean-up never removes a sign-in adopted before the host is asked", {
+        setup: (world, add) => {
+            serversUsual(world, add);
+            signedInAs(world, A);
+        },
+        async script(h) {
+            await h.settleAll();
+            // This computer's own server is on show: alpha is nobody's yet.
+            h.directory.happyAgentActivate("local");
+            await h.move("open");
+            await h.settle("homeRead", { by: "flow" });
+            await h.move("pick");
+            await h.settle("sessionsRead");
+            await h.settle("serverConnect", { by: "flow" });
+            await h.notice();
+            await h.settle("sessionsRead");
+            await h.settle("access cloud-alpha", { outcome: "rejects" });
+            expect(h.screen().kind).toBe("failed");
+            // The server is selected, and taken on, in the very next turn
+            // after the clean-up checks it: never before the host is asked.
+            const alpha = h.directory
+                .get()
+                .happyAgents.find((entry) => entry.remoteId === "cloud-alpha")!;
+            h.world.selectedAsked = () => {
+                h.world.selectedAsked = undefined;
+                queueMicrotask(() => h.directory.happyAgentActivate(alpha.id));
+            };
+            h.connect.connectCancel();
+            await h.settleAll();
+            h.check();
+            expect(h.world.selectedAsked).toBeUndefined();
+        },
+    });
+
+    sequence("bug 6: the neutral view offers no way back while who signed in is read", {
+        setup: (world, add) => {
+            serversUsual(world, add);
+            signedInAs(world, A);
+        },
+        async script(h) {
+            await h.settleAll();
+            await h.move("open");
+            await h.settle("homeRead", { by: "flow" });
+            await h.move("createOpen");
+            h.connect.createNameUpdate("delta");
+            await h.time(800);
+            await h.settle("availability", { by: "flow" });
+            await sameAgainUnderInvitation(h);
+            await invitationGone(h);
+            // Who signed in is still being read: nothing to press.
+            expect(h.view()).toMatchObject({ kind: "servers", servers: { status: "loading" } });
+            await h.move("back");
+            await h.settle("homeRead", { by: "flow" });
+            h.check();
+            expect(h.view()).toMatchObject({ kind: "create", name: "delta" });
+        },
+    });
+});
+
 it.skipIf(surveying || mutating)(
     "keeps the connect flow's contract whatever order its answers come in",
     { timeout: 3_600_000 },
@@ -3868,8 +4603,8 @@ const MUTATIONS: readonly Mutation[] = [
                 file: DRIVER,
                 edits: [
                     [
-                        "        const removal = {};\n        removals.set(server, removal);\n        void Promise.resolve().then(() => {\n            if (removals.get(server) !== removal) return;\n            removals.delete(server);\n            if (input.selected?.(connectionId) === true) return;\n            return Promise.resolve()\n                .then(() => cloud.serverRemove(server))\n                .catch(() => undefined)\n                .then(() => input.servers.forget(connectionId));\n        });",
-                        "        void Promise.resolve()\n            .then(() => cloud.serverRemove(server))\n            .catch(() => undefined)\n            .then(() => input.servers.forget(connectionId));",
+                        "        void Promise.resolve().then(() => {\n            if (removals.get(server) !== removal) return;\n            removals.delete(server);\n            if (input.selected?.(connectionId) === true) return;\n            fresh.delete(server);",
+                        "        void Promise.resolve().then(() => {\n            fresh.delete(server);",
                     ],
                 ],
             },
@@ -3899,40 +4634,13 @@ const MUTATIONS: readonly Mutation[] = [
             DRIVER,
             [
                 [
-                    "            const exchange = {};\n            exchanges.add(exchange);",
-                    "            if (signIns > 0) return { read: Promise.resolve(), end: () => undefined };\n            const exchange = {};\n            exchanges.add(exchange);",
+                    "            const exchange = {};\n            const verdict = { at: ++changes, same: false };",
+                    "            if (signIns > 0) return { read: Promise.resolve(), end: () => undefined };\n            const exchange = {};\n            const verdict = { at: ++changes, same: false };",
                 ],
             ],
         ),
         sequences: [
             "a create refused while another account signed in for a server is never sent again as that account",
-        ],
-    },
-    {
-        ...mutation(
-            "bug 4: a read of who signed in is told apart by a count that starts again",
-            DRIVER,
-            [
-                [
-                    "    let identityRead: object | undefined;",
-                    "    let identityRead: object | undefined;\n    let identityReads = 0;\n    const identityReadsAt: object[] = [];",
-                ],
-                [
-                    "                identityRead = undefined;\n                accountHeld = true;",
-                    "                identityRead = undefined;\n                identityReads = 0;\n                accountHeld = true;",
-                ],
-                [
-                    "            const read = {};\n            identityRead = read;",
-                    "            identityReads += 1;\n            const read = (identityReadsAt[identityReads] ??= {});\n            identityRead = read;",
-                ],
-                [
-                    "                if (identityRead !== read) return;\n                identityRead = undefined;",
-                    "                if (identityRead !== read) return;\n                identityRead = undefined;\n                identityReads = 0;",
-                ],
-            ],
-        ),
-        sequences: [
-            "a read of who signed in before a sign-out never decides for the sign-in after it",
         ],
     },
     mutation("bug 5: the account before's screens stay live while who signed in is read", DRIVER, [
@@ -3944,8 +4652,8 @@ const MUTATIONS: readonly Mutation[] = [
     {
         ...mutation("bug 6: a list read in time times out while the flow is covered", DRIVER, [
             [
-                "            clearTimeout(timer);\n            // As of the last call it made, which may have waited to be made.",
-                "            // As of the last call it made, which may have waited to be made.",
+                "            // Answered in time: no longer late, whatever it waits for now.\n            limitStop();\n",
+                "",
             ],
             [
                 'const expired = answered.result.type === "expired";',
@@ -3973,8 +4681,8 @@ const MUTATIONS: readonly Mutation[] = [
     ]),
     mutation("round 4: a kept server is said signed out from a copy that may be behind", DRIVER, [
         [
-            '(!sessions.get().loaded || ((kept || anew) && now === "signedOut"));',
-            '(!sessions.get().loaded || (anew && now === "signedOut"));',
+            "                kept || (input.inApp?.(pass) !== true && made?.server !== server),",
+            "                input.inApp?.(pass) !== true && made?.server !== server,",
         ],
     ]),
     mutation("round 4: a call for a ticket is made a turn after its check", DRIVER, [
@@ -3991,7 +4699,7 @@ const MUTATIONS: readonly Mutation[] = [
     ]),
     {
         ...mutation("round 4: the same account signed in again replaces the flow", DRIVER, [
-            ["accountHeld = who === undefined || who !== was;", "accountHeld = true;"],
+            ["                else accountSame(at);", "                else accountReplaced(at);"],
         ]),
         sequences: [
             "the same account signed out and in again under an invitation keeps the flow's place",
@@ -4005,8 +4713,8 @@ const MUTATIONS: readonly Mutation[] = [
     ]),
     mutation("round 4: an account that cannot be told apart is taken as the same", DRIVER, [
         [
-            "accountHeld = who === undefined || who !== was;",
-            "accountHeld = who !== undefined && who !== was;",
+            "if (who === undefined || who !== was) accountReplaced(at);",
+            "if (who !== undefined && who !== was) accountReplaced(at);",
         ],
     ]),
     mutation("round 4: a server's sign-in again does not renew the account for the flow", DRIVER, [
@@ -4070,8 +4778,8 @@ const MUTATIONS: readonly Mutation[] = [
     // This round's other fixes.
     mutation("an ask for a server new to this app trusts a copy of the sign-ins", DRIVER, [
         [
-            '(!sessions.get().loaded || ((kept || anew) && now === "signedOut"));',
-            '(!sessions.get().loaded || (kept && now === "signedOut"));',
+            "                kept || (input.inApp?.(pass) !== true && made?.server !== server),",
+            "                kept,",
         ],
     ]),
     mutation(
@@ -4079,12 +4787,179 @@ const MUTATIONS: readonly Mutation[] = [
         DIRECTORY,
         [
             [
-                "                                if (deps.serverSessions && !(await deps.serverSessions.refresh()))\n                                    return CLOUD_NOT_KEPT;\n",
+                "                                if (\n                                    deps.serverSessions &&\n                                    !(await sessionsReadAfresh(\n                                        deps.serverSessions,\n                                        Date.now() + CLOUD_SIGNED_IN_WAIT_MS,\n                                    ))\n                                )\n                                    return CLOUD_NOT_READ;\n",
                 "",
             ],
         ],
         1_500,
     ),
+    // The reviewer's own breaks of round 5's code.
+    mutation("reviewer 1: a different server is opened after admission", DRIVER, [
+        [
+            "input.servers.open(happyCloudConnectionId(effect.server));",
+            "input.servers.open(\n                    happyCloudConnectionId(\n                        [...known.keys()].find((name) => name !== effect.server) ?? effect.server,\n                    ),\n                );",
+        ],
+    ]),
+    mutation("reviewer 2: the server is removed right after it is selected", DRIVER, [
+        [
+            "input.servers.open(happyCloudConnectionId(effect.server));",
+            "input.servers.open(happyCloudConnectionId(effect.server));\n                void cloud.serverRemove(effect.server);",
+        ],
+    ]),
+    mutation("reviewer 3: a keep says kept without writing the waitlist", DIRECTORY, [
+        [
+            "const remembered =\n                                        deps.waitlist?.waitlisted(connectionId) ?? true;",
+            "const remembered = true;",
+        ],
+        [
+            '                                        accessRefused(remote, "waitlisted");\n                                    }\n                                    kept =',
+            "                                    }\n                                    kept =",
+        ],
+    ]),
+    mutation(
+        "reviewer 4: a sign-in kept only in memory is taken as outliving a restart",
+        DIRECTORY,
+        [
+            [
+                "                                if (outlives !== true) return CLOUD_SIGN_INS_NOT_KEPT;\n",
+                "",
+            ],
+        ],
+    ),
+    {
+        ...mutation(
+            "reviewer 5: the old account's create is kept across a change of account",
+            DRIVER,
+            [
+                [
+                    "        if (!listUnder(flow.screen)) return;\n        label = undefined;",
+                    '        if (!listUnder(flow.screen) || flow.screen.kind === "creating") return;\n        label = undefined;',
+                ],
+            ],
+        ),
+        sequences: [
+            "a create refused while another account signed in for a server is never sent again as that account",
+        ],
+    },
+    mutation("reviewer 6: a list read and on show is drawn as loading", DRIVER, [
+        [
+            "                return listView(screen.home);",
+            '                return { kind: "servers", servers: { status: "loading" } };',
+        ],
+    ]),
+    mutation("reviewer 7: the first account's email is shown on another's list", DRIVER, [
+        [
+            "    /** Your servers, with who is signed in, as the same answer said both. */",
+            '    let firstAccount: HappyCloudFlowHome["account"];\n    /** Your servers, with who is signed in, as the same answer said both. */',
+        ],
+        [
+            "        ...(home.account ? { account: home.account } : {}),\n    });",
+            "        ...(home.account ? { account: (firstAccount ??= home.account) } : {}),\n    });",
+        ],
+    ]),
+    mutation("reviewer 8: the first server is selected but the first-run welcome stays", SHOWN, [
+        ["        if (desktopRemoteShownAsItself(entry)) input.startLeave?.();\n", ""],
+    ]),
+    mutation("reviewer 9: a keep writes an unrelated server ID", DIRECTORY, [
+        [
+            "deps.waitlist?.waitlisted(connectionId) ?? true;",
+            'deps.waitlist?.waitlisted(connectionId.replace("cloud-", "cloud-x")) ?? true;',
+        ],
+    ]),
+    // Round 6's six bugs, each with its fix taken out again.
+    {
+        name: "round 6 bug 1: a read of the sign-ins that failed is taken as an answer",
+        changes: [
+            {
+                file: DRIVER,
+                edits: [
+                    [
+                        "            if (reading) void sessions.refresh?.().then((answered) => answered && heard());",
+                        '            if (reading)\n                void sessions.refresh?.().then((answered) => (answered ? heard() : done("restoring")));',
+                    ],
+                    [
+                        "                kept || (input.inApp?.(pass) !== true && made?.server !== server),",
+                        "                kept || input.inApp?.(pass) !== true,",
+                    ],
+                ],
+            },
+            {
+                file: DIRECTORY,
+                edits: [
+                    [
+                        "                                    !(await sessionsReadAfresh(\n                                        deps.serverSessions,\n                                        Date.now() + CLOUD_SIGNED_IN_WAIT_MS,\n                                    ))",
+                        "                                    !(await deps.serverSessions.refresh())",
+                    ],
+                ],
+            },
+        ],
+        within: 1_000,
+        sequences: [
+            "bug 1: a new person's first server is joined though a read of its sign-ins failed",
+            "bug 1: a server joined from the list waits past a read of its sign-ins that failed",
+            "bug 1: a first server kept waiting its turn waits past a read of its sign-ins that failed",
+        ],
+    },
+    {
+        ...mutation(
+            "round 6 bug 2: a slow server sign-in throws the same account's name away",
+            DRIVER,
+            [
+                [
+                    "                if (!verdict.same) accountReplaced(verdict.at);",
+                    "                accountReplaced(verdict.at);",
+                ],
+                [
+                    "            [...exchanges.values()].some(({ same }) => !same) ||",
+                    "            exchanges.size > 0 ||",
+                ],
+            ],
+        ),
+        sequences: ["bug 2: the same account's typed name stays through a slow server sign-in"],
+    },
+    {
+        ...mutation("round 6 bug 3: an ask asked again starts its limit over", DRIVER, [
+            [
+                "            callSignIns.delete(ticket);\n            limitRun();",
+                "            callSignIns.delete(ticket);\n            limitStop();\n            left = limitMs;\n            limitRun();",
+            ],
+        ]),
+        sequences: ["bug 3: an ask asked again after the same account signed in spends one limit"],
+    },
+    {
+        ...mutation("round 6 bug 4: a token is asked for a server signed in meanwhile", DRIVER, [
+            ['                    if (sessionState(pass) === "signedIn") return undefined;\n', ""],
+        ]),
+        sequences: [
+            "bug 4: an ask never removes a sign-in this window learned another window made",
+        ],
+    },
+    {
+        ...mutation("round 6 bug 5: a removal is asked a turn after its checks", DRIVER, [
+            [
+                "            return cloud\n                .serverRemove(server)",
+                "            return Promise.resolve()\n                .then(() => cloud.serverRemove(server))",
+            ],
+        ]),
+        sequences: ["bug 5: a clean-up never removes a sign-in adopted before the host is asked"],
+    },
+    {
+        ...mutation("round 6 bug 6: the neutral view's Back acts on the screen it hides", DRIVER, [
+            [
+                "            // Who is signed in is being read: the screen on show offers no\n            // way back, and the one hidden under it is not pressed.\n            if (accountUnknown()) return;\n",
+                "",
+            ],
+            [
+                '{ kind: "servers", servers: { status: "loading" }, accountUnknown: true }',
+                '{ kind: "servers", servers: { status: "loading" } }',
+            ],
+        ]),
+        sequences: ["bug 6: the neutral view offers no way back while who signed in is read"],
+    },
+    // What the strengthened test found in this round's code, each fix taken out again.
+    mutation("round 6: a server removed from the rail is removed again by the flow", SHOWN, [
+        ["    adopt?.(connectionId);\n", ""],
+    ]),
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -4182,7 +5057,7 @@ describe.runIf(mutating)("the mutation proof", () => {
                     );
                 }
                 const within = Number(process.env.HAPPY_CLOUD_ORDERING_WITHIN ?? mutation.within);
-                for (let seed = 1; seed <= within && !caught; seed += 1) {
+                for (let seed = seedFrom; seed < seedFrom + within && !caught; seed += 1) {
                     try {
                         await timed(() => run(mods, seed, { count: MOVES }));
                     } catch (error) {

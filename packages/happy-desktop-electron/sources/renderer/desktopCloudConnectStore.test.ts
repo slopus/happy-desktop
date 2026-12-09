@@ -2624,7 +2624,11 @@ it("never lets a read of who signed in before a sign-out decide for a sign-in af
     take(w.account).answer({ ok: true, value: STEVE });
     w.store.coveredUpdate(false);
     await settle();
-    expect(w.store.get()).toEqual({ kind: "servers", servers: { status: "loading" } });
+    expect(w.store.get()).toEqual({
+        kind: "servers",
+        servers: { status: "loading" },
+        accountUnknown: true,
+    });
     // Who signed in after it: another account, whose servers are read.
     take(w.account).answer({ ok: true, value: { email: "rae@example.com" } });
     await settle();
@@ -2639,7 +2643,11 @@ it("shows nothing of the account before while it reads who an invitation signed 
     // The invitation closes before who signed in is known.
     w.store.coveredUpdate(false);
     await settle();
-    expect(w.store.get()).toEqual({ kind: "servers", servers: { status: "loading" } });
+    expect(w.store.get()).toEqual({
+        kind: "servers",
+        servers: { status: "loading" },
+        accountUnknown: true,
+    });
     // Nothing of the list before can be pressed meanwhile.
     w.store.serverPick("s1");
     w.store.createOpen();

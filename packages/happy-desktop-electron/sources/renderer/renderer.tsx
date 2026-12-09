@@ -1287,7 +1287,12 @@ function DesktopScreens(props: DesktopRendererProps) {
                     const connectionId = cloudServerConnectionOf(id);
                     if (!cloud || connectionId === undefined) return;
                     if (actionId === CLOUD_REMOVE_ACTION)
-                        desktopCloudServerRemove(cloud, props.happyAgents, connectionId);
+                        desktopCloudServerRemove(
+                            cloud,
+                            props.happyAgents,
+                            connectionId,
+                            props.cloudConnect?.connectionAdopt,
+                        );
                 }}
                 onReorder={props.happyAgents.happyAgentReorder}
                 reordering={directory.reordering}

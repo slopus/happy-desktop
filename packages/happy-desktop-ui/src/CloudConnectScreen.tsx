@@ -128,6 +128,12 @@ export type CloudConnectView = (
            * said; absent, the page does not say.
            */
           readonly account?: CloudConnectAccount;
+          /**
+           * Who is signed in is being read, after a sign-in outside this
+           * screen: nothing on it can be pressed until it is known, but the
+           * way out of the whole screen.
+           */
+          readonly accountUnknown?: true;
       }
     | {
           readonly kind: "create";
@@ -845,7 +851,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                 Create your own
                                             </Button>
                                         </div>
-                                        {view.account ? null : accountLeave}
+                                        {view.account || view.accountUnknown ? null : accountLeave}
                                     </div>
                                 </SetupPage>
                             );
