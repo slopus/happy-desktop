@@ -122,7 +122,11 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function directory(cloud: Partial<HappyAgentDirectoryDeps> = {}) {
+function directory(
+    cloud: Partial<HappyAgentDirectoryDeps> = {},
+    /** What the shell offers besides, over a quiet one. */
+    shell: Record<PropertyKey, unknown> = {},
+) {
     const runtime: DesktopRuntimeStore = {
         get: () => ({
             phase: "ready",
@@ -145,7 +149,7 @@ function directory(cloud: Partial<HappyAgentDirectoryDeps> = {}) {
         subscribe: () => () => undefined,
     };
     const store = happyAgentDirectoryStoreCreate(
-        quiet<HappyDesktopBridge>({ happyCloud: undefined }),
+        quiet<HappyDesktopBridge>({ happyCloud: undefined, ...shell }),
         runtime,
         {
             cloudHostFor: () => quiet(),
@@ -386,4 +390,52 @@ it("answers a Happy Cloud server's enter only once it lands, and fails one that 
         vi.useRealTimers();
         unsubscribe();
     }
+});
+
+/*
+ * `keep` answers only once the server's sign-in and its place on the
+ * waitlist outlive a restart. Where the operating system can't encrypt
+ * sign-ins (Linux without a keyring), the shell holds the sign-in in memory
+ * and still says signed in: that is not kept, and nothing is written.
+ */
+it("keeps a Happy Cloud server waiting its turn only where its sign-in outlives a restart", async () => {
+    const sessions = {
+        get: () => ({
+            loaded: true,
+            sessions: new Map([
+                ["cloud-happy3", { connectionId: "cloud-happy3", state: "signedIn" as const }],
+            ]),
+        }),
+        subscribe: () => () => undefined,
+        [Symbol.dispose]: () => undefined,
+    };
+    const waitlisted = vi.fn((_connectionId: string) => true);
+    const kept = (signInsKept: () => Promise<boolean>) =>
+        directory(
+            {
+                cloud: true,
+                servers: quiet(),
+                serverSessions: sessions,
+                waitlist: { remembered: () => false, waitlisted, admitted: () => undefined },
+            },
+            { happyCloud: quiet({ signInsKept }) },
+        );
+    const memoryOnly = kept(async () => false);
+    expect(await memoryOnly.store.happyAgentCloudKeep!("cloud-happy3")).toEqual({
+        ok: false,
+        message:
+            "This computer can't store your Happy Cloud sign-in securely, so Happy can't hold your place on the waitlist after it closes.",
+    });
+    expect(waitlisted).not.toHaveBeenCalled();
+    expect(memoryOnly.server().access).toBeUndefined();
+    memoryOnly.unsubscribe();
+    // A shell that can't say is no better.
+    const unsure = kept(() => Promise.reject(new Error("No answer.")));
+    expect(await unsure.store.happyAgentCloudKeep!("cloud-happy3")).toMatchObject({ ok: false });
+    expect(waitlisted).not.toHaveBeenCalled();
+    unsure.unsubscribe();
+    const encrypted = kept(async () => true);
+    expect(await encrypted.store.happyAgentCloudKeep!("cloud-happy3")).toEqual({ ok: true });
+    expect(waitlisted).toHaveBeenCalledWith("cloud-happy3");
+    encrypted.unsubscribe();
 });

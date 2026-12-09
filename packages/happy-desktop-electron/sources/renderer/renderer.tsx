@@ -201,6 +201,7 @@ import {
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
 import { desktopCloudServerSignInCreate } from "./desktopCloudServerSignIn";
+import { desktopCloudKeptByCreate } from "./desktopCloudKeptBy";
 import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
 import {
     desktopCloudInviteStoreCreate,
@@ -878,6 +879,17 @@ function desktopRemoteUsable(directory: HappyAgentDirectorySnapshot): boolean {
     );
 }
 
+/**
+ * Whether a server is shown as its reservation rather than itself: it waits
+ * its turn, and its sign-in has not ended. One whose sign-in ended is shown
+ * as any such server, where the person signs in to it again.
+ */
+function desktopReservationShown(
+    entry: HappyAgentDirectorySnapshot["happyAgents"][number] | undefined,
+): boolean {
+    return entry?.access?.state === "waitlisted" && entry.signIn === undefined;
+}
+
 /** Whether any server in this app is waiting its turn on Happy Cloud's waitlist. */
 /**
  * How the setup a welcome's Local started is going, said under its action,
@@ -1183,9 +1195,9 @@ function DesktopScreens(props: DesktopRendererProps) {
     // One selected some other way, as a server just reserved is, gives way to
     // this computer, or to the first server that lets its member in.
     const wantedId = directory.activeHappyAgentId ?? LOCAL_HAPPY_AGENT_ID;
-    const wantedWaiting =
-        directory.happyAgents.find((entry) => entry.id === wantedId)?.access?.state ===
-        "waitlisted";
+    const wantedWaiting = desktopReservationShown(
+        directory.happyAgents.find((entry) => entry.id === wantedId),
+    );
     const fallbackId = localHidden
         ? (directory.happyAgents.find(
               (entry) => entry.id !== LOCAL_HAPPY_AGENT_ID && entry.access?.state !== "waitlisted",
@@ -1252,9 +1264,9 @@ function DesktopScreens(props: DesktopRendererProps) {
                     else {
                         // A server waiting its turn shows its reservation full
                         // window, and is not selected behind it.
-                        const waiting =
-                            directory.happyAgents.find((entry) => entry.id === id)?.access
-                                ?.state === "waitlisted";
+                        const waiting = desktopReservationShown(
+                            directory.happyAgents.find((entry) => entry.id === id),
+                        );
                         const cloudName = cloudServerNameOf(id);
                         if (waiting && cloudName !== undefined && props.cloudConnect) {
                             props.cloudConnect.waitlistShow(cloudName);
@@ -2430,7 +2442,7 @@ if (mediaPreviewBridge) {
                 cloudConnect?.serversShow();
                 return;
             }
-            if (entry.access?.state === "waitlisted" && name !== undefined && cloudConnect) {
+            if (desktopReservationShown(entry) && name !== undefined && cloudConnect) {
                 cloudConnect.connectCancel();
                 cloudConnect.waitlistShow(name);
                 return;
@@ -2520,6 +2532,7 @@ if (mediaPreviewBridge) {
                       cloud: desktopBridge.happyCloud,
                       bridge: desktopBridge,
                       memory: desktopCloudSignInMemoryCreate(window.localStorage),
+                      keptBy: desktopCloudKeptByCreate(window.localStorage),
                       photoCodec: { open: imageCropOpen },
                       placeholderStillUrl: avatarPlaceholderStillUrl,
                       inApp: cloudServerInApp,
@@ -2529,6 +2542,15 @@ if (mediaPreviewBridge) {
                           enter: happyAgentCloudEnter,
                           open: cloudServerOpen,
                           forget: happyAgentCloudForget,
+                          // Its reservation gave way: the server itself, with its "Sign in again".
+                          signInShow: (connectionId) => {
+                              const entry = happyAgents
+                                  .get()
+                                  .happyAgents.find(
+                                      (candidate) => candidate.remoteId === connectionId,
+                                  );
+                              if (entry) happyAgents.happyAgentActivate(entry.id);
+                          },
                       },
                       ...(serverHost
                           ? {
@@ -2568,6 +2590,8 @@ if (mediaPreviewBridge) {
                       // The server is open behind it: the Cloud's screen, if
                       // one was up, has nothing left to ask.
                       entered: cloudConnect.connectCancel,
+                      accountChanged: cloudConnect.accountChanged,
+                      adopt: cloudConnect.connectionAdopt,
                       report: (report) => analytics.cloudInviteReport(report),
                   })
                 : undefined;

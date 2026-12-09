@@ -326,6 +326,12 @@ const CLOUD_NOT_KEPT = {
     ok: false,
     message: "Happy couldn't save this server's sign-in on this computer.",
 } as const;
+/** A keep where the operating system can't encrypt sign-ins: none outlives a restart. */
+const CLOUD_SIGN_INS_NOT_KEPT = {
+    ok: false,
+    message:
+        "This computer can't store your Happy Cloud sign-in securely, so Happy can't hold your place on the waitlist after it closes.",
+} as const;
 const CLOUD_NOT_READY = {
     ok: false,
     message: "Happy couldn't finish opening this server.",
@@ -2037,13 +2043,20 @@ export function happyAgentDirectoryStoreCreate(
                                 const item = cloudItems([connectionId])[0];
                                 if (!item) return CLOUD_UNKNOWN;
                                 // The sign-in the shell saved as it issued the
-                                // server's token, which a restart finds where
-                                // sign-ins outlive one.
+                                // server's token, which a restart finds only
+                                // where sign-ins outlive one. Where they do
+                                // not (no keyring the shell can use), the
+                                // shell still says signed in, from memory:
+                                // that is not kept, and nothing is written.
                                 if (
                                     deps.serverSessions?.get().sessions.get(connectionId)?.state !==
                                     "signedIn"
                                 )
                                     return CLOUD_NOT_KEPT;
+                                const outlives = await bridge.happyCloud
+                                    ?.signInsKept()
+                                    .catch(() => false);
+                                if (outlives !== true) return CLOUD_SIGN_INS_NOT_KEPT;
                                 if (created) desktopCloudServerCreatedUpdate(item.id, true);
                                 // Remembered as waiting, listed yet or not.
                                 const remembered = deps.waitlist?.waitlisted(connectionId) ?? true;

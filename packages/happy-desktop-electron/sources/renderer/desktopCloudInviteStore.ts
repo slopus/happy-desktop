@@ -61,6 +61,17 @@ export function desktopCloudInviteStoreCreate(input: {
     readonly left: (connectionId: string) => Promise<boolean>;
     /** A server from an invitation is on show: whatever else stood over the app gives way. */
     readonly entered?: () => void;
+    /**
+     * The account the shell holds changed: the invitation signed one in, or
+     * signed the one there out. Whatever was asked as the account before
+     * belongs to that account.
+     */
+    readonly accountChanged?: () => void;
+    /**
+     * The invitation signs this app in to a server, by its connection ID:
+     * whatever else saved that server's connection may no longer remove it.
+     */
+    readonly adopt?: (connectionId: string) => void;
     /** Told what the invitation's flow did; nothing waits on it. */
     readonly report?: (report: DesktopCloudInviteReport) => void;
 }): HappyCloudInviteStore {
@@ -101,6 +112,7 @@ export function desktopCloudInviteStoreCreate(input: {
                 const ended = await serverSignInFinish(begun.value.attemptId);
                 attemptId = undefined;
                 if (ended.ok) {
+                    input.accountChanged?.();
                     report({ kind: "signInCompleted" });
                     return { signedIn: true as const };
                 }
@@ -118,7 +130,11 @@ export function desktopCloudInviteStoreCreate(input: {
                 },
             };
         },
-        accountSignOut: () => cloud.accountSignOut(),
+        accountSignOut: () => {
+            // Left as the shell is asked: whatever answers for it later is the old account's.
+            input.accountChanged?.();
+            return cloud.accountSignOut();
+        },
         serverInApp: (name) => input.inApp(happyCloudConnectionId(name)),
         async serverFind(name) {
             const listed = await cloud.serversList();
@@ -146,6 +162,7 @@ export function desktopCloudInviteStoreCreate(input: {
                         message: "Happy couldn't sign out of the server saved here. Try again.",
                     };
             }
+            input.adopt?.(connectionId);
             const added = await cloud.serverConnect(server.id);
             if (!added.ok)
                 return added.code === "sign_in_required"
@@ -156,7 +173,9 @@ export function desktopCloudInviteStoreCreate(input: {
         },
         serverAddQuietly(server) {
             // A server already here stays exactly as it is.
-            if (input.inApp(happyCloudConnectionId(server.name))) return;
+            const connectionId = happyCloudConnectionId(server.name);
+            if (input.inApp(connectionId)) return;
+            input.adopt?.(connectionId);
             void cloud.serverConnect(server.id).catch(() => undefined);
         },
         async serverShow(connection, wanted) {

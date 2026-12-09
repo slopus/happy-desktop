@@ -3799,10 +3799,12 @@ function happyAgentProjectsSection(
                                 icon: "plus" as const,
                                 title: "No projects yet",
                             }
-                          : happyAgent.access
-                            ? happyAgentAccessEmpty(happyAgent.access)
-                            : happyAgent.signIn
-                              ? happyAgentSignInEmpty(happyAgent.signIn)
+                          : // A sign-in that ended comes first: only signed in again
+                            // can the server say whether it lets its member in.
+                            happyAgent.signIn
+                            ? happyAgentSignInEmpty(happyAgent.signIn)
+                            : happyAgent.access
+                              ? happyAgentAccessEmpty(happyAgent.access)
                               : {
                                     description: happyAgentEmptyDescription(happyAgent),
                                     icon: "link" as const,
