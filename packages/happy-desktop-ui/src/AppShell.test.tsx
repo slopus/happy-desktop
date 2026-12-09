@@ -142,9 +142,9 @@ it("composes Happy's flat desktop shell with clamped navigation", async () => {
 
     const shell = view.$('[data-testid="shell"]');
     expect(shell.bounds()).toEqual({ height: 800, width: 1280, x: 0, y: 0 });
-    // The shell is the window's ground (#f1f1f2) its panes stand on as cards.
+    // The shell is the window's ground (#f7f7f8) its panes stand on as cards.
     expect(shell.computedStyles(["background-color", "min-height", "min-width"])).toEqual({
-        "background-color": "rgb(241, 241, 242)",
+        "background-color": "rgb(247, 247, 248)",
         "min-height": "640px",
         "min-width": "720px",
     });

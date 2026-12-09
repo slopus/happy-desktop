@@ -182,3 +182,18 @@
     background: var(--surface);
     box-shadow: 0 0 10px 6px var(--surface);
 }
+
+/* Main's trailing controls stand in the card's top-right corner, inset off
+   both its edges by the toggle's inset (a 28px button centred in the 40px
+   band), so the last one's trailing top corner runs parallel to the card's.
+   In a header pill the pill is the curve they nest in instead. */
+.happy-desktop-app-shell__workspace
+    .happy-task-layout:not([data-header-pill])
+    > .happy-task-layout__toggle[data-shut]
+    > :last-child
+    .happy-button {
+    border-top-right-radius: max(
+        0px,
+        calc(var(--happy-shell-card-radius) - var(--happy-task-layout-toggle-inset))
+    );
+}

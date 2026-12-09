@@ -130,7 +130,7 @@ it("contains a Sidebar within the width owned by the resizable shell", async () 
     // The sidebar has no fill of its own: it sits on the window's ground.
     expect(sidebarContent.computedStyle("background-color")).toBe("rgba(0, 0, 0, 0)");
     expect(view.$('[data-testid="shell"]').computedStyle("background-color")).toBe(
-        "rgb(241, 241, 242)",
+        "rgb(247, 247, 248)",
     );
 });
 
@@ -164,7 +164,7 @@ it("resizes the sidebar by pointer drag and clamps to its min/max bounds", async
     // shows only under the pointer.
     expect(sidebar().computedStyle("background-color")).toBe("rgba(0, 0, 0, 0)");
     expect(view.$('[data-testid="shell"]').computedStyle("background-color")).toBe(
-        "rgb(22, 22, 22)",
+        "rgb(26, 26, 26)",
     );
     expect(line().computedStyles(["background-color", "width"])).toEqual({
         "background-color": "rgba(0, 0, 0, 0)",
