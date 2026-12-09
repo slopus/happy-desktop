@@ -120,8 +120,13 @@ export function RetainedViews(props: RetainedViewsProps) {
     );
 }
 
-/** The longest a switch waits for a view that is not ready before showing it as it is (ms). */
-const RETAINED_VIEW_READY_WAIT_MS = 250;
+/**
+ * The longest a switch waits for a view that is not ready before showing it as it is (ms).
+ * Long enough to cover a transcript read over the network, which on Happy Cloud often takes
+ * a few hundred milliseconds: a shorter wait put the snail up only for the read to replace
+ * it a moment later, a flash between two transcripts.
+ */
+const RETAINED_VIEW_READY_WAIT_MS = 1_000;
 
 type RetainedViewWait = { get: () => boolean; subscribe: (notify: () => void) => () => void };
 

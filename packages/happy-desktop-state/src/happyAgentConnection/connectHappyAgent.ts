@@ -160,10 +160,6 @@ const STABLE_RECONNECT_MS = 10_000;
 const REPLACEMENT_RECONNECT_WINDOW_MS = 2 * 60_000;
 const REPLACEMENT_MAXIMUM_RECONNECT_MS = 1_000;
 const DEFAULT_HISTORY_LIMIT = 100;
-/** Sessions loaded ahead of an open and never opened that stay cached; older ones are dropped. */
-const PREFETCHED_SESSION_LIMIT = 6;
-/** Sessions a reader opened and then left that stay cached for a quick return; older ones are dropped. */
-const RELEASED_SESSION_LIMIT = 16;
 /** How long after a snapshot lands the read-ahead waits, so the first paint and opens come first. */
 const PRELOAD_DELAY_MS = 1_500;
 /** How often the read-ahead looks again while another session is loading. */
@@ -2378,63 +2374,14 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         return requestSessionLoad(entry);
     };
 
-    /** Sessions loaded ahead of an open by `prefetchSession` and not opened since, oldest first. */
-    const prefetchedSessions = new Set<string>();
-
     /**
-     * Keep only the newest few prefetched sessions that were never opened. One still loading,
-     * and `keep`, stay until their reads land rather than being read twice.
-     */
-    const trimPrefetchedSessions = (keep?: string): void => {
-        for (const oldest of prefetchedSessions) {
-            if (prefetchedSessions.size <= PREFETCHED_SESSION_LIMIT) break;
-            if (oldest === keep) continue;
-            const stale = sessions.get(oldest);
-            if (stale !== undefined && stale.loading !== undefined) continue;
-            prefetchedSessions.delete(oldest);
-            if (stale !== undefined && stale.subscribers.size === 0) {
-                clearUserIndex(stale);
-                sessions.delete(oldest);
-            }
-        }
-    };
-
-    /** Sessions a reader opened and has since left, least recently left first. */
-    const releasedSessions = new Set<string>();
-
-    /**
-     * A session someone left keeps only its newest page, as one nobody opened does, and only the
-     * last few left stay cached at all, so a long day of switching holds a bounded set rather
-     * than everything ever opened and scrolled through. One still loading, being changed, or among
-     * the sessions the read-ahead keeps warm stays until a later sweep.
+     * A session someone left stays cached, so going back to it shows it at once, and the update
+     * feed keeps it current. It keeps only its newest page, as one nobody opened does, so what a
+     * long day of switching holds is bounded by the sessions rather than by everything scrolled
+     * through.
      */
     const releaseSession = (entry: SessionEntry): void => {
         trimHistory(entry.id);
-        releasedSessions.delete(entry.id);
-        releasedSessions.add(entry.id);
-        if (releasedSessions.size <= RELEASED_SESSION_LIMIT) return;
-        const warm = new Set(recentAgents(options.preloadedSessions ?? 0).map((agent) => agent.id));
-        for (const id of releasedSessions) {
-            if (releasedSessions.size <= RELEASED_SESSION_LIMIT) break;
-            const stale = sessions.get(id);
-            if (stale === undefined) {
-                releasedSessions.delete(id);
-                continue;
-            }
-            if (
-                warm.has(id) ||
-                stale.subscribers.size > 0 ||
-                stale.loading !== undefined ||
-                stale.loadingMore ||
-                stale.questionRecovery !== undefined ||
-                (sessionMutationCounts.get(id) ?? 0) > 0
-            ) {
-                continue;
-            }
-            releasedSessions.delete(id);
-            clearUserIndex(stale);
-            sessions.delete(id);
-        }
     };
 
     /** Sessions read ahead by `preloadRecentSessions` and not opened since. */
@@ -5720,12 +5667,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 void ensureSessionLoaded(known);
                 return;
             }
-            const entry = sessionEntryCreate(sessionId);
-            prefetchedSessions.add(sessionId);
-            trimPrefetchedSessions(sessionId);
-            // A read that lands lets go of the ones kept while they loaded.
-            const trim = (): void => trimPrefetchedSessions();
-            ensureSessionLoaded(entry).then(trim, trim);
+            void ensureSessionLoaded(sessionEntryCreate(sessionId));
         },
         sidebarRowsUpdate(rows) {
             if (closed) return;
@@ -5746,9 +5688,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         },
         connectSession(subscription) {
             if (closed) throw new Error("This Happy Agent connection is closed.");
-            prefetchedSessions.delete(subscription.sessionId);
             preloadedSessions.delete(subscription.sessionId);
-            releasedSessions.delete(subscription.sessionId);
             const entry =
                 sessions.get(subscription.sessionId) ?? sessionEntryCreate(subscription.sessionId);
             const wasInactive = entry.subscribers.size === 0;

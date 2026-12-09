@@ -485,10 +485,10 @@ it("holds a cold switch on the view on screen, then shows the snail, never an em
     expect(shownOf("b")).toBe(false);
     type("x");
     expect(document.activeElement).not.toBe(textareaOf("a"));
-    const slow = await sample(400);
+    const slow = await sample(1_200);
     const held = slow.filter((entry) => entry.on === "a");
     expect(held.length).toBeGreaterThan(0);
-    expect(held.at(-1)!.at).toBeGreaterThanOrEqual(200);
+    expect(held.at(-1)!.at).toBeGreaterThanOrEqual(900);
     // Once the hold runs out, the snail is there in the first frame the view is.
     const reading = slow.filter((entry) => entry.on === "b");
     expect(reading.length).toBeGreaterThan(0);
@@ -514,10 +514,10 @@ it("holds a cold switch on the view on screen, then shows the snail, never an em
     // let go only once the switch settles.
     shown.set({ activeId: "d", ids: ["a", "b", "d"], loading: new Set(["d"]) });
     expect(shownOf("c")).toBe(true);
-    const dropped = await sample(400);
+    const dropped = await sample(1_200);
     const keptOn = dropped.filter((entry) => entry.on === "c");
     expect(keptOn.length).toBeGreaterThan(0);
-    expect(keptOn.at(-1)!.at).toBeGreaterThanOrEqual(200);
+    expect(keptOn.at(-1)!.at).toBeGreaterThanOrEqual(900);
     expect(dropped.slice(keptOn.length).every((entry) => entry.on === "d" && entry.snail)).toBe(
         true,
     );

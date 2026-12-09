@@ -1243,7 +1243,8 @@ export interface ConnectHappyAgentOptions {
     /**
      * How many sessions to read ahead, ranked by where their rows stand in the sidebar (see
      * `sidebarRowsUpdate`), once no session is loading, so opening one shows its transcript at
-     * once. The live update feed keeps them current from then on. Defaults to none.
+     * once; `Infinity` reads every one the sidebar lists. The live update feed keeps them current
+     * from then on. Defaults to none.
      */
     preloadedSessions?: number;
     /**
@@ -1347,8 +1348,8 @@ export interface HappyAgentConnection {
     connectSession: (options: HappyAgentSessionSubscriptionOptions) => HappyAgentSessionConnection;
     /**
      * Loads one session ahead of a likely open, so connecting to it then shows its transcript at
-     * once. Only a hint: nothing is marked read and nobody is notified. Sessions loaded this way
-     * and never opened are kept only a few at a time.
+     * once. Only a hint: nothing is marked read and nobody is notified. A session loaded this
+     * way stays cached, as one that was opened does.
      */
     prefetchSession: (sessionId: string) => void;
     /**

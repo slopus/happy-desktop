@@ -2625,7 +2625,7 @@ it("lets held question updates through once the session that held them is closed
     releaseHistory();
 });
 
-it("keeps only the newest few prefetched sessions that were never opened", async () => {
+it("keeps every prefetched session that was never opened", async () => {
     const { connection, daemon } = harnessOpen();
     const project = daemon.projectSeed({ id: "project-a" });
     const ids = Array.from(
@@ -2640,12 +2640,11 @@ it("keeps only the newest few prefetched sessions that were never opened", async
         await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(index + 1));
         await new Promise((resolve) => setTimeout(resolve, 2));
     }
-    // The oldest were dropped, so opening one reads it again; a recent one is still cached.
+    // Opening the oldest and the newest reads neither again.
     sessionWatch(connection, ids[0]!);
-    await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(ids.length + 1));
     sessionWatch(connection, ids.at(-1)!);
     await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(daemon.callCount("getMessages")).toBe(ids.length + 1);
+    expect(daemon.callCount("getMessages")).toBe(ids.length);
 });
 
 it("keeps a prefetched session whose read is still loading when older ones are loading too", async () => {
@@ -2668,7 +2667,7 @@ it("keeps a prefetched session whose read is still loading when older ones are l
     expect(daemon.callCount("getMessages")).toBe(ids.length);
 });
 
-it("lets go of the prefetched sessions it kept while they loaded once their reads land", async () => {
+it("keeps the prefetched sessions it read together once their reads land", async () => {
     const { connection, daemon } = harnessOpen();
     const project = daemon.projectSeed({ id: "project-a" });
     const ids = Array.from(
@@ -2683,11 +2682,10 @@ it("lets go of the prefetched sessions it kept while they loaded once their read
     await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(ids.length));
     releaseHistory();
     await new Promise((resolve) => setTimeout(resolve, 10));
-    // Only the newest six stay; opening each of the rest reads it again.
+    // Every one stays; opening them reads none again.
     for (const id of ids) sessionWatch(connection, id);
-    await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(ids.length + 6));
     await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(daemon.callCount("getMessages")).toBe(ids.length + 6);
+    expect(daemon.callCount("getMessages")).toBe(ids.length);
 });
 
 it("updates a session's sidebar row while its transcript is still being read", async () => {
@@ -2893,7 +2891,7 @@ it("lets a session its reader left shed every page but the newest, however far t
     expect(reopened.session?.loadMoreToken).toBe("r160");
 });
 
-it("keeps only the sessions its reader left most recently cached", async () => {
+it("keeps every session its reader left cached", async () => {
     const { connection, daemon } = harnessOpen();
     const project = daemon.projectSeed({ id: "project-a" });
     const agents = Array.from({ length: 18 }, (_, index) =>
@@ -2929,15 +2927,13 @@ it("keeps only the sessions its reader left most recently cached", async () => {
     }
     const reads = daemon.callCount("getMessages");
 
-    // The sixteen left last open at once; the two left first are read again.
+    // The one left last and the one left first both open at once, read from nowhere.
     const recent = sessionWatch(connection, agents[17]!.id);
     expect(userMessages(recent.elements).map((element) => element.text)).toEqual(["agent-17"]);
     const oldest = sessionWatch(connection, agents[0]!.id);
-    expect(oldest.elements).toHaveLength(0);
-    await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(reads + 1));
-    await vi.waitFor(() =>
-        expect(userMessages(oldest.elements).map((element) => element.text)).toEqual(["agent-0"]),
-    );
+    expect(userMessages(oldest.elements).map((element) => element.text)).toEqual(["agent-0"]);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(daemon.callCount("getMessages")).toBe(reads);
 });
 
 // --- lost cursor and full resync -------------------------------------------

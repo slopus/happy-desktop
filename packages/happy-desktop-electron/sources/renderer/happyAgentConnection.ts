@@ -105,7 +105,8 @@ function protocolMismatchOf(
 
 const WORKSPACE_MEMORY_PREFIX = "happy.happy-agent.workspace-memory.v1:";
 const RETRY_MS = 1_000;
-const PRELOADED_SESSIONS = 12;
+/** Every conversation the sidebar lists is read ahead, so none opens on a loading transcript. */
+const PRELOADED_SESSIONS = Number.POSITIVE_INFINITY;
 
 function workspaceMemoryPersistence(happyAgentId: string): HappyAgentWorkspaceMemoryPersistence {
     const key = `${WORKSPACE_MEMORY_PREFIX}${happyAgentId}`;

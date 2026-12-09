@@ -79,7 +79,7 @@ const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => r
 
 it("holds the conversation left while the next is read, though the workspace keeps none", async () => {
     /* How long each conversation's transcript takes to read, from its open. */
-    const readMs: Record<string, number> = { a: 0, b: 600, c: 120 };
+    const readMs: Record<string, number> = { a: 0, b: 1_400, c: 400 };
     const chats = new Map<string, HappyAgentChatStore>();
     for (const id of Object.keys(readMs))
         chats.set(
@@ -236,11 +236,11 @@ it("holds the conversation left while the next is read, though the workspace kee
         open("b");
         // The workspace keeps nothing, so A has already left the views listed.
         expect(workspace.conversationsRetained.get().conversationIds).toEqual([]);
-        const slow = await sample(() => shown().text.includes("b answer"), 2_000);
+        const slow = await sample(() => shown().text.includes("b answer"), 3_000);
         const held = slow.filter((entry) => entry.id === "a");
         expect(held.length).toBeGreaterThan(0);
         expect(held.every((entry) => entry.text.includes("a answer"))).toBe(true);
-        expect(held.at(-1)!.at).toBeGreaterThanOrEqual(200);
+        expect(held.at(-1)!.at).toBeGreaterThanOrEqual(900);
         const reading = slow.slice(held.length);
         expect(reading.every((entry) => entry.id === "b")).toBe(true);
         expect(reading.every((entry) => entry.snail || entry.text.includes("b answer"))).toBe(true);
