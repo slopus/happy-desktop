@@ -537,10 +537,15 @@ function connectionType(connection: HappyAgentCloudConnection): string {
     return "happy-cloud";
 }
 
+/** The provider types of an endpoint a team defined itself, which is not a connection. */
+const ENDPOINT_TYPES: ReadonlySet<string> = new Set(["openai_compatible", "anthropic_compatible"]);
+
 /**
  * The model catalog with Happy Cloud's connections as its providers, so a
  * picker offers those connections and a conversation is sent the connection's
- * own ID. The defaults remain the configuration's, not the list's order.
+ * own ID. The team's own endpoints are not connections: the configuration's
+ * entries for them follow, under their own IDs. The defaults remain the
+ * configuration's, not the list's order.
  */
 export function happyAgentCloudConnectionsCatalogProject(
     catalog: HappyAgentModelCatalog,
@@ -572,5 +577,12 @@ export function happyAgentCloudConnectionsCatalogProject(
                   : {}),
         };
     });
-    return { ...catalog, providers };
+    const ids = new Set(providers.map((provider) => provider.id));
+    const endpoints = catalog.providers.filter(
+        (provider) =>
+            ENDPOINT_TYPES.has(provider.type) &&
+            !ids.has(provider.id) &&
+            !happyAgentCloudOperatorProvider(provider.id),
+    );
+    return { ...catalog, providers: [...providers, ...endpoints] };
 }
