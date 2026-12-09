@@ -229,8 +229,9 @@ it.each(boundaries)(
             await frames();
             const body = view.container.querySelector<HTMLElement>(".happy-message__body")!;
             const paragraph = body.querySelector<HTMLElement>(".happy-message__plain-text")!;
-            // The words are the paragraph's first run; the bubble's time follows them.
-            expect(paragraph.firstChild!.textContent).toBe(text);
+            // The words are the paragraph's first run, trimmed as every bubble
+            // draws them; the bubble's time follows them.
+            expect(paragraph.firstChild!.textContent).toBe(text.trim());
             expect(body.querySelector('button[aria-label="Show full"]') !== null).toBe(folded);
             if (folded)
                 expect(

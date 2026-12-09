@@ -553,7 +553,9 @@ export function messageReferencesResolve(
         },
         { streaming },
     );
-    return streaming ? shareLinkPartialHold(resolved) : resolved;
+    // A held link leaves the words before it, and the space that led to it,
+    // which the bubble drops as it drops any trailing whitespace.
+    return streaming ? shareLinkPartialHold(resolved).trimEnd() : resolved;
 }
 
 /**
