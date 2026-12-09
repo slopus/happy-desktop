@@ -627,6 +627,11 @@ function HappyAgentBoundary(props: {
                 appearance: props.appearance,
                 ...(cloudWebSession ? { cloudWebSession } : {}),
                 browserContent: props.browserContent,
+                // Only a host that keeps the person's own browser profile can
+                // forget it; an older one offers no such setting.
+                ...(props.browserContent && props.bridge.browserLocalDataClear
+                    ? { browserDataClear: props.bridge.browserLocalDataClear }
+                    : {}),
                 // A development window says which checkout it came from; the
                 // packaged product supplies nothing and shows nothing.
                 buildIdentity: props.bridge.buildIdentity,

@@ -37,13 +37,25 @@ export type HappyAgentRecentTabMemory =
       };
 
 /** One browser tab remembered for a group's panel, by where it was left. */
-export interface HappyAgentPanelBrowserMemory {
+export type HappyAgentPanelBrowserMemory = HappyAgentPanelBrowserMemoryBase &
+    (
+        | {
+              /** The network the page was bound to when it opened; it never moves to another. */
+              readonly networkId: HappyAgentBrowserNetworkId;
+              readonly local?: undefined;
+          }
+        | {
+              /** The page is in the person's own profile, on no agent's network. */
+              readonly local: true;
+              readonly networkId?: undefined;
+          }
+    );
+
+interface HappyAgentPanelBrowserMemoryBase {
     readonly url: string;
     readonly label: string;
     /** The agent the page was opened for. */
     readonly agentId: HappyAgentSessionId;
-    /** The network the page was bound to when it opened; it never moves to another. */
-    readonly networkId: HappyAgentBrowserNetworkId;
     /**
      * Which strip the page was being read in. Absent means the panel, which is
      * where every page opens and where every page remembered before this was
@@ -342,13 +354,17 @@ function panelParse(value: unknown): HappyAgentPanelMemory | undefined {
         const browser = entry as Record<string, unknown>;
         if (typeof browser.url !== "string") continue;
         if (typeof browser.agentId !== "string" || browser.agentId.length === 0) continue;
-        if (typeof browser.networkId !== "string" || browser.networkId.length === 0) continue;
+        const local = browser.local === true;
+        if (!local && (typeof browser.networkId !== "string" || browser.networkId.length === 0))
+            continue;
         if (index === storedIndex) activeIndex = browsers.length;
         browsers.push({
             url: browser.url,
             label: typeof browser.label === "string" ? browser.label : browser.url,
             agentId: browser.agentId as HappyAgentSessionId,
-            networkId: browser.networkId as HappyAgentBrowserNetworkId,
+            ...(local
+                ? { local: true as const }
+                : { networkId: browser.networkId as HappyAgentBrowserNetworkId }),
             ...(typeof browser.artifactId === "string" && browser.artifactId.length > 0
                 ? { artifactId: browser.artifactId as HappyAgentArtifactId }
                 : {}),

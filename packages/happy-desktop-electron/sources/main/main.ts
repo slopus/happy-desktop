@@ -878,6 +878,44 @@ async function browserProxyApply(request: DesktopBrowserProfileRequest): Promise
     });
 }
 
+/**
+ * Opens the person's own profile, which web links opened from Happy load in:
+ * kept on disk, direct from this computer, and never any agent's network, so
+ * a site signed in to once stays signed in.
+ */
+function browserLocalProfileOpen(): Promise<string> {
+    return browserProxySerial(async () => {
+        const partition = HappyAgentBrowser.localPartition;
+        if (browserProxies.has(partition)) return partition;
+        const browserSession = electronSession.fromPartition(partition, { cache: true });
+        await browserSessionConfigure(browserSession);
+        try {
+            browserProxies.set(partition, await HappyAgentBrowser.local(browserSession));
+            return partition;
+        } catch (error) {
+            await browserProxyFailClosed(browserSession);
+            throw error;
+        }
+    });
+}
+
+/**
+ * Forgets every cookie, sign-in and stored page of the person's own profile.
+ * Pages open in it load again, so they show what the sites now see.
+ */
+function browserLocalDataClear(): Promise<void> {
+    return browserProxySerial(async () => {
+        const browserSession = electronSession.fromPartition(HappyAgentBrowser.localPartition, {
+            cache: true,
+        });
+        await browserSession.clearStorageData();
+        await browserSession.clearAuthCache();
+        await browserSession.clearCache();
+        for (const guest of browserProxies.get(HappyAgentBrowser.localPartition)?.guests() ?? [])
+            guest.reload();
+    });
+}
+
 function browserWebUrl(candidate: string, allowBlank = false): string | undefined {
     if (allowBlank && candidate === "about:blank") return candidate;
     try {
@@ -2552,6 +2590,18 @@ void app
             if (event.senderFrame !== event.sender.mainFrame)
                 throw new Error("Only Happy can configure a browser profile.");
             return browserProxyApply(desktopBrowserProfileRequestValidate(network));
+        });
+        ipcMain.handle(desktopIpc.browserLocalProfileOpen, (event) => {
+            desktopDaemonSenderRequire(event.sender);
+            if (event.senderFrame !== event.sender.mainFrame)
+                throw new Error("Only Happy can configure a browser profile.");
+            return browserLocalProfileOpen();
+        });
+        ipcMain.handle(desktopIpc.browserLocalDataClear, (event) => {
+            desktopDaemonSenderRequire(event.sender);
+            if (event.senderFrame !== event.sender.mainFrame)
+                throw new Error("Only Happy can clear the browser's data.");
+            return browserLocalDataClear();
         });
         ipcMain.handle(
             desktopIpc.guestFitMeasure,

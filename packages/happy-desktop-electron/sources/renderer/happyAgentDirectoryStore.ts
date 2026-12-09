@@ -1792,7 +1792,7 @@ export function happyAgentDirectoryStoreCreate(
                     }
                     snapshot.happyAgents
                         .find((entry) => entry.id === snapshot.activeHappyAgentId)
-                        ?.session?.workspace.panel.browserAdd(url);
+                        ?.session?.workspace.panel.browserLinkAdd(url);
                 });
                 localReconcile();
             }

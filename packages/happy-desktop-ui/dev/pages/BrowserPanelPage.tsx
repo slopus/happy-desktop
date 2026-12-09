@@ -85,7 +85,7 @@ export function BrowserPanelPage() {
             title="Browser panel"
         >
             <Specimen
-                detail="active tab · secure address · host-supplied browser content"
+                detail="active tab · secure address · host-supplied browser content · settings gear"
                 label="Browsing"
                 number="01"
                 stage="app"
@@ -94,6 +94,7 @@ export function BrowserPanelPage() {
                     <BrowserPanel
                         active
                         initialUrl="https://happy.engineering/"
+                        onSettingsOpen={() => undefined}
                         renderContent={BrowserPreview}
                     />
                 </div>

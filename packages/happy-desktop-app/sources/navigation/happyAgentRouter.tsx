@@ -113,6 +113,12 @@ export interface HappyAgentRouterContext {
     readonly connectionOnboarding?: boolean;
     /** Native Chromium guest renderer, present only in packaged Electron. */
     readonly browserContent?: BrowserContentRenderer;
+    /**
+     * Forgets every cookie, sign-in and stored page of the person's own
+     * browser profile, where web links opened from Happy load. Present only in
+     * a host that keeps one.
+     */
+    readonly browserDataClear?: () => Promise<void>;
     /** Renders one HTML workspace file as a page, in a host that has an engine. */
     readonly htmlPreview?: HtmlPreviewRenderer;
     /** The host's isolated guest for an HTML artifact served as a site. */
@@ -1183,6 +1189,15 @@ function HappyAgentWorkspaceLayout() {
                     to: "/settings/$section",
                 })
             }
+            {...(context.browserDataClear
+                ? {
+                      onBrowserSettingsOpen: () =>
+                          void navigate({
+                              params: { section: "browser" },
+                              to: "/settings/$section",
+                          }),
+                  }
+                : {})}
             // Settings has one destination per category, and the palette offers
             // them by name. The address stays this file's business: the view is
             // handed the one destination it asked for and never the router.
@@ -1244,6 +1259,7 @@ function HappyAgentSettingsRoute() {
         <AppHappyAgentSettingsView
             appearance={context.appearance}
             {...(context.externalLinkOpen ? { externalLinkOpen: context.externalLinkOpen } : {})}
+            {...(context.browserDataClear ? { browserDataClear: context.browserDataClear } : {})}
             {...(context.cloudWebSession ? { cloudWebSession: context.cloudWebSession } : {})}
             {...(context.appVersions ? { appVersions: context.appVersions } : {})}
             {...(context.daemon ? { daemon: context.daemon } : {})}

@@ -93,6 +93,18 @@ export type BrowserContentTarget =
           readonly agentId: string;
           readonly networkId?: string;
           readonly artifactId?: undefined;
+          readonly local?: undefined;
+      }
+    /**
+     * A page in the person's own profile: loaded directly from this computer,
+     * on no agent's network, its cookies and sign-ins kept between visits. A
+     * web link opened from Happy itself, such as one clicked in a message,
+     * opens here, whatever compute the conversation's agent has.
+     */
+    | {
+          readonly local: true;
+          readonly artifactId?: undefined;
+          readonly networkId?: undefined;
       }
     /**
      * A live artifact's page, on the network the artifact was made on, through
@@ -103,6 +115,7 @@ export type BrowserContentTarget =
           readonly connectionId: string | null;
           readonly artifactId: string;
           readonly networkId: string;
+          readonly local?: undefined;
           /**
            * The agent asked again for the network when Happy Agent no longer
            * knows it; the page is retried only if that agent names the same
@@ -193,6 +206,8 @@ export interface BrowserPanelProps {
      * nothing floats over a page.
      */
     pane?: PaneHeaderChrome;
+    /** Opens the browser's settings, from a gear in the toolbar; absent, no gear. */
+    onSettingsOpen?(): void;
 }
 
 /** Why a browser tab has no page right now, in the reader's words. */
@@ -419,6 +434,25 @@ export function BrowserPanel(props: BrowserPanelProps) {
             <Ionicon name="code-slash-outline" size={14} />
         </Button>
     ) : null;
+    const settings = props.onSettingsOpen ? (
+        <Button
+            aria-label="Browser settings"
+            iconOnly
+            onClick={props.onSettingsOpen}
+            size="small"
+            title="Browser settings"
+            variant="ghost"
+        >
+            <Ionicon name="settings-outline" size={14} />
+        </Button>
+    ) : null;
+    const tools =
+        devTools || settings ? (
+            <>
+                {devTools}
+                {settings}
+            </>
+        ) : null;
     return (
         <section
             className="happy-browser-panel"
@@ -433,7 +467,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
                     chrome={props.pane}
                     label="Browser"
                     lead={<div className="happy-browser-panel__navigation">{navigation}</div>}
-                    tools={devTools ?? undefined}
+                    tools={tools ?? undefined}
                 />
             ) : null}
             {lone ? null : (
@@ -442,7 +476,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
                     data-happy-desktop-ui="browser-toolbar"
                 >
                     {navigation}
-                    {devTools}
+                    {tools}
                 </div>
             )}
             {props.unavailable ? (

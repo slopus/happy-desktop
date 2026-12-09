@@ -1176,6 +1176,15 @@ export interface HappyDesktopBridge {
     /** Returns the partition of a network's profile, opening it the first time. */
     browserNetworkProfileOpen?(network: DesktopBrowserProfileRequest): Promise<string>;
     /**
+     * Returns the partition of the person's own profile, opening it the first
+     * time: kept on disk, loaded directly from this computer, on no agent's
+     * network. Absent on hosts without it, whose web links open on the agent's
+     * network as before.
+     */
+    browserLocalProfileOpen?(): Promise<string>;
+    /** Forgets every cookie, sign-in and stored page of the person's own profile. */
+    browserLocalDataClear?(): Promise<void>;
+    /**
      * Resolves with an inline guest's content height once it differs from
      * `previous`, measured in a world of its own that the page's scripts cannot
      * reach or replace.
@@ -1414,6 +1423,8 @@ export const desktopIpc = {
     clipboardImagesRead: "happy:clipboard:images-read",
     browserNetworkResolve: "happy:browser:network-resolve",
     browserNetworkProfileOpen: "happy:browser:network-profile-open",
+    browserLocalProfileOpen: "happy:browser:local-profile-open",
+    browserLocalDataClear: "happy:browser:local-data-clear",
     guestFitMeasure: "happy:guest:fit-measure",
     browserNetworkPopupRequested: "happy:browser:network-popup-requested",
     browserNetworkCommand: "happy:browser:network-command",
