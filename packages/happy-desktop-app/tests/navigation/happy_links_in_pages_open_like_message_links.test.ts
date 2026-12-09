@@ -1,8 +1,13 @@
-import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { appearanceStoreCreate, happyAgentSettingsStoreCreate } from "happy-desktop-state";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+    appearanceStoreCreate,
+    happyAgentSettingsStoreCreate,
+    happyLinkInboxStoreCreate,
+} from "happy-desktop-state";
 import type {
     HappyAgentAgentTitlesSnapshot,
     HappyAgentAgentTitlesStore,
+    HappyAgentSessionLocation,
 } from "happy-desktop-state";
 import type { AppHappyAgentDirectoryStore } from "../../sources/AppHappyAgentView";
 import { happyAgentHistoryCreate } from "../../sources/navigation/happyAgentHistory";
@@ -14,14 +19,16 @@ import {
 
 /**
  * A `happy://` or `happy-file://` link the reader follows in an artifact or an
- * HTML preview page opens exactly as the same link in a message does, on the
- * Happy Agent on screen; anything malformed, or naming what the reader's list
- * does not hold, opens nothing.
+ * HTML preview page opens as a link in a message does, on the Happy Agent on
+ * screen. An external link uses the same router after resolving its instance.
  */
 
 beforeEach(() => {
     window.history.replaceState(null, "", "/");
 });
+
+const LOCAL_INSTANCE = "aaaaaaaaaaaaaaaaaaaaaaaa";
+const PEER_INSTANCE = "bbbbbbbbbbbbbbbbbbbbbbbb";
 
 function windowWith() {
     const agents: HappyAgentAgentTitlesSnapshot = new Map();
@@ -75,21 +82,49 @@ function windowWith() {
             artifactViewOpen: (id: unknown, version: unknown) => artifacts.push({ id, version }),
         },
     };
+    const localRead = vi.fn<(sessionId: string) => Promise<HappyAgentSessionLocation | undefined>>(
+        async () => undefined,
+    );
+    const peerRead = vi.fn<(sessionId: string) => Promise<HappyAgentSessionLocation | undefined>>(
+        async () => undefined,
+    );
+    const happyAgents = [
+        {
+            id: "local",
+            instanceId: LOCAL_INSTANCE,
+            session: {
+                workspace: { ...workspace, sessionLocationRead: localRead },
+                artifacts: { titles: () => ({ get: () => titles }) },
+            },
+        },
+        {
+            id: "peer",
+            instanceId: PEER_INSTANCE,
+            session: { workspace: { ...workspace, sessionLocationRead: peerRead } },
+        },
+    ];
+    let activeHappyAgentId = "local";
     const directory = {
-        get: () => ({
-            activeHappyAgentId: "local",
-            happyAgents: [
-                {
-                    id: "local",
-                    instanceId: "aaaaaaaaaaaaaaaaaaaaaaaa",
-                    session: { workspace, artifacts: { titles: () => ({ get: () => titles }) } },
-                },
-            ],
-        }),
+        get: () => ({ activeHappyAgentId, happyAgents }),
         subscribe: () => () => undefined,
-        happyAgentActivate: () => undefined,
+        happyAgentActivate: (id: string) => {
+            activeHappyAgentId = id;
+        },
     } as unknown as AppHappyAgentDirectoryStore;
-    return { directory, files, artifacts };
+    return { directory, files, artifacts, localRead, peerRead };
+}
+
+const NEW_SESSION = {
+    groupId: "wt_one",
+    sessionId: "ses_just_created",
+} as HappyAgentSessionLocation;
+
+function sessionLocationPending() {
+    let resolve!: (location: HappyAgentSessionLocation | undefined) => void;
+    const promise = new Promise<HappyAgentSessionLocation | undefined>((done) => {
+        resolve = done;
+    });
+    return { promise, resolve };
 }
 
 async function windowAt(directory: AppHappyAgentDirectoryStore, address: string) {
@@ -192,5 +227,99 @@ describe("A Happy link followed in a page", () => {
         happyAgentRouterHappyLinkOpen(router, "happy://aaaaaaaaaaaaaaaaaaaaaaaa/agents/ses_two");
         await router.load();
         expect(router.state.location.pathname).toBe("/chats/local/wt_one/ses_two");
+    });
+
+    it("opens the accepted external link by exact ID when the peer chat list is still behind", async () => {
+        const { directory, localRead, peerRead } = windowWith();
+        const pending = sessionLocationPending();
+        peerRead.mockReturnValueOnce(pending.promise);
+        const router = await windowAt(directory, "/chats/local/prj_one/ses_one");
+        using inbox = happyLinkInboxStoreCreate({
+            resolve: (instanceId) =>
+                instanceId === PEER_INSTANCE
+                    ? { kind: "live", happyAgentId: "peer" }
+                    : { kind: "unknown" },
+            open(id, url) {
+                directory.happyAgentActivate(id);
+                happyAgentRouterHappyLinkOpen(router, url, id);
+            },
+        });
+
+        inbox.linkReceive(`happy://${PEER_INSTANCE}/agents/${NEW_SESSION.sessionId}`);
+        expect(peerRead).toHaveBeenCalledExactlyOnceWith(NEW_SESSION.sessionId);
+        expect(localRead).not.toHaveBeenCalled();
+        expect(router.state.location.pathname).toBe("/chats/local/prj_one/ses_one");
+
+        pending.resolve(NEW_SESSION);
+        await vi.waitFor(() => {
+            expect(router.state.location.pathname).toBe(
+                `/chats/peer/wt_one/${NEW_SESSION.sessionId}`,
+            );
+        });
+    });
+
+    it("does not select another conversation when an exact read finds nothing or a different ID", async () => {
+        const { directory, localRead } = windowWith();
+        const router = await windowAt(directory, "/chats/local/prj_one/ses_one");
+
+        localRead.mockResolvedValueOnce(undefined).mockResolvedValueOnce(NEW_SESSION);
+        happyAgentRouterHappyLinkOpen(router, "happy://agents/ses_absent");
+        await router.load();
+        happyAgentRouterHappyLinkOpen(router, "happy://agents/ses_other");
+        await router.load();
+
+        expect(localRead.mock.calls).toEqual([["ses_absent"], ["ses_other"]]);
+        expect(router.state.location.pathname).toBe("/chats/local/prj_one/ses_one");
+    });
+
+    it("does not take the selection back if the reader moves while the ID is being read", async () => {
+        const { directory, localRead } = windowWith();
+        const pending = sessionLocationPending();
+        localRead.mockReturnValueOnce(pending.promise);
+        const router = await windowAt(directory, "/chats/local/prj_one/ses_one");
+        happyAgentRouterHappyLinkOpen(router, `happy://agents/${NEW_SESSION.sessionId}`);
+        expect(localRead).toHaveBeenCalledExactlyOnceWith(NEW_SESSION.sessionId);
+        await router.navigate({
+            to: "/chats/$happyAgentId/$groupId/$chatId",
+            params: { happyAgentId: "local", groupId: "wt_one", chatId: "ses_two" },
+        });
+
+        pending.resolve(NEW_SESSION);
+        await router.load();
+        expect(router.state.location.pathname).toBe("/chats/local/wt_one/ses_two");
+    });
+
+    it("ignores a slow link once the reader follows a later one from the same page", async () => {
+        const { directory, localRead } = windowWith();
+        const pending = sessionLocationPending();
+        localRead.mockReturnValueOnce(pending.promise);
+        const router = await windowAt(directory, "/chats/local/prj_one/ses_one");
+
+        happyAgentRouterHappyLinkOpen(router, `happy://agents/${NEW_SESSION.sessionId}`);
+        happyAgentRouterHappyLinkOpen(router, "happy://agents/ses_absent");
+        expect(localRead.mock.calls).toEqual([[NEW_SESSION.sessionId], ["ses_absent"]]);
+
+        pending.resolve(NEW_SESSION);
+        await router.load();
+        expect(router.state.location.pathname).toBe("/chats/local/prj_one/ses_one");
+    });
+
+    it("does not change an inactive connection's route when its exact ID read finishes", async () => {
+        const { directory, peerRead } = windowWith();
+        const pending = sessionLocationPending();
+        peerRead.mockReturnValueOnce(pending.promise);
+        directory.happyAgentActivate("peer");
+        const router = await windowAt(directory, "/chats/peer/prj_one/ses_one");
+        happyAgentRouterHappyLinkOpen(
+            router,
+            `happy://${PEER_INSTANCE}/agents/${NEW_SESSION.sessionId}`,
+        );
+        expect(peerRead).toHaveBeenCalledExactlyOnceWith(NEW_SESSION.sessionId);
+
+        directory.happyAgentActivate("local");
+        pending.resolve(NEW_SESSION);
+        await pending.promise;
+        expect(directory.get().activeHappyAgentId).toBe("local");
+        expect(router.history.location.pathname).toBe("/chats/peer/prj_one/ses_one");
     });
 });

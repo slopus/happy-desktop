@@ -1492,14 +1492,18 @@ export function happyAgentRouterSurfaceOpen(
             .catch(() => undefined);
 }
 
+// A second link can supersede a pending read even if it does not navigate.
+const happyLinkSelection = new WeakMap<HappyAgentRouter, object>();
+
 /**
  * Opens a Happy link the reader followed in a page the window shows — an
  * artifact or an HTML preview — on the Happy Agent on screen, exactly as the
  * same link in a message opens: an artifact beside the conversation, or in
  * the viewer when no conversation is on screen; an agent on its conversation,
  * a workspace or project where the reader left it, a Surface as its sidebar
- * row does, and a file read-only beside the conversation at the lines it named. A malformed link, one naming something
- * the reader's list does not hold, or a service or person does nothing.
+ * row does, and a file read-only beside the conversation at the lines it
+ * named. A malformed link, one naming something the reader cannot open, or
+ * a service or person does nothing.
  *
  * `happyAgentId` names the Happy Agent the link belongs to, as for a link from
  * outside the app; absent, it is the one on screen. A link that names an
@@ -1522,6 +1526,7 @@ export function happyAgentRouterHappyLinkOpen(
     const handbookItemId = happyAgentHandbookLinkParse(url);
     if (handbookItemId !== undefined) {
         if (session.handbook?.() === undefined) return;
+        happyLinkSelection.delete(router);
         void router.navigate(settingsHandbookTo(handbookItemId));
         return;
     }
@@ -1534,6 +1539,8 @@ export function happyAgentRouterHappyLinkOpen(
             : { type: "settings" as const, page: unlistedPage, instanceId: undefined };
     if (link === undefined) return;
     if (link.instanceId !== undefined && link.instanceId !== target?.instanceId) return;
+    const selection = {};
+    happyLinkSelection.set(router, selection);
     if (link.type === "file") {
         const file = happyAgentFileLinkParse(url);
         if (file !== undefined) session.workspace.fileLinkOpen(file, fileTabKind(file.path));
@@ -1597,11 +1604,37 @@ export function happyAgentRouterHappyLinkOpen(
                     reference.kind === "agent"
                         ? session.workspace.agentTitles().get().get(reference.id)
                         : undefined;
-                if (read?.type === "ready")
-                    happyAgentRouterConversationOpen(router, happyAgentId, {
+                if (read?.type === "ready") {
+                    void happyAgentRouterConversationOpen(router, happyAgentId, {
                         groupId: read.workspaceId as HappyAgentGroupId,
                         sessionId: reference.id as HappyAgentSessionId,
                     });
+                } else if (reference.kind === "agent") {
+                    // A just-created agent may not have reached the catalog. Ask this
+                    // connection for its exact address, without taking the reader
+                    // back from a newer choice when the answer comes in.
+                    const sessionId = reference.id as HappyAgentSessionId;
+                    const from = router.history.location;
+                    void session.workspace
+                        .sessionLocationRead(sessionId)
+                        .then((location) => {
+                            if (
+                                location?.sessionId !== sessionId ||
+                                happyLinkSelection.get(router) !== selection ||
+                                router.history.location !== from
+                            )
+                                return;
+                            const current = router.options.context?.happyAgents?.get();
+                            if (
+                                current?.activeHappyAgentId !== directory?.activeHappyAgentId ||
+                                current?.happyAgents.find((entry) => entry.id === happyAgentId)
+                                    ?.session !== session
+                            )
+                                return;
+                            return happyAgentRouterConversationOpen(router, happyAgentId, location);
+                        })
+                        .catch(() => undefined);
+                }
                 return;
             }
             // A bot the reader hid is put back in the sidebar when it is opened.
