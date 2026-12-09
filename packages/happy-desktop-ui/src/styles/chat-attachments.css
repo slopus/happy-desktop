@@ -1,0 +1,118 @@
+/*
+ * The attachments sidebar: a narrow column beside the side pane, listing what
+ * the chat sent in the Activity tab's own rows. Its header stands as tall as
+ * the pane's tab strip beside it, on the same hairline.
+ */
+.happy-chat-attachments {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    border-left: 1px solid var(--divider);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-chat-attachments__header {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 6px 0 calc(var(--happy-panel-inset) + var(--happy-panel-row-padding));
+    box-shadow: inset 0 -1px var(--divider);
+}
+
+.happy-chat-attachments__title {
+    margin: 0;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-chat-attachments__close {
+    display: flex;
+    margin-left: auto;
+}
+
+.happy-chat-attachments__item {
+    display: flex;
+}
+
+/* A listing of things leads with each one's name, in the text's own ink;
+   what it is, when it came, and its size follow on the second line. */
+.happy-chat-attachments .happy-delegated-agent__arguments {
+    color: var(--text);
+    font-weight: 500;
+}
+
+.happy-chat-attachments__picture {
+    width: 36px;
+    height: 36px;
+}
+
+.happy-chat-attachments-beside {
+    position: relative;
+    container-type: inline-size;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+}
+
+.happy-chat-attachments-beside__main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.happy-chat-attachments-beside > .happy-chat-attachments {
+    flex: 0 0 clamp(200px, 40%, 280px);
+    width: clamp(200px, 40%, 280px);
+}
+
+/* Too narrow to share, the column lies over the pane's trailing side, which
+   keeps its whole width underneath, until the reader closes it. */
+@container (max-width: 520px) {
+    .happy-chat-attachments-beside > .happy-chat-attachments {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1;
+        width: min(280px, 85%);
+        box-shadow: -8px 0 24px var(--shadow-color);
+    }
+}
+
+/* The sidebar takes the pane's trailing edge, and with it the room the
+   window's caption buttons hold there: the pane beside it no longer meets
+   the edge. */
+.happy-chat-attachments-beside[data-open] > .happy-chat-attachments-beside__main {
+    --happy-pane-header-end-lane: 0px;
+    --happy-scrollbar-end-inset: 0px;
+}
+
+.happy-chat-attachments-beside .happy-chat-attachments__header {
+    padding-right: max(6px, var(--happy-pane-header-end-lane, 0px));
+}
+
+/* What it is and when it came stay whole; only the last fact gives way. */
+.happy-chat-attachments .happy-delegated-agent__meta > span:not([aria-hidden]) {
+    flex: none;
+}
+
+.happy-chat-attachments .happy-delegated-agent__meta > span:not([aria-hidden]):last-child {
+    flex: 0 1 auto;
+    min-width: 0;
+}

@@ -227,3 +227,28 @@
     flex: none;
     color: var(--input-placeholder);
 }
+
+/* The open row of a listing wears the selected fill a sidebar row does. */
+.happy-delegated-agent[data-placement="panel"][data-selected],
+.happy-delegated-agent[data-placement="panel"][data-selected]:has(
+    > .happy-delegated-agent__row[data-interactive]:hover
+) {
+    background: var(--surface-selected);
+}
+
+/* A preview takes a square lane as tall as the row's two lines, its label
+   column starting after it as every other row's does after its mark. */
+.happy-delegated-agent__glyph[data-preview] {
+    flex-basis: 36px;
+    width: 36px;
+    height: 36px;
+    margin-top: 2px;
+    overflow: hidden;
+    border-radius: var(--happy-radius-sm);
+    background: var(--groupped-background);
+}
+
+.happy-delegated-agent[data-placement="panel"] .happy-delegated-agent__glyph[data-preview] {
+    flex-basis: 36px;
+    width: 36px;
+}

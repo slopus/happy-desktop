@@ -4,7 +4,8 @@ import { Spinner } from "./Spinner";
 
 export type CompactActivityRowProps = {
     readonly icon: IconName;
-    readonly verb: string;
+    /** What the row is doing; absent, its arguments lead, as a listing of things does. */
+    readonly verb?: string;
     readonly arguments: readonly ReactNode[];
     readonly meta: readonly ReactNode[];
     readonly accessibleLabel: string;
@@ -13,6 +14,13 @@ export type CompactActivityRowProps = {
     /** Freezes the preparing spinner for deterministic fixtures. */
     readonly spinnerFrame?: number;
     readonly trailing?: ReactNode;
+    /**
+     * A picture of what the row stands for, such as a thumbnail, drawn in
+     * place of the icon in a square lane as tall as the row's two lines.
+     */
+    readonly preview?: ReactNode;
+    /** The row is the one open: it wears the listing's selected fill. */
+    readonly selected?: boolean;
     readonly onClick?: () => void;
     readonly placement?: "transcript" | "panel";
     readonly className?: string;
@@ -34,11 +42,14 @@ export function CompactActivityRow(props: CompactActivityRowProps) {
                 aria-hidden="true"
                 className="happy-delegated-agent__glyph"
                 data-happy-desktop-ui="compact-activity-glyph"
+                data-preview={props.preview === undefined ? undefined : ""}
             >
-                {props.preparing ? (
+                {props.preview !== undefined ? (
+                    props.preview
+                ) : props.preparing ? (
                     <Spinner
                         frame={props.spinnerFrame}
-                        label={props.preparingLabel ?? `${props.verb} is preparing`}
+                        label={props.preparingLabel ?? `${props.verb ?? "Row"} is preparing`}
                         size={glyphSize}
                         tone="muted"
                         variant="circle"
@@ -49,7 +60,9 @@ export function CompactActivityRow(props: CompactActivityRowProps) {
             </span>
             <span className="happy-delegated-agent__content">
                 <span className="happy-delegated-agent__primary">
-                    <span className="happy-delegated-agent__verb">{props.verb}</span>
+                    {props.verb === undefined ? null : (
+                        <span className="happy-delegated-agent__verb">{props.verb}</span>
+                    )}
                     <span className="happy-delegated-agent__arguments">
                         {props.arguments.map((argument, index) => (
                             <Fragment key={index}>
@@ -75,11 +88,13 @@ export function CompactActivityRow(props: CompactActivityRowProps) {
             className={className}
             data-happy-desktop-ui="compact-activity-row"
             data-placement={props.placement ?? "transcript"}
+            data-selected={props.selected ? "" : undefined}
             data-testid={props["data-testid"]}
             style={props.style}
         >
             {props.onClick ? (
                 <button
+                    aria-current={props.selected ? "true" : undefined}
                     aria-label={props.accessibleLabel}
                     className="happy-delegated-agent__row"
                     data-interactive=""
