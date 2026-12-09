@@ -11,36 +11,71 @@
     display: none;
 }
 
-.happy-browser-panel__toolbar {
-    box-sizing: border-box;
-    display: flex;
+/*
+ * The browser's bar: the row under its tab, on the metrics a listing's bar
+ * keeps under the same strip — a pane header's row, 12px in, 28px ghost
+ * buttons. A hairline under it keeps a page's own top edge from reading as
+ * part of the bar.
+ */
+.happy-browser-panel__bar {
+    --happy-tabbed-pane-bar-height: 40px;
+    position: relative;
     flex: none;
-    align-items: center;
-    gap: 4px;
     height: 40px;
-    padding: 4px 8px;
     border-bottom: 1px solid var(--divider);
     background: var(--surface);
+    container-type: inline-size;
 }
 
-/* A lone tab's header is placed from the panel, in the band above it. */
+/* A lone tab's title row is placed from the panel, in the band above it. */
 .happy-browser-panel[data-lone] {
     position: relative;
 }
 
-/* In a lone tab's header the toolbar's controls lead the row, the address
-   taking all the width the pane's own controls leave. */
+/* Back, forward and reload, then the address taking all the width the
+   page's tools leave. */
 .happy-browser-panel__navigation {
     display: flex;
     flex: 1 1 auto;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
     min-width: 0;
 }
 
 .happy-browser-panel__address {
     flex: 1 1 0%;
     min-width: 0;
+    margin-left: 6px;
+}
+
+/* Where the page is browsed from: quiet words, not a control. */
+.happy-browser-panel__context {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    max-width: 140px;
+    height: 28px;
+    padding: 0 6px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+    cursor: default;
+}
+
+.happy-browser-panel__context-label {
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+}
+
+/* A narrow pane keeps the address; the context keeps only its mark. */
+@container (max-width: 420px) {
+    .happy-browser-panel__context-label {
+        display: none;
+    }
 }
 
 .happy-browser-panel__unavailable {
@@ -133,70 +168,129 @@
     background: var(--surface);
 }
 
-/* A new tab's offers, on the sidebar's row metrics. It covers the blank guest
-   the way the error page does, so the guest is already mounted when the
-   reader picks a page. */
+/*
+ * A new tab: a search field over what the tab can become, a little above the
+ * region's middle. It covers the blank guest the way the error page does, so
+ * the guest is already mounted when the reader picks a page. The spacers are
+ * unequal so the column rests above centre and scrolls when the pane is short.
+ */
 .happy-browser-panel__start {
     position: absolute;
     inset: 0;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
+    align-items: center;
     overflow-y: auto;
     background: var(--surface);
 }
 
-/* What can be started, heading a task's Activity tab and alone in its new
-   tab. The row keeps one height whether it holds the buttons or the address
-   field one of them asks for, so nothing under it moves. */
-.happy-browser-panel__choices {
-    box-sizing: border-box;
+.happy-browser-panel__start::before {
+    flex: 2 1 0%;
+    min-height: 24px;
+    content: "";
+}
+
+.happy-browser-panel__start::after {
+    flex: 3 1 0%;
+    min-height: 24px;
+    content: "";
+}
+
+.happy-browser-panel__start-column {
     display: flex;
     flex: none;
     flex-direction: column;
-    gap: 8px;
+    gap: 32px;
+    /* 20px clear of the pane's edges, inside the scrollport. */
+    width: calc(100% - 40px);
+    max-width: 520px;
 }
 
-.happy-browser-panel__choices-row {
+/* The search is a pill lifted off the page, the one thing to type into. */
+.happy-browser-panel__start-search .happy-text-field__control[data-size="large"] {
+    height: 48px;
+    padding: 0 20px;
+    column-gap: 12px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface);
+    box-shadow: 0 4px 16px var(--shadow-activity-card);
+}
+
+.happy-browser-panel__start-search
+    .happy-text-field__control[data-size="large"]
+    input.happy-text-field__input {
+    height: 46px;
+    font-size: 15px;
+    line-height: 46px;
+}
+
+.happy-browser-panel__start-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.happy-browser-panel__start-heading {
+    margin: 0;
+    padding: 0 4px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 20px;
+}
+
+/* Two tiles to a row, the last one alone at half width. */
+.happy-browser-panel__start-tiles {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    min-height: 32px;
+    gap: 12px;
 }
 
-/* A button whose face starts where a row's fill does: the first one's icon
-   centred in the rows' 20px mark lane, the row padding in, and its label on
-   the edge the rows' labels start on. */
-.happy-button.happy-browser-panel__choice {
-    padding-right: 12px;
-    padding-left: calc(var(--happy-panel-row-padding) - 1px);
+.happy-browser-panel__start-tile {
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 calc(50% - 6px);
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    min-width: 0;
+    height: 88px;
+    margin: 0;
+    padding: 16px;
+    border: none;
+    border-radius: var(--happy-radius-shell);
+    background: var(--surface-highest);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    text-align: left;
+    appearance: none;
+    cursor: pointer;
+    transition: background-color 120ms ease;
 }
 
-.happy-browser-panel__choice > .happy-button__content {
-    gap: 8px;
+.happy-browser-panel__start-tile:hover {
+    background: var(--surface-pressed);
 }
 
-.happy-browser-panel__choice .happy-button__icon {
-    justify-content: center;
-    width: 20px;
+.happy-browser-panel__start-tile:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: 2px;
+}
+
+.happy-browser-panel__start-tile .happy-browser-panel__start-label {
+    flex: none;
+    width: 100%;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 20px;
 }
 
 .happy-browser-panel__start-list {
-    box-sizing: border-box;
     display: flex;
-    flex: none;
     flex-direction: column;
     gap: 2px;
-    padding: 8px;
-}
-
-/* A refused offer, under the list so nothing in it moves, on the list's inset. */
-.happy-browser-panel__start-refused {
-    box-sizing: border-box;
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    padding: 0 8px 8px;
 }
 
 .happy-browser-panel__start-row {
@@ -249,31 +343,4 @@
     line-height: 16px;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.happy-browser-panel__start-heading {
-    margin: 12px 0 0;
-    padding: 0 var(--happy-panel-row-padding);
-    overflow: hidden;
-    color: var(--text-secondary);
-    font-family: var(--happy-font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    line-height: 24px;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
-}
-
-/* The address field's globe stands on the first button's icon column and its
-   words start on that button's label edge, so trading one for the other moves
-   no ink. */
-.happy-browser-panel__choice-address .happy-text-field__control {
-    padding-left: calc(var(--happy-panel-row-padding) - 1px);
-}
-
-.happy-browser-panel__choice-address .happy-text-field__icon {
-    justify-content: center;
-    width: 20px;
 }

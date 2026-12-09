@@ -6,7 +6,6 @@ import type {
     HappyAgentTodo,
 } from "happy-desktop-state";
 import { Button } from "../../src/Button";
-import { BrowserStartChoices } from "../../src/BrowserPanel";
 import {
     HappyAgentActivityPanel,
     type HappyAgentActivityCompute,
@@ -234,7 +233,7 @@ export function HappyAgentActivityPanelPage() {
             title="HappyAgentActivityPanel"
         >
             <Specimen
-                detail="320 px pane · what can be started heads a task's Activity, and stands alone in its new tab"
+                detail="320 px pane · a task's Activity lists its work; what can be started is the new tab's"
                 label="Task Activity"
                 number="00"
                 stage="surface"
@@ -246,26 +245,6 @@ export function HappyAgentActivityPanelPage() {
                         placement="panel"
                         subagents={subagents.slice(0, 1)}
                         tasks={[]}
-                        leading={
-                            <BrowserStartChoices
-                                onPageOpen={() => undefined}
-                                tools={[
-                                    {
-                                        id: "document",
-                                        icon: "doc",
-                                        label: "Document",
-                                        onSelect: () => undefined,
-                                    },
-                                    {
-                                        id: "page",
-                                        icon: "globe",
-                                        label: "Web page",
-                                        address: true,
-                                        onSelect: () => undefined,
-                                    },
-                                ]}
-                            />
-                        }
                     />
                 </div>
             </Specimen>

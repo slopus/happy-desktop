@@ -950,13 +950,13 @@ export { type EmojiItem, EmojiPicker, type EmojiPickerProps } from "./EmojiPicke
 export { TerminalPanel, type TerminalPanelProps } from "./TerminalPanel";
 export {
     BrowserPanel,
-    BrowserStartChoices,
     type BrowserClosure,
     type BrowserContentProps,
     type BrowserContentRenderer,
     type BrowserContentTarget,
     type BrowserController,
     type BrowserFailure,
+    type BrowserContext,
     type BrowserPanelProps,
     type BrowserRefusal,
     type BrowserGuestOwner,
