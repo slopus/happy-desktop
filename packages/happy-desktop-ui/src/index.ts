@@ -48,6 +48,7 @@ export {
     type ChatAttachmentRow,
     type ChatAttachmentsPanelProps,
 } from "./ChatAttachmentsPanel";
+export { ChatAttachmentsList, type ChatAttachmentsListProps } from "./ChatAttachmentsList";
 export { CompactActivityRow, type CompactActivityRowProps } from "./CompactActivityRow";
 export { compactCount } from "./countText";
 export { CodeBlock, codeBlockLanguage, type CodeBlockProps } from "./CodeBlock";

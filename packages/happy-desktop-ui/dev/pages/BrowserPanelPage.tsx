@@ -6,8 +6,10 @@ import {
     type BrowserFailure,
 } from "../../src/BrowserPanel";
 import { Button } from "../../src/Button";
+import { EmptyState } from "../../src/EmptyState";
 import { TabbedPane } from "../../src/TabbedPane";
 import type { TabItem } from "../../src/Tabs";
+import { TaskLayout } from "../../src/TaskLayout";
 import { ComponentPage, Specimen } from "../kit";
 import { BrowserGuestFrame, BrowserGuestSlot } from "../../src/BrowserGuestFrame";
 
@@ -172,6 +174,45 @@ export function BrowserPanelPage() {
                         renderContent={BrowserPreview}
                     />
                 </SidePane>
+            </Specimen>
+            <Specimen
+                detail="a task, whose header controls stand in pills over its views · the page's bar is a row of its own, so open in your browser and settings stand bare, as back, forward and reload do"
+                label="In a task, under its band"
+                number="01c"
+                stage="app"
+            >
+                <div style={{ display: "flex", height: "520px", width: "1000px" }}>
+                    <TaskLayout
+                        controlsAppearance="capsule"
+                        defaultSize={{ kind: "fixed", side: 600 }}
+                        main={
+                            <EmptyState
+                                description="The task's own chat."
+                                icon="chat"
+                                size="panel"
+                                title="Task"
+                            />
+                        }
+                        onSideCollapsedChange={() => undefined}
+                        side={
+                            <SidePane tabs={taskTabs} width={600}>
+                                <BrowserPanel
+                                    active
+                                    context={{
+                                        kind: "local",
+                                        label: "Local",
+                                        description:
+                                            "Browsed on this device, in your own profile. Pages share sign-ins with each other, and can't reach what runs on your agents' computers.",
+                                    }}
+                                    initialUrl="https://github.com/slopus/happy"
+                                    onExternalOpen={() => undefined}
+                                    onSettingsOpen={() => undefined}
+                                    renderContent={BrowserPreview}
+                                />
+                            </SidePane>
+                        }
+                    />
+                </div>
             </Specimen>
             <Specimen
                 detail="a chat's side pane · the same tab and bar · browsed in the reader's own profile"

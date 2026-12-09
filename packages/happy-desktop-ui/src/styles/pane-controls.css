@@ -126,10 +126,12 @@
  * In a task whose header controls stand in pills (TaskLayout's
  * `controlsAppearance`), a header floated over a view under a strip stands
  * its controls in one too, drawn as HeaderPill draws one (header-pill.css has
- * its geometry), so they read over whatever the view shows under them.
+ * its geometry), so they read over whatever the view shows under them. A
+ * browser tab's bar is a row of its own, not a header over its page: its
+ * buttons stand bare, as back, forward and reload do.
  */
 .happy-task-layout[data-header-pill]
-    .happy-pane-header[data-layout="strip"]
+    .happy-pane-header[data-layout="strip"]:not(.happy-browser-panel__bar > *)
     > .happy-pane-header__tools {
     box-sizing: border-box;
     gap: var(--happy-header-pill-inset);
@@ -140,7 +142,7 @@
 }
 
 .happy-task-layout[data-header-pill="halo"]
-    .happy-pane-header[data-layout="strip"]
+    .happy-pane-header[data-layout="strip"]:not(.happy-browser-panel__bar > *)
     > .happy-pane-header__tools {
     background: var(--surface);
 }
@@ -149,7 +151,8 @@
    the pane's trailing edge, or from the content column's trailing edge where
    the view reads down one: the row is the pill and that distance above and
    below it. */
-.happy-task-layout[data-header-pill] .happy-pane-header[data-layout="strip"] {
+.happy-task-layout[data-header-pill]
+    .happy-pane-header[data-layout="strip"]:not(.happy-browser-panel__bar > *) {
     --happy-pane-header-pill-edge: round(8px, var(--happy-device-pixel, 1px));
     height: calc(var(--happy-header-pill-size) + 2 * var(--happy-pane-header-pill-edge));
     padding-right: calc(
@@ -161,11 +164,11 @@
 /* Circles at the pill's control size, so a hover fill is concentric with the
    pill's ends. */
 .happy-task-layout[data-header-pill]
-    .happy-pane-header[data-layout="strip"]
+    .happy-pane-header[data-layout="strip"]:not(.happy-browser-panel__bar > *)
     > .happy-pane-header__tools
     > :is(.happy-button, .happy-copy-button),
 .happy-task-layout[data-header-pill]
-    .happy-pane-header[data-layout="strip"]
+    .happy-pane-header[data-layout="strip"]:not(.happy-browser-panel__bar > *)
     > .happy-pane-header__tools
     > :is(.happy-tooltip, .happy-menu-button)
     > :is(.happy-button, .happy-copy-button) {
@@ -177,18 +180,18 @@
 /* One control, an empty viewer stack not counting: a circle, the control its
    whole face. */
 .happy-task-layout[data-header-pill]
-    .happy-pane-header[data-layout="strip"]
+    .happy-pane-header[data-layout="strip"]:not(.happy-browser-panel__bar > *)
     > .happy-pane-header__tools:not(:has(> :not([data-empty]) ~ :not([data-empty]))) {
     width: var(--happy-header-pill-size);
     padding: 0;
 }
 
 .happy-task-layout[data-header-pill]
-    .happy-pane-header[data-layout="strip"]
+    .happy-pane-header[data-layout="strip"]:not(.happy-browser-panel__bar > *)
     > .happy-pane-header__tools:not(:has(> :not([data-empty]) ~ :not([data-empty])))
     > :is(.happy-button, .happy-copy-button),
 .happy-task-layout[data-header-pill]
-    .happy-pane-header[data-layout="strip"]
+    .happy-pane-header[data-layout="strip"]:not(.happy-browser-panel__bar > *)
     > .happy-pane-header__tools:not(:has(> :not([data-empty]) ~ :not([data-empty])))
     > :is(.happy-tooltip, .happy-menu-button)
     > :is(.happy-button, .happy-copy-button) {

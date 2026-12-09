@@ -406,6 +406,11 @@ export interface HappyAgentDirectoryDeps {
      */
     readonly appLinkTake?: (url: string) => boolean;
     /**
+     * Opens a web link Happy itself offered beside the conversation on screen.
+     * Absent, it opens in the active Happy Agent's workspace panel.
+     */
+    readonly webLinkOpen?: (url: string) => void;
+    /**
      * Where a remote whose sign-in ended is signed in again. Absent on a host
      * that cannot, which leaves such a remote pointing at Settings.
      */
@@ -1936,6 +1941,10 @@ export function happyAgentDirectoryStoreCreate(
                     if (deps.appLinkTake?.(url)) return;
                     if (deps.happyLinkReceive && happyShareLinkParse(url) !== undefined) {
                         deps.happyLinkReceive(url);
+                        return;
+                    }
+                    if (deps.webLinkOpen) {
+                        deps.webLinkOpen(url);
                         return;
                     }
                     snapshot.happyAgents

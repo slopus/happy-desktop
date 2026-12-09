@@ -184,6 +184,7 @@ export interface HappyAgentSession {
     readonly team: () => import("happy-desktop-state").HappyAgentTeamRoster;
     readonly messaging: HappyAgentWorkspaceClient["messaging"];
     readonly messagingChannel: HappyAgentWorkspaceClient["messagingChannel"];
+    readonly messagingSide: HappyAgentWorkspaceClient["messagingSide"];
     readonly messagingMedia?: (
         channelId: string,
         digest: string,
@@ -916,6 +917,7 @@ export function happyAgentConnectionOpen(input: {
                     members: membersOf,
                     messaging: () => client.messaging(),
                     messagingChannel: (channelId) => client.messagingChannel(channelId),
+                    messagingSide: (channelId) => client.messagingSide(channelId),
                     ...(cloudRequest && new URL(directClient.endpoint).hostname === "happy-agent"
                         ? {
                               // The registered renderer proxy authenticates each native media

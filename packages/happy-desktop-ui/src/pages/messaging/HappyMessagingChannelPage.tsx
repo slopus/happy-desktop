@@ -19,6 +19,7 @@ import {
 import { ConversationView } from "../../ConversationView";
 import { EmptyState } from "../../EmptyState";
 import type { MessageListScrollPosition } from "../../Message";
+import type { LinkOpenHandler, LinkOpenPlacement } from "../../MessageMarkdown";
 import type { MessageReferences } from "../../messageReferences";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
@@ -54,6 +55,14 @@ export interface HappyMessagingChannelPageProps {
     linkPreviewImageSource?: (digest: LinkPreviewImageDigest) => string | undefined;
     /** Asks for the preview of a link a message on screen carries. */
     onLinkPreviewRequest?: (url: string) => void;
+    /**
+     * Opens a web link where the reader chose from its own menu: the side
+     * pane beside the channel, or their browser. Absent, a link offers no
+     * choice and opens wherever the window sends every link.
+     */
+    onLinkOpen?: LinkOpenHandler;
+    /** Which of the two places a plain click on a link goes, marked in its menu. */
+    linkOpenDefault?: LinkOpenPlacement;
     onMentionSelect: (userId: string) => void;
     /** The oldest message held is on screen, and there is history before it. */
     onOlderLoad: () => void;
@@ -315,6 +324,8 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                 {...(props.onLinkPreviewRequest
                     ? { onLinkPreviewRequest: props.onLinkPreviewRequest }
                     : {})}
+                {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
+                {...(props.linkOpenDefault ? { linkOpenDefault: props.linkOpenDefault } : {})}
                 overlay={
                     openedLink?.image && openedLinkUrl ? (
                         <ConversationMediaLightbox

@@ -327,6 +327,16 @@ export {
     type HappyMessagingSettings,
     type HappyMessagingSettingsView,
 } from "./messaging/messagingChannelStore.js";
+export {
+    happyMessagingChannelItems,
+    happyMessagingSideStoreCreate,
+    type HappyMessagingChannelItem,
+    type HappyMessagingSidePageUpdate,
+    type HappyMessagingSideSnapshot,
+    type HappyMessagingSideStore,
+    type HappyMessagingSideTab,
+    type HappyMessagingSideTabId,
+} from "./messaging/messagingSideStore.js";
 export * from "./happyAgent/happyCloudTeamsStore.js";
 export * from "./happyAgent/happyAgentUserProfileStore.js";
 export * from "./happyAgent/happyAgentVoiceSettingsStore.js";

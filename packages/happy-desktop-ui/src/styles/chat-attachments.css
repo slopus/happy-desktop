@@ -24,7 +24,8 @@
 
 /* A listing of things leads with each one's name, in the text's own ink;
    what it is, when it came, and its size follow on the second line. */
-.happy-chat-attachments .happy-delegated-agent__arguments {
+.happy-chat-attachments .happy-delegated-agent__arguments,
+.happy-chat-attachments-list .happy-delegated-agent__arguments {
     color: var(--text);
     font-weight: 500;
 }
@@ -67,11 +68,13 @@
 }
 
 /* What it is and when it came stay whole; only the last fact gives way. */
-.happy-chat-attachments .happy-delegated-agent__meta > span:not([aria-hidden]) {
+.happy-chat-attachments .happy-delegated-agent__meta > span:not([aria-hidden]),
+.happy-chat-attachments-list .happy-delegated-agent__meta > span:not([aria-hidden]) {
     flex: none;
 }
 
-.happy-chat-attachments .happy-delegated-agent__meta > span:not([aria-hidden]):last-child {
+.happy-chat-attachments .happy-delegated-agent__meta > span:not([aria-hidden]):last-child,
+.happy-chat-attachments-list .happy-delegated-agent__meta > span:not([aria-hidden]):last-child {
     flex: 0 1 auto;
     min-width: 0;
 }

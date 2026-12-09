@@ -5,8 +5,13 @@ import {
     happyMessagingChannelTitle,
     happyMessagingStoreNoop,
     type HappyMessagingChannelId,
+    type HappyMessagingChannelItem,
     type HappyMessagingChannelStore,
+    type HappyMessagingFile,
+    type HappyMessagingFileDigest,
     type HappyMessagingSettingsView,
+    type HappyMessagingSideStore,
+    type HappyMessagingSideTabId,
     type HappyMessagingSnapshot,
     type HappyMessagingStore,
 } from "happy-desktop-state";
@@ -479,6 +484,10 @@ import {
     type WorkspaceLifecyclePhase,
     ChatAttachmentsBeside,
     ChatAttachmentsPanel,
+    ChatAttachmentsList,
+    ImageViewer,
+    VideoViewer,
+    type BrowserContentProps,
     PEEK_ENABLED,
     PeekLinksContext,
     PeekSheet,
@@ -486,7 +495,7 @@ import {
     type PeekLinks,
 } from "happy-desktop-ui";
 import { APP_SHORTCUTS } from "./appShortcuts";
-import { chatAttachmentRows } from "./chatAttachmentRows";
+import { chatAttachmentRows, messagingItemRows } from "./chatAttachmentRows";
 import { happyAgentConversationContent } from "happy-desktop-state";
 import { HappyAgentVersionProvider } from "./HappyAgentVersionProvider";
 import {
@@ -954,6 +963,10 @@ export interface AppHappyAgentSession {
     readonly messagingChannel?: (
         channelId: HappyMessagingChannelId,
     ) => HappyMessagingChannelStore | undefined;
+    /** One channel's side pane, beside it; absent or undefined off Happy Cloud. */
+    readonly messagingSide?: (
+        channelId: HappyMessagingChannelId,
+    ) => import("happy-desktop-state").HappyMessagingSideStore | undefined;
     readonly messagingMedia?: (
         channelId: HappyMessagingChannelId,
         digest: import("happy-desktop-state").HappyMessagingFileDigest,
@@ -5591,11 +5604,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         if (props.messagingChannelId !== undefined) {
             const id = props.messagingChannelId as HappyMessagingChannelId;
             const store = active?.session?.messagingChannel?.(id);
+            const side = active?.session?.messagingSide?.(id);
             const entry = messagingEntryOf(messagingRowId(id));
             const title = entry
                 ? happyMessagingChannelTitle(entry.channel, messaging.people, messaging.viewerId)
                 : "Messaging";
-            return (
+            const frame = (content: ReactNode) => (
                 <HappyMessagingPane
                     entry={entry}
                     label={title}
@@ -5605,41 +5619,98 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     snapshot={messaging}
                     store={store}
                 >
-                    {store ? (
-                        <HappyMessagingView
-                            key={id}
-                            store={store}
-                            owner={messaging.owner}
-                            {...(active?.session?.artifacts && artifactOpen
-                                ? {
-                                      artifacts: {
-                                          titles: active.session.artifacts.titles(),
-                                          open: (artifactId: string) =>
-                                              artifactOpen(active.id, artifactId),
-                                          ...(active.instanceId === undefined
-                                              ? {}
-                                              : { instanceId: active.instanceId }),
-                                      },
-                                  }
-                                : {})}
-                            {...(active?.session?.messagingMedia
-                                ? {
-                                      mediaSource: (digest, variant) =>
-                                          active.session?.messagingMedia?.(id, digest, variant),
-                                  }
-                                : {})}
-                            {...(active?.status === "connected"
-                                ? {}
-                                : { unavailable: "This server is offline." })}
-                        />
-                    ) : (
-                        <EmptyState
-                            title="Messaging unavailable"
-                            description="This server does not offer messaging."
-                            icon="chat"
-                        />
-                    )}
+                    {content}
                 </HappyMessagingPane>
+            );
+            const mediaSource = active?.session?.messagingMedia
+                ? (
+                      digest: HappyMessagingFileDigest,
+                      variant?: "preview" | "poster",
+                  ): string | undefined => active.session?.messagingMedia?.(id, digest, variant)
+                : undefined;
+            const externalOpen = props.onExternalLinkOpen ?? openExternalLink;
+            if (!store)
+                return frame(
+                    <EmptyState
+                        title="Messaging unavailable"
+                        description="This server does not offer messaging."
+                        icon="chat"
+                    />,
+                );
+            const workspaceList = active?.session?.workspace.get().list;
+            return (
+                <HappyMessagingView
+                    key={id}
+                    store={store}
+                    owner={messaging.owner}
+                    frame={frame}
+                    {...(side
+                        ? {
+                              side: {
+                                  store: side,
+                                  pane: (items: readonly HappyMessagingChannelItem[]) => (
+                                      <HappyMessagingSidePane
+                                          {...(active?.session?.artifacts
+                                              ? { artifacts: active.session.artifacts }
+                                              : {})}
+                                          {...(props.artifactPage
+                                              ? { artifactPage: props.artifactPage }
+                                              : {})}
+                                          {...(props.browserContent
+                                              ? { browserContent: props.browserContent }
+                                              : {})}
+                                          browserConnectionId={active?.remoteId ?? null}
+                                          channelId={id}
+                                          items={items}
+                                          {...(mediaSource ? { mediaSource } : {})}
+                                          clock={active!.session!.clock}
+                                          {...(props.onBrowserSettingsOpen
+                                              ? {
+                                                    onBrowserSettingsOpen:
+                                                        props.onBrowserSettingsOpen,
+                                                }
+                                              : {})}
+                                          onExternalOpen={externalOpen}
+                                          onFileDownload={(file) =>
+                                              void store
+                                                  .attachmentDownload(file)
+                                                  .catch(() => undefined)
+                                          }
+                                          places={{
+                                              bots: workspaceList?.bots ?? [],
+                                              projects: active?.projects ?? [],
+                                              tasks: workspaceList?.tasks ?? [],
+                                          }}
+                                          store={side}
+                                      />
+                                  ),
+                              },
+                              // A web link the reader sends to the side pane by
+                              // its menu lands beside the channel, as a plain
+                              // click on it does.
+                              onLinkOpen: (url: string, placement: LinkOpenPlacement) => {
+                                  if (placement === "browser") externalOpen(url);
+                                  else side.pageOpen(url);
+                              },
+                              linkOpenDefault: settings.linkOpenPlacement,
+                          }
+                        : {})}
+                    {...(active?.session?.artifacts && artifactOpen
+                        ? {
+                              artifacts: {
+                                  titles: active.session.artifacts.titles(),
+                                  open: (artifactId: string) => artifactOpen(active.id, artifactId),
+                                  ...(active.instanceId === undefined
+                                      ? {}
+                                      : { instanceId: active.instanceId }),
+                              },
+                          }
+                        : {})}
+                    {...(mediaSource ? { mediaSource } : {})}
+                    {...(active?.status === "connected"
+                        ? {}
+                        : { unavailable: "This server is offline." })}
+                />
             );
         }
         // The workbench belongs to no machine and needs no connection: it renders the
@@ -8202,6 +8273,205 @@ function HappyAgentArtifactPanelViewerSurface(props: {
             tab
             viewer={shown}
         />
+    );
+}
+
+/**
+ * A channel's side pane among people: Activity, pinned first, listing what the
+ * channel sent, then whatever the reader opened from the channel beside it — a
+ * web page in their own profile, an artifact, a picture or a recording. Every
+ * page stays mounted while its tab does, so going back to one finds it where
+ * it was.
+ */
+function HappyMessagingSidePane(props: {
+    store: HappyMessagingSideStore;
+    /** Everything the channel sent, newest first. */
+    items: readonly HappyMessagingChannelItem[];
+    /** Names its tab viewers apart from every other channel's. */
+    channelId: HappyMessagingChannelId;
+    artifacts?: HappyAgentArtifacts;
+    artifactPage?: HtmlPreviewRenderer;
+    places: HappyAgentArtifactPlaces;
+    browserContent?: BrowserContentRenderer;
+    browserConnectionId: string | null;
+    /** Opens a page in the reader's own browser, from a page's bar. */
+    onExternalOpen: (url: string) => void;
+    /** Opens Settings › Browser, from the gear on a page's bar. */
+    onBrowserSettingsOpen?: () => void;
+    mediaSource?: (
+        digest: HappyMessagingFileDigest,
+        variant?: "preview" | "poster",
+    ) => string | undefined;
+    /** Saves a document someone sent, as clicking it in the channel does. */
+    onFileDownload: (file: HappyMessagingFile) => void;
+    /** What every row's time is told against. */
+    clock: HappyAgentClockStore;
+}) {
+    const { store } = props;
+    const side = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
+    const titlesStore = props.artifacts?.titles() ?? artifactTitlesStoreNoop;
+    const titles = useSyncExternalStore(titlesStore.subscribe, titlesStore.get, titlesStore.get);
+    const activityShown = side.open && side.activeId === "activity";
+    const unread = props.items.flatMap((item) =>
+        item.kind === "artifact" && !titles.has(item.artifactId) ? [item.artifactId] : [],
+    );
+    if (activityShown && unread.length > 0) titlesStore.request(unread);
+    const active = side.tabs.find((tab) => tab.id === side.activeId);
+    const artifactTab = active?.kind === "artifact" ? active : undefined;
+    const viewerId = (tabId: string) => `messaging:${props.channelId}:${tabId}`;
+    const artifactReady = useArtifactViewerReady(
+        artifactTab && props.artifacts
+            ? props.artifacts.tabViewer(viewerId(artifactTab.id))
+            : undefined,
+        artifactTab?.artifactId,
+        undefined,
+    );
+    const itemOpen = (id: string) => {
+        const item = props.items.find((candidate) => candidate.id === id);
+        if (item === undefined) return;
+        store.itemSelect(id);
+        if (item.kind === "artifact") store.artifactOpen(item.artifactId);
+        else if (item.file.kind === "photo" || item.file.kind === "video") store.mediaOpen(item);
+        else props.onFileDownload(item.file);
+    };
+    const strip: TabItem[] = [
+        { closable: false, pinned: true, icon: "feed", id: "activity", label: "Activity" },
+        ...side.tabs.map(
+            (tab): TabItem =>
+                tab.kind === "page"
+                    ? { closable: true, icon: "globe", id: tab.id, label: tab.label }
+                    : tab.kind === "artifact"
+                      ? {
+                            closable: true,
+                            icon: "package",
+                            id: tab.id,
+                            label: artifactTabLabelOf(titles, titlesStore, tab.artifactId),
+                        }
+                      : {
+                            closable: true,
+                            icon: tab.file.kind === "photo" ? "image" : "play",
+                            id: tab.id,
+                            label: tab.file.name,
+                        },
+        ),
+    ];
+    const mediaUrl = (digest: HappyMessagingFileDigest) => props.mediaSource?.(digest);
+    return (
+        <TabbedPane
+            activeId={side.activeId}
+            closeLabel="Close tab"
+            closePresentation="overlay"
+            data-testid="happy-messaging-side"
+            onClose={(tabId) => store.tabClose(tabId as HappyMessagingSideTabId)}
+            onSelect={(tabId) => {
+                if (tabId === "activity") store.activitySelect();
+                else store.tabSelect(tabId as HappyMessagingSideTabId);
+            }}
+            overflowFade
+            size="medium"
+            tabSizing="content"
+            tabs={strip}
+        >
+            {side.tabs.map((tab) =>
+                tab.kind === "page" ? (
+                    <BrowserPanel
+                        active={tab.id === side.activeId}
+                        context={BROWSER_LOCAL_CONTEXT}
+                        initialUrl={tab.url}
+                        key={tab.id}
+                        onExternalOpen={props.onExternalOpen}
+                        onLocationChange={(url) => store.pageUpdate(tab.id, { url })}
+                        {...(props.onBrowserSettingsOpen
+                            ? { onSettingsOpen: props.onBrowserSettingsOpen }
+                            : {})}
+                        onTitleChange={(title) => store.pageUpdate(tab.id, { title })}
+                        {...(props.browserContent
+                            ? {
+                                  renderContent: (browserProps: BrowserContentProps) =>
+                                      // The person's own profile, on no agent's
+                                      // network. A page it opens stays in it,
+                                      // beside it.
+                                      props.browserContent!({
+                                          ...browserProps,
+                                          retention: { id: tab.id, owner: store },
+                                          target: { local: true },
+                                          browserPopupRequested: (url) => store.pageOpen(url),
+                                      }),
+                              }
+                            : {})}
+                    />
+                ) : null,
+            )}
+            {side.activeId === "activity" ? (
+                <HappyAgentActivityPanel
+                    backgroundProcesses={[]}
+                    {...(props.items.length > 0
+                        ? {
+                              leading: (
+                                  <ChatAttachmentsList
+                                      now={now}
+                                      onRowOpen={itemOpen}
+                                      rows={messagingItemRows({
+                                          items: props.items,
+                                          titles,
+                                          ...(props.mediaSource
+                                              ? { mediaSource: props.mediaSource }
+                                              : {}),
+                                      })}
+                                      {...(side.itemSelectedId === undefined
+                                          ? {}
+                                          : { selectedId: side.itemSelectedId })}
+                                  />
+                              ),
+                          }
+                        : {})}
+                    now={now}
+                    placement="panel"
+                    subagents={[]}
+                    tasks={[]}
+                />
+            ) : artifactTab && props.artifacts ? (
+                artifactReady ? (
+                    <HappyAgentArtifactPanelViewerSurface
+                        artifacts={props.artifacts}
+                        {...(props.browserContent
+                            ? {
+                                  artifactLive: artifactLiveRendererCreate(
+                                      props.browserContent,
+                                      props.browserConnectionId,
+                                  ),
+                              }
+                            : {})}
+                        {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
+                        places={props.places}
+                        view={{ artifactId: artifactTab.artifactId }}
+                        viewerId={viewerId(artifactTab.id)}
+                    />
+                ) : null
+            ) : active?.kind === "media" ? (
+                ((url) =>
+                    active.file.kind === "photo" ? (
+                        <ImageViewer
+                            content={
+                                url === undefined ? { type: "unavailable" } : { type: "url", url }
+                            }
+                            key={active.id}
+                            name={active.file.name}
+                            tone="panel"
+                        />
+                    ) : (
+                        <VideoViewer
+                            content={
+                                url === undefined ? { type: "unavailable" } : { type: "url", url }
+                            }
+                            key={active.id}
+                            name={active.file.name}
+                            tone="panel"
+                        />
+                    ))(mediaUrl(active.file.digest))
+            ) : null}
+        </TabbedPane>
     );
 }
 

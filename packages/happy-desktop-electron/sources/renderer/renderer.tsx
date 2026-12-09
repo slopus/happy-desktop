@@ -27,6 +27,7 @@ import {
     happyAgentRouterConnectionForget,
     happyAgentRouterGroupForget,
     happyAgentRouterHappyLinkOpen,
+    happyAgentRouterWebLinkOpen,
     happyAgentRouterSubtasksForget,
     happyAgentRouterCreate,
     HappyAgentConnectionBoundary,
@@ -2307,6 +2308,9 @@ if (mediaPreviewBridge) {
             happyLinkReceive: (url) => happyLinkInbox.linkReceive(url),
             // A link opened as a page that is an invitation is never a page.
             appLinkTake: (url) => appLinkTake(url, "popup"),
+            // Beside the conversation on screen: a channel among people has
+            // a side pane of its own.
+            webLinkOpen: (url) => happyAgentRouterWebLinkOpen(activeRouter(), url),
             ...(serverHost
                 ? { servers: serverHost.source, serverSessions: serverHost.sessions }
                 : {}),

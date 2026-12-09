@@ -11,7 +11,13 @@ import {
     type ConversationEntry,
 } from "happy-desktop-state";
 import { AppShell } from "../../src/AppShell";
+import { BrowserPanel } from "../../src/BrowserPanel";
 import { Button } from "../../src/Button";
+import { ChatAttachmentsList } from "../../src/ChatAttachmentsList";
+import type { ChatAttachmentRow } from "../../src/ChatAttachmentsPanel";
+import { EmptyState } from "../../src/EmptyState";
+import { HappyAgentActivityPanel } from "../../src/HappyAgentActivityPanel";
+import { TaskLayout } from "../../src/TaskLayout";
 import { ConversationMediaLightbox } from "../../src/ConversationMediaLightbox";
 import { ConversationView } from "../../src/ConversationView";
 import { ConversationDock } from "../../src/ConversationDock";
@@ -538,6 +544,161 @@ function Channel(props: {
                 }}
             />
         </ChannelPane>
+    );
+}
+
+/** What the channel sent, newest first, as its side pane's Activity lists it. */
+const sentRows: readonly ChatAttachmentRow[] = [
+    {
+        id: "file:pdf",
+        title: fixturePdf.name,
+        kind: "PDF",
+        preview: { type: "icon", icon: "doc" },
+        at: time + 50 * 60_000,
+        detail: "1.5 MB",
+    },
+    {
+        id: "file:video",
+        title: fixtureVideo.name,
+        kind: "Video",
+        preview: { type: "picture", url: fixturePictures.get(fixtureVideo.digest)! },
+        at: time + 40 * 60_000,
+    },
+    {
+        id: "artifact:launch",
+        title: "Launch plan",
+        kind: "HTML",
+        preview: { type: "icon", icon: "code" },
+        at: time + 30 * 60_000,
+    },
+    {
+        id: "file:photo",
+        title: fixturePhoto.name,
+        kind: "Image",
+        preview: { type: "picture", url: fixturePictures.get(fixturePhoto.digest)! },
+        at: time + 10 * 60_000,
+        detail: "41 KB",
+    },
+];
+
+/**
+ * A channel with its side pane beside it, as the app lays it out: what the
+ * channel sent leads the pinned Activity, and a link clicked in the channel
+ * is a tab after it, at the front.
+ */
+function ChannelBeside(props: { front: "activity" | "page" | "artifact" }) {
+    const [selected, setSelected] = useState<string | undefined>(
+        props.front === "artifact" ? "artifact:launch" : undefined,
+    );
+    const [collapsed, setCollapsed] = useState(false);
+    const layout = (
+        <TaskLayout
+            defaultSize={{ kind: "ratio", main: 2, side: 1 }}
+            main={<Channel channel={{ ...read, messages: attachmentMessages }} />}
+            mainReadableWidth={420}
+            onSideCollapsedChange={setCollapsed}
+            side={
+                <TabbedPane
+                    activeId={props.front}
+                    closeLabel="Close tab"
+                    closePresentation="overlay"
+                    onClose={noop}
+                    onSelect={noop}
+                    overflowFade
+                    size="medium"
+                    tabSizing="content"
+                    tabs={[
+                        {
+                            closable: false,
+                            pinned: true,
+                            icon: "feed",
+                            id: "activity",
+                            label: "Activity",
+                        },
+                        ...(props.front === "page"
+                            ? [
+                                  {
+                                      closable: true,
+                                      icon: "globe" as const,
+                                      id: "page",
+                                      label: "github.com",
+                                  },
+                              ]
+                            : []),
+                        ...(props.front === "artifact"
+                            ? [
+                                  {
+                                      closable: true,
+                                      icon: "package" as const,
+                                      id: "artifact",
+                                      label: "Launch plan",
+                                  },
+                              ]
+                            : []),
+                    ]}
+                >
+                    {props.front === "page" ? (
+                        <BrowserPanel
+                            active
+                            context={{
+                                kind: "local",
+                                label: "Local",
+                                description:
+                                    "Browsed on this device, in your own profile. Pages share sign-ins with each other, and can't reach what runs on your agents' computers.",
+                            }}
+                            initialUrl="https://github.com/slopus/happy"
+                            onExternalOpen={noop}
+                            onSettingsOpen={noop}
+                            renderContent={() => (
+                                <EmptyState
+                                    description="A real Chromium guest occupies this region in the desktop app."
+                                    icon="globe"
+                                    size="panel"
+                                    title="github.com"
+                                />
+                            )}
+                        />
+                    ) : props.front === "artifact" ? (
+                        <EmptyState
+                            description="The artifact's own viewer occupies this tab in the app."
+                            icon="package"
+                            size="panel"
+                            title="Launch plan"
+                        />
+                    ) : (
+                        <HappyAgentActivityPanel
+                            backgroundProcesses={[]}
+                            leading={
+                                <ChatAttachmentsList
+                                    now={time + 60 * 60_000}
+                                    onRowOpen={setSelected}
+                                    rows={sentRows}
+                                    {...(selected === undefined ? {} : { selectedId: selected })}
+                                    zone={{ locale: "en-US", timeZone: "UTC" }}
+                                />
+                            }
+                            now={time + 60 * 60_000}
+                            placement="panel"
+                            subagents={[]}
+                            tasks={[]}
+                        />
+                    )}
+                </TabbedPane>
+            }
+            sideCollapsed={collapsed}
+        />
+    );
+    // In the window as the app draws it: the sidebar on the ground, the
+    // channel and its side pane two cards beside it.
+    return (
+        <AppShell
+            navigationChrome="integrated"
+            sidebar={
+                <Sidebar activeItemId="design" onItemSelect={noop} sections={sidebarSections} />
+            }
+        >
+            {layout}
+        </AppShell>
     );
 }
 
@@ -1212,6 +1373,39 @@ export function HappyMessagingBlueprintPage() {
             >
                 <DialogWindow>
                     <Channel channel={{ ...read, messages: attachmentMessages }} />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A link clicked in the channel opens beside it, in the channel's own side pane: shown if it was folded away, the page a tab of its own at the front, in the reader's own profile. The pane's toggle stands in the channel's top corner."
+                label="Side pane: a link opened"
+                number="10a"
+                screen="side-page"
+                window={{ width: 1320, height: 760 }}
+            >
+                <DialogWindow>
+                    <ChannelBeside front="page" />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A Happy link opens the item as a tab of its own, at the front; Activity marks it without coming forward."
+                label="Side pane: a Happy link opened"
+                number="10b"
+                screen="side-artifact"
+                window={{ width: 1320, height: 760 }}
+            >
+                <DialogWindow>
+                    <ChannelBeside front="artifact" />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Activity, the pane's pinned first tab: everything the channel sent that opens again, newest first. A row opens its item in a tab of its own."
+                label="Side pane: Activity"
+                number="10c"
+                screen="side-activity"
+                window={{ width: 1320, height: 760 }}
+            >
+                <DialogWindow>
+                    <ChannelBeside front="activity" />
                 </DialogWindow>
             </FullScreenSpecimen>
             <FullScreenSpecimen

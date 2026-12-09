@@ -229,6 +229,10 @@ import {
     type HappyMessagingChannelStore,
 } from "../messaging/messagingChannelStore.js";
 import {
+    happyMessagingSideStoreCreate,
+    type HappyMessagingSideStore,
+} from "../messaging/messagingSideStore.js";
+import {
     happyMessagingStoreCreate,
     type HappyMessagingStore,
     type HappyMessagingStoreWriter,
@@ -468,6 +472,12 @@ export interface HappyAgentWorkspaceClient {
      * and kept; undefined anywhere but Happy Cloud.
      */
     messagingChannel(channelId: HappyMessagingChannelId): HappyMessagingChannelStore | undefined;
+    /**
+     * One channel's side pane: Activity, and what the reader opened from the
+     * channel beside it. Materialized per channel on first access and kept;
+     * undefined anywhere but Happy Cloud.
+     */
+    messagingSide(channelId: HappyMessagingChannelId): HappyMessagingSideStore | undefined;
     /**
      * One member's profile on Happy Cloud: who they are, what they used, and
      * their latest tasks. Materialized per member on first access and kept;
@@ -1080,6 +1090,7 @@ export function happyAgentWorkspaceClientCreate(
                 : {}),
         }));
     const messagingChannelStores = new Map<HappyMessagingChannelId, HappyMessagingChannelStore>();
+    const messagingSideStores = new Map<HappyMessagingChannelId, HappyMessagingSideStore>();
     const userProfileStores = new Map<string, HappyAgentUserProfileStore>();
     const checkoutStores = new Map<string, HappyAgentCheckoutsStore>();
     /** The last tree asked for, by its task's agent. */
@@ -1874,6 +1885,16 @@ export function happyAgentWorkspaceClientCreate(
             }
             return store;
         },
+        messagingSide(channelId) {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            if (!deps.cloudRequest) return undefined;
+            let store = messagingSideStores.get(channelId);
+            if (!store) {
+                store = happyMessagingSideStoreCreate();
+                messagingSideStores.set(channelId, store);
+            }
+            return store;
+        },
         userProfile(userId) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -2201,6 +2222,8 @@ export function happyAgentWorkspaceClientCreate(
             messaging = undefined;
             for (const store of messagingChannelStores.values()) store[Symbol.dispose]();
             messagingChannelStores.clear();
+            for (const store of messagingSideStores.values()) store[Symbol.dispose]();
+            messagingSideStores.clear();
             for (const store of userProfileStores.values()) store[Symbol.dispose]();
             userProfileStores.clear();
             for (const store of checkoutStores.values()) store[Symbol.dispose]();

@@ -7,15 +7,20 @@ import {
     type MessageReferenceEntities,
 } from "../messageReferences";
 import {
+    happyMessagingChannelItems,
     happyMessagingChannelTitle,
+    happyMessagingSideStoreCreate,
     happyMessagingUnread,
+    type HappyAgentArtifactId,
     type HappyAgentArtifactTitlesStore,
+    type HappyMessagingChannelItem,
     type HappyMessagingChannelId,
     type HappyMessagingChannelStore,
     type HappyMessagingFileDigest,
     type HappyMessagingJoinedChannel,
     type HappyMessagingNotifyLevel,
     type HappyMessagingSettingsView,
+    type HappyMessagingSideStore,
     type HappyMessagingSnapshot,
     type HappyMessagingStore,
 } from "happy-desktop-state";
@@ -27,6 +32,9 @@ import {
     HappyMessagingChannelSettingsDialog,
     HappyMessagingDmCreateDialog,
     TabbedPane,
+    TaskLayout,
+    type LinkOpenHandler,
+    type LinkOpenPlacement,
     type MenuItem,
     type SidebarSection,
     type TabItem,
@@ -296,6 +304,12 @@ const ENTITIES_NONE: MessageReferenceEntities = {
 
 const TITLES_NONE_SUBSCRIBE = () => () => undefined;
 
+/** What a view without a side pane reads in its place: one that never changes. */
+const SIDE_NONE: HappyMessagingSideStore = happyMessagingSideStoreCreate();
+
+/** Where a channel's side pane starts, until the reader drags its divider. */
+const MESSAGING_SIDE_SIZE = { kind: "ratio", main: 2, side: 1 } as const;
+
 export function HappyMessagingView(props: {
     store: HappyMessagingChannelStore;
     unavailable?: string;
@@ -314,9 +328,27 @@ export function HappyMessagingView(props: {
         digest: HappyMessagingFileDigest,
         variant?: "preview" | "poster",
     ) => string | undefined;
+    /** Stands the channel's page in the pane that names it. */
+    frame: (page: ReactNode) => ReactNode;
+    /**
+     * The channel's own side pane, beside it: what the channel sent leads its
+     * pinned Activity, and what the reader opens from the channel lands in a
+     * tab of it, which shows the pane if it was folded away. Absent, the page
+     * stands alone and an artifact opens where `artifacts` opens it.
+     */
+    side?: {
+        readonly store: HappyMessagingSideStore;
+        /** The pane, given what the channel sent, newest first. */
+        readonly pane: (items: readonly HappyMessagingChannelItem[]) => ReactNode;
+    };
+    /** Opens a web link where the reader chose, from its own menu. */
+    onLinkOpen?: LinkOpenHandler;
+    linkOpenDefault?: LinkOpenPlacement;
 }) {
     const { store } = props;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const sideStore = props.side?.store ?? SIDE_NONE;
+    const side = useSyncExternalStore(sideStore.subscribe, sideStore.get, sideStore.get);
     const linkPreviews = useLinkPreviews();
     const artifacts = props.artifacts;
     const titles = useSyncExternalStore(
@@ -334,14 +366,25 @@ export function HappyMessagingView(props: {
                   titles,
                   titlesStore: artifacts.titles,
                   entities: ENTITIES_NONE,
-                  onArtifactOpen: (artifactId) => artifacts.open(artifactId),
+                  // Beside the channel, in its own side pane, where Activity
+                  // marks it, when the channel has one.
+                  onArtifactOpen: (artifactId) => {
+                      if (props.side === undefined) {
+                          artifacts.open(artifactId);
+                          return;
+                      }
+                      props.side.store.artifactOpen(artifactId as HappyAgentArtifactId);
+                      props.side.store.itemSelect(`artifact:${artifactId}`);
+                  },
               });
     const { settings, channel } = snapshot;
     const scrollPosition = store.scrollPosition();
-    return (
+    const page = (
         <>
             <HappyMessagingChannelPage
                 {...linkPreviews}
+                {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
+                {...(props.linkOpenDefault ? { linkOpenDefault: props.linkOpenDefault } : {})}
                 {...(references ? { references } : {})}
                 channel={snapshot}
                 focusOnType={!settings}
@@ -394,5 +437,20 @@ export function HappyMessagingView(props: {
                 />
             ) : null}
         </>
+    );
+    if (props.side === undefined) return props.frame(page);
+    // The page keeps its place in the tree whether or not the pane is shown,
+    // so showing it remounts nothing: its scroll, caret, and draft stay.
+    return (
+        <TaskLayout
+            defaultSize={MESSAGING_SIDE_SIZE}
+            main={props.frame(page)}
+            mainReadableWidth={420}
+            onSideCollapsedChange={(collapsed) => {
+                if (collapsed === side.open) sideStore.openToggle();
+            }}
+            side={props.side.pane(happyMessagingChannelItems(snapshot.messages))}
+            sideCollapsed={!side.open}
+        />
     );
 }
