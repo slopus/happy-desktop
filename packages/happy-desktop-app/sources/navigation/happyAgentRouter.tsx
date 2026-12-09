@@ -1615,6 +1615,8 @@ export function happyAgentRouterHappyLinkOpen(
                     // back from a newer choice when the answer comes in.
                     const sessionId = reference.id as HappyAgentSessionId;
                     const from = router.history.location;
+                    const selectionGeneration = context.happyAgents.windowSelectionGeneration;
+                    const windowSelection = selectionGeneration?.();
                     void session.workspace
                         .sessionLocationRead(sessionId)
                         .then((location) => {
@@ -1624,8 +1626,12 @@ export function happyAgentRouterHappyLinkOpen(
                                 router.history.location !== from
                             )
                                 return;
-                            const current = router.options.context?.happyAgents?.get();
+                            const currentDirectory = router.options.context?.happyAgents;
+                            const current = currentDirectory?.get();
                             if (
+                                currentDirectory?.windowSelectionGeneration !==
+                                    selectionGeneration ||
+                                selectionGeneration?.() !== windowSelection ||
                                 current?.activeHappyAgentId !== directory?.activeHappyAgentId ||
                                 current?.happyAgents.find((entry) => entry.id === happyAgentId)
                                     ?.session !== session
