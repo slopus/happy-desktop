@@ -278,6 +278,42 @@
     opacity: 1;
 }
 
+/* The way to the active row when it is scrolled off screen, centred over the
+   edge it lies past: the transcript's jump-to-latest control, pointing up at
+   the top. It floats over the rows, so showing it moves nothing. */
+.happy-sidebar__active-arrow {
+    display: flex;
+    position: absolute;
+    left: 50%;
+    z-index: 2;
+    transform: translateX(-50%);
+}
+
+.happy-sidebar__active-arrow[data-edge="top"] {
+    top: 12px;
+}
+
+.happy-sidebar__active-arrow[data-edge="bottom"] {
+    bottom: 12px;
+}
+
+.happy-sidebar__active-arrow[hidden] {
+    display: none;
+}
+
+.happy-sidebar__active-arrow .happy-button[data-icon-only][data-size="small"] {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    box-shadow: 0 2px 8px var(--shadow-color);
+}
+
+.happy-sidebar__active-arrow .happy-button__icon .happy-icon {
+    width: 16px !important;
+    height: 16px !important;
+    font-size: 16px !important;
+}
+
 .happy-sidebar__body-viewport {
     display: flex;
     flex-direction: column;

@@ -897,6 +897,23 @@ const REVEAL_EASING = cubicBezier(0.25, 0.1, 0.25, 1);
 const REVEAL_FRAME_MS = 1000 / 60;
 /** How many rows of the list a revealed row keeps between itself and the edge it came in at. */
 const REVEAL_MARGIN_ROWS = 5;
+/** The active row, the one the arrows over the body point at. */
+const SIDEBAR_ACTIVE_ROW = '[data-happy-desktop-ui="sidebar-item"][data-active]';
+
+/**
+ * Which way the active row lies outside the body's scrollport, or nothing when
+ * any of it is on screen, there is none, or it is folded away.
+ */
+function activeRowAway(viewport: HTMLElement): "up" | "down" | undefined {
+    const row = viewport.querySelector<HTMLElement>(SIDEBAR_ACTIVE_ROW);
+    if (!row) return undefined;
+    const box = row.getBoundingClientRect();
+    if (box.height === 0) return undefined;
+    const view = viewport.getBoundingClientRect();
+    if (box.bottom <= view.top) return "up";
+    if (box.top >= view.bottom) return "down";
+    return undefined;
+}
 
 /** A CSS `cubic-bezier()` timing function, as progress by elapsed fraction. */
 function cubicBezier(x1: number, y1: number, x2: number, y2: number): (x: number) => number {
@@ -3467,6 +3484,54 @@ export function Sidebar(props: SidebarProps) {
         };
     });
     /*
+     * The body never scrolls on its own to the active row. When that row is
+     * off screen, an arrow floats over the edge it lies past, the transcript's
+     * way back to its newest row, and scrolls to it when pressed. Toggled
+     * straight on the DOM, like that one, since it follows the scroll offset.
+     */
+    const [
+        {
+            show: activeArrowShow,
+            viewportSet: activeArrowViewportSet,
+            upMount: activeArrowUpMount,
+            downMount: activeArrowDownMount,
+            reveal: activeReveal,
+        },
+    ] = useState(() => {
+        let up: HTMLElement | null = null;
+        let down: HTMLElement | null = null;
+        let scrollport: HTMLElement | undefined;
+        let glideStop: (() => void) | undefined;
+        const show = (viewport: HTMLElement): void => {
+            const away = activeRowAway(viewport);
+            if (up && up.hidden !== (away !== "up")) up.hidden = away !== "up";
+            if (down && down.hidden !== (away !== "down")) down.hidden = away !== "down";
+        };
+        return {
+            show,
+            viewportSet: (viewport: HTMLElement | null) => {
+                scrollport = viewport ?? undefined;
+                if (scrollport) show(scrollport);
+            },
+            upMount: (node: HTMLDivElement | null) => {
+                up = node;
+                if (scrollport) show(scrollport);
+            },
+            downMount: (node: HTMLDivElement | null) => {
+                down = node;
+                if (scrollport) show(scrollport);
+            },
+            /** Scrolls the active row into view, as an arrow is pressed. */
+            reveal: () => {
+                const row = scrollport?.querySelector<HTMLElement>(SIDEBAR_ACTIVE_ROW);
+                if (!scrollport || !row) return;
+                glideStop?.();
+                const target = revealScrollTop(scrollport, row.getBoundingClientRect());
+                glideStop = target === undefined ? undefined : revealScroll(scrollport, target);
+            },
+        };
+    });
+    /*
      * The top of the rows never moves for something below it. The rows stand
      * at least as tall as the bottom of what is on screen, so a fold, a row
      * leaving near the end shortens them without the
@@ -3537,10 +3602,12 @@ export function Sidebar(props: SidebarProps) {
             scroll: (viewport: HTMLElement) => {
                 rowsSight(viewport);
                 hold(viewport);
+                activeArrowShow(viewport);
             },
             ref: (viewport: HTMLDivElement | null) => {
                 bodyViewport.current = viewport;
                 spinnerSight.root(viewport);
+                activeArrowViewportSet(viewport);
                 observer?.disconnect();
                 mutations?.disconnect();
                 cancelAnimationFrame(sightFrame);
@@ -3553,64 +3620,55 @@ export function Sidebar(props: SidebarProps) {
                 observer = new ResizeObserver(() => {
                     rowsSight(viewport);
                     hold(viewport);
+                    activeArrowShow(viewport);
                 });
                 observer.observe(viewport);
                 const content = viewport.querySelector<HTMLElement>(".happy-sidebar__body-content");
                 if (content) observer.observe(content);
-                // A drop or a fold changes which rows there are.
-                mutations = new MutationObserver(() => rowsSight(viewport));
+                // A drop or a fold changes which rows there are, and which is active.
+                mutations = new MutationObserver(() => {
+                    rowsSight(viewport);
+                    activeArrowShow(viewport);
+                });
                 if (content)
                     mutations.observe(content, {
-                        attributeFilter: ["data-collapsed"],
+                        attributeFilter: ["data-collapsed", "data-active"],
                         attributes: true,
                         childList: true,
                         subtree: true,
                     });
                 hold(viewport);
                 rowsSight(viewport);
+                activeArrowShow(viewport);
             },
         };
     });
     /**
-     * The active row brought into view, once for each row made active: a row
+     * A `revealRequest` brings its row into view, once per serial: a row
      * already wholly on screen moves nothing, and one that is not glides in
-     * to stand clear of the edge (`revealScrollTop`). A row that is not drawn
-     * yet, such as a task whose join the host has not answered, is brought
-     * into view when it arrives. After that the reader's own scrolling is
-     * left alone, and the next row made active stops one still gliding. A
-     * `revealRequest` is answered the same way, once per serial; one naming a
-     * row that is not drawn is dropped rather than held.
+     * to stand clear of the edge (`revealScrollTop`). One naming a row that is
+     * not drawn is dropped rather than held. Nothing else scrolls the body:
+     * the active row off screen is pointed at by an arrow instead.
      */
-    const activeRevealed = useRef<string | undefined>(undefined);
     const requestRevealed = useRef<number | undefined>(undefined);
     const revealStop = useRef<() => void>(undefined);
     // eslint-disable-next-line happy-react/no-layout-effect -- the row an address lands on is known only once it is laid out, and it must be scrolled to before paint so it never shows off screen first
     useLayoutEffect(() => {
         const viewport = bodyViewport.current;
-        if (!viewport) return;
-        const rowOf = (id: string) =>
-            [
-                ...viewport.querySelectorAll<HTMLElement>(
-                    '[data-happy-desktop-ui="sidebar-item"][data-item-id]',
-                ),
-            ].find((node) => node.dataset.itemId === id);
         const request = local.revealRequest;
-        const asked =
-            request !== undefined && requestRevealed.current !== request.serial
-                ? request
-                : undefined;
-        if (asked) requestRevealed.current = asked.serial;
-        const requested = asked && rowOf(asked.itemId);
-        const id = requested ? asked.itemId : local.activeItemId;
-        if (!requested && activeRevealed.current === id) return;
-        // A glide toward the row active before stops, wherever this one is.
+        if (!viewport || request === undefined || requestRevealed.current === request.serial)
+            return;
+        requestRevealed.current = request.serial;
+        const row = [
+            ...viewport.querySelectorAll<HTMLElement>(
+                '[data-happy-desktop-ui="sidebar-item"][data-item-id]',
+            ),
+        ].find((node) => node.dataset.itemId === request.itemId);
+        if (!row) return;
         revealStop.current?.();
         revealStop.current = undefined;
-        const row = requested || rowOf(id);
-        if (!row) return;
-        if (id === local.activeItemId) activeRevealed.current = id;
         const box = row.getBoundingClientRect();
-        // A row folded away draws no box, and unfolding it is the reader's call.
+        // A row folded away draws no box, and unfolding it is the caller's part.
         if (box.height === 0) return;
         const target = revealScrollTop(viewport, box);
         if (target !== undefined) revealStop.current = revealScroll(viewport, target);
@@ -4753,6 +4811,42 @@ export function Sidebar(props: SidebarProps) {
                 data-scrollbar-rows=""
                 viewportClassName="happy-sidebar__body-viewport"
                 viewportRef={floor.ref}
+                overlay={
+                    <>
+                        <div
+                            className="happy-sidebar__active-arrow"
+                            data-edge="top"
+                            hidden
+                            ref={activeArrowUpMount}
+                        >
+                            <Button
+                                aria-label="Scroll to current"
+                                iconOnly
+                                onClick={activeReveal}
+                                size="small"
+                                variant="secondary"
+                            >
+                                <Icon name="arrow-up" size={16} />
+                            </Button>
+                        </div>
+                        <div
+                            className="happy-sidebar__active-arrow"
+                            data-edge="bottom"
+                            hidden
+                            ref={activeArrowDownMount}
+                        >
+                            <Button
+                                aria-label="Scroll to current"
+                                iconOnly
+                                onClick={activeReveal}
+                                size="small"
+                                variant="secondary"
+                            >
+                                <Icon name="arrow-down" size={16} />
+                            </Button>
+                        </div>
+                    </>
+                }
                 viewportProps={{
                     onScroll: (event) => {
                         const scrollTop = event.currentTarget.scrollTop;
