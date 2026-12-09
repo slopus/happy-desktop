@@ -43,6 +43,10 @@ import type {
     ConversationRetrying,
 } from "../conversation/conversationEntry.js";
 import { happyAgentRetryingProject } from "./happyAgentFailureProject.js";
+import {
+    happyAgentChatAttachmentsProject,
+    type HappyAgentChatAttachment,
+} from "./happyAgentChatAttachments.js";
 import type {
     HappyAgentAnsweredUserInput,
     HappyAgentBackgroundProcess,
@@ -744,6 +748,12 @@ export interface HappyAgentChatSnapshot {
     readonly usageError?: string;
     readonly contextGauge?: HappyAgentContextGauge;
     readonly activityPanelOpen: boolean;
+    /** Everything the chat sent that opens again, newest first; see `happyAgentChatAttachmentsProject`. */
+    readonly attachments: readonly HappyAgentChatAttachment[];
+    /** Whether the attachments sidebar is open beside the chat. */
+    readonly attachmentsPanelOpen: boolean;
+    /** The attachment the sidebar shows as the one open, by its `id`. */
+    readonly attachmentSelectedId?: string;
     readonly openImage?: HappyAgentOpenImage;
     readonly menus?: HappyAgentMenusSnapshot;
     /**
@@ -834,6 +844,10 @@ export interface HappyAgentChatStore {
     activityPanelToggle(): void;
     activityPanelShow(): void;
     activityPanelClose(): void;
+    /** Opens the attachments sidebar, with the attachment `selectedId` names selected when given. */
+    attachmentsPanelShow(selectedId?: string): void;
+    attachmentsPanelClose(): void;
+    attachmentSelect(id: string): void;
     imageOpen(messageId: string, attachmentId: string): void;
     /** Opens one picture a tool call presented, by the entry and its media position. */
     toolImageOpen(entryId: string, index: number): void;
@@ -978,6 +992,8 @@ export function happyAgentChatStoreCreate(
         expandedMessageIds: deps.initialExpandedMessageIds ?? new Set<string>(),
         usageLoading: false,
         activityPanelOpen: false,
+        attachments: [],
+        attachmentsPanelOpen: false,
         failureSwitchSupported: false,
     }));
 
@@ -1109,6 +1125,8 @@ export function happyAgentChatStoreCreate(
         turnsOpenPublish();
     };
     let activityPanelOpen = false;
+    let attachmentsPanelOpen = false;
+    let attachmentSelectedId: string | undefined;
     let openImageRef: HappyAgentImageRef | undefined;
     const requestSubmissions = new Map<string, ConversationRequestSubmission>();
     const requestMutationIds = new Map<string, string>();
@@ -1242,6 +1260,7 @@ export function happyAgentChatStoreCreate(
         const retrying = happyAgentRetryingProject(connected?.activity.retrying);
         const openImage = openImageProject(entries, openImageRef);
         const fileEdits = fileEditsProject(elements, previous.fileEdits);
+        const attachments = happyAgentChatAttachmentsProject(entries, previous.attachments);
         const next: HappyAgentChatSnapshot = {
             sessionId,
             connection: connected?.connection ?? "connecting",
@@ -1301,6 +1320,9 @@ export function happyAgentChatStoreCreate(
                       },
             ),
             activityPanelOpen,
+            attachments,
+            attachmentsPanelOpen,
+            ...(attachmentSelectedId === undefined ? {} : { attachmentSelectedId }),
             ...(openImage === undefined ? {} : { openImage }),
             ...(connected === undefined || connected.selectionKnown === false
                 ? {}
@@ -1836,6 +1858,23 @@ export function happyAgentChatStoreCreate(
         activityPanelClose() {
             if (!activityPanelOpen) return;
             activityPanelOpen = false;
+            commit();
+        },
+        attachmentsPanelShow(selectedId) {
+            const selected = selectedId ?? attachmentSelectedId;
+            if (attachmentsPanelOpen && selected === attachmentSelectedId) return;
+            attachmentsPanelOpen = true;
+            attachmentSelectedId = selected;
+            commit();
+        },
+        attachmentsPanelClose() {
+            if (!attachmentsPanelOpen) return;
+            attachmentsPanelOpen = false;
+            commit();
+        },
+        attachmentSelect(id) {
+            if (attachmentSelectedId === id) return;
+            attachmentSelectedId = id;
             commit();
         },
         imageOpen(messageId, attachmentId) {

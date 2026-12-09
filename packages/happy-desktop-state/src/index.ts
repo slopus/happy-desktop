@@ -48,6 +48,10 @@ export * from "./modules/terminal/terminalState.js";
 export * from "./onboarding/welcomeStore.js";
 export * from "./onboarding/happyMobileOnboardingStore.js";
 export * from "./happyAgent/happyAgentChatStore.js";
+export {
+    happyAgentChatAttachmentsProject,
+    type HappyAgentChatAttachment,
+} from "./happyAgent/happyAgentChatAttachments.js";
 export * from "./happyAgent/happyAgentClient.js";
 export * from "./happyAgent/happyAgentConversationRetention.js";
 export * from "./happyAgent/happyAgentClock.js";

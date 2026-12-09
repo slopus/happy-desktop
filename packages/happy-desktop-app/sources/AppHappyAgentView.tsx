@@ -1,4 +1,6 @@
 import {
+    type ConversationAttachment,
+    type ConversationMediaItem,
     type HappyAgentContextGauge,
     happyMessagingChannelTitle,
     happyMessagingStoreNoop,
@@ -475,6 +477,8 @@ import {
     type WorkFloatyRow,
     Tooltip,
     type WorkspaceLifecyclePhase,
+    ChatAttachmentsBeside,
+    ChatAttachmentsPanel,
     PEEK_ENABLED,
     PeekLinksContext,
     PeekSheet,
@@ -482,6 +486,7 @@ import {
     type PeekLinks,
 } from "happy-desktop-ui";
 import { APP_SHORTCUTS } from "./appShortcuts";
+import { chatAttachmentRows } from "./chatAttachmentRows";
 import { happyAgentConversationContent } from "happy-desktop-state";
 import { HappyAgentVersionProvider } from "./HappyAgentVersionProvider";
 import {
@@ -9419,6 +9424,65 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 placement="panel"
             />
         ) : undefined;
+    // Everything the chat sent, in the sidebar a click on one of them opens
+    // beside the side pane: each row opens its item the way the transcript
+    // does, and becomes the one selected.
+    const chatAttachments = conversation.type === "ready" ? conversation.value : undefined;
+    const attachmentsUnread = (chatAttachments?.attachments ?? []).flatMap((attachment) =>
+        attachment.kind === "artifact" && !artifactTitles.has(attachment.artifactId)
+            ? [attachment.artifactId]
+            : [],
+    );
+    if (chatAttachments?.attachmentsPanelOpen && attachmentsUnread.length > 0)
+        artifactTitlesStore.request(attachmentsUnread);
+    const attachmentOpen = (id: string) => {
+        const attachment = chatAttachments?.attachments.find((listed) => listed.id === id);
+        if (attachment === undefined) return;
+        props.workspace.attachmentSelect(id);
+        if (attachment.kind === "artifact") {
+            if (taskArtifactBeside) taskArtifactBeside(attachment.artifactId);
+            else if (props.artifacts)
+                artifactBesideOpen({
+                    artifacts: props.artifacts,
+                    panel: props.workspace.panel,
+                    artifactId: attachment.artifactId,
+                });
+            else props.workspace.panel.artifactViewOpen(attachment.artifactId);
+            return;
+        }
+        if (!happyAgentOnline()) return;
+        if (attachment.kind === "toolMedia") {
+            conversationToolMediaOpen(
+                props.workspace,
+                attachment.entryId,
+                attachment.item,
+                attachment.index,
+            );
+            return;
+        }
+        const sent = attachment.attachment;
+        if (
+            sent.kind === "inlineImage" ||
+            (sent.attachmentKind === "image" && sent.openUrl !== undefined)
+        )
+            props.workspace.imageOpen(attachment.messageId, sent.id);
+        else conversationAttachmentOpen(props.workspace, true, sent);
+    };
+    const attachmentsPanel = chatAttachments?.attachmentsPanelOpen ? (
+        <ChatAttachmentsPanel
+            now={now}
+            onClose={() => props.workspace.attachmentsPanelClose()}
+            onRowOpen={attachmentOpen}
+            rows={chatAttachmentRows({
+                attachments: chatAttachments.attachments,
+                titles: artifactTitles,
+                catalog: floatyCatalog.artifacts,
+            })}
+            {...(chatAttachments.attachmentSelectedId === undefined
+                ? {}
+                : { selectedId: chatAttachments.attachmentSelectedId })}
+        />
+    ) : undefined;
     // Closing a tab archives the session behind it, while a file tab simply
     // closes. The close control and every context-menu sweep funnel through
     // this one routine, so a sweep behaves exactly like closing each tab by
@@ -10852,6 +10916,16 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         open: (link, how) => {
             const target = peekTargetOf(link);
             if (target === undefined) return;
+            // An artifact the chat sent opens the attachments sidebar on it,
+            // beside wherever it opens itself.
+            const sent =
+                target.kind === "artifact"
+                    ? workspace.conversation.type === "ready" &&
+                      workspace.conversation.value.attachments.find(
+                          (attachment) => attachment.id === `artifact:${target.artifactId}`,
+                      )
+                    : undefined;
+            if (sent) props.workspace.attachmentsPanelShow(sent.id);
             if (how === "split") peekSplit(target);
             else if (how === "main") peekMain(target);
             // Something already in front of a pane is not peeked at: focus goes there.
@@ -11061,171 +11135,179 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     // not drawn at all rather than drawn empty. It comes back on its
                     // own — the reader's choice to have it open is untouched here.
                     !checkoutClosed ? (
-                        <HappyAgentPanelBody
-                            workspace={props.workspace}
-                            {...(props.onBrowserSettingsOpen
-                                ? { onBrowserSettingsOpen: props.onBrowserSettingsOpen }
-                                : {})}
-                            {...(props.settingsDialogs
-                                ? { settingsDialogs: props.settingsDialogs }
-                                : {})}
-                            {...(taskSideShared ? { shared: taskSideShared } : {})}
-                            {...(startRefused ? { startRefused } : {})}
-                            {...filesView}
-                            {...(openGroup ? { groupId: openGroup.id } : {})}
-                            previewContext={{
-                                workspace: props.workspace,
-                                platform: props.platform,
-                                externalOpen: props.onExternalLinkOpen,
-                            }}
-                            {...(panelCloseTarget ? { closeShortcut: APP_SHORTCUTS.tabClose } : {})}
-                            {...(props.artifacts && props.onArtifactOpen
-                                ? {
-                                      artifacts: {
-                                          artifacts: props.artifacts,
-                                          context: happyAgentArtifactChatContext(
-                                              artifactPlaces,
-                                              props.groupId,
-                                              props.chatId,
-                                          ),
-                                          onOpen: props.onArtifactOpen,
-                                          places: artifactPlaces,
-                                          ...(props.artifactPage
-                                              ? { page: props.artifactPage }
-                                              : {}),
-                                          entities: documentEntities,
-                                          onFileLinkOpen: documentFileLinkOpen,
-                                      },
-                                  }
-                                : {})}
-                            {...(props.artifacts && props.chatId
-                                ? {
-                                      // The same untitled document a task's new tab
-                                      // makes, opened once the Happy Agent has it.
-                                      onDocumentNew: (replacing: HappyAgentPanelTabId) => {
-                                          const panelStore = props.workspace.panel;
-                                          const made = props
-                                              .artifacts!.creation()
-                                              .documentCreate(props.chatId as HappyAgentSessionId);
-                                          // The new tab goes first: closing it after would
-                                          // hand the panel's front to its neighbour.
-                                          made?.created.then(
-                                              () => {
-                                                  panelStore.tabClose(replacing);
-                                                  panelStore.artifactViewOpen(made.artifactId);
-                                              },
-                                              () => undefined,
-                                          );
-                                      },
-                                  }
-                                : {})}
-                            activity={
-                                conversation.type === "ready" ? conversation.value : undefined
-                            }
-                            {...(conversation.type === "ready"
-                                ? {
-                                      repositories: activityRepositoriesOf(
-                                          checkouts,
-                                          conversation.value,
-                                      ),
-                                  }
-                                : {})}
-                            {...(workList ? { work: workList } : {})}
-                            canStartBrowser={
-                                availability.online &&
-                                openGroup !== undefined &&
-                                props.chatId !== undefined
-                            }
-                            {...(deviceBridgeSupport && deviceBridges && openGroup
-                                ? {
-                                      devices: {
-                                          groupId: openGroup.id,
-                                          support: deviceBridgeSupport,
-                                          bridges: deviceBridges,
-                                      },
-                                  }
-                                : {})}
-                            browserContent={props.browserContent}
-                            browserConnectionId={props.browserConnectionId}
-                            htmlPreview={props.htmlPreview}
-                            mediaWindow={props.mediaWindow}
-                            {...(workspace.panelFile && fileReveal !== undefined
-                                ? {
-                                      onPanelFileReveal: () => {
-                                          const file = workspace.panelFile;
-                                          if (file) fileTabReveal(file)?.path(file.path);
-                                      },
-                                  }
-                                : {})}
-                            now={now}
-                            {...(availability.online
-                                ? {
-                                      onActivityProcessStop: (processId: number) => {
-                                          void props.workspace
-                                              .backgroundProcessStop(processId)
-                                              .catch(() => undefined);
-                                      },
-                                  }
-                                : {})}
-                            onActivityOpen={() => props.workspace.activityPanelOpen()}
-                            onUsageOpen={() => props.workspace.usagePanelOpen()}
-                            {...(openGroup
-                                ? {
-                                      // Going to a child leaves the side pane as
-                                      // it is, so Back finds it on its tab.
-                                      onSubagentSelect: (sessionId: string) => {
-                                          props.onChatSelect(
-                                              openGroup.id,
-                                              sessionId as HappyAgentSessionId,
-                                          );
-                                      },
-                                  }
-                                : {})}
-                            {...(workspace.panelFile ? { panelFile: workspace.panelFile } : {})}
-                            fileBody={mainFileBody}
-                            onPanelFileClose={() => props.workspace.filePanelClose()}
-                            onViewClose={panelViewClose}
-                            onViewTransfer={(viewId) => {
-                                if (viewId === "artifact") {
-                                    const view = panel.artifactView;
-                                    if (!view || !props.artifacts || !openGroup) return;
-                                    props.workspace.artifactPlacementUpdate(
-                                        viewId,
-                                        "main",
-                                        artifactVersionOnScreen(
-                                            props.artifacts.tabViewer(
-                                                panelArtifactViewId(openGroup.id),
-                                            ),
-                                            view.artifactId,
-                                            view.version,
-                                        ),
-                                    );
-                                    return;
+                        <ChatAttachmentsBeside
+                            {...(attachmentsPanel ? { attachments: attachmentsPanel } : {})}
+                        >
+                            <HappyAgentPanelBody
+                                workspace={props.workspace}
+                                {...(props.onBrowserSettingsOpen
+                                    ? { onBrowserSettingsOpen: props.onBrowserSettingsOpen }
+                                    : {})}
+                                {...(props.settingsDialogs
+                                    ? { settingsDialogs: props.settingsDialogs }
+                                    : {})}
+                                {...(taskSideShared ? { shared: taskSideShared } : {})}
+                                {...(startRefused ? { startRefused } : {})}
+                                {...filesView}
+                                {...(openGroup ? { groupId: openGroup.id } : {})}
+                                previewContext={{
+                                    workspace: props.workspace,
+                                    platform: props.platform,
+                                    externalOpen: props.onExternalLinkOpen,
+                                }}
+                                {...(panelCloseTarget
+                                    ? { closeShortcut: APP_SHORTCUTS.tabClose }
+                                    : {})}
+                                {...(props.artifacts && props.onArtifactOpen
+                                    ? {
+                                          artifacts: {
+                                              artifacts: props.artifacts,
+                                              context: happyAgentArtifactChatContext(
+                                                  artifactPlaces,
+                                                  props.groupId,
+                                                  props.chatId,
+                                              ),
+                                              onOpen: props.onArtifactOpen,
+                                              places: artifactPlaces,
+                                              ...(props.artifactPage
+                                                  ? { page: props.artifactPage }
+                                                  : {}),
+                                              entities: documentEntities,
+                                              onFileLinkOpen: documentFileLinkOpen,
+                                          },
+                                      }
+                                    : {})}
+                                {...(props.artifacts && props.chatId
+                                    ? {
+                                          // The same untitled document a task's new tab
+                                          // makes, opened once the Happy Agent has it.
+                                          onDocumentNew: (replacing: HappyAgentPanelTabId) => {
+                                              const panelStore = props.workspace.panel;
+                                              const made = props
+                                                  .artifacts!.creation()
+                                                  .documentCreate(
+                                                      props.chatId as HappyAgentSessionId,
+                                                  );
+                                              // The new tab goes first: closing it after would
+                                              // hand the panel's front to its neighbour.
+                                              made?.created.then(
+                                                  () => {
+                                                      panelStore.tabClose(replacing);
+                                                      panelStore.artifactViewOpen(made.artifactId);
+                                                  },
+                                                  () => undefined,
+                                              );
+                                          },
+                                      }
+                                    : {})}
+                                activity={
+                                    conversation.type === "ready" ? conversation.value : undefined
                                 }
-                                const file =
-                                    viewId === HAPPY_AGENT_PANEL_FILE_VIEW_ID
-                                        ? workspace.panelFile
-                                        : workspace.fileTabs.find((tab) => tab.id === viewId);
-                                props.workspace.viewPlacementUpdate(viewId, "main");
-                                if (file)
-                                    props.onFileSelect(
-                                        file.groupId,
-                                        props.chatId,
-                                        file.path,
-                                        file.kind,
-                                    );
-                            }}
-                            panel={panel}
-                            {...(changeDiff === undefined ? {} : { changeDiff })}
-                            previewTool={previewTool}
-                            {...(previewMedia
-                                ? {
-                                      previewMedia,
-                                      toolMediaDocument: props.workspace.toolMediaDocument(),
-                                  }
-                                : {})}
-                            store={props.workspace.panel}
-                        />
+                                {...(conversation.type === "ready"
+                                    ? {
+                                          repositories: activityRepositoriesOf(
+                                              checkouts,
+                                              conversation.value,
+                                          ),
+                                      }
+                                    : {})}
+                                {...(workList ? { work: workList } : {})}
+                                canStartBrowser={
+                                    availability.online &&
+                                    openGroup !== undefined &&
+                                    props.chatId !== undefined
+                                }
+                                {...(deviceBridgeSupport && deviceBridges && openGroup
+                                    ? {
+                                          devices: {
+                                              groupId: openGroup.id,
+                                              support: deviceBridgeSupport,
+                                              bridges: deviceBridges,
+                                          },
+                                      }
+                                    : {})}
+                                browserContent={props.browserContent}
+                                browserConnectionId={props.browserConnectionId}
+                                htmlPreview={props.htmlPreview}
+                                mediaWindow={props.mediaWindow}
+                                {...(workspace.panelFile && fileReveal !== undefined
+                                    ? {
+                                          onPanelFileReveal: () => {
+                                              const file = workspace.panelFile;
+                                              if (file) fileTabReveal(file)?.path(file.path);
+                                          },
+                                      }
+                                    : {})}
+                                now={now}
+                                {...(availability.online
+                                    ? {
+                                          onActivityProcessStop: (processId: number) => {
+                                              void props.workspace
+                                                  .backgroundProcessStop(processId)
+                                                  .catch(() => undefined);
+                                          },
+                                      }
+                                    : {})}
+                                onActivityOpen={() => props.workspace.activityPanelOpen()}
+                                onUsageOpen={() => props.workspace.usagePanelOpen()}
+                                {...(openGroup
+                                    ? {
+                                          // Going to a child leaves the side pane as
+                                          // it is, so Back finds it on its tab.
+                                          onSubagentSelect: (sessionId: string) => {
+                                              props.onChatSelect(
+                                                  openGroup.id,
+                                                  sessionId as HappyAgentSessionId,
+                                              );
+                                          },
+                                      }
+                                    : {})}
+                                {...(workspace.panelFile ? { panelFile: workspace.panelFile } : {})}
+                                fileBody={mainFileBody}
+                                onPanelFileClose={() => props.workspace.filePanelClose()}
+                                onViewClose={panelViewClose}
+                                onViewTransfer={(viewId) => {
+                                    if (viewId === "artifact") {
+                                        const view = panel.artifactView;
+                                        if (!view || !props.artifacts || !openGroup) return;
+                                        props.workspace.artifactPlacementUpdate(
+                                            viewId,
+                                            "main",
+                                            artifactVersionOnScreen(
+                                                props.artifacts.tabViewer(
+                                                    panelArtifactViewId(openGroup.id),
+                                                ),
+                                                view.artifactId,
+                                                view.version,
+                                            ),
+                                        );
+                                        return;
+                                    }
+                                    const file =
+                                        viewId === HAPPY_AGENT_PANEL_FILE_VIEW_ID
+                                            ? workspace.panelFile
+                                            : workspace.fileTabs.find((tab) => tab.id === viewId);
+                                    props.workspace.viewPlacementUpdate(viewId, "main");
+                                    if (file)
+                                        props.onFileSelect(
+                                            file.groupId,
+                                            props.chatId,
+                                            file.path,
+                                            file.kind,
+                                        );
+                                }}
+                                panel={panel}
+                                {...(changeDiff === undefined ? {} : { changeDiff })}
+                                previewTool={previewTool}
+                                {...(previewMedia
+                                    ? {
+                                          previewMedia,
+                                          toolMediaDocument: props.workspace.toolMediaDocument(),
+                                      }
+                                    : {})}
+                                store={props.workspace.panel}
+                            />
+                        </ChatAttachmentsBeside>
                     ) : undefined
                 }
                 main={
@@ -13246,6 +13328,58 @@ const FLOATY_ARTIFACT_PREFIX = "artifact:";
  * What one chat has published, newest change first. The list beside a chat
  * may have been widened, so the floaty narrows it back to this conversation.
  */
+/**
+ * Opens a file or link a message carries. An attached document is a page,
+ * not a file to save. When it lives in a checkout this workspace reads, it
+ * opens the way a document in the file list does — rendered, served from its
+ * own folder so its stylesheet and scripts resolve, with the source a toggle
+ * away. Only a document the workspace cannot reach falls back to the download
+ * the host offered.
+ */
+function conversationAttachmentOpen(
+    workspace: HappyAgentWorkspaceStore,
+    online: boolean,
+    attachment: Extract<ConversationAttachment, { kind: "linked" }>,
+): void {
+    if (
+        attachment.attachmentKind === "file" &&
+        filePreviewKind(attachment.source) === "html" &&
+        online &&
+        workspace.attachmentFileOpen(attachment.source, "document")
+    ) {
+        return;
+    }
+    if (attachment.openUrl) {
+        openExternalLink(attachment.openUrl);
+        return;
+    }
+    // A file a Happy Cloud message names is kept by the server
+    // behind the reader's sign-in, so it is fetched with it and saved.
+    const bytes =
+        attachment.attachmentKind === "file"
+            ? workspace.attachmentDownload(attachment.source, attachment.name)
+            : undefined;
+    void bytes
+        ?.then((blob) => fileDownload(attachment.name, { type: "blob", blob }))
+        // The store has already put the failure up beside the transcript.
+        .catch(() => undefined);
+}
+
+/**
+ * Opens one file a tool call presented. A picture or a recording opens full
+ * size over the conversation, stepping through every one it shows; a document
+ * or any other file opens in the preview beside it.
+ */
+function conversationToolMediaOpen(
+    workspace: HappyAgentWorkspaceStore,
+    entryId: string,
+    item: ConversationMediaItem,
+    index: number,
+): void {
+    if (item.kind === "image" || item.kind === "video") workspace.toolImageOpen(entryId, index);
+    else workspace.panel.previewOpen(entryId, index);
+}
+
 function workFloatyOutputs(
     artifacts: HappyAgentArtifactCatalogSnapshot["artifacts"],
     chatId: string | undefined,
@@ -13503,6 +13637,12 @@ function HappyAgentConversationSurface(props: {
               },
           })
         : undefined;
+    // What a click in the transcript opens, when the chat sent it, the
+    // attachments sidebar opens on beside it.
+    const attachmentsReveal = (id: string) => {
+        if (conversation.attachments.some((attachment) => attachment.id === id))
+            workspace.attachmentsPanelShow(id);
+    };
     const references = messageReferencesCreate({
         instanceId: props.instanceId,
         titles,
@@ -13528,16 +13668,19 @@ function HappyAgentConversationSurface(props: {
         ...(props.artifacts
             ? {
                   // A reference opens beside the conversation, the way a file
-                  // the transcript names does, rather than leaving it.
-                  onArtifactOpen: (artifactId: HappyAgentArtifactId, version?: number) =>
-                      props.onArtifactBeside
-                          ? props.onArtifactBeside(artifactId, version)
-                          : artifactBesideOpen({
-                                artifacts: props.artifacts!,
-                                panel: workspace.panel,
-                                artifactId,
-                                ...(version === undefined ? {} : { version }),
-                            }),
+                  // the transcript names does, rather than leaving it, and the
+                  // attachments sidebar opens on it beside that.
+                  onArtifactOpen: (artifactId: HappyAgentArtifactId, version?: number) => {
+                      attachmentsReveal(`artifact:${artifactId}`);
+                      if (props.onArtifactBeside) props.onArtifactBeside(artifactId, version);
+                      else
+                          artifactBesideOpen({
+                              artifacts: props.artifacts!,
+                              panel: workspace.panel,
+                              artifactId,
+                              ...(version === undefined ? {} : { version }),
+                          });
+                  },
               }
             : {}),
     });
@@ -13776,50 +13919,26 @@ function HappyAgentConversationSurface(props: {
             onLinkOpen={props.onLinkOpen}
             linkOpenDefault={props.linkOpenDefault}
             onImageOpen={(messageId, attachmentId) => {
-                if (props.happyAgentOnline()) workspace.imageOpen(messageId, attachmentId);
+                if (!props.happyAgentOnline()) return;
+                workspace.imageOpen(messageId, attachmentId);
+                attachmentsReveal(`message:${messageId}:${attachmentId}`);
             }}
             onAttachmentOpen={(attachment) => {
-                // An attached document is a page, not a file to save. When it
-                // lives in a checkout this workspace reads, it opens the way a
-                // document in the file list does — rendered, served from its own
-                // folder so its stylesheet and scripts resolve, with the source
-                // a toggle away. Only a document the workspace cannot reach
-                // falls back to the download the host offered.
-                if (
-                    attachment.attachmentKind === "file" &&
-                    filePreviewKind(attachment.source) === "html" &&
-                    props.happyAgentOnline() &&
-                    workspace.attachmentFileOpen(attachment.source, "document")
-                ) {
-                    return;
-                }
-                if (attachment.openUrl) {
-                    openExternalLink(attachment.openUrl);
-                    return;
-                }
-                // A file a Happy Cloud message names is kept by the server
-                // behind the reader's sign-in, so it is fetched with it and saved.
-                const bytes =
-                    attachment.attachmentKind === "file"
-                        ? workspace.attachmentDownload(attachment.source, attachment.name)
-                        : undefined;
-                void bytes
-                    ?.then((blob) => fileDownload(attachment.name, { type: "blob", blob }))
-                    // The store has already put the failure up beside the transcript.
-                    .catch(() => undefined);
+                const message = conversation.attachments.find(
+                    (listed) => listed.kind === "message" && listed.attachment.id === attachment.id,
+                );
+                if (message) attachmentsReveal(message.id);
+                conversationAttachmentOpen(workspace, props.happyAgentOnline(), attachment);
             }}
             onToolSelect={(entryId) => workspace.panel.previewOpen(entryId)}
             onToolMediaOpen={(entryId, tool, index) => {
-                // A picture or a recording opens full size over the
-                // conversation, stepping through every one it shows; a document
-                // or any other file opens in the preview beside it.
                 const item =
                     tool.presentation?.type === "media"
                         ? tool.presentation.items[index]
                         : undefined;
-                if (item?.kind === "image" || item?.kind === "video")
-                    workspace.toolImageOpen(entryId, index);
-                else if (item !== undefined) workspace.panel.previewOpen(entryId, index);
+                if (item === undefined) return;
+                attachmentsReveal(`media:${entryId}:${String(index)}`);
+                conversationToolMediaOpen(workspace, entryId, item, index);
             }}
             onDelegationSelect={(sessionId) =>
                 props.onChatSelect(props.groupId, sessionId as HappyAgentSessionId)
