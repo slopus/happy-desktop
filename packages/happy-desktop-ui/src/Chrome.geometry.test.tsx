@@ -30,6 +30,9 @@ const pane = (id: string, busy = false, closable = true) => (
 it.each([false, true])(
     "centres the sidebar's separator on the band (collapsed: %s)",
     async (collapsed) => {
+        /* The desktop shell moves the traffic lights one card gap down, and
+           the band's controls follow it into the cards' band. */
+        document.documentElement.style.setProperty("--happy-window-controls-shift-y", "8px");
         const view = createRenderer().render(
             () => (
                 <AppShell
@@ -67,6 +70,7 @@ it.each([false, true])(
         console.log(
             `header ${collapsed ? "collapsed" : "expanded"}: band=${band.height}px left=${left.height}px centre offset=${left.y + left.height / 2 - (band.y + band.height / 2)}`,
         );
+        document.documentElement.style.removeProperty("--happy-window-controls-shift-y");
     },
 );
 

@@ -582,7 +582,7 @@ const defaultAgent = {
     },
     targets: { kind: "agent", all: true },
     enabled: true,
-    version: 1,
+    version: "1",
     scope: "access",
     createdBy: null,
     updatedBy: null,
@@ -607,7 +607,7 @@ const policyAgents = {
     },
     targets: { kind: "policy", all: true },
     enabled: true,
-    version: 1,
+    version: "1",
     scope: "access",
     createdBy: null,
     updatedBy: null,
@@ -654,14 +654,14 @@ describe("task and bot policies, and who changes policies", () => {
                 mode: "allow",
                 description: defaultAgent.description,
                 rules: defaultAgent.rules,
-                version: 1,
+                version: "1",
             },
             {
                 targets: { kind: "policy", all: true },
                 mode: "allow",
                 description: policyAgents.description,
                 rules: policyAgents.rules,
-                version: 1,
+                version: "1",
             },
         ]);
     });
@@ -710,7 +710,7 @@ describe("task and bot policies, and who changes policies", () => {
         const { store } = await loaded([defaultAgent], {
             routes: { "PUT v0/policies/default-agent/enabled": refusal },
         });
-        await expect(store.policyEnabledUpdate("default-agent", 1, false)).rejects.toThrow(
+        await expect(store.policyEnabledUpdate("default-agent", "1", false)).rejects.toThrow(
             "The server's policies do not let you change the policies of computers.",
         );
     });

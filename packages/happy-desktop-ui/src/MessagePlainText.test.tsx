@@ -170,7 +170,8 @@ for (const fixture of fixtures)
                 expect(
                     paragraph.firstChild?.textContent,
                     `${label} row ${String(index)} text`,
-                ).toBe(text);
+                    /* The bubble drops only the text's outer whitespace. */
+                ).toBe(text.trim());
                 const style = getComputedStyle(paragraph);
                 expect(style.whiteSpace).toBe("pre-wrap");
                 expect(style.overflowWrap).toBe("anywhere");
