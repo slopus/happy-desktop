@@ -52,7 +52,9 @@ function server(installed: boolean) {
                         kind: "feature",
                         name: "Pipelines",
                         description: "Pipelines in the sidebar.",
-                        installed: state.installed,
+                        install: state.installed
+                            ? { state: "ready", installationId: "pipelines" }
+                            : { state: "notInstalled", installationId: null },
                         auth: { required: false, methods: [] },
                     },
                 ],
@@ -107,8 +109,10 @@ it("lets a member who manages nothing install Pipelines, but not an integration"
     const rows = view.getAllByRole("listitem");
     const github = rows.find((row) => row.textContent?.includes("GitHub"))!;
     const pipelines = rows.find((row) => row.textContent?.includes("Pipelines"))!;
-    expect(within(github).queryByRole("button", { name: "Install" })).toBeNull();
-    expect(pipelines.textContent).toContain("Feature");
+    // An integration's Install stays on show, refused with the reason why.
+    const githubInstall = within(github).getByRole("button", { name: "Install" });
+    expect((githubInstall as HTMLButtonElement).disabled).toBe(true);
+    expect(githubInstall.title).toBe("Only people who manage plugins can install them.");
 
     fireEvent.click(within(pipelines).getByRole("button", { name: "Install" }));
     expect(cloud.sent.at(-1)).toEqual({
@@ -122,7 +126,9 @@ it("lets a member who manages nothing install Pipelines, but not an integration"
         ]),
     );
     // Installed once, it is not offered again.
-    await waitFor(() => expect(view.queryByRole("button", { name: "Install" })).toBeNull());
+    await waitFor(() =>
+        expect(view.queryAllByRole("listitem").some((row) => row.textContent?.includes("Pipelines"))).toBe(false),
+    );
 });
 
 it("uninstalls Pipelines after saying nothing is deleted, with nothing to sign in or label", async () => {
