@@ -168,6 +168,15 @@
     border-radius: var(--happy-radius-md);
 }
 
+/* A clip the document names, played in place at the measure's width. */
+.happy-markdown-document__video {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--happy-radius-md);
+    background: var(--surface-inverse);
+}
+
 /* A picture opens full screen on a click, the way one in the chat does. */
 .happy-markdown-document__picture-open {
     display: block;

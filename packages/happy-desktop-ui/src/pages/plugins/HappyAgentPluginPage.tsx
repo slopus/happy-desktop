@@ -29,6 +29,7 @@ import {
     pluginInstallationTitle,
     usePluginAct,
 } from "./pluginPresentation";
+import { PluginStoreDetail } from "./PluginStoreDetail";
 
 /** Why a setup was refused: the overall reason and, by field key, what is wrong with each. */
 export interface HappyAgentPluginSetupRefusal {
@@ -66,6 +67,18 @@ export interface HappyAgentPluginPageProps {
         installationId: string,
         tools: HappyAgentPluginDefaultTools,
     ) => Promise<unknown>;
+    /** Lets agents have exactly the tools of these store tool groups of an installation. */
+    onDefaultToolGroupsChange?: (
+        installationId: string,
+        groupIds: readonly string[],
+    ) => Promise<unknown>;
+    /** Opens a setup guide's link in the person's browser. */
+    onLinkOpen?: (url: string) => void;
+    /**
+     * Opens with its setup dialog shown, as Configure on a store row asks.
+     * Read when the page mounts; the dialog then opens and closes by itself.
+     */
+    configureOpen?: boolean;
     /**
      * Drawn inside a page that already has the header and the scrolling, such
      * as Settings: just the content, with no header or scrollport of its own.
@@ -79,7 +92,9 @@ export interface HappyAgentPluginPageProps {
 }
 
 /**
- * HappyAgentPluginPage — one plugin: what it is and the tools it gives agents,
+ * HappyAgentPluginPage — one plugin. A plugin with a store page reads as an
+ * app store's page (`PluginStoreDetail`); one without keeps the plain page:
+ * what it is and the tools it gives agents,
  * then each of the team's installations of it, with the way to set each up. A
  * feature plugin is the reader's own: they install and uninstall it whatever
  * they may manage, and it has nothing to set up.
@@ -116,6 +131,13 @@ export function HappyAgentPluginPage(props: HappyAgentPluginPageProps) {
                     icon={snapshot.loading ? "clock" : "plugin"}
                     size="panel"
                     title={snapshot.loading ? "Loading plugin…" : "Plugin not found"}
+                />
+            ) : plugin?.store ? (
+                <PluginStoreDetail
+                    installations={installations}
+                    manage={snapshot.manage}
+                    page={props}
+                    plugin={{ ...plugin, store: plugin.store }}
                 />
             ) : (
                 <>

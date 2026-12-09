@@ -210,6 +210,8 @@
 
 /* ---- Mark -------------------------------------------------------------- */
 
+/* Cut to a squircle by the mask the component sets; no outline, the picture
+   is the icon's own edge. */
 .happy-agent-plugin-mark {
     display: flex;
     flex: none;
@@ -217,29 +219,43 @@
     justify-content: center;
     box-sizing: border-box;
     overflow: hidden;
-    border: 1px solid var(--divider);
-    background-color: var(--surface-high);
+    background-color: var(--surface-selected);
     background-position: center;
     background-size: cover;
     color: var(--text-secondary);
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-size: 100% 100%;
 }
 
 .happy-agent-plugin-mark[data-size="badge"] {
     width: 16px;
     height: 16px;
-    border-radius: 4px;
 }
 
 .happy-agent-plugin-mark[data-size="row"] {
     width: 36px;
     height: 36px;
-    border-radius: 8px;
+}
+
+.happy-agent-plugin-mark[data-size="dialog"] {
+    width: 28px;
+    height: 28px;
+}
+
+.happy-agent-plugin-mark[data-size="feature"] {
+    width: 40px;
+    height: 40px;
+}
+
+.happy-agent-plugin-mark[data-size="tile"] {
+    width: 52px;
+    height: 52px;
 }
 
 .happy-agent-plugin-mark[data-size="hero"] {
-    width: 56px;
-    height: 56px;
-    border-radius: 12px;
+    width: 128px;
+    height: 128px;
 }
 
 .happy-agent-plugin-mark__image {
@@ -460,4 +476,978 @@
     max-width: none;
     margin-inline: 0;
     padding: 0;
+}
+
+/* ==== P-045 Plugin store ================================================ */
+
+.happy-plugin-store__content {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: 32px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--happy-content-measure);
+    margin-inline: auto;
+    padding: 4px var(--happy-content-gutter) 48px;
+}
+
+.happy-agent-plugins--embedded > .happy-plugin-store__content {
+    max-width: none;
+    margin-inline: 0;
+    padding: 0;
+}
+
+.happy-plugin-store__bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.happy-plugin-store__search {
+    flex: 0 1 240px;
+    min-width: 160px;
+    margin-inline-start: auto;
+}
+
+.happy-plugin-store__note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-plugin-store__shelf {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.happy-plugin-store__shelf-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-plugin-store__shelf-title {
+    flex: 1 1 auto;
+    margin: 0;
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 28px;
+    letter-spacing: -0.01em;
+}
+
+.happy-plugin-store__shelf-action {
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-link);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+/* Rows wrap three to a line, each a third of the shelf less the gaps; two or
+   one on a narrower shelf, which the rows read from the shelf's own width. */
+.happy-plugin-store__grid {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 24px;
+    container-type: inline-size;
+}
+
+.happy-plugin-store-row {
+    display: flex;
+    flex: 0 0 calc((100% - 48px) / 3);
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    min-width: 0;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--divider);
+}
+
+@container (width < 760px) {
+    .happy-plugin-store-row {
+        flex-basis: calc((100% - 24px) / 2);
+    }
+}
+
+@container (width < 480px) {
+    .happy-plugin-store-row {
+        flex-basis: 100%;
+    }
+}
+
+.happy-plugin-store-row__open {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-plugin-store-row__open[data-static] {
+    cursor: default;
+}
+
+.happy-plugin-store-row__open:focus-visible {
+    border-radius: 12px;
+    outline: 2px solid var(--text-link);
+    outline-offset: 2px;
+}
+
+.happy-plugin-store-row__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-plugin-store-row__name {
+    overflow: hidden;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-plugin-store-row__tagline,
+.happy-plugin-store-row__meta {
+    display: flex;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-plugin-store-row__tagline {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+}
+
+.happy-plugin-store-row__tagline[data-tone="error"] {
+    color: var(--text-destructive);
+}
+
+/* ---- Pill -------------------------------------------------------------- */
+
+.happy-plugin-store-pill {
+    flex: none;
+    min-width: 72px;
+}
+
+.happy-plugin-store-pill[data-action="configure"][data-variant="secondary"] {
+    background: var(--box-warning-background);
+    color: var(--box-warning-text);
+}
+
+.happy-plugin-store-pill[data-on-artwork] {
+    background: var(--button-primary-tint);
+    color: var(--button-primary-background);
+}
+
+/* ---- Featured ---------------------------------------------------------- */
+
+.happy-plugin-store__featured {
+    display: flex;
+    gap: 24px;
+}
+
+.happy-plugin-store-feature {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--surface-inverse);
+    color: var(--button-primary-tint);
+}
+
+.happy-plugin-store-feature__art {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 200px;
+    margin: 0;
+    padding: 20px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+/* The artwork fills the card behind its words. */
+.happy-plugin-store-feature__image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.happy-plugin-store-feature__words {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 60%;
+}
+
+.happy-plugin-store-feature__eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 16px;
+    opacity: 0.85;
+}
+
+.happy-plugin-store-feature__headline {
+    font-size: 24px;
+    font-weight: 750;
+    line-height: 28px;
+    letter-spacing: -0.015em;
+}
+
+.happy-plugin-store-feature__foot {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    background: color-mix(in srgb, var(--button-primary-background) 35%, transparent);
+}
+
+.happy-plugin-store-feature__name {
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-plugin-store-feature__tagline {
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0.85;
+}
+
+/* ---- One plugin -------------------------------------------------------- */
+
+.happy-plugin-store-page {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    min-width: 0;
+}
+
+.happy-plugin-store-page__hero {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.happy-plugin-store-page__hero-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.happy-plugin-store-page__name {
+    margin: 0;
+    color: var(--text);
+    font-size: 32px;
+    font-weight: 750;
+    line-height: 40px;
+    letter-spacing: -0.02em;
+}
+
+.happy-plugin-store-page__tagline {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 17px;
+    line-height: 24px;
+}
+
+.happy-plugin-store-page__publisher {
+    margin: 0;
+    color: var(--text-link);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+}
+
+.happy-plugin-store-page__actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-top: 12px;
+}
+
+.happy-plugin-store-page__actions .happy-plugin-store-pill {
+    min-width: 112px;
+}
+
+.happy-plugin-store-page__note {
+    margin: 0;
+    padding-inline-start: 4px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-plugin-store-page__section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-plugin-store-page__heading-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.happy-plugin-store-page__heading-row > .happy-plugin-store-page__heading {
+    flex: 1 1 auto;
+}
+
+.happy-plugin-store-page__heading {
+    margin: 0;
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 28px;
+    letter-spacing: -0.01em;
+}
+
+/* ---- Notice ------------------------------------------------------------ */
+
+/* A neutral fill with no edge; only the glyph carries the tone. */
+.happy-plugin-store-notice {
+    background: var(--surface-pressed);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 16px;
+    border-radius: 14px;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-plugin-store-notice > .happy-vector-icon {
+    flex: none;
+}
+
+.happy-plugin-store-notice[data-tone="attention"] > .happy-vector-icon {
+    color: var(--box-warning-text);
+}
+
+.happy-plugin-store-notice[data-tone="danger"] > .happy-vector-icon {
+    color: var(--text-destructive);
+}
+
+.happy-plugin-store-notice__text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.happy-plugin-store-notice__text > strong {
+    font-weight: 650;
+}
+
+/* ---- Facts ------------------------------------------------------------- */
+
+.happy-plugin-store-facts {
+    display: flex;
+    margin: 0;
+    padding-block: 16px;
+    border-block: 1px solid var(--divider);
+}
+
+.happy-plugin-store-facts__fact {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding-inline: 8px;
+    text-align: center;
+}
+
+.happy-plugin-store-facts__fact + .happy-plugin-store-facts__fact {
+    border-inline-start: 1px solid var(--divider);
+}
+
+.happy-plugin-store-facts__label {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.happy-plugin-store-facts__value {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 24px;
+}
+
+.happy-plugin-store-facts__value[data-tone="ready"] > .happy-icon {
+    color: var(--success);
+}
+
+.happy-plugin-store-facts__value[data-tone="attention"] {
+    color: var(--box-warning-text);
+}
+
+.happy-plugin-store-facts__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: currentColor;
+}
+
+.happy-plugin-store-facts__detail {
+    min-height: 18px;
+    margin: 0;
+    overflow: hidden;
+    max-width: 100%;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---- Gallery ----------------------------------------------------------- */
+
+.happy-plugin-store-gallery__arrows {
+    display: flex;
+    flex: none;
+    gap: 8px;
+}
+
+/* A sideways scrollport the full width of the column; its gutter is the track's. */
+.happy-plugin-store-gallery {
+    display: flex;
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+}
+
+.happy-plugin-store-gallery__track {
+    display: flex;
+    flex: none;
+    gap: 16px;
+    padding: 2px 2px 12px;
+}
+
+.happy-plugin-store-gallery__shot {
+    display: flex;
+    flex: none;
+    height: 360px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 14px;
+    background: var(--surface-selected);
+    cursor: zoom-in;
+    scroll-snap-align: start;
+}
+
+.happy-plugin-store-gallery__shot:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: 2px;
+}
+
+.happy-plugin-store-gallery__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* ---- Tool groups ------------------------------------------------------- */
+
+.happy-plugin-groups {
+    display: flex;
+    flex-direction: column;
+    padding-inline: 16px;
+    border-radius: 14px;
+    background: var(--groupped-background);
+}
+
+.happy-plugin-groups__group {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-block: 16px;
+}
+
+.happy-plugin-groups__group + .happy-plugin-groups__group {
+    border-top: 1px solid var(--divider);
+}
+
+.happy-plugin-groups__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-plugin-groups__head:focus-visible {
+    border-radius: 8px;
+    outline: 2px solid var(--text-link);
+    outline-offset: 4px;
+}
+
+.happy-plugin-groups__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-plugin-groups__title {
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-plugin-groups__description {
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-plugin-groups__count {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+/* The tools sit under the group's words, past its glyph. */
+.happy-plugin-groups__tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0 0 0 52px;
+    list-style: none;
+}
+
+.happy-plugin-groups__tool {
+    padding: 4px 10px;
+    border: 1px solid var(--divider);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-plugin-group-glyph {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+}
+
+.happy-plugin-group-glyph[data-tone="green"] {
+    background: var(--happy-tile-green-fill);
+    color: var(--happy-tile-green);
+}
+
+.happy-plugin-group-glyph[data-tone="orange"] {
+    background: var(--happy-tile-orange-fill);
+    color: var(--happy-tile-orange);
+}
+
+.happy-plugin-group-glyph[data-tone="blue"] {
+    background: var(--happy-tile-blue-fill);
+    color: var(--happy-tile-blue);
+}
+
+.happy-plugin-group-glyph[data-tone="indigo"] {
+    background: var(--happy-tile-indigo-fill);
+    color: var(--happy-tile-indigo);
+}
+
+.happy-plugin-group-glyph[data-tone="purple"] {
+    background: var(--happy-tile-purple-fill);
+    color: var(--happy-tile-purple);
+}
+
+.happy-plugin-group-glyph[data-tone="red"] {
+    background: var(--happy-tile-red-fill);
+    color: var(--happy-tile-red);
+}
+
+.happy-plugin-group-glyph[data-tone="teal"] {
+    background: var(--happy-tile-teal-fill);
+    color: var(--happy-tile-teal);
+}
+
+/* ---- About and information --------------------------------------------- */
+
+.happy-plugin-store-page__columns {
+    display: flex;
+    align-items: flex-start;
+    gap: 48px;
+}
+
+.happy-plugin-store-page__about {
+    flex: 1 1 auto;
+}
+
+.happy-plugin-store-page__info {
+    flex: 0 0 280px;
+}
+
+.happy-plugin-store-page__facts-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+}
+
+.happy-plugin-store-page__info-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-block: 10px;
+    border-bottom: 1px solid var(--divider);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-plugin-store-page__info-row > dt {
+    color: var(--text-secondary);
+}
+
+.happy-plugin-store-page__info-row > dd {
+    margin: 0;
+    color: var(--text);
+    font-weight: 500;
+    text-align: end;
+}
+
+.happy-plugin-store-page__installations {
+    display: flex;
+    flex-direction: column;
+}
+
+.happy-plugin-store-page__installation {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 28px;
+    padding-block: 10px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-plugin-store-page__installation-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---- Configure dialog -------------------------------------------------- */
+
+/* The setup dialog is drawn on the page's own white, not the raised grey. */
+.happy-plugin-configure .happy-modal__dialog {
+    background: var(--surface);
+}
+
+/* With a guide the card widens to read the guide beside the form. */
+.happy-plugin-configure--guide .happy-modal__dialog {
+    width: min(1000px, calc(100vw - 48px));
+}
+
+.happy-plugin-configure__split {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+}
+
+/* The form holds still while the guide beside it scrolls by. */
+.happy-plugin-configure__split > .happy-plugin-configure__form {
+    position: sticky;
+    top: 0;
+    flex: 0 0 360px;
+}
+
+.happy-plugin-configure__form {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding-top: 12px;
+}
+
+.happy-plugin-configure__step {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.happy-plugin-configure__step-title {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-plugin-configure__methods {
+    display: flex;
+    gap: 8px;
+}
+
+.happy-plugin-configure__methods[data-stacked] {
+    flex-direction: column;
+}
+
+.happy-plugin-configure__method {
+    display: flex;
+    flex: 1 1 0%;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-plugin-configure__method[aria-checked="true"] {
+    border-color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--text);
+}
+
+.happy-plugin-configure__method:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: 2px;
+}
+
+.happy-plugin-configure__radio {
+    flex: none;
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    border: 1.5px solid var(--radio-inactive);
+    border-radius: 999px;
+}
+
+.happy-plugin-configure__method[aria-checked="true"] .happy-plugin-configure__radio {
+    border: 5px solid var(--radio-active);
+}
+
+.happy-plugin-configure__method-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-plugin-configure__method-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-plugin-configure__tag {
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--happy-tile-green-fill);
+    color: var(--success);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-plugin-configure__method-summary {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-plugin-configure__connect {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+}
+
+.happy-plugin-configure__connect-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-plugin-configure__connect-title {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-plugin-configure__connect-detail {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-plugin-configure__fields {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.happy-plugin-configure__error {
+    margin: 0;
+    color: var(--text-destructive);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-plugin-configure__groups {
+    display: flex;
+    flex-direction: column;
+    padding-inline: 12px;
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+}
+
+.happy-plugin-configure__group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-block: 12px;
+}
+
+.happy-plugin-configure__group + .happy-plugin-configure__group {
+    border-top: 1px solid var(--divider);
+}
+
+.happy-plugin-configure__group-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-plugin-configure__group-title {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-plugin-configure__group-detail {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-plugin-configure__summary {
+    flex: 1 1 auto;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-plugin-configure__guide {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px 16px 16px;
+    border-radius: 12px;
+    background: var(--groupped-background);
+    color: var(--text);
+}
+
+.happy-plugin-configure__guide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 28px;
 }

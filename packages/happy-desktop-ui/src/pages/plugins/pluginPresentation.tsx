@@ -1,17 +1,59 @@
 import { useState } from "react";
 import type {
+    HappyAgentPlugin,
+    HappyAgentPluginPricingKind,
     HappyAgentPluginImage,
     HappyAgentPluginInstallation,
     HappyAgentPluginInstallationStatus,
 } from "happy-desktop-state";
-import { Icon } from "../../Icon";
+import { Button } from "../../Button";
+import { Ionicon } from "../../vectorIcons/VectorIcon";
 import { thumbhashDataUrl } from "../../thumbhashDataUrl";
 
-/** A plugin's picture over its ThumbHash, or the plugin glyph when it has none. */
+/**
+ * The superellipse (n = 5) the iOS home screen cuts app icons to, as a mask
+ * over a 100 × 100 box: corners that ease into the sides instead of a circle's
+ * arc meeting a straight edge.
+ */
+const SQUIRCLE_MASK = (() => {
+    const exponent = 2 / 5;
+    const points: string[] = [];
+    for (let step = 0; step <= 120; step++) {
+        const angle = (step / 120) * Math.PI * 2;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        const x = 50 + 50 * Math.sign(cos) * Math.abs(cos) ** exponent;
+        const y = 50 + 50 * Math.sign(sin) * Math.abs(sin) ** exponent;
+        points.push(`${x.toFixed(2)},${y.toFixed(2)}`);
+    }
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M${points.join("L")}Z'/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+})();
+
+/**
+ * How large a plugin's mark is drawn: `badge` beside a name in running text,
+ * `row` in a settings list, `tile` on a store shelf, `feature` on a featured
+ * card, `dialog` leading the setup dialog and `hero` heading its page.
+ */
+export type PluginMarkSize = "badge" | "row" | "tile" | "feature" | "dialog" | "hero";
+
+const GLYPH_SIZE: Record<PluginMarkSize, number> = {
+    badge: 12,
+    row: 16,
+    tile: 24,
+    feature: 20,
+    dialog: 18,
+    hero: 48,
+};
+
+/**
+ * A plugin's picture, cut to a squircle and painted over its ThumbHash until
+ * it loads, or the plugin glyph when it has none. No outline: the picture is
+ * the icon's own edge.
+ */
 export function PluginMark(props: {
     readonly image: HappyAgentPluginImage | null;
-    /** `badge` is a 16 px mark beside a name in running text. */
-    readonly size: "badge" | "row" | "hero";
+    readonly size: PluginMarkSize;
 }) {
     const placeholder = props.image?.thumbhash
         ? thumbhashDataUrl(props.image.thumbhash)
@@ -22,7 +64,11 @@ export function PluginMark(props: {
             className="happy-agent-plugin-mark"
             data-happy-desktop-ui="happy-agent-plugin-mark"
             data-size={props.size}
-            {...(placeholder ? { style: { backgroundImage: `url("${placeholder}")` } } : {})}
+            style={{
+                maskImage: SQUIRCLE_MASK,
+                WebkitMaskImage: SQUIRCLE_MASK,
+                ...(placeholder ? { backgroundImage: `url("${placeholder}")` } : {}),
+            }}
         >
             {props.image ? (
                 <img
@@ -32,10 +78,7 @@ export function PluginMark(props: {
                     src={props.image.url}
                 />
             ) : (
-                <Icon
-                    name="plugin"
-                    size={props.size === "hero" ? 24 : props.size === "badge" ? 12 : 16}
-                />
+                <Ionicon name="extension-puzzle-outline" size={GLYPH_SIZE[props.size]} />
             )}
         </span>
     );
@@ -115,4 +158,76 @@ export function usePluginAct(): {
         },
         errorClear: () => setError(undefined),
     };
+}
+
+/** What a plugin's one button says and does, from its `install.state`. */
+export type PluginStoreAction = "install" | "open" | "configure";
+
+export function pluginStoreAction(plugin: HappyAgentPlugin): PluginStoreAction {
+    return plugin.install.state === "ready"
+        ? "open"
+        : plugin.install.state === "needsSetup"
+          ? "configure"
+          : "install";
+}
+
+const ACTION_LABEL: Record<PluginStoreAction, string> = {
+    install: "Install",
+    open: "Open",
+    configure: "Configure",
+};
+
+/**
+ * The store's one button for a plugin, a pill like an app store's: Install,
+ * Open, or Configure in the warning tone while it waits for setup. Its label
+ * never changes while the act runs; `loading` shows the work.
+ */
+export function PluginStorePill(props: {
+    readonly action: PluginStoreAction;
+    readonly onPress: () => void;
+    readonly loading?: boolean;
+    readonly disabled?: boolean;
+    readonly title?: string;
+    /** `large` heads a plugin's page; `small` sits on a shelf row. */
+    readonly size?: "small" | "large";
+    /** A featured card's pill stands on its artwork. */
+    readonly onArtwork?: boolean;
+    /** A large pill for something already set up: secondary rather than primary. */
+    readonly quiet?: boolean;
+}) {
+    const size = props.size ?? "small";
+    return (
+        <Button
+            className="happy-plugin-store-pill"
+            data-action={props.action}
+            {...(props.onArtwork ? { "data-on-artwork": "" } : {})}
+            disabled={props.disabled === true}
+            loading={props.loading === true}
+            onClick={(event) => {
+                // A shelf row opens the plugin; its button does only its own act.
+                event.stopPropagation();
+                props.onPress();
+            }}
+            size={size === "large" ? "medium" : "small"}
+            {...(props.title === undefined ? {} : { title: props.title })}
+            variant={
+                size === "large" && props.action !== "open" && props.quiet !== true
+                    ? "primary"
+                    : "secondary"
+            }
+        >
+            {ACTION_LABEL[props.action]}
+        </Button>
+    );
+}
+
+const PRICING_LABEL: Record<HappyAgentPluginPricingKind, string> = {
+    free: "Free",
+    payPerUse: "Pay per use",
+    ownAccount: "Your own plan",
+};
+
+/** How a plugin is paid, in one or two words; never a price. */
+export function pluginPricingLabel(kind: HappyAgentPluginPricingKind): string {
+    return PRICING_LABEL[kind];
 }

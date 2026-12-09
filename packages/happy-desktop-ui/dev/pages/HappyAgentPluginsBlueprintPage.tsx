@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type {
     HappyAgentCustomPlugin,
     HappyAgentPlugin,
@@ -6,7 +7,15 @@ import type {
 } from "happy-desktop-state";
 import { HappyAgentPluginPage } from "../../src/pages/plugins/HappyAgentPluginPage";
 import { HappyAgentPluginsPage } from "../../src/pages/plugins/HappyAgentPluginsPage";
+import { PluginConfigureDialog } from "../../src/pages/plugins/PluginConfigureDialog";
+import { ThemeScope } from "../../src/ThemeScope";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
+import {
+    githubInstallation,
+    githubPlugin,
+    storeGithubReady,
+    storeSnapshot,
+} from "./pluginStoreFixtures";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "P-045";
@@ -48,6 +57,8 @@ const github: HappyAgentPlugin = {
     multiInstance: true,
     installRefusal: null,
     catalog: null,
+    install: { state: "notInstalled", installationId: null },
+    store: null,
 };
 
 const linear: HappyAgentPlugin = {
@@ -63,6 +74,8 @@ const linear: HappyAgentPlugin = {
     multiInstance: true,
     installRefusal: null,
     catalog: null,
+    install: { state: "notInstalled", installationId: null },
+    store: null,
 };
 
 const weather: HappyAgentPlugin = {
@@ -78,6 +91,8 @@ const weather: HappyAgentPlugin = {
     multiInstance: true,
     installRefusal: null,
     catalog: null,
+    install: { state: "notInstalled", installationId: null },
+    store: null,
 };
 
 const githubActive: HappyAgentPluginInstallation = {
@@ -95,6 +110,7 @@ const githubActive: HappyAgentPluginInstallation = {
     available: true,
     enabled: true,
     defaultTools: { kind: "listed", tools: ["list_issues", "comment"] },
+    defaultToolGroups: [],
 };
 
 const githubSecond: HappyAgentPluginInstallation = {
@@ -125,6 +141,7 @@ const retired: HappyAgentPluginInstallation = {
     available: false,
     enabled: true,
     defaultTools: null,
+    defaultToolGroups: [],
 };
 
 /* A feature plugin: the reader's own Pipelines, installed by everyone until they uninstall it. */
@@ -150,6 +167,8 @@ const pipelines: HappyAgentPlugin = {
     multiInstance: false,
     installRefusal: null,
     catalog: null,
+    install: { state: "notInstalled", installationId: null },
+    store: null,
 };
 
 const pipelinesInstalled: HappyAgentPluginInstallation = {
@@ -167,6 +186,7 @@ const pipelinesInstalled: HappyAgentPluginInstallation = {
     available: true,
     enabled: true,
     defaultTools: null,
+    defaultToolGroups: [],
 };
 
 /** A member who manages nothing, with Pipelines installed, as everyone starts. */
@@ -221,6 +241,8 @@ const daemonPlugin = (
     multiInstance: false,
     installRefusal,
     catalog: id === "figma-export" ? "cluster" : "public",
+    install: { state: "notInstalled", installationId: null },
+    store: null,
 });
 
 const releaseNotes = daemonPlugin(
@@ -259,6 +281,7 @@ const daemonInstallation = (
     available: true,
     enabled: true,
     defaultTools: null,
+    defaultToolGroups: [],
 });
 
 const daemon: HappyAgentPluginsSnapshot = {
@@ -352,6 +375,8 @@ const customOnly: HappyAgentPluginsSnapshot = {
 const settle = (): Promise<void> => Promise.resolve();
 
 const detailHandlers = {
+    onDefaultToolGroupsChange: settle,
+    onLinkOpen: () => undefined,
     onConfigure: async (_id: string, _method: string, values: ReadonlyMap<string, string>) =>
         values.get("token") === "bad"
             ? {
@@ -367,6 +392,28 @@ const detailHandlers = {
     onRemove: settle,
 };
 
+const STORE_WINDOW = { width: 1100, height: 1500 } as const;
+const PAGE_WINDOW = { width: 1100, height: 1700 } as const;
+const DIALOG_WINDOW = { width: 1100, height: 900 } as const;
+
+const dialogHandlers = {
+    onClose: () => undefined,
+    onConfigure: detailHandlers.onConfigure,
+    onConnect: settle,
+    onDefaultToolGroupsChange: settle,
+    onDisconnect: settle,
+    onLinkOpen: () => undefined,
+};
+
+/** Holds a dialog's window-fixed overlay inside its specimen. */
+function DialogStage(props: { readonly children: ReactNode }) {
+    return (
+        <div style={{ position: "relative", transform: "translateZ(0)", display: "flex" }}>
+            {props.children}
+        </div>
+    );
+}
+
 export function HappyAgentPluginsBlueprintPage() {
     return (
         <ComponentPage
@@ -376,6 +423,125 @@ export function HappyAgentPluginsBlueprintPage() {
             title="Plugins"
             width={WINDOW.width + 64}
         >
+            <FullScreenSpecimen
+                detail="The store, Discover: search, the three tabs, two featured plugins on their own artwork, what is installed, then a shelf per category. Each row has one pill: Install, Open, or Configure in the warning tone while it waits for setup."
+                label="Store, Discover"
+                number="S1"
+                screen="s1-store-1100x1500"
+                window={STORE_WINDOW}
+            >
+                <HappyAgentPluginsPage
+                    onPluginInstall={settle}
+                    onPluginOpen={() => undefined}
+                    plugins={storeSnapshot}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The same store in the dark appearance."
+                label="Store, Discover, dark"
+                number="S2"
+                screen="s2-store-dark-1100x1500"
+                window={STORE_WINDOW}
+            >
+                <ThemeScope mode="dark">
+                    <HappyAgentPluginsPage
+                        onPluginInstall={settle}
+                        onPluginOpen={() => undefined}
+                        plugins={storeSnapshot}
+                    />
+                </ThemeScope>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A plugin not installed: its squircle, name, tagline and maker, Install with who it is for and how it is paid, the facts, the desktop previews in one sideways row, what agents can do, about and information."
+                label="Plugin page, not installed"
+                number="S3"
+                screen="s3-image-1100x1700"
+                window={PAGE_WINDOW}
+            >
+                <HappyAgentPluginPage
+                    {...detailHandlers}
+                    pluginId="image"
+                    plugins={storeSnapshot}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Installed but waiting for a sign-in: Configure, the one-step-left banner, and the tool groups, one opened to its actions."
+                label="Plugin page, needs setup"
+                number="S4"
+                screen="s4-github-1100x1700"
+                window={PAGE_WINDOW}
+            >
+                <HappyAgentPluginPage
+                    {...detailHandlers}
+                    pluginId="github"
+                    plugins={storeSnapshot}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The same page in the dark appearance."
+                label="Plugin page, needs setup, dark"
+                number="S5"
+                screen="s5-github-dark-1100x1700"
+                window={PAGE_WINDOW}
+            >
+                <ThemeScope mode="dark">
+                    <HappyAgentPluginPage
+                        {...detailHandlers}
+                        pluginId="github"
+                        plugins={storeSnapshot}
+                    />
+                </ThemeScope>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Configure: how it signs in, connecting in the browser, and which tool groups agents get. The recommended method is chosen first."
+                label="Configure dialog"
+                number="S6"
+                screen="s6-configure-1100x900"
+                window={DIALOG_WINDOW}
+            >
+                <DialogStage>
+                    <PluginConfigureDialog
+                        {...dialogHandlers}
+                        installation={githubInstallation}
+                        manage
+                        plugin={githubPlugin}
+                    />
+                </DialogStage>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A method with a setup guide widens the dialog and reads the plugin's guide, with its pictures, beside the form."
+                label="Configure dialog, with a guide"
+                number="S7"
+                screen="s7-configure-guide-1100x900"
+                window={DIALOG_WINDOW}
+            >
+                <DialogStage>
+                    <PluginConfigureDialog
+                        {...dialogHandlers}
+                        installation={{ ...githubInstallation, authMethod: "token" }}
+                        manage
+                        plugin={githubPlugin}
+                    />
+                </DialogStage>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Signed in: step 2 says with what and offers Sign out; Done closes."
+                label="Configure dialog, signed in, dark"
+                number="S8"
+                screen="s8-configure-ready-dark-1100x900"
+                window={DIALOG_WINDOW}
+            >
+                <ThemeScope mode="dark">
+                    <DialogStage>
+                        <PluginConfigureDialog
+                            {...dialogHandlers}
+                            installation={storeGithubReady.installations[0]!}
+                            manage
+                            plugin={githubPlugin}
+                        />
+                    </DialogStage>
+                </ThemeScope>
+            </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A manager sees what is installed, then every plugin the server offers with Install on its row. An installation of a plugin the server stopped offering reads Unavailable."
                 label="Catalog, manager"

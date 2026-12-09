@@ -64,6 +64,11 @@ export type ModalProps = {
      * moves nothing.
      */
     leading?: ReactNode;
+    /**
+     * One line under the title, in the title's column, such as who a setup is
+     * for; the leading slot centres on both lines.
+     */
+    description?: string;
     /** Fixed content under the title, above the scrolling body: who or what the dialog is about. */
     subheader?: ReactNode;
 };
@@ -103,6 +108,7 @@ export function Modal(props: ModalProps) {
         "icon",
         "leading",
         "subheader",
+        "description",
     ]);
     const size = () => local.size ?? "medium";
     const tone = () => local.tone ?? "default";
@@ -165,9 +171,23 @@ export function Modal(props: ModalProps) {
                             </span>
                         ))(local.icon)
                     ) : null}
-                    <h2 className="happy-modal__title" data-happy-desktop-ui="modal-title">
-                        {local.title}
-                    </h2>
+                    {local.description === undefined ? (
+                        <h2 className="happy-modal__title" data-happy-desktop-ui="modal-title">
+                            {local.title}
+                        </h2>
+                    ) : (
+                        <span className="happy-modal__titles">
+                            <h2 className="happy-modal__title" data-happy-desktop-ui="modal-title">
+                                {local.title}
+                            </h2>
+                            <p
+                                className="happy-modal__description"
+                                data-happy-desktop-ui="modal-description"
+                            >
+                                {local.description}
+                            </p>
+                        </span>
+                    )}
                     {local.onClose ? (
                         <Button
                             aria-label={local.closeLabel ?? "Close"}

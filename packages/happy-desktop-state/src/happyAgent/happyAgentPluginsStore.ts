@@ -47,6 +47,117 @@ export type HappyAgentPluginAuthMethod =
       };
 
 /**
+ * A file of a plugin's store page: a preview, the featured artwork, or a
+ * picture or clip a setup guide shows, served by its digest.
+ */
+export interface HappyAgentPluginAsset {
+    /** What a guide's Markdown names it with, as `![alt](name)`. */
+    readonly name: string;
+    readonly kind: "image" | "video";
+    readonly url: string;
+    /** A video's is its poster's. */
+    readonly thumbhash: string;
+    readonly width: number;
+    readonly height: number;
+    /** The still a video shows before it plays; null for an image. */
+    readonly poster: HappyAgentPluginAsset | null;
+}
+
+/** How to get what a sign-in method asks for, written by the plugin. */
+export interface HappyAgentPluginGuide {
+    /** Pictures and videos as `![alt](name)`, each named in `assets`. */
+    readonly markdown: string;
+    /** Where the guide sends the person, such as "Open GitHub settings". */
+    readonly link: { readonly label: string; readonly url: string } | null;
+    readonly assets: readonly HappyAgentPluginAsset[];
+}
+
+/** What the store says about one sign-in method; its `id` is an `authMethods` ID. */
+export interface HappyAgentPluginMethodStore {
+    readonly id: string;
+    /** One line under the method's label. */
+    readonly summary: string;
+    /** At most one method of a plugin is. */
+    readonly recommended: boolean;
+    readonly setupGuide: HappyAgentPluginGuide | null;
+}
+
+/** The shelf a plugin stands on; `order` places the shelf, 0 first. */
+export interface HappyAgentPluginCategory {
+    readonly id: string;
+    readonly title: string;
+    readonly order: number;
+}
+
+/**
+ * How using a plugin is paid: `free`, `payPerUse` from the team's Happy
+ * credits, or `ownAccount` on the plan of the account it signs in with.
+ */
+export type HappyAgentPluginPricingKind = "free" | "payPerUse" | "ownAccount";
+
+/** One tool of a group, in words a person reads. */
+export interface HappyAgentPluginToolGroupTool {
+    /** The plugin's own name for it, as default tools list it. */
+    readonly name: string;
+    readonly title: string;
+    readonly description: string | null;
+}
+
+/** Related tools under one human title: what agents can do with a plugin. */
+export interface HappyAgentPluginToolGroup {
+    readonly id: string;
+    readonly title: string;
+    /** One line. */
+    readonly description: string;
+    /** An Ionicons glyph name, such as `sparkles-outline`. */
+    readonly icon: string;
+    readonly tools: readonly HappyAgentPluginToolGroupTool[];
+}
+
+/** A plugin's page in the store, in words and pictures for people. */
+export interface HappyAgentPluginStore {
+    readonly tagline: string;
+    readonly category: HappyAgentPluginCategory;
+    readonly publisher: {
+        readonly name: string;
+        readonly url: string | null;
+        readonly builtIn: boolean;
+    };
+    readonly pricing: { readonly kind: HappyAgentPluginPricingKind; readonly note: string | null };
+    /** Markdown. */
+    readonly about: string;
+    /** Up to two facts of its own, after the ones every plugin has. */
+    readonly facts: readonly {
+        readonly label: string;
+        readonly value: string;
+        readonly detail: string | null;
+    }[];
+    readonly previews: readonly {
+        readonly platform: "desktop" | "phone";
+        readonly image: HappyAgentPluginAsset;
+        readonly caption: string | null;
+    }[];
+    readonly featured: {
+        readonly eyebrow: string;
+        readonly headline: string;
+        readonly image: HappyAgentPluginAsset;
+    } | null;
+    readonly toolGroups: readonly HappyAgentPluginToolGroup[];
+    /** Joined with `authMethods` by ID. */
+    readonly methods: readonly HappyAgentPluginMethodStore[];
+}
+
+/**
+ * Which button a plugin shows: Install when `notInstalled`, Configure when
+ * `needsSetup`, Open when `ready`. `installationId` is the one Configure and
+ * Open act on, null when not installed.
+ */
+export interface HappyAgentPluginInstall {
+    readonly state: "notInstalled" | "needsSetup" | "ready";
+    readonly installationId: string | null;
+}
+
+/**
  * What installing a plugin does. An `integration` gives the team's agents a
  * service's tools and is installed for the team by those who manage plugins.
  * A `feature` turns one of Happy's own features on for the person alone, in
@@ -78,6 +189,9 @@ export interface HappyAgentPlugin {
     readonly installRefusal: string | null;
     /** `cluster` for a Happy Agent plugin from its cluster's own catalog rather than the public one. */
     readonly catalog: "public" | "cluster" | null;
+    readonly install: HappyAgentPluginInstall;
+    /** Its store page; null for a plugin that has none, listed plainly. */
+    readonly store: HappyAgentPluginStore | null;
 }
 
 /** One skill a custom plugin gives agents. */
@@ -119,6 +233,9 @@ export type HappyAgentPluginDefaultTools =
     /** Only the tools named, by the plugin's own names; none when empty. */
     | { readonly kind: "listed"; readonly tools: readonly string[] };
 
+/** Whether agents get all, none, or some of a tool group's tools by default. */
+export type HappyAgentPluginToolGroupState = "on" | "off" | "partial";
+
 /** One installation of a plugin on the server. A plugin may be installed more than once. */
 export interface HappyAgentPluginInstallation {
     readonly id: string;
@@ -150,6 +267,14 @@ export interface HappyAgentPluginInstallation {
      * `null` for anyone else, a feature, or a server that doesn't serve them.
      */
     readonly defaultTools: HappyAgentPluginDefaultTools | null;
+    /**
+     * The same defaults by the plugin's store tool groups; empty where
+     * `defaultTools` is null or the plugin has no groups.
+     */
+    readonly defaultToolGroups: readonly {
+        readonly id: string;
+        readonly state: HappyAgentPluginToolGroupState;
+    }[];
     /** What a policy decided about it, where one applies to it. */
     readonly policy?: HappyAgentPolicyStatus;
 }
@@ -220,6 +345,11 @@ export interface HappyAgentPluginsStore {
     installationDefaultToolsUpdate(
         installationId: string,
         tools: HappyAgentPluginDefaultTools,
+    ): Promise<void>;
+    /** Lets agents have exactly the tools of these store tool groups. */
+    installationDefaultToolGroupsUpdate(
+        installationId: string,
+        groupIds: readonly string[],
     ): Promise<void>;
     [Symbol.dispose](): void;
 }
@@ -306,6 +436,55 @@ function kindRead(value: unknown): HappyAgentPluginKind {
     return value === "feature" ? "feature" : "integration";
 }
 
+function numberOr(value: unknown, fallback: number): number {
+    return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function installRead(value: unknown): HappyAgentPluginInstall {
+    const install = recordOf(value);
+    const state =
+        install?.state === "ready" || install?.state === "needsSetup"
+            ? install.state
+            : "notInstalled";
+    return { state, installationId: textOrNull(install?.installationId) };
+}
+
+function toolGroupRead(value: unknown): HappyAgentPluginToolGroup | undefined {
+    const group = recordOf(value);
+    const id = textOrNull(group?.id);
+    if (!group || id === null) return undefined;
+    return {
+        id,
+        title: textOrNull(group.title) ?? id,
+        description: text(group.description),
+        icon: textOrNull(group.icon) ?? "extension-puzzle-outline",
+        tools: listOf(group.tools).flatMap((tool) => {
+            const entry = recordOf(tool);
+            const name = textOrNull(entry?.name);
+            return name === null
+                ? []
+                : [
+                      {
+                          name,
+                          title: textOrNull(entry?.title) ?? name,
+                          description: textOrNull(entry?.description),
+                      },
+                  ];
+        }),
+    };
+}
+
+function toolGroupStatesRead(value: unknown): HappyAgentPluginInstallation["defaultToolGroups"] {
+    return listOf(value).flatMap((entry) => {
+        const group = recordOf(entry);
+        const id = textOrNull(group?.id);
+        const state = group?.state;
+        return id !== null && (state === "on" || state === "off" || state === "partial")
+            ? [{ id, state }]
+            : [];
+    });
+}
+
 function compareByName(left: { readonly name: string }, right: { readonly name: string }): number {
     return left.name.localeCompare(right.name);
 }
@@ -347,6 +526,124 @@ export function happyAgentPluginsStoreCreate(deps: {
         };
     };
 
+    const assetRead = (value: unknown): HappyAgentPluginAsset | undefined => {
+        const asset = recordOf(value);
+        const name = textOrNull(asset?.name);
+        const digest = textOrNull(asset?.digest);
+        if (!asset || name === null || digest === null) return undefined;
+        const thumbhash = text(asset.thumbhash);
+        return {
+            name,
+            kind: asset.kind === "video" ? "video" : "image",
+            url: happyAgentImageUrl(
+                deps.endpoint,
+                `/v0/plugins/images/${encodeURIComponent(digest)}`,
+                thumbhash || digest,
+            ),
+            thumbhash,
+            width: numberOr(asset.width, 0),
+            height: numberOr(asset.height, 0),
+            poster: assetRead(asset.poster) ?? null,
+        };
+    };
+
+    const guideRead = (value: unknown): HappyAgentPluginGuide | null => {
+        const guide = recordOf(value);
+        const markdown = textOrNull(guide?.markdown);
+        if (!guide || markdown === null) return null;
+        const link = recordOf(guide.link);
+        const url = textOrNull(link?.url);
+        return {
+            markdown,
+            link: url === null ? null : { label: textOrNull(link?.label) ?? url, url },
+            assets: listOf(guide.assets).flatMap((asset) => {
+                const read = assetRead(asset);
+                return read ? [read] : [];
+            }),
+        };
+    };
+
+    const storeRead = (value: unknown): HappyAgentPluginStore | null => {
+        const store = recordOf(value);
+        const category = recordOf(store?.category);
+        const categoryId = textOrNull(category?.id);
+        if (!store || categoryId === null) return null;
+        const publisher = recordOf(store.publisher);
+        const pricing = recordOf(store.pricing);
+        const featured = recordOf(store.featured);
+        const featuredImage = assetRead(featured?.image);
+        return {
+            tagline: text(store.tagline),
+            category: {
+                id: categoryId,
+                title: textOrNull(category?.title) ?? categoryId,
+                order: numberOr(category?.order, Number.MAX_SAFE_INTEGER),
+            },
+            publisher: {
+                name: text(publisher?.name),
+                url: textOrNull(publisher?.url),
+                builtIn: publisher?.builtIn === true,
+            },
+            pricing: {
+                kind:
+                    pricing?.kind === "payPerUse" || pricing?.kind === "ownAccount"
+                        ? pricing.kind
+                        : "free",
+                note: textOrNull(pricing?.note),
+            },
+            about: text(store.about),
+            facts: listOf(store.facts).flatMap((entry) => {
+                const fact = recordOf(entry);
+                const label = textOrNull(fact?.label);
+                return label === null
+                    ? []
+                    : [{ label, value: text(fact?.value), detail: textOrNull(fact?.detail) }];
+            }),
+            previews: listOf(store.previews).flatMap((entry) => {
+                const preview = recordOf(entry);
+                const image = assetRead(preview?.image);
+                return image
+                    ? [
+                          {
+                              platform:
+                                  preview?.platform === "phone"
+                                      ? ("phone" as const)
+                                      : ("desktop" as const),
+                              image,
+                              caption: textOrNull(preview?.caption),
+                          },
+                      ]
+                    : [];
+            }),
+            featured:
+                featured && featuredImage
+                    ? {
+                          eyebrow: text(featured.eyebrow),
+                          headline: text(featured.headline),
+                          image: featuredImage,
+                      }
+                    : null,
+            toolGroups: listOf(store.toolGroups).flatMap((group) => {
+                const read = toolGroupRead(group);
+                return read ? [read] : [];
+            }),
+            methods: listOf(store.methods).flatMap((entry) => {
+                const method = recordOf(entry);
+                const id = textOrNull(method?.id);
+                return id === null
+                    ? []
+                    : [
+                          {
+                              id,
+                              summary: text(method?.summary),
+                              recommended: method?.recommended === true,
+                              setupGuide: guideRead(method?.setupGuide),
+                          },
+                      ];
+            }),
+        };
+    };
+
     const pluginRead = (value: unknown): HappyAgentPlugin | undefined => {
         const plugin = recordOf(value);
         const id = textOrNull(plugin?.id);
@@ -380,6 +677,8 @@ export function happyAgentPluginsStoreCreate(deps: {
             multiInstance: kind === "integration",
             installRefusal: null,
             catalog: null,
+            install: installRead(plugin.install),
+            store: storeRead(plugin.store),
         };
     };
 
@@ -438,6 +737,7 @@ export function happyAgentPluginsStoreCreate(deps: {
             available: entry.available !== false,
             enabled: entry.enabled !== false,
             defaultTools: defaultToolsRead(entry.defaults),
+            defaultToolGroups: toolGroupStatesRead(recordOf(entry.defaults)?.groups),
             ...happyAgentPolicyStatusField(entry.policy),
         };
     };
@@ -655,8 +955,24 @@ export function happyAgentPluginsStoreCreate(deps: {
                     `${installation(installationId)}/default-tools`,
                     tools.kind === "all" ? { allTools: true } : { tools: tools.tools },
                 );
+                const defaults = recordOf(answer)?.defaults;
                 installationAnswered(installationId, {
-                    defaultTools: defaultToolsRead(recordOf(answer)?.defaults) ?? tools,
+                    defaultTools: defaultToolsRead(defaults) ?? tools,
+                    defaultToolGroups: toolGroupStatesRead(recordOf(defaults)?.groups),
+                });
+            }),
+        installationDefaultToolGroupsUpdate: (installationId, groupIds) =>
+            write(async () => {
+                const answer = await deps.request(
+                    "PUT",
+                    `${installation(installationId)}/default-tools`,
+                    { groups: groupIds },
+                );
+                const defaults = recordOf(answer)?.defaults;
+                const read = defaultToolsRead(defaults);
+                installationAnswered(installationId, {
+                    ...(read ? { defaultTools: read } : {}),
+                    defaultToolGroups: toolGroupStatesRead(recordOf(defaults)?.groups),
                 });
             }),
         [Symbol.dispose]() {
@@ -683,6 +999,8 @@ export const happyAgentPluginsStoreNone: HappyAgentPluginsStore = {
     installationDisconnect: () => Promise.resolve(),
     installationEnabledUpdate: () => Promise.reject(new UserError("This server has no plugins.")),
     installationDefaultToolsUpdate: () =>
+        Promise.reject(new UserError("This server has no plugins.")),
+    installationDefaultToolGroupsUpdate: () =>
         Promise.reject(new UserError("This server has no plugins.")),
     [Symbol.dispose]: () => undefined,
 };

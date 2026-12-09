@@ -1,0 +1,463 @@
+import { useState, type ReactNode } from "react";
+import type {
+    HappyAgentPlugin,
+    HappyAgentPluginAuthMethod,
+    HappyAgentPluginGuide,
+    HappyAgentPluginInstallation,
+    HappyAgentPluginToolGroup,
+} from "happy-desktop-state";
+import { Button } from "../../Button";
+import { MarkdownDocument } from "../../MarkdownDocument";
+import { Modal } from "../../Modal";
+import { ModalOverlay } from "../../ModalOverlay";
+import { SecretValueField } from "../../SecretValueField";
+import { Switch } from "../../Switch";
+import { TextField } from "../../TextField";
+import type { HappyAgentPluginSetupRefusal } from "./HappyAgentPluginPage";
+import { PluginMark, usePluginAct } from "./pluginPresentation";
+import { PluginToolGroupGlyph } from "./PluginToolGroupGlyph";
+
+export interface PluginConfigureDialogProps {
+    readonly plugin: HappyAgentPlugin;
+    readonly installation: HappyAgentPluginInstallation;
+    /** Whether the reader may set agents' tools; without, step 3 is not shown. */
+    readonly manage: boolean;
+    readonly onClose: () => void;
+    readonly onConfigure: (
+        installationId: string,
+        methodId: string,
+        values: ReadonlyMap<string, string>,
+    ) => Promise<HappyAgentPluginSetupRefusal | undefined>;
+    readonly onConnect: (installationId: string, methodId: string) => Promise<unknown>;
+    readonly onDisconnect: (installationId: string) => Promise<unknown>;
+    readonly onDefaultToolGroupsChange?: (
+        installationId: string,
+        groupIds: readonly string[],
+    ) => Promise<unknown>;
+    /** Opens a guide's link in the person's browser. */
+    readonly onLinkOpen?: (url: string) => void;
+}
+
+/** The tallest the dialog's flow gets, so its header holds while steps change. */
+const ANCHOR_HEIGHT = 680;
+
+/**
+ * Sets one installation up: (1) how it signs in, (2) connecting or pasting
+ * what that method asks for, (3) which tool groups agents get. A method that
+ * comes with a setup guide widens the dialog and reads the guide beside the
+ * form.
+ */
+export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
+    const { plugin, installation } = props;
+    const store = plugin.store;
+    const methods = plugin.authMethods;
+    const methodStore = (id: string) => store?.methods.find((entry) => entry.id === id);
+    const [methodId, setMethodId] = useState(
+        () =>
+            (methods.some((method) => method.id === installation.authMethod)
+                ? installation.authMethod
+                : undefined) ??
+            methods.find((method) => methodStore(method.id)?.recommended)?.id ??
+            methods[0]?.id ??
+            "",
+    );
+    const method = methods.find((entry) => entry.id === methodId);
+    const [values, setValues] = useState<ReadonlyMap<string, string>>(new Map());
+    const [refusal, setRefusal] = useState<HappyAgentPluginSetupRefusal>();
+    const act = usePluginAct();
+    const disconnect = usePluginAct();
+    const groups = store?.toolGroups ?? [];
+    const groupsShown =
+        props.manage &&
+        installation.defaultTools !== null &&
+        groups.length > 0 &&
+        props.onDefaultToolGroupsChange !== undefined;
+    const signedIn =
+        installation.status === "active" &&
+        installation.authMethod !== null &&
+        installation.authMethod === method?.id;
+    const guide = method ? (methodStore(method.id)?.setupGuide ?? null) : null;
+    const missing =
+        method?.type === "fields" &&
+        method.fields.some((field) => field.required && !(values.get(field.key) ?? "").trim());
+    const saves = method?.type === "fields" && !signedIn;
+    const save = () =>
+        void act.run(async () => {
+            if (method?.type !== "fields") return;
+            const refused = await props.onConfigure(installation.id, method.id, values);
+            setRefusal(refused);
+            if (!refused) setValues(new Map());
+        });
+    let step = 0;
+    const heading = (words: string) => (
+        <h3 className="happy-plugin-configure__step-title">
+            {String(++step)} · {words}
+        </h3>
+    );
+    const groupsOn = installation.defaultToolGroups.filter((group) => group.state !== "off");
+    const form = (
+        <div className="happy-plugin-configure__form">
+            {methods.length > 1 ? (
+                <section className="happy-plugin-configure__step">
+                    {heading("How it signs in")}
+                    <div
+                        aria-label="How it signs in"
+                        className="happy-plugin-configure__methods"
+                        data-stacked={guide ? "" : undefined}
+                        role="radiogroup"
+                    >
+                        {methods.map((entry) => {
+                            const about = methodStore(entry.id);
+                            return (
+                                <button
+                                    aria-checked={entry.id === methodId}
+                                    className="happy-plugin-configure__method"
+                                    key={entry.id}
+                                    onClick={() => {
+                                        setMethodId(entry.id);
+                                        setRefusal(undefined);
+                                        act.errorClear();
+                                    }}
+                                    role="radio"
+                                    type="button"
+                                >
+                                    <span
+                                        aria-hidden="true"
+                                        className="happy-plugin-configure__radio"
+                                    />
+                                    <span className="happy-plugin-configure__method-text">
+                                        <span className="happy-plugin-configure__method-name">
+                                            {entry.label}
+                                            {about?.recommended ? (
+                                                <span className="happy-plugin-configure__tag">
+                                                    Recommended
+                                                </span>
+                                            ) : null}
+                                        </span>
+                                        {about?.summary ? (
+                                            <span className="happy-plugin-configure__method-summary">
+                                                {about.summary}
+                                            </span>
+                                        ) : null}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </section>
+            ) : null}
+            {method ? (
+                <section className="happy-plugin-configure__step">
+                    {heading(
+                        signedIn
+                            ? "Connected"
+                            : method.type === "oauth"
+                              ? "Connect"
+                              : method.fields.length === 1
+                                ? `Paste your ${method.fields[0]!.label.toLowerCase()}`
+                                : "Fill in",
+                    )}
+                    {signedIn ? (
+                        <ConnectBox
+                            action={
+                                <Button
+                                    loading={disconnect.pending}
+                                    onClick={() =>
+                                        void disconnect.run(() =>
+                                            props.onDisconnect(installation.id),
+                                        )
+                                    }
+                                    size="small"
+                                    variant="secondary"
+                                >
+                                    Sign out
+                                </Button>
+                            }
+                            detail="Agents use this connection. Sign out to connect another."
+                            plugin={plugin}
+                            title={`Signed in with ${method.label}`}
+                        />
+                    ) : method.type === "oauth" ? (
+                        <ConnectBox
+                            action={
+                                <Button
+                                    loading={act.pending}
+                                    onClick={() =>
+                                        void act.run(() =>
+                                            props.onConnect(installation.id, method.id),
+                                        )
+                                    }
+                                    size="small"
+                                    trailingIcon="open-external"
+                                    variant="primary"
+                                >
+                                    Connect
+                                </Button>
+                            }
+                            detail={`Opens ${method.label} in your browser. Come back here when you're done.`}
+                            plugin={plugin}
+                            title={`Connect with ${method.label}`}
+                        />
+                    ) : (
+                        <MethodFields
+                            method={method}
+                            onSubmit={() => {
+                                if (!missing) save();
+                            }}
+                            onValueChange={(key, value) =>
+                                setValues((current) => new Map(current).set(key, value))
+                            }
+                            refusal={refusal}
+                            values={values}
+                            hint={[
+                                missing
+                                    ? `Save turns on once you paste your ${method.fields.length === 1 ? method.fields[0]!.label.toLowerCase() : "details"}.`
+                                    : undefined,
+                                guide
+                                    ? "Don't have one? Follow the guide beside this form."
+                                    : undefined,
+                            ]
+                                .filter(Boolean)
+                                .join(" ")}
+                        />
+                    )}
+                    {act.error || disconnect.error || (refusal && refusal.fields.size === 0) ? (
+                        <p className="happy-plugin-configure__error">
+                            {act.error ?? disconnect.error ?? refusal?.message}
+                        </p>
+                    ) : null}
+                </section>
+            ) : null}
+            {groupsShown ? (
+                <section className="happy-plugin-configure__step">
+                    {heading("What agents may do")}
+                    <ToolGroupSwitches
+                        groups={groups}
+                        installation={installation}
+                        onChange={(ids) =>
+                            props.onDefaultToolGroupsChange?.(installation.id, ids) ??
+                            Promise.resolve()
+                        }
+                    />
+                </section>
+            ) : null}
+        </div>
+    );
+    return (
+        <ModalOverlay onDismiss={props.onClose}>
+            <Modal
+                anchorHeight={ANCHOR_HEIGHT}
+                busy={act.pending}
+                className={[
+                    "happy-plugin-configure",
+                    guide ? "happy-plugin-configure--guide" : undefined,
+                ]
+                    .filter(Boolean)
+                    .join(" ")}
+                footer={
+                    <>
+                        {groupsShown ? (
+                            <span className="happy-plugin-configure__summary">
+                                {`${String(groupsOn.length)} of ${String(groups.length)} groups on`}
+                            </span>
+                        ) : null}
+                        {saves ? (
+                            <Button
+                                disabled={missing}
+                                loading={act.pending}
+                                onClick={save}
+                                {...(missing && method.fields.length === 1
+                                    ? {
+                                          title: `Paste your ${method.fields[0]!.label.toLowerCase()} to save`,
+                                      }
+                                    : missing
+                                      ? { title: "Fill in the required fields to save" }
+                                      : {})}
+                                variant="primary"
+                            >
+                                Save
+                            </Button>
+                        ) : (
+                            <Button onClick={props.onClose} variant="primary">
+                                Done
+                            </Button>
+                        )}
+                    </>
+                }
+                frame="anchored"
+                leading={<PluginMark image={plugin.image} size="dialog" />}
+                onClose={props.onClose}
+                size="large"
+                description={
+                    installation.kind === "feature"
+                        ? "Just for you. You can change this any time."
+                        : "For the whole team. You can change this any time."
+                }
+                title={`Set up ${plugin.name}`}
+            >
+                {guide ? (
+                    <div className="happy-plugin-configure__split">
+                        {form}
+                        <SetupGuide guide={guide} onLinkOpen={props.onLinkOpen} />
+                    </div>
+                ) : (
+                    form
+                )}
+            </Modal>
+        </ModalOverlay>
+    );
+}
+
+/** One line of what connecting does, and the button that does it: an unfilled frame. */
+function ConnectBox(props: {
+    readonly plugin: HappyAgentPlugin;
+    readonly title: string;
+    readonly detail: string;
+    readonly action: ReactNode;
+}) {
+    return (
+        <div className="happy-plugin-configure__connect">
+            <PluginMark image={props.plugin.image} size="dialog" />
+            <span className="happy-plugin-configure__connect-text">
+                <span className="happy-plugin-configure__connect-title">{props.title}</span>
+                <span className="happy-plugin-configure__connect-detail">{props.detail}</span>
+            </span>
+            {props.action}
+        </div>
+    );
+}
+
+function MethodFields(props: {
+    readonly method: Extract<HappyAgentPluginAuthMethod, { type: "fields" }>;
+    readonly values: ReadonlyMap<string, string>;
+    readonly refusal: HappyAgentPluginSetupRefusal | undefined;
+    readonly hint: string;
+    readonly onValueChange: (key: string, value: string) => void;
+    readonly onSubmit: () => void;
+}) {
+    const fields = props.method.fields;
+    return (
+        <div className="happy-plugin-configure__fields">
+            {fields.map((field, index) => {
+                const hint =
+                    [field.help, index === fields.length - 1 ? props.hint : ""]
+                        .filter(Boolean)
+                        .join(" ") || undefined;
+                const common = {
+                    error: props.refusal?.fields.get(field.key),
+                    fullWidth: true,
+                    label: field.label,
+                    onSubmit: props.onSubmit,
+                    onValueChange: (value: string) => props.onValueChange(field.key, value),
+                    required: field.required,
+                    size: "medium" as const,
+                    value: props.values.get(field.key) ?? "",
+                    ...(hint ? { hint } : {}),
+                    ...(field.multiline ? { multiline: true, rows: 4 } : {}),
+                };
+                return field.secret ? (
+                    <SecretValueField key={field.key} {...common} />
+                ) : (
+                    <TextField key={field.key} {...common} />
+                );
+            })}
+        </div>
+    );
+}
+
+/** A switch per tool group; each change is saved at once. */
+function ToolGroupSwitches(props: {
+    readonly groups: readonly HappyAgentPluginToolGroup[];
+    readonly installation: HappyAgentPluginInstallation;
+    readonly onChange: (groupIds: readonly string[]) => Promise<unknown>;
+}) {
+    const act = usePluginAct();
+    const stateOf = (id: string) =>
+        props.installation.defaultToolGroups.find((group) => group.id === id)?.state ?? "off";
+    const on = props.groups.filter((group) => stateOf(group.id) !== "off").map((group) => group.id);
+    return (
+        <div className="happy-plugin-configure__groups">
+            {props.groups.map((group, index) => {
+                const state = stateOf(group.id);
+                return (
+                    <div className="happy-plugin-configure__group" key={group.id}>
+                        <PluginToolGroupGlyph icon={group.icon} index={index} />
+                        <span className="happy-plugin-configure__group-text">
+                            <span className="happy-plugin-configure__group-title">
+                                {group.title}
+                            </span>
+                            <span className="happy-plugin-configure__group-detail">
+                                {state === "partial"
+                                    ? "Some of its actions, set by tool"
+                                    : group.description}
+                            </span>
+                        </span>
+                        <Switch
+                            aria-label={group.title}
+                            checked={state !== "off"}
+                            disabled={act.pending}
+                            onChange={(checked) =>
+                                void act.run(() =>
+                                    props.onChange(
+                                        checked
+                                            ? [...on, group.id]
+                                            : on.filter((id) => id !== group.id),
+                                    ),
+                                )
+                            }
+                            size="small"
+                        />
+                    </div>
+                );
+            })}
+            {act.error ? <p className="happy-plugin-configure__error">{act.error}</p> : null}
+        </div>
+    );
+}
+
+/** The selected method's guide, written by the plugin, with its pictures and clips. */
+function SetupGuide(props: {
+    readonly guide: HappyAgentPluginGuide;
+    readonly onLinkOpen: ((url: string) => void) | undefined;
+}) {
+    const asset = (name: string) => props.guide.assets.find((entry) => entry.name === name);
+    const link = props.guide.link;
+    return (
+        <aside className="happy-plugin-configure__guide" data-happy-desktop-ui="plugin-setup-guide">
+            <div className="happy-plugin-configure__guide-head">
+                <span className="happy-plugin-configure__step-title">Guide</span>
+                {link && props.onLinkOpen ? (
+                    <Button
+                        onClick={() => props.onLinkOpen?.(link.url)}
+                        size="small"
+                        trailingIcon="open-external"
+                        variant="ghost"
+                    >
+                        {link.label}
+                    </Button>
+                ) : null}
+            </div>
+            <MarkdownDocument
+                className="happy-plugin-configure__guide-text"
+                flow="inline"
+                references={{
+                    image: (name) => {
+                        const found = asset(name);
+                        return found?.kind === "image" ? found.url : undefined;
+                    },
+                    video: (name) => {
+                        const found = asset(name);
+                        return found?.kind === "video"
+                            ? {
+                                  url: found.url,
+                                  ...(found.poster ? { poster: found.poster.url } : {}),
+                              }
+                            : undefined;
+                    },
+                    link: () => undefined,
+                }}
+                text={props.guide.markdown}
+            />
+        </aside>
+    );
+}

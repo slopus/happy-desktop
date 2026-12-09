@@ -176,6 +176,13 @@ export type MarkdownDocumentReferences = {
     readonly image: (src: string) => string | undefined;
     /** The file of the bundle a link names, as `onFileOpen` receives it. */
     readonly link: (href: string) => string | undefined;
+    /**
+     * A clip a picture reference names instead, with the still it shows
+     * before it plays; such a reference plays in place rather than as a picture.
+     */
+    readonly video?: (
+        src: string,
+    ) => { readonly url: string; readonly poster?: string } | undefined;
 };
 
 /** Schemes a document link may navigate the browser to. */
@@ -482,6 +489,23 @@ const DocumentImage = ({ alt, src }: ComponentPropsWithoutRef<"img"> & ExtraProp
     const references = useContext(MarkdownReferencesContext);
     const [fullScreen, setFullScreen] = useState(false);
     const label = alt?.trim() || (typeof src === "string" ? src : "") || "image";
+    const video =
+        references?.video !== undefined && typeof src === "string"
+            ? references.video(src)
+            : undefined;
+    if (video !== undefined)
+        return (
+            // eslint-disable-next-line jsx-a11y/media-has-caption -- A plugin's guide clips carry no caption track in its contract; the label names the clip.
+            <video
+                aria-label={label}
+                className="happy-markdown-document__video"
+                controls
+                data-happy-desktop-ui="markdown-document-video"
+                preload="none"
+                src={video.url}
+                {...(video.poster ? { poster: video.poster } : {})}
+            />
+        );
     const url =
         references !== undefined && typeof src === "string" ? references.image(src) : undefined;
     // A picture opens full screen on a click, the way one in the chat does.

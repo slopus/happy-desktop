@@ -187,6 +187,22 @@
     white-space: nowrap;
 }
 
+/* A title with a line under it: one column that takes the title's place. */
+.happy-modal__titles {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-modal__description {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
 /* Close reuses the ghost icon Button (28px square, glyph optically centered);
  * the title's flex-grow pins it against the 16px right gutter. */
 .happy-modal__close {

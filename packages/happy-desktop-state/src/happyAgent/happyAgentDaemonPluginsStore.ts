@@ -102,6 +102,9 @@ function pluginProject(entry: AvailablePlugin): HappyAgentPlugin {
             ? null
             : (entry.reason ?? "This machine can't install this version."),
         catalog: entry.source,
+        // The machine's installations set it once both are read.
+        install: { state: "notInstalled", installationId: null },
+        store: null,
     };
 }
 
@@ -131,6 +134,7 @@ function installationsProject(
                 // A machine's plugins have no server-wide switch or tool defaults.
                 enabled: true,
                 defaultTools: null,
+                defaultToolGroups: [],
             };
         });
 }
@@ -175,6 +179,7 @@ export function happyAgentDaemonPluginsStoreCreate(
             ]),
         );
         const current = store.getState();
+        const installations = installationsProject(installed.plugins);
         store.setState(
             {
                 loading: false,
@@ -182,13 +187,25 @@ export function happyAgentDaemonPluginsStoreCreate(
                 plugins: referencesPreserve(
                     current.plugins,
                     [...chosen.values()]
-                        .map(pluginProject)
+                        .map((entry) => {
+                            const plugin = pluginProject(entry);
+                            // A machine's plugin has nothing to set up: installed is ready.
+                            const installed = installations.find(
+                                (installation) => installation.pluginId === plugin.id,
+                            );
+                            return installed
+                                ? {
+                                      ...plugin,
+                                      install: {
+                                          state: "ready" as const,
+                                          installationId: installed.id,
+                                      },
+                                  }
+                                : plugin;
+                        })
                         .sort((left, right) => left.name.localeCompare(right.name)),
                 ),
-                installations: referencesPreserve(
-                    current.installations,
-                    installationsProject(installed.plugins),
-                ),
+                installations: referencesPreserve(current.installations, installations),
                 // Custom plugins belong to a Happy Cloud team; a machine has none.
                 customPlugins: current.customPlugins,
             },
@@ -316,6 +333,8 @@ export function happyAgentDaemonPluginsStoreCreate(
         installationEnabledUpdate: () =>
             Promise.reject(new UserError("A machine's plugins have no server-wide switch.")),
         installationDefaultToolsUpdate: () =>
+            Promise.reject(new UserError("A machine's plugins have no default tools.")),
+        installationDefaultToolGroupsUpdate: () =>
             Promise.reject(new UserError("A machine's plugins have no default tools.")),
         [Symbol.dispose]() {
             disposed = true;
