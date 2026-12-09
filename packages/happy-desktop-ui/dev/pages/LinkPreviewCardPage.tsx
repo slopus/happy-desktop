@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import type {
     ConversationEntry,
     HappyMessagingChannel,
@@ -15,6 +15,8 @@ import { ConversationDock } from "../../src/ConversationDock";
 import { ConversationView } from "../../src/ConversationView";
 import { LinkPreviewCard, type LinkPreviewCardPreview } from "../../src/LinkPreviewCard";
 import { linkPreviewCardLayout } from "../../src/linkPreviewLayout";
+import { messageArtifactLinkPreview } from "../../src/messageArtifactLinkPreview";
+import type { MessageArtifactPreview, MessageReferences } from "../../src/messageReferences";
 import {
     messageTextLayoutFontGenerationGet,
     messageTextLayoutFontGenerationSubscribe,
@@ -157,6 +159,63 @@ function Card(props: { preview: LinkPreview; measure: number; loaded?: boolean }
     );
 }
 
+/* Artifacts a message can link to, as the feed shows them: with a cover, and
+   without one, wearing their type's glyph. */
+const artifacts: Record<string, MessageArtifactPreview> = {
+    q3: {
+        title: "Q3 revenue report",
+        artifactType: "html",
+        summary:
+            "Revenue grew 18% quarter on quarter, led by the team plan. Churn held at 2.1%, and the new onboarding cut time to first agent by half.",
+        cover: { url: artwork(1280, 720, "#0f5a46", "#1e2864", "#f5d26e"), aspect: "wide" },
+        background: "#0f5a46",
+    },
+    notes: {
+        title: "Release notes for the December preview",
+        artifactType: "markdown",
+        summary: "What changed, what moved, and what to try first.",
+    },
+};
+const artifactReferences: MessageReferences = {
+    view: (reference) =>
+        reference.kind === "artifact" && artifacts[reference.id]
+            ? { type: "link", label: artifacts[reference.id]!.title, busy: false }
+            : { type: "text", label: "" },
+    open: noop,
+    artifactPreview: (reference) =>
+        reference.kind === "artifact" ? artifacts[reference.id] : undefined,
+};
+
+/** One artifact's card on its own, its content `measure` wide, on an incoming bubble's fill. */
+function ArtifactCard(props: { id: string; measure: number }) {
+    const fonts = useSyncExternalStore(
+        messageTextLayoutFontGenerationSubscribe,
+        messageTextLayoutFontGenerationGet,
+        messageTextLayoutFontGenerationGet,
+    );
+    const card = messageArtifactLinkPreview(
+        `[](happy://artifacts/${props.id})`,
+        artifactReferences,
+    );
+    if (card === undefined) return null;
+    return (
+        <div
+            style={{
+                display: "flex",
+                padding: "12px",
+                borderRadius: "16px",
+                background: "var(--surface-pressed)",
+            }}
+        >
+            <LinkPreviewCard
+                layout={linkPreviewCardLayout(card.preview, props.measure, undefined, fonts)}
+                onOpen={noop}
+                preview={card.preview}
+            />
+        </div>
+    );
+}
+
 const people: readonly HappyMessagingPerson[] = [
     { id: "u-ada", name: "Ada Park" },
     { id: "u-jamie", name: "Jamie Flores" },
@@ -187,6 +246,8 @@ const texts: readonly (readonly [string, string])[] = [
     ["u-ada", `${previews.image.url}`],
     ["u-jamie", `What is this called, anyway? ${previews.text.url}`],
     ["u-remy", "And `https://example.com/in-code` stays a plain mention, with no card."],
+    ["u-jamie", "The numbers are in [](happy://artifacts/q3)"],
+    ["u-ada", "Notes for the preview: [](happy://artifacts/notes)"],
 ];
 function channelSnapshotOf(list: readonly (readonly [string, string])[]) {
     return {
@@ -228,7 +289,11 @@ function channelSnapshotOf(list: readonly (readonly [string, string])[]) {
         mentionCandidates: [],
     } satisfies HappyMessagingChannelSnapshot;
 }
-const channels = [channelSnapshotOf(texts.slice(0, 3)), channelSnapshotOf(texts.slice(3))] as const;
+const channels = [
+    channelSnapshotOf(texts.slice(0, 3)),
+    channelSnapshotOf(texts.slice(3, 6)),
+    channelSnapshotOf(texts.slice(6)),
+] as const;
 
 const reader = {
     id: "u-ada",
@@ -327,15 +392,46 @@ const handlers = {
     onJoin: noop,
 };
 
-function Channel(props: { channel: HappyMessagingChannelSnapshot }) {
+/* References before the artifacts have been read: links name them, no card yet. */
+const artifactReferencesUnread: MessageReferences = {
+    ...artifactReferences,
+    artifactPreview: () => undefined,
+};
+
+function Channel(props: {
+    channel: HappyMessagingChannelSnapshot;
+    references?: MessageReferences;
+}) {
     return (
         <div style={{ display: "flex", flex: 1, minWidth: 0, minHeight: 0 }}>
             <HappyMessagingChannelPage
                 {...handlers}
                 channel={props.channel}
+                references={props.references ?? artifactReferences}
                 linkPreviewImageSource={imageSource}
                 linkPreviews={linkPreviews}
                 onLinkPreviewRequest={noop}
+            />
+        </div>
+    );
+}
+
+/** A channel whose artifacts are read on a click, so their cards arrive in bubbles already shown. */
+function ArrivingChannel() {
+    const [read, setRead] = useState(false);
+    return (
+        <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
+            <button
+                data-testid="artifact-read"
+                onClick={() => setRead(!read)}
+                style={{ alignSelf: "flex-start", margin: "8px" }}
+                type="button"
+            >
+                {read ? "Forget the artifacts" : "Read the artifacts"}
+            </button>
+            <Channel
+                channel={channels[2]}
+                references={read ? artifactReferences : artifactReferencesUnread}
             />
         </div>
     );
@@ -418,6 +514,29 @@ export function LinkPreviewCardPage() {
                     <Card measure={400} preview={previews.video} />
                 </div>
             </Specimen>
+            <Specimen
+                detail="an artifact on this server: much smaller than a page's card, at most 340px wide · its cover, or its type's glyph, in a 40px square 10px from the words · title 13/18 600 × 1 · summary 12/16 × 2 · opens the artifact in the app"
+                label="Artifact"
+                number="12"
+                stage="app"
+            >
+                <div style={column}>
+                    <ArtifactCard id="q3" measure={400} />
+                    <ArtifactCard id="notes" measure={400} />
+                    <ArtifactCard id="q3" measure={220} />
+                </div>
+            </Specimen>
+            <FullScreenSpecimen
+                detail="Cards that arrive in bubbles already on screen: each bubble grows down into the room its row already holds, and the card fades in, in 260ms. A card drawn with its bubble never moves."
+                label="Arriving"
+                number="15"
+                screen="arriving"
+                window={{ width: 900, height: 760 }}
+            >
+                <Themed mode="dark">
+                    <ArrivingChannel />
+                </Themed>
+            </FullScreenSpecimen>
             {(["light", "dark"] as const).map((mode) => (
                 <FullScreenSpecimen
                     detail="Every layout on its own, the second page card before its picture lands."
@@ -456,7 +575,11 @@ export function LinkPreviewCardPage() {
                         detail="A channel: someone else's grey bubbles and the reader's own blue ones. The card's words keep the bubble's text edge and its frame stands out by its padding; the bubble's time stays after the last word."
                         key={`channel-${mode}-${String(index)}`}
                         label={`Channel ${String(index + 1)}, ${mode}`}
-                        number={`0${String(4 + themeIndex * 2 + index)}`}
+                        number={
+                            index < 2
+                                ? `0${String(4 + themeIndex * 2 + index)}`
+                                : String(13 + themeIndex)
+                        }
                         screen={`channel-${String(index + 1)}-${mode}`}
                         window={{ width: 900, height: 980 }}
                     >

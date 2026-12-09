@@ -15,7 +15,8 @@ import { createRenderer } from "./testing";
 /*
  * `happy://handbook/<itemId>` links, which happy-agent-client's grammar does
  * not read yet: a page the reader may open reads as its title and opens in the
- * handbook; any other reads as the same placeholder, revealing nothing.
+ * handbook; any other reads as the label it was written with, revealing
+ * nothing about which, and never as a placeholder.
  */
 
 function referencesOf(
@@ -49,32 +50,30 @@ it("names a handbook link by its page, and every page the reader can't open alik
     expect(messageReferencesResolve(BODY, references, false)).toBe(
         "See [Deploys](happy://handbook/hb_deploys), " +
             "[My review checklist](happy://handbook/hb_mine), " +
-            "an unavailable handbook page and an unavailable handbook page.",
+            "Kirill&#39;s notes and old.",
     );
     expect(messageReferencesPlainText(BODY, references)).toBe(
-        "See Deploys, My review checklist, an unavailable handbook page and an unavailable handbook page.",
+        "See Deploys, My review checklist, Kirill's notes and old.",
     );
     // While the handbook is read, a link is a stand-in and opens nothing.
     expect(messageReferencesResolve(BODY, referencesOf(undefined), false)).toBe(
         "See a handbook page, a handbook page, a handbook page and a handbook page.",
     );
-    // Where no handbook is behind the references, every link is unavailable.
+    // Where no handbook is behind the references, every link reads as written.
     expect(
         messageReferencesResolve(
             "[x](happy://handbook/hb_deploys)",
             { ...references, handbook: undefined },
             false,
         ),
-    ).toBe("an unavailable handbook page");
+    ).toBe("x");
     expect(messageHandbookPageFromHref("happy://handbook/hb_kirill", references)).toBeUndefined();
     expect(messageHandbookPageFromHref("happy://handbook/hb_mine", references)).toEqual({
         itemId: "hb_mine",
         page: PAGES.hb_mine,
     });
     // A malformed one stays what the grammar makes of it.
-    expect(messageReferencesResolve("[x](happy://handbook/a/b)", references, false)).toBe(
-        "an unavailable reference",
-    );
+    expect(messageReferencesResolve("[x](happy://handbook/a/b)", references, false)).toBe("x");
 });
 
 it("re-sizes a row when a linked page's title arrives or changes", () => {
@@ -131,6 +130,6 @@ it("opens a page in the handbook from a message, with the lock on a private one"
     expect(opened).toEqual(["hb_deploys", "hb_mine"]);
     // The pages the reader can't open are words, not links.
     expect(view.$('[data-testid="handbook"]').element.textContent).toContain(
-        "an unavailable handbook page and an unavailable handbook page",
+        "Kirill's notes and old",
     );
 });

@@ -370,6 +370,7 @@ export {
 export {
     messageFileLinkFromHref,
     messageReferenceFromHref,
+    type MessageArtifactPreview,
     type MessageHandbookPages,
     type MessageHandbookPageView,
     type MessageReferences,

@@ -109,6 +109,7 @@ import {
     linkPreviewBlockHeight,
     linkPreviewCardLayout,
     linkPreviewSignature,
+    LINK_PREVIEW_ARTIFACT_MIN_MEASURE,
     LINK_PREVIEW_PADDING,
     type LinkPreviewCardLayout,
     type LinkPreviewContent,
@@ -1028,6 +1029,8 @@ function conversationMessageHeightInput(
     context: ConversationRowContext,
     cache: Pick<ConversationRowHeightCache, "text"> | undefined,
     people: ConversationMessagePeople | undefined,
+    /** The bubble's time sits on its artifact card (`conversationMessageTimeOnCard`). */
+    timeOnCard = false,
 ): MessageRowHeightInput {
     const message = entry.message;
     const agent = message.sender?.kind === "agent";
@@ -1065,7 +1068,9 @@ function conversationMessageHeightInput(
         time: people === undefined ? time : "",
         trailingExtraWidth:
             people !== undefined
-                ? peopleTrailingTimeWidth(time, cache?.text)
+                ? timeOnCard
+                    ? 0
+                    : peopleTrailingTimeWidth(time, cache?.text)
                 : grouped && !own
                   ? groupedTrailingMetaWidth(
                         time,
@@ -1176,7 +1181,36 @@ export function conversationMessagePeerBodyWidth(
         context,
         cache ? { text: cache } : undefined,
         people,
+        conversationMessageTimeOnCard(entry, grouped, context, cache, people),
     );
+    const words = peerWordsWidth(input, people, message.sender?.displayName ?? "");
+    if (words === undefined) return undefined;
+    const { measure, width } = words;
+    /* A card under the words takes the column its content is laid out at. */
+    const card = conversationMessageLinkPreviewLayout(
+        entry,
+        grouped,
+        context,
+        cache,
+        people,
+        _fontGeneration,
+    );
+    const cardWidth = card === undefined ? 0 : card.width - 2 * LINK_PREVIEW_PADDING;
+    /* A pixel over the widest line: lines that fit the measure fit this too,
+       and no line gains a word, since none fitted at the wider measure. */
+    return Math.min(measure, Math.max(Math.ceil(width) + 1, cardWidth)) + PEOPLE_BUBBLE_PADDING;
+}
+
+/**
+ * The widest of a bubble's laid-out lines, its time where it shares the last
+ * one, and the name it opens on, with the column they are laid out in;
+ * `undefined` for a body the model does not lay out line by line.
+ */
+function peerWordsWidth(
+    input: MessageRowHeightInput,
+    people: ConversationMessagePeople,
+    name: string,
+): { readonly measure: number; readonly width: number } | undefined {
     if (!input.bodyVisible || input.streaming) return undefined;
     const measure = messageBodyMeasure(input.width, input.treatment, "", input.textCache, true);
     const text =
@@ -1194,24 +1228,32 @@ export function conversationMessagePeerBodyWidth(
                   input.trailingExtraWidth,
               );
     if (text === undefined) return undefined;
-    const name = people.named
-        ? uiTextNaturalWidth(message.sender?.displayName ?? "", 13, input.textCache, 600)
-        : 0;
-    /* A card under the words takes the column its content is laid out at. */
-    const card = conversationMessageLinkPreviewLayout(
-        entry,
-        grouped,
-        context,
-        cache,
-        people,
-        _fontGeneration,
-    );
-    const cardWidth = card === undefined ? 0 : card.width - 2 * LINK_PREVIEW_PADDING;
-    /* A pixel over the widest line: lines that fit the measure fit this too,
-       and no line gains a word, since none fitted at the wider measure. */
+    const named = people.named ? uiTextNaturalWidth(name, 13, input.textCache, 600) : 0;
+    return { measure, width: Math.max(text, named) };
+}
+
+/**
+ * Whether a person's bubble shows its time in its artifact card's lower
+ * trailing corner instead of after its last word, so the words keep no room
+ * for it and the card closes the bubble with no line of its own for the time.
+ * Only among people, where every bubble shows its time, and only while the
+ * card is drawn: not on a long send folded to its first lines.
+ */
+export function conversationMessageTimeOnCard(
+    entry: Extract<ConversationEntry, { kind: "message" }>,
+    grouped: boolean,
+    context: ConversationRowContext,
+    cache: MessageTextLayoutCache | undefined,
+    people: ConversationMessagePeople | undefined,
+): boolean {
+    const message = entry.message;
     return (
-        Math.min(measure, Math.max(Math.ceil(Math.max(text, name)) + 1, cardWidth)) +
-        PEOPLE_BUBBLE_PADDING
+        people !== undefined &&
+        context.linkPreview?.kind === "artifact" &&
+        message.sender?.kind === "human" &&
+        message.deleted !== true &&
+        conversationMessageText(message).length > 0 &&
+        conversationMessageCompactLayout(entry, grouped, context, cache, people) === undefined
     );
 }
 
@@ -1236,25 +1278,39 @@ export function conversationMessageLinkPreviewLayout(
         return undefined;
     if (conversationMessageCompactLayout(entry, grouped, context, cache, people) !== undefined)
         return undefined;
+    const timeOnCard = conversationMessageTimeOnCard(entry, grouped, context, cache, people);
     const input = conversationMessageHeightInput(
         entry,
         grouped,
         context,
         cache ? { text: cache } : undefined,
         people,
+        timeOnCard,
     );
     if (!input.bodyVisible) return undefined;
-    return linkPreviewCardLayout(
-        preview,
-        messageBodyMeasure(
-            input.width,
-            input.treatment,
-            input.time,
-            input.textCache,
-            input.people !== undefined,
-        ),
+    const measure = messageBodyMeasure(
+        input.width,
+        input.treatment,
+        input.time,
         input.textCache,
+        input.people !== undefined,
     );
+    if (!timeOnCard || people === undefined)
+        return linkPreviewCardLayout(preview, measure, input.textCache);
+    /* Among people an artifact's card spans the bubble its words make, as
+       wide as their widest line, and keeps the bubble's time in its corner. */
+    const words = peerWordsWidth(input, people, message.sender.displayName ?? "");
+    const column = Math.min(
+        measure,
+        Math.max(LINK_PREVIEW_ARTIFACT_MIN_MEASURE, Math.ceil(words?.width ?? measure) + 1),
+    );
+    return linkPreviewCardLayout(preview, column, input.textCache, undefined, {
+        fill: true,
+        trailingWidth: peopleTrailingTimeWidth(
+            conversationMessageTime(message) ?? "",
+            input.textCache,
+        ),
+    });
 }
 
 export function conversationMessagePeerBarWidth(
@@ -1336,12 +1392,15 @@ export function* conversationRowHeightPrepare(
     if (conversationRowHeightCached(entries, index, context, cache) !== undefined) return;
     const entry = entries[index];
     if (entry?.kind === "message") {
+        const grouped = conversationMessageGrouped(entries, index);
+        const people = conversationMessagePeople(entries, index, context);
         const input = conversationMessageHeightInput(
             entry,
-            conversationMessageGrouped(entries, index),
+            grouped,
             context,
             cache,
-            conversationMessagePeople(entries, index, context),
+            people,
+            conversationMessageTimeOnCard(entry, grouped, context, cache.text, people),
         );
         if (input.bodyVisible && input.bodyFormat !== "plain" && !input.streaming)
             yield* markdownBodyPrepare(
@@ -2006,7 +2065,14 @@ export function conversationRowHeight(
     ].join(":");
     return rowHeightCached(cache, entry, cacheKey, () => {
         let height = messageRowHeight(
-            conversationMessageHeightInput(entry, grouped, context, cache, people),
+            conversationMessageHeightInput(
+                entry,
+                grouped,
+                context,
+                cache,
+                people,
+                conversationMessageTimeOnCard(entry, grouped, context, cache?.text, people),
+            ),
         );
         const card = conversationMessageLinkPreviewLayout(
             entry,

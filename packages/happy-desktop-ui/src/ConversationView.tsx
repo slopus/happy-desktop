@@ -32,6 +32,7 @@ import {
     type LinkPreviewsSnapshot,
 } from "happy-desktop-state";
 import { messageLinkPreviewUrl } from "./messageLinkPreviewUrl";
+import { messageArtifactLinkPreview } from "./messageArtifactLinkPreview";
 import { linkPreviewSignature } from "./linkPreviewLayout";
 import { type ActivityMotion, type ActivityTreatment } from "./AgentActivityRow";
 import { ToolCallsGroupedContext } from "./AgentToolSection";
@@ -814,6 +815,16 @@ export function ConversationView(props: ConversationViewProps) {
         const state = url === undefined ? undefined : props.linkPreviews?.get(url);
         return state?.status === "ready" ? state.preview : undefined;
     };
+    /* An artifact a person's message links to, here, closes its bubble with
+       its own small card, ahead of any web link's. */
+    const artifactPreviewOf = (entry: ConversationEntry | undefined) =>
+        entry?.kind === "message" &&
+        entry.message.sender?.kind === "human" &&
+        entry.message.deleted !== true
+            ? messageArtifactLinkPreview(entry.message.text, props.references)
+            : undefined;
+    const cardContentOf = (entry: ConversationEntry | undefined) =>
+        artifactPreviewOf(entry)?.preview ?? linkPreviewOf(entry);
     const inlinePages = props.inlinePages;
     const inlineLeads = inlinePages
         ? conversationInlineArtifactLeads(steering.transcript)
@@ -1088,7 +1099,7 @@ export function ConversationView(props: ConversationViewProps) {
                 entry === undefined ? undefined : mediaRuns.get(entryKey(entry)),
             ),
             ...placedOf(entry),
-            ...((preview) => (preview ? { linkPreview: preview } : {}))(linkPreviewOf(entry)),
+            ...((preview) => (preview ? { linkPreview: preview } : {}))(cardContentOf(entry)),
             ...(entry !== undefined && toolSections.sections.has(entryKey(entry))
                 ? { toolSection: true }
                 : {}),
@@ -1239,7 +1250,7 @@ export function ConversationView(props: ConversationViewProps) {
                                             ? "message-open"
                                             : "message-closed"
                                         : "";
-                                const card = linkPreviewSignature(linkPreviewOf(entry));
+                                const card = linkPreviewSignature(cardContentOf(entry));
                                 const layouts = inlineLayouts.messages.get(entry.message.id);
                                 if (layouts === undefined)
                                     return card === "" ? fold : `${fold}|${card}`;
@@ -1249,7 +1260,7 @@ export function ConversationView(props: ConversationViewProps) {
                                         layout.members.map((member) => member.item),
                                         framesAt,
                                     );
-                                return `${fold}|${layouts.signature}|${frames}`;
+                                return `${fold}|${layouts.signature}|${frames}|${card}`;
                             }
                             /* A section's row is one line whatever it holds. */
                             if (toolSections.sections.has(entryKey(entry))) return "section";
@@ -1442,6 +1453,10 @@ export function ConversationView(props: ConversationViewProps) {
                                         ),
                                     )}
                                     onImageOpen={props.onImageOpen}
+                                    {...((artifact) =>
+                                        artifact ? { artifactPreview: artifact } : {})(
+                                        artifactPreviewOf(entry),
+                                    )}
                                     {...((preview) =>
                                         preview
                                             ? {

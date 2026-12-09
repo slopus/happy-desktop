@@ -16,14 +16,29 @@ const OWN_ACTIONS = [
     "delete",
 ] as const satisfies readonly ConversationMessageAction[];
 
+/**
+ * What the links in a channel's messages read as: its people as their tags,
+ * from the channel; anything else, such as an artifact, from the server's own
+ * references when the owner gives them, and otherwise not named here.
+ */
 export function messagingConversationReferences(
     people: HappyMessagingChannelSnapshot["people"],
     viewerId?: string,
+    server?: MessageReferences,
 ): MessageReferences {
     return {
+        ...(server?.instanceId === undefined ? {} : { instanceId: server.instanceId }),
+        ...(server?.artifactPreview === undefined
+            ? {}
+            : { artifactPreview: server.artifactPreview.bind(server) }),
         view(reference) {
             if (reference.kind !== "user")
-                return { type: "text", label: happyReferencePlaceholder(reference) };
+                return (
+                    server?.view(reference) ?? {
+                        type: "text",
+                        label: happyReferencePlaceholder(reference),
+                    }
+                );
             const person = people.get(reference.id);
             if (!person) return { type: "text", label: "@Someone" };
             return {
@@ -34,7 +49,9 @@ export function messagingConversationReferences(
                 ...(person.imageUrl === undefined ? {} : { imageUrl: person.imageUrl }),
             };
         },
-        open: () => undefined,
+        open(reference) {
+            if (reference.kind !== "user") server?.open(reference);
+        },
     };
 }
 

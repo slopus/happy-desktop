@@ -2,8 +2,14 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import { imageCopy } from "../imageCopy";
 import { useLinkPreviews } from "../linkPreviews";
 import {
+    artifactTitlesStoreNoop,
+    messageReferencesCreate,
+    type MessageReferenceEntities,
+} from "../messageReferences";
+import {
     happyMessagingChannelTitle,
     happyMessagingUnread,
+    type HappyAgentArtifactTitlesStore,
     type HappyMessagingChannelId,
     type HappyMessagingChannelStore,
     type HappyMessagingFileDigest,
@@ -281,10 +287,29 @@ export function HappyMessagingPane(props: {
     );
 }
 
+/** A channel names no agents, workspaces, or projects it could open. */
+const ENTITIES_NONE: MessageReferenceEntities = {
+    agents: new Map(),
+    workspaces: new Map(),
+    projects: new Map(),
+};
+
+const TITLES_NONE_SUBSCRIBE = () => () => undefined;
+
 export function HappyMessagingView(props: {
     store: HappyMessagingChannelStore;
     unavailable?: string;
     owner: boolean;
+    /**
+     * The server's artifacts, which a link in a message names under its live
+     * title and closes the bubble with its card; absent, such a link stays
+     * as written.
+     */
+    artifacts?: {
+        readonly titles: HappyAgentArtifactTitlesStore;
+        readonly open: (artifactId: string) => void;
+        readonly instanceId?: string;
+    };
     mediaSource?: (
         digest: HappyMessagingFileDigest,
         variant?: "preview" | "poster",
@@ -293,12 +318,31 @@ export function HappyMessagingView(props: {
     const { store } = props;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
     const linkPreviews = useLinkPreviews();
+    const artifacts = props.artifacts;
+    const titles = useSyncExternalStore(
+        artifacts?.titles.subscribe ?? TITLES_NONE_SUBSCRIBE,
+        artifacts?.titles.get ?? artifactTitlesStoreNoop.get,
+        artifacts?.titles.get ?? artifactTitlesStoreNoop.get,
+    );
+    const references =
+        artifacts === undefined
+            ? undefined
+            : messageReferencesCreate({
+                  ...(artifacts.instanceId === undefined
+                      ? {}
+                      : { instanceId: artifacts.instanceId }),
+                  titles,
+                  titlesStore: artifacts.titles,
+                  entities: ENTITIES_NONE,
+                  onArtifactOpen: (artifactId) => artifacts.open(artifactId),
+              });
     const { settings, channel } = snapshot;
     const scrollPosition = store.scrollPosition();
     return (
         <>
             <HappyMessagingChannelPage
                 {...linkPreviews}
+                {...(references ? { references } : {})}
                 channel={snapshot}
                 focusOnType={!settings}
                 {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}

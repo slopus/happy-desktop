@@ -15,7 +15,10 @@ import {
     happyAgentComputerMonitorPageOf,
     happyAgentHandbookLinkFormat,
     happyAgentHandbookLinkParse,
+    happyExternalLinkFormat,
+    happyShareLinkFormat,
     replaceHappyLinks,
+    type HappyAgentArtifactType,
     type HappyAgentFileLink,
     type HappyLink,
     type HappyLinkMatch,
@@ -57,6 +60,25 @@ export type MessageReferenceView =
           /** The reader themselves. */
           readonly self: boolean;
       };
+
+/**
+ * An artifact a message links to, as its preview card shows it: what the feed
+ * shows of it, in brief.
+ */
+export interface MessageArtifactPreview {
+    readonly title: string;
+    readonly artifactType: HappyAgentArtifactType;
+    /** Its own words about itself, plain text. */
+    readonly summary?: string;
+    /** The picture it is shown by, its ThumbHash painted until it loads. */
+    readonly cover?: {
+        readonly url: string;
+        readonly aspect: "wide" | "square";
+        readonly thumbhash?: string;
+    };
+    /** The colour it asks to be shown on. */
+    readonly background?: string;
+}
 
 /** A handbook page a message links to, as the reader may open it. */
 export interface MessageHandbookPageView {
@@ -103,24 +125,31 @@ export interface MessageReferences {
     readonly instanceId?: string;
     view(reference: HappyReference): MessageReferenceView;
     open(reference: HappyReference): void;
-    /** Handbook pages; absent, a link to one reads as an unavailable page. */
+    /** Handbook pages; absent, a link to one reads as written. */
     readonly handbook?: MessageHandbookPages;
+    /**
+     * What an artifact a message links to shows as its preview card, once it
+     * has been read and while the reader may open it. Absent, no card is drawn.
+     */
+    artifactPreview?(reference: HappyReference): MessageArtifactPreview | undefined;
 }
 
 /** What a handbook link reads as until the handbook has been read. */
 const HANDBOOK_READING = "a handbook page";
-const HANDBOOK_UNAVAILABLE = "an unavailable handbook page";
 
 /**
- * The words a handbook page link reads as: its title, a stand-in while the
- * handbook is read, or the same placeholder for a page that is gone as for
- * one the reader may not see, so the link says nothing about which.
+ * The words a handbook page link reads as: its title, or a stand-in while the
+ * handbook is read. Nothing for a page that is gone or that the reader may not
+ * see, alike, so the link says nothing about which: it reads as written.
  */
-function handbookWords(itemId: string, references: MessageReferences | undefined): string {
+function handbookWords(
+    itemId: string,
+    references: MessageReferences | undefined,
+): string | undefined {
     const page = references?.handbook?.page(itemId);
     if (page === undefined)
-        return references?.handbook === undefined ? HANDBOOK_UNAVAILABLE : HANDBOOK_READING;
-    if (page === null) return HANDBOOK_UNAVAILABLE;
+        return references?.handbook === undefined ? undefined : HANDBOOK_READING;
+    if (page === null) return undefined;
     return page.title.trim() || "Untitled";
 }
 
@@ -137,7 +166,9 @@ function handbookLink(
     const itemId =
         href === undefined || match.image ? undefined : happyAgentHandbookLinkParse(href);
     if (itemId === undefined) return undefined;
-    const label = labelEscape(handbookWords(itemId, references));
+    const label = labelEscape(
+        handbookWords(itemId, references) ?? (labelPlain(match.label) || (href ?? "")),
+    );
     return references?.handbook?.page(itemId)
         ? `[${label}](${happyAgentHandbookLinkFormat(itemId)})`
         : label;
@@ -201,30 +232,32 @@ function referenceHref(reference: HappyReference): string | undefined {
 /**
  * The words one Happy link to a thing reads as, whatever label it was written
  * with: what the references say the thing is called now — its live title, a
- * person's `@name` — or, for one these references cannot name or that another
- * server holds, a placeholder such as "an unavailable artifact". A label goes
- * stale the moment the thing is renamed, so it is never shown.
+ * person's `@name`. A label goes stale the moment the thing is renamed, so it
+ * is never shown. Nothing for one these references cannot name or that
+ * another server holds: that link is shown as written (`linkFallback`), never
+ * as a placeholder such as "an unavailable artifact".
  */
 function referenceWords(
     link: Extract<HappyLink, { type: "reference" }>,
     references: MessageReferences | undefined,
-): string {
+): string | undefined {
+    if (!linkHere(link, references)) return undefined;
     const placeholder = happyReferencePlaceholder(link.reference);
-    if (!linkHere(link, references)) return placeholder;
-    return referenceView(link.reference, references).label.trim() || placeholder;
+    const label = referenceView(link.reference, references).label.trim();
+    return label === "" || label === placeholder ? undefined : label;
 }
 
 /**
  * The plain words a Happy link reads as. A thing it names reads as
  * `referenceWords`; a file as its label, or its path when it has none; a
- * settings page as its label, or "Settings"; anything malformed or of a kind
- * this build does not know as "an unavailable reference".
+ * settings page as its label, or "Settings". Nothing for anything these
+ * references cannot name, malformed, or of a kind this build does not know.
  */
 function linkWords(
     link: HappyLink | undefined,
     written: string,
     references: MessageReferences | undefined,
-): string {
+): string | undefined {
     const label = labelPlain(written);
     switch (link?.type) {
         case "reference":
@@ -234,8 +267,40 @@ function linkWords(
         case "settings":
             return label || "Settings";
         case undefined:
-            return "an unavailable reference";
+            return undefined;
     }
+}
+
+/**
+ * Where a Happy link nothing here can name still goes: its share link, which
+ * the app routes to the server it names; a share or web link is itself.
+ * Nothing for a `happy://` address that names no server and is read where
+ * there is none, or that no share link can carry.
+ */
+function fallbackHref(
+    href: string | undefined,
+    references: MessageReferences | undefined,
+): string | undefined {
+    if (href === undefined || !isHappyUrl(href)) return href;
+    const instanceId = parseHappyUrl(href)?.instanceId ?? references?.instanceId;
+    return instanceId === undefined
+        ? undefined
+        : happyShareLinkFormat(happyExternalLinkFormat(instanceId, href));
+}
+
+/**
+ * A Happy link these references cannot name, as Markdown: a link under the
+ * label it was written with, or its address, to where it still goes
+ * (`fallbackHref`); with nowhere to go, those words alone.
+ */
+function linkFallback(
+    href: string | undefined,
+    written: string,
+    references: MessageReferences | undefined,
+): string {
+    const web = fallbackHref(href, references);
+    const label = labelEscape(labelPlain(written) || href || web || "");
+    return web === undefined ? label : `[${label}](${web})`;
 }
 
 /**
@@ -317,7 +382,7 @@ export function messageLinkWords(
 ): string | undefined {
     if (href === undefined) return undefined;
     const handbookItemId = happyAgentHandbookLinkParse(href);
-    if (handbookItemId !== undefined) return handbookWords(handbookItemId, references);
+    if (handbookItemId !== undefined) return handbookWords(handbookItemId, references) ?? href;
     const shared = happyShareLinkParse(href) !== undefined;
     if (
         !shared &&
@@ -328,7 +393,7 @@ export function messageLinkWords(
         return undefined;
     const link = shared ? shareLinkParse(href) : parseHappyUrl(href);
     if (link?.type === "file" || link?.type === "settings") return undefined;
-    return linkWords(link, "", references);
+    return linkWords(link, "", references) ?? href;
 }
 
 /**
@@ -406,7 +471,7 @@ function shareLinkLabel(
 ): string | undefined {
     const link = shareLinkParse(url);
     if (link?.type === "file" && written.trim().length > 0) return undefined;
-    return labelEscape(linkWords(link, written, references));
+    return labelEscape(linkWords(link, written, references) ?? (labelPlain(written) || url));
 }
 
 /**
@@ -415,13 +480,13 @@ function shareLinkLabel(
  * words it reads as now.
  *
  * A link to a thing reads as what that thing is called now, never the label
- * it was written with, which goes stale on a rename; one these references
- * cannot name, or that another server holds, reads as a placeholder such as
- * "an unavailable artifact". Its destination stays exactly as written, so
- * what is copied is what was written, and the link component decides from it
- * whether the link opens here. A `happy://` link that does not open here is
- * its words as plain text; a share link stays a web link, which the app routes
- * to its server. A bare or angle-bracketed share link is its address, as
+ * it was written with, which goes stale on a rename. Its destination stays
+ * exactly as written, so what is copied is what was written, and the link
+ * component decides from it whether the link opens here. One these references
+ * cannot name, or that another server holds, is never a placeholder such as
+ * "an unavailable artifact": it stays a link under the label it was written
+ * with, or its address, and a `happy://` one becomes its share link, which
+ * the app routes to its server (`linkFallback`). A bare or angle-bracketed share link is its address, as
  * written. A file link keeps its label, with its path filled in when it has
  * none, and a settings link its label. The legacy `<happy-KIND id/>` tags
  * older history holds read as their `happy://` forms. While a reply is still
@@ -444,15 +509,18 @@ export function messageReferencesResolve(
                 return (
                     unlistedSettingsLink(match) ??
                     handbookLink(match, references) ??
-                    labelEscape(linkWords(link, "", references))
+                    linkFallback(linkHref(match), match.label, references)
                 );
-            // Share links still open their server; their placeholder label was set above.
-            // An instance-scoped happy:// link has no external destination to open.
+            // Share links still open their server; their label was set above.
             if (!linkHere(link, references)) {
                 const href = linkHref(match);
                 if (href !== undefined && happyShareLinkParse(href) !== undefined)
                     return match.source;
-                return labelEscape(linkWords(link, match.label, references));
+                return linkFallback(
+                    href ?? (link.type === "reference" ? referenceHref(link.reference) : undefined),
+                    match.label,
+                    references,
+                );
             }
             if (link.type === "file") {
                 if (match.image || match.label.trim().length > 0) return match.source;
@@ -469,7 +537,10 @@ export function messageReferencesResolve(
             }
             const reference = link.reference;
             const view = referenceView(reference, references);
-            const label = labelEscape(referenceWords(link, references));
+            const words = referenceWords(link, references);
+            if (words === undefined)
+                return linkFallback(linkHref(match, reference), match.label, references);
+            const label = labelEscape(words);
             if (messageReferenceShown(view)) {
                 const href = referenceHref(reference);
                 const relabelled = linkRelabel(match, label);
@@ -506,7 +577,9 @@ export type MessagePlainTextSegment =
           readonly reference: HappyReference;
           readonly href: string;
           readonly label: string;
-      };
+      }
+    /** A Happy link nothing here names, as a web link to where it still goes. */
+    | { readonly type: "link"; readonly href: string; readonly label: string };
 
 // A share link in plain words, `[label](url)` or bare, up to what its grammar allows.
 const SHARE_LINK_IN_PLAIN_TEXT =
@@ -534,16 +607,31 @@ export function messagePlainTextSegments(
             segments[segments.length - 1] = { type: "text", text: last.text + words };
         else segments.push({ type: "text", text: words });
     };
-    const linkAdd = (link: HappyLink | undefined, href: string | undefined, label: string) => {
+    const linkAdd = (
+        link: HappyLink | undefined,
+        href: string | undefined,
+        words: string | undefined,
+        written: string,
+    ) => {
         const reference =
             link?.type === "reference" &&
             linkHere(link, references) &&
             messageReferenceShown(references?.view(link.reference))
                 ? link.reference
                 : undefined;
-        if (reference !== undefined && href !== undefined)
-            segments.push({ type: "reference", reference, href, label });
-        else wordsAdd(label);
+        if (reference !== undefined && href !== undefined) {
+            segments.push({ type: "reference", reference, href, label: words ?? written });
+            return;
+        }
+        if (words !== undefined) {
+            wordsAdd(words);
+            return;
+        }
+        // Nothing here names it: the link as written, never a placeholder.
+        const web = fallbackHref(href, references);
+        const label = labelPlain(written) || href || web || "";
+        if (web === undefined) wordsAdd(label);
+        else segments.push({ type: "link", href: web, label });
     };
     const textAdd = (words: string) => {
         let cursor = 0;
@@ -554,11 +642,8 @@ export function messagePlainTextSegments(
             const link = shareLinkParse(url);
             if (link === undefined) continue;
             wordsAdd(words.slice(cursor, found.index));
-            linkAdd(
-                link,
-                url,
-                bracketed === undefined ? url : linkWords(link, written ?? "", references),
-            );
+            if (bracketed === undefined) linkAdd(link, url, undefined, url);
+            else linkAdd(link, url, linkWords(link, written ?? "", references), written ?? "");
             cursor = found.index + (bracketed === undefined ? url.length : found[0].length);
         }
         wordsAdd(words.slice(cursor));
@@ -571,14 +656,16 @@ export function messagePlainTextSegments(
         const handbook = handbookNamed(segment);
         linkAdd(
             segment.link,
-            segment.link?.type === "reference"
-                ? linkHref(segment, segment.link.reference)
-                : undefined,
+            linkHref(
+                segment,
+                segment.link?.type === "reference" ? segment.link.reference : undefined,
+            ),
             unlistedSettingsLink(segment) !== undefined
                 ? labelPlain(segment.label) || "Settings"
                 : handbook !== undefined
                   ? handbookWords(handbook.id, references)
                   : linkWords(segment.link, segment.label, references),
+            segment.label,
         );
     }
     return segments;
@@ -629,10 +716,48 @@ export function messageReferencesSignature(
         .map((reference) => {
             if (reference.kind === "handbook") {
                 const page = references?.handbook?.page(reference.id);
-                return `handbook:${page ? (page.private ? "private" : "team") : "text"}:${handbookWords(reference.id, references)}`;
+                return `handbook:${page ? (page.private ? "private" : "team") : "text"}:${handbookWords(reference.id, references) ?? ""}`;
             }
             const view = referenceView(reference, references);
             return `${view.type}:${view.label}`;
         })
         .join("\u0000");
+}
+
+/** First artifact each body links to, by its text and the instance it was read for. */
+const artifactLinks = new Map<string, HappyReference | null>();
+const ARTIFACT_LINKS_LIMIT = 2_000;
+
+/**
+ * The artifact a message shows a preview card for: the first one it links to
+ * that these references hold, as a `happy://` link or a share link, never one
+ * inside code or naming another server.
+ */
+export function messageArtifactReference(
+    text: string,
+    references: MessageReferences | undefined,
+): HappyReference | undefined {
+    if (references?.artifactPreview === undefined || !/happy/iu.test(text)) return undefined;
+    const key = `${references.instanceId ?? ""}\u0000${text}`;
+    const held = artifactLinks.get(key);
+    if (held !== undefined) return held ?? undefined;
+    const instanceId = references.instanceId;
+    let found: HappyReference | undefined;
+    for (const segment of parseHappyLinks(
+        happyShareLinksRewrite(text, (id) => id === instanceId),
+    )) {
+        if (
+            segment.type === "link" &&
+            !segment.image &&
+            segment.link?.type === "reference" &&
+            segment.link.reference.kind === "artifact" &&
+            linkHere(segment.link, references)
+        ) {
+            found = segment.link.reference;
+            break;
+        }
+    }
+    if (artifactLinks.size >= ARTIFACT_LINKS_LIMIT) artifactLinks.clear();
+    artifactLinks.set(key, found ?? null);
+    return found;
 }

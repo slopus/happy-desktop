@@ -1,6 +1,9 @@
+import type { HappyAgentArtifactType } from "happy-desktop-state";
 import type { CSSProperties, MouseEvent } from "react";
 import { Icon } from "./Icon";
+import { ArtifactTypeGlyph } from "./pages/artifacts/artifactPresentation";
 import {
+    linkPreviewArtifactTextWidth,
     linkPreviewSiteName,
     linkPreviewText,
     LINK_PREVIEW_PADDING,
@@ -23,6 +26,10 @@ export type LinkPreviewCardPreview = LinkPreviewContent & {
               readonly thumbhash?: string | undefined;
           }
         | undefined;
+    /** An artifact's type, whose glyph stands in its square when it has no cover. */
+    readonly artifactType?: HappyAgentArtifactType | undefined;
+    /** The colour an artifact asks to be shown on, behind its cover. */
+    readonly background?: string | undefined;
 };
 
 export type LinkPreviewCardProps = {
@@ -35,6 +42,11 @@ export type LinkPreviewCardProps = {
      */
     readonly onImageOpen?: (() => void) | undefined;
     /**
+     * Opens what the card shows in the app, for a link that is the app's own,
+     * such as an artifact's: the card is then a button, never a web link.
+     */
+    readonly onOpen?: (() => void) | undefined;
+    /**
      * Opens the link in the place the reader did not make the default, on a
      * Cmd-click (Ctrl-click off macOS), as a link in the message's text does.
      */
@@ -44,6 +56,39 @@ export type LinkPreviewCardProps = {
     readonly style?: CSSProperties;
     readonly "data-testid"?: string;
 };
+
+/** The bodies already on screen, so a card that arrives in one later is seen arriving. */
+const hostsShown = new WeakSet<Element>();
+
+/**
+ * Records a message body as on screen: a ref callback on the element a card
+ * closes. Refs attach children first, so a body drawn with its card from its
+ * first frame is recorded after the card and the card simply stands there.
+ */
+export function linkPreviewHostShown(element: HTMLElement | null): void {
+    if (element) hostsShown.add(element);
+}
+
+/**
+ * A card arriving in a bubble already on screen, as the reader's own send's
+ * does once its link has been read: the bubble grows down to take it in its
+ * reserved room and the card fades in, once (`link-preview-card.css`). A card
+ * drawn with its bubble, or brought back into view, does not move.
+ */
+function linkPreviewCardMounted(card: HTMLElement | null): void {
+    const host = card?.parentElement;
+    if (!card || !host || !hostsShown.has(host)) return;
+    host.dataset.linkPreviewArriving = "";
+    card.dataset.arriving = "";
+    card.addEventListener(
+        "animationend",
+        () => {
+            delete host.dataset.linkPreviewArriving;
+            delete card.dataset.arriving;
+        },
+        { once: true },
+    );
+}
 
 function LinkPreviewPicture(props: {
     readonly image: NonNullable<LinkPreviewCardPreview["image"]>;
@@ -113,6 +158,7 @@ export function LinkPreviewCard(props: LinkPreviewCardProps) {
         "data-layout": layout.layout,
         "data-kind": preview.kind,
         "data-testid": props["data-testid"],
+        ref: linkPreviewCardMounted,
         style: {
             ...props.style,
             width: `${String(layout.width)}px`,
@@ -120,7 +166,67 @@ export function LinkPreviewCard(props: LinkPreviewCardProps) {
         },
     } as const;
     const content =
-        layout.layout === "image" && preview.image ? (
+        layout.layout === "artifact" ? (
+            <>
+                <span
+                    className="happy-link-preview-card__image"
+                    data-happy-desktop-ui="link-preview-card-image"
+                    style={{
+                        width: `${String(layout.imageWidth)}px`,
+                        height: `${String(layout.imageHeight)}px`,
+                        ...(preview.background ? { backgroundColor: preview.background } : {}),
+                        ...(preview.image?.thumbhash
+                            ? {
+                                  backgroundImage: `url(${thumbhashDataUrl(preview.image.thumbhash)})`,
+                              }
+                            : {}),
+                    }}
+                >
+                    {preview.image?.url ? (
+                        <img
+                            alt=""
+                            draggable={false}
+                            loading="lazy"
+                            onLoad={mediaPictureArrived}
+                            ref={mediaPictureHeld}
+                            src={preview.image.url}
+                        />
+                    ) : (
+                        <span
+                            className="happy-link-preview-card__glyph"
+                            data-happy-desktop-ui="link-preview-card-glyph"
+                        >
+                            <ArtifactTypeGlyph size={18} type={preview.artifactType ?? "unknown"} />
+                        </span>
+                    )}
+                </span>
+                <span
+                    className="happy-link-preview-card__text"
+                    data-happy-desktop-ui="link-preview-card-text"
+                    style={{ width: `${String(linkPreviewArtifactTextWidth(layout))}px` }}
+                >
+                    <span
+                        className="happy-link-preview-card__title"
+                        data-happy-desktop-ui="link-preview-card-title"
+                        style={{ height: `${String(layout.titleHeight)}px` }}
+                    >
+                        {label}
+                    </span>
+                    {description && layout.descriptionHeight > 0 ? (
+                        <span
+                            className="happy-link-preview-card__description"
+                            data-happy-desktop-ui="link-preview-card-description"
+                            style={{
+                                width: `${String(layout.descriptionWidth ?? linkPreviewArtifactTextWidth(layout))}px`,
+                                height: `${String(layout.descriptionHeight)}px`,
+                            }}
+                        >
+                            {description}
+                        </span>
+                    ) : null}
+                </span>
+            </>
+        ) : layout.layout === "image" && preview.image ? (
             <LinkPreviewPicture
                 height={layout.imageHeight}
                 image={preview.image}
@@ -174,6 +280,13 @@ export function LinkPreviewCard(props: LinkPreviewCardProps) {
                     />
                 ) : null}
             </>
+        );
+    const onOpen = props.onOpen;
+    if (onOpen)
+        return (
+            <button {...shared} aria-label={`Open ${label}`} onClick={() => onOpen()} type="button">
+                {content}
+            </button>
         );
     const onImageOpen = props.onImageOpen;
     if (layout.layout === "image" && onImageOpen)

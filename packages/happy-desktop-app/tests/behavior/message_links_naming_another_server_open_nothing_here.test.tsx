@@ -14,9 +14,10 @@ import {
 
 /*
  * A message read on one server can carry a link that names another
- * installation. What that link names lives there, not here, so it reads as a
- * placeholder and opens nothing; the same link naming this server, or no server,
- * opens here as before.
+ * installation. What that link names lives there, not here, so it opens
+ * nothing here: it stays a link under its own label, to its share link, which
+ * the app routes to its server, never a placeholder. The same link naming this
+ * server, or no server, opens here as before.
  */
 
 const HERE = "aaaaaaaaaaaaaaaaaaaaaaaa";
@@ -73,11 +74,15 @@ function messageRender(instanceId: string | undefined) {
     return { view, opened, files, links };
 }
 
-it("opens a link naming this server, and leaves one naming another as a placeholder", () => {
+it("opens a link naming this server, and leaves one naming another as its share link", () => {
     const { view, opened, files, links } = messageRender(HERE);
-    expect(links()).toEqual(["Review", "Review", "notes"]);
-    expect(view.container.textContent).toContain("Elsewhere: an unavailable agent.");
-    expect(view.container.textContent).toContain("A file elsewhere: plan.");
+    expect(links()).toEqual(["Review", "Review", "theirs", "plan", "notes"]);
+    expect(
+        [...view.container.querySelectorAll("a")]
+            .find((link) => link.textContent === "theirs")
+            ?.getAttribute("href"),
+    ).toBe(`https://link.happy.page/#1/${ELSEWHERE}/agents/ses_one`);
+    expect(view.container.textContent).not.toContain("unavailable");
     for (const link of view.container.querySelectorAll("a")) fireEvent.click(link);
     expect(opened).toEqual(["prj_one/ses_one", "prj_one/ses_one"]);
     expect(files).toEqual(["notes.md"]);
@@ -86,7 +91,7 @@ it("opens a link naming this server, and leaves one naming another as a placehol
 
 it("opens no instance link at all while this server has not said which it is", () => {
     const { view, links } = messageRender(undefined);
-    expect(links()).toEqual(["Review", "notes"]);
-    expect(view.container.textContent).toContain("Same server: an unavailable agent.");
+    expect(links()).toEqual(["Review", "mine", "theirs", "plan", "notes"]);
+    expect(view.container.textContent).not.toContain("unavailable");
     view.unmount();
 });

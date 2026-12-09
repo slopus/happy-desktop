@@ -46,6 +46,7 @@ import {
     type MessageListDisclosureAnchor,
 } from "./messageListDisclosureAnchor";
 import { messageListRowHeightCheckRef } from "./messageListRowHeightCheck";
+import { linkPreviewHostShown } from "./LinkPreviewCard";
 import {
     markdownTablesSolve,
     MessageReferenceLink,
@@ -259,7 +260,15 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
      * under its words, and how much it adds to the bubble
      * (`linkPreviewBlockHeight`): the bubble's time stays after the last word.
      */
-    linkPreview?: { readonly card: ReactNode; readonly height: number };
+    linkPreview?: {
+        readonly card: ReactNode;
+        readonly height: number;
+        /**
+         * Among people, the bubble's time sits in the card's lower trailing
+         * corner (`conversationMessageTimeOnCard`): the words keep no room for it.
+         */
+        readonly timeOnCard?: boolean;
+    };
     /** Follow-up message: no avatar/author row, time sits in the gutter. */
     compact?: boolean;
     /** Delivery styling that never inserts or removes layout. */
@@ -431,6 +440,17 @@ function renderMessagePlainText(
                       segment.type === "text" ? (
                           // The runs of one body never move, so their order is their identity.
                           <Fragment key={index}>{segment.text}</Fragment>
+                      ) : segment.type === "link" ? (
+                          <a
+                              className="happy-message__md-link"
+                              data-happy-desktop-ui="message-md-link"
+                              href={segment.href}
+                              key={index}
+                              rel="noopener noreferrer nofollow"
+                              target="_blank"
+                          >
+                              {segment.label}
+                          </a>
                       ) : references === undefined ? (
                           <Fragment key={index}>{segment.label}</Fragment>
                       ) : (
@@ -659,6 +679,9 @@ export function Message(props: MessageProps) {
     const inlineIncomingHoverMeta = showIncomingIdentity()
         ? null
         : renderIncomingHoverMeta("inline");
+    /* The room the words keep after their last one: none when the time sits on a card. */
+    const bodyTrailingMeta =
+        peerMode && local.linkPreview?.timeOnCard === true ? null : inlineIncomingHoverMeta;
     const peerTime =
         peerMode && local.time ? (
             <span className="happy-message__peer-time" data-happy-desktop-ui="message-peer-time">
@@ -683,7 +706,9 @@ export function Message(props: MessageProps) {
                           ? "open"
                           : undefined
                 }
-                data-link-preview={local.linkPreview ? "" : undefined}
+                data-link-preview={
+                    local.linkPreview ? (local.linkPreview.timeOnCard ? "time" : "") : undefined
+                }
                 style={
                     local.bodyFold?.expanded === false
                         ? ({
@@ -701,14 +726,17 @@ export function Message(props: MessageProps) {
                           }
                 }
                 data-happy-desktop-ui="message-body"
-                ref={body}
+                ref={(element) => {
+                    body.current = element;
+                    linkPreviewHostShown(element);
+                }}
             >
                 {ownAutomatedLine}
                 {peerName}
                 {typeof local.body === "string" && plainBody()
                     ? renderMessagePlainText(
                           local.body,
-                          inlineIncomingHoverMeta,
+                          bodyTrailingMeta,
                           local.references,
                           peerMode,
                       )
@@ -723,7 +751,7 @@ export function Message(props: MessageProps) {
                             ))(
                             renderMessageMarkdown(
                                 local.body,
-                                inlineIncomingHoverMeta ?? undefined,
+                                bodyTrailingMeta ?? undefined,
                                 local.onFileOpen,
                                 local.generationStatus,
                                 local.onLinkOpen,

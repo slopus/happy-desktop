@@ -5,6 +5,7 @@ import {
     type ConversationSummary,
     type HappyAgentArtifactId,
     type HappyAgentArtifactPeopleStore,
+    type HappyAgentArtifactTitle,
     type HappyAgentArtifactTitlesSnapshot,
     type HappyAgentArtifactTitlesStore,
     type HappyAgentAgentTitlesSnapshot,
@@ -19,6 +20,7 @@ import {
     type SubagentSummary,
 } from "happy-desktop-state";
 import type {
+    MessageArtifactPreview,
     MessageHandbookPages,
     MessageHandbookPageView,
     MessageReferences,
@@ -249,6 +251,50 @@ function artifactView(
     return { type: "link", label: title || "Untitled artifact", busy: false };
 }
 
+/** Each artifact's card, by the title it was made from, which the store keeps while unchanged. */
+const artifactPreviews = new WeakMap<HappyAgentArtifactTitle, MessageArtifactPreview>();
+
+/**
+ * What an artifact a message links to shows as its card: its feed post in
+ * brief, from the same titles the link reads as. Nothing until it has been
+ * read, which asking starts, so a transcript asking for the rows near the
+ * screen has their cards before they scroll in; nothing once it is gone.
+ */
+function artifactPreviewOf(
+    reference: HappyReference,
+    titles: HappyAgentArtifactTitlesSnapshot,
+    store: HappyAgentArtifactTitlesStore,
+): MessageArtifactPreview | undefined {
+    const artifactId = reference.id as HappyAgentArtifactId;
+    const artifact = titles.get(artifactId);
+    if (artifact === undefined) {
+        // Records what is wanted; the read answers through the subscription.
+        store.request([artifactId]);
+        return undefined;
+    }
+    if (artifact.type !== "ready" || artifact.status === "deleted") return undefined;
+    const held = artifactPreviews.get(artifact);
+    if (held !== undefined) return held;
+    const cover = artifact.cover;
+    const preview: MessageArtifactPreview = {
+        title: artifact.title,
+        artifactType: artifact.artifactType,
+        ...(artifact.summary === null ? {} : { summary: artifact.summary }),
+        ...(artifact.background === null ? {} : { background: artifact.background }),
+        ...(cover === null
+            ? {}
+            : {
+                  cover: {
+                      url: cover.url,
+                      aspect: cover.aspect,
+                      ...(cover.thumbhash === null ? {} : { thumbhash: cover.thumbhash }),
+                  },
+              }),
+    };
+    artifactPreviews.set(artifact, preview);
+    return preview;
+}
+
 /** What an agent reads as until the host has said what it is called. */
 const AGENT_READING: MessageReferenceView = {
     type: "link",
@@ -333,6 +379,14 @@ export function messageReferencesCreate(input: {
     return {
         ...(input.instanceId === undefined ? {} : { instanceId: input.instanceId }),
         ...(input.handbook === undefined ? {} : { handbook: input.handbook }),
+        ...(input.onArtifactOpen === undefined
+            ? {}
+            : {
+                  artifactPreview: (reference: HappyReference) =>
+                      reference.kind === "artifact"
+                          ? artifactPreviewOf(reference, input.titles, input.titlesStore)
+                          : undefined,
+              }),
         view(reference) {
             if (reference.kind === "user") {
                 // A person is named, not opened: a teammate as their tag, in

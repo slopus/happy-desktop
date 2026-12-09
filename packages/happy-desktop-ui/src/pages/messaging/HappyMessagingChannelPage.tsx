@@ -19,6 +19,7 @@ import {
 import { ConversationView } from "../../ConversationView";
 import { EmptyState } from "../../EmptyState";
 import type { MessageListScrollPosition } from "../../Message";
+import type { MessageReferences } from "../../messageReferences";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import {
@@ -42,6 +43,11 @@ export interface HappyMessagingChannelPageProps {
     /** Puts an open picture on the clipboard, as an agent conversation's viewer does. */
     onImageCopy?: (url: string) => Promise<void>;
     attachmentMediaSource?: HappyMessagingMediaSource;
+    /**
+     * What links to the server's things, such as artifacts, read as and open,
+     * beside the channel's own people; absent, they are not named here.
+     */
+    references?: MessageReferences;
     /** What is known of the links in the channel's messages, from the server's one link preview cache. */
     linkPreviews?: LinkPreviewsSnapshot;
     /** Where a link preview's picture is fetched from, by its digest. */
@@ -180,8 +186,8 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                   total: photos.length,
               };
     const references = useMemo(
-        () => messagingConversationReferences(people, viewerId),
-        [people, viewerId],
+        () => messagingConversationReferences(people, viewerId, props.references),
+        [people, viewerId, props.references],
     );
     const dm = channel?.kind === "dm";
     /* With one other person there is nobody to tell apart: no names, no faces. */

@@ -139,8 +139,8 @@ it("renders a Happy link as an underlined link titled with its live label whatev
         '[data-happy-desktop-ui="message-md-link"]',
     );
     /* Another server's share link stays a web link, routed to its server,
-       under a placeholder rather than its label. */
-    expect(elsewhere!.textContent).toBe("an unavailable artifact");
+       under the label it was written with, never a placeholder. */
+    expect(elsewhere!.textContent).toBe("their plan");
     expect(elsewhere!.getAttribute("href")).toBe(
         `https://link.happy.page/#1/${ELSEWHERE}/artifacts/plan`,
     );
@@ -217,8 +217,8 @@ it("reads a Happy link in a document under its label, and an unlabelled one as i
     ]);
     for (const link of opens) link.click();
     expect(opened.map((reference) => reference.id)).toEqual(["q3", "bot", "q3", "q3"]);
-    /* What does not resolve keeps its label, or reads as a placeholder with
-       none, and a share link stays a web link routed to its server. */
+    /* What does not resolve keeps its label, or its address with none, and a
+       share link stays a web link routed to its server. */
     const routed = [
         ...root.querySelectorAll<HTMLAnchorElement>(
             '[data-happy-desktop-ui="markdown-document-link"]',
@@ -226,9 +226,9 @@ it("reads a Happy link in a document under its label, and an unlabelled one as i
     ];
     expect(routed.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
         ["the retro", share("artifacts/retro")],
-        ["an unavailable artifact", share("artifacts/retro")],
+        [share("artifacts/retro"), share("artifacts/retro")],
         ["their plan", share("artifacts/plan", ELSEWHERE)],
-        ["an unavailable artifact", share("artifacts/plan", ELSEWHERE)],
+        [share("artifacts/plan", ELSEWHERE), share("artifacts/plan", ELSEWHERE)],
     ]);
 });
 
@@ -252,7 +252,7 @@ it("links agents, workspaces, and projects, shimmering each while busy", async (
                                 `[](happy://${kind}s/idle) and [${kind}](happy://${kind}s/busy); `,
                         )
                         .join("")
-                        .concat("[](happy://workspaces/w1/services/s1) stays text.")}
+                        .concat("[](happy://workspaces/w1/services/s1) stays its link.")}
                     references={referencesOf(views, opened)}
                 />
             </div>
@@ -280,7 +280,7 @@ it("links agents, workspaces, and projects, shimmering each while busy", async (
         false,
         true,
     ]);
-    expect(root.textContent).toContain("an unavailable service stays text.");
+    expect(root.textContent).toContain("happy://workspaces/w1/services/s1 stays its link.");
     for (const link of links) link.click();
     expect(opened.map((reference) => `${reference.kind}:${reference.id}`)).toEqual(
         Object.keys(views),
@@ -418,7 +418,7 @@ it("shimmers a busy reference inline without moving its words", async () => {
     }
 });
 
-it("reads unknown, deleted, malformed, and unknown-kind references as plain text", async () => {
+it("reads unknown, deleted, malformed, and unknown-kind references as written, never as a placeholder", async () => {
     const view = createRenderer();
     view.render(
         () => (
@@ -444,19 +444,20 @@ it("reads unknown, deleted, malformed, and unknown-kind references as plain text
     );
     await view.ready();
     const root = view.$('[data-testid="inert"]').element;
-    expect(root.querySelector("a")).toBeNull();
     expect(root.textContent).not.toContain("<happy-");
-    expect(root.textContent).toContain("Gone: Old deck, missing: an unavailable artifact");
-    /* A label the writer gave goes stale on a rename, so it is never shown. */
-    expect(root.textContent).toContain("named: an unavailable artifact");
-    expect(root.textContent).toContain("odd: an unavailable reference");
-    /* Anything else under happy:// is a placeholder, never a link. */
-    expect(root.textContent).toContain(
-        "broken: an unavailable reference, mobile: an unavailable reference,",
-    );
-    expect(root.textContent).toContain(
-        "Plain an unavailable artifact and an unavailable artifact.",
-    );
+    expect(root.textContent).not.toContain("unavailable");
+    /* A deleted thing is named and not offered. */
+    expect(root.textContent).toContain("Gone: Old deck, missing: happy://artifacts/nope");
+    /* One nothing here names stays a link, under the label it was written with
+       or its address, to its share link, which the app routes to its server. */
+    const links = [...root.querySelectorAll<HTMLAnchorElement>("a")];
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+        ["happy://artifacts/nope", `https://link.happy.page/#1/${HERE}/artifacts/nope`],
+        ["the old plan", `https://link.happy.page/#1/${HERE}/artifacts/nope2`],
+    ]);
+    /* With no share link to go to, it is the words it was written with. */
+    expect(root.textContent).toContain("broken: half a link, mobile: a session,");
+    expect(root.textContent).toContain("Plain happy://artifacts/q3 and the report.");
 });
 
 it("never flashes a partly streamed link or tag and keeps links in code literal", async () => {
@@ -571,7 +572,7 @@ function bodies(labels: { plan: string; builder: string }) {
                 `[${labels.plan}](https://example.com/3)`,
                 "",
                 `- [${labels.builder}](https://example.com/4) is packaging it`,
-                "- an unavailable reference is unknown, an unavailable artifact was deleted",
+                `-  is unknown, [happy://artifacts/gone](https://link.happy.page/#1/${HERE}/artifacts/gone) was deleted`,
             ].join("\n"),
             streaming: false,
         },

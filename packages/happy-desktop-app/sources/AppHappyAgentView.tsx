@@ -5596,6 +5596,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             key={id}
                             store={store}
                             owner={messaging.owner}
+                            {...(active?.session?.artifacts && artifactOpen
+                                ? {
+                                      artifacts: {
+                                          titles: active.session.artifacts.titles(),
+                                          open: (artifactId: string) =>
+                                              artifactOpen(active.id, artifactId),
+                                          ...(active.instanceId === undefined
+                                              ? {}
+                                              : { instanceId: active.instanceId }),
+                                      },
+                                  }
+                                : {})}
                             {...(active?.session?.messagingMedia
                                 ? {
                                       mediaSource: (digest, variant) =>

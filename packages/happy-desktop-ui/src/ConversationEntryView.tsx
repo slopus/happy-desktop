@@ -3,6 +3,7 @@ import { MarkdownLayoutCacheContext } from "./MessageMarkdown";
 import {
     conversationMessageCompactLayout,
     conversationMessageLinkPreviewLayout,
+    conversationMessageTimeOnCard,
     conversationMessagePeerBarWidth,
     conversationMessagePeerBodyWidth,
     conversationMessageRecordingOnly,
@@ -26,6 +27,7 @@ import type {
     UserError,
 } from "happy-desktop-state";
 import { LinkPreviewCard } from "./LinkPreviewCard";
+import type { MessageArtifactLinkPreview } from "./messageArtifactLinkPreview";
 import { linkPreviewBlockHeight } from "./linkPreviewLayout";
 import { messageBodyFormat } from "./messagePlainText";
 import {
@@ -164,6 +166,11 @@ export type ConversationEntryViewProps = {
     onImageOpen?: (messageId: string, attachmentId: string) => void;
     /** The preview of the link this person's message carries, once there is one to draw. */
     linkPreview?: LinkPreview;
+    /**
+     * The artifact on this server this person's message links to, whose small
+     * card closes the bubble ahead of any web link's and opens it here.
+     */
+    artifactPreview?: MessageArtifactLinkPreview;
     /** Where a link preview's picture is fetched from, by its digest. */
     linkPreviewImageSource?: (digest: LinkPreviewImageDigest) => string | undefined;
     /** Opens a picture link's preview full size; absent, its card opens the link. */
@@ -731,25 +738,42 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                   textCache,
                   props.people,
               );
-    const linkPreview = props.linkPreview;
-    const card =
+    const artifactPreview = props.artifactPreview;
+    const webPreview = props.linkPreview;
+    const linkPreview = artifactPreview?.preview ?? webPreview;
+    const cardContext =
         linkPreview === undefined || rowWidth === undefined
+            ? undefined
+            : {
+                  width: rowWidth,
+                  surface: "conversation" as const,
+                  viewerId: props.viewerId,
+                  references: props.references,
+                  messageExpanded: props.messageExpanded,
+                  linkPreview,
+              };
+    const card =
+        cardContext === undefined
             ? undefined
             : conversationMessageLinkPreviewLayout(
                   entry,
                   props.grouped === true,
-                  {
-                      width: rowWidth,
-                      surface: "conversation",
-                      viewerId: props.viewerId,
-                      references: props.references,
-                      messageExpanded: props.messageExpanded,
-                      linkPreview,
-                  },
+                  cardContext,
                   textCache,
                   props.people,
                   props.textLayoutGeneration,
               );
+    const timeOnCard =
+        card !== undefined &&
+        cardContext !== undefined &&
+        author?.kind === "human" &&
+        conversationMessageTimeOnCard(
+            entry,
+            props.grouped === true,
+            cardContext,
+            textCache,
+            props.people,
+        );
     const people = author?.kind === "human" ? props.people : undefined;
     const barWidth =
         people === undefined || rowWidth === undefined
@@ -839,36 +863,52 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 initials={initialsOf(author?.displayName)}
                 metaAccessory={traceRow}
                 images={images.length > 0 ? [...images] : undefined}
-                {...(linkPreview && card
+                {...(artifactPreview && card
                     ? {
                           linkPreview: {
                               card: (
                                   <LinkPreviewCard
                                       layout={card}
-                                      linkOpenDefault={props.linkOpenDefault}
-                                      onImageOpen={
-                                          props.onLinkPreviewImageOpen
-                                              ? () => props.onLinkPreviewImageOpen?.(linkPreview)
-                                              : undefined
+                                      onOpen={() =>
+                                          props.references?.open(artifactPreview.reference)
                                       }
-                                      onLinkOpen={props.onLinkOpen}
-                                      preview={{
-                                          ...linkPreview,
-                                          image: linkPreview.image && {
-                                              width: linkPreview.image.width,
-                                              height: linkPreview.image.height,
-                                              thumbhash: linkPreview.image.thumbhash,
-                                              url: props.linkPreviewImageSource?.(
-                                                  linkPreview.image.digest,
-                                              ),
-                                          },
-                                      }}
+                                      preview={artifactPreview.preview}
                                   />
                               ),
                               height: linkPreviewBlockHeight(card, people !== undefined),
+                              timeOnCard,
                           },
                       }
-                    : {})}
+                    : webPreview && card
+                      ? {
+                            linkPreview: {
+                                card: (
+                                    <LinkPreviewCard
+                                        layout={card}
+                                        linkOpenDefault={props.linkOpenDefault}
+                                        onImageOpen={
+                                            props.onLinkPreviewImageOpen
+                                                ? () => props.onLinkPreviewImageOpen?.(webPreview)
+                                                : undefined
+                                        }
+                                        onLinkOpen={props.onLinkOpen}
+                                        preview={{
+                                            ...webPreview,
+                                            image: webPreview.image && {
+                                                width: webPreview.image.width,
+                                                height: webPreview.image.height,
+                                                thumbhash: webPreview.image.thumbhash,
+                                                url: props.linkPreviewImageSource?.(
+                                                    webPreview.image.digest,
+                                                ),
+                                            },
+                                        }}
+                                    />
+                                ),
+                                height: linkPreviewBlockHeight(card, people !== undefined),
+                            },
+                        }
+                      : {})}
                 onImageOpen={
                     props.onImageOpen
                         ? (imageId: string) => props.onImageOpen?.(message.id, imageId)

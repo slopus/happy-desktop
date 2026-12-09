@@ -53,6 +53,38 @@
     gap: 12px;
 }
 
+/* An artifact, much smaller than a page: its cover or glyph in a 40px square
+   beside its title on one line (13/18) and up to two lines of its summary
+   (12/16), 10px apart, as `linkPreviewCardLayout` lays it out. */
+.happy-link-preview-card[data-layout="artifact"] {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.happy-link-preview-card[data-layout="artifact"] .happy-link-preview-card__title {
+    font-size: 13px;
+    line-height: 18px;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+}
+
+.happy-link-preview-card[data-layout="artifact"] .happy-link-preview-card__description {
+    font-size: 12px;
+    line-height: 16px;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.happy-link-preview-card__glyph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: var(--text-secondary);
+}
+
 /* A picture link is the picture: the frame is its box, with no padding. */
 .happy-link-preview-card[data-layout="image"] {
     padding: 0;
@@ -223,6 +255,59 @@
 }
 
 /* The bubble's time keeps its place after the last word, above the card. */
-.happy-message__body[data-link-preview] > .happy-message__peer-time {
+.happy-message__body[data-link-preview=""] > .happy-message__peer-time {
     bottom: calc(7px + var(--happy-message-link-preview-block));
+}
+
+/* ---- Arriving ----------------------------------------------------------- */
+
+/* A card that arrives in a bubble already on screen, as on a send whose link
+   is read after it went out: the row already holds the card's room, so the
+   bubble grows down into it, its lower corners keeping their round, while
+   the card fades in from just above. Nothing outside the bubble moves. */
+@keyframes happy-link-preview-bubble-grow {
+    from {
+        clip-path: inset(
+            0 0 var(--happy-message-link-preview-block) 0 round
+                var(--happy-link-preview-bubble-round)
+        );
+    }
+    to {
+        clip-path: inset(0 0 0 0 round var(--happy-link-preview-bubble-round));
+    }
+}
+
+@keyframes happy-link-preview-card-arrive {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.happy-message__body {
+    --happy-link-preview-bubble-round: var(--happy-radius-md);
+}
+
+.happy-message[data-peer]:not([data-agent]) .happy-message__body {
+    --happy-link-preview-bubble-round: var(--happy-peer-radius-top) var(--happy-peer-radius)
+        var(--happy-peer-radius) var(--happy-peer-radius-bottom);
+}
+
+.happy-message[data-peer][data-own]:not([data-agent]) .happy-message__body {
+    --happy-link-preview-bubble-round: var(--happy-peer-radius) var(--happy-peer-radius-top)
+        var(--happy-peer-radius-bottom) var(--happy-peer-radius);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .happy-message__body[data-link-preview-arriving] {
+        animation: happy-link-preview-bubble-grow 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .happy-link-preview-card[data-arriving] {
+        animation: happy-link-preview-card-arrive 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
 }
