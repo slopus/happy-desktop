@@ -2018,10 +2018,15 @@ export function desktopCloudConnectStoreCreate(input: {
             flowOpen(true, true);
         },
         waitlistShow(name) {
-            if (flow.screen.kind !== "closed" && flow.screen.kind !== "entered") return;
-            // A server the person opens waiting its turn is theirs: no ask
-            // of the flow's from before removes it.
+            const screen = flow.screen;
+            const shown = screen.kind === "reserved" && screen.server === name;
+            if (!shown && screen.kind !== "closed" && screen.kind !== "entered") return;
+            // A server the person opens waiting its turn is theirs, its
+            // reservation on show already included: no ask of the flow's
+            // from before removes it.
             saved.delete(name);
+            removals.delete(name);
+            if (shown) return;
             fromStart = false;
             opened = "add_account";
             surface = opened;

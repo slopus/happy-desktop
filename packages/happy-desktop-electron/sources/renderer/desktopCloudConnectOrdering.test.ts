@@ -3811,8 +3811,6 @@ interface Mutation {
     readonly within: number;
     /** The named sequences that must fail with it too. */
     readonly sequences?: readonly string[];
-    /** Why neither the seeds nor a sequence catch it: told in the table, not failed. */
-    readonly missed?: string;
 }
 
 const DRIVER = "./desktopCloudConnectStore.ts";
@@ -4044,15 +4042,12 @@ const MUTATIONS: readonly Mutation[] = [
             "void adopt;",
         ],
     ]),
-    {
-        ...mutation("round 4: a server opened on its reservation is removed", DRIVER, [
-            [
-                "            saved.delete(name);\n            fromStart = false;",
-                "            fromStart = false;",
-            ],
-        ]),
-        missed: "a row shows its reservation only once the ask that read its access has settled, which releases what that ask saved first; reached only by a sign-in again on a remembered reservation while an ask from before is out",
-    },
+    mutation(
+        "round 4: a server opened on its reservation is removed",
+        DRIVER,
+        [["            saved.delete(name);\n            removals.delete(name);\n", ""]],
+        13_000,
+    ),
     mutation("round 4: a failed screen left keeps the connection it saved", DRIVER, [
         ['if ("server" in before) savedRelease(before.server);', ""],
     ]),
@@ -4152,7 +4147,6 @@ describe.runIf(mutating)("the mutation proof", () => {
             seed?: number;
             within: number;
             kind?: string;
-            missed?: string;
         }[] = [];
         const sequencesHeld: string[] = [];
         // Every break still finds its text, before any is played.
@@ -4212,7 +4206,6 @@ describe.runIf(mutating)("the mutation proof", () => {
                 !sequencesHeld.some((line) => line.startsWith(`PASSES | ${mutation.name} |`));
             rows.push({
                 name: mutation.name,
-                ...(mutation.missed === undefined ? {} : { missed: mutation.missed }),
                 caught: caught !== undefined || bySequence,
                 within: Number(process.env.HAPPY_CLOUD_ORDERING_WITHIN ?? mutation.within),
                 ...(caught ? { seed: caught.seed, kind: caught.kind } : {}),
@@ -4222,14 +4215,12 @@ describe.runIf(mutating)("the mutation proof", () => {
             rows
                 .map(
                     (row) =>
-                        `${row.caught ? "caught" : "MISSED"} | ${row.name} | ${row.seed !== undefined ? `seed ${String(row.seed)}: ${String(row.kind)}` : `not within ${String(row.within)} seeds${row.caught ? ", only by its named sequence" : row.missed === undefined ? "" : `: ${row.missed}`}`}`,
+                        `${row.caught ? "caught" : "MISSED"} | ${row.name} | ${row.seed !== undefined ? `seed ${String(row.seed)}: ${String(row.kind)}` : `not within ${String(row.within)} seeds${row.caught ? ", only by its named sequence" : ""}`}`,
                 )
                 .join("\n"),
         );
         console.log(sequencesHeld.join("\n"));
-        expect(
-            rows.filter((row) => !row.caught && row.missed === undefined).map((row) => row.name),
-        ).toEqual([]);
+        expect(rows.filter((row) => !row.caught).map((row) => row.name)).toEqual([]);
         expect(sequencesHeld.filter((line) => line.startsWith("PASSES"))).toEqual([]);
     });
 });
