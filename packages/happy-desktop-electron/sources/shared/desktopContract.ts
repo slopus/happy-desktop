@@ -166,18 +166,6 @@ export interface DesktopHappyCloudAccount {
     readonly serverWaitlist?: boolean;
 }
 
-/**
- * One answer of `GET /v1/servers`, whole: the account's servers, whether a
- * server it creates now starts on Happy Cloud's waitlist, and whose they
- * are, read together so they cannot disagree. `serverWaitlist` absent, it
- * does not; `account` absent, the email is not known.
- */
-export interface DesktopHappyCloudHome {
-    readonly servers: readonly HappyCloudServer[];
-    readonly serverWaitlist?: boolean;
-    readonly account?: Pick<DesktopHappyCloudAccount, "email" | "name">;
-}
-
 export interface DesktopHappyCloud {
     /**
      * Who the signed-in account is. Absent on a shell from before it could
@@ -185,12 +173,6 @@ export interface DesktopHappyCloud {
      */
     accountRead?(): Promise<DesktopServerSignInResult<DesktopHappyCloudAccount>>;
     serversList(): Promise<DesktopServerSignInResult<readonly HappyCloudServer[]>>;
-    /**
-     * `GET /v1/servers` with everything it says, in one answer: what the
-     * connect flow's `load` reads. Absent on a shell from before it could
-     * say; the window then puts `serversList` and `accountRead` together.
-     */
-    homeRead?(): Promise<DesktopServerSignInResult<DesktopHappyCloudHome>>;
     availability(name: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
     serverCreate(name: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
     serverJoin(name: string, code: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;

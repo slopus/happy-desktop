@@ -4,7 +4,6 @@ import {
     happyExternalLinkParse,
     type HappyCloudInviteLink,
     type HappyCloudInviteStore,
-    type ServerSessionsStore,
 } from "happy-desktop-state";
 import type { DesktopHappyCloud, HappyDesktopBridge } from "../shared/desktopContract";
 import { HAPPY_CLOUD_ACCOUNT_ID, happyCloudConnectionId } from "../shared/happyCloud";
@@ -62,17 +61,6 @@ export function desktopCloudInviteStoreCreate(input: {
     readonly left: (connectionId: string) => Promise<boolean>;
     /** A server from an invitation is on show: whatever else stood over the app gives way. */
     readonly entered?: () => void;
-    /**
-     * The account the shell holds changed: the invitation signed one in, or
-     * signed the one there out. Whatever was asked as the account before
-     * belongs to that account.
-     */
-    readonly accountChanged?: (change: "signedIn" | "signedOut") => void;
-    /**
-     * The invitation signs this app in to a server, by its connection ID:
-     * whatever else saved that server's connection may no longer remove it.
-     */
-    readonly adopt?: (connectionId: string) => void;
     /** Told what the invitation's flow did; nothing waits on it. */
     readonly report?: (report: DesktopCloudInviteReport) => void;
 }): HappyCloudInviteStore {
@@ -113,7 +101,6 @@ export function desktopCloudInviteStoreCreate(input: {
                 const ended = await serverSignInFinish(begun.value.attemptId);
                 attemptId = undefined;
                 if (ended.ok) {
-                    input.accountChanged?.("signedIn");
                     report({ kind: "signInCompleted" });
                     return { signedIn: true as const };
                 }
@@ -131,11 +118,7 @@ export function desktopCloudInviteStoreCreate(input: {
                 },
             };
         },
-        accountSignOut: () => {
-            // Left as the shell is asked: whatever answers for it later is the old account's.
-            input.accountChanged?.("signedOut");
-            return cloud.accountSignOut();
-        },
+        accountSignOut: () => cloud.accountSignOut(),
         serverInApp: (name) => input.inApp(happyCloudConnectionId(name)),
         async serverFind(name) {
             const listed = await cloud.serversList();
@@ -163,7 +146,6 @@ export function desktopCloudInviteStoreCreate(input: {
                         message: "Happy couldn't sign out of the server saved here. Try again.",
                     };
             }
-            input.adopt?.(connectionId);
             const added = await cloud.serverConnect(server.id);
             if (!added.ok)
                 return added.code === "sign_in_required"
@@ -174,9 +156,7 @@ export function desktopCloudInviteStoreCreate(input: {
         },
         serverAddQuietly(server) {
             // A server already here stays exactly as it is.
-            const connectionId = happyCloudConnectionId(server.name);
-            if (input.inApp(connectionId)) return;
-            input.adopt?.(connectionId);
+            if (input.inApp(happyCloudConnectionId(server.name))) return;
             void cloud.serverConnect(server.id).catch(() => undefined);
         },
         async serverShow(connection, wanted) {
@@ -192,20 +172,18 @@ export function desktopCloudInviteStoreCreate(input: {
  * Waits for the window to hear that a server's sign-in ended. The shell ends
  * it and says only that sign-ins changed; the window then reads them, and
  * whatever follows a sign-in ending (the connection closing, what was kept
- * under it being erased) runs as it does. `sessions` is the window's own
- * copy, where a sign-in still being restored has not ended either. Answers
- * `false` when `timeoutMs` passes first.
+ * under it being erased) runs as it does. `signedIn` reads the window's own
+ * copy. Answers `false` when `timeoutMs` passes first.
  */
 export function desktopCloudServerLeft(
-    sessions: Pick<ServerSessionsStore, "get" | "subscribe">,
+    sessions: {
+        signedIn(connectionId: string): boolean;
+        subscribe(listener: () => void): () => void;
+    },
     connectionId: string,
     timeoutMs: number,
 ): Promise<boolean> {
-    const held = (): boolean => {
-        const state = sessions.get().sessions.get(connectionId)?.state;
-        return state === "signedIn" || state === "restoring";
-    };
-    if (!held()) return Promise.resolve(true);
+    if (!sessions.signedIn(connectionId)) return Promise.resolve(true);
     return new Promise((resolve) => {
         let unsubscribe = (): void => undefined;
         const done = (left: boolean): void => {
@@ -215,7 +193,7 @@ export function desktopCloudServerLeft(
         };
         const timer = setTimeout(() => done(false), timeoutMs);
         unsubscribe = sessions.subscribe(() => {
-            if (!held()) done(true);
+            if (!sessions.signedIn(connectionId)) done(true);
         });
     });
 }
