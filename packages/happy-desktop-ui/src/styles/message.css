@@ -898,6 +898,24 @@
     color: var(--user-message-text);
 }
 
+.happy-message[data-own] .happy-message__body--markdown :is(h1, h2, h3, h4, h5, h6, th) {
+    color: var(--user-message-text);
+}
+
+.happy-message[data-own] .happy-message__body--markdown del,
+.happy-message[data-own] .happy-message__body--markdown li::marker,
+.happy-message[data-own] .happy-message__md-handbook-lock {
+    color: color-mix(in srgb, var(--user-message-text) 75%, transparent);
+}
+
+.happy-message[data-own] .happy-message__body--markdown th {
+    background: color-mix(in srgb, var(--user-message-text) 12%, transparent);
+}
+
+.happy-message[data-own] .happy-message__body--markdown :is(th, td) {
+    box-shadow: inset -1px -1px color-mix(in srgb, var(--user-message-text) 25%, transparent);
+}
+
 /* ---- Markdown body (string / agent-streamed content) ------------------ */
 
 /*
