@@ -2,8 +2,8 @@
  * The window as cards, not hairlines.
  *
  * The sidebar sits on the window's own ground with no card and no edge. What
- * the workspace shows (one pane, or a task layout's main and side panes) is a
- * set of rounded cards that stand on that ground 8px apart, each edged by a
+ * the workspace shows, whatever it is, is a rounded card; a task layout split
+ * into main and side panes is two. The cards that stand on that ground 8px apart, each edged by a
  * faint rim rather than divided from its neighbour by a 1px rule. The focused
  * pane, main, is the brightest card; the side pane is a shade back.
  *
@@ -65,11 +65,76 @@
 
 /* The workspace holds its cards off the window's edges by the gap. */
 .happy-desktop-app-shell__workspace {
-    padding: var(--happy-shell-card-gap) var(--happy-shell-card-gap) var(--happy-shell-card-gap) 0;
+    --happy-shell-card-lead: 0px;
+    padding: var(--happy-shell-card-gap) var(--happy-shell-card-gap) var(--happy-shell-card-gap)
+        var(--happy-shell-card-lead);
 }
 
 .happy-desktop-app-shell__sidebar[data-collapsed] ~ .happy-desktop-app-shell__workspace {
-    padding-left: var(--happy-shell-card-gap);
+    --happy-shell-card-lead: var(--happy-shell-card-gap);
+}
+
+/*
+ * Whatever the workspace shows is one card: a tabbed pane, Activity,
+ * Artifacts, a settings page, a document, an error. The card is the
+ * workspace's own padded box: its fill is laid under what the view paints,
+ * its rim over it, and the view is clipped to its rounded corners, so a view
+ * with a fill of its own, or none, still reads as the same card. A view
+ * never has to know it is in one.
+ */
+.happy-desktop-app-shell__workspace {
+    isolation: isolate;
+    clip-path: inset(
+        var(--happy-shell-card-gap) var(--happy-shell-card-gap) var(--happy-shell-card-gap)
+            var(--happy-shell-card-lead) round var(--happy-shell-card-radius)
+    );
+}
+
+.happy-desktop-app-shell__workspace::before,
+.happy-desktop-app-shell__workspace::after {
+    position: absolute;
+    inset: var(--happy-shell-card-gap) var(--happy-shell-card-gap) var(--happy-shell-card-gap)
+        var(--happy-shell-card-lead);
+    border-radius: var(--happy-shell-card-radius);
+    content: "";
+    pointer-events: none;
+}
+
+.happy-desktop-app-shell__workspace::before {
+    z-index: -1;
+    background: var(--happy-shell-card);
+}
+
+.happy-desktop-app-shell__workspace::after {
+    z-index: 10;
+    box-shadow: inset 0 0 0 1px var(--happy-shell-card-rim);
+}
+
+/*
+ * Split, a task layout's main and side panes are two cards with the gap
+ * between them, so the workspace draws no card of its own. A view kept
+ * mounted out of sight (`RetainedViews`, hidden by an important inline
+ * `display: none`) does not count.
+ */
+.happy-desktop-app-shell__workspace:has(
+    .happy-task-layout__pane[data-pane="side"]:not([data-collapsed], [data-floating]):not(
+        [style*="display: none"] *
+    )
+) {
+    clip-path: none;
+}
+
+.happy-desktop-app-shell__workspace:has(
+    .happy-task-layout__pane[data-pane="side"]:not([data-collapsed], [data-floating]):not(
+        [style*="display: none"] *
+    )
+)::before,
+.happy-desktop-app-shell__workspace:has(
+    .happy-task-layout__pane[data-pane="side"]:not([data-collapsed], [data-floating]):not(
+        [style*="display: none"] *
+    )
+)::after {
+    display: none;
 }
 
 /* No rule along the workspace's left edge: the card's own rim is its edge. */
@@ -91,9 +156,11 @@
     box-shadow: none;
 }
 
-/* A pane is a card: the workspace's lone pane, or each of a task layout's. */
-.happy-desktop-app-shell__workspace > .happy-tabbed-pane,
-.happy-task-layout__pane:not([data-collapsed]):not([data-floating]) {
+/* Split, each of a task layout's panes is a card. */
+.happy-task-layout:has(
+        > .happy-task-layout__pane[data-pane="side"]:not([data-collapsed], [data-floating])
+    )
+    > .happy-task-layout__pane:not([data-collapsed], [data-floating]) {
     overflow: hidden;
     border-radius: var(--happy-shell-card-radius);
     background: var(--happy-shell-card);
@@ -102,7 +169,8 @@
         var(--happy-shell-card-shadow);
 }
 
-.happy-task-layout__pane[data-pane="side"]:not([data-collapsed]):not([data-floating]) {
+.happy-task-layout
+    > .happy-task-layout__pane[data-pane="side"]:not([data-collapsed], [data-floating]) {
     background: var(--happy-shell-card-side);
 }
 
