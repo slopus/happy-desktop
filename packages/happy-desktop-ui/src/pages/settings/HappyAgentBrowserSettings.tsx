@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { FormRow } from "../../FormRow";
-import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
+import { IconTile } from "../../IconTile";
+import { HappyAgentSettingsGroup, HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 export interface HappyAgentBrowserSettingsProps {
     /**
@@ -19,50 +20,52 @@ export interface HappyAgentBrowserSettingsProps {
  */
 export function HappyAgentBrowserSettings(props: HappyAgentBrowserSettingsProps) {
     const [busy, setBusy] = useState(false);
-    const [outcome, setOutcome] = useState<
-        { readonly kind: "cleared" } | { readonly kind: "failed"; readonly message: string }
-    >();
+    const [cleared, setCleared] = useState(false);
+    const [error, setError] = useState<string | undefined>();
     const clear = (): void => {
         if (busy) return;
         setBusy(true);
-        setOutcome(undefined);
+        setError(undefined);
         void props.onDataClear().then(
             () => {
                 setBusy(false);
-                setOutcome({ kind: "cleared" });
+                setCleared(true);
             },
             (reason: unknown) => {
                 setBusy(false);
-                setOutcome({
-                    kind: "failed",
-                    message: reason instanceof Error ? reason.message : String(reason),
-                });
+                setError(reason instanceof Error ? reason.message : String(reason));
             },
         );
     };
     return (
-        <HappyAgentSettingsSection
-            description="Links you open from Happy load in your own browser profile on this computer, never through an agent's computer. Sites you sign in to stay signed in between visits."
-            title="Cookies and site data"
-        >
-            <FormRow
-                control={
-                    <Button loading={busy} onClick={clear} size="small" variant="danger">
-                        Clear
-                    </Button>
-                }
-                description="Signs you out of every site and forgets what they stored. Pages open now load again."
-                label="Clear cookies and site data"
-            />
-            {outcome?.kind === "cleared" ? (
-                <Banner tone="success" title="Cleared">
-                    Every site in your browser profile is signed out.
-                </Banner>
-            ) : outcome?.kind === "failed" ? (
+        <HappyAgentSettingsSection rows="cards">
+            {error ? (
                 <Banner tone="danger" title="Not cleared">
-                    {outcome.message}
+                    {error}
                 </Banner>
             ) : null}
+            <HappyAgentSettingsGroup>
+                <FormRow
+                    icon={<IconTile ionicon="globe-outline" tone="teal" />}
+                    label="Cookies and site data"
+                    description={
+                        cleared
+                            ? "Cleared. Every site is signed out."
+                            : "Kept on this computer, so sites stay signed in between visits"
+                    }
+                    control={
+                        <Button
+                            icon="trash"
+                            loading={busy}
+                            onClick={clear}
+                            size="small"
+                            variant="secondary"
+                        >
+                            Clear
+                        </Button>
+                    }
+                />
+            </HappyAgentSettingsGroup>
         </HappyAgentSettingsSection>
     );
 }
