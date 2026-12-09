@@ -227,7 +227,7 @@ export interface BrowserContext {
     readonly kind: "local" | "computer";
     /** "Local", or the computer's name. */
     readonly label: string;
-    /** What the tag means, said by its tooltip. */
+    /** What browsing there means for the page, said by the tag's tooltip. */
     readonly description: string;
 }
 
@@ -391,12 +391,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
                         data-happy-desktop-ui="browser-context"
                         data-kind={props.context.kind}
                     >
-                        <Ionicon
-                            name={
-                                props.context.kind === "local" ? "laptop-outline" : "server-outline"
-                            }
-                            size={12}
-                        />
+                        <Ionicon name="desktop-outline" size={12} />
                         <span className="happy-browser-panel__context-label">
                             {props.context.label}
                         </span>
