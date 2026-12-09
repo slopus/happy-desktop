@@ -80,27 +80,14 @@ export function happyAgentComposerAttachmentCreate(
     };
 }
 
-function attachmentSizeAssert(name: string, size: number): void {
-    if (size > HAPPY_AGENT_COMPOSER_FILE_MAX_BYTES)
+function attachmentSizeAssert(name: string, size: number, maxBytes: number): void {
+    if (size > maxBytes)
         throw new Error(
-            `${name} is too large to attach. Happy Agent currently accepts files up to 50 MiB.`,
+            `${name} is too large to attach. This chat takes files up to ${String(maxBytes / (1024 * 1024))} MiB.`,
         );
 }
 
-/**
- * Validates a whole draft before it creates a session or writes its first file.
- *
- * The ceiling is a fact about carrying bytes through here, not about the file,
- * so it is asked only of the attachments that will be carried. One the host can
- * copy where it stands never becomes base64, never becomes a JSON body, and has
- * no reason to be measured against the size of one.
- */
-export function happyAgentComposerAttachmentsValidate(
-    attachments: readonly ComposerAttachment[],
-): void {
-    for (const attachment of attachments)
-        if (attachment.kind === "workspaceFile" && attachment.sourcePath === undefined)
-            attachmentSizeAssert(attachment.name, attachment.size);
+function inlineImagesValidate(attachments: readonly ComposerAttachment[]): void {
     const inlineBytes = attachments
         .filter((attachment) => attachment.kind === "inlineImage")
         .reduce((total, attachment) => total + attachment.size, 0);
@@ -111,13 +98,33 @@ export function happyAgentComposerAttachmentsValidate(
 }
 
 /**
+ * Validates a whole draft before it creates a session or writes its first file.
+ *
+ * The ceiling is a fact about carrying bytes through here, not about the file,
+ * so it is asked only of the attachments that will be carried. One the host can
+ * copy where it stands never becomes base64, never becomes a JSON body, and has
+ * no reason to be measured against the size of one. `fileMaxBytes` is the
+ * ceiling of the route the files will take: a Happy Cloud conversation uploads
+ * them in chunks and takes more than a JSON body can carry.
+ */
+export function happyAgentComposerAttachmentsValidate(
+    attachments: readonly ComposerAttachment[],
+    fileMaxBytes: number = HAPPY_AGENT_COMPOSER_FILE_MAX_BYTES,
+): void {
+    for (const attachment of attachments)
+        if (attachment.kind === "workspaceFile" && attachment.sourcePath === undefined)
+            attachmentSizeAssert(attachment.name, attachment.size, fileMaxBytes);
+    inlineImagesValidate(attachments);
+}
+
+/**
  * Encodes one non-inline attachment only when a send actually needs it. The
  * explicit shared ceiling makes local and Remote Happy Agent sends behave alike.
  */
 export async function happyAgentWorkspaceAttachmentData(
     attachment: Extract<ComposerAttachment, { kind: "workspaceFile" }>,
 ): Promise<string> {
-    attachmentSizeAssert(attachment.name, attachment.size);
+    attachmentSizeAssert(attachment.name, attachment.size, HAPPY_AGENT_COMPOSER_FILE_MAX_BYTES);
     return base64Encode(new Uint8Array(await attachment.file.arrayBuffer()));
 }
 
@@ -198,7 +205,7 @@ export function happyAgentCommentsTextAppend(
 export async function happyAgentImageInputsOf(
     attachments: readonly ComposerAttachment[],
 ): Promise<readonly HappyAgentImageInput[]> {
-    happyAgentComposerAttachmentsValidate(attachments);
+    inlineImagesValidate(attachments);
     const inline = attachments.filter((attachment) => attachment.kind === "inlineImage");
     const images: HappyAgentImageInput[] = [];
     for (const attachment of inline)

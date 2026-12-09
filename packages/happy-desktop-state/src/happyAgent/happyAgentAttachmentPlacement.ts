@@ -1,10 +1,79 @@
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 import { UserError } from "../types.js";
 import type { HappyAgentHostServices } from "./happyAgentHostServices.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import type { HappyCloudFileBlock } from "./happyAgentTypes.js";
 
-/** The largest file a Happy Cloud conversation takes. */
-export const HAPPY_CLOUD_ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
+const MIB = 1024 * 1024;
+
+/**
+ * The largest file a Happy Cloud conversation takes from here. The server takes
+ * up to 1 GiB in chunks; 200 MiB is what an agent can still copy onto a
+ * computer to work with.
+ */
+export const HAPPY_CLOUD_ATTACHMENT_MAX_BYTES = 200 * MIB;
+
+/** Bytes per `PUT`: under the route's 25 MiB a request, and cheap to send again. */
+const CHUNK = 8 * MIB;
+
+type ByteRange = readonly [start: number, end: number];
+
+/** The attachment a finished upload answers, or the ranges an unfinished one holds. */
+type UploadAnswer =
+    | { readonly attachment: { readonly id: string; readonly name?: string } }
+    | { readonly received: readonly ByteRange[] };
+
+function uploadAnswerRead(value: unknown): UploadAnswer {
+    const answer = value as {
+        readonly attachment?: { readonly id?: unknown; readonly name?: unknown };
+        readonly upload?: { readonly received?: unknown };
+    } | null;
+    const id = answer?.attachment?.id;
+    if (typeof id === "string" && id.length > 0) {
+        const name = answer?.attachment?.name;
+        return { attachment: { id, ...(typeof name === "string" ? { name } : {}) } };
+    }
+    const received = answer?.upload?.received;
+    if (!Array.isArray(received))
+        throw new UserError("The server didn't accept the file.", "attachment_failed");
+    return {
+        received: received.map((range: { readonly start?: unknown; readonly end?: unknown }) => {
+            if (typeof range?.start !== "number" || typeof range.end !== "number")
+                throw new UserError("The server didn't accept the file.", "attachment_failed");
+            return [range.start, range.end] as const;
+        }),
+    };
+}
+
+/** The first range the server still lacks, at most one chunk long. */
+function chunkNext(received: readonly ByteRange[], total: number): ByteRange | undefined {
+    let start = 0;
+    for (const [from, to] of [...received].sort((a, b) => a[0] - b[0])) {
+        if (from > start) return [start, Math.min(from - 1, start + CHUNK - 1)];
+        start = Math.max(start, to + 1);
+    }
+    return start < total ? [start, Math.min(total - 1, start + CHUNK - 1)] : undefined;
+}
+
+function attachmentBlock(
+    attachment: { readonly id: string; readonly name?: string },
+    fallbackName: string,
+): HappyCloudFileBlock {
+    const name = attachment.name;
+    return {
+        type: "file",
+        attachment: attachment.id,
+        name: name !== undefined && name.length > 0 ? name : fallbackName,
+    };
+}
+
+async function digestOf(file: Blob): Promise<string> {
+    const hash = sha256.create();
+    for (let offset = 0; offset < file.size; offset += CHUNK)
+        hash.update(new Uint8Array(await file.slice(offset, offset + CHUNK).arrayBuffer()));
+    return bytesToHex(hash.digest());
+}
 
 /** One file the reader attached, as a Happy Cloud upload needs it. */
 export interface HappyCloudAttachmentFile {
@@ -65,24 +134,48 @@ export function happyAgentAttachmentPlacementCreate(
         attachmentUpload: async (agentId, attachment) => {
             if (attachment.size > HAPPY_CLOUD_ATTACHMENT_MAX_BYTES)
                 throw new UserError(
-                    `${attachment.name} is too large to attach. Happy Cloud takes files up to 25 MiB.`,
+                    `${attachment.name} is too large to attach. Happy Cloud takes files up to 200 MiB.`,
                     "attachment_too_large",
                 );
-            const answer = (await cloudRequest(
-                "PUT",
-                `v0/agents/${encodeURIComponent(agentId)}/attachments?name=${encodeURIComponent(attachment.name)}`,
-                attachment.file,
-                { "content-type": attachment.mediaType },
-            )) as { readonly attachment?: { readonly id?: unknown; readonly name?: unknown } };
-            const id = answer?.attachment?.id;
-            if (typeof id !== "string" || id.length === 0)
-                throw new UserError("The server didn't accept the file.", "attachment_failed");
-            const name = answer.attachment?.name;
-            return {
-                type: "file",
-                attachment: id,
-                name: typeof name === "string" && name.length > 0 ? name : attachment.name,
-            };
+            // A file of one chunk goes whole. A larger one is named by its
+            // digest up front and goes in chunks the server records as they
+            // land; one the conversation holds already is answered at once.
+            let answer: UploadAnswer;
+            if (attachment.size <= CHUNK) {
+                answer = uploadAnswerRead(
+                    await cloudRequest(
+                        "PUT",
+                        `v0/agents/${encodeURIComponent(agentId)}/attachments?name=${encodeURIComponent(attachment.name)}`,
+                        attachment.file,
+                        { "content-type": attachment.mediaType },
+                    ),
+                );
+                if (!("attachment" in answer))
+                    throw new UserError("The server didn't accept the file.", "attachment_failed");
+                return attachmentBlock(answer.attachment, attachment.name);
+            }
+            const digest = await digestOf(attachment.file);
+            const total = attachment.size;
+            const path = `v0/agents/${encodeURIComponent(agentId)}/attachments/${digest}?name=${encodeURIComponent(attachment.name)}`;
+            const put = async (body: Blob, range: string) =>
+                uploadAnswerRead(
+                    await cloudRequest("PUT", path, body, {
+                        "content-type": attachment.mediaType,
+                        "content-range": range,
+                    }),
+                );
+            answer = await put(new Blob(), `bytes */${String(total)}`);
+            while (!("attachment" in answer)) {
+                const range = chunkNext(answer.received, total);
+                if (range === undefined)
+                    throw new UserError("The server didn't accept the file.", "attachment_failed");
+                const [from, to] = range;
+                answer = await put(
+                    attachment.file.slice(from, to + 1),
+                    `bytes ${String(from)}-${String(to)}/${String(total)}`,
+                );
+            }
+            return attachmentBlock(answer.attachment, attachment.name);
         },
         attachmentDownload: async (agentId, attachment) => {
             const bytes = await cloudRequest(

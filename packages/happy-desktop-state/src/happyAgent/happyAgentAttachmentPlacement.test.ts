@@ -75,7 +75,7 @@ describe("happyAgentAttachmentPlacementCreate", () => {
         );
     });
 
-    it("refuses a file over Happy Cloud's 25 MiB before sending any of it", async () => {
+    it("refuses a file over Happy Cloud's 200 MiB before sending any of it", async () => {
         const request = vi.fn<HappyCloudRequest>();
         const placement = happyAgentAttachmentPlacementCreate(hostServices(), request);
 
@@ -88,7 +88,7 @@ describe("happyAgentAttachmentPlacementCreate", () => {
             }),
         ).rejects.toMatchObject({
             code: "attachment_too_large",
-            message: "video.mov is too large to attach. Happy Cloud takes files up to 25 MiB.",
+            message: "video.mov is too large to attach. Happy Cloud takes files up to 200 MiB.",
         });
         expect(request).not.toHaveBeenCalled();
     });
